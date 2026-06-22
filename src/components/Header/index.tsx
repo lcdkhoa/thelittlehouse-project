@@ -4,6 +4,7 @@ import { DarkMode, LightMode } from "@mui/icons-material";
 import { Box, IconButton, Toolbar, Tooltip } from "@mui/material";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { HOME } from "@/configs/constants";
 import { useTheme } from "@/contexts/ThemeContext";
 
@@ -16,10 +17,16 @@ import HeaderWeatherWidget from "./components/HeaderWeatherWidget";
  * No navigation menu: the site renders the learning module directly, so the
  * header only carries the logo (links home → /learning), the weather/clock
  * widget, and the theme toggle.
+ *
+ * Hidden on the root route ("/"), which is the signed-out landing — it carries
+ * its own self-contained top bar (logo + language + theme).
  */
 const Header = () => {
   const { theme: colorMode, toggleTheme } = useTheme();
   const isDark = colorMode === "dark";
+  const pathname = usePathname();
+
+  if (pathname === "/") return null;
 
   return (
     <Toolbar

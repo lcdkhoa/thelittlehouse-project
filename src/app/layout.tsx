@@ -6,6 +6,7 @@ import Header from "@/components/Header";
 import ThemeRegistry from "@/components/ThemeRegistry";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { DeviceProvider } from "@/contexts/DeviceContext";
+import { LocaleProvider } from "@/contexts/LocaleContext";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import "@/styles/css/index.css";
@@ -50,19 +51,21 @@ function RootLayoutContent({ children }: { children: React.ReactNode }) {
           <SnackbarProvider>
             <DeviceProvider>
               <AuthProvider>
-                <Grid
-                  key="main-container"
-                  sx={{
-                    height: "100vh",
-                    display: "flex",
-                    flexDirection: "column",
-                  }}
-                >
-                  <Grid key="header-container">
-                    <Header />
+                <LocaleProvider>
+                  <Grid
+                    key="main-container"
+                    sx={{
+                      height: "100vh",
+                      display: "flex",
+                      flexDirection: "column",
+                    }}
+                  >
+                    <Grid key="header-container">
+                      <Header />
+                    </Grid>
+                    <ClientWrapper>{children}</ClientWrapper>
                   </Grid>
-                  <ClientWrapper>{children}</ClientWrapper>
-                </Grid>
+                </LocaleProvider>
               </AuthProvider>
             </DeviceProvider>
           </SnackbarProvider>
