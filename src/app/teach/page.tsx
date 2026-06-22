@@ -1,0 +1,65 @@
+import { Prisma } from "@prisma/client";
+import { Box, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
+import Link from "next/link";
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import { COURSE_CARD_SELECT } from "@/utils/get-course";
+import CreateCourseButton from "./components/CreateCourseButton";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export default async function TeachDashboard() {
+  const user = await getCurrentUser();
+  // Layout guard guarantees a teacher/admin; admins see all courses.
+  const where: Prisma.CourseWhereInput = user?.role === "admin" ? {} : { ownerId: user?.id };
+  const courses = await prisma.course.findMany({
+    where,
+    select: COURSE_CARD_SELECT,
+    orderBy: [{ updatedAt: "desc" }],
+  });
+
+  return (
+    <Box sx={{ maxWidth: 1080, mx: "auto", px: { xs: 2, md: 3 }, py: 6 }}>
+      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 4, flexWrap: "wrap", gap: 2 }}>
+        <Box>
+          <Typography variant="h2">Khoá học của tôi</Typography>
+          <Typography variant="subtitle1" color="text.secondary">
+            Tạo và quản lý khoá học, mô-đun, bài học.
+          </Typography>
+        </Box>
+        <CreateCourseButton />
+      </Stack>
+
+      {courses.length === 0 ? (
+        <Typography variant="body1" color="text.secondary">
+          Bạn chưa có khoá học nào. Nhấn “Tạo khoá học” để bắt đầu.
+        </Typography>
+      ) : (
+        <Stack spacing={2}>
+          {courses.map((course) => (
+            <Link key={course.id} href={`/teach/courses/${course.id}`} style={{ textDecoration: "none" }}>
+              <Card elevation={1} sx={{ borderRadius: "14px", "&:hover": { boxShadow: 4 } }}>
+                <CardContent>
+                  <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+                    <Typography variant="h5" sx={{ flex: 1 }}>
+                      {course.title}
+                    </Typography>
+                    <Chip
+                      size="small"
+                      color={course.published ? "success" : "warning"}
+                      label={course.published ? "Đã xuất bản" : "Bản nháp"}
+                    />
+                  </Stack>
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                    /{course.slug}
+                  </Typography>
+                </CardContent>
+              </Card>
+            </Link>
+          ))}
+        </Stack>
+      )}
+    </Box>
+  );
+}

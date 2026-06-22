@@ -1,0 +1,36 @@
+import { notFound } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import LessonEditor from "../../components/LessonEditor";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export default async function LessonEditorPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const user = await getCurrentUser();
+  const lesson = await prisma.lesson.findUnique({
+    where: { id },
+    include: { module: { select: { title: true, course: { select: { id: true, slug: true, ownerId: true } } } } },
+  });
+  if (!lesson) notFound();
+
+  const allowed = user && (user.role === "admin" || user.id === lesson.module.course.ownerId);
+  if (!allowed) notFound();
+
+  return (
+    <LessonEditor
+      lesson={{
+        id: lesson.id,
+        title: lesson.title,
+        type: lesson.type,
+        optional: lesson.optional,
+        estimatedMinutes: lesson.estimatedMinutes,
+        videoUrl: lesson.videoUrl,
+        moduleTitle: lesson.module.title,
+        courseId: lesson.module.course.id,
+        courseSlug: lesson.module.course.slug,
+      }}
+    />
+  );
+}

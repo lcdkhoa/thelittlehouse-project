@@ -41,7 +41,6 @@ model User {
   banExpires    DateTime?
   accounts      Account[]
   sessions      Session[]
-  learnings     Learning[]
   courses       Course[]
   enrollments   Enrollment[]
   progress      LessonProgress[]
@@ -102,34 +101,6 @@ model Verification {
 
   @@index([identifier])
   @@map("verifications")
-  @@schema("littlehouse")
-}
-
-// ─── Content models ───────────────────────────────────────────────────────────
-
-model Learning {
-  id         String   @id @default(cuid())
-  title      String
-  excerpt    String
-  coverImage String
-  slug       String   @unique
-  // Stored as the source date string (e.g. "2025-05-13") to stay lossless and
-  // timezone-agnostic; the UI treats it as a display/sort value.
-  date       String
-  author     String?
-  tags       String[] @default([])
-  category   String?
-  featured   Boolean  @default(false)
-  readTime   Int?
-  // Preserves the original hand-ordered display order.
-  sortOrder  Int      @default(0)
-  ownerId    String?
-  owner      User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  @@index([ownerId])
-  @@map("learning")
   @@schema("littlehouse")
 }
 

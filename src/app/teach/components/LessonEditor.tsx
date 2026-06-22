@@ -1,0 +1,132 @@
+"use client";
+
+import { OpenInNew } from "@mui/icons-material";
+import {
+  Alert,
+  Box,
+  Button,
+  FormControlLabel,
+  MenuItem,
+  Stack,
+  Switch,
+  TextField,
+  Typography,
+} from "@mui/material";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import BlockEditor from "@/components/BlockEditor/BlockEditor";
+import { LESSON_TYPES } from "@/lib/validation";
+
+interface LessonData {
+  id: string;
+  title: string;
+  type: string;
+  optional: boolean;
+  estimatedMinutes: number | null;
+  videoUrl: string | null;
+  moduleTitle: string;
+  courseId: string;
+  courseSlug: string;
+}
+
+export default function LessonEditor({ lesson }: { lesson: LessonData }) {
+  const router = useRouter();
+  const [title, setTitle] = useState(lesson.title);
+  const [type, setType] = useState(lesson.type);
+  const [optional, setOptional] = useState(lesson.optional);
+  const [minutes, setMinutes] = useState(lesson.estimatedMinutes?.toString() ?? "");
+  const [videoUrl, setVideoUrl] = useState(lesson.videoUrl ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  const saveMeta = async () => {
+    setBusy(true);
+    setError(null);
+    setSaved(false);
+    try {
+      const res = await fetch(`/api/lessons/${lesson.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          type,
+          optional,
+          estimatedMinutes: minutes ? Number(minutes) : undefined,
+          videoUrl: type === "VIDEO" ? videoUrl || null : null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "Lưu thất bại.");
+      setSaved(true);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box sx={{ maxWidth: 900, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
+      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexWrap: "wrap", gap: 1 }}>
+        <Button component={Link} href={`/teach/courses/${lesson.courseId}`} size="small">
+          ← {lesson.moduleTitle}
+        </Button>
+        <Button component={Link} href={`/courses/${lesson.courseSlug}?lesson=${lesson.id}`} target="_blank" size="small" endIcon={<OpenInNew />}>
+          Xem trước
+        </Button>
+      </Stack>
+
+      <Typography variant="h3" sx={{ mb: 3 }}>
+        Chỉnh sửa bài học
+      </Typography>
+
+      {error ? (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      ) : null}
+      {saved ? (
+        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaved(false)}>
+          Đã lưu.
+        </Alert>
+      ) : null}
+
+      <Stack spacing={2} sx={{ mb: 4 }}>
+        <TextField label="Tiêu đề" value={title} onChange={(e) => setTitle(e.target.value)} fullWidth />
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+          <TextField select label="Loại bài học" value={type} onChange={(e) => setType(e.target.value)} sx={{ minWidth: 200 }}>
+            {LESSON_TYPES.map((t) => (
+              <MenuItem key={t} value={t}>
+                {t}
+              </MenuItem>
+            ))}
+          </TextField>
+          <TextField label="Thời lượng (phút)" type="number" value={minutes} onChange={(e) => setMinutes(e.target.value)} sx={{ width: 180 }} />
+          <FormControlLabel control={<Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />} label="Tuỳ chọn" />
+        </Stack>
+        {type === "VIDEO" ? (
+          <TextField label="URL video (YouTube/Vimeo/MP4)" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} fullWidth />
+        ) : null}
+        <Box>
+          <Button variant="contained" onClick={saveMeta} disabled={busy}>
+            Lưu thông tin bài học
+          </Button>
+        </Box>
+      </Stack>
+
+      {type === "READING" ? (
+        <>
+          <Typography variant="h5" sx={{ mb: 1.5 }}>
+            Nội dung bài đọc
+          </Typography>
+          <BlockEditor lessonId={lesson.id} />
+        </>
+      ) : type === "QUIZ" || type === "DISCUSSION" ? (
+        <Alert severity="info">Trình soạn thảo cho loại bài học này sẽ có ở phiên bản sau.</Alert>
+      ) : null}
+    </Box>
+  );
+}

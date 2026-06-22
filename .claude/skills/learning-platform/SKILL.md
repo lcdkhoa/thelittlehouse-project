@@ -20,8 +20,9 @@ module gating. Stay consistent with the design — do not improvise architecture
 ## Core decisions (do not silently contradict — see Decision Log for full list)
 
 - Hierarchy: **Course → Module → Lesson item** (3 levels). "Module 1.1/1.2" = two lessons, not a 4th level.
-- Authoring: **block-based WYSIWYG**, content stored as **structured JSON in R2** (not MDX text).
-  The raw-MDX CodeMirror editor + `next-mdx-remote` are being **retired** — don't extend them.
+- Authoring: **block-based WYSIWYG = Tiptap v3** (`src/components/BlockEditor/`), content stored as
+  **ProseMirror JSON in R2**. Shared renderer `renderDoc` (JSON→React). Teacher UI under `/teach`.
+  The old raw-MDX CodeMirror editor + `/learning` module are **retired/deleted** (Phase 4) — gone, not legacy.
 - Storage split: **Postgres = metadata/config**, **R2 = lesson bodies (JSON)**, Cloudinary = images.
 - Auth: **Better Auth** + Prisma adapter; roles **admin > teacher > student**; pick role at signup;
   email verification required; **email via the `src/lib/email/` adapter** (never call a provider SDK
@@ -54,5 +55,7 @@ otherwise) in the same change so docs never drift from code. If you complete a p
 | Vision, hierarchy, phasing, decision log | `docs/learning-platform-redesign.md` |
 | Auth, RBAC, schema, email adapter, env | `docs/auth.md` |
 | Design tokens (Lumen) | `docs/design_philosophy.md` |
-| Current (legacy) MDX editor | `docs/MDX_EDITOR.md` |
-| Env setup | `docs/ENV_SETUP.md` |
+| Block editor (Tiptap) | `src/components/BlockEditor/` + renderer `render/renderDoc.tsx` |
+| Teacher authoring UI | `src/app/teach/` |
+| Course player | `src/app/courses/` |
+| Env setup | `docs/ENV_SETUP.md` (`docs/MDX_EDITOR.md` describes the removed MDX editor) |

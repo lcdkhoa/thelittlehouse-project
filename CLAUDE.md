@@ -2,11 +2,22 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+> ⚠️ **This file is partially stale (as of 2026-06-22).** The site has been redesigned from a flat
+> "Learning notes" blog into a **Coursera-style course platform** with auth/RBAC, a Tiptap block
+> editor, and a course player. The old `Learning` module (MDX notes + editor + `/learning` routes +
+> `learning` table) has been **retired**. The current source of truth is:
+> - `docs/learning-platform-redesign.md` (vision, architecture, phased roadmap, **Decision Log**)
+> - `docs/auth.md` (Better Auth, RBAC, email adapter)
+> - the `learning-platform` skill (`.claude/skills/learning-platform/`)
+>
+> Sections below about the Learning module / MDX editor / `Learning` model describe removed code.
+> The Prisma/env/design-system/migration notes remain accurate. When in doubt, trust the docs above.
+
 ## Overview
 
-A single-module **Learning** site built with **Next.js 16 App Router**, React 19, MUI 9 (with Emotion), TypeScript, and Prisma 7 on PostgreSQL. It serves localized (en/vi) MDX learning notes with an in-app editor. The site was carved out of a larger personal portfolio — the blogs, tools, about, and resume modules and the global header/nav have been removed, leaving only `learning`. Auth/login is the next planned step (the authorization layer is scaffolded but not yet enforcing). Deploys to Vercel automatically when a PR is merged to `master`.
+A **course-platform** web app built with **Next.js 16 App Router**, React 19, MUI 9 (with Emotion), TypeScript, and Prisma 7 on PostgreSQL (Supabase). Structure is **Course → Module → Lesson** (reading/video/quiz/discussion); reading bodies are Tiptap block JSON in Cloudflare R2. Auth is **Better Auth** (roles admin/teacher/student). Teachers author under `/teach`; learners use the course player at `/courses/[slug]` with module gating (password/schedule) and progress tracking. Deploys to Vercel automatically when a PR is merged to `master`.
 
-The root route `/` redirects to `/learning`. The site header is intentionally menu-less: it carries only the logo (links home), the weather/clock widget, and the theme toggle — there is no nav menu or mobile menu.
+The root route `/` redirects to `/courses`. The site header is intentionally menu-less: logo, weather/clock widget, theme toggle, and an auth control (sign-in / account menu).
 
 ## Commands
 

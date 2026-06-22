@@ -1,6 +1,6 @@
 "use client";
 
-import { AccountCircleOutlined, Login } from "@mui/icons-material";
+import { AccountCircleOutlined, Login, SchoolOutlined } from "@mui/icons-material";
 import { Avatar, Button, IconButton, ListItemIcon, Menu, MenuItem, Tooltip } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -51,6 +51,19 @@ export default function HeaderAuth() {
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}>
+        {user.role === "teacher" || user.role === "admin" ? (
+          <MenuItem
+            onClick={() => {
+              close();
+              router.push("/teach");
+            }}
+          >
+            <ListItemIcon>
+              <SchoolOutlined fontSize="small" />
+            </ListItemIcon>
+            Quản lý giảng dạy
+          </MenuItem>
+        ) : null}
         <MenuItem
           onClick={() => {
             close();

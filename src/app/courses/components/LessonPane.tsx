@@ -9,10 +9,10 @@ import {
 import { Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
-import ArticleVideoPlayer from "@/components/MdxEditor/components/ArticleVideoPlayer";
+import VideoEmbed from "@/components/content/VideoEmbed";
+import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import LessonActions from "./LessonActions";
-import ReadingView from "./ReadingView";
 import UnlockForm from "./UnlockForm";
 
 export default function LessonPane({
@@ -118,7 +118,7 @@ function LessonBody({
 }) {
   if (type === "VIDEO") {
     return videoUrl ? (
-      <ArticleVideoPlayer url={videoUrl} title={title} />
+      <VideoEmbed url={videoUrl} title={title} />
     ) : (
       <EmptyNote text="Bài học video này chưa có nguồn video." />
     );
@@ -129,7 +129,10 @@ function LessonBody({
   if (type === "DISCUSSION") {
     return <EmptyNote text="Khu vực thảo luận sẽ khả dụng trong phiên bản sắp tới." />;
   }
-  return <ReadingView content={content} />;
+  if (isEmptyDoc(content)) {
+    return <EmptyNote text="Nội dung bài đọc sẽ sớm được cập nhật." />;
+  }
+  return <Box sx={{ maxWidth: 720 }}>{renderDoc(content)}</Box>;
 }
 
 function LockedView({ module }: { module: PlayerModule }) {

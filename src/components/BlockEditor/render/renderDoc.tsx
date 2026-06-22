@@ -1,0 +1,165 @@
+import { Box, Divider, Typography } from "@mui/material";
+import type { ReactNode } from "react";
+import Callout, { type CalloutType } from "@/components/content/Callout";
+import ContentImage from "@/components/content/ContentImage";
+import VideoEmbed from "@/components/content/VideoEmbed";
+
+/**
+ * Standalone renderer: ProseMirror JSON (produced by the Tiptap editor) → React,
+ * reusing the shared Lumen content components. Server-compatible (no "use
+ * client") so the player renders lesson bodies on the server. Keep node coverage
+ * in sync with src/components/BlockEditor/extensions. See redesign doc §3.
+ */
+
+interface PMMark {
+  type: string;
+  attrs?: Record<string, unknown>;
+}
+interface PMNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: PMNode[];
+  marks?: PMMark[];
+  text?: string;
+}
+
+function str(value: unknown, fallback = ""): string {
+  return typeof value === "string" ? value : fallback;
+}
+
+function renderText(node: PMNode, key: number): ReactNode {
+  let el: ReactNode = node.text ?? "";
+  for (const mark of node.marks ?? []) {
+    switch (mark.type) {
+      case "bold":
+        el = <strong>{el}</strong>;
+        break;
+      case "italic":
+        el = <em>{el}</em>;
+        break;
+      case "strike":
+        el = <s>{el}</s>;
+        break;
+      case "underline":
+        el = <u>{el}</u>;
+        break;
+      case "code":
+        el = (
+          <Box component="code" sx={{ px: 0.5, py: 0.25, borderRadius: 1, bgcolor: "action.hover", fontFamily: "var(--font-mono)", fontSize: "0.9em" }}>
+            {el}
+          </Box>
+        );
+        break;
+      case "link":
+        el = (
+          <a href={str(mark.attrs?.href, "#")} target="_blank" rel="noopener noreferrer">
+            {el}
+          </a>
+        );
+        break;
+    }
+  }
+  return <span key={key}>{el}</span>;
+}
+
+function renderChildren(nodes?: PMNode[]): ReactNode {
+  return (nodes ?? []).map((n, i) => renderNode(n, i));
+}
+
+function renderNode(node: PMNode, key: number): ReactNode {
+  const align = str(node.attrs?.textAlign, "left") as "left" | "center" | "right";
+  switch (node.type) {
+    case "paragraph":
+      return (
+        <Typography key={key} variant="body1" sx={{ mb: 2, textAlign: align }}>
+          {renderChildren(node.content)}
+        </Typography>
+      );
+    case "heading": {
+      const level = typeof node.attrs?.level === "number" ? node.attrs.level : 1;
+      const variant = level === 1 ? "h2" : level === 2 ? "h3" : "h4";
+      return (
+        <Typography key={key} variant={variant} sx={{ mt: 3, mb: 1, textAlign: align }}>
+          {renderChildren(node.content)}
+        </Typography>
+      );
+    }
+    case "bulletList":
+      return (
+        <Box key={key} component="ul" sx={{ pl: 3, mb: 2 }}>
+          {renderChildren(node.content)}
+        </Box>
+      );
+    case "orderedList":
+      return (
+        <Box key={key} component="ol" sx={{ pl: 3, mb: 2 }}>
+          {renderChildren(node.content)}
+        </Box>
+      );
+    case "listItem":
+      return (
+        <Box key={key} component="li" sx={{ mb: 0.5, "& > p": { mb: 0.5 } }}>
+          {renderChildren(node.content)}
+        </Box>
+      );
+    case "blockquote":
+      return (
+        <Box key={key} component="blockquote" sx={{ borderLeft: "4px solid", borderColor: "divider", pl: 2, my: 2, color: "text.secondary" }}>
+          {renderChildren(node.content)}
+        </Box>
+      );
+    case "codeBlock":
+      return (
+        <Box key={key} component="pre" sx={{ p: 2, my: 2, borderRadius: 2, bgcolor: "action.hover", overflowX: "auto", fontFamily: "var(--font-mono)", fontSize: "0.9em" }}>
+          <code>{(node.content ?? []).map((c) => c.text ?? "").join("")}</code>
+        </Box>
+      );
+    case "horizontalRule":
+      return <Divider key={key} sx={{ my: 3 }} />;
+    case "hardBreak":
+      return <br key={key} />;
+    case "callout":
+      return (
+        <Callout key={key} type={str(node.attrs?.type, "info") as CalloutType}>
+          {renderChildren(node.content)}
+        </Callout>
+      );
+    case "contentImage":
+      return <ContentImage key={key} src={str(node.attrs?.src)} alt={str(node.attrs?.alt)} caption={str(node.attrs?.caption)} />;
+    case "videoEmbed":
+      return <VideoEmbed key={key} url={str(node.attrs?.url)} title={str(node.attrs?.title)} caption={str(node.attrs?.caption)} />;
+    case "table":
+      return (
+        <Box key={key} sx={{ overflowX: "auto", my: 2 }}>
+          <Box component="table" sx={{ borderCollapse: "collapse", width: "100%", "& td, & th": { border: "1px solid", borderColor: "divider", p: 1, textAlign: "left" }, "& th": { bgcolor: "action.hover", fontWeight: 700 } }}>
+            <tbody>{renderChildren(node.content)}</tbody>
+          </Box>
+        </Box>
+      );
+    case "tableRow":
+      return <tr key={key}>{renderChildren(node.content)}</tr>;
+    case "tableHeader":
+      return <th key={key}>{renderChildren(node.content)}</th>;
+    case "tableCell":
+      return <td key={key}>{renderChildren(node.content)}</td>;
+    case "text":
+      return renderText(node, key);
+    default:
+      return <span key={key}>{renderChildren(node.content)}</span>;
+  }
+}
+
+/** Render a stored Tiptap document. Returns null for empty/invalid input. */
+export function renderDoc(doc: unknown): ReactNode {
+  if (!doc || typeof doc !== "object") return null;
+  const d = doc as PMNode;
+  if (d.type !== "doc" || !Array.isArray(d.content) || d.content.length === 0) return null;
+  return <>{renderChildren(d.content)}</>;
+}
+
+/** True when the document has no renderable content. */
+export function isEmptyDoc(doc: unknown): boolean {
+  if (!doc || typeof doc !== "object") return true;
+  const d = doc as PMNode;
+  return d.type !== "doc" || !Array.isArray(d.content) || d.content.length === 0;
+}

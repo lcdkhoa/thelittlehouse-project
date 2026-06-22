@@ -1,4 +1,5 @@
-import type { LocalizedString } from "@/utils/get-learning-post";
+/** A field that may be a plain string or a localized `{ en, vi }` pair. */
+export type LocalizedString = { en: string; vi?: string };
 
 /**
  * Resolves a localized or plain string to the requested locale.

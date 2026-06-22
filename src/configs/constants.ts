@@ -1,12 +1,11 @@
 // ─── Cấu hình tĩnh toàn site ──────────────────────────────────────────────────
-// App chỉ có MỘT module (Learning) nên không còn khái niệm "sections"/nav menu.
-// `/` redirect sang /learning (xem src/app/page.tsx).
+// Nền tảng khoá học: `/` redirect sang /courses (xem src/app/page.tsx).
 
 /** Route gốc — dùng cho logo (Header). */
 export const HOME = "/";
 
-/** Route mặc định của app (module Learning). */
-export const DEFAULT_ROUTE = "/learning";
+/** Route mặc định của app (danh sách khoá học). */
+export const DEFAULT_ROUTE = "/courses";
 
 /** Tên & tiêu đề site (document.title fallback, OG, …). */
 export const SITE_NAME = "Littlehouse";

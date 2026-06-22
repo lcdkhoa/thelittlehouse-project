@@ -1,0 +1,89 @@
+"use client";
+
+import { Add } from "@mui/icons-material";
+import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from "@mui/material";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/[đĐ]/gi, "d")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+
+export default function CreateCourseButton() {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
+  const [excerpt, setExcerpt] = useState("");
+  const [slugEdited, setSlugEdited] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const create = async () => {
+    setPending(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/courses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, slug: slug || slugify(title), excerpt }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "Tạo khoá học thất bại.");
+      router.push(`/teach/courses/${json.data.id}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+      setPending(false);
+    }
+  };
+
+  return (
+    <>
+      <Button variant="contained" startIcon={<Add />} onClick={() => setOpen(true)}>
+        Tạo khoá học
+      </Button>
+      <Dialog open={open} onClose={() => !pending && setOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Tạo khoá học mới</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            {error ? <Alert severity="error">{error}</Alert> : null}
+            <TextField
+              label="Tiêu đề"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (!slugEdited) setSlug(slugify(e.target.value));
+              }}
+              fullWidth
+              autoFocus
+            />
+            <TextField
+              label="Slug"
+              value={slug}
+              onChange={(e) => {
+                setSlug(e.target.value);
+                setSlugEdited(true);
+              }}
+              helperText="Chữ thường, nối bằng dấu gạch ngang."
+              fullWidth
+            />
+            <TextField label="Mô tả ngắn" value={excerpt} onChange={(e) => setExcerpt(e.target.value)} fullWidth multiline minRows={2} />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setOpen(false)} disabled={pending}>
+            Huỷ
+          </Button>
+          <Button variant="contained" onClick={create} disabled={pending || !title.trim() || !excerpt.trim()}>
+            {pending ? "Đang tạo…" : "Tạo"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+    </>
+  );
+}

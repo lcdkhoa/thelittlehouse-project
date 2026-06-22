@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
+import { DEFAULT_ROUTE } from "@/configs/constants";
 
-// The site is now a single module. The root route forwards to /learning.
+// The root route forwards to the courses index (the platform's home).
 export default function Home() {
-  redirect("/learning");
+  redirect(DEFAULT_ROUTE);
 }

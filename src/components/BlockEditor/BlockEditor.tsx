@@ -1,0 +1,113 @@
+"use client";
+
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { EditorContent, useEditor } from "@tiptap/react";
+import { useEffect, useState } from "react";
+import { buildExtensions } from "./extensions";
+import Toolbar from "./Toolbar";
+
+/**
+ * Reading-lesson content editor. Loads the stored Tiptap document from the gated
+ * content API, edits it, and saves it back. The same document is rendered in the
+ * player by renderDoc. Used by the teacher lesson editor.
+ */
+export default function BlockEditor({ lessonId }: { lessonId: string }) {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+
+  const editor = useEditor({
+    extensions: buildExtensions(),
+    content: "",
+    immediatelyRender: false, // required for Next SSR
+    onUpdate: () => setDirty(true),
+  });
+
+  useEffect(() => {
+    if (!editor) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/lessons/${lessonId}/content`);
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error ?? "Không tải được nội dung.");
+        if (active && json.data?.content) editor.commands.setContent(json.data.content);
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : "Lỗi tải nội dung.");
+      } finally {
+        if (active) {
+          setLoading(false);
+          setDirty(false);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [editor, lessonId]);
+
+  const save = async () => {
+    if (!editor) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/lessons/${lessonId}/content`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content: editor.getJSON() }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "Lưu thất bại.");
+      setDirty(false);
+      setSavedAt(new Date().toLocaleTimeString());
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Lỗi lưu.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 3, overflow: "hidden", bgcolor: "background.paper" }}>
+      <Toolbar editor={editor} />
+      {error ? (
+        <Alert severity="error" sx={{ m: 2 }}>
+          {error}
+        </Alert>
+      ) : null}
+      <Box
+        sx={{
+          minHeight: 320,
+          px: { xs: 2, md: 4 },
+          py: 3,
+          "& .ProseMirror": { outline: "none", minHeight: 280 },
+          "& .ProseMirror p.is-editor-empty:first-of-type::before": {
+            content: "attr(data-placeholder)",
+            color: "text.disabled",
+            float: "left",
+            height: 0,
+            pointerEvents: "none",
+          },
+        }}
+      >
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+            <CircularProgress />
+          </Box>
+        ) : (
+          <EditorContent editor={editor} />
+        )}
+      </Box>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 2, p: 2, borderTop: "1px solid", borderColor: "divider" }}>
+        <Button variant="contained" onClick={save} disabled={saving || loading || !dirty}>
+          {saving ? "Đang lưu…" : "Lưu nội dung"}
+        </Button>
+        <Typography variant="caption" color="text.secondary">
+          {dirty ? "Có thay đổi chưa lưu" : savedAt ? `Đã lưu lúc ${savedAt}` : "Đã đồng bộ"}
+        </Typography>
+      </Stack>
+    </Box>
+  );
+}
