@@ -1,7 +1,8 @@
 "use client";
 
 import VideocamOutlinedIcon from "@mui/icons-material/VideocamOutlined";
-import { Box, Button, Chip, Stack, TextField } from "@mui/material";
+import { Box, Button, Chip, Stack } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
@@ -69,7 +70,7 @@ export default function VideoUrlDialog({
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
-        <TextField
+        <ModernTextField
           label="URL video"
           placeholder="https://youtube.com/watch?v=… · vimeo.com/… · …mp4"
           value={url}
@@ -86,12 +87,12 @@ export default function VideoUrlDialog({
             )
           ) : null}
         </Box>
-        <TextField
+        <ModernTextField
           label="Chú thích (tuỳ chọn)"
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
           fullWidth
-          multiline
+          kind="textarea"
           minRows={2}
         />
       </Stack>

@@ -1,7 +1,8 @@
 "use client";
 
 import { LockOutlined } from "@mui/icons-material";
-import { Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
@@ -52,9 +53,9 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
             {error}
           </ModernAlert>
         ) : null}
-        <TextField
+        <ModernTextField
           label="Mật khẩu"
-          type="password"
+          kind="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required

@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
+import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -65,9 +66,9 @@ function ResetPasswordInner() {
       <Box component="form" onSubmit={submit}>
         <Stack spacing={2}>
           {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
-          <TextField
+          <ModernTextField
             label="Mật khẩu mới"
-            type="password"
+            kind="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -75,9 +76,9 @@ function ResetPasswordInner() {
             helperText="Tối thiểu 8 ký tự."
             fullWidth
           />
-          <TextField
+          <ModernTextField
             label="Nhập lại mật khẩu"
-            type="password"
+            kind="password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             required

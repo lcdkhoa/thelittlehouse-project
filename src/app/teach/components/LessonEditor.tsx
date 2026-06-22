@@ -1,16 +1,8 @@
 "use client";
 
 import { OpenInNew } from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  FormControlLabel,
-  MenuItem,
-  Stack,
-  Switch,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Box, Button, FormControlLabel, MenuItem, Stack, Switch, Typography } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -108,14 +100,14 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
       ) : null}
 
       <Stack spacing={2} sx={{ mb: 4 }}>
-        <TextField
+        <ModernTextField
           label="Tiêu đề"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           fullWidth
         />
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <TextField
+          <ModernTextField
             select
             label="Loại bài học"
             value={type}
@@ -127,8 +119,8 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
                 {t}
               </MenuItem>
             ))}
-          </TextField>
-          <TextField
+          </ModernTextField>
+          <ModernTextField
             label="Thời lượng (phút)"
             type="number"
             value={minutes}

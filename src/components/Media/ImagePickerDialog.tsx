@@ -9,9 +9,9 @@ import {
   LinearProgress,
   Tab,
   Tabs,
-  TextField,
   Typography,
 } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import { useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
@@ -232,7 +232,7 @@ export default function ImagePickerDialog({
             {uploading ? <LinearProgress sx={{ mt: 2, borderRadius: 1 }} /> : null}
           </Box>
         ) : (
-          <TextField
+          <ModernTextField
             label="URL ảnh"
             placeholder="https://…"
             value={directUrl}
@@ -276,20 +276,20 @@ export default function ImagePickerDialog({
 
         {withMeta ? (
           <Box sx={{ mt: 2.5, display: "flex", flexDirection: "column", gap: 1.5 }}>
-            <TextField
+            <ModernTextField
               label="Alt (mô tả ảnh)"
               value={alt}
               onChange={(e) => setAlt(e.target.value)}
               fullWidth
               size="small"
             />
-            <TextField
+            <ModernTextField
               label="Chú thích (tuỳ chọn)"
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               fullWidth
               size="small"
-              multiline
+              kind="textarea"
               minRows={2}
             />
           </Box>

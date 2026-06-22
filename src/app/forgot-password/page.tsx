@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
+import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useState } from "react";
@@ -50,7 +51,7 @@ export default function ForgotPasswordPage() {
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2}>
             {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
-            <TextField
+            <ModernTextField
               label="Email"
               type="email"
               value={email}

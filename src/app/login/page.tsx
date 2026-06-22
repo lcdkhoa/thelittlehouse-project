@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
+import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -93,7 +94,7 @@ export default function LoginPage() {
           ) : null}
           <Box component="form" onSubmit={submit}>
             <Stack spacing={2}>
-              <TextField
+              <ModernTextField
                 label="Email"
                 type="email"
                 value={email}
@@ -103,9 +104,9 @@ export default function LoginPage() {
                 fullWidth
               />
               {mode === "password" ? (
-                <TextField
+                <ModernTextField
                   label="Mật khẩu"
-                  type="password"
+                  kind="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required

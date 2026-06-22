@@ -9,9 +9,9 @@ import {
   CircularProgress,
   IconButton,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
@@ -152,20 +152,25 @@ export default function DiscussionThread({
             </Button>
           ) : null}
           {canDelete(m) ? (
-            <IconButton size="small" color="error" onClick={() => setPendingDelete(m.id)} disabled={busy}>
+            <IconButton
+              size="small"
+              color="error"
+              onClick={() => setPendingDelete(m.id)}
+              disabled={busy}
+            >
               <DeleteOutlined fontSize="small" />
             </IconButton>
           ) : null}
         </Stack>
         {replyTo === m.id ? (
           <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-            <TextField
+            <ModernTextField
               size="small"
               fullWidth
               placeholder="Viết trả lời…"
               value={replyBody}
               onChange={(e) => setReplyBody(e.target.value)}
-              multiline
+              kind="textarea"
             />
             <Button
               variant="contained"
@@ -187,12 +192,12 @@ export default function DiscussionThread({
 
       {isAuthenticated ? (
         <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-          <TextField
+          <ModernTextField
             fullWidth
             placeholder="Chia sẻ suy nghĩ của bạn…"
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            multiline
+            kind="textarea"
             minRows={2}
           />
           <Button

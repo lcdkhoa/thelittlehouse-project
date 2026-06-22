@@ -8,9 +8,9 @@ import {
   Radio,
   RadioGroup,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -77,7 +77,7 @@ export default function SignupPage() {
       ) : null}
       <Box component="form" onSubmit={submit}>
         <Stack spacing={2}>
-          <TextField
+          <ModernTextField
             label="Họ tên"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -85,7 +85,7 @@ export default function SignupPage() {
             autoComplete="name"
             fullWidth
           />
-          <TextField
+          <ModernTextField
             label="Email"
             type="email"
             value={email}
@@ -94,9 +94,9 @@ export default function SignupPage() {
             autoComplete="email"
             fullWidth
           />
-          <TextField
+          <ModernTextField
             label="Mật khẩu"
-            type="password"
+            kind="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required

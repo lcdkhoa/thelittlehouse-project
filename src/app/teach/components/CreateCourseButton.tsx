@@ -1,7 +1,8 @@
 "use client";
 
 import { Add } from "@mui/icons-material";
-import { Button, Stack, TextField } from "@mui/material";
+import { Button, Stack } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
@@ -74,7 +75,7 @@ export default function CreateCourseButton() {
       >
         <Stack spacing={2} sx={{ mt: 1 }}>
           {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
-          <TextField
+          <ModernTextField
             label="Tiêu đề"
             value={title}
             onChange={(e) => {
@@ -84,7 +85,7 @@ export default function CreateCourseButton() {
             fullWidth
             autoFocus
           />
-          <TextField
+          <ModernTextField
             label="Slug"
             value={slug}
             onChange={(e) => {
@@ -94,12 +95,12 @@ export default function CreateCourseButton() {
             helperText="Chữ thường, nối bằng dấu gạch ngang."
             fullWidth
           />
-          <TextField
+          <ModernTextField
             label="Mô tả ngắn"
             value={excerpt}
             onChange={(e) => setExcerpt(e.target.value)}
             fullWidth
-            multiline
+            kind="textarea"
             minRows={2}
           />
         </Stack>

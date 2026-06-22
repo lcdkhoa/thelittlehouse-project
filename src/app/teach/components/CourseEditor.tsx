@@ -23,10 +23,10 @@ import {
   Paper,
   Stack,
   Switch,
-  TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -117,7 +117,10 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
   }>(null);
   const [lessonDialog, setLessonDialog] = useState<null | { moduleId: string }>(null);
   // Inline delete confirmation (replaces window.confirm).
-  const [confirmState, setConfirmState] = useState<null | { message: string; onConfirm: () => void }>(null);
+  const [confirmState, setConfirmState] = useState<null | {
+    message: string;
+    onConfirm: () => void;
+  }>(null);
 
   const reorder = (
     list: { id: string; sortOrder: number }[],
@@ -185,50 +188,65 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
         {!course.published ? " · Bản nháp" : ""}
       </Typography>
 
-      {/* ── Course metadata drawer (left) ── */}
+      {/* ── Course metadata drawer (right) ── */}
       <Drawer
-        anchor="left"
+        anchor="right"
         open={infoOpen}
         onClose={() => setInfoOpen(false)}
-        slotProps={{ paper: { sx: { width: { xs: "100%", sm: 440 }, p: 3 } } }}
+        slotProps={{
+          paper: {
+            sx: {
+              width: { xs: "100%", sm: "40vw" },
+              minWidth: { sm: 360 },
+              p: 3,
+              display: "flex",
+              flexDirection: "column",
+            },
+          },
+        }}
       >
         <Stack
           direction="row"
-          sx={{ alignItems: "center", justifyContent: "space-between", mb: 2 }}
+          sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexShrink: 0 }}
         >
           <Typography variant="h5">Thông tin khoá học</Typography>
           <IconButton onClick={() => setInfoOpen(false)}>
             <Close />
           </IconButton>
         </Stack>
-        <Stack spacing={2}>
-          <TextField
+        <Stack
+          spacing={2}
+          sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", pt: 1, px: 0.5, pr: 1.5 }}
+        >
+          <ModernTextField
             label="Tiêu đề"
             value={meta.title}
             onChange={(e) => setMeta({ ...meta, title: e.target.value })}
             fullWidth
           />
-          <TextField
+          <ModernTextField
             label="Slug"
             value={meta.slug}
             onChange={(e) => setMeta({ ...meta, slug: e.target.value })}
             fullWidth
           />
-          <TextField
+          <ModernTextField
             label="Mô tả ngắn"
             value={meta.excerpt}
             onChange={(e) => setMeta({ ...meta, excerpt: e.target.value })}
             fullWidth
-            multiline
-            minRows={2}
+            kind="textarea"
+            rows={3}
+            sx={{ "& textarea": { resize: "vertical" } }}
           />
-          <TextField
+          <ModernTextField
             label="Mô tả chi tiết"
             value={meta.description}
             onChange={(e) => setMeta({ ...meta, description: e.target.value })}
             fullWidth
-            multiline
-            minRows={2}
+            kind="textarea"
+            rows={4}
+            sx={{ "& textarea": { resize: "vertical" } }}
           />
 
           {/* Cover image — picker dialog instead of a raw URL field */}
@@ -273,20 +291,18 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             </Stack>
           </Box>
 
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-            <TextField
-              label="Danh mục"
-              value={meta.category}
-              onChange={(e) => setMeta({ ...meta, category: e.target.value })}
-              fullWidth
-            />
-            <TextField
-              label="Thẻ (phân tách bằng dấu phẩy)"
-              value={meta.tags}
-              onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
-              fullWidth
-            />
-          </Stack>
+          <ModernTextField
+            label="Danh mục"
+            value={meta.category}
+            onChange={(e) => setMeta({ ...meta, category: e.target.value })}
+            fullWidth
+          />
+          <ModernTextField
+            label="Thẻ (phân tách bằng dấu phẩy)"
+            value={meta.tags}
+            onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
+            fullWidth
+          />
           <FormControlLabel
             control={
               <Switch
@@ -296,6 +312,22 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             }
             label={meta.published ? "Đã xuất bản (học viên thấy được)" : "Bản nháp"}
           />
+        </Stack>
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{
+            justifyContent: "flex-end",
+            pt: 2,
+            mt: 1,
+            borderTop: "1px solid",
+            borderColor: "divider",
+            flexShrink: 0,
+          }}
+        >
+          <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
+            Đóng
+          </Button>
           <Button variant="contained" onClick={saveMeta} disabled={busy}>
             Lưu thông tin
           </Button>
@@ -385,7 +417,8 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                   onClick={() =>
                     setConfirmState({
                       message: `Xoá mô-đun “${mod.title}” và toàn bộ bài học?`,
-                      onConfirm: () => run(() => api(`/api/modules/${mod.id}`, "DELETE"), "Đã xoá mô-đun"),
+                      onConfirm: () =>
+                        run(() => api(`/api/modules/${mod.id}`, "DELETE"), "Đã xoá mô-đun"),
                     })
                   }
                 >
@@ -438,7 +471,8 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                     onClick={() =>
                       setConfirmState({
                         message: `Xoá bài học “${lesson.title}”?`,
-                        onConfirm: () => run(() => api(`/api/lessons/${lesson.id}`, "DELETE"), "Đã xoá bài học"),
+                        onConfirm: () =>
+                          run(() => api(`/api/lessons/${lesson.id}`, "DELETE"), "Đã xoá bài học"),
                       })
                     }
                   >
@@ -582,22 +616,22 @@ function ModuleDialog({
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
-        <TextField
+        <ModernTextField
           label="Tiêu đề"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           fullWidth
           autoFocus
         />
-        <TextField
+        <ModernTextField
           label="Tóm tắt"
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
           fullWidth
-          multiline
+          kind="textarea"
           minRows={2}
         />
-        <TextField
+        <ModernTextField
           select
           label="Loại mô-đun"
           value={kind}
@@ -609,13 +643,13 @@ function ModuleDialog({
               {k}
             </MenuItem>
           ))}
-        </TextField>
+        </ModernTextField>
         <Divider textAlign="left">
           <Typography variant="caption">Khoá truy cập (tuỳ chọn)</Typography>
         </Divider>
-        <TextField
+        <ModernTextField
           label={d.hasPassword ? "Đặt mật khẩu mới" : "Mật khẩu"}
-          type="password"
+          kind="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           fullWidth
@@ -636,7 +670,7 @@ function ModuleDialog({
           />
         ) : null}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <TextField
+          <ModernTextField
             label="Mở từ"
             type="datetime-local"
             value={from}
@@ -644,7 +678,7 @@ function ModuleDialog({
             fullWidth
             slotProps={{ inputLabel: { shrink: true } }}
           />
-          <TextField
+          <ModernTextField
             label="Đóng vào"
             type="datetime-local"
             value={until}
@@ -695,14 +729,14 @@ function LessonDialog({
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
-        <TextField
+        <ModernTextField
           label="Tiêu đề"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           fullWidth
           autoFocus
         />
-        <TextField
+        <ModernTextField
           select
           label="Loại bài học"
           value={type}
@@ -714,7 +748,7 @@ function LessonDialog({
               {t}
             </MenuItem>
           ))}
-        </TextField>
+        </ModernTextField>
       </Stack>
     </ModernDialog>
   );

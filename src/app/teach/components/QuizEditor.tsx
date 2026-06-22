@@ -12,9 +12,9 @@ import {
   MenuItem,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -145,7 +145,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
     <Stack spacing={2}>
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
-      <TextField
+      <ModernTextField
         label="Điểm đạt (%)"
         type="number"
         value={passingScore}
@@ -169,16 +169,16 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
             </IconButton>
           </Stack>
           <Stack spacing={1.5}>
-            <TextField
+            <ModernTextField
               label="Câu hỏi"
               value={q.prompt}
               onChange={(e) => update(qi, { prompt: e.target.value })}
               fullWidth
-              multiline
+              kind="textarea"
               minRows={2}
             />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <TextField
+              <ModernTextField
                 select
                 label="Loại"
                 value={q.type}
@@ -190,8 +190,8 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
                     {t}
                   </MenuItem>
                 ))}
-              </TextField>
-              <TextField
+              </ModernTextField>
+              <ModernTextField
                 label="Điểm"
                 type="number"
                 value={q.points}
@@ -215,7 +215,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
                   label=""
                   sx={{ m: 0 }}
                 />
-                <TextField
+                <ModernTextField
                   value={o.text}
                   onChange={(e) => setOption(qi, oi, { text: e.target.value })}
                   placeholder={`Lựa chọn ${oi + 1}`}
@@ -244,12 +244,12 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
               </Button>
             </Box>
 
-            <TextField
+            <ModernTextField
               label="Giải thích (hiện sau khi nộp)"
               value={q.explanation}
               onChange={(e) => update(qi, { explanation: e.target.value })}
               fullWidth
-              multiline
+              kind="textarea"
               minRows={1}
             />
           </Stack>

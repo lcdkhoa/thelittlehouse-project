@@ -1,17 +1,7 @@
 "use client";
 
-import { Search } from "@mui/icons-material";
-import {
-  Box,
-  Chip,
-  InputAdornment,
-  Tab,
-  Tabs,
-  TextField,
-  Typography,
-  useMediaQuery,
-  useTheme,
-} from "@mui/material";
+import { Box, Chip, Tab, Tabs, Typography, useMediaQuery, useTheme } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import type React from "react";
 
 export interface FilterOption {
@@ -107,27 +97,14 @@ export default function SearchFilterBar({
       >
         {/* Search */}
         <Box sx={{ width: { xs: "100%", md: "340px" }, flexShrink: 0 }}>
-          <TextField
+          <ModernTextField
+            kind="search"
             fullWidth
             variant="outlined"
             placeholder={searchPlaceholder}
             value={searchQuery}
             onChange={onSearchChange}
             sx={inputSx}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <Search
-                      sx={{
-                        color: theme.palette.text.secondary,
-                        fontSize: "1.1rem",
-                      }}
-                    />
-                  </InputAdornment>
-                ),
-              },
-            }}
           />
         </Box>
 
