@@ -1,0 +1,187 @@
+"use client";
+
+import { CheckCircle, Cancel } from "@mui/icons-material";
+import {
+  Alert,
+  Box,
+  Button,
+  Checkbox,
+  Chip,
+  CircularProgress,
+  FormControlLabel,
+  Paper,
+  Radio,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+
+interface Option {
+  id: string;
+  text: string;
+}
+interface Question {
+  id: string;
+  prompt: string;
+  type: string;
+  points: number;
+  options: Option[];
+}
+interface Quiz {
+  passingScore: number;
+  questions: Question[];
+}
+interface QResult {
+  questionId: string;
+  correct: boolean;
+  correctOptionIds: string[];
+  explanation: string | null;
+}
+interface SubmitResult {
+  score: number;
+  passed: boolean;
+  passingScore: number;
+  results: QResult[];
+}
+
+export default function QuizRunner({ lessonId, isAuthenticated }: { lessonId: string; isAuthenticated: boolean }) {
+  const router = useRouter();
+  const [quiz, setQuiz] = useState<Quiz | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [answers, setAnswers] = useState<Record<string, string[]>>({});
+  const [result, setResult] = useState<SubmitResult | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/lessons/${lessonId}/quiz`);
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "Không tải được bài trắc nghiệm.");
+      setQuiz(json.data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Lỗi tải.");
+    } finally {
+      setLoading(false);
+    }
+  }, [lessonId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const select = (q: Question, optionId: string) => {
+    setAnswers((prev) => {
+      const current = prev[q.id] ?? [];
+      if (q.type === "MULTIPLE_CHOICE") {
+        return { ...prev, [q.id]: current.includes(optionId) ? current.filter((x) => x !== optionId) : [...current, optionId] };
+      }
+      return { ...prev, [q.id]: [optionId] };
+    });
+  };
+
+  const submit = async () => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/lessons/${lessonId}/quiz/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "Nộp bài thất bại.");
+      setResult(json.data);
+      router.refresh(); // reflect completion in the rail/progress
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Lỗi nộp bài.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const retake = () => {
+    setResult(null);
+    setAnswers({});
+  };
+
+  if (loading) {
+    return (
+      <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+  if (!quiz) return <Alert severity="info">Bài trắc nghiệm này chưa có câu hỏi.</Alert>;
+
+  const resultFor = (qid: string) => result?.results.find((r) => r.questionId === qid);
+
+  return (
+    <Stack spacing={2}>
+      {error ? <Alert severity="error">{error}</Alert> : null}
+      {!isAuthenticated ? <Alert severity="info">Đăng nhập để làm bài và lưu kết quả.</Alert> : null}
+
+      {result ? (
+        <Alert severity={result.passed ? "success" : "warning"} icon={result.passed ? <CheckCircle /> : undefined}>
+          Điểm của bạn: <b>{result.score}%</b> — {result.passed ? "Đạt" : `Chưa đạt (cần ${result.passingScore}%)`}
+        </Alert>
+      ) : null}
+
+      {quiz.questions.map((q, qi) => {
+        const r = resultFor(q.id);
+        const selected = answers[q.id] ?? [];
+        return (
+          <Paper key={q.id} variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
+            <Stack direction="row" sx={{ gap: 1, mb: 1 }}>
+              <Typography variant="body1" sx={{ flex: 1, fontWeight: 600 }}>
+                {qi + 1}. {q.prompt}
+              </Typography>
+              {r ? (
+                <Chip size="small" color={r.correct ? "success" : "error"} icon={r.correct ? <CheckCircle /> : <Cancel />} label={r.correct ? "Đúng" : "Sai"} />
+              ) : null}
+            </Stack>
+            <Stack>
+              {q.options.map((o) => {
+                const checked = selected.includes(o.id);
+                const isAnswerKey = r?.correctOptionIds.includes(o.id);
+                return (
+                  <FormControlLabel
+                    key={o.id}
+                    control={
+                      q.type === "MULTIPLE_CHOICE" ? (
+                        <Checkbox checked={checked} disabled={!!result || !isAuthenticated} onChange={() => select(q, o.id)} />
+                      ) : (
+                        <Radio checked={checked} disabled={!!result || !isAuthenticated} onChange={() => select(q, o.id)} />
+                      )
+                    }
+                    label={o.text}
+                    sx={{ ...(isAnswerKey ? { "& .MuiFormControlLabel-label": { fontWeight: 700, color: "success.main" } } : {}) }}
+                  />
+                );
+              })}
+            </Stack>
+            {r?.explanation ? (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1, fontStyle: "italic" }}>
+                {r.explanation}
+              </Typography>
+            ) : null}
+          </Paper>
+        );
+      })}
+
+      <Box>
+        {result ? (
+          <Button variant="outlined" onClick={retake}>
+            Làm lại
+          </Button>
+        ) : (
+          <Button variant="contained" onClick={submit} disabled={submitting || !isAuthenticated}>
+            {submitting ? "Đang nộp…" : "Nộp bài"}
+          </Button>
+        )}
+      </Box>
+    </Stack>
+  );
+}

@@ -1,0 +1,89 @@
+import type { NextRequest } from "next/server";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { getAuthContext, requirePermission } from "@/lib/auth";
+import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { prisma } from "@/lib/prisma";
+import { quizSchema } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+// ─── GET /api/lessons/[id]/quiz ───────────────────────────────────────────────
+// Owner/admin get the full quiz (incl. correct answers, for authoring). Students
+// get it with `isCorrect` STRIPPED, and only when the module is unlocked.
+// Returns null when no quiz exists yet.
+export async function GET(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const ctx = await getAuthContext(req);
+    const gate = await getLessonGate(id, ctx.user);
+    if (!gate) return jsonError(404, "Lesson not found");
+    if (!gate.published && !gate.isOwnerOrAdmin) return jsonError(404, "Lesson not found");
+    if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+
+    const quiz = await prisma.quiz.findUnique({
+      where: { lessonId: id },
+      include: {
+        questions: {
+          orderBy: { sortOrder: "asc" },
+          include: { options: { orderBy: { sortOrder: "asc" } } },
+        },
+      },
+    });
+    if (!quiz) return jsonOk(null);
+
+    if (gate.isOwnerOrAdmin) return jsonOk(quiz);
+
+    // Strip the answer key for learners.
+    return jsonOk({
+      ...quiz,
+      questions: quiz.questions.map((q) => ({
+        ...q,
+        explanation: null,
+        options: q.options.map(({ isCorrect: _omit, ...o }) => o),
+      })),
+    });
+  } catch (error) {
+    return handleApiError(error, "GET /api/lessons/[id]/quiz");
+  }
+}
+
+// ─── PUT /api/lessons/[id]/quiz ───────────────────────────────────────────────
+// Owner/admin replace the whole quiz (questions + options) in one transaction.
+export async function PUT(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const ctx = await getLessonContext(id);
+    if (!ctx) return jsonError(404, "Lesson not found");
+
+    await requirePermission(req, "update", "quiz", { ownerId: ctx.ownerId });
+    const data = quizSchema.parse(await req.json());
+
+    await prisma.$transaction(async (tx) => {
+      const quiz = await tx.quiz.upsert({
+        where: { lessonId: id },
+        update: { passingScore: data.passingScore },
+        create: { lessonId: id, passingScore: data.passingScore },
+      });
+      await tx.question.deleteMany({ where: { quizId: quiz.id } });
+      for (const [qi, q] of data.questions.entries()) {
+        await tx.question.create({
+          data: {
+            quizId: quiz.id,
+            prompt: q.prompt,
+            type: q.type,
+            explanation: q.explanation,
+            points: q.points,
+            sortOrder: qi,
+            options: { create: q.options.map((o, oi) => ({ text: o.text, isCorrect: o.isCorrect, sortOrder: oi })) },
+          },
+        });
+      }
+    });
+    return jsonOk({ ok: true });
+  } catch (error) {
+    return handleApiError(error, "PUT /api/lessons/[id]/quiz");
+  }
+}

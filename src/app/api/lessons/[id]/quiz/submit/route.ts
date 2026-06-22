@@ -1,0 +1,67 @@
+import type { NextRequest } from "next/server";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { requireAuth } from "@/lib/auth";
+import { getLessonGate } from "@/lib/course-access";
+import { prisma } from "@/lib/prisma";
+import { quizSubmitSchema } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+// ─── POST /api/lessons/[id]/quiz/submit ───────────────────────────────────────
+// Server-side grading. Records LessonProgress (COMPLETED iff score ≥ passingScore)
+// and auto-enrolls. Returns the score + per-question feedback (correct answers +
+// explanations are only revealed here, after submission).
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const user = await requireAuth(req);
+    const gate = await getLessonGate(id, user);
+    if (!gate) return jsonError(404, "Lesson not found");
+    if (!gate.published && !gate.isOwnerOrAdmin) return jsonError(404, "Lesson not found");
+    if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+
+    const { answers } = quizSubmitSchema.parse(await req.json());
+
+    const quiz = await prisma.quiz.findUnique({
+      where: { lessonId: id },
+      include: { questions: { include: { options: true } } },
+    });
+    if (!quiz) return jsonError(404, "Quiz not found");
+
+    let totalPoints = 0;
+    let earned = 0;
+    const results = quiz.questions.map((q) => {
+      totalPoints += q.points;
+      const correctIds = q.options.filter((o) => o.isCorrect).map((o) => o.id).sort();
+      const selected = [...(answers[q.id] ?? [])].sort();
+      const correct = correctIds.length === selected.length && correctIds.every((cid, i) => cid === selected[i]);
+      if (correct) earned += q.points;
+      return { questionId: q.id, correct, correctOptionIds: correctIds, explanation: q.explanation };
+    });
+
+    const score = totalPoints > 0 ? Math.round((earned / totalPoints) * 100) : 0;
+    const passed = score >= quiz.passingScore;
+    const completedAt = passed ? new Date() : null;
+    const status = passed ? "COMPLETED" : "IN_PROGRESS";
+
+    await prisma.$transaction([
+      prisma.lessonProgress.upsert({
+        where: { userId_lessonId: { userId: user.id, lessonId: id } },
+        update: { status, score, completedAt },
+        create: { userId: user.id, lessonId: id, status, score, completedAt },
+      }),
+      prisma.enrollment.upsert({
+        where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
+        update: { lastLessonId: id },
+        create: { userId: user.id, courseId: gate.courseId, lastLessonId: id },
+      }),
+    ]);
+
+    return jsonOk({ score, passed, passingScore: quiz.passingScore, earned, totalPoints, results });
+  } catch (error) {
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/submit");
+  }
+}

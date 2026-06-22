@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import { LESSON_TYPES } from "@/lib/validation";
+import QuizEditor from "./QuizEditor";
 
 interface LessonData {
   id: string;
@@ -124,8 +125,17 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
           </Typography>
           <BlockEditor lessonId={lesson.id} />
         </>
-      ) : type === "QUIZ" || type === "DISCUSSION" ? (
-        <Alert severity="info">Trình soạn thảo cho loại bài học này sẽ có ở phiên bản sau.</Alert>
+      ) : type === "QUIZ" ? (
+        <>
+          <Typography variant="h5" sx={{ mb: 1.5 }}>
+            Câu hỏi trắc nghiệm
+          </Typography>
+          <QuizEditor lessonId={lesson.id} />
+        </>
+      ) : type === "DISCUSSION" ? (
+        <Alert severity="info">
+          Bài thảo luận không cần soạn nội dung — khu vực thảo luận sẽ hiển thị cho học viên trong trình phát.
+        </Alert>
       ) : null}
     </Box>
   );

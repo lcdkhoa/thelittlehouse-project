@@ -12,7 +12,9 @@ import Link from "next/link";
 import VideoEmbed from "@/components/content/VideoEmbed";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
+import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
+import QuizRunner from "./QuizRunner";
 import UnlockForm from "./UnlockForm";
 
 export default function LessonPane({
@@ -22,6 +24,8 @@ export default function LessonPane({
   content,
   enrolled,
   isAuthenticated,
+  currentUserId,
+  canModerate,
   prevHref,
   nextHref,
 }: {
@@ -31,6 +35,8 @@ export default function LessonPane({
   content: unknown;
   enrolled: boolean;
   isAuthenticated: boolean;
+  currentUserId: string | null;
+  canModerate: boolean;
   prevHref: string | null;
   nextHref: string | null;
 }) {
@@ -59,7 +65,16 @@ export default function LessonPane({
         {module.lock.locked ? (
           <LockedView module={module} />
         ) : (
-          <LessonBody type={lesson.type} videoUrl={lesson.videoUrl} content={content} title={lesson.title} />
+          <LessonBody
+            type={lesson.type}
+            lessonId={lesson.id}
+            videoUrl={lesson.videoUrl}
+            content={content}
+            title={lesson.title}
+            isAuthenticated={isAuthenticated}
+            currentUserId={currentUserId}
+            canModerate={canModerate}
+          />
         )}
 
         {/* Action bar */}
@@ -107,14 +122,22 @@ export default function LessonPane({
 
 function LessonBody({
   type,
+  lessonId,
   videoUrl,
   content,
   title,
+  isAuthenticated,
+  currentUserId,
+  canModerate,
 }: {
   type: string;
+  lessonId: string;
   videoUrl: string | null;
   content: unknown;
   title: string;
+  isAuthenticated: boolean;
+  currentUserId: string | null;
+  canModerate: boolean;
 }) {
   if (type === "VIDEO") {
     return videoUrl ? (
@@ -124,10 +147,17 @@ function LessonBody({
     );
   }
   if (type === "QUIZ") {
-    return <EmptyNote text="Bài trắc nghiệm sẽ khả dụng trong phiên bản sắp tới." />;
+    return <QuizRunner lessonId={lessonId} isAuthenticated={isAuthenticated} />;
   }
   if (type === "DISCUSSION") {
-    return <EmptyNote text="Khu vực thảo luận sẽ khả dụng trong phiên bản sắp tới." />;
+    return (
+      <DiscussionThread
+        lessonId={lessonId}
+        currentUserId={currentUserId}
+        canModerate={canModerate}
+        isAuthenticated={isAuthenticated}
+      />
+    );
   }
   if (isEmptyDoc(content)) {
     return <EmptyNote text="Nội dung bài đọc sẽ sớm được cập nhật." />;

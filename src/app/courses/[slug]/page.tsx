@@ -66,6 +66,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
           content={content}
           enrolled={data.enrolled}
           isAuthenticated={Boolean(user)}
+          currentUserId={user?.id ?? null}
+          canModerate={data.isOwnerOrAdmin}
           prevHref={prevHref}
           nextHref={nextHref}
         />

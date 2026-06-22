@@ -87,3 +87,34 @@ export const lessonProgressSchema = z.object({
 export const moduleUnlockSchema = z.object({
   password: z.string().min(1, "password is required"),
 });
+
+// ─── Quiz ─────────────────────────────────────────────────────────────────────
+// A quiz is saved whole (replace-all): the questions + options for a lesson are
+// validated together and written in one transaction.
+export const quizSchema = z.object({
+  passingScore: z.number().int().min(0).max(100).default(70),
+  questions: z
+    .array(
+      z.object({
+        prompt: z.string().trim().min(1, "prompt is required"),
+        type: z.enum(QUESTION_TYPES).default("SINGLE_CHOICE"),
+        explanation: z.string().trim().min(1).optional(),
+        points: z.number().int().positive().default(1),
+        options: z
+          .array(z.object({ text: z.string().trim().min(1), isCorrect: z.boolean().default(false) }))
+          .min(2, "at least 2 options required"),
+      }),
+    )
+    .min(1, "at least 1 question required"),
+});
+
+// Student submission: map of questionId → selected optionId(s).
+export const quizSubmitSchema = z.object({
+  answers: z.record(z.string(), z.array(z.string())),
+});
+
+// ─── Discussion ───────────────────────────────────────────────────────────────
+export const discussionMessageSchema = z.object({
+  body: z.string().trim().min(1, "message is required").max(5000),
+  parentId: z.string().min(1).optional(),
+});
