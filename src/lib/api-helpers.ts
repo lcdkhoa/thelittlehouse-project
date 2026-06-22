@@ -1,0 +1,51 @@
+import { Prisma } from "@prisma/client";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { AuthError } from "./auth";
+
+/**
+ * Shared API helpers: consistent JSON success/error envelopes and centralized
+ * error mapping for the content CRUD routes.
+ */
+
+export function jsonOk<T>(data: T, status = 200) {
+  return NextResponse.json({ success: true, data }, { status });
+}
+
+export function jsonError(status: number, error: string, details?: unknown) {
+  return NextResponse.json(
+    { success: false, error, ...(details ? { details } : {}) },
+    { status },
+  );
+}
+
+/**
+ * Maps thrown errors to safe HTTP responses:
+ *  - AuthError              → 401/403
+ *  - ZodError               → 400 with field issues
+ *  - Prisma P2025 (no row)  → 404
+ *  - Prisma P2002 (unique)  → 409 conflict
+ *  - everything else        → 500 (logged, message hidden)
+ */
+export function handleApiError(error: unknown, context: string) {
+  if (error instanceof AuthError) {
+    return jsonError(error.status, error.message);
+  }
+
+  if (error instanceof z.ZodError) {
+    return jsonError(400, "Validation failed", z.treeifyError(error));
+  }
+
+  if (error instanceof Prisma.PrismaClientKnownRequestError) {
+    if (error.code === "P2025") {
+      return jsonError(404, "Resource not found");
+    }
+    if (error.code === "P2002") {
+      const target = (error.meta?.target as string[] | undefined)?.join(", ");
+      return jsonError(409, `A record with this ${target ?? "value"} already exists`);
+    }
+  }
+
+  console.error(`[${context}]`, error);
+  return jsonError(500, "Internal server error");
+}

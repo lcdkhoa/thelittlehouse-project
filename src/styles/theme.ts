@@ -1,0 +1,237 @@
+import { createTheme, type Shadows, type ThemeOptions } from "@mui/material/styles";
+
+import { color, tokens } from "./color";
+
+interface TypographyVariant extends Record<string, string | number | undefined> {
+  fontFamily: string;
+  fontSize: string;
+  fontWeight: number;
+  lineHeight?: number;
+}
+
+interface TypographyConfig {
+  fontFamily: string;
+  fontWeightLight: number;
+  fontWeightRegular: number;
+  fontWeightMedium: number;
+  fontWeightBold: number;
+  h1: TypographyVariant;
+  h2: TypographyVariant;
+  h3: TypographyVariant;
+  h4: TypographyVariant;
+  h5: TypographyVariant;
+  h6: TypographyVariant;
+  body1: TypographyVariant;
+  body2: TypographyVariant;
+  body3: TypographyVariant;
+  subtitle1: TypographyVariant;
+  button: TypographyVariant;
+  caption: TypographyVariant;
+  caption1: TypographyVariant;
+  caption2: TypographyVariant;
+  caption3: TypographyVariant;
+}
+
+// ── Font families ────────────────────────────────────────────────────────────
+// Loaded via next/font in src/app/layout.tsx, exposed as CSS variables so both
+// MUI and plain CSS resolve the same self-hosted fonts. Fallbacks keep text
+// readable (incl. Vietnamese) before the webfont swaps in.
+export const DISPLAY_FONT_FAMILY =
+  "var(--font-display), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif";
+export const BODY_FONT_FAMILY =
+  "var(--font-body), 'Lexend', -apple-system, 'Segoe UI', system-ui, sans-serif";
+export const MONO_FONT_FAMILY =
+  "var(--font-mono), 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace";
+
+// Back-compat aliases (older imports referenced these names).
+export const MONT_FONT_FAMILY = BODY_FONT_FAMILY;
+export const PLAYFAIR_FONT_FAMILY = DISPLAY_FONT_FAMILY;
+
+const typographyConfig: TypographyConfig = {
+  fontFamily: BODY_FONT_FAMILY,
+  fontWeightLight: 300,
+  fontWeightRegular: 400,
+  fontWeightMedium: 500,
+  fontWeightBold: 700,
+
+  // Display — Be Vietnam Pro, tight tracking, confident weights.
+  h1: {
+    fontFamily: DISPLAY_FONT_FAMILY,
+    fontSize: "3rem", // 48px
+    fontWeight: 800,
+    lineHeight: 1.1,
+    letterSpacing: "-0.02em",
+  },
+  h2: {
+    fontFamily: DISPLAY_FONT_FAMILY,
+    fontSize: "2.25rem", // 36px
+    fontWeight: 800,
+    lineHeight: 1.15,
+    letterSpacing: "-0.02em",
+  },
+  h3: {
+    fontFamily: DISPLAY_FONT_FAMILY,
+    fontSize: "1.75rem", // 28px
+    fontWeight: 700,
+    lineHeight: 1.2,
+    letterSpacing: "-0.01em",
+  },
+  h4: {
+    fontFamily: DISPLAY_FONT_FAMILY,
+    fontSize: "1.375rem", // 22px
+    fontWeight: 700,
+    lineHeight: 1.3,
+    letterSpacing: "-0.01em",
+  },
+  h5: {
+    fontFamily: DISPLAY_FONT_FAMILY,
+    fontSize: "1.125rem", // 18px
+    fontWeight: 700,
+    lineHeight: 1.4,
+  },
+  h6: {
+    fontFamily: BODY_FONT_FAMILY,
+    fontSize: "1rem", // 16px
+    fontWeight: 700,
+    lineHeight: 1.5,
+  },
+
+  // Body — Lexend, generous line-height for sustained reading.
+  body1: {
+    fontFamily: BODY_FONT_FAMILY,
+    fontSize: "1.0625rem", // 17px — reading size for lessons
+    fontWeight: 400,
+    lineHeight: 1.75,
+    letterSpacing: "0em",
+  },
+  body2: {
+    fontFamily: BODY_FONT_FAMILY,
+    fontSize: "0.9375rem", // 15px
+    fontWeight: 400,
+    lineHeight: 1.7,
+    letterSpacing: "0em",
+  },
+  body3: {
+    fontFamily: BODY_FONT_FAMILY,
+    fontSize: "0.8125rem", // 13px
+    fontWeight: 400,
+    lineHeight: 1.6,
+  },
+
+  subtitle1: {
+    fontFamily: BODY_FONT_FAMILY,
+    fontSize: "1.0625rem", // 17px
+    fontWeight: 500,
+    lineHeight: 1.6,
+  },
+
+  button: {
+    fontFamily: BODY_FONT_FAMILY,
+    fontSize: "0.9375rem",
+    fontWeight: 600,
+    lineHeight: 1.4,
+    letterSpacing: "0.01em",
+  },
+
+  // Captions / labels.
+  caption: {
+    fontFamily: BODY_FONT_FAMILY,
+    fontSize: "0.8125rem",
+    fontWeight: 500,
+    lineHeight: 1.4,
+  },
+  caption1: {
+    fontFamily: BODY_FONT_FAMILY,
+    fontSize: "0.8125rem",
+    fontWeight: 600,
+    lineHeight: 1.4,
+    letterSpacing: "0.02em",
+  },
+  caption2: {
+    fontFamily: BODY_FONT_FAMILY,
+    fontSize: "0.6875rem", // 11px
+    fontWeight: 500,
+    lineHeight: 1.4,
+    letterSpacing: "0.04em",
+  },
+  caption3: {
+    fontFamily: MONO_FONT_FAMILY, // data/IDs/eyebrows
+    fontSize: "0.625rem", // 10px
+    fontWeight: 500,
+    lineHeight: 1.4,
+    letterSpacing: "0.06em",
+  },
+};
+
+// ── Soft, indigo-tinted elevation (premium, light-first) ─────────────────────
+// MUI requires exactly 25 entries (index 0 = "none"). We synthesize a gentle,
+// brand-tinted ramp instead of MUI's default neutral-gray shadows.
+function buildShadows(mode: "light" | "dark"): Shadows {
+  const base =
+    mode === "light"
+      ? (level: number) =>
+          `0px ${level}px ${level * 2.2}px rgba(35,33,92,${0.04 + level * 0.012}), ` +
+          `0px ${Math.round(level / 2)}px ${level}px rgba(35,33,92,${0.03 + level * 0.006})`
+      : (level: number) =>
+          `0px ${level}px ${level * 2.2}px rgba(0,0,0,${0.32 + level * 0.02}), ` +
+          `0px ${Math.round(level / 2)}px ${level}px rgba(0,0,0,${0.24 + level * 0.012})`;
+
+  const shadows = ["none"];
+  for (let i = 1; i < 25; i += 1) shadows.push(base(i));
+  return shadows as Shadows;
+}
+
+const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => ({
+  palette: {
+    mode,
+    ...(mode === "light" ? color.light : color.dark),
+  },
+  typography: typographyConfig,
+  shape: {
+    borderRadius: tokens.radius.md, // 14px — soft, premium default
+  },
+  shadows: buildShadows(mode),
+  components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        body: {
+          // Smooth font rendering for the webfonts.
+          WebkitFontSmoothing: "antialiased",
+          MozOsxFontSmoothing: "grayscale",
+        },
+        // Visible, on-brand keyboard focus ring everywhere.
+        "*:focus-visible": {
+          outline: `2px solid ${mode === "light" ? color.light.primary.main : color.dark.primary.main}`,
+          outlineOffset: "2px",
+        },
+        "::selection": {
+          background: mode === "light" ? tokens.indigo[100] : "rgba(139,143,247,0.30)",
+        },
+      },
+    },
+    MuiButton: {
+      defaultProps: { disableElevation: true },
+      styleOverrides: {
+        root: {
+          textTransform: "none",
+          borderRadius: tokens.radius.sm, // 10px
+          fontWeight: 600,
+          paddingInline: 18,
+        },
+      },
+    },
+    MuiChip: {
+      styleOverrides: {
+        root: { borderRadius: tokens.radius.xs, fontWeight: 500 }, // 6px
+      },
+    },
+    MuiPaper: {
+      styleOverrides: {
+        rounded: { borderRadius: tokens.radius.md },
+      },
+    },
+  },
+});
+
+export const lightTheme = createTheme(createCustomTheme("light"));
+export const darkTheme = createTheme(createCustomTheme("dark"));

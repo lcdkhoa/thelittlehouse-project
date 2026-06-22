@@ -1,0 +1,123 @@
+"use client";
+
+import CloseIcon from "@mui/icons-material/Close";
+import { Box, Dialog, IconButton, Typography, useTheme, type Breakpoint } from "@mui/material";
+
+interface ModernDialogProps {
+  open: boolean;
+  onClose: () => void;
+  /** Header title, e.g. "Xóa bài viết", "Thông báo". */
+  title: React.ReactNode;
+  /** Optional icon shown left of the title. */
+  icon?: React.ReactNode;
+  /** Main content area. */
+  children: React.ReactNode;
+  /** Footer controls (e.g. Cancel / OK buttons). Hidden when omitted. */
+  footer?: React.ReactNode;
+  /** Show the close (×) button in the header. Defaults to true. */
+  showClose?: boolean;
+  maxWidth?: Breakpoint;
+}
+
+/**
+ * ModernDialog — shared dialog shell with three regions: header (title),
+ * content (children) and footer (controls). Styled to match the repo's indigo
+ * palette and dark-mode treatment (rounded corners, accent bar, soft borders).
+ */
+export default function ModernDialog({
+  open,
+  onClose,
+  title,
+  icon,
+  children,
+  footer,
+  showClose = true,
+  maxWidth = "xs",
+}: ModernDialogProps) {
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const border = isDark ? "#30363D" : "#DDE4F5";
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      maxWidth={maxWidth}
+      fullWidth
+      slotProps={{
+        paper: {
+          sx: {
+            position: "relative",
+            borderRadius: "16px",
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+            maxHeight: "calc(100% - 64px)",
+            border: `1px solid ${border}`,
+            backgroundImage: "none",
+            background: isDark
+              ? "linear-gradient(145deg, #161B22 0%, #1a2030 100%)"
+              : "linear-gradient(145deg, #FAFBFF 0%, #F0F4FF 100%)",
+            boxShadow: isDark ? "0 16px 48px rgba(0,0,0,0.55)" : "0 12px 40px rgba(79,70,229,0.18)",
+          },
+        },
+      }}
+    >
+      {/* ── Header ── */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1.25,
+          px: 3,
+          pt: 2.5,
+          pb: 1.75,
+          flexShrink: 0,
+          borderBottom: `1px solid ${border}`,
+        }}
+      >
+        {icon && (
+          <Box sx={{ display: "flex", alignItems: "center", color: "primary.main" }}>{icon}</Box>
+        )}
+        <Typography
+          variant="subtitle1"
+          component="h2"
+          sx={{ fontWeight: 700, letterSpacing: "-0.01em", flex: 1, lineHeight: 1.3 }}
+        >
+          {title}
+        </Typography>
+        {showClose && (
+          <IconButton
+            aria-label="close"
+            onClick={onClose}
+            size="small"
+            sx={{ color: theme.palette.text.secondary, mr: -0.5 }}
+          >
+            <CloseIcon sx={{ fontSize: 18 }} />
+          </IconButton>
+        )}
+      </Box>
+
+      {/* ── Content ── */}
+      <Box sx={{ px: 3, py: 2.5, flex: 1, minHeight: 0, overflowY: "auto" }}>{children}</Box>
+
+      {/* ── Footer ── */}
+      {footer && (
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: 1.25,
+            px: 3,
+            py: 2,
+            flexShrink: 0,
+            borderTop: `1px solid ${border}`,
+          }}
+        >
+          {footer}
+        </Box>
+      )}
+    </Dialog>
+  );
+}

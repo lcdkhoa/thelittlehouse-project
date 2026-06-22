@@ -1,0 +1,76 @@
+// Prisma schema for content metadata (learning notes).
+//
+// Design notes:
+// - The `provider` is the single switch for the database engine. Prisma keeps
+//   the rest of the app database-agnostic, so swapping to MySQL/SQLite/etc.
+//   means changing this line (and any provider-specific column types) only.
+// - Prisma 7 moved the connection URL out of this file. The migrate/CLI URL
+//   lives in prisma.config.ts; the runtime connection is supplied to
+//   PrismaClient via the pg driver adapter (see src/lib/prisma.ts).
+// - Content bodies (MDX) live in R2/files; only card metadata is stored here.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  // This database is shared with another app. Our tables live in a dedicated
+  // `littlehouse` schema so they never collide with objects in `public`.
+  schemas  = ["littlehouse"]
+}
+
+// ─── Authorization placeholder ────────────────────────────────────────────────
+// Not wired into any endpoint yet. Exists so future per-account ownership and
+// role-based access control can be added without a second migration: content
+// rows already carry a nullable `ownerId`, and guards in src/lib/auth.ts can
+// start resolving a real User instead of the current pass-through.
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+
+  @@schema("littlehouse")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  name      String?
+  role      Role       @default(VIEWER)
+  learnings Learning[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@map("users")
+  @@schema("littlehouse")
+}
+
+// ─── Content models ───────────────────────────────────────────────────────────
+
+model Learning {
+  id         String   @id @default(cuid())
+  title      String
+  excerpt    String
+  coverImage String
+  slug       String   @unique
+  // Stored as the source date string (e.g. "2025-05-13") to stay lossless and
+  // timezone-agnostic; the UI treats it as a display/sort value.
+  date       String
+  author     String?
+  tags       String[] @default([])
+  category   String?
+  featured   Boolean  @default(false)
+  readTime   Int?
+  // Preserves the original hand-ordered display order.
+  sortOrder  Int      @default(0)
+  ownerId    String?
+  owner      User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([ownerId])
+  @@map("learning")
+  @@schema("littlehouse")
+}

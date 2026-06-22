@@ -1,0 +1,92 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+A single-module **Learning** site built with **Next.js 16 App Router**, React 19, MUI 9 (with Emotion), TypeScript, and Prisma 7 on PostgreSQL. It serves localized (en/vi) MDX learning notes with an in-app editor. The site was carved out of a larger personal portfolio — the blogs, tools, about, and resume modules and the global header/nav have been removed, leaving only `learning`. Auth/login is the next planned step (the authorization layer is scaffolded but not yet enforcing). Deploys to Vercel automatically when a PR is merged to `master`.
+
+The root route `/` redirects to `/learning`. The site header is intentionally menu-less: it carries only the logo (links home), the weather/clock widget, and the theme toggle — there is no nav menu or mobile menu.
+
+## Commands
+
+```bash
+npm run dev              # Next dev server (localhost:3000)
+npm run build            # Production build. If types fail on stale routes (e.g. a
+                         #   removed route still referenced), delete .next and rebuild.
+npm run lint             # ESLint over the repo
+npm run format           # Prettier write; format:check to verify only
+
+npm run db:migrate       # prisma migrate dev — interactive; refuses non-interactively
+                         #   when a change drops a non-empty table (see Migrations note)
+npm run db:migrate:deploy# Apply pending migrations non-interactively (CI/destructive)
+npm run db:seed          # Seed via prisma/seed.ts (tsx) — learning notes only
+npm run db:studio        # Prisma Studio GUI
+npm run db:reset         # Drop + re-migrate + reseed (destructive)
+npm run db:generate      # Regenerate Prisma client after schema changes
+```
+
+There is no test runner configured. After editing `prisma/schema.prisma`, run `db:generate` (and a migration) before relying on the client types.
+
+### Migrations note
+
+`prisma migrate dev` is interactive and **refuses to run in this non-interactive environment** when a migration would drop a non-empty table (even with `--create-only`). To apply such a change: hand-author the migration SQL under `prisma/migrations/<timestamp>_<name>/migration.sql` (match the format of the existing `_init` migration — drop FKs then tables), then apply with `npm run db:migrate:deploy`.
+
+## Environment
+
+Copy `.env.sample` → `.env.local` (the docs in `.env.sample` are written in Vietnamese, and some keys there belong to removed features — only the Next.js, Database, Cloudinary, and Cloudflare R2 sections are still relevant). Prisma CLI loads `.env.local` explicitly via `prisma.config.ts`. Key points:
+
+- `DATABASE_URL` — runtime pooled connection (Supabase port 6543). Required, or `src/lib/prisma.ts` throws on import.
+- `DIRECT_URL` — direct connection (port 5432) used by the Prisma CLI for migrations.
+- Cloudflare R2 vars (`CLOUDFLARE_R2_*` / `CLOUDFLARE_API_TOKEN`) — required for MDX content. See `src/utils/cloudflare-bucket.ts` for how the S3 credentials are derived.
+
+## Architecture
+
+### Content model: DB metadata + R2 bodies
+
+Content is split across two stores, and this split is central:
+
+- **PostgreSQL (via Prisma)** holds only card *metadata* — title, excerpt, slug, tags, `sortOrder`, etc. See `prisma/schema.prisma`. The schema now has just two models, `User` and `Learning`. Tables live in a dedicated `mayguy` Postgres schema (the database is shared with another app), mapped via `@@schema("mayguy")` and `@@map(...)`.
+- **Cloudflare R2** (S3-compatible, via `src/utils/cloudflare-bucket.ts`) holds the actual MDX bodies at `learning/<id>.mdx`. The DB row is the source of truth for *which* notes exist; R2 is the source of truth for *content*.
+
+The fetch flow (`src/utils/get-learning-post.ts`): look up the DB row by slug → read `learning/<id>.mdx` from R2 → `gray-matter` parses frontmatter + body. Slugs are stored with the route prefix (`/learning/<slug>`); the helper strips/re-adds it.
+
+### Bilingual content
+
+Frontmatter fields like `title`/`excerpt` may be plain strings **or** `{ en, vi }` (`LocalizedString`). Use `resolveLocale(field, locale)` from `src/utils/resolve-locale.ts` to read them — never index a field directly. Locale is a client preference stored in `localStorage` via `LocaleContext` (`en` default).
+
+### API routes
+
+Route handlers live in `src/app/api/**/route.ts`:
+
+- **`/api/learning`** + `/api/learning/[id]` — content CRUD. `/api/learning/posts` and `/api/learning/upload-image` support the listing/editor.
+- **`/api/files`** (upload/download) and **`/api/mdx/preview`** — used by the MDX editor.
+
+Content routes follow a consistent contract using shared helpers in `src/lib/`:
+
+- `api-helpers.ts` — `jsonOk(data)` / `jsonError(...)` envelopes (`{ success, data }` / `{ success, error }`) and `handleApiError(err, context)` which maps `AuthError`→401/403, `ZodError`→400, Prisma `P2025`→404, `P2002`→409. Wrap every handler body in try/catch delegating to it.
+- `validation.ts` — zod schemas; `learningCreateSchema` is full, `learningUpdateSchema` is `.partial()` for PATCH. All writes validate here before touching the DB.
+- `auth.ts` — **placeholder authorization layer** (this is what the upcoming login work plugs into). `requirePermission(req, action, resource)` is the single chokepoint every write flows through, but currently allows everything (returns anonymous context). The RBAC + ownership enforcement is written but commented out, ready to enable once auth is implemented. The `User` model and nullable `ownerId` FK on `Learning` exist for the same reason. `Resource` is now just `"learning"`. Keep new write endpoints routing through `requirePermission`.
+- Routes that hit the DB set `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`.
+
+### Prisma client
+
+`src/lib/prisma.ts` exposes a single client cached on `globalThis` to survive dev hot-reload; it uses the `@prisma/adapter-pg` driver adapter (Prisma 7 supplies the connection URL at runtime via the adapter, not in the schema). Use the pooled URL at runtime; the CLI uses `DIRECT_URL` via `prisma.config.ts`.
+
+### Frontend conventions
+
+- **Design system — "Lumen"** (bright/premium EdTech): tokens live in `src/styles/color.ts` (`color` palette + `tokens` ramps/scales) and are mapped into the MUI theme in `src/styles/theme.ts`. Fonts (Be Vietnam Pro / Lexend / JetBrains Mono) load via `next/font/google` in `layout.tsx` as CSS variables (`--font-display`/`--font-body`/`--font-mono`). The full spec — palette, type scale, spacing, radius, shadows, layout, motion — is documented in `docs/design_philosophy.md`. **Don't hardcode colors/sizes**; pull from `theme.palette.*`, `theme.typography.*`, or import `tokens` from `@/styles/color`.
+- **MUI 9 + Emotion**. `next.config.ts` enables the Emotion compiler; `ThemeRegistry` provides the MUI `ThemeProvider` (light/dark from `src/styles/theme.ts`). Theme/locale/device are React contexts in `src/contexts/` (`ThemeContext`, `LocaleContext`, `DeviceContext`). Note (MUI 9): system props are removed from `Box`/`Grid`/`Stack`/`Typography`/`Link` — pass layout/style via `sx`, not shorthand props; `Drawer` uses `slotProps.paper` (not `PaperProps`); icon names ending in `Outline` were dropped in favor of `Outlined`.
+- The root `layout.tsx` renders a sticky `Header` (`src/components/Header`) above a `ClientWrapper` scroll container, all wrapped in `AuthProvider` (placeholder). The header is menu-less — logo + `HeaderWeatherWidget` + theme toggle only. There is no nav/`sections` concept anymore: the app is single-module and `/` redirects to `/learning`. `src/configs/constants.ts` holds only `HOME`/`DEFAULT_ROUTE`/`SITE_TITLE` + an `AUTH` placeholder config; `ClientWrapper` sets the default `document.title` via `usePageTitle` (off `SITE_TITLE`, not per-route) and offsets content by the 64px header height.
+- **Auth placeholder**: client-side state lives in `src/contexts/AuthContext.tsx` (`useAuth()` → anonymous, no-op `signIn`/`signOut`), config in `AUTH` (`src/configs/constants.ts`), server authorization in `src/lib/auth.ts`. All three are stubs for the future login work — wire them together (resolve a real session, flip `AUTH.enabled`) when auth lands.
+- The weather widget (`HeaderWeatherWidget` → `useWeather`/`useClockTick`/`WeatherIcon`) is backed by `/api/weather`, a key-less edge proxy over ip-api.com (geo) + Open-Meteo (weather) + Nominatim (reverse-geocode), cached client-side in `localStorage` for 15 min.
+- Client components reading browser state (locale, theme, favorites) guard against hydration mismatch by rendering a default until `mounted` — preserve this when editing context providers.
+- **MDX** is enabled site-wide (`@next/mdx`, `pageExtensions` includes `md`/`mdx`); `next-mdx-remote` renders R2-sourced MDX. The editor lives under `src/app/learning/{create,editor}` backed by `src/components/MdxEditor/`. Favorites are `localStorage`-only (`useFavorites`, no server persistence yet).
+- The `learning` route owns its own copies of article/layout components under `src/app/learning/components/` (they are not shared with any other module).
+
+## Conventions
+
+- Path alias `@/*` → `src/*`.
+- Server-only modules import `"server-only"` at the top (`auth.ts`, `get-learning-post.ts`) — don't import these into client components.
+- Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style; run `npm run format` before committing. Keep `npm run lint` and `npm run build` green before finishing a change.
+- Additional feature docs live in `docs/` — some describe removed features (URL safety, analytics); treat database/env/MDX-editor docs as current.

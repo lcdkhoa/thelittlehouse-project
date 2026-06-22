@@ -1,0 +1,218 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Blog Article — Prose Styles
+   Ink & Mist Design System — consistent with Montserrat + Playfair Display
+   ───────────────────────────────────────────────────────────────────────────── */
+
+/* ── Base ── */
+.article-prose {
+  color: inherit;
+  line-height: 1.8;
+  font-size: 1rem;
+  font-family:
+    "Montserrat",
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+}
+
+.article-prose > * + * {
+  margin-top: 1.25em;
+}
+
+/* ── Headings ── */
+.article-prose h1,
+.article-prose h2,
+.article-prose h3,
+.article-prose h4 {
+  font-family: "Playfair Display", Georgia, "Times New Roman", serif;
+  font-weight: 700;
+  line-height: 1.3;
+  scroll-margin-top: 100px; /* offset for sticky header */
+}
+
+.article-h1,
+.article-prose h1 {
+  font-size: 2.25rem;
+  letter-spacing: -0.02em;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+.article-h2,
+.article-prose h2 {
+  font-size: 1.6rem;
+  letter-spacing: -0.015em;
+  margin-top: 2.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid rgba(30, 136, 229, 0.15);
+}
+
+.article-h3,
+.article-prose h3 {
+  font-size: 1.2rem;
+  margin-top: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+/* ── Heading anchor links ── */
+.article-heading-anchor {
+  color: inherit;
+  text-decoration: none;
+}
+
+.article-heading-anchor:hover::after {
+  content: " #";
+  opacity: 0.4;
+  font-size: 0.75em;
+}
+
+/* ── Paragraph ── */
+.article-prose p {
+  margin: 0;
+  line-height: 1.85;
+  color: inherit;
+}
+
+/* ── Links ── */
+.article-prose a {
+  color: #1e88e5;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: color 0.15s;
+}
+.article-prose a:hover {
+  color: #1565c0;
+}
+
+/* ── Strong / Em ── */
+.article-prose strong {
+  font-weight: 700;
+}
+.article-prose em {
+  font-style: italic;
+  opacity: 0.9;
+}
+
+/* ── Lists ── */
+.article-prose ul,
+.article-prose ol {
+  padding-left: 1.5rem;
+  margin: 0;
+}
+.article-prose li {
+  margin-bottom: 0.35rem;
+  line-height: 1.75;
+}
+.article-prose li > p {
+  margin: 0;
+}
+.article-prose ul li::marker {
+  color: #1e88e5;
+}
+
+/* ── Blockquote ── */
+.article-blockquote,
+.article-prose blockquote {
+  margin: 1.75rem 0;
+  padding: 1rem 1.5rem;
+  border-left: 4px solid #1e88e5;
+  border-radius: 0 8px 8px 0;
+  background: rgba(30, 136, 229, 0.06);
+  font-style: italic;
+  color: inherit;
+  opacity: 0.9;
+}
+.article-prose blockquote p {
+  margin: 0;
+}
+
+/* ── Inline code ── */
+.article-inline-code,
+.article-prose code:not(pre code) {
+  font-family: "Fira Code", "Cascadia Code", "Consolas", monospace;
+  font-size: 0.85em;
+  padding: 0.15em 0.45em;
+  border-radius: 4px;
+  background: rgba(30, 136, 229, 0.1);
+  color: #1565c0;
+  border: 1px solid rgba(30, 136, 229, 0.15);
+}
+
+/* ── Table ── */
+.article-table-wrapper {
+  overflow-x: auto;
+  margin: 1.75rem 0;
+  border-radius: 8px;
+  border: 1px solid rgba(30, 136, 229, 0.15);
+}
+.article-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.article-table thead {
+  background: rgba(30, 136, 229, 0.08);
+}
+.article-table th {
+  padding: 0.65rem 1rem;
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1px solid rgba(30, 136, 229, 0.15);
+}
+.article-table td {
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid rgba(30, 136, 229, 0.08);
+  line-height: 1.6;
+}
+.article-table tr:last-child td {
+  border-bottom: none;
+}
+.article-table tr:hover td {
+  background: rgba(30, 136, 229, 0.04);
+}
+
+/* ── Horizontal rule ── */
+.article-prose hr {
+  border: none;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(30, 136, 229, 0.3), transparent);
+  margin: 2.5rem 0;
+}
+
+/* ── Images ── */
+.article-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  display: block;
+  margin: 1.5rem auto;
+}
+
+/* ── Dark mode overrides ── */
+@media (prefers-color-scheme: dark) {
+  .article-inline-code,
+  .article-prose code:not(pre code) {
+    background: rgba(88, 166, 255, 0.12);
+    color: #79c0ff;
+    border-color: rgba(88, 166, 255, 0.2);
+  }
+  .article-prose a {
+    color: #58a6ff;
+  }
+  .article-prose a:hover {
+    color: #90caf9;
+  }
+  .article-blockquote,
+  .article-prose blockquote {
+    border-left-color: #58a6ff;
+    background: rgba(88, 166, 255, 0.06);
+  }
+  .article-prose h2 {
+    border-bottom-color: rgba(88, 166, 255, 0.15);
+  }
+}
