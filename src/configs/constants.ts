@@ -12,21 +12,21 @@ export const DEFAULT_ROUTE = "/learning";
 export const SITE_NAME = "Littlehouse";
 export const SITE_TITLE = "Littlehouse — Learning";
 
-// ─── Auth (PLACEHOLDER — sẽ implement sau) ────────────────────────────────────
-// Khung cấu hình cho phần đăng nhập tương lai.
-//   - Server: lớp uỷ quyền ở src/lib/auth.ts (requirePermission).
-//   - Client: trạng thái phiên ở src/contexts/AuthContext.tsx (useAuth).
-// Khi auth thật sẵn sàng: bật `enabled`, tạo các route bên dưới, và nối
-// AuthProvider với nguồn phiên thực (Supabase Auth / OAuth / JWT cookie).
+// ─── Auth (Better Auth) ───────────────────────────────────────────────────────
+//   - Server: lớp uỷ quyền ở src/lib/auth.ts (requirePermission) + instance ở
+//     src/lib/auth-server.ts.
+//   - Client: phiên ở src/contexts/AuthContext.tsx (useAuth) qua auth-client.ts.
 export const AUTH = {
   /** Cờ tổng: true → UI auth (nút đăng nhập, route được bảo vệ) kích hoạt. */
-  enabled: false,
-  /** Các route liên quan auth (chưa tồn tại — placeholder). */
+  enabled: true,
+  /** Các route UI cho auth. */
   routes: {
     signIn: "/login",
-    signOut: "/logout",
+    signUp: "/signup",
     account: "/account",
+    verify: "/verify-email",
   },
-  /** Tên cookie phiên dự kiến. */
-  sessionCookie: "lh_session",
 } as const;
+
+/** Vai trò chọn được khi đăng ký (admin không tự gán). */
+export const SIGNUP_ROLES = ["student", "teacher"] as const;

@@ -1,22 +1,18 @@
 import "server-only";
 import type { NextRequest } from "next/server";
+import { auth } from "./auth-server";
 
 /**
- * Authorization layer — PLACEHOLDER.
+ * Authorization / RBAC layer.
  *
- * No authentication is wired up yet (per current product decision). This module
- * is the single chokepoint every write endpoint flows through, so login + RBAC
- * + per-account ownership can be turned on later by filling in the marked TODOs
- * without touching the route handlers.
- *
- * Future flow:
- *   1. `getAuthContext` resolves the session (cookie / JWT / Supabase Auth) and
- *      loads the matching User (see the `User` model + nullable `ownerId` FKs).
- *   2. `requirePermission` enforces role capability + resource ownership and
- *      throws `AuthError` (401/403), which `handleApiError` maps to a response.
+ * Single chokepoint every write endpoint flows through. It resolves the Better
+ * Auth session (src/lib/auth-server.ts), then enforces role capability and
+ * per-row ownership, throwing `AuthError` (401/403) which `handleApiError`
+ * maps to a response. See docs/auth.md §3.
  */
 
-export type Role = "ADMIN" | "EDITOR" | "VIEWER";
+/** Platform roles, ordered by privilege: admin > teacher > student. */
+export type Role = "admin" | "teacher" | "student";
 
 export interface AuthUser {
   id: string;
@@ -30,7 +26,9 @@ export interface AuthContext {
 }
 
 export type Action = "read" | "create" | "update" | "delete";
-export type Resource = "learning";
+
+/** Content resources guarded by RBAC. Expands as the course model lands. */
+export type Resource = "learning" | "course" | "module" | "lesson" | "quiz" | "discussion";
 
 /** Thrown when a request fails authentication (401) or authorization (403). */
 export class AuthError extends Error {
@@ -44,63 +42,77 @@ export class AuthError extends Error {
 }
 
 /**
- * Capability matrix for future RBAC. Kept here so the policy lives in one place.
- * ADMIN: everything. EDITOR: read/write content. VIEWER: read only.
+ * Capability matrix. student reads; teacher authors (own content); admin does
+ * everything and can override ownership (handled in `requirePermission`).
  */
 const ROLE_CAPABILITIES: Record<Role, Action[]> = {
-  ADMIN: ["read", "create", "update", "delete"],
-  EDITOR: ["read", "create", "update", "delete"],
-  VIEWER: ["read"],
+  admin: ["read", "create", "update", "delete"],
+  teacher: ["read", "create", "update", "delete"],
+  student: ["read"],
 };
 
 export function can(role: Role, action: Action): boolean {
   return ROLE_CAPABILITIES[role]?.includes(action) ?? false;
 }
 
-/**
- * Resolve the auth context for a request.
- *
- * PLACEHOLDER: returns an anonymous context (no user). Replace the body with
- * real session resolution when authentication is implemented.
- */
-export async function getAuthContext(_req: NextRequest): Promise<AuthContext> {
-  // TODO(auth): read session token, verify it, load the User, and return it.
-  return { user: null };
+function normalizeRole(role: string | null | undefined): Role {
+  return role === "admin" || role === "teacher" ? role : "student";
+}
+
+/** Resolve the auth context for a request from the Better Auth session. */
+export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
+  const session = await auth.api.getSession({ headers: req.headers });
+  if (!session?.user) return { user: null };
+  return {
+    user: {
+      id: session.user.id,
+      email: session.user.email,
+      role: normalizeRole((session.user as { role?: string }).role),
+    },
+  };
 }
 
 interface PermissionOptions {
-  /** Owner id of the target row, for future per-account ownership checks. */
+  /** Owner id of the target row, for per-account ownership checks (writes). */
   ownerId?: string | null;
 }
 
 /**
  * Guard a route by required action + resource.
  *
- * PLACEHOLDER: currently allows every request and returns the (anonymous)
- * context. The commented block is the intended enforcement — uncomment once
- * `getAuthContext` returns real users.
+ * - `read` is public (no session required) so published content stays open.
+ * - Any write requires a session, the role capability, and (for updates/deletes
+ *   on owned rows) ownership — admins bypass the ownership check.
  */
 export async function requirePermission(
   req: NextRequest,
-  _action: Action,
+  action: Action,
   _resource: Resource,
-  _opts: PermissionOptions = {},
+  opts: PermissionOptions = {},
 ): Promise<AuthContext> {
   const ctx = await getAuthContext(req);
 
-  // FUTURE enforcement (enable when auth is live):
-  //
-  // if (!ctx.user) {
-  //   throw new AuthError(401, "Authentication required");
-  // }
-  // if (!can(ctx.user.role, _action)) {
-  //   throw new AuthError(403, "You do not have permission to perform this action");
-  // }
-  // const ownsRow =
-  //   _opts.ownerId == null || _opts.ownerId === ctx.user.id;
-  // if (!ownsRow && ctx.user.role !== "ADMIN") {
-  //   throw new AuthError(403, "You can only modify your own content");
-  // }
+  // Reads remain public; only writes are gated.
+  if (action === "read") return ctx;
+
+  if (!ctx.user) {
+    throw new AuthError(401, "Authentication required");
+  }
+  if (!can(ctx.user.role, action)) {
+    throw new AuthError(403, "You do not have permission to perform this action");
+  }
+  // Ownership: a teacher may only modify their own rows; admin may modify any.
+  const ownsRow = opts.ownerId == null || opts.ownerId === ctx.user.id;
+  if (!ownsRow && ctx.user.role !== "admin") {
+    throw new AuthError(403, "You can only modify your own content");
+  }
 
   return ctx;
+}
+
+/** Require an authenticated session (any role); returns the user. */
+export async function requireAuth(req: NextRequest): Promise<AuthUser> {
+  const ctx = await getAuthContext(req);
+  if (!ctx.user) throw new AuthError(401, "Authentication required");
+  return ctx.user;
 }

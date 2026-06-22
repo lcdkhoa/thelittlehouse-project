@@ -7,6 +7,7 @@ import Link from "next/link";
 import { HOME } from "@/configs/constants";
 import { useTheme } from "@/contexts/ThemeContext";
 
+import HeaderAuth from "./components/HeaderAuth";
 import HeaderWeatherWidget from "./components/HeaderWeatherWidget";
 
 /**
@@ -106,6 +107,7 @@ const Header = () => {
             {isDark ? <LightMode sx={{ fontSize: 16 }} /> : <DarkMode sx={{ fontSize: 16 }} />}
           </IconButton>
         </Tooltip>
+        <HeaderAuth />
       </Box>
     </Toolbar>
   );

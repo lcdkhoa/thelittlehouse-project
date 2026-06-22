@@ -1,0 +1,158 @@
+# 🔐 Authentication & Authorization
+
+> Concrete spec for the auth system. Parent: [`learning-platform-redesign.md`](./learning-platform-redesign.md)
+> (decisions D-04, D-06–D-11). Update both when auth decisions change.
+
+## 1. Stack
+
+| Concern | Choice |
+|---|---|
+| Library | **Better Auth** (self-hosted, TS-first) |
+| DB adapter | Better Auth **Prisma adapter** → existing Postgres (`littlehouse` schema) |
+| Session store | DB sessions; **Upstash Redis** as secondary storage (caching, rate limit, future device/QR tokens) |
+| Email | Provider-agnostic adapter (`src/lib/email/`) — console (dev) / Resend (prod), `EMAIL_PROVIDER` switch |
+| Methods | Email+password, Google OAuth, Microsoft OAuth, Magic link |
+| Roles | `admin` > `teacher` > `student` (Better Auth **admin plugin**) |
+| Registration | Open self-serve, **email verification required**; role chosen at signup (student/teacher) |
+| Deferred | **QR login** (scan-to-approve cross-device) + device management + per-tier limits → Phase 6 |
+
+## 2. Data model (Prisma, `littlehouse` schema)
+
+Better Auth owns its core tables; we extend `User` with `role`. Replaces the current placeholder
+`User`/`Role(ADMIN|EDITOR|VIEWER)`.
+
+```prisma
+enum Role { admin  teacher  student  @@schema("littlehouse") }
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          Role      @default(student)   // chosen at signup; admin seeded/promoted
+  banned        Boolean   @default(false)      // admin plugin
+  banReason     String?
+  banExpires    DateTime?
+  accounts      Account[]
+  sessions      Session[]
+  // platform relations (added in later phases):
+  // courses Course[]  enrollments Enrollment[]  progress LessonProgress[]  messages DiscussionMessage[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  @@map("users") @@schema("littlehouse")
+}
+
+model Account {       // OAuth + credential accounts
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accountId String
+  providerId String                 // "credential" | "google" | "microsoft"
+  accessToken String?  refreshToken String?  idToken String?
+  accessTokenExpiresAt DateTime?  refreshTokenExpiresAt DateTime?  scope String?
+  password String?                  // hashed (credential provider)
+  createdAt DateTime @default(now())  updatedAt DateTime @updatedAt
+  @@map("accounts") @@schema("littlehouse")
+}
+
+model Session {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token String @unique  expiresAt DateTime
+  ipAddress String?  userAgent String?
+  impersonatedBy String?            // admin plugin
+  createdAt DateTime @default(now())  updatedAt DateTime @updatedAt
+  @@map("sessions") @@schema("littlehouse")
+}
+
+model Verification {                // email verify, magic link, reset tokens
+  id String @id @default(cuid())
+  identifier String  value String  expiresAt DateTime
+  createdAt DateTime @default(now())  updatedAt DateTime @updatedAt
+  @@map("verifications") @@schema("littlehouse")
+}
+```
+
+> Field names follow Better Auth's expected Prisma shape — confirm against the installed version's
+> schema generator (`npx @better-auth/cli generate`) before migrating; adjust if upstream differs.
+
+## 3. RBAC
+
+Capability matrix (enforced server-side):
+
+| Action / resource | student | teacher | admin |
+|---|---|---|---|
+| read published course content | ✅ (+ gate checks) | ✅ | ✅ |
+| enroll / track own progress | ✅ | ✅ | ✅ |
+| create/update/delete **own** course content | ❌ | ✅ | ✅ |
+| edit **any** content / override ownership | ❌ | ❌ | ✅ |
+| manage users (promote, ban, impersonate) | ❌ | ❌ | ✅ |
+| post discussion messages | ✅ | ✅ | ✅ |
+| moderate/delete others' messages | ❌ | ✅ (own course) | ✅ |
+
+- Enforcement chokepoint stays **`requirePermission(req, action, resource, opts)`** in `src/lib/auth.ts`.
+  Replace the pass-through: resolve the Better Auth session → `AuthUser { id, role }`; throw `AuthError(401)`
+  if write requires auth and none; `AuthError(403)` if role/ownership fails. Ownership via `opts.ownerId`.
+- `Resource` expands from `"learning"` to course resources (`course`, `module`, `lesson`, `quiz`, `discussion`).
+- Client: `AuthContext` (`src/contexts/AuthContext.tsx`) resolves the real session (replaces anonymous stub);
+  `AUTH.enabled` flips true (`src/configs/constants.ts`).
+
+## 4. Flows
+
+- **Sign up:** name, email, password, **role radio (student/teacher)** → create user with chosen role → send verification email (adapter) → unverified users blocked from gated content until verified.
+  - Role is accepted as a signup input via `user.additionalFields.role` and **clamped server-side** in `databaseHooks.user.create.before` (any value other than `teacher` → `student`; `admin` is never self-assignable). It is set at creation time because email verification means signup yields **no session** for a follow-up authenticated call.
+  - `POST /api/account/role` (auth required) lets a signed-in user switch student↔teacher later; it rejects anything but those two and won't demote an admin.
+- **Sign in:** email+password / Google / Microsoft / magic link.
+- **Magic link & verification & reset:** Better Auth generates token → our email adapter sends a localized (vi/en) message.
+- **Admin:** seeded via `db:seed` (env `ADMIN_EMAIL`); can promote/ban/impersonate (admin plugin). Not selectable at signup.
+- **Sessions:** httpOnly cookie; middleware/route guards protect editor + account pages.
+
+## 5. Email adapter (`src/lib/email/`)
+
+```
+types.ts        EmailMessage { to, subject, html, text? }; EmailProvider { send(msg): Promise<void> }
+index.ts        factory: EMAIL_PROVIDER env → provider singleton; default "console" (dev), "resend" (prod)
+providers/
+  console.ts    logs to console (prints verify/magic links for local dev)
+  resend.ts     Resend SDK; needs RESEND_API_KEY + EMAIL_FROM
+  smtp.ts       (later) nodemailer
+templates/      verification, magic-link, reset-password — vi + en, Lumen-styled
+```
+
+Better Auth config calls `email.send(...)` from `sendVerificationEmail`, `sendMagicLink`, `sendResetPassword`.
+
+## 6. Env (add to `.env.sample` / `.env.local`)
+
+```
+BETTER_AUTH_SECRET=          # required, random 32+ chars
+BETTER_AUTH_URL=             # e.g. http://localhost:3000
+GOOGLE_CLIENT_ID=  GOOGLE_CLIENT_SECRET=
+MICROSOFT_CLIENT_ID=  MICROSOFT_CLIENT_SECRET=  MICROSOFT_TENANT_ID=
+# Public mirrors so the client knows which OAuth buttons to render:
+NEXT_PUBLIC_AUTH_GOOGLE=  NEXT_PUBLIC_AUTH_MICROSOFT=   # "true" when configured
+EMAIL_PROVIDER=console       # console | resend | smtp
+EMAIL_FROM=                  # verified sender, e.g. "Little House <no-reply@…>"
+RESEND_API_KEY=              # when EMAIL_PROVIDER=resend
+UPSTASH_REDIS_REST_URL=  UPSTASH_REDIS_REST_TOKEN=
+ADMIN_EMAIL=                 # seeded admin account
+```
+
+## 7. Phase 6 groundwork (QR login / devices — not built now)
+
+Documented so it drops in cleanly later:
+- **Scan-to-approve:** desktop requests a short-lived login request (token in Redis) → renders QR → phone
+  (authenticated) scans, approves → desktop polls/realtime → session minted. Build on Better Auth
+  one-time-token / device-authorization primitives.
+- **Device management:** track sessions as named devices; **per-tier device-count limit** (premium) enforced
+  at sign-in (evict oldest or block).
+- Keep `Session.userAgent`/`ipAddress` populated now so device listing is possible later.
+
+## 8. Migration / rollout
+
+1. Add Better Auth tables + `Role` enum via Prisma migration (replaces old `User`/`Role`; map old `ownerId` FKs).
+2. Seed admin from `ADMIN_EMAIL`.
+3. Wire `requirePermission` + `AuthContext`; flip `AUTH.enabled`.
+4. Guard editor/account routes.
+5. Existing content gets `ownerId` = seeded admin during the course-model migration (Phase 2/4).

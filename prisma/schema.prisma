@@ -20,30 +20,83 @@ datasource db {
   schemas  = ["littlehouse"]
 }
 
-// ─── Authorization placeholder ────────────────────────────────────────────────
-// Not wired into any endpoint yet. Exists so future per-account ownership and
-// role-based access control can be added without a second migration: content
-// rows already carry a nullable `ownerId`, and guards in src/lib/auth.ts can
-// start resolving a real User instead of the current pass-through.
+// ─── Auth (Better Auth) ───────────────────────────────────────────────────────
+// These models back Better Auth (src/lib/auth-server.ts). Field names follow
+// Better Auth's expected Prisma shape — regenerate with `npx @better-auth/cli
+// generate` after changing auth plugins, then re-add `@@schema`/`@@map`/relations.
+//
+// `role` is a plain string (Better Auth admin-plugin convention), constrained in
+// app code to "admin" | "teacher" | "student" (see src/lib/auth.ts). Admin is
+// privileged and never self-assignable. See docs/auth.md.
 
-enum Role {
-  ADMIN
-  EDITOR
-  VIEWER
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          String?   @default("student")
+  banned        Boolean?  @default(false)
+  banReason     String?
+  banExpires    DateTime?
+  accounts      Account[]
+  sessions      Session[]
+  learnings     Learning[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
+  @@map("users")
   @@schema("littlehouse")
 }
 
-model User {
-  id        String     @id @default(cuid())
-  email     String     @unique
-  name      String?
-  role      Role       @default(VIEWER)
-  learnings Learning[]
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
-  @@map("users")
+  @@index([userId])
+  @@map("accounts")
+  @@schema("littlehouse")
+}
+
+model Session {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  token          String   @unique
+  expiresAt      DateTime
+  ipAddress      String?
+  userAgent      String?
+  impersonatedBy String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([userId])
+  @@map("sessions")
+  @@schema("littlehouse")
+}
+
+model Verification {
+  id         String   @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("verifications")
   @@schema("littlehouse")
 }
 

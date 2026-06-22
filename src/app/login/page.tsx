@@ -1,0 +1,125 @@
+"use client";
+
+import { Alert, Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import AuthShell from "@/components/auth/AuthShell";
+import SocialButtons from "@/components/auth/SocialButtons";
+import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
+import { authClient } from "@/lib/auth-client";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [mode, setMode] = useState<"password" | "magic">("password");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [magicSent, setMagicSent] = useState(false);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setPending(true);
+    try {
+      if (mode === "magic") {
+        const { error } = await authClient.signIn.magicLink({ email, callbackURL: DEFAULT_ROUTE });
+        if (error) throw new Error(error.message ?? "Không gửi được liên kết đăng nhập.");
+        setMagicSent(true);
+        return;
+      }
+      const { error } = await authClient.signIn.email({ email, password, callbackURL: DEFAULT_ROUTE });
+      if (error) {
+        if (error.code === "EMAIL_NOT_VERIFIED") {
+          router.push(`${AUTH.routes.verify}?email=${encodeURIComponent(email)}`);
+          return;
+        }
+        throw new Error(error.message ?? "Đăng nhập thất bại.");
+      }
+      router.push(DEFAULT_ROUTE);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Có lỗi xảy ra.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <AuthShell
+      title="Đăng nhập"
+      subtitle="Chào mừng trở lại. Tiếp tục hành trình học của bạn."
+      footer={
+        <>
+          Chưa có tài khoản?{" "}
+          <MuiLink component={Link} href={AUTH.routes.signUp}>
+            Đăng ký
+          </MuiLink>
+        </>
+      }
+    >
+      {magicSent ? (
+        <Alert severity="success">
+          Đã gửi liên kết đăng nhập tới <b>{email}</b>. Kiểm tra hộp thư và nhấn vào liên kết để vào.
+        </Alert>
+      ) : (
+        <>
+          <SocialButtons disabled={pending} />
+          {error ? (
+            <Alert severity="error" sx={{ mb: 2 }}>
+              {error}
+            </Alert>
+          ) : null}
+          <Box component="form" onSubmit={submit}>
+            <Stack spacing={2}>
+              <TextField
+                label="Email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                fullWidth
+              />
+              {mode === "password" ? (
+                <TextField
+                  label="Mật khẩu"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  fullWidth
+                />
+              ) : null}
+              <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
+                {pending ? "Đang xử lý…" : mode === "password" ? "Đăng nhập" : "Gửi liên kết đăng nhập"}
+              </Button>
+            </Stack>
+          </Box>
+
+          <Stack
+            direction="row"
+            sx={{ mt: 2, justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}
+          >
+            <MuiLink
+              component="button"
+              type="button"
+              variant="body2"
+              onClick={() => {
+                setMode(mode === "password" ? "magic" : "password");
+                setError(null);
+              }}
+            >
+              {mode === "password" ? "Đăng nhập bằng liên kết email" : "Đăng nhập bằng mật khẩu"}
+            </MuiLink>
+            <MuiLink component={Link} href="/forgot-password" variant="body2">
+              Quên mật khẩu?
+            </MuiLink>
+          </Stack>
+        </>
+      )}
+    </AuthShell>
+  );
+}

@@ -29,3 +29,10 @@ export const learningCreateSchema = z.object(learningCreateShape);
 export const learningUpdateSchema = z.object(learningCreateShape).partial();
 
 export type LearningInput = z.infer<typeof learningCreateSchema>;
+
+// ─── Account ────────────────────────────────────────────────────────────────
+// Self-service role election at signup. "admin" is intentionally excluded — it
+// is never self-assignable (granted only via seed/admin promotion).
+export const selfRoleSchema = z.object({
+  role: z.enum(["student", "teacher"]),
+});

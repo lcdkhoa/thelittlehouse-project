@@ -33,7 +33,9 @@
     "@prisma/adapter-pg": "^7.8.0",
     "@prisma/client": "^7.8.0",
     "@uiw/react-codemirror": "latest",
+    "@upstash/redis": "^1.38.0",
     "@vercel/speed-insights": "^1.2.0",
+    "better-auth": "^1.6.20",
     "cloudinary": "^2.8.0",
     "date-fns": "^4.1.0",
     "dotenv": "^17.4.2",
@@ -48,6 +50,7 @@
     "react-ga4": "^2.1.0",
     "rehype-autolink-headings": "^7.1.0",
     "rehype-slug": "^6.0.0",
+    "resend": "^6.14.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

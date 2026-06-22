@@ -65,6 +65,30 @@ const learning = [
 
 // ─── Seeding (idempotent upserts; preserves original ids + display order) ──────
 
+/**
+ * Promote the ADMIN_EMAIL account to the `admin` role. Admin is never
+ * self-assignable at signup, so this is how the platform owner is granted
+ * privileges: sign up normally with that email, then run the seed.
+ */
+async function seedAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  if (!email) {
+    console.log("  (skip admin: ADMIN_EMAIL not set)");
+    return;
+  }
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    console.log(`  (admin "${email}" not found — sign up with this email, then re-run db:seed)`);
+    return;
+  }
+  if (user.role === "admin") {
+    console.log(`  admin already set: ${email}`);
+    return;
+  }
+  await prisma.user.update({ where: { id: user.id }, data: { role: "admin" } });
+  console.log(`  ✓ Promoted to admin: ${email}`);
+}
+
 async function main() {
   for (const [index, l] of learning.entries()) {
     const { id, ...rest } = l;
@@ -77,6 +101,8 @@ async function main() {
     await seedR2Content("learning", l.slug.replace("/learning/", ""), row.id);
   }
   console.log(`✓ Seeded ${learning.length} learning notes`);
+
+  await seedAdmin();
 }
 
 main()

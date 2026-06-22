@@ -1,0 +1,123 @@
+import "server-only";
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { admin, magicLink } from "better-auth/plugins";
+import { nextCookies } from "better-auth/next-js";
+import { Redis } from "@upstash/redis";
+import { prisma } from "./prisma";
+import { sendEmail } from "./email";
+import { magicLinkEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
+
+/**
+ * Better Auth server instance — the source of truth for sessions, accounts and
+ * credentials. Configuration is driven by env so optional providers (Google,
+ * Microsoft, Upstash, Resend) light up only when their keys are present; the
+ * core email/password + magic-link flow works with zero external config (emails
+ * print to the console — see src/lib/email).
+ *
+ * Authorization/RBAC is layered on top in src/lib/auth.ts (`requirePermission`).
+ * See docs/auth.md.
+ */
+
+const appUrl = process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+// ── Optional Upstash Redis secondary storage (sessions cache / rate-limit) ──
+const redis =
+  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+    ? new Redis({
+        url: process.env.UPSTASH_REDIS_REST_URL,
+        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+      })
+    : null;
+
+// ── Optional social providers (enabled only when credentials exist) ──
+const socialProviders: Record<string, unknown> = {};
+if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
+  socialProviders.google = {
+    clientId: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  };
+}
+if (process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET) {
+  socialProviders.microsoft = {
+    clientId: process.env.MICROSOFT_CLIENT_ID,
+    clientSecret: process.env.MICROSOFT_CLIENT_SECRET,
+    tenantId: process.env.MICROSOFT_TENANT_ID ?? "common",
+  };
+}
+
+export const auth = betterAuth({
+  baseURL: appUrl,
+  secret: process.env.BETTER_AUTH_SECRET,
+  database: prismaAdapter(prisma, { provider: "postgresql" }),
+
+  // Email verification is required, so signup does not create a session — set the
+  // role at creation time rather than via a later authenticated call.
+  //
+  // The admin plugin guards the literal `role` field (rejects it as signup
+  // input), so the student/teacher choice is sent under `intendedRole`, which
+  // Better Auth ignores. This hook reads it from the request body and clamps to
+  // student/teacher — "admin" is never self-assignable (granted via seed/admin).
+  databaseHooks: {
+    user: {
+      create: {
+        before: async (user, ctx) => {
+          const requested = (ctx?.body as { intendedRole?: string } | undefined)?.intendedRole;
+          const role = requested === "teacher" ? "teacher" : "student";
+          return { data: { ...user, role } };
+        },
+      },
+    },
+  },
+
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+    sendResetPassword: async ({ user, url }) => {
+      await sendEmail(resetPasswordEmail(user.email, url));
+    },
+  },
+
+  emailVerification: {
+    sendOnSignUp: true,
+    autoSignInAfterVerification: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      await sendEmail(verificationEmail(user.email, url));
+    },
+  },
+
+  socialProviders,
+
+  // Upstash Redis as secondary storage when configured (no-op otherwise).
+  secondaryStorage: redis
+    ? {
+        get: async (key) => {
+          const value = await redis.get<string>(key);
+          return value ?? null;
+        },
+        set: async (key, value, ttl) => {
+          if (ttl) await redis.set(key, value, { ex: ttl });
+          else await redis.set(key, value);
+        },
+        delete: async (key) => {
+          await redis.del(key);
+        },
+      }
+    : undefined,
+
+  plugins: [
+    magicLink({
+      sendMagicLink: async ({ email, url }) => {
+        await sendEmail(magicLinkEmail(email, url));
+      },
+    }),
+    // Roles: admin > teacher > student. New accounts default to student; the
+    // student/teacher choice at signup is applied via POST /api/account/role.
+    // "admin" is privileged and never self-assignable.
+    admin({ defaultRole: "student", adminRoles: ["admin"] }),
+    // nextCookies must be the LAST plugin so it can set cookies on responses.
+    nextCookies(),
+  ],
+});
+
+export type Session = typeof auth.$Infer.Session;
