@@ -1,10 +1,11 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { admin, magicLink } from "better-auth/plugins";
+import { admin, magicLink, oneTimeToken } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { Redis } from "@upstash/redis";
 import { prisma } from "./prisma";
+import { deviceLimitForTier } from "./device-limit";
 import { sendEmail } from "./email";
 import { magicLinkEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
 
@@ -68,6 +69,42 @@ export const auth = betterAuth({
         },
       },
     },
+    session: {
+      create: {
+        // Per-tier active-device limit: after a new session is created, evict the
+        // oldest sessions beyond the user's allowance (free=2, premium=5). Uses
+        // Better Auth's internal session store (NOT prisma.session directly) so it
+        // works whether sessions live in the DB or in Redis secondary storage.
+        after: async (session, ctx) => {
+          // The hook receives the endpoint context; the session store lives at
+          // ctx.context.internalAdapter. Storage-agnostic (DB or Redis secondary
+          // storage), unlike querying prisma.session directly.
+          const ia = (
+            ctx as unknown as {
+              context?: {
+                internalAdapter?: {
+                  listSessions: (userId: string) => Promise<Array<{ token: string; createdAt: Date | string }>>;
+                  deleteSessions: (tokens: string[]) => Promise<unknown>;
+                };
+              };
+            }
+          )?.context?.internalAdapter;
+          if (!ia) return;
+
+          const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { tier: true } });
+          const limit = deviceLimitForTier(user?.tier);
+
+          const sessions = await ia.listSessions(session.userId);
+          if (sessions.length > limit) {
+            const stale = [...sessions]
+              .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())
+              .slice(0, sessions.length - limit)
+              .map((s) => s.token);
+            await ia.deleteSessions(stale);
+          }
+        },
+      },
+    },
   },
 
   emailAndPassword: {
@@ -115,6 +152,8 @@ export const auth = betterAuth({
     // student/teacher choice at signup is applied via POST /api/account/role.
     // "admin" is privileged and never self-assignable.
     admin({ defaultRole: "student", adminRoles: ["admin"] }),
+    // One-time token: powers QR scan-to-approve cross-device login (Phase 6).
+    oneTimeToken(),
     // nextCookies must be the LAST plugin so it can set cookies on responses.
     nextCookies(),
   ],

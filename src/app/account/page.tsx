@@ -3,6 +3,7 @@
 import { Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import DevicesSection from "@/components/auth/DevicesSection";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -56,6 +57,8 @@ export default function AccountPage() {
           </Box>
         </Stack>
       </Paper>
+
+      <DevicesSection />
     </Box>
   );
 }

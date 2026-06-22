@@ -1,6 +1,6 @@
 "use client";
 import { createAuthClient } from "better-auth/react";
-import { adminClient, magicLinkClient } from "better-auth/client/plugins";
+import { adminClient, magicLinkClient, oneTimeTokenClient } from "better-auth/client/plugins";
 
 /**
  * Better Auth browser client. Mirrors the server plugins (admin, magic link).
@@ -10,7 +10,7 @@ import { adminClient, magicLinkClient } from "better-auth/client/plugins";
  */
 export const authClient = createAuthClient({
   baseURL: process.env.NEXT_PUBLIC_APP_URL ?? undefined,
-  plugins: [adminClient(), magicLinkClient()],
+  plugins: [adminClient(), magicLinkClient(), oneTimeTokenClient()],
 });
 
 export const { signIn, signUp, signOut, useSession } = authClient;

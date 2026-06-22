@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import AuthShell from "@/components/auth/AuthShell";
+import QrLogin from "@/components/auth/QrLogin";
 import SocialButtons from "@/components/auth/SocialButtons";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { authClient } from "@/lib/auth-client";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"password" | "magic">("password");
+  const [mode, setMode] = useState<"password" | "magic" | "qr">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
@@ -59,7 +60,20 @@ export default function LoginPage() {
         </>
       }
     >
-      {magicSent ? (
+      {mode === "qr" ? (
+        <Stack spacing={2}>
+          <QrLogin />
+          <MuiLink
+            component="button"
+            type="button"
+            variant="body2"
+            onClick={() => setMode("password")}
+            sx={{ alignSelf: "center" }}
+          >
+            Quay lại đăng nhập
+          </MuiLink>
+        </Stack>
+      ) : magicSent ? (
         <Alert severity="success">
           Đã gửi liên kết đăng nhập tới <b>{email}</b>. Kiểm tra hộp thư và nhấn vào liên kết để vào.
         </Alert>
@@ -118,6 +132,20 @@ export default function LoginPage() {
               Quên mật khẩu?
             </MuiLink>
           </Stack>
+
+          <Box sx={{ mt: 1.5, textAlign: "center" }}>
+            <MuiLink
+              component="button"
+              type="button"
+              variant="body2"
+              onClick={() => {
+                setMode("qr");
+                setError(null);
+              }}
+            >
+              Đăng nhập bằng mã QR
+            </MuiLink>
+          </Box>
         </>
       )}
     </AuthShell>

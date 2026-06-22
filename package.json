@@ -55,6 +55,7 @@
     "nextjs": "^0.0.3",
     "nextjs-toploader": "^3.9.17",
     "pg": "^8.22.0",
+    "qrcode.react": "^4.2.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-ga4": "^2.1.0",

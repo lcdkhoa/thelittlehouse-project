@@ -1,0 +1,120 @@
+"use client";
+
+import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { useRouter } from "next/navigation";
+import { QRCodeSVG } from "qrcode.react";
+import { useCallback, useEffect, useState } from "react";
+import { DEFAULT_ROUTE } from "@/configs/constants";
+import { authClient } from "@/lib/auth-client";
+
+type Phase = "loading" | "waiting" | "approved" | "expired" | "error";
+
+/**
+ * QR scan-to-approve sign-in. Creates a device-link request, shows its QR, and
+ * polls until an authenticated device approves — then claims the one-time token
+ * to sign in here. See docs (Phase 6).
+ */
+export default function QrLogin() {
+  const router = useRouter();
+  const [requestId, setRequestId] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [error, setError] = useState<string | null>(null);
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+
+  const create = useCallback(async () => {
+    setPhase("loading");
+    setError(null);
+    try {
+      const res = await fetch("/api/device-link", { method: "POST" });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "Không tạo được mã QR.");
+      setRequestId(json.data.requestId);
+      setPhase("waiting");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+      setPhase("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    create();
+  }, [create]);
+
+  useEffect(() => {
+    if (phase !== "waiting" || !requestId) return;
+    let active = true;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/device-link/${requestId}`);
+        const json = await res.json();
+        if (!active || !json.success) return;
+        const { status, token } = json.data as { status: string; token: string | null };
+        if (status === "EXPIRED") {
+          clearInterval(interval);
+          setPhase("expired");
+        } else if (status === "APPROVED" && token) {
+          clearInterval(interval);
+          setPhase("approved");
+          const { error } = await authClient.oneTimeToken.verify({ token });
+          if (error) throw new Error(error.message ?? "Đăng nhập thất bại.");
+          router.push(DEFAULT_ROUTE);
+          router.refresh();
+        }
+      } catch (e) {
+        if (active) {
+          clearInterval(interval);
+          setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+          setPhase("error");
+        }
+      }
+    }, 2000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [phase, requestId, router]);
+
+  const linkUrl = requestId ? `${origin}/link-device?req=${requestId}` : "";
+
+  return (
+    <Stack spacing={2} sx={{ alignItems: "center" }}>
+      {error ? (
+        <Alert severity="error" sx={{ width: "100%" }}>
+          {error}
+        </Alert>
+      ) : null}
+
+      {phase === "loading" ? <CircularProgress /> : null}
+
+      {phase === "waiting" && linkUrl ? (
+        <>
+          <Box sx={{ p: 2, bgcolor: "#fff", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
+            <QRCodeSVG value={linkUrl} size={200} />
+          </Box>
+          <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
+            Trên thiết bị đã đăng nhập, quét mã này (hoặc mở liên kết) và phê duyệt để đăng nhập tại đây.
+          </Typography>
+        </>
+      ) : null}
+
+      {phase === "approved" ? (
+        <Stack sx={{ alignItems: "center" }} spacing={1}>
+          <CircularProgress />
+          <Typography variant="body2">Đã phê duyệt — đang đăng nhập…</Typography>
+        </Stack>
+      ) : null}
+
+      {phase === "expired" ? (
+        <Button variant="outlined" onClick={create}>
+          Mã đã hết hạn — tạo mã mới
+        </Button>
+      ) : null}
+
+      {phase === "error" ? (
+        <Button variant="outlined" onClick={create}>
+          Thử lại
+        </Button>
+      ) : null}
+    </Stack>
+  );
+}

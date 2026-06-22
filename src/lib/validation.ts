@@ -118,3 +118,9 @@ export const discussionMessageSchema = z.object({
   body: z.string().trim().min(1, "message is required").max(5000),
   parentId: z.string().min(1).optional(),
 });
+
+// ─── Device link (QR login) ───────────────────────────────────────────────────
+// The approving (phone) device sends the Better Auth one-time token it generated.
+export const deviceApproveSchema = z.object({
+  token: z.string().min(1, "token is required"),
+});
