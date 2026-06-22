@@ -107,7 +107,9 @@ Capability matrix (enforced server-side):
 - **Sign in:** email+password / Google / Microsoft / magic link.
 - **Magic link & verification & reset:** Better Auth generates token → our email adapter sends a localized (vi/en) message.
 - **Admin:** seeded via `db:seed` (env `ADMIN_EMAIL`); can promote/ban/impersonate (admin plugin). Not selectable at signup.
-- **Sessions:** httpOnly cookie; middleware/route guards protect editor + account pages.
+- **Sessions:** httpOnly cookie. **Access model = login-only:** the only signed-out routes are `/` (landing) and the auth pages (`/login`, `/signup`, `/forgot-password`, `/reset-password`, `/verify-email`, `/link-device`); everything else (`/courses`, `/courses/[slug]`, `/account`, `/teach/*`) requires a session.
+  - **Two-layer guard.** (1) `src/proxy.ts` middleware does an edge-safe **optimistic** check (`getSessionCookie`): a protected path with no session cookie → 307 to `/login?next=<path>`. It also forwards the path as the `x-pathname` request header. (2) `<AuthGuard>` (`src/components/AuthGuard/`, a server component used in route `layout.tsx`) is the **authoritative** check — `getCurrentUser()` validates the session (catches expired/forged cookies) and enforces `roles` (e.g. `["teacher","admin"]` for `/teach`), redirecting to `/login?next=…` or `/courses`. So a guarded page never renders or ships data to a signed-out visitor.
+  - **Logout** (`HeaderAuth`, `/account`) → `signOut()` then redirect to `/` (the landing). **Login** honors a safe in-app `?next=` (open-redirect-guarded) as the post-login destination.
 
 ## 5. Email adapter (`src/lib/email/`)
 

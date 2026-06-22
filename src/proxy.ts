@@ -1,41 +1,73 @@
+import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 
-// Middleware to log visitor information for frontend routes
+// Public, signed-out-accessible routes. Everything else under the matcher
+// requires a session (the course platform is login-only — see Decision Log).
+const PUBLIC_PATHS = new Set<string>([
+  "/",
+  "/login",
+  "/signup",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-email",
+  "/link-device",
+]);
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.has(pathname);
+}
+
+// Middleware: logs visitors, optimistically gates protected routes, and exposes
+// the current path to Server Components (consumed by <AuthGuard>).
 export function proxy(request: NextRequest) {
   const { nextUrl, headers, method } = request;
+  const { pathname, search } = nextUrl;
 
-  // Use Next.js provided ip, fallback to headers if needed for advanced cases, but prioritize request.ip
+  // Use Next.js provided ip, fallback to headers if needed for advanced cases.
   const ip =
     (request as unknown as { ip?: string }).ip ||
     headers.get("x-forwarded-for")?.split(",")[0].trim() ||
     "unknown";
 
-  // Helpful contextual fields for debugging in Vercel logs
   const userAgent = headers.get("user-agent") || "";
   const country = headers.get("x-vercel-ip-country") || "";
   const region = headers.get("x-vercel-ip-region") || "";
   const city = headers.get("x-vercel-ip-city") || "";
 
-  // Only log lightweight summary; detailed info is included but concise
-  // Note: console.* output from Edge middleware shows in Vercel logs
+  // Lightweight visit log (shows in Vercel logs for Edge middleware).
   console.log(
     JSON.stringify({
       type: "visit",
       method,
-      path: nextUrl.pathname,
+      path: pathname,
       ip,
       ua: userAgent,
       geo: { country, region, city },
     }),
   );
 
-  return NextResponse.next();
+  // Optimistic auth gate: a protected route with no session cookie redirects to
+  // sign-in, remembering the destination. This only checks for cookie presence
+  // (edge-safe); <AuthGuard> does the authoritative session/role validation.
+  if (!isPublicPath(pathname) && !getSessionCookie(request)) {
+    const url = nextUrl.clone();
+    url.pathname = "/login";
+    url.search = "";
+    url.searchParams.set("next", `${pathname}${search}`);
+    return NextResponse.redirect(url);
+  }
+
+  // Forward the current path so Server Components can build the post-login
+  // return URL (Next strips request URL from the RSC headers otherwise).
+  const requestHeaders = new Headers(headers);
+  requestHeaders.set("x-pathname", `${pathname}${search}`);
+  return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
-// Run middleware for all non-static, non-API frontend paths
+// Run middleware for all non-static, non-API frontend paths.
 export const config = {
   matcher: [
-    // Exclude Next.js internals and common static paths
-    "/((?!_next/|favicon.ico|icon.ico|fonts/|images/|public/|api/).*)",
+    // Exclude Next.js internals and common static paths.
+    "/((?!_next/|favicon.ico|icon.ico|fonts/|images/|clips/|public/|api/).*)",
   ],
 };

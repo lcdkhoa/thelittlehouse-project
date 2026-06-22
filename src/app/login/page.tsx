@@ -12,6 +12,17 @@ import ModernAlert from "@/components/ModernAlert";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { authClient } from "@/lib/auth-client";
 
+/**
+ * Post-login destination: honor a `?next=` set by the auth gate, but only for
+ * safe in-app paths (avoid open redirects). Falls back to the course list.
+ */
+function nextTarget(): string {
+  if (typeof window === "undefined") return DEFAULT_ROUTE;
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (next && next.startsWith("/") && !next.startsWith("//")) return next;
+  return DEFAULT_ROUTE;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"password" | "magic" | "qr">("password");
@@ -25,9 +36,10 @@ export default function LoginPage() {
     e.preventDefault();
     setError(null);
     setPending(true);
+    const next = nextTarget();
     try {
       if (mode === "magic") {
-        const { error } = await authClient.signIn.magicLink({ email, callbackURL: DEFAULT_ROUTE });
+        const { error } = await authClient.signIn.magicLink({ email, callbackURL: next });
         if (error) throw new Error(error.message ?? "Không gửi được liên kết đăng nhập.");
         setMagicSent(true);
         return;
@@ -35,7 +47,7 @@ export default function LoginPage() {
       const { error } = await authClient.signIn.email({
         email,
         password,
-        callbackURL: DEFAULT_ROUTE,
+        callbackURL: next,
       });
       if (error) {
         if (error.code === "EMAIL_NOT_VERIFIED") {
@@ -44,7 +56,7 @@ export default function LoginPage() {
         }
         throw new Error(error.message ?? "Đăng nhập thất bại.");
       }
-      router.push(DEFAULT_ROUTE);
+      router.push(next);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Có lỗi xảy ra.");

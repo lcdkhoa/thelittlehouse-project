@@ -4,7 +4,7 @@ import { Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import DevicesSection from "@/components/Auth/DevicesSection";
-import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
+import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -31,7 +31,7 @@ export default function AccountPage() {
 
   const handleSignOut = async () => {
     await signOut();
-    router.push(DEFAULT_ROUTE);
+    router.push(HOME);
     router.refresh();
   };
 

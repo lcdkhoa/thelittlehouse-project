@@ -4,7 +4,7 @@ import { AccountCircleOutlined, Login, SchoolOutlined } from "@mui/icons-materia
 import { Avatar, Button, IconButton, ListItemIcon, Menu, MenuItem, Tooltip } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
+import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 
 /**
@@ -39,7 +39,7 @@ export default function HeaderAuth() {
   const handleSignOut = async () => {
     close();
     await signOut();
-    router.push(DEFAULT_ROUTE);
+    router.push(HOME);
     router.refresh();
   };
 
