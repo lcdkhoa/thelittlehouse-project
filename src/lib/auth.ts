@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import type { NextRequest } from "next/server";
 import { auth } from "./auth-server";
 
@@ -115,4 +116,19 @@ export async function requireAuth(req: NextRequest): Promise<AuthUser> {
   const ctx = await getAuthContext(req);
   if (!ctx.user) throw new AuthError(401, "Authentication required");
   return ctx.user;
+}
+
+/**
+ * Resolve the current user inside a Server Component / server action (no
+ * NextRequest available) by reading the request headers. Returns null when
+ * unauthenticated.
+ */
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) return null;
+  return {
+    id: session.user.id,
+    email: session.user.email,
+    role: normalizeRole((session.user as { role?: string }).role),
+  };
 }

@@ -1,0 +1,49 @@
+import type { NextRequest } from "next/server";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { requireAuth } from "@/lib/auth";
+import { getLessonGate } from "@/lib/course-access";
+import { prisma } from "@/lib/prisma";
+import { lessonProgressSchema } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+// ─── POST /api/lessons/[id]/progress ──────────────────────────────────────────
+// Record progress for the current user. Auto-enrolls and updates the resume
+// pointer. A locked module's lessons cannot be progressed (server-enforced).
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
+    const { id: lessonId } = await params;
+    const user = await requireAuth(req);
+
+    const gate = await getLessonGate(lessonId, user);
+    if (!gate) return jsonError(404, "Lesson not found");
+    if (!gate.published && !gate.isOwnerOrAdmin) return jsonError(404, "Lesson not found");
+    if (gate.lock.locked) return jsonError(403, "This module is locked");
+
+    const { status, score } = lessonProgressSchema.parse(await req.json());
+    const completedAt = status === "COMPLETED" ? new Date() : null;
+
+    const [progress] = await prisma.$transaction([
+      prisma.lessonProgress.upsert({
+        where: { userId_lessonId: { userId: user.id, lessonId } },
+        update: { status, score: score ?? undefined, completedAt },
+        create: { userId: user.id, lessonId, status, score: score ?? undefined, completedAt },
+        select: { lessonId: true, status: true, score: true, completedAt: true },
+      }),
+      // Auto-enroll + move the resume pointer to this lesson.
+      prisma.enrollment.upsert({
+        where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
+        update: { lastLessonId: lessonId },
+        create: { userId: user.id, courseId: gate.courseId, lastLessonId: lessonId },
+        select: { id: true },
+      }),
+    ]);
+
+    return jsonOk(progress);
+  } catch (error) {
+    return handleApiError(error, "POST /api/lessons/[id]/progress");
+  }
+}

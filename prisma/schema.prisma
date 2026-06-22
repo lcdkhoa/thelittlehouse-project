@@ -42,6 +42,11 @@ model User {
   accounts      Account[]
   sessions      Session[]
   learnings     Learning[]
+  courses       Course[]
+  enrollments   Enrollment[]
+  progress      LessonProgress[]
+  messages      DiscussionMessage[]
+  unlocks       ModuleUnlock[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -125,5 +130,225 @@ model Learning {
 
   @@index([ownerId])
   @@map("learning")
+  @@schema("littlehouse")
+}
+
+// ─── Learning platform: courses ───────────────────────────────────────────────
+// Coursera-style hierarchy: Course → Module → Lesson. Postgres holds metadata +
+// config; reading bodies live in R2 as block JSON at
+// `courses/<courseId>/lessons/<lessonId>.json`. Module-level gating (password /
+// schedule) is server-enforced. See docs/learning-platform-redesign.md §2,§5.
+
+enum ModuleKind {
+  INTRO
+  STANDARD
+  QUIZ
+  RESOURCES
+
+  @@schema("littlehouse")
+}
+
+enum LessonType {
+  READING
+  VIDEO
+  QUIZ
+  DISCUSSION
+
+  @@schema("littlehouse")
+}
+
+enum QuestionType {
+  SINGLE_CHOICE
+  MULTIPLE_CHOICE
+  TRUE_FALSE
+
+  @@schema("littlehouse")
+}
+
+enum ProgressStatus {
+  IN_PROGRESS
+  COMPLETED
+
+  @@schema("littlehouse")
+}
+
+model Course {
+  id          String       @id @default(cuid())
+  slug        String       @unique
+  title       String
+  excerpt     String
+  description String?
+  coverImage  String?
+  category    String?
+  tags        String[]     @default([])
+  published   Boolean      @default(false)
+  sortOrder   Int          @default(0)
+  ownerId     String?
+  owner       User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  modules     Module[]
+  enrollments Enrollment[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([ownerId])
+  @@map("courses")
+  @@schema("littlehouse")
+}
+
+model Module {
+  id             String         @id @default(cuid())
+  courseId       String
+  course         Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title          String
+  summary        String?
+  kind           ModuleKind     @default(STANDARD)
+  sortOrder      Int            @default(0)
+  // ── Gating config (server-enforced; null = open) ──
+  passwordHash   String?
+  availableFrom  DateTime?
+  availableUntil DateTime?
+  lessons        Lesson[]
+  unlocks        ModuleUnlock[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([courseId])
+  @@map("modules")
+  @@schema("littlehouse")
+}
+
+model Lesson {
+  id               String              @id @default(cuid())
+  moduleId         String
+  module           Module              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title            String
+  type             LessonType          @default(READING)
+  sortOrder        Int                 @default(0)
+  optional         Boolean             @default(false)
+  estimatedMinutes Int?
+  // VIDEO lessons: external/uploaded URL. READING bodies live in R2 (block JSON).
+  videoUrl         String?
+  quiz             Quiz?
+  progress         LessonProgress[]
+  messages         DiscussionMessage[]
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([moduleId])
+  @@map("lessons")
+  @@schema("littlehouse")
+}
+
+model Quiz {
+  id           String     @id @default(cuid())
+  lessonId     String     @unique
+  lesson       Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  // Percentage (0–100) required to pass.
+  passingScore Int        @default(70)
+  questions    Question[]
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@map("quizzes")
+  @@schema("littlehouse")
+}
+
+model Question {
+  id          String           @id @default(cuid())
+  quizId      String
+  quiz        Quiz             @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  prompt      String
+  type        QuestionType     @default(SINGLE_CHOICE)
+  explanation String?
+  points      Int              @default(1)
+  sortOrder   Int              @default(0)
+  options     QuestionOption[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([quizId])
+  @@map("questions")
+  @@schema("littlehouse")
+}
+
+model QuestionOption {
+  id         String   @id @default(cuid())
+  questionId String
+  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String
+  isCorrect  Boolean  @default(false)
+  sortOrder  Int      @default(0)
+
+  @@index([questionId])
+  @@map("question_options")
+  @@schema("littlehouse")
+}
+
+model Enrollment {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // Resume pointer — last lesson the learner opened.
+  lastLessonId String?
+  enrolledAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@map("enrollments")
+  @@schema("littlehouse")
+}
+
+model LessonProgress {
+  id          String         @id @default(cuid())
+  userId      String
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  status      ProgressStatus @default(IN_PROGRESS)
+  // Quiz score as a percentage (0–100); null for non-quiz lessons.
+  score       Int?
+  completedAt DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@unique([userId, lessonId])
+  @@index([lessonId])
+  @@map("lesson_progress")
+  @@schema("littlehouse")
+}
+
+model DiscussionMessage {
+  id        String              @id @default(cuid())
+  lessonId  String
+  lesson    Lesson              @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
+  body      String
+  parentId  String?
+  parent    DiscussionMessage?  @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   DiscussionMessage[] @relation("MessageReplies")
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@index([lessonId])
+  @@index([parentId])
+  @@map("discussion_messages")
+  @@schema("littlehouse")
+}
+
+model ModuleUnlock {
+  id         String   @id @default(cuid())
+  moduleId   String
+  module     Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  unlockedAt DateTime @default(now())
+
+  @@unique([moduleId, userId])
+  @@index([userId])
+  @@map("module_unlocks")
   @@schema("littlehouse")
 }

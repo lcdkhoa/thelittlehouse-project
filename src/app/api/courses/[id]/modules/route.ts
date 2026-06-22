@@ -1,0 +1,38 @@
+import type { NextRequest } from "next/server";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { requirePermission } from "@/lib/auth";
+import { getCourseOwner } from "@/lib/course-access";
+import { hashModulePassword } from "@/lib/module-password";
+import { prisma } from "@/lib/prisma";
+import { moduleCreateSchema } from "@/lib/validation";
+import { serializeModule } from "@/utils/get-course";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+// ─── POST /api/courses/[id]/modules ───────────────────────────────────────────
+// Create a module under a course. Owner/admin only. `password` (plaintext) is
+// hashed to `passwordHash`.
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
+    const { id: courseId } = await params;
+    const course = await getCourseOwner(courseId);
+    if (!course) return jsonError(404, "Course not found");
+
+    await requirePermission(req, "create", "module", { ownerId: course.ownerId });
+    const { password, ...rest } = moduleCreateSchema.parse(await req.json());
+
+    const created = await prisma.module.create({
+      data: {
+        ...rest,
+        courseId,
+        ...(password ? { passwordHash: hashModulePassword(password) } : {}),
+      },
+    });
+    return jsonOk(serializeModule(created), 201);
+  } catch (error) {
+    return handleApiError(error, "POST /api/courses/[id]/modules");
+  }
+}
