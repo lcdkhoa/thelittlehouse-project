@@ -101,7 +101,9 @@ export const quizSchema = z.object({
         explanation: z.string().trim().min(1).optional(),
         points: z.number().int().positive().default(1),
         options: z
-          .array(z.object({ text: z.string().trim().min(1), isCorrect: z.boolean().default(false) }))
+          .array(
+            z.object({ text: z.string().trim().min(1), isCorrect: z.boolean().default(false) }),
+          )
           .min(2, "at least 2 options required"),
       }),
     )

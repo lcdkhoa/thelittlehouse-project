@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  Alert,
   Box,
   Button,
   FormControlLabel,
@@ -12,11 +11,12 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import AuthShell from "@/components/auth/AuthShell";
-import SocialButtons from "@/components/auth/SocialButtons";
+import AuthShell from "@/components/Auth/AuthShell";
+import SocialButtons from "@/components/Auth/SocialButtons";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { authClient } from "@/lib/auth-client";
 
@@ -71,9 +71,9 @@ export default function SignupPage() {
     >
       <SocialButtons disabled={pending} />
       {error ? (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <ModernAlert severity="error" sx={{ mb: 2 }}>
           {error}
-        </Alert>
+        </ModernAlert>
       ) : null}
       <Box component="form" onSubmit={submit}>
         <Stack spacing={2}>

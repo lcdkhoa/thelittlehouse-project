@@ -5,16 +5,16 @@
 
 ## 1. Stack
 
-| Concern | Choice |
-|---|---|
-| Library | **Better Auth** (self-hosted, TS-first) |
-| DB adapter | Better Auth **Prisma adapter** → existing Postgres (`littlehouse` schema) |
-| Session store | DB sessions; **Upstash Redis** as secondary storage (caching, rate limit, future device/QR tokens) |
-| Email | Provider-agnostic adapter (`src/lib/email/`) — console (dev) / Resend (prod), `EMAIL_PROVIDER` switch |
-| Methods | Email+password, Google OAuth, Microsoft OAuth, Magic link |
-| Roles | `admin` > `teacher` > `student` (Better Auth **admin plugin**) |
-| Registration | Open self-serve, **email verification required**; role chosen at signup (student/teacher) |
-| Deferred | **QR login** (scan-to-approve cross-device) + device management + per-tier limits → Phase 6 |
+| Concern       | Choice                                                                                                |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| Library       | **Better Auth** (self-hosted, TS-first)                                                               |
+| DB adapter    | Better Auth **Prisma adapter** → existing Postgres (`littlehouse` schema)                             |
+| Session store | DB sessions; **Upstash Redis** as secondary storage (caching, rate limit, future device/QR tokens)    |
+| Email         | Provider-agnostic adapter (`src/lib/email/`) — console (dev) / Resend (prod), `EMAIL_PROVIDER` switch |
+| Methods       | Email+password, Google OAuth, Microsoft OAuth, Magic link                                             |
+| Roles         | `admin` > `teacher` > `student` (Better Auth **admin plugin**)                                        |
+| Registration  | Open self-serve, **email verification required**; role chosen at signup (student/teacher)             |
+| Deferred      | **QR login** (scan-to-approve cross-device) + device management + per-tier limits → Phase 6           |
 
 ## 2. Data model (Prisma, `littlehouse` schema)
 
@@ -82,15 +82,15 @@ model Verification {                // email verify, magic link, reset tokens
 
 Capability matrix (enforced server-side):
 
-| Action / resource | student | teacher | admin |
-|---|---|---|---|
-| read published course content | ✅ (+ gate checks) | ✅ | ✅ |
-| enroll / track own progress | ✅ | ✅ | ✅ |
-| create/update/delete **own** course content | ❌ | ✅ | ✅ |
-| edit **any** content / override ownership | ❌ | ❌ | ✅ |
-| manage users (promote, ban, impersonate) | ❌ | ❌ | ✅ |
-| post discussion messages | ✅ | ✅ | ✅ |
-| moderate/delete others' messages | ❌ | ✅ (own course) | ✅ |
+| Action / resource                           | student            | teacher         | admin |
+| ------------------------------------------- | ------------------ | --------------- | ----- |
+| read published course content               | ✅ (+ gate checks) | ✅              | ✅    |
+| enroll / track own progress                 | ✅                 | ✅              | ✅    |
+| create/update/delete **own** course content | ❌                 | ✅              | ✅    |
+| edit **any** content / override ownership   | ❌                 | ❌              | ✅    |
+| manage users (promote, ban, impersonate)    | ❌                 | ❌              | ✅    |
+| post discussion messages                    | ✅                 | ✅              | ✅    |
+| moderate/delete others' messages            | ❌                 | ✅ (own course) | ✅    |
 
 - Enforcement chokepoint stays **`requirePermission(req, action, resource, opts)`** in `src/lib/auth.ts`.
   Replace the pass-through: resolve the Better Auth session → `AuthUser { id, role }`; throw `AuthError(401)`
@@ -142,6 +142,7 @@ ADMIN_EMAIL=                 # seeded admin account
 ## 7. Phase 6 groundwork (QR login / devices — not built now)
 
 Documented so it drops in cleanly later:
+
 - **Scan-to-approve:** desktop requests a short-lived login request (token in Redis) → renders QR → phone
   (authenticated) scans, approves → desktop polls/realtime → session minted. Build on Better Auth
   one-time-token / device-authorization primitives.

@@ -14,7 +14,13 @@ const INDIGO = "#4F46E5";
 const SURFACE = "#F7F8FC";
 const BORDER = "#E2E5F1";
 
-function layout(opts: { heading: string; intro: string; cta?: { label: string; url: string }; outro: string; footnote: string }): string {
+function layout(opts: {
+  heading: string;
+  intro: string;
+  cta?: { label: string; url: string };
+  outro: string;
+  footnote: string;
+}): string {
   const { heading, intro, cta, outro, footnote } = opts;
   return `<!doctype html>
 <html><body style="margin:0;padding:0;background:${SURFACE};">
@@ -45,7 +51,8 @@ export function verificationEmail(to: string, url: string): EmailMessage {
       intro:
         "Cảm ơn bạn đã đăng ký. Nhấn nút bên dưới để xác minh địa chỉ email và kích hoạt tài khoản.<br/><br/>Thanks for signing up. Click the button below to verify your email and activate your account.",
       cta: { label: "Xác minh email · Verify", url },
-      outro: "Liên kết hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, hãy bỏ qua email này. · This link expires soon. If you didn't sign up, ignore this email.",
+      outro:
+        "Liên kết hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, hãy bỏ qua email này. · This link expires soon. If you didn't sign up, ignore this email.",
       footnote: `© ${BRAND}`,
     }),
     text: `Xác minh email / Verify your email:\n${url}\n\nNếu bạn không tạo tài khoản, hãy bỏ qua email này. / If you didn't sign up, ignore this email.`,
@@ -61,7 +68,8 @@ export function magicLinkEmail(to: string, url: string): EmailMessage {
       intro:
         "Nhấn nút bên dưới để đăng nhập. Không cần mật khẩu.<br/><br/>Click the button below to sign in. No password needed.",
       cta: { label: "Đăng nhập · Sign in", url },
-      outro: "Liên kết chỉ dùng một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu, hãy bỏ qua. · One-time link, expires soon. If you didn't request it, ignore this email.",
+      outro:
+        "Liên kết chỉ dùng một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu, hãy bỏ qua. · One-time link, expires soon. If you didn't request it, ignore this email.",
       footnote: `© ${BRAND}`,
     }),
     text: `Liên kết đăng nhập / Sign-in link:\n${url}\n\nNếu bạn không yêu cầu, hãy bỏ qua. / If you didn't request this, ignore this email.`,
@@ -77,7 +85,8 @@ export function resetPasswordEmail(to: string, url: string): EmailMessage {
       intro:
         "Nhấn nút bên dưới để chọn mật khẩu mới.<br/><br/>Click the button below to choose a new password.",
       cta: { label: "Đặt lại mật khẩu · Reset", url },
-      outro: "Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. · If you didn't request a reset, ignore this email.",
+      outro:
+        "Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. · If you didn't request a reset, ignore this email.",
       footnote: `© ${BRAND}`,
     }),
     text: `Đặt lại mật khẩu / Reset password:\n${url}\n\nNếu bạn không yêu cầu, hãy bỏ qua. / If you didn't request this, ignore this email.`,

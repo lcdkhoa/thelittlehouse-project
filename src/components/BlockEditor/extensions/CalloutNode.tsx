@@ -1,7 +1,12 @@
 "use client";
 
 import { Node, mergeAttributes } from "@tiptap/core";
-import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
+import {
+  NodeViewContent,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type NodeViewProps,
+} from "@tiptap/react";
 import { MenuItem, Select } from "@mui/material";
 import Callout, { type CalloutType } from "@/components/content/Callout";
 
@@ -13,7 +18,10 @@ function CalloutView({ node, updateAttributes, editor }: NodeViewProps) {
     <NodeViewWrapper>
       <div style={{ position: "relative" }}>
         {editor.isEditable ? (
-          <div contentEditable={false} style={{ position: "absolute", top: 8, right: 8, zIndex: 1 }}>
+          <div
+            contentEditable={false}
+            style={{ position: "absolute", top: 8, right: 8, zIndex: 1 }}
+          >
             <Select
               size="small"
               value={type}
@@ -49,7 +57,11 @@ export const CalloutNode = Node.create({
     return [{ tag: "div[data-callout]" }];
   },
   renderHTML({ HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, { "data-callout": HTMLAttributes.type ?? "info" }), 0];
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, { "data-callout": HTMLAttributes.type ?? "info" }),
+      0,
+    ];
   },
   addNodeView() {
     return ReactNodeViewRenderer(CalloutView);

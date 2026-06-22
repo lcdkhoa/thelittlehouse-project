@@ -88,11 +88,20 @@ export default function QrLogin() {
 
       {phase === "waiting" && linkUrl ? (
         <>
-          <Box sx={{ p: 2, bgcolor: "#fff", borderRadius: 2, border: "1px solid", borderColor: "divider" }}>
+          <Box
+            sx={{
+              p: 2,
+              bgcolor: "#fff",
+              borderRadius: 2,
+              border: "1px solid",
+              borderColor: "divider",
+            }}
+          >
             <QRCodeSVG value={linkUrl} size={200} />
           </Box>
           <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
-            Trên thiết bị đã đăng nhập, quét mã này (hoặc mở liên kết) và phê duyệt để đăng nhập tại đây.
+            Trên thiết bị đã đăng nhập, quét mã này (hoặc mở liên kết) và phê duyệt để đăng nhập tại
+            đây.
           </Typography>
         </>
       ) : null}

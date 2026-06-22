@@ -6,9 +6,10 @@
 > **Scope:** Kiến trúc, state management và performance của MDX Editor cho module **Learning**. Ghi lại (a) công việc đã thực hiện — UI revamp + 2 vòng tối ưu render, và (b) kiến trúc External Store (Phase 3) **đã triển khai** để chống tràn bộ nhớ và đạt input latency ổn định trên document lớn.
 
 > **Cập nhật 2026-06-22:**
+>
 > - Editor giờ chỉ phục vụ module **Learning** (Blogs/Tools đã gỡ; prop `type` vẫn giữ union `"learning" | "blogs"` để mở rộng về sau).
 > - Theme đồng bộ với **Lumen Design System** (xem `docs/design_philosophy.md`): accent indigo `#4F46E5` trùng `palette.primary`, surface theo neutral ramp Lumen.
-> - **Phase 3 (External Store) đã triển khai.** §3 mô tả trạng thái *trước* Phase 3 để đối chiếu; §6 mô tả kiến trúc *hiện hành*.
+> - **Phase 3 (External Store) đã triển khai.** §3 mô tả trạng thái _trước_ Phase 3 để đối chiếu; §6 mô tả kiến trúc _hiện hành_.
 
 ---
 
@@ -152,6 +153,7 @@ src/app/learning/
 ```
 
 **Đặc điểm hiện tại (sau Round 2):**
+
 - `content` nằm trong state của `MDXEditor` → **mỗi keystroke vẫn re-render `MDXEditor`** (và `EditorHeader` shell), nhưng các nhánh nặng (`EditorToolbar`, `EditorSave`, `ViewModeToggle`, `EditorCanvas`) đều bail nhờ `memo` + props ổn định.
 - `contentRef` giữ bản sao đồng bộ để Save đọc mà không cần subscribe content.
 - `useDeferredValue` đẩy preview + count xuống ưu tiên thấp.
@@ -210,25 +212,25 @@ const extensions = useMemo<Extension[]>(
 
 **Fix (memo hoá + ổn định props):**
 
-| Thành phần | Thay đổi |
-|---|---|
-| `EditorToolbar` | `memo`; handler `onInsertImage`/`onInsertVideo` → `useCallback` ở parent → bail khi gõ |
-| `EditorSave` | đọc content qua `getContent: () => string` (ref-getter ổn định) thay vì prop `content` đổi mỗi phím; `memo` → bail |
-| `ViewModeToggle` | `memo` (props `value`/`onChange` ổn định khi gõ) → bail |
-| `EditorCanvas` | `memo` |
-| word/char count | `useMemo` trên `deferredContent` |
-| `MDXEditor` | thêm `contentRef`; `useCallback` cho `getContent`, `openImageModal`, `openVideoModal`, `toggleMetadata` |
+| Thành phần       | Thay đổi                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `EditorToolbar`  | `memo`; handler `onInsertImage`/`onInsertVideo` → `useCallback` ở parent → bail khi gõ                             |
+| `EditorSave`     | đọc content qua `getContent: () => string` (ref-getter ổn định) thay vì prop `content` đổi mỗi phím; `memo` → bail |
+| `ViewModeToggle` | `memo` (props `value`/`onChange` ổn định khi gõ) → bail                                                            |
+| `EditorCanvas`   | `memo`                                                                                                             |
+| word/char count  | `useMemo` trên `deferredContent`                                                                                   |
+| `MDXEditor`      | thêm `contentRef`; `useCallback` cho `getContent`, `openImageModal`, `openVideoModal`, `toggleMetadata`            |
 
 **Kết quả:** mỗi keystroke chỉ còn re-render `MDXEditor` + header shell nhỏ; toàn bộ nhánh nặng bail.
 
 ### 4.4 Triệu chứng & kết quả
 
-| Giai đoạn | Hành vi khi gõ | Reconfigure CM | Re-render nhánh nặng |
-|---|---|---|---|
-| Trước Round 1 | Khựng nặng, text trễ | **Mỗi keystroke** | Mỗi keystroke |
-| Sau Round 1 | Mượt, còn gợn nhẹ | Không (chỉ khi đổi mode) | Mỗi keystroke |
-| Sau Round 2 | Mượt, gợn rất nhẹ trên doc lớn | Không | Bail (toolbar/save/viewmode) |
-| Sau Phase 3 (đề xuất) | Mượt tuyệt đối, ổn định theo size | Không | **`MDXEditor` không re-render khi gõ** |
+| Giai đoạn             | Hành vi khi gõ                    | Reconfigure CM           | Re-render nhánh nặng                   |
+| --------------------- | --------------------------------- | ------------------------ | -------------------------------------- |
+| Trước Round 1         | Khựng nặng, text trễ              | **Mỗi keystroke**        | Mỗi keystroke                          |
+| Sau Round 1           | Mượt, còn gợn nhẹ                 | Không (chỉ khi đổi mode) | Mỗi keystroke                          |
+| Sau Round 2           | Mượt, gợn rất nhẹ trên doc lớn    | Không                    | Bail (toolbar/save/viewmode)           |
+| Sau Phase 3 (đề xuất) | Mượt tuyệt đối, ổn định theo size | Không                    | **`MDXEditor` không re-render khi gõ** |
 
 ---
 
@@ -257,12 +259,14 @@ Những điểm còn lại sau Round 2 — là động lực cho Phase 3:
 ### 6.1 Goals & non-goals
 
 **Goals**
+
 - `MDXEditor` **không re-render khi gõ phím** → loại bỏ GC churn, input latency ổn định bất kể kích thước doc.
 - **Một nguồn sự thật duy nhất** cho text (CodeMirror doc), loại bỏ bản sao trùng trong React state.
 - Các consumer (stats, preview) **subscribe có chọn lọc** và chỉ component cần thiết mới re-render.
 - Giữ nguyên API ngoài (`MDXEditor` props) và hành vi save/load.
 
 **Non-goals**
+
 - Không đổi engine (giữ `@uiw/react-codemirror`).
 - Không đổi UI/layout (Phase 1 giữ nguyên).
 - Không đổi format frontmatter hay luồng R2/DB.
@@ -313,7 +317,7 @@ export function createContentStore(initial: string): ContentStore {
   return {
     get: () => value,
     set: (next) => {
-      if (next === value) return;     // bỏ qua no-op → không notify thừa
+      if (next === value) return; // bỏ qua no-op → không notify thừa
       value = next;
       listeners.forEach((l) => l());
     },
@@ -359,7 +363,10 @@ export function useDebouncedContent(store: ContentStore, delay = 400): string {
       t = setTimeout(() => setV(store.get()), delay);
     };
     const unsub = store.subscribe(onChange);
-    return () => { clearTimeout(t); unsub(); };
+    return () => {
+      clearTimeout(t);
+      unsub();
+    };
   }, [store, delay]);
   return v;
 }
@@ -370,31 +377,36 @@ export function useDebouncedContent(store: ContentStore, delay = 400): string {
 ### 6.4 Thay đổi component
 
 **`EditorCanvas` → uncontrolled.**
+
 - Prop mới: `externalValue` (chỉ đổi khi load bài, **không** đổi khi gõ) + `onChange`.
 - `onChange` gọi `store.set(value)` (truyền từ `MDXEditor`, ổn định).
 - `value={externalValue}`: do `externalValue` không đổi khi gõ, effect đồng bộ value↔doc của `@uiw` **không chạy** trên keystroke → không revert/echo. Effect chỉ chạy khi load bài (externalValue đổi) → CM reset doc đúng ý.
 
 ```tsx
 <CodeMirror
-  value={externalValue}          // đổi chỉ khi load (mount / fetch)
-  onChange={onChange}            // = store.set, ổn định
-  extensions={extensions}        // memo (Round 1)
+  value={externalValue} // đổi chỉ khi load (mount / fetch)
+  onChange={onChange} // = store.set, ổn định
+  extensions={extensions} // memo (Round 1)
   basicSetup={BASIC_SETUP}
 />
 ```
 
 **`EditorStats` (component mới, đặt trong header).**
+
 - `const content = useContentSnapshot(store)` → tự subscribe.
 - Tính word/char bằng `useMemo`. Là **leaf duy nhất** re-render mỗi keystroke; chi phí ~vài chục phép toán + cập nhật text node. Có thể bọc `useDeferredValue` nội bộ nếu muốn.
 
 **`EditorPreview`.**
+
 - Nhận `content` qua `useDebouncedContent(store)` thay vì prop.
 - Thêm guard: bỏ qua serialize nếu chuỗi không đổi so với lần trước (`lastSerializedRef`).
 
 **`EditorSave`.**
+
 - Bỏ `getContent` prop drilling; đọc `useContentStore().get()` tại thời điểm click. Không subscribe → không bao giờ re-render khi gõ.
 
 **`MDXEditor`.**
+
 - Tạo store: `const store = useMemo(() => createContentStore(initialContent), [])`.
 - Bọc cây bằng `<ContentStoreProvider store={store}>`.
 - Bỏ `content`/`deferredContent`/`contentRef` state liên quan keystroke. Giữ `externalValue` state **chỉ** đổi khi mount + fetch.
@@ -415,14 +427,14 @@ Cần test kỹ behavior `value` của `@uiw/react-codemirror` theo version đan
 
 ### 6.6 Memory management
 
-| Vấn đề | Giải pháp Phase 3 |
-|---|---|
+| Vấn đề                                          | Giải pháp Phase 3                                                                                                                                                                                            |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Trùng bản sao chuỗi (state + deferred + CM doc) | Bỏ `content`/`deferredContent` state. Còn lại: CM doc (sự thật) + `store.value` (1 ref) + `externalValue` (snapshot lúc load, không tăng khi gõ) + 1 bản debounce cho preview. Không nhân bản mỗi keystroke. |
-| GC churn do re-render | `MDXEditor` không render khi gõ → gần như **0 allocation** trên hot path. |
-| Serialize preview lặp | Debounce 400ms + abort (đã có) + **skip nếu nội dung trùng** (`lastSerializedRef`). |
-| CM undo history phình ở phiên dài | (Optional) clear history sau khi Save thành công, hoặc giới hạn qua cấu hình `history`. CM6 lưu delta nên thường không phải leak; chỉ xử lý nếu profiler cho thấy tăng tuyến tính. |
-| Inline base64 image | Khuyến nghị (docs + có thể cảnh báo runtime) dùng luồng upload R2; chặn/ cảnh báo khi phát hiện data URI lớn trong paste. |
-| Listener leak | Mọi `subscribe`/`addEventListener`/`setTimeout` đều trả cleanup trong `useEffect`. Store `subscribe` trả `unsubscribe`. |
+| GC churn do re-render                           | `MDXEditor` không render khi gõ → gần như **0 allocation** trên hot path.                                                                                                                                    |
+| Serialize preview lặp                           | Debounce 400ms + abort (đã có) + **skip nếu nội dung trùng** (`lastSerializedRef`).                                                                                                                          |
+| CM undo history phình ở phiên dài               | (Optional) clear history sau khi Save thành công, hoặc giới hạn qua cấu hình `history`. CM6 lưu delta nên thường không phải leak; chỉ xử lý nếu profiler cho thấy tăng tuyến tính.                           |
+| Inline base64 image                             | Khuyến nghị (docs + có thể cảnh báo runtime) dùng luồng upload R2; chặn/ cảnh báo khi phát hiện data URI lớn trong paste.                                                                                    |
+| Listener leak                                   | Mọi `subscribe`/`addEventListener`/`setTimeout` đều trả cleanup trong `useEffect`. Store `subscribe` trả `unsubscribe`.                                                                                      |
 
 ### 6.7 SSR / Next.js considerations
 
@@ -447,27 +459,30 @@ Mỗi bước chạy `npx tsc --noEmit` + `npx eslint src/components/MdxEditor/`
 
 ### 6.9 Risks & mitigations
 
-| Risk | Mức độ | Mitigation |
-|---|---|---|
-| `@uiw` controlled-value echo/revert khi gõ | Trung bình | Pattern `externalValue` chỉ đổi khi load (§6.5); fallback fully-uncontrolled + imperative `setDoc`. Test trên version `latest` đang pin. |
-| Hydration mismatch (SSR) | Thấp | `getServerSnapshot = store.get`. |
-| Stats leaf re-render mỗi keystroke vẫn gây gợn | Thấp | Leaf cực nhẹ; nếu cần, `useDeferredValue` nội bộ hoặc throttle count mỗi N ký tự. |
-| Hai editor cùng trang chia sẻ store | Thấp | Store tạo per-instance qua `useMemo([])` + Context (không phải module singleton). |
-| Regression ở save/load | Trung bình | Migration theo bước, giữ state cũ song song tới bước 7; test create + edit mode. |
+| Risk                                           | Mức độ     | Mitigation                                                                                                                               |
+| ---------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `@uiw` controlled-value echo/revert khi gõ     | Trung bình | Pattern `externalValue` chỉ đổi khi load (§6.5); fallback fully-uncontrolled + imperative `setDoc`. Test trên version `latest` đang pin. |
+| Hydration mismatch (SSR)                       | Thấp       | `getServerSnapshot = store.get`.                                                                                                         |
+| Stats leaf re-render mỗi keystroke vẫn gây gợn | Thấp       | Leaf cực nhẹ; nếu cần, `useDeferredValue` nội bộ hoặc throttle count mỗi N ký tự.                                                        |
+| Hai editor cùng trang chia sẻ store            | Thấp       | Store tạo per-instance qua `useMemo([])` + Context (không phải module singleton).                                                        |
+| Regression ở save/load                         | Trung bình | Migration theo bước, giữ state cũ song song tới bước 7; test create + edit mode.                                                         |
 
 ### 6.10 Testing & verification
 
 **Functional**
+
 - Create mode: gõ → Save → record DB + `.mdx` lên R2 đúng nội dung mới nhất.
 - Edit mode (`?id=`): load đúng content+metadata; sửa → Save; reload thấy thay đổi.
 - Toolbar `insertText` (bold/heading/callout/image/video) chèn đúng vị trí con trỏ.
 - Ctrl+P toggle preview; drawer mở/đóng; đổi viewMode.
 
 **Performance (React DevTools Profiler)**
+
 - Gõ liên tục: xác nhận **chỉ `EditorStats` (và CM) commit**, `MDXEditor`/`EditorHeader`/`EditorToolbar`/`EditorSave` **không** commit.
 - Input latency: dùng "Highlight updates" — vùng highlight chỉ là stats, không phải cả màn hình.
 
 **Memory (Chrome DevTools → Memory)**
+
 - Heap snapshot trước/sau khi gõ 5–10 phút liên tục trên doc lớn → heap không tăng tuyến tính (sau khi GC).
 - Performance monitor: theo dõi "JS heap size" khi gõ — không leo dốc.
 - Kiểm tra listener count không tăng theo số lần mở/đóng drawer/modal (cleanup đúng).
@@ -480,17 +495,17 @@ Mỗi bước chạy `npx tsc --noEmit` + `npx eslint src/components/MdxEditor/`
 
 ### 7.1 File inventory (sau Phase 3 — dự kiến)
 
-| File | Trạng thái | Vai trò |
-|---|---|---|
-| `contentStore.ts` | NEW | Factory external store |
-| `contentStoreContext.tsx` | NEW | Provider + `useContentStore` |
-| `useContent.ts` | NEW | `useContentSnapshot`, `useDebouncedContent` |
-| `EditorStats.tsx` | NEW | Word/char count leaf (subscribe) |
-| `EditorCanvas.tsx` | SỬA | Uncontrolled + `externalValue` |
-| `EditorPreview.tsx` | SỬA | `useDebouncedContent` + skip-if-unchanged |
-| `EditorSave.tsx` | SỬA | `useContentStore().get()` |
-| `MDXEditor.tsx` | SỬA | Provider + bỏ content state |
-| `EditorHeader.tsx` | SỬA | Nhận `EditorStats` thay cho count props |
+| File                      | Trạng thái | Vai trò                                     |
+| ------------------------- | ---------- | ------------------------------------------- |
+| `contentStore.ts`         | NEW        | Factory external store                      |
+| `contentStoreContext.tsx` | NEW        | Provider + `useContentStore`                |
+| `useContent.ts`           | NEW        | `useContentSnapshot`, `useDebouncedContent` |
+| `EditorStats.tsx`         | NEW        | Word/char count leaf (subscribe)            |
+| `EditorCanvas.tsx`        | SỬA        | Uncontrolled + `externalValue`              |
+| `EditorPreview.tsx`       | SỬA        | `useDebouncedContent` + skip-if-unchanged   |
+| `EditorSave.tsx`          | SỬA        | `useContentStore().get()`                   |
+| `MDXEditor.tsx`           | SỬA        | Provider + bỏ content state                 |
+| `EditorHeader.tsx`        | SỬA        | Nhận `EditorStats` thay cho count props     |
 
 ### 7.2 Glossary
 
@@ -509,12 +524,12 @@ Mỗi bước chạy `npx tsc --noEmit` + `npx eslint src/components/MdxEditor/`
 
 ### 7.4 Change log
 
-| Ngày | Phase | Nội dung |
-|---|---|---|
-| 2026-06-21 | 1 | UI revamp + Ink & Mist theme sync (header, drawer, toolbar, tokens, CM theme) |
-| 2026-06-21 | 2a | Round 1 — memo extensions/basicSetup (fix reconfigure mỗi keystroke) |
-| 2026-06-21 | 2b | Round 2 — render isolation (memo toolbar/export/viewmode, getContent ref, useDeferredValue) |
-| 2026-06-21 | 3 | **Đã triển khai** External Store Architecture — `contentStore` + `useSyncExternalStore`, CodeMirror uncontrolled (luôn mounted, ẩn CSS khi đổi view), `EditorStats` leaf, preview debounced + skip-if-unchanged, `EditorSave` đọc store. MDXEditor không còn re-render khi gõ. |
-| 2026-06-22 | — | Đồng bộ doc với codebase: editor **chỉ còn Learning** (Blogs/Tools đã gỡ); theme chuyển từ Ink & Mist → **Lumen** (`docs/design_philosophy.md`); cập nhật file structure (thêm `contentStore`/`contentStoreContext`/`useContent`/`EditorStats`; component save là `EditorSave.tsx`); §6 đánh dấu **đã triển khai**. |
+| Ngày       | Phase | Nội dung                                                                                                                                                                                                                                                                                                            |
+| ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-06-21 | 1     | UI revamp + Ink & Mist theme sync (header, drawer, toolbar, tokens, CM theme)                                                                                                                                                                                                                                       |
+| 2026-06-21 | 2a    | Round 1 — memo extensions/basicSetup (fix reconfigure mỗi keystroke)                                                                                                                                                                                                                                                |
+| 2026-06-21 | 2b    | Round 2 — render isolation (memo toolbar/export/viewmode, getContent ref, useDeferredValue)                                                                                                                                                                                                                         |
+| 2026-06-21 | 3     | **Đã triển khai** External Store Architecture — `contentStore` + `useSyncExternalStore`, CodeMirror uncontrolled (luôn mounted, ẩn CSS khi đổi view), `EditorStats` leaf, preview debounced + skip-if-unchanged, `EditorSave` đọc store. MDXEditor không còn re-render khi gõ.                                      |
+| 2026-06-22 | —     | Đồng bộ doc với codebase: editor **chỉ còn Learning** (Blogs/Tools đã gỡ); theme chuyển từ Ink & Mist → **Lumen** (`docs/design_philosophy.md`); cập nhật file structure (thêm `contentStore`/`contentStoreContext`/`useContent`/`EditorStats`; component save là `EditorSave.tsx`); §6 đánh dấu **đã triển khai**. |
 
 > **Khác biệt so với đề xuất §6.4:** EditorCanvas được giữ **luôn mounted** (ẩn bằng `display:none` khi ở chế độ preview-only) thay vì unmount theo `showEditor`. Lý do: nếu unmount rồi remount, canvas sẽ khởi tạo lại từ `externalValue` (giá trị lúc load, đã cũ) và **mất nội dung đang gõ** + undo history + scroll. Giữ mounted vừa đúng vừa bảo toàn trạng thái editor khi chuyển view.

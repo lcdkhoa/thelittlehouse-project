@@ -45,7 +45,17 @@ function renderText(node: PMNode, key: number): ReactNode {
         break;
       case "code":
         el = (
-          <Box component="code" sx={{ px: 0.5, py: 0.25, borderRadius: 1, bgcolor: "action.hover", fontFamily: "var(--font-mono)", fontSize: "0.9em" }}>
+          <Box
+            component="code"
+            sx={{
+              px: 0.5,
+              py: 0.25,
+              borderRadius: 1,
+              bgcolor: "action.hover",
+              fontFamily: "var(--font-mono)",
+              fontSize: "0.9em",
+            }}
+          >
             {el}
           </Box>
         );
@@ -104,13 +114,35 @@ function renderNode(node: PMNode, key: number): ReactNode {
       );
     case "blockquote":
       return (
-        <Box key={key} component="blockquote" sx={{ borderLeft: "4px solid", borderColor: "divider", pl: 2, my: 2, color: "text.secondary" }}>
+        <Box
+          key={key}
+          component="blockquote"
+          sx={{
+            borderLeft: "4px solid",
+            borderColor: "divider",
+            pl: 2,
+            my: 2,
+            color: "text.secondary",
+          }}
+        >
           {renderChildren(node.content)}
         </Box>
       );
     case "codeBlock":
       return (
-        <Box key={key} component="pre" sx={{ p: 2, my: 2, borderRadius: 2, bgcolor: "action.hover", overflowX: "auto", fontFamily: "var(--font-mono)", fontSize: "0.9em" }}>
+        <Box
+          key={key}
+          component="pre"
+          sx={{
+            p: 2,
+            my: 2,
+            borderRadius: 2,
+            bgcolor: "action.hover",
+            overflowX: "auto",
+            fontFamily: "var(--font-mono)",
+            fontSize: "0.9em",
+          }}
+        >
           <code>{(node.content ?? []).map((c) => c.text ?? "").join("")}</code>
         </Box>
       );
@@ -125,13 +157,40 @@ function renderNode(node: PMNode, key: number): ReactNode {
         </Callout>
       );
     case "contentImage":
-      return <ContentImage key={key} src={str(node.attrs?.src)} alt={str(node.attrs?.alt)} caption={str(node.attrs?.caption)} />;
+      return (
+        <ContentImage
+          key={key}
+          src={str(node.attrs?.src)}
+          alt={str(node.attrs?.alt)}
+          caption={str(node.attrs?.caption)}
+        />
+      );
     case "videoEmbed":
-      return <VideoEmbed key={key} url={str(node.attrs?.url)} title={str(node.attrs?.title)} caption={str(node.attrs?.caption)} />;
+      return (
+        <VideoEmbed
+          key={key}
+          url={str(node.attrs?.url)}
+          title={str(node.attrs?.title)}
+          caption={str(node.attrs?.caption)}
+        />
+      );
     case "table":
       return (
         <Box key={key} sx={{ overflowX: "auto", my: 2 }}>
-          <Box component="table" sx={{ borderCollapse: "collapse", width: "100%", "& td, & th": { border: "1px solid", borderColor: "divider", p: 1, textAlign: "left" }, "& th": { bgcolor: "action.hover", fontWeight: 700 } }}>
+          <Box
+            component="table"
+            sx={{
+              borderCollapse: "collapse",
+              width: "100%",
+              "& td, & th": {
+                border: "1px solid",
+                borderColor: "divider",
+                p: 1,
+                textAlign: "left",
+              },
+              "& th": { bgcolor: "action.hover", fontWeight: 700 },
+            }}
+          >
             <tbody>{renderChildren(node.content)}</tbody>
           </Box>
         </Box>

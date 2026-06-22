@@ -36,7 +36,13 @@ export default function AuthShell({
       <Box sx={{ width: "100%", maxWidth: 420 }}>
         <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
           <Link href={HOME} aria-label="Home">
-            <Image src="/icon.ico" alt="Logo" width={44} height={44} style={{ objectFit: "contain" }} />
+            <Image
+              src="/icon.ico"
+              alt="Logo"
+              width={44}
+              height={44}
+              style={{ objectFit: "contain" }}
+            />
           </Link>
         </Box>
 

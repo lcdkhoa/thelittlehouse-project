@@ -17,7 +17,10 @@ export function buildExtensions(placeholder = "Bắt đầu viết nội dung b�
     StarterKit.configure({
       heading: { levels: [1, 2, 3] },
     }),
-    TextAlign.configure({ types: ["heading", "paragraph"], alignments: ["left", "center", "right"] }),
+    TextAlign.configure({
+      types: ["heading", "paragraph"],
+      alignments: ["left", "center", "right"],
+    }),
     TableKit.configure({ table: { resizable: true } }),
     CalloutNode,
     ImageNode,

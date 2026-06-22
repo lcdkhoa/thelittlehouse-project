@@ -24,9 +24,7 @@ import { DeleteObjectCommand, GetObjectCommand, S3Client } from "@aws-sdk/client
 function requireEnv(name: string): string {
   const value = process.env[name]?.trim();
   if (!value) {
-    throw new Error(
-      `Missing required environment variable: ${name}. Please add it to .env.local.`,
-    );
+    throw new Error(`Missing required environment variable: ${name}. Please add it to .env.local.`);
   }
   return value;
 }
@@ -101,9 +99,7 @@ export function buildObjectKey(folder: string, fileName: string): string {
  * even when the key does not exist.
  */
 export async function deleteObject(key: string): Promise<void> {
-  await getR2Client().send(
-    new DeleteObjectCommand({ Bucket: getR2Bucket(), Key: key }),
-  );
+  await getR2Client().send(new DeleteObjectCommand({ Bucket: getR2Bucket(), Key: key }));
 }
 
 /**

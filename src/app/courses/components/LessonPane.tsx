@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  ArrowBack,
-  ArrowForward,
-  EventBusyOutlined,
-  ScheduleOutlined,
-} from "@mui/icons-material";
+import { ArrowBack, ArrowForward, EventBusyOutlined, ScheduleOutlined } from "@mui/icons-material";
 import { Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
@@ -93,7 +88,13 @@ export default function LessonPane({
         {/* Prev / next navigation */}
         <Stack
           direction="row"
-          sx={{ justifyContent: "space-between", mt: 5, pt: 3, borderTop: "1px solid", borderColor: "divider" }}
+          sx={{
+            justifyContent: "space-between",
+            mt: 5,
+            pt: 3,
+            borderTop: "1px solid",
+            borderColor: "divider",
+          }}
         >
           <Button
             component={Link}

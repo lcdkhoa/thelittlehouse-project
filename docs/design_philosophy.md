@@ -4,12 +4,12 @@
 
 Tài liệu này là nguồn chân lý cho ngôn ngữ thị giác của sản phẩm. Token được implement tại:
 
-| Lớp | File | Vai trò |
-|---|---|---|
-| Color tokens | `src/styles/color.ts` | Ramp màu + palette light/dark + scales (`tokens`) |
-| Theme | `src/styles/theme.ts` | Map token → MUI theme: typography, shadows, radius, component overrides |
-| Fonts | `src/app/layout.tsx` | Nạp 3 font qua `next/font/google`, expose CSS variables |
-| Editor chrome | `src/components/MdxEditor/editorTokens.ts` | Token riêng cho MDX editor, đồng bộ với palette chính |
+| Lớp           | File                                       | Vai trò                                                                 |
+| ------------- | ------------------------------------------ | ----------------------------------------------------------------------- |
+| Color tokens  | `src/styles/color.ts`                      | Ramp màu + palette light/dark + scales (`tokens`)                       |
+| Theme         | `src/styles/theme.ts`                      | Map token → MUI theme: typography, shadows, radius, component overrides |
+| Fonts         | `src/app/layout.tsx`                       | Nạp 3 font qua `next/font/google`, expose CSS variables                 |
+| Editor chrome | `src/components/MdxEditor/editorTokens.ts` | Token riêng cho MDX editor, đồng bộ với palette chính                   |
 
 > Quy tắc: **không hardcode màu/size rời rạc** trong component. Lấy từ `theme.palette.*`, `theme.typography.*`, hoặc import `tokens` từ `@/styles/color`.
 
@@ -19,14 +19,14 @@ Tài liệu này là nguồn chân lý cho ngôn ngữ thị giác của sản p
 
 Sản phẩm là một nền tảng **giáo dục (EdTech)**, nội dung là các bài học song ngữ Việt/Anh. Ba định hướng cốt lõi:
 
-| Nguyên tắc | Diễn giải |
-|---|---|
-| **Light-first** | Nền sáng, thoáng, ít nhiễu — "ban ngày" tạo cảm giác tỉnh táo, dễ tập trung học. Dark mode là "học đêm", nền indigo-navy gắn với thương hiệu chứ không phải đen phẳng. |
-| **Reading is the product** | Bài học là trải nghiệm cốt lõi → typography và line-height được tối ưu cho đọc lâu, không mỏi. |
-| **Premium qua kỷ luật** | Sang trọng đến từ sự tiết chế: bảng màu kiểm soát, neutral có sắc tinh tế, bóng đổ mềm — không phải từ việc nhồi hiệu ứng. |
-| **Bản sắc Việt** | Là nền tảng học tập của người Việt → chọn typeface gốc Việt làm "giọng nói" thay vì font SaaS chung chung. |
+| Nguyên tắc                 | Diễn giải                                                                                                                                                              |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Light-first**            | Nền sáng, thoáng, ít nhiễu — "ban ngày" tạo cảm giác tỉnh táo, dễ tập trung học. Dark mode là "học đêm", nền indigo-navy gắn với thương hiệu chứ không phải đen phẳng. |
+| **Reading is the product** | Bài học là trải nghiệm cốt lõi → typography và line-height được tối ưu cho đọc lâu, không mỏi.                                                                         |
+| **Premium qua kỷ luật**    | Sang trọng đến từ sự tiết chế: bảng màu kiểm soát, neutral có sắc tinh tế, bóng đổ mềm — không phải từ việc nhồi hiệu ứng.                                             |
+| **Bản sắc Việt**           | Là nền tảng học tập của người Việt → chọn typeface gốc Việt làm "giọng nói" thay vì font SaaS chung chung.                                                             |
 
-**Một "risk" có chủ đích:** font body là **Lexend** — typeface được thiết kế trên cơ sở nghiên cứu để *cải thiện khả năng đọc* (reading proficiency). Với một sản phẩm giáo dục, chọn font phục vụ chính việc đọc là quyết định bám sát chủ đề, không phải trang trí.
+**Một "risk" có chủ đích:** font body là **Lexend** — typeface được thiết kế trên cơ sở nghiên cứu để _cải thiện khả năng đọc_ (reading proficiency). Với một sản phẩm giáo dục, chọn font phục vụ chính việc đọc là quyết định bám sát chủ đề, không phải trang trí.
 
 ---
 
@@ -34,11 +34,11 @@ Sản phẩm là một nền tảng **giáo dục (EdTech)**, nội dung là cá
 
 Ba vai trò, ba typeface — tất cả đều phủ **subset `vietnamese`** (trừ mono, vì code là latin/ASCII).
 
-| Vai trò | Typeface | Vì sao | CSS var |
-|---|---|---|---|
-| **Display** (tiêu đề, hero) | **Be Vietnam Pro** | Geometric sans **gốc Việt**, premium, dấu tiếng Việt chuẩn xác — "giọng nói" của thương hiệu. | `--font-display` |
-| **Body / UI** (toàn bộ chữ đọc) | **Lexend** | Tối ưu khả năng đọc, hình chữ mở rộng, giảm mỏi mắt khi đọc dài. | `--font-body` |
-| **Mono** (code, ID, eyebrow số liệu) | **JetBrains Mono** | Code trong bài học, nhãn dữ liệu, mã version. | `--font-mono` |
+| Vai trò                              | Typeface           | Vì sao                                                                                        | CSS var          |
+| ------------------------------------ | ------------------ | --------------------------------------------------------------------------------------------- | ---------------- |
+| **Display** (tiêu đề, hero)          | **Be Vietnam Pro** | Geometric sans **gốc Việt**, premium, dấu tiếng Việt chuẩn xác — "giọng nói" của thương hiệu. | `--font-display` |
+| **Body / UI** (toàn bộ chữ đọc)      | **Lexend**         | Tối ưu khả năng đọc, hình chữ mở rộng, giảm mỏi mắt khi đọc dài.                              | `--font-body`    |
+| **Mono** (code, ID, eyebrow số liệu) | **JetBrains Mono** | Code trong bài học, nhãn dữ liệu, mã version.                                                 | `--font-mono`    |
 
 Sự tương phản thứ bậc đến từ **độ đậm** (Be Vietnam Pro 800 cho tiêu đề vs Lexend 400 cho body) chứ không phải trộn nhiều họ chữ rối rắm.
 
@@ -46,23 +46,23 @@ Sự tương phản thứ bậc đến từ **độ đậm** (Be Vietnam Pro 800
 
 Anchor 16px, tỉ lệ ~1.2 (minor third) — êm, dễ đọc cho giáo dục.
 
-| Variant | Font | Size | Weight | Line-height | Tracking | Dùng cho |
-|---|---|---|---|---|---|---|
-| `h1` | Display | 48px (3rem) | 800 | 1.1 | -0.02em | Hero title |
-| `h2` | Display | 36px (2.25rem) | 800 | 1.15 | -0.02em | Tiêu đề trang |
-| `h3` | Display | 28px (1.75rem) | 700 | 1.2 | -0.01em | Section |
-| `h4` | Display | 22px (1.375rem) | 700 | 1.3 | -0.01em | Tiêu đề bài/card |
-| `h5` | Display | 18px (1.125rem) | 700 | 1.4 | — | Sub-section |
-| `h6` | Body | 16px (1rem) | 700 | 1.5 | — | Nhãn mạnh |
-| `subtitle1` | Body | 17px (1.0625rem) | 500 | 1.6 | — | Lead / mô tả |
-| **`body1`** | Body | **17px** (1.0625rem) | 400 | **1.75** | 0 | **Nội dung bài học** |
-| `body2` | Body | 15px (0.9375rem) | 400 | 1.7 | 0 | Văn bản phụ |
-| `body3` | Body | 13px (0.8125rem) | 400 | 1.6 | — | Meta nhỏ |
-| `button` | Body | 15px | 600 | 1.4 | 0.01em | Nút (không UPPERCASE) |
-| `caption` | Body | 13px | 500 | 1.4 | — | Chú thích |
-| `caption1` | Body | 13px | 600 | 1.4 | 0.02em | Nhãn nhấn |
-| `caption2` | Body | 11px | 500 | 1.4 | 0.04em | Nhãn nhỏ |
-| `caption3` | **Mono** | 10px | 500 | 1.4 | 0.06em | Eyebrow / ID / số liệu |
+| Variant     | Font     | Size                 | Weight | Line-height | Tracking | Dùng cho               |
+| ----------- | -------- | -------------------- | ------ | ----------- | -------- | ---------------------- |
+| `h1`        | Display  | 48px (3rem)          | 800    | 1.1         | -0.02em  | Hero title             |
+| `h2`        | Display  | 36px (2.25rem)       | 800    | 1.15        | -0.02em  | Tiêu đề trang          |
+| `h3`        | Display  | 28px (1.75rem)       | 700    | 1.2         | -0.01em  | Section                |
+| `h4`        | Display  | 22px (1.375rem)      | 700    | 1.3         | -0.01em  | Tiêu đề bài/card       |
+| `h5`        | Display  | 18px (1.125rem)      | 700    | 1.4         | —        | Sub-section            |
+| `h6`        | Body     | 16px (1rem)          | 700    | 1.5         | —        | Nhãn mạnh              |
+| `subtitle1` | Body     | 17px (1.0625rem)     | 500    | 1.6         | —        | Lead / mô tả           |
+| **`body1`** | Body     | **17px** (1.0625rem) | 400    | **1.75**    | 0        | **Nội dung bài học**   |
+| `body2`     | Body     | 15px (0.9375rem)     | 400    | 1.7         | 0        | Văn bản phụ            |
+| `body3`     | Body     | 13px (0.8125rem)     | 400    | 1.6         | —        | Meta nhỏ               |
+| `button`    | Body     | 15px                 | 600    | 1.4         | 0.01em   | Nút (không UPPERCASE)  |
+| `caption`   | Body     | 13px                 | 500    | 1.4         | —        | Chú thích              |
+| `caption1`  | Body     | 13px                 | 600    | 1.4         | 0.02em   | Nhãn nhấn              |
+| `caption2`  | Body     | 11px                 | 500    | 1.4         | 0.04em   | Nhãn nhỏ               |
+| `caption3`  | **Mono** | 10px                 | 500    | 1.4         | 0.06em   | Eyebrow / ID / số liệu |
 
 > **body1 ở 17px + line-height 1.75** là quyết định có chủ đích cho việc đọc lâu — lớn hơn mức 16px thường thấy để giảm tải thị giác.
 
@@ -72,13 +72,13 @@ Anchor 16px, tỉ lệ ~1.2 (minor third) — êm, dễ đọc cho giáo dục.
 
 ### Concept màu
 
-| Token | Tên | Hex | Ý nghĩa |
-|---|---|---|---|
-| Primary | **Focus** (Indigo) | `#4F46E5` | Chiều sâu tư duy, sự tập trung, "hành động". |
-| Accent | **Spark** (Amber-coral) | `#FB8C3C` | Khoảnh khắc "hiểu ra", năng lượng, khích lệ. Dùng **tiết chế**. |
-| Support | **Growth** (Mint) | `#10A37A` | Tiến bộ, hoàn thành, đúng. |
-| Ground | Daylight | `#F7F8FC` | Nền sáng phớt indigo. |
-| Ink | — | `#1B1D33` | Chữ chính: indigo-charcoal sâu (không phải đen thuần). |
+| Token   | Tên                     | Hex       | Ý nghĩa                                                         |
+| ------- | ----------------------- | --------- | --------------------------------------------------------------- |
+| Primary | **Focus** (Indigo)      | `#4F46E5` | Chiều sâu tư duy, sự tập trung, "hành động".                    |
+| Accent  | **Spark** (Amber-coral) | `#FB8C3C` | Khoảnh khắc "hiểu ra", năng lượng, khích lệ. Dùng **tiết chế**. |
+| Support | **Growth** (Mint)       | `#10A37A` | Tiến bộ, hoàn thành, đúng.                                      |
+| Ground  | Daylight                | `#F7F8FC` | Nền sáng phớt indigo.                                           |
+| Ink     | —                       | `#1B1D33` | Chữ chính: indigo-charcoal sâu (không phải đen thuần).          |
 
 ### Ramps (50 → 900)
 
@@ -96,25 +96,25 @@ Anchor 16px, tỉ lệ ~1.2 (minor third) — êm, dễ đọc cho giáo dục.
 
 ### Semantic mapping (MUI palette)
 
-| MUI role | Light | Dark | Ghi chú |
-|---|---|---|---|
-| `primary` | `#4F46E5` | `#8B8FF7` | Text trắng đạt AA. |
+| MUI role            | Light     | Dark      | Ghi chú                                                                                                     |
+| ------------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------- |
+| `primary`           | `#4F46E5` | `#8B8FF7` | Text trắng đạt AA.                                                                                          |
 | `secondary` (Spark) | `#FB8C3C` | `#FFA968` | **contrastText tối** (`#2A1400`) — amber cần chữ tối. Dùng cho badge/nhấn nhỏ, không cho nút lớn full-fill. |
-| `success` | `#10A37A` | `#3FD9B0` | Tiến độ, trạng thái đúng. |
-| `warning` | `#F5A524` | `#FFC65C` | Gold, tách biệt với Spark. |
-| `error` | `#E5484D` | `#FF8A8F` | Rose. |
-| `info` | `#3E8BFF` | `#6FA8FF` | Sky, tách khỏi indigo của primary. |
+| `success`           | `#10A37A` | `#3FD9B0` | Tiến độ, trạng thái đúng.                                                                                   |
+| `warning`           | `#F5A524` | `#FFC65C` | Gold, tách biệt với Spark.                                                                                  |
+| `error`             | `#E5484D` | `#FF8A8F` | Rose.                                                                                                       |
+| `info`              | `#3E8BFF` | `#6FA8FF` | Sky, tách khỏi indigo của primary.                                                                          |
 
 ### Surfaces
 
-| | Light | Dark |
-|---|---|---|
+|                             | Light     | Dark      |
+| --------------------------- | --------- | --------- |
 | `background.default` (page) | `#F7F8FC` | `#0F1020` |
-| `background.paper` (card) | `#FFFFFF` | `#181A2E` |
-| `background.body` (raised) | `#EEF0F8` | `#21243C` |
-| `divider` | `#E2E5F1` | `#2C3052` |
-| `text.primary` | `#1B1D33` | `#ECEEF8` |
-| `text.secondary` | `#5A6184` | `#9AA0C2` |
+| `background.paper` (card)   | `#FFFFFF` | `#181A2E` |
+| `background.body` (raised)  | `#EEF0F8` | `#21243C` |
+| `divider`                   | `#E2E5F1` | `#2C3052` |
+| `text.primary`              | `#1B1D33` | `#ECEEF8` |
+| `text.secondary`            | `#5A6184` | `#9AA0C2` |
 
 ### Quy tắc dùng màu
 
@@ -139,14 +139,14 @@ Nhịp khuyến nghị: trong component dùng 4–8–12–16; giữa các block
 
 Mềm, thân thiện, premium. (`tokens.radius`; MUI `shape.borderRadius` = **14px**.)
 
-| Token | px | Dùng cho |
-|---|---|---|
-| `xs` | 6 | chip, tag, control nhỏ |
-| `sm` | 10 | button, input |
-| `md` | 14 | **card (default theme)** |
-| `lg` | 20 | modal, panel lớn |
-| `xl` | 28 | hero, feature block |
-| `pill` | 9999 | pill, avatar, toggle |
+| Token  | px   | Dùng cho                 |
+| ------ | ---- | ------------------------ |
+| `xs`   | 6    | chip, tag, control nhỏ   |
+| `sm`   | 10   | button, input            |
+| `md`   | 14   | **card (default theme)** |
+| `lg`   | 20   | modal, panel lớn         |
+| `xl`   | 28   | hero, feature block      |
+| `pill` | 9999 | pill, avatar, toggle     |
 
 ---
 
@@ -160,12 +160,12 @@ Dùng `elevation` thấp (1–3) cho card/chip, 6–8 cho popover/menu, 12+ cho 
 
 ## 7. Layout
 
-| Token | px | Dùng cho |
-|---|---|---|
-| `reading` | 720 | **Cột đọc bài học** (~70 ký tự/dòng — measure tối ưu) |
-| `content` | 1080 | Cột nội dung chuẩn (list, grid) |
-| `wide` | 1280 | Khung shell tối đa |
-| `gutter` | 24 | Khoảng cách lưới |
+| Token     | px   | Dùng cho                                              |
+| --------- | ---- | ----------------------------------------------------- |
+| `reading` | 720  | **Cột đọc bài học** (~70 ký tự/dòng — measure tối ưu) |
+| `content` | 1080 | Cột nội dung chuẩn (list, grid)                       |
+| `wide`    | 1280 | Khung shell tối đa                                    |
+| `gutter`  | 24   | Khoảng cách lưới                                      |
 
 - Breakpoints giữ mặc định MUI: `xs 0 · sm 600 · md 900 · lg 1200 · xl 1536`.
 - Bài học giới hạn ở `reading` (720px) để giữ độ dài dòng dễ đọc; ảnh/quote có thể "tràn" rộng hơn để tạo nhịp.
@@ -177,11 +177,11 @@ Dùng `elevation` thấp (1–3) cho card/chip, 6–8 cho popover/menu, 12+ cho 
 
 Nhẹ, có chủ đích — chuyển động để hỗ trợ hiểu, không để "cho đẹp" (`tokens.motion`).
 
-| Token | Giá trị |
-|---|---|
-| `fast` | 120ms (hover, nhấn) |
-| `base` | 200ms (chuyển trạng thái, fade) |
-| `slow` | 320ms (panel, drawer) |
+| Token  | Giá trị                                                               |
+| ------ | --------------------------------------------------------------------- |
+| `fast` | 120ms (hover, nhấn)                                                   |
+| `base` | 200ms (chuyển trạng thái, fade)                                       |
+| `slow` | 320ms (panel, drawer)                                                 |
 | `ease` | `cubic-bezier(0.2, 0.8, 0.2, 1)` — overshoot nhẹ, cảm giác thân thiện |
 
 Luôn tôn trọng `prefers-reduced-motion`. Ưu tiên **một** chuyển động được dàn dựng tốt hơn nhiều hiệu ứng rải rác.

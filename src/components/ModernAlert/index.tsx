@@ -39,7 +39,12 @@ interface ModernAlertProps {
  * ModernSnackbar: a severity-tinted, rounded box that sits in the layout (forms,
  * dialogs) where a persistent message belongs. Replaces MUI's Alert.
  */
-export default function ModernAlert({ severity = "info", children, onClose, sx }: ModernAlertProps) {
+export default function ModernAlert({
+  severity = "info",
+  children,
+  onClose,
+  sx,
+}: ModernAlertProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const palette = theme.palette[severity];

@@ -8,7 +8,10 @@ function ImageView({ node, selected }: NodeViewProps) {
   const { src, alt, caption } = node.attrs as { src: string; alt?: string; caption?: string };
   return (
     <NodeViewWrapper>
-      <div contentEditable={false} style={{ outline: selected ? "2px solid #4F46E5" : "none", borderRadius: 12 }}>
+      <div
+        contentEditable={false}
+        style={{ outline: selected ? "2px solid #4F46E5" : "none", borderRadius: 12 }}
+      >
         {src ? <ContentImage src={src} alt={alt} caption={caption} /> : null}
       </div>
     </NodeViewWrapper>

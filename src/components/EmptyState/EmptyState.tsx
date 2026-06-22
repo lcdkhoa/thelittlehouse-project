@@ -127,8 +127,8 @@ export default function EmptyState({
         {resolvedSubtitle}
       </Typography>
 
-      {action && (
-        action.isCircular ? (
+      {action &&
+        (action.isCircular ? (
           action.href ? (
             <Link href={action.href} passHref style={{ textDecoration: "none" }}>
               <Tooltip title={action.label}>
@@ -183,27 +183,11 @@ export default function EmptyState({
               </Button>
             </Tooltip>
           )
-        ) : (
-          action.href ? (
-            <Link href={action.href} passHref style={{ textDecoration: "none" }}>
-              <Button
-                variant="outlined"
-                size="small"
-                sx={{
-                  mt: 1,
-                  borderRadius: "10px",
-                  textTransform: "none",
-                  fontWeight: 600,
-                }}
-              >
-                {action.label}
-              </Button>
-            </Link>
-          ) : (
+        ) : action.href ? (
+          <Link href={action.href} passHref style={{ textDecoration: "none" }}>
             <Button
               variant="outlined"
               size="small"
-              onClick={action.onClick}
               sx={{
                 mt: 1,
                 borderRadius: "10px",
@@ -213,9 +197,22 @@ export default function EmptyState({
             >
               {action.label}
             </Button>
-          )
-        )
-      )}
+          </Link>
+        ) : (
+          <Button
+            variant="outlined"
+            size="small"
+            onClick={action.onClick}
+            sx={{
+              mt: 1,
+              borderRadius: "10px",
+              textTransform: "none",
+              fontWeight: 600,
+            }}
+          >
+            {action.label}
+          </Button>
+        ))}
     </Box>
   );
 }

@@ -13,7 +13,10 @@ export function lessonContentKey(courseId: string, lessonId: string): string {
   return `courses/${courseId}/lessons/${lessonId}.json`;
 }
 
-export async function readLessonContent(courseId: string, lessonId: string): Promise<unknown | null> {
+export async function readLessonContent(
+  courseId: string,
+  lessonId: string,
+): Promise<unknown | null> {
   const raw = await getObjectText(lessonContentKey(courseId, lessonId));
   if (raw == null) return null;
   try {

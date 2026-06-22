@@ -34,7 +34,15 @@ export default function PlayerProgressBar({
       />
       <Typography
         variant="caption"
-        sx={{ display: { xs: "none", sm: "block" }, ml: "auto", color: "text.secondary", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 320 }}
+        sx={{
+          display: { xs: "none", sm: "block" },
+          ml: "auto",
+          color: "text.secondary",
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
+          maxWidth: 320,
+        }}
       >
         {title}
       </Typography>

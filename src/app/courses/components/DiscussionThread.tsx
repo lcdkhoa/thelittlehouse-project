@@ -2,7 +2,6 @@
 
 import { DeleteOutlined, Reply, Send } from "@mui/icons-material";
 import {
-  Alert,
   Avatar,
   Box,
   Button,
@@ -15,6 +14,9 @@ import {
 } from "@mui/material";
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 
 interface Message {
   id: string;
@@ -36,6 +38,7 @@ export default function DiscussionThread({
   canModerate: boolean;
   isAuthenticated: boolean;
 }) {
+  const snackbar = useSnackbar();
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +46,7 @@ export default function DiscussionThread({
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [replyBody, setReplyBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -77,6 +81,7 @@ export default function DiscussionThread({
       setReplyBody("");
       setReplyTo(null);
       await load();
+      snackbar.success("Đã đăng bình luận.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Lỗi gửi.");
     } finally {
@@ -84,12 +89,12 @@ export default function DiscussionThread({
     }
   };
 
-  const remove = async (id: string) => {
-    if (!confirm("Xoá bình luận này?")) return;
+  const doRemove = async (id: string) => {
     setBusy(true);
     try {
       await fetch(`/api/discussion/${id}`, { method: "DELETE" });
       await load();
+      snackbar.success("Đã xoá bình luận.");
     } finally {
       setBusy(false);
     }
@@ -109,7 +114,10 @@ export default function DiscussionThread({
 
   const MessageItem = ({ m, isReply }: { m: Message; isReply?: boolean }) => (
     <Stack direction="row" spacing={1.5} sx={{ ...(isReply ? { ml: 5, mt: 1.5 } : {}) }}>
-      <Avatar src={m.author?.image ?? undefined} sx={{ width: 36, height: 36, bgcolor: "primary.main", fontSize: 14 }}>
+      <Avatar
+        src={m.author?.image ?? undefined}
+        sx={{ width: 36, height: 36, bgcolor: "primary.main", fontSize: 14 }}
+      >
         {(m.author?.name ?? "?").charAt(0).toUpperCase()}
       </Avatar>
       <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -118,7 +126,13 @@ export default function DiscussionThread({
             {m.author?.name ?? "Người dùng"}
           </Typography>
           {m.author?.role === "teacher" || m.author?.role === "admin" ? (
-            <Chip size="small" label={m.author.role === "admin" ? "Quản trị" : "Giáo viên"} color="primary" variant="outlined" sx={{ height: 18 }} />
+            <Chip
+              size="small"
+              label={m.author.role === "admin" ? "Quản trị" : "Giáo viên"}
+              color="primary"
+              variant="outlined"
+              sx={{ height: 18 }}
+            />
           ) : null}
           <Typography variant="caption" color="text.secondary">
             {format(new Date(m.createdAt), "HH:mm dd/MM/yyyy")}
@@ -129,20 +143,35 @@ export default function DiscussionThread({
         </Typography>
         <Stack direction="row" sx={{ gap: 0.5, mt: 0.25 }}>
           {!isReply && isAuthenticated ? (
-            <Button size="small" startIcon={<Reply fontSize="small" />} onClick={() => setReplyTo(replyTo === m.id ? null : m.id)}>
+            <Button
+              size="small"
+              startIcon={<Reply fontSize="small" />}
+              onClick={() => setReplyTo(replyTo === m.id ? null : m.id)}
+            >
               Trả lời
             </Button>
           ) : null}
           {canDelete(m) ? (
-            <IconButton size="small" color="error" onClick={() => remove(m.id)} disabled={busy}>
+            <IconButton size="small" color="error" onClick={() => setPendingDelete(m.id)} disabled={busy}>
               <DeleteOutlined fontSize="small" />
             </IconButton>
           ) : null}
         </Stack>
         {replyTo === m.id ? (
           <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
-            <TextField size="small" fullWidth placeholder="Viết trả lời…" value={replyBody} onChange={(e) => setReplyBody(e.target.value)} multiline />
-            <Button variant="contained" disabled={busy || !replyBody.trim()} onClick={() => post(replyBody, m.id)}>
+            <TextField
+              size="small"
+              fullWidth
+              placeholder="Viết trả lời…"
+              value={replyBody}
+              onChange={(e) => setReplyBody(e.target.value)}
+              multiline
+            />
+            <Button
+              variant="contained"
+              disabled={busy || !replyBody.trim()}
+              onClick={() => post(replyBody, m.id)}
+            >
               Gửi
             </Button>
           </Stack>
@@ -154,17 +183,30 @@ export default function DiscussionThread({
   return (
     <Stack spacing={2}>
       <Typography variant="h5">Thảo luận</Typography>
-      {error ? <Alert severity="error">{error}</Alert> : null}
+      {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
       {isAuthenticated ? (
         <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-          <TextField fullWidth placeholder="Chia sẻ suy nghĩ của bạn…" value={body} onChange={(e) => setBody(e.target.value)} multiline minRows={2} />
-          <Button variant="contained" startIcon={<Send />} disabled={busy || !body.trim()} onClick={() => post(body, null)} sx={{ mt: 0.5 }}>
+          <TextField
+            fullWidth
+            placeholder="Chia sẻ suy nghĩ của bạn…"
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            multiline
+            minRows={2}
+          />
+          <Button
+            variant="contained"
+            startIcon={<Send />}
+            disabled={busy || !body.trim()}
+            onClick={() => post(body, null)}
+            sx={{ mt: 0.5 }}
+          >
             Gửi
           </Button>
         </Stack>
       ) : (
-        <Alert severity="info">Đăng nhập để tham gia thảo luận.</Alert>
+        <ModernAlert severity="info">Đăng nhập để tham gia thảo luận.</ModernAlert>
       )}
 
       {topLevel.length === 0 ? (
@@ -183,6 +225,31 @@ export default function DiscussionThread({
           ))}
         </Stack>
       )}
+
+      <ModernDialog
+        open={pendingDelete !== null}
+        onClose={() => setPendingDelete(null)}
+        maxWidth="xs"
+        title="Xác nhận xoá"
+        footer={
+          <>
+            <Button onClick={() => setPendingDelete(null)}>Huỷ</Button>
+            <Button
+              variant="contained"
+              color="error"
+              disabled={busy}
+              onClick={() => {
+                if (pendingDelete) doRemove(pendingDelete);
+                setPendingDelete(null);
+              }}
+            >
+              Xoá
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">Xoá bình luận này?</Typography>
+      </ModernDialog>
     </Stack>
   );
 }

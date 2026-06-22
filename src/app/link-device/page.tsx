@@ -1,10 +1,11 @@
 "use client";
 
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import AuthShell from "@/components/auth/AuthShell";
+import AuthShell from "@/components/Auth/AuthShell";
 import { AUTH } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { authClient } from "@/lib/auth-client";
@@ -70,7 +71,7 @@ function LinkDeviceInner() {
   if (!req) {
     return (
       <AuthShell title="Liên kết không hợp lệ">
-        <Alert severity="error">Thiếu mã yêu cầu.</Alert>
+        <ModernAlert severity="error">Thiếu mã yêu cầu.</ModernAlert>
       </AuthShell>
     );
   }
@@ -87,7 +88,10 @@ function LinkDeviceInner() {
 
   if (!isAuthenticated) {
     return (
-      <AuthShell title="Phê duyệt đăng nhập" subtitle="Đăng nhập trên thiết bị này trước, sau đó mở lại liên kết để phê duyệt.">
+      <AuthShell
+        title="Phê duyệt đăng nhập"
+        subtitle="Đăng nhập trên thiết bị này trước, sau đó mở lại liên kết để phê duyệt."
+      >
         <Button component={Link} href={AUTH.routes.signIn} variant="contained" fullWidth>
           Đăng nhập
         </Button>
@@ -96,19 +100,28 @@ function LinkDeviceInner() {
   }
 
   return (
-    <AuthShell title="Phê duyệt đăng nhập" subtitle="Một thiết bị đang yêu cầu đăng nhập vào tài khoản của bạn.">
+    <AuthShell
+      title="Phê duyệt đăng nhập"
+      subtitle="Một thiết bị đang yêu cầu đăng nhập vào tài khoản của bạn."
+    >
       <Stack spacing={2}>
-        {error ? <Alert severity="error">{error}</Alert> : null}
+        {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
         {userAgent ? (
           <Typography variant="body2" color="text.secondary">
             Thiết bị yêu cầu: {userAgent}
           </Typography>
         ) : null}
         {phase === "done" ? (
-          <Alert severity="success">Đã phê duyệt. Thiết bị kia sẽ được đăng nhập.</Alert>
+          <ModernAlert severity="success">
+            Đã phê duyệt. Thiết bị kia sẽ được đăng nhập.
+          </ModernAlert>
         ) : (
           <Stack direction="row" spacing={1.5}>
-            <Button variant="contained" onClick={approve} disabled={phase === "approving" || phase === "error"}>
+            <Button
+              variant="contained"
+              onClick={approve}
+              disabled={phase === "approving" || phase === "error"}
+            >
               {phase === "approving" ? "Đang phê duyệt…" : "Phê duyệt"}
             </Button>
             <Button component={Link} href={AUTH.routes.account} disabled={phase === "approving"}>

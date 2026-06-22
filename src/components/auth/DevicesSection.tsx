@@ -4,6 +4,8 @@ import { DevicesOutlined, LogoutOutlined } from "@mui/icons-material";
 import { Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 import { authClient } from "@/lib/auth-client";
 
 interface SessionRow {
@@ -18,6 +20,7 @@ interface SessionRow {
 /** Active devices (sessions) for the current user, with revoke. (Phase 6) */
 export default function DevicesSection() {
   const { data: current } = authClient.useSession();
+  const snackbar = useSnackbar();
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
@@ -45,6 +48,7 @@ export default function DevicesSection() {
     try {
       await authClient.revokeSession({ token });
       await load();
+      snackbar.success("Đã đăng xuất thiết bị.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không thu hồi được.");
     } finally {
@@ -80,11 +84,15 @@ export default function DevicesSection() {
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
                         {shortUa(s.userAgent)}
                       </Typography>
-                      {isCurrent ? <Chip size="small" color="success" label="Thiết bị này" /> : null}
+                      {isCurrent ? (
+                        <Chip size="small" color="success" label="Thiết bị này" />
+                      ) : null}
                     </Stack>
                     <Typography variant="caption" color="text.secondary">
                       {s.ipAddress ? `${s.ipAddress} · ` : ""}
-                      {s.updatedAt ? `hoạt động ${format(new Date(s.updatedAt), "HH:mm dd/MM/yyyy")}` : ""}
+                      {s.updatedAt
+                        ? `hoạt động ${format(new Date(s.updatedAt), "HH:mm dd/MM/yyyy")}`
+                        : ""}
                     </Typography>
                   </Box>
                   {!isCurrent ? (
@@ -111,9 +119,9 @@ export default function DevicesSection() {
       )}
 
       {error ? (
-        <Typography variant="caption" color="error" sx={{ mt: 1, display: "block" }}>
+        <ModernAlert severity="error" sx={{ mt: 1 }}>
           {error}
-        </Typography>
+        </ModernAlert>
       ) : null}
     </Box>
   );
@@ -121,7 +129,25 @@ export default function DevicesSection() {
 
 function shortUa(ua?: string | null): string {
   if (!ua) return "Thiết bị không xác định";
-  const browser = /Edg/.test(ua) ? "Edge" : /Chrome/.test(ua) ? "Chrome" : /Firefox/.test(ua) ? "Firefox" : /Safari/.test(ua) ? "Safari" : "Trình duyệt";
-  const os = /Windows/.test(ua) ? "Windows" : /Android/.test(ua) ? "Android" : /iPhone|iPad|iOS/.test(ua) ? "iOS" : /Mac/.test(ua) ? "macOS" : /Linux/.test(ua) ? "Linux" : "";
+  const browser = /Edg/.test(ua)
+    ? "Edge"
+    : /Chrome/.test(ua)
+      ? "Chrome"
+      : /Firefox/.test(ua)
+        ? "Firefox"
+        : /Safari/.test(ua)
+          ? "Safari"
+          : "Trình duyệt";
+  const os = /Windows/.test(ua)
+    ? "Windows"
+    : /Android/.test(ua)
+      ? "Android"
+      : /iPhone|iPad|iOS/.test(ua)
+        ? "iOS"
+        : /Mac/.test(ua)
+          ? "macOS"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
   return os ? `${browser} · ${os}` : browser;
 }

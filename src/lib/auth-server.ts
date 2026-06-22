@@ -20,7 +20,8 @@ import { magicLinkEmail, resetPasswordEmail, verificationEmail } from "./email/t
  * See docs/auth.md.
  */
 
-const appUrl = process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+const appUrl =
+  process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
 // ── Optional Upstash Redis secondary storage (sessions cache / rate-limit) ──
 const redis =
@@ -83,7 +84,9 @@ export const auth = betterAuth({
             ctx as unknown as {
               context?: {
                 internalAdapter?: {
-                  listSessions: (userId: string) => Promise<Array<{ token: string; createdAt: Date | string }>>;
+                  listSessions: (
+                    userId: string,
+                  ) => Promise<Array<{ token: string; createdAt: Date | string }>>;
                   deleteSessions: (tokens: string[]) => Promise<unknown>;
                 };
               };
@@ -91,7 +94,10 @@ export const auth = betterAuth({
           )?.context?.internalAdapter;
           if (!ia) return;
 
-          const user = await prisma.user.findUnique({ where: { id: session.userId }, select: { tier: true } });
+          const user = await prisma.user.findUnique({
+            where: { id: session.userId },
+            select: { tier: true },
+          });
           const limit = deviceLimitForTier(user?.tier);
 
           const sessions = await ia.listSessions(session.userId);

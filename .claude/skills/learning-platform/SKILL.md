@@ -50,12 +50,12 @@ otherwise) in the same change so docs never drift from code. If you complete a p
 
 ## Map of truth
 
-| Topic | Source |
-|---|---|
-| Vision, hierarchy, phasing, decision log | `docs/learning-platform-redesign.md` |
-| Auth, RBAC, schema, email adapter, env | `docs/auth.md` |
-| Design tokens (Lumen) | `docs/design_philosophy.md` |
-| Block editor (Tiptap) | `src/components/BlockEditor/` + renderer `render/renderDoc.tsx` |
-| Teacher authoring UI | `src/app/teach/` |
-| Course player | `src/app/courses/` |
-| Env setup | `docs/ENV_SETUP.md` (`docs/MDX_EDITOR.md` describes the removed MDX editor) |
+| Topic                                    | Source                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| Vision, hierarchy, phasing, decision log | `docs/learning-platform-redesign.md`                                        |
+| Auth, RBAC, schema, email adapter, env   | `docs/auth.md`                                                              |
+| Design tokens (Lumen)                    | `docs/design_philosophy.md`                                                 |
+| Block editor (Tiptap)                    | `src/components/BlockEditor/` + renderer `render/renderDoc.tsx`             |
+| Teacher authoring UI                     | `src/app/teach/`                                                            |
+| Course player                            | `src/app/courses/`                                                          |
+| Env setup                                | `docs/ENV_SETUP.md` (`docs/MDX_EDITOR.md` describes the removed MDX editor) |

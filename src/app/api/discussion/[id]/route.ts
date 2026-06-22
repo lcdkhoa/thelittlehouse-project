@@ -18,7 +18,10 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     const message = await prisma.discussionMessage.findUnique({
       where: { id },
-      select: { userId: true, lesson: { select: { module: { select: { course: { select: { ownerId: true } } } } } } },
+      select: {
+        userId: true,
+        lesson: { select: { module: { select: { course: { select: { ownerId: true } } } } } },
+      },
     });
     if (!message) return jsonError(404, "Message not found");
 

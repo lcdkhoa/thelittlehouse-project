@@ -74,8 +74,13 @@ export default async function CoursesIndexPage() {
                     <Box sx={{ height: 140, bgcolor: "background.body" }} />
                   )}
                   <CardContent>
-                    <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1, flexWrap: "wrap" }}>
-                      {course.category ? <Chip size="small" label={course.category} variant="outlined" /> : null}
+                    <Stack
+                      direction="row"
+                      sx={{ alignItems: "center", gap: 1, mb: 1, flexWrap: "wrap" }}
+                    >
+                      {course.category ? (
+                        <Chip size="small" label={course.category} variant="outlined" />
+                      ) : null}
                       {isDraft ? <Chip size="small" color="warning" label="Bản nháp" /> : null}
                     </Stack>
                     <Typography variant="h5" sx={{ mb: 0.5 }}>

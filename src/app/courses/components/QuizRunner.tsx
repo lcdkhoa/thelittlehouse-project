@@ -2,7 +2,6 @@
 
 import { CheckCircle, Cancel } from "@mui/icons-material";
 import {
-  Alert,
   Box,
   Button,
   Checkbox,
@@ -14,6 +13,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import ModernAlert from "@/components/ModernAlert";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -45,7 +45,13 @@ interface SubmitResult {
   results: QResult[];
 }
 
-export default function QuizRunner({ lessonId, isAuthenticated }: { lessonId: string; isAuthenticated: boolean }) {
+export default function QuizRunner({
+  lessonId,
+  isAuthenticated,
+}: {
+  lessonId: string;
+  isAuthenticated: boolean;
+}) {
   const router = useRouter();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,7 +65,8 @@ export default function QuizRunner({ lessonId, isAuthenticated }: { lessonId: st
     try {
       const res = await fetch(`/api/lessons/${lessonId}/quiz`);
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Không tải được bài trắc nghiệm.");
+      if (!res.ok || !json.success)
+        throw new Error(json.error ?? "Không tải được bài trắc nghiệm.");
       setQuiz(json.data);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Lỗi tải.");
@@ -76,7 +83,12 @@ export default function QuizRunner({ lessonId, isAuthenticated }: { lessonId: st
     setAnswers((prev) => {
       const current = prev[q.id] ?? [];
       if (q.type === "MULTIPLE_CHOICE") {
-        return { ...prev, [q.id]: current.includes(optionId) ? current.filter((x) => x !== optionId) : [...current, optionId] };
+        return {
+          ...prev,
+          [q.id]: current.includes(optionId)
+            ? current.filter((x) => x !== optionId)
+            : [...current, optionId],
+        };
       }
       return { ...prev, [q.id]: [optionId] };
     });
@@ -114,19 +126,22 @@ export default function QuizRunner({ lessonId, isAuthenticated }: { lessonId: st
       </Box>
     );
   }
-  if (!quiz) return <Alert severity="info">Bài trắc nghiệm này chưa có câu hỏi.</Alert>;
+  if (!quiz) return <ModernAlert severity="info">Bài trắc nghiệm này chưa có câu hỏi.</ModernAlert>;
 
   const resultFor = (qid: string) => result?.results.find((r) => r.questionId === qid);
 
   return (
     <Stack spacing={2}>
-      {error ? <Alert severity="error">{error}</Alert> : null}
-      {!isAuthenticated ? <Alert severity="info">Đăng nhập để làm bài và lưu kết quả.</Alert> : null}
+      {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
+      {!isAuthenticated ? (
+        <ModernAlert severity="info">Đăng nhập để làm bài và lưu kết quả.</ModernAlert>
+      ) : null}
 
       {result ? (
-        <Alert severity={result.passed ? "success" : "warning"} icon={result.passed ? <CheckCircle /> : undefined}>
-          Điểm của bạn: <b>{result.score}%</b> — {result.passed ? "Đạt" : `Chưa đạt (cần ${result.passingScore}%)`}
-        </Alert>
+        <ModernAlert severity={result.passed ? "success" : "warning"}>
+          Điểm của bạn: <b>{result.score}%</b> —{" "}
+          {result.passed ? "Đạt" : `Chưa đạt (cần ${result.passingScore}%)`}
+        </ModernAlert>
       ) : null}
 
       {quiz.questions.map((q, qi) => {
@@ -139,7 +154,12 @@ export default function QuizRunner({ lessonId, isAuthenticated }: { lessonId: st
                 {qi + 1}. {q.prompt}
               </Typography>
               {r ? (
-                <Chip size="small" color={r.correct ? "success" : "error"} icon={r.correct ? <CheckCircle /> : <Cancel />} label={r.correct ? "Đúng" : "Sai"} />
+                <Chip
+                  size="small"
+                  color={r.correct ? "success" : "error"}
+                  icon={r.correct ? <CheckCircle /> : <Cancel />}
+                  label={r.correct ? "Đúng" : "Sai"}
+                />
               ) : null}
             </Stack>
             <Stack>
@@ -151,19 +171,40 @@ export default function QuizRunner({ lessonId, isAuthenticated }: { lessonId: st
                     key={o.id}
                     control={
                       q.type === "MULTIPLE_CHOICE" ? (
-                        <Checkbox checked={checked} disabled={!!result || !isAuthenticated} onChange={() => select(q, o.id)} />
+                        <Checkbox
+                          checked={checked}
+                          disabled={!!result || !isAuthenticated}
+                          onChange={() => select(q, o.id)}
+                        />
                       ) : (
-                        <Radio checked={checked} disabled={!!result || !isAuthenticated} onChange={() => select(q, o.id)} />
+                        <Radio
+                          checked={checked}
+                          disabled={!!result || !isAuthenticated}
+                          onChange={() => select(q, o.id)}
+                        />
                       )
                     }
                     label={o.text}
-                    sx={{ ...(isAnswerKey ? { "& .MuiFormControlLabel-label": { fontWeight: 700, color: "success.main" } } : {}) }}
+                    sx={{
+                      ...(isAnswerKey
+                        ? {
+                            "& .MuiFormControlLabel-label": {
+                              fontWeight: 700,
+                              color: "success.main",
+                            },
+                          }
+                        : {}),
+                    }}
                   />
                 );
               })}
             </Stack>
             {r?.explanation ? (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1, fontStyle: "italic" }}>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mt: 1, fontStyle: "italic" }}
+              >
                 {r.explanation}
               </Typography>
             ) : null}

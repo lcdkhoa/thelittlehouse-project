@@ -35,11 +35,20 @@ export async function POST(req: NextRequest, { params }: Params) {
     let earned = 0;
     const results = quiz.questions.map((q) => {
       totalPoints += q.points;
-      const correctIds = q.options.filter((o) => o.isCorrect).map((o) => o.id).sort();
+      const correctIds = q.options
+        .filter((o) => o.isCorrect)
+        .map((o) => o.id)
+        .sort();
       const selected = [...(answers[q.id] ?? [])].sort();
-      const correct = correctIds.length === selected.length && correctIds.every((cid, i) => cid === selected[i]);
+      const correct =
+        correctIds.length === selected.length && correctIds.every((cid, i) => cid === selected[i]);
       if (correct) earned += q.points;
-      return { questionId: q.id, correct, correctOptionIds: correctIds, explanation: q.explanation };
+      return {
+        questionId: q.id,
+        correct,
+        correctOptionIds: correctIds,
+        explanation: q.explanation,
+      };
     });
 
     const score = totalPoints > 0 ? Math.round((earned / totalPoints) * 100) : 0;

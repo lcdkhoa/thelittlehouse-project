@@ -2,7 +2,6 @@
 
 import { OpenInNew } from "@mui/icons-material";
 import {
-  Alert,
   Box,
   Button,
   FormControlLabel,
@@ -16,6 +15,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
+import ModernAlert from "@/components/ModernAlert";
+import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 import { LESSON_TYPES } from "@/lib/validation";
 import QuizEditor from "./QuizEditor";
 
@@ -33,19 +35,19 @@ interface LessonData {
 
 export default function LessonEditor({ lesson }: { lesson: LessonData }) {
   const router = useRouter();
+  const snackbar = useSnackbar();
   const [title, setTitle] = useState(lesson.title);
   const [type, setType] = useState(lesson.type);
   const [optional, setOptional] = useState(lesson.optional);
   const [minutes, setMinutes] = useState(lesson.estimatedMinutes?.toString() ?? "");
   const [videoUrl, setVideoUrl] = useState(lesson.videoUrl ?? "");
+  const [videoDialog, setVideoDialog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
 
   const saveMeta = async () => {
     setBusy(true);
     setError(null);
-    setSaved(false);
     try {
       const res = await fetch(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
@@ -60,7 +62,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "Lưu thất bại.");
-      setSaved(true);
+      snackbar.success("Đã lưu bài học.");
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
@@ -71,11 +73,26 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
 
   return (
     <Box sx={{ maxWidth: 900, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
-      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexWrap: "wrap", gap: 1 }}>
+      <Stack
+        direction="row"
+        sx={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          mb: 2,
+          flexWrap: "wrap",
+          gap: 1,
+        }}
+      >
         <Button component={Link} href={`/teach/courses/${lesson.courseId}`} size="small">
           ← {lesson.moduleTitle}
         </Button>
-        <Button component={Link} href={`/courses/${lesson.courseSlug}?lesson=${lesson.id}`} target="_blank" size="small" endIcon={<OpenInNew />}>
+        <Button
+          component={Link}
+          href={`/courses/${lesson.courseSlug}?lesson=${lesson.id}`}
+          target="_blank"
+          size="small"
+          endIcon={<OpenInNew />}
+        >
           Xem trước
         </Button>
       </Stack>
@@ -85,31 +102,75 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
       </Typography>
 
       {error ? (
-        <Alert severity="error" sx={{ mb: 2 }}>
+        <ModernAlert severity="error" sx={{ mb: 2 }}>
           {error}
-        </Alert>
-      ) : null}
-      {saved ? (
-        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaved(false)}>
-          Đã lưu.
-        </Alert>
+        </ModernAlert>
       ) : null}
 
       <Stack spacing={2} sx={{ mb: 4 }}>
-        <TextField label="Tiêu đề" value={title} onChange={(e) => setTitle(e.target.value)} fullWidth />
+        <TextField
+          label="Tiêu đề"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          fullWidth
+        />
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <TextField select label="Loại bài học" value={type} onChange={(e) => setType(e.target.value)} sx={{ minWidth: 200 }}>
+          <TextField
+            select
+            label="Loại bài học"
+            value={type}
+            onChange={(e) => setType(e.target.value)}
+            sx={{ minWidth: 200 }}
+          >
             {LESSON_TYPES.map((t) => (
               <MenuItem key={t} value={t}>
                 {t}
               </MenuItem>
             ))}
           </TextField>
-          <TextField label="Thời lượng (phút)" type="number" value={minutes} onChange={(e) => setMinutes(e.target.value)} sx={{ width: 180 }} />
-          <FormControlLabel control={<Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />} label="Tuỳ chọn" />
+          <TextField
+            label="Thời lượng (phút)"
+            type="number"
+            value={minutes}
+            onChange={(e) => setMinutes(e.target.value)}
+            sx={{ width: 180 }}
+          />
+          <FormControlLabel
+            control={<Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />}
+            label="Tuỳ chọn"
+          />
         </Stack>
         {type === "VIDEO" ? (
-          <TextField label="URL video (YouTube/Vimeo/MP4)" value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} fullWidth />
+          <Box>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ mb: 0.75, display: "block" }}
+            >
+              Video
+            </Typography>
+            {videoUrl ? (
+              <Typography variant="body2" sx={{ mb: 1, wordBreak: "break-all" }}>
+                {videoUrl}
+              </Typography>
+            ) : null}
+            <Stack direction="row" spacing={1}>
+              <Button variant="outlined" onClick={() => setVideoDialog(true)}>
+                {videoUrl ? "Đổi video" : "Chọn video"}
+              </Button>
+              {videoUrl ? (
+                <Button color="error" onClick={() => setVideoUrl("")}>
+                  Xoá
+                </Button>
+              ) : null}
+            </Stack>
+            <VideoUrlDialog
+              open={videoDialog}
+              onClose={() => setVideoDialog(false)}
+              initialUrl={videoUrl}
+              onSelect={(v) => setVideoUrl(v.url)}
+            />
+          </Box>
         ) : null}
         <Box>
           <Button variant="contained" onClick={saveMeta} disabled={busy}>
@@ -133,9 +194,10 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
           <QuizEditor lessonId={lesson.id} />
         </>
       ) : type === "DISCUSSION" ? (
-        <Alert severity="info">
-          Bài thảo luận không cần soạn nội dung — khu vực thảo luận sẽ hiển thị cho học viên trong trình phát.
-        </Alert>
+        <ModernAlert severity="info">
+          Bài thảo luận không cần soạn nội dung — khu vực thảo luận sẽ hiển thị cho học viên trong
+          trình phát.
+        </ModernAlert>
       ) : null}
     </Box>
   );

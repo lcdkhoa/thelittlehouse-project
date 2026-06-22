@@ -77,7 +77,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
             explanation: q.explanation,
             points: q.points,
             sortOrder: qi,
-            options: { create: q.options.map((o, oi) => ({ text: o.text, isCorrect: o.isCorrect, sortOrder: oi })) },
+            options: {
+              create: q.options.map((o, oi) => ({
+                text: o.text,
+                isCorrect: o.isCorrect,
+                sortOrder: oi,
+              })),
+            },
           },
         });
       }

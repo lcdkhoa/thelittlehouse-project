@@ -6,6 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > "Learning notes" blog into a **Coursera-style course platform** with auth/RBAC, a Tiptap block
 > editor, and a course player. The old `Learning` module (MDX notes + editor + `/learning` routes +
 > `learning` table) has been **retired**. The current source of truth is:
+>
 > - `docs/learning-platform-redesign.md` (vision, architecture, phased roadmap, **Decision Log**)
 > - `docs/auth.md` (Better Auth, RBAC, email adapter)
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`)
@@ -57,8 +58,8 @@ Copy `.env.sample` → `.env.local` (the docs in `.env.sample` are written in Vi
 
 Content is split across two stores, and this split is central:
 
-- **PostgreSQL (via Prisma)** holds only card *metadata* — title, excerpt, slug, tags, `sortOrder`, etc. See `prisma/schema.prisma`. The schema now has just two models, `User` and `Learning`. Tables live in a dedicated `mayguy` Postgres schema (the database is shared with another app), mapped via `@@schema("mayguy")` and `@@map(...)`.
-- **Cloudflare R2** (S3-compatible, via `src/utils/cloudflare-bucket.ts`) holds the actual MDX bodies at `learning/<id>.mdx`. The DB row is the source of truth for *which* notes exist; R2 is the source of truth for *content*.
+- **PostgreSQL (via Prisma)** holds only card _metadata_ — title, excerpt, slug, tags, `sortOrder`, etc. See `prisma/schema.prisma`. The schema now has just two models, `User` and `Learning`. Tables live in a dedicated `mayguy` Postgres schema (the database is shared with another app), mapped via `@@schema("mayguy")` and `@@map(...)`.
+- **Cloudflare R2** (S3-compatible, via `src/utils/cloudflare-bucket.ts`) holds the actual MDX bodies at `learning/<id>.mdx`. The DB row is the source of truth for _which_ notes exist; R2 is the source of truth for _content_.
 
 The fetch flow (`src/utils/get-learning-post.ts`): look up the DB row by slug → read `learning/<id>.mdx` from R2 → `gray-matter` parses frontmatter + body. Slugs are stored with the route prefix (`/learning/<slug>`); the helper strips/re-adds it.
 

@@ -69,11 +69,7 @@ export default function ActionButton({
     <Button
       variant="contained"
       disableElevation
-      sx={[
-        baseSx,
-        variantSx[buttonVariant],
-        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
-      ]}
+      sx={[baseSx, variantSx[buttonVariant], ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
       {...props}
     />
   );

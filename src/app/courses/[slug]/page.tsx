@@ -1,7 +1,11 @@
 import { Box } from "@mui/material";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { getCoursePlayerData, type PlayerLesson, type PlayerModule } from "@/utils/get-course-player";
+import {
+  getCoursePlayerData,
+  type PlayerLesson,
+  type PlayerModule,
+} from "@/utils/get-course-player";
 import { readLessonContent } from "@/utils/lesson-content";
 import LessonPane from "../components/LessonPane";
 import PlayerProgressBar from "../components/PlayerProgressBar";
@@ -37,7 +41,9 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   const current = index >= 0 ? flat[index] : null;
   const prevHref = index > 0 ? `/courses/${slug}?lesson=${flat[index - 1].lesson.id}` : null;
   const nextHref =
-    index >= 0 && index < flat.length - 1 ? `/courses/${slug}?lesson=${flat[index + 1].lesson.id}` : null;
+    index >= 0 && index < flat.length - 1
+      ? `/courses/${slug}?lesson=${flat[index + 1].lesson.id}`
+      : null;
 
   // Reading body is fetched only when accessible (gating enforced again server-side).
   let content: unknown = null;
@@ -52,7 +58,9 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
         total={data.progress.total}
         title={current?.lesson.title ?? data.course.title}
       />
-      <Box sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: { xs: "column", md: "row" } }}>
+      <Box
+        sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: { xs: "column", md: "row" } }}
+      >
         <PlayerRail
           modules={data.modules}
           currentLessonId={current?.lesson.id ?? null}

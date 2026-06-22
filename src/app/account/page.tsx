@@ -3,7 +3,7 @@
 import { Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import DevicesSection from "@/components/auth/DevicesSection";
+import DevicesSection from "@/components/Auth/DevicesSection";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -40,7 +40,10 @@ export default function AccountPage() {
       <Typography variant="h3" sx={{ mb: 3 }}>
         Tài khoản
       </Typography>
-      <Paper elevation={1} sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}>
+      <Paper
+        elevation={1}
+        sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+      >
         <Stack spacing={2.5}>
           <Field label="Họ tên" value={user.name || "—"} />
           <Field label="Email" value={user.email} />

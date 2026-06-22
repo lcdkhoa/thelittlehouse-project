@@ -1,8 +1,10 @@
 "use client";
 
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 import { buildExtensions } from "./extensions";
 import Toolbar from "./Toolbar";
 
@@ -12,6 +14,7 @@ import Toolbar from "./Toolbar";
  * player by renderDoc. Used by the teacher lesson editor.
  */
 export default function BlockEditor({ lessonId }: { lessonId: string }) {
+  const snackbar = useSnackbar();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -62,6 +65,7 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
       if (!res.ok || !json.success) throw new Error(json.error ?? "Lưu thất bại.");
       setDirty(false);
       setSavedAt(new Date().toLocaleTimeString());
+      snackbar.success("Đã lưu nội dung.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Lỗi lưu.");
     } finally {
@@ -70,12 +74,20 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
   };
 
   return (
-    <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 3, overflow: "hidden", bgcolor: "background.paper" }}>
+    <Box
+      sx={{
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 3,
+        overflow: "hidden",
+        bgcolor: "background.paper",
+      }}
+    >
       <Toolbar editor={editor} />
       {error ? (
-        <Alert severity="error" sx={{ m: 2 }}>
+        <ModernAlert severity="error" sx={{ m: 2 }}>
           {error}
-        </Alert>
+        </ModernAlert>
       ) : null}
       <Box
         sx={{
@@ -100,7 +112,10 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
           <EditorContent editor={editor} />
         )}
       </Box>
-      <Stack direction="row" sx={{ alignItems: "center", gap: 2, p: 2, borderTop: "1px solid", borderColor: "divider" }}>
+      <Stack
+        direction="row"
+        sx={{ alignItems: "center", gap: 2, p: 2, borderTop: "1px solid", borderColor: "divider" }}
+      >
         <Button variant="contained" onClick={save} disabled={saving || loading || !dirty}>
           {saving ? "Đang lưu…" : "Lưu nội dung"}
         </Button>

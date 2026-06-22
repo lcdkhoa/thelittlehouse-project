@@ -1,12 +1,13 @@
 "use client";
 
-import { Alert, Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
+import { Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import AuthShell from "@/components/auth/AuthShell";
-import QrLogin from "@/components/auth/QrLogin";
-import SocialButtons from "@/components/auth/SocialButtons";
+import AuthShell from "@/components/Auth/AuthShell";
+import QrLogin from "@/components/Auth/QrLogin";
+import SocialButtons from "@/components/Auth/SocialButtons";
+import ModernAlert from "@/components/ModernAlert";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { authClient } from "@/lib/auth-client";
 
@@ -30,7 +31,11 @@ export default function LoginPage() {
         setMagicSent(true);
         return;
       }
-      const { error } = await authClient.signIn.email({ email, password, callbackURL: DEFAULT_ROUTE });
+      const { error } = await authClient.signIn.email({
+        email,
+        password,
+        callbackURL: DEFAULT_ROUTE,
+      });
       if (error) {
         if (error.code === "EMAIL_NOT_VERIFIED") {
           router.push(`${AUTH.routes.verify}?email=${encodeURIComponent(email)}`);
@@ -74,16 +79,17 @@ export default function LoginPage() {
           </MuiLink>
         </Stack>
       ) : magicSent ? (
-        <Alert severity="success">
-          Đã gửi liên kết đăng nhập tới <b>{email}</b>. Kiểm tra hộp thư và nhấn vào liên kết để vào.
-        </Alert>
+        <ModernAlert severity="success">
+          Đã gửi liên kết đăng nhập tới <b>{email}</b>. Kiểm tra hộp thư và nhấn vào liên kết để
+          vào.
+        </ModernAlert>
       ) : (
         <>
           <SocialButtons disabled={pending} />
           {error ? (
-            <Alert severity="error" sx={{ mb: 2 }}>
+            <ModernAlert severity="error" sx={{ mb: 2 }}>
               {error}
-            </Alert>
+            </ModernAlert>
           ) : null}
           <Box component="form" onSubmit={submit}>
             <Stack spacing={2}>
@@ -108,7 +114,11 @@ export default function LoginPage() {
                 />
               ) : null}
               <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
-                {pending ? "Đang xử lý…" : mode === "password" ? "Đăng nhập" : "Gửi liên kết đăng nhập"}
+                {pending
+                  ? "Đang xử lý…"
+                  : mode === "password"
+                    ? "Đăng nhập"
+                    : "Gửi liên kết đăng nhập"}
               </Button>
             </Stack>
           </Box>

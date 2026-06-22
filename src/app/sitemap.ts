@@ -9,7 +9,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://lcdkhoa.com");
 
   const staticRoutes: MetadataRoute.Sitemap = [
-    { url: `${baseUrl}/courses`, lastModified: new Date(), changeFrequency: "daily", priority: 1.0 },
+    {
+      url: `${baseUrl}/courses`,
+      lastModified: new Date(),
+      changeFrequency: "daily",
+      priority: 1.0,
+    },
   ];
 
   let courseRoutes: MetadataRoute.Sitemap = [];

@@ -31,9 +31,7 @@ export const initGA = (): void => {
   if (_initialized) return;
   if (!analyticsEnabled) {
     if (!isProduction) {
-      console.info(
-        "[Analytics] NEXT_PUBLIC_GA_MEASUREMENT_ID chưa được set — analytics tắt.",
-      );
+      console.info("[Analytics] NEXT_PUBLIC_GA_MEASUREMENT_ID chưa được set — analytics tắt.");
     }
     return;
   }
@@ -72,8 +70,7 @@ export const logGA4Event = (eventName: string, params?: GA4EventParams): void =>
 // Tất cả đều no-op khi analytics tắt, nên gọi sớm cũng an toàn.
 
 // Vòng đời bài học
-export const trackLessonView = (p: LessonEventParams): void =>
-  logGA4Event(GA4Event.LESSON_VIEW, p);
+export const trackLessonView = (p: LessonEventParams): void => logGA4Event(GA4Event.LESSON_VIEW, p);
 export const trackLessonStart = (p: LessonEventParams): void =>
   logGA4Event(GA4Event.LESSON_START, p);
 export const trackLessonComplete = (p: LessonEventParams): void =>
@@ -88,24 +85,19 @@ export const trackReadingProgress = (p: ProgressParams): void =>
   logGA4Event(GA4Event.READING_PROGRESS, p);
 
 // Quiz / kiểm tra
-export const trackQuizStart = (p: QuizEventParams): void =>
-  logGA4Event(GA4Event.QUIZ_START, p);
-export const trackQuizAnswer = (p: QuizAnswerParams): void =>
-  logGA4Event(GA4Event.QUIZ_ANSWER, p);
-export const trackQuizSubmit = (p: QuizEventParams): void =>
-  logGA4Event(GA4Event.QUIZ_SUBMIT, p);
+export const trackQuizStart = (p: QuizEventParams): void => logGA4Event(GA4Event.QUIZ_START, p);
+export const trackQuizAnswer = (p: QuizAnswerParams): void => logGA4Event(GA4Event.QUIZ_ANSWER, p);
+export const trackQuizSubmit = (p: QuizEventParams): void => logGA4Event(GA4Event.QUIZ_SUBMIT, p);
 export const trackQuizComplete = (p: QuizResultParams): void =>
   logGA4Event(GA4Event.QUIZ_COMPLETE, p);
-export const trackQuizRetry = (p: QuizEventParams): void =>
-  logGA4Event(GA4Event.QUIZ_RETRY, p);
+export const trackQuizRetry = (p: QuizEventParams): void => logGA4Event(GA4Event.QUIZ_RETRY, p);
 
 // Công cụ học tập
 export const trackBookmarkAdd = (p: LearningAidParams): void =>
   logGA4Event(GA4Event.BOOKMARK_ADD, p);
 export const trackBookmarkRemove = (p: LearningAidParams): void =>
   logGA4Event(GA4Event.BOOKMARK_REMOVE, p);
-export const trackNoteCreate = (p: LearningAidParams): void =>
-  logGA4Event(GA4Event.NOTE_CREATE, p);
+export const trackNoteCreate = (p: LearningAidParams): void => logGA4Event(GA4Event.NOTE_CREATE, p);
 export const trackHighlightCreate = (p: LearningAidParams): void =>
   logGA4Event(GA4Event.HIGHLIGHT_CREATE, p);
 export const trackGlossaryLookup = (p: LearningAidParams): void =>
@@ -114,14 +106,12 @@ export const trackGlossaryLookup = (p: LearningAidParams): void =>
 // Tìm kiếm & chia sẻ trong khu vực học tập
 export const trackLearningSearch = (p: SearchParams): void =>
   logGA4Event(GA4Event.LEARNING_SEARCH, p);
-export const trackContentShare = (p: ShareParams): void =>
-  logGA4Event(GA4Event.SHARE, p);
+export const trackContentShare = (p: ShareParams): void => logGA4Event(GA4Event.SHARE, p);
 
 // Lộ trình / khóa học / chứng nhận
 export const trackCourseEnroll = (p: GA4EventParams): void =>
   logGA4Event(GA4Event.COURSE_ENROLL, p);
-export const trackPathStart = (p: GA4EventParams): void =>
-  logGA4Event(GA4Event.PATH_START, p);
+export const trackPathStart = (p: GA4EventParams): void => logGA4Event(GA4Event.PATH_START, p);
 export const trackPathComplete = (p: GA4EventParams): void =>
   logGA4Event(GA4Event.PATH_COMPLETE, p);
 export const trackCertificateEarn = (p: GA4EventParams): void =>

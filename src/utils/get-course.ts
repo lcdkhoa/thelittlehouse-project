@@ -53,9 +53,7 @@ function toSafeModule(mod: CourseTree["modules"][number]) {
 function toSafeCourse(course: CourseTree) {
   return {
     ...course,
-    modules: [...course.modules]
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map(toSafeModule),
+    modules: [...course.modules].sort((a, b) => a.sortOrder - b.sortOrder).map(toSafeModule),
   };
 }
 

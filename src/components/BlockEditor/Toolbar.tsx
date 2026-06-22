@@ -20,22 +20,11 @@ import {
   Undo,
   VideocamOutlined,
 } from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  Divider,
-  IconButton,
-  Stack,
-  TextField,
-  ToggleButton,
-  Tooltip,
-} from "@mui/material";
+import { Box, Divider, IconButton, ToggleButton, Tooltip } from "@mui/material";
 import type { Editor } from "@tiptap/react";
 import { useEffect, useReducer, useState } from "react";
+import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
+import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 
 /** MUI toolbar for the block editor. Reflects active marks/nodes reactively. */
 export default function Toolbar({ editor }: { editor: Editor | null }) {
@@ -72,7 +61,10 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
           size="small"
           onClick={onClick}
           disabled={disabled}
-          sx={{ color: active ? "primary.main" : "text.secondary", bgcolor: active ? "action.selected" : "transparent" }}
+          sx={{
+            color: active ? "primary.main" : "text.secondary",
+            bgcolor: active ? "action.selected" : "transparent",
+          }}
         >
           {children}
         </IconButton>
@@ -96,10 +88,18 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
         zIndex: 2,
       }}
     >
-      <Btn title="Hoàn tác" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()}>
+      <Btn
+        title="Hoàn tác"
+        onClick={() => editor.chain().focus().undo().run()}
+        disabled={!editor.can().undo()}
+      >
         <Undo fontSize="small" />
       </Btn>
-      <Btn title="Làm lại" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()}>
+      <Btn
+        title="Làm lại"
+        onClick={() => editor.chain().focus().redo().run()}
+        disabled={!editor.can().redo()}
+      >
         <Redo fontSize="small" />
       </Btn>
       <Sep />
@@ -118,41 +118,85 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       ))}
       <Sep />
 
-      <Btn title="Đậm" active={editor.isActive("bold")} onClick={() => editor.chain().focus().toggleBold().run()}>
+      <Btn
+        title="Đậm"
+        active={editor.isActive("bold")}
+        onClick={() => editor.chain().focus().toggleBold().run()}
+      >
         <FormatBold fontSize="small" />
       </Btn>
-      <Btn title="Nghiêng" active={editor.isActive("italic")} onClick={() => editor.chain().focus().toggleItalic().run()}>
+      <Btn
+        title="Nghiêng"
+        active={editor.isActive("italic")}
+        onClick={() => editor.chain().focus().toggleItalic().run()}
+      >
         <FormatItalic fontSize="small" />
       </Btn>
-      <Btn title="Gạch ngang" active={editor.isActive("strike")} onClick={() => editor.chain().focus().toggleStrike().run()}>
+      <Btn
+        title="Gạch ngang"
+        active={editor.isActive("strike")}
+        onClick={() => editor.chain().focus().toggleStrike().run()}
+      >
         <StrikethroughS fontSize="small" />
       </Btn>
-      <Btn title="Mã inline" active={editor.isActive("code")} onClick={() => editor.chain().focus().toggleCode().run()}>
+      <Btn
+        title="Mã inline"
+        active={editor.isActive("code")}
+        onClick={() => editor.chain().focus().toggleCode().run()}
+      >
         <Code fontSize="small" />
       </Btn>
       <Sep />
 
-      <Btn title="Danh sách" active={editor.isActive("bulletList")} onClick={() => editor.chain().focus().toggleBulletList().run()}>
+      <Btn
+        title="Danh sách"
+        active={editor.isActive("bulletList")}
+        onClick={() => editor.chain().focus().toggleBulletList().run()}
+      >
         <FormatListBulleted fontSize="small" />
       </Btn>
-      <Btn title="Danh sách số" active={editor.isActive("orderedList")} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+      <Btn
+        title="Danh sách số"
+        active={editor.isActive("orderedList")}
+        onClick={() => editor.chain().focus().toggleOrderedList().run()}
+      >
         <FormatListNumbered fontSize="small" />
       </Btn>
-      <Btn title="Trích dẫn" active={editor.isActive("blockquote")} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+      <Btn
+        title="Trích dẫn"
+        active={editor.isActive("blockquote")}
+        onClick={() => editor.chain().focus().toggleBlockquote().run()}
+      >
         <FormatQuote fontSize="small" />
       </Btn>
-      <Btn title="Khối mã" active={editor.isActive("codeBlock")} onClick={() => editor.chain().focus().toggleCodeBlock().run()}>
+      <Btn
+        title="Khối mã"
+        active={editor.isActive("codeBlock")}
+        onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+      >
         <DataObject fontSize="small" />
       </Btn>
       <Sep />
 
-      <Btn title="Căn trái" active={editor.isActive({ textAlign: "left" })} onClick={() => editor.chain().focus().setTextAlign("left").run()}>
+      <Btn
+        title="Căn trái"
+        active={editor.isActive({ textAlign: "left" })}
+        onClick={() => editor.chain().focus().setTextAlign("left").run()}
+      >
         <FormatAlignLeft fontSize="small" />
       </Btn>
-      <Btn title="Căn giữa" active={editor.isActive({ textAlign: "center" })} onClick={() => editor.chain().focus().setTextAlign("center").run()}>
+      <Btn
+        title="Căn giữa"
+        active={editor.isActive({ textAlign: "center" })}
+        onClick={() => editor.chain().focus().setTextAlign("center").run()}
+      >
         <FormatAlignCenter fontSize="small" />
       </Btn>
-      <Btn title="Căn phải" active={editor.isActive({ textAlign: "right" })} onClick={() => editor.chain().focus().setTextAlign("right").run()}>
+      <Btn
+        title="Căn phải"
+        active={editor.isActive({ textAlign: "right" })}
+        onClick={() => editor.chain().focus().setTextAlign("right").run()}
+      >
         <FormatAlignRight fontSize="small" />
       </Btn>
       <Sep />
@@ -163,7 +207,11 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
           editor
             .chain()
             .focus()
-            .insertContent({ type: "callout", attrs: { type: "info" }, content: [{ type: "paragraph" }] })
+            .insertContent({
+              type: "callout",
+              attrs: { type: "info" },
+              content: [{ type: "paragraph" }],
+            })
             .run()
         }
       >
@@ -175,22 +223,43 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       <Btn title="Video" onClick={() => setMedia("video")}>
         <VideocamOutlined fontSize="small" />
       </Btn>
-      <Btn title="Bảng" onClick={() => editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>
+      <Btn
+        title="Bảng"
+        onClick={() =>
+          editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+        }
+      >
         <TableChartOutlined fontSize="small" />
       </Btn>
       <Btn title="Đường kẻ" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
         <HorizontalRuleIcon fontSize="small" />
       </Btn>
 
-      <MediaDialog
-        kind={media}
+      <ImagePickerDialog
+        open={media === "image"}
         onClose={() => setMedia(null)}
-        onInsert={(attrs) => {
-          if (media === "image") {
-            editor.chain().focus().insertContent({ type: "contentImage", attrs }).run();
-          } else if (media === "video") {
-            editor.chain().focus().insertContent({ type: "videoEmbed", attrs }).run();
-          }
+        withMeta
+        onSelect={(img) => {
+          editor
+            .chain()
+            .focus()
+            .insertContent({
+              type: "contentImage",
+              attrs: { src: img.url, alt: img.alt, caption: img.caption },
+            })
+            .run();
+          setMedia(null);
+        }}
+      />
+      <VideoUrlDialog
+        open={media === "video"}
+        onClose={() => setMedia(null)}
+        onSelect={(v) => {
+          editor
+            .chain()
+            .focus()
+            .insertContent({ type: "videoEmbed", attrs: { url: v.url, caption: v.caption } })
+            .run();
           setMedia(null);
         }}
       />
@@ -200,53 +269,4 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
 
 function Sep() {
   return <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />;
-}
-
-function MediaDialog({
-  kind,
-  onClose,
-  onInsert,
-}: {
-  kind: null | "image" | "video";
-  onClose: () => void;
-  onInsert: (attrs: Record<string, string>) => void;
-}) {
-  const [url, setUrl] = useState("");
-  const [caption, setCaption] = useState("");
-  const isImage = kind === "image";
-
-  useEffect(() => {
-    if (kind) {
-      setUrl("");
-      setCaption("");
-    }
-  }, [kind]);
-
-  return (
-    <Dialog open={kind !== null} onClose={onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{isImage ? "Chèn ảnh" : "Chèn video"}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          <TextField
-            label={isImage ? "URL ảnh" : "URL video (YouTube/Vimeo/MP4)"}
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            fullWidth
-            autoFocus
-          />
-          <TextField label="Chú thích (tuỳ chọn)" value={caption} onChange={(e) => setCaption(e.target.value)} fullWidth />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Huỷ</Button>
-        <Button
-          variant="contained"
-          disabled={!url.trim()}
-          onClick={() => onInsert(isImage ? { src: url.trim(), alt: caption, caption } : { url: url.trim(), caption })}
-        >
-          Chèn
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
 }

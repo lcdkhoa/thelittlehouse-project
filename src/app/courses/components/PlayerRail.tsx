@@ -51,10 +51,7 @@ export default function PlayerRail({
 
       {modules.map((mod, i) => (
         <Box key={mod.id} sx={{ mb: 1 }}>
-          <Stack
-            direction="row"
-            sx={{ alignItems: "center", gap: 1, px: 2.5, py: 1 }}
-          >
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 2.5, py: 1 }}>
             <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
               {mod.kind === "STANDARD" ? `Mô-đun ${i + 1}` : mod.kind} · {mod.title}
             </Typography>
@@ -119,13 +116,13 @@ export default function PlayerRail({
               </Typography>
             ) : null}
           </Stack>
-          {i < modules.length - 1 ? <Box sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, mt: 1 }} /> : null}
+          {i < modules.length - 1 ? (
+            <Box sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, mt: 1 }} />
+          ) : null}
         </Box>
       ))}
 
-      {modules.length === 0 ? (
-        <Chip label="Khoá học chưa có nội dung" sx={{ mx: 2.5 }} />
-      ) : null}
+      {modules.length === 0 ? <Chip label="Khoá học chưa có nội dung" sx={{ mx: 2.5 }} /> : null}
     </Box>
   );
 }

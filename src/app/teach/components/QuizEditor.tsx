@@ -2,7 +2,6 @@
 
 import { Add, DeleteOutlined } from "@mui/icons-material";
 import {
-  Alert,
   Box,
   Button,
   Checkbox,
@@ -17,10 +16,18 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 import { QUESTION_TYPES } from "@/lib/validation";
 
 type Option = { text: string; isCorrect: boolean };
-type Question = { prompt: string; type: string; points: number; explanation: string; options: Option[] };
+type Question = {
+  prompt: string;
+  type: string;
+  points: number;
+  explanation: string;
+  options: Option[];
+};
 
 const emptyQuestion = (): Question => ({
   prompt: "",
@@ -34,10 +41,10 @@ const emptyQuestion = (): Question => ({
 });
 
 export default function QuizEditor({ lessonId }: { lessonId: string }) {
+  const snackbar = useSnackbar();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
   const [passingScore, setPassingScore] = useState(70);
   const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
 
@@ -47,17 +54,26 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
       try {
         const res = await fetch(`/api/lessons/${lessonId}/quiz`);
         const json = await res.json();
-        if (!res.ok || !json.success) throw new Error(json.error ?? "Không tải được bài trắc nghiệm.");
+        if (!res.ok || !json.success)
+          throw new Error(json.error ?? "Không tải được bài trắc nghiệm.");
         if (active && json.data) {
           setPassingScore(json.data.passingScore ?? 70);
           setQuestions(
-            json.data.questions.map((q: { prompt: string; type: string; points: number; explanation: string | null; options: Option[] }) => ({
-              prompt: q.prompt,
-              type: q.type,
-              points: q.points,
-              explanation: q.explanation ?? "",
-              options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
-            })),
+            json.data.questions.map(
+              (q: {
+                prompt: string;
+                type: string;
+                points: number;
+                explanation: string | null;
+                options: Option[];
+              }) => ({
+                prompt: q.prompt,
+                type: q.type,
+                points: q.points,
+                explanation: q.explanation ?? "",
+                options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
+              }),
+            ),
           );
         }
       } catch (e) {
@@ -92,7 +108,6 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
   const save = async () => {
     setSaving(true);
     setError(null);
-    setSaved(false);
     try {
       const res = await fetch(`/api/lessons/${lessonId}/quiz`, {
         method: "PUT",
@@ -110,7 +125,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "Lưu thất bại.");
-      setSaved(true);
+      snackbar.success("Đã lưu bài trắc nghiệm.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Lỗi lưu.");
     } finally {
@@ -128,12 +143,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
 
   return (
     <Stack spacing={2}>
-      {error ? <Alert severity="error">{error}</Alert> : null}
-      {saved ? (
-        <Alert severity="success" onClose={() => setSaved(false)}>
-          Đã lưu bài trắc nghiệm.
-        </Alert>
-      ) : null}
+      {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
       <TextField
         label="Điểm đạt (%)"
@@ -149,21 +159,45 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
             <Typography variant="caption" sx={{ flex: 1, color: "text.secondary" }}>
               Câu {qi + 1}
             </Typography>
-            <IconButton size="small" color="error" disabled={questions.length === 1} onClick={() => setQuestions((qs) => qs.filter((_, i) => i !== qi))}>
+            <IconButton
+              size="small"
+              color="error"
+              disabled={questions.length === 1}
+              onClick={() => setQuestions((qs) => qs.filter((_, i) => i !== qi))}
+            >
               <DeleteOutlined fontSize="small" />
             </IconButton>
           </Stack>
           <Stack spacing={1.5}>
-            <TextField label="Câu hỏi" value={q.prompt} onChange={(e) => update(qi, { prompt: e.target.value })} fullWidth multiline minRows={2} />
+            <TextField
+              label="Câu hỏi"
+              value={q.prompt}
+              onChange={(e) => update(qi, { prompt: e.target.value })}
+              fullWidth
+              multiline
+              minRows={2}
+            />
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <TextField select label="Loại" value={q.type} onChange={(e) => update(qi, { type: e.target.value })} sx={{ minWidth: 180 }}>
+              <TextField
+                select
+                label="Loại"
+                value={q.type}
+                onChange={(e) => update(qi, { type: e.target.value })}
+                sx={{ minWidth: 180 }}
+              >
                 {QUESTION_TYPES.map((t) => (
                   <MenuItem key={t} value={t}>
                     {t}
                   </MenuItem>
                 ))}
               </TextField>
-              <TextField label="Điểm" type="number" value={q.points} onChange={(e) => update(qi, { points: Math.max(1, Number(e.target.value)) })} sx={{ width: 120 }} />
+              <TextField
+                label="Điểm"
+                type="number"
+                value={q.points}
+                onChange={(e) => update(qi, { points: Math.max(1, Number(e.target.value)) })}
+                sx={{ width: 120 }}
+              />
             </Stack>
 
             <Divider textAlign="left">
@@ -172,23 +206,52 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
             {q.options.map((o, oi) => (
               <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
                 <FormControlLabel
-                  control={<Checkbox checked={o.isCorrect} onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })} />}
+                  control={
+                    <Checkbox
+                      checked={o.isCorrect}
+                      onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
+                    />
+                  }
                   label=""
                   sx={{ m: 0 }}
                 />
-                <TextField value={o.text} onChange={(e) => setOption(qi, oi, { text: e.target.value })} placeholder={`Lựa chọn ${oi + 1}`} fullWidth size="small" />
-                <IconButton size="small" color="error" disabled={q.options.length <= 2} onClick={() => update(qi, { options: q.options.filter((_, j) => j !== oi) })}>
+                <TextField
+                  value={o.text}
+                  onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                  placeholder={`Lựa chọn ${oi + 1}`}
+                  fullWidth
+                  size="small"
+                />
+                <IconButton
+                  size="small"
+                  color="error"
+                  disabled={q.options.length <= 2}
+                  onClick={() => update(qi, { options: q.options.filter((_, j) => j !== oi) })}
+                >
                   <DeleteOutlined fontSize="small" />
                 </IconButton>
               </Stack>
             ))}
             <Box>
-              <Button size="small" startIcon={<Add />} onClick={() => update(qi, { options: [...q.options, { text: "", isCorrect: false }] })}>
+              <Button
+                size="small"
+                startIcon={<Add />}
+                onClick={() =>
+                  update(qi, { options: [...q.options, { text: "", isCorrect: false }] })
+                }
+              >
                 Thêm lựa chọn
               </Button>
             </Box>
 
-            <TextField label="Giải thích (hiện sau khi nộp)" value={q.explanation} onChange={(e) => update(qi, { explanation: e.target.value })} fullWidth multiline minRows={1} />
+            <TextField
+              label="Giải thích (hiện sau khi nộp)"
+              value={q.explanation}
+              onChange={(e) => update(qi, { explanation: e.target.value })}
+              fullWidth
+              multiline
+              minRows={1}
+            />
           </Stack>
         </Paper>
       ))}

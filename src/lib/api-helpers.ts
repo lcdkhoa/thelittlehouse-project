@@ -13,10 +13,7 @@ export function jsonOk<T>(data: T, status = 200) {
 }
 
 export function jsonError(status: number, error: string, details?: unknown) {
-  return NextResponse.json(
-    { success: false, error, ...(details ? { details } : {}) },
-    { status },
-  );
+  return NextResponse.json({ success: false, error, ...(details ? { details } : {}) }, { status });
 }
 
 /**

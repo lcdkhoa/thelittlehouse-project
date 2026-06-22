@@ -27,10 +27,10 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 NEXT_PUBLIC_GA_MEASUREMENT_ID=
 ```
 
-| Biến | Bắt buộc | Ghi chú |
-|---|---|---|
-| `NEXT_PUBLIC_APP_URL` | ❌ | URL gốc cho sitemap/OG. |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | ❌ | Bật GA4 (`src/components/Analytic`). Để trống → analytics tắt. Dev dùng `testMode` (không gửi hit thật), chỉ production mới gửi dữ liệu. |
+| Biến                            | Bắt buộc | Ghi chú                                                                                                                                  |
+| ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_APP_URL`           | ❌       | URL gốc cho sitemap/OG.                                                                                                                  |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | ❌       | Bật GA4 (`src/components/Analytic`). Để trống → analytics tắt. Dev dùng `testMode` (không gửi hit thật), chỉ production mới gửi dữ liệu. |
 
 > `VERCEL_URL` và `NODE_ENV` được Vercel/Next tự set khi deploy — **không** cần khai báo thủ công.
 
@@ -51,11 +51,11 @@ DIRECT_URL=postgresql://USER:PASSWORD@HOST:5432/postgres
 DATABASE_LOGGING=false
 ```
 
-| Biến | Bắt buộc | Dùng ở đâu |
-|---|---|---|
-| `DATABASE_URL` | ✅ | `src/lib/prisma.ts` (runtime). Thiếu → app throw khi khởi động. |
-| `DIRECT_URL` | ✅ (khi chạy migrate) | `prisma.config.ts` cho `prisma migrate`. |
-| `DATABASE_LOGGING` | ❌ | `"true"` để in query ra console. |
+| Biến               | Bắt buộc              | Dùng ở đâu                                                      |
+| ------------------ | --------------------- | --------------------------------------------------------------- |
+| `DATABASE_URL`     | ✅                    | `src/lib/prisma.ts` (runtime). Thiếu → app throw khi khởi động. |
+| `DIRECT_URL`       | ✅ (khi chạy migrate) | `prisma.config.ts` cho `prisma migrate`.                        |
+| `DATABASE_LOGGING` | ❌                    | `"true"` để in query ra console.                                |
 
 > Tại sao 2 URL? Runtime dùng URL **pooled** (PgBouncer 6543) để chịu tải serverless; còn `migrate` cần kết nối **trực tiếp** (5432) để chạy DDL.
 
@@ -84,14 +84,15 @@ CLOUDFLARE_API_TOKEN=your_cloudflare_api_token
 ```
 
 **Cách R2 xác thực (S3 API):**
+
 - `Access Key ID` = **id** của Cloudflare API token (không phải chuỗi `cfat_...`).
 - `Secret Access Key` = hoặc đặt trực tiếp `CLOUDFLARE_R2_SECRET_ACCESS_KEY`, hoặc để code tự suy ra `sha256(CLOUDFLARE_API_TOKEN)`.
 
-| Biến | Bắt buộc | Ghi chú |
-|---|---|---|
-| `CLOUDFLARE_R2_BUCKET` | ✅ | Tên bucket. |
-| `CLOUDFLARE_R2_URL` **hoặc** `CLOUDFLARE_ACCOUNT_ID` | ✅ (một trong hai) | Endpoint R2. |
-| `CLOUDFLARE_R2_ACCESS_KEY_ID` | ✅ | Id của API token. |
+| Biến                                                              | Bắt buộc           | Ghi chú                          |
+| ----------------------------------------------------------------- | ------------------ | -------------------------------- |
+| `CLOUDFLARE_R2_BUCKET`                                            | ✅                 | Tên bucket.                      |
+| `CLOUDFLARE_R2_URL` **hoặc** `CLOUDFLARE_ACCOUNT_ID`              | ✅ (một trong hai) | Endpoint R2.                     |
+| `CLOUDFLARE_R2_ACCESS_KEY_ID`                                     | ✅                 | Id của API token.                |
 | `CLOUDFLARE_R2_SECRET_ACCESS_KEY` **hoặc** `CLOUDFLARE_API_TOKEN` | ✅ (một trong hai) | Secret, hoặc token để tự derive. |
 
 ---

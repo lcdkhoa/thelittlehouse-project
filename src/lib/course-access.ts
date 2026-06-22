@@ -26,9 +26,7 @@ export async function getModuleContext(
     where: { id: moduleId },
     select: { id: true, courseId: true, course: { select: { ownerId: true } } },
   });
-  return mod
-    ? { moduleId: mod.id, courseId: mod.courseId, ownerId: mod.course.ownerId }
-    : null;
+  return mod ? { moduleId: mod.id, courseId: mod.courseId, ownerId: mod.course.ownerId } : null;
 }
 
 export async function getLessonContext(lessonId: string): Promise<{

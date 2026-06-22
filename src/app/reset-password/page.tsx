@@ -1,10 +1,11 @@
 "use client";
 
-import { Alert, Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
+import { Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
+import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import AuthShell from "@/components/auth/AuthShell";
+import AuthShell from "@/components/Auth/AuthShell";
 import { AUTH } from "@/configs/constants";
 import { authClient } from "@/lib/auth-client";
 
@@ -52,7 +53,9 @@ function ResetPasswordInner() {
           </MuiLink>
         }
       >
-        <Alert severity="error">Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.</Alert>
+        <ModernAlert severity="error">
+          Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.
+        </ModernAlert>
       </AuthShell>
     );
   }
@@ -61,7 +64,7 @@ function ResetPasswordInner() {
     <AuthShell title="Đặt lại mật khẩu" subtitle="Chọn mật khẩu mới cho tài khoản của bạn.">
       <Box component="form" onSubmit={submit}>
         <Stack spacing={2}>
-          {error ? <Alert severity="error">{error}</Alert> : null}
+          {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
           <TextField
             label="Mật khẩu mới"
             type="password"

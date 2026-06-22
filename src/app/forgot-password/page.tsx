@@ -1,9 +1,10 @@
 "use client";
 
-import { Alert, Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
+import { Box, Button, Link as MuiLink, Stack, TextField } from "@mui/material";
+import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useState } from "react";
-import AuthShell from "@/components/auth/AuthShell";
+import AuthShell from "@/components/Auth/AuthShell";
 import { AUTH } from "@/configs/constants";
 import { authClient } from "@/lib/auth-client";
 
@@ -42,13 +43,13 @@ export default function ForgotPasswordPage() {
       }
     >
       {sent ? (
-        <Alert severity="success">
+        <ModernAlert severity="success">
           Nếu email tồn tại, một liên kết đặt lại mật khẩu đã được gửi tới <b>{email}</b>.
-        </Alert>
+        </ModernAlert>
       ) : (
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2}>
-            {error ? <Alert severity="error">{error}</Alert> : null}
+            {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
             <TextField
               label="Email"
               type="email"

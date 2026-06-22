@@ -71,7 +71,13 @@ const Header = () => {
             cursor: "pointer",
           }}
         >
-          <Image src="/icon.ico" alt="Logo" width={38} height={38} style={{ objectFit: "contain" }} />
+          <Image
+            src="/icon.ico"
+            alt="Logo"
+            width={38}
+            height={38}
+            style={{ objectFit: "contain" }}
+          />
         </Link>
       </Box>
 

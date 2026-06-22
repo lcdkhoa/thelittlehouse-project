@@ -21,7 +21,16 @@ export default async function TeachDashboard() {
 
   return (
     <Box sx={{ maxWidth: 1080, mx: "auto", px: { xs: 2, md: 3 }, py: 6 }}>
-      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 4, flexWrap: "wrap", gap: 2 }}>
+      <Stack
+        direction="row"
+        sx={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          mb: 4,
+          flexWrap: "wrap",
+          gap: 2,
+        }}
+      >
         <Box>
           <Typography variant="h2">Khoá học của tôi</Typography>
           <Typography variant="subtitle1" color="text.secondary">
@@ -38,7 +47,11 @@ export default async function TeachDashboard() {
       ) : (
         <Stack spacing={2}>
           {courses.map((course) => (
-            <Link key={course.id} href={`/teach/courses/${course.id}`} style={{ textDecoration: "none" }}>
+            <Link
+              key={course.id}
+              href={`/teach/courses/${course.id}`}
+              style={{ textDecoration: "none" }}
+            >
               <Card elevation={1} sx={{ borderRadius: "14px", "&:hover": { boxShadow: 4 } }}>
                 <CardContent>
                   <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>

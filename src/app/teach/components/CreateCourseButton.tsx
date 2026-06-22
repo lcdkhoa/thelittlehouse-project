@@ -1,9 +1,11 @@
 "use client";
 
 import { Add } from "@mui/icons-material";
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, TextField } from "@mui/material";
+import { Button, Stack, TextField } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
 
 const slugify = (s: string) =>
   s
@@ -47,43 +49,61 @@ export default function CreateCourseButton() {
       <Button variant="contained" startIcon={<Add />} onClick={() => setOpen(true)}>
         Tạo khoá học
       </Button>
-      <Dialog open={open} onClose={() => !pending && setOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Tạo khoá học mới</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            {error ? <Alert severity="error">{error}</Alert> : null}
-            <TextField
-              label="Tiêu đề"
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                if (!slugEdited) setSlug(slugify(e.target.value));
-              }}
-              fullWidth
-              autoFocus
-            />
-            <TextField
-              label="Slug"
-              value={slug}
-              onChange={(e) => {
-                setSlug(e.target.value);
-                setSlugEdited(true);
-              }}
-              helperText="Chữ thường, nối bằng dấu gạch ngang."
-              fullWidth
-            />
-            <TextField label="Mô tả ngắn" value={excerpt} onChange={(e) => setExcerpt(e.target.value)} fullWidth multiline minRows={2} />
-          </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setOpen(false)} disabled={pending}>
-            Huỷ
-          </Button>
-          <Button variant="contained" onClick={create} disabled={pending || !title.trim() || !excerpt.trim()}>
-            {pending ? "Đang tạo…" : "Tạo"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ModernDialog
+        open={open}
+        onClose={() => {
+          if (!pending) setOpen(false);
+        }}
+        maxWidth="sm"
+        title="Tạo khoá học mới"
+        icon={<Add />}
+        footer={
+          <>
+            <Button onClick={() => setOpen(false)} disabled={pending}>
+              Huỷ
+            </Button>
+            <Button
+              variant="contained"
+              onClick={create}
+              disabled={pending || !title.trim() || !excerpt.trim()}
+            >
+              {pending ? "Đang tạo…" : "Tạo"}
+            </Button>
+          </>
+        }
+      >
+        <Stack spacing={2} sx={{ mt: 1 }}>
+          {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
+          <TextField
+            label="Tiêu đề"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (!slugEdited) setSlug(slugify(e.target.value));
+            }}
+            fullWidth
+            autoFocus
+          />
+          <TextField
+            label="Slug"
+            value={slug}
+            onChange={(e) => {
+              setSlug(e.target.value);
+              setSlugEdited(true);
+            }}
+            helperText="Chữ thường, nối bằng dấu gạch ngang."
+            fullWidth
+          />
+          <TextField
+            label="Mô tả ngắn"
+            value={excerpt}
+            onChange={(e) => setExcerpt(e.target.value)}
+            fullWidth
+            multiline
+            minRows={2}
+          />
+        </Stack>
+      </ModernDialog>
     </>
   );
 }

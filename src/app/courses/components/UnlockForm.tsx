@@ -1,9 +1,11 @@
 "use client";
 
 import { LockOutlined } from "@mui/icons-material";
-import { Alert, Box, Button, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, Stack, TextField, Typography } from "@mui/material";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 
 /**
  * Password unlock for a gated module. On success records the unlock server-side
@@ -11,6 +13,7 @@ import { useState } from "react";
  */
 export default function UnlockForm({ moduleId }: { moduleId: string }) {
   const router = useRouter();
+  const snackbar = useSnackbar();
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -27,6 +30,7 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? "Mở khoá thất bại.");
+      snackbar.success("Đã mở khoá mô-đun.");
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Có lỗi xảy ra.");
@@ -44,9 +48,9 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
           Nhập mật khẩu để mở khoá nội dung của mô-đun này.
         </Typography>
         {error ? (
-          <Alert severity="error" sx={{ width: "100%" }}>
+          <ModernAlert severity="error" sx={{ width: "100%" }}>
             {error}
-          </Alert>
+          </ModernAlert>
         ) : null}
         <TextField
           label="Mật khẩu"

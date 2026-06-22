@@ -66,8 +66,12 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { body, parentId } = discussionMessageSchema.parse(await req.json());
     // A reply must point at a top-level message in the same lesson.
     if (parentId) {
-      const parent = await prisma.discussionMessage.findUnique({ where: { id: parentId }, select: { lessonId: true, parentId: true } });
-      if (!parent || parent.lessonId !== id || parent.parentId) return jsonError(400, "Invalid parent message");
+      const parent = await prisma.discussionMessage.findUnique({
+        where: { id: parentId },
+        select: { lessonId: true, parentId: true },
+      });
+      if (!parent || parent.lessonId !== id || parent.parentId)
+        return jsonError(400, "Invalid parent message");
     }
 
     const message = await prisma.discussionMessage.create({

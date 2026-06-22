@@ -11,7 +11,11 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
   const user = await getCurrentUser();
   const lesson = await prisma.lesson.findUnique({
     where: { id },
-    include: { module: { select: { title: true, course: { select: { id: true, slug: true, ownerId: true } } } } },
+    include: {
+      module: {
+        select: { title: true, course: { select: { id: true, slug: true, ownerId: true } } },
+      },
+    },
   });
   if (!lesson) notFound();
 
