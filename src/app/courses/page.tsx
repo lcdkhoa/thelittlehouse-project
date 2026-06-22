@@ -4,11 +4,13 @@ import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { COURSE_CARD_SELECT } from "@/utils/get-course";
+import { getT } from "@/i18n/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export default async function CoursesIndexPage() {
+  const t = await getT();
   const user = await getCurrentUser();
 
   let where: Prisma.CourseWhereInput;
@@ -25,15 +27,15 @@ export default async function CoursesIndexPage() {
   return (
     <Box sx={{ maxWidth: 1080, mx: "auto", px: { xs: 2, md: 3 }, py: 6 }}>
       <Typography variant="h2" sx={{ mb: 1 }}>
-        Khoá học
+        {t("courses.index.title")}
       </Typography>
       <Typography variant="subtitle1" color="text.secondary" sx={{ mb: 4 }}>
-        Chọn một khoá học để bắt đầu.
+        {t("courses.index.subtitle")}
       </Typography>
 
       {courses.length === 0 ? (
         <Typography variant="body1" color="text.secondary">
-          Chưa có khoá học nào.
+          {t("courses.index.empty")}
         </Typography>
       ) : (
         <Box
@@ -81,7 +83,9 @@ export default async function CoursesIndexPage() {
                       {course.category ? (
                         <Chip size="small" label={course.category} variant="outlined" />
                       ) : null}
-                      {isDraft ? <Chip size="small" color="warning" label="Bản nháp" /> : null}
+                      {isDraft ? (
+                        <Chip size="small" color="warning" label={t("courses.draft")} />
+                      ) : null}
                     </Stack>
                     <Typography variant="h5" sx={{ mb: 0.5 }}>
                       {course.title}

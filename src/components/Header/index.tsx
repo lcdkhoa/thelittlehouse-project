@@ -6,9 +6,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HOME } from "@/configs/constants";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { useTheme } from "@/contexts/ThemeContext";
 
 import HeaderAuth from "./components/HeaderAuth";
+import HeaderLanguageToggle from "./components/HeaderLanguageToggle";
 import HeaderWeatherWidget from "./components/HeaderWeatherWidget";
 
 /**
@@ -23,6 +25,7 @@ import HeaderWeatherWidget from "./components/HeaderWeatherWidget";
  */
 const Header = () => {
   const { theme: colorMode, toggleTheme } = useTheme();
+  const { t } = useTranslation();
   const isDark = colorMode === "dark";
   const pathname = usePathname();
 
@@ -98,7 +101,8 @@ const Header = () => {
           gap: 1,
         }}
       >
-        <Tooltip title={isDark ? "Switch to light mode" : "Switch to dark mode"}>
+        <HeaderLanguageToggle />
+        <Tooltip title={isDark ? t("header.switchToLight") : t("header.switchToDark")}>
           <IconButton
             onClick={toggleTheme}
             size="small"

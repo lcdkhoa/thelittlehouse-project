@@ -7,11 +7,13 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { authClient } from "@/lib/auth-client";
 
 function VerifyEmailInner() {
   const email = useSearchParams().get("email") ?? "";
+  const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,10 +27,10 @@ function VerifyEmailInner() {
         email,
         callbackURL: DEFAULT_ROUTE,
       });
-      if (error) throw new Error(error.message ?? "Không gửi lại được email.");
-      snackbar.success("Đã gửi lại email xác minh.");
+      if (error) throw new Error(error.message ?? t("auth.verify.resendFailed"));
+      snackbar.success(t("auth.verify.resent"));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Có lỗi xảy ra.");
+      setError(err instanceof Error ? err.message : t("errors.generic"));
     } finally {
       setPending(false);
     }
@@ -36,29 +38,24 @@ function VerifyEmailInner() {
 
   return (
     <AuthShell
-      title="Xác minh email"
-      subtitle={
-        email
-          ? undefined
-          : "Chúng tôi đã gửi một liên kết xác minh. Mở email và nhấn vào liên kết để kích hoạt tài khoản."
-      }
+      title={t("auth.verify.title")}
+      subtitle={email ? undefined : t("auth.verify.subtitleNoEmail")}
       footer={
         <MuiLink component={Link} href={AUTH.routes.signIn}>
-          Quay lại đăng nhập
+          {t("auth.login.backToSignIn")}
         </MuiLink>
       }
     >
       <Stack spacing={2}>
         {email ? (
           <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
-            Đã gửi liên kết xác minh tới <b>{email}</b>. Mở email và nhấn vào liên kết để kích hoạt
-            tài khoản. (Ở môi trường dev, liên kết được in ra terminal.)
+            {t("auth.verify.sentPrefix")} <b>{email}</b>. {t("auth.verify.sentSuffix")}
           </Typography>
         ) : null}
         {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
         {email ? (
           <Button variant="outlined" onClick={resend} disabled={pending} fullWidth>
-            {pending ? "Đang gửi…" : "Gửi lại email xác minh"}
+            {pending ? t("auth.forgot.sending") : t("auth.verify.resend")}
           </Button>
         ) : null}
       </Stack>

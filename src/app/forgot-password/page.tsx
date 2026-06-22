@@ -7,9 +7,11 @@ import Link from "next/link";
 import { useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import { AUTH } from "@/configs/constants";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
 export default function ForgotPasswordPage() {
+  const { t } = useTranslation();
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -24,10 +26,10 @@ export default function ForgotPasswordPage() {
         email,
         redirectTo: "/reset-password",
       });
-      if (error) throw new Error(error.message ?? "Không gửi được email đặt lại mật khẩu.");
+      if (error) throw new Error(error.message ?? t("auth.forgot.requestFailed"));
       setSent(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Có lỗi xảy ra.");
+      setError(err instanceof Error ? err.message : t("errors.generic"));
     } finally {
       setPending(false);
     }
@@ -35,24 +37,24 @@ export default function ForgotPasswordPage() {
 
   return (
     <AuthShell
-      title="Quên mật khẩu"
-      subtitle="Nhập email của bạn, chúng tôi sẽ gửi liên kết đặt lại mật khẩu."
+      title={t("auth.forgot.title")}
+      subtitle={t("auth.forgot.subtitle")}
       footer={
         <MuiLink component={Link} href={AUTH.routes.signIn}>
-          Quay lại đăng nhập
+          {t("auth.login.backToSignIn")}
         </MuiLink>
       }
     >
       {sent ? (
         <ModernAlert severity="success">
-          Nếu email tồn tại, một liên kết đặt lại mật khẩu đã được gửi tới <b>{email}</b>.
+          {t("auth.forgot.sentPrefix")} <b>{email}</b>.
         </ModernAlert>
       ) : (
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2}>
             {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
             <ModernTextField
-              label="Email"
+              label={t("common.email")}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -61,7 +63,7 @@ export default function ForgotPasswordPage() {
               fullWidth
             />
             <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
-              {pending ? "Đang gửi…" : "Gửi liên kết đặt lại"}
+              {pending ? t("auth.forgot.sending") : t("auth.forgot.sendLink")}
             </Button>
           </Stack>
         </Box>

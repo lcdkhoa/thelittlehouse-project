@@ -28,12 +28,13 @@ import {
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { LESSON_TYPES, MODULE_KINDS } from "@/lib/validation";
 import type { SafeCourseDetail } from "@/utils/get-course";
 
@@ -44,7 +45,7 @@ async function api(path: string, method: string, body?: unknown) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const json = await res.json().catch(() => ({}));
-  if (!res.ok || json.success === false) throw new Error(json.error ?? "Yêu cầu thất bại.");
+  if (!res.ok || json.success === false) throw new Error(json.error ?? "");
   return json.data;
 }
 
@@ -62,6 +63,7 @@ type Lesson = Module["lessons"][number];
 export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
   const router = useRouter();
   const snackbar = useSnackbar();
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -73,7 +75,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
       if (successMsg) snackbar.success(successMsg);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+      setError(e instanceof Error && e.message ? e.message : t("teach.common.requestFailed"));
     } finally {
       setBusy(false);
     }
@@ -106,7 +108,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
           .filter(Boolean),
         published: meta.published,
       });
-    }, "Đã lưu thông tin khoá học");
+    }, t("teach.course.metaSaved"));
 
   // ── UI state ──
   const [infoOpen, setInfoOpen] = useState(false);
@@ -150,7 +152,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
         }}
       >
         <Button component={Link} href="/teach" size="small">
-          ← Khoá học của tôi
+          ← {t("teach.dashboard.title")}
         </Button>
         <Stack direction="row" spacing={1}>
           <Button
@@ -159,7 +161,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             startIcon={<TuneOutlined />}
             onClick={() => setInfoOpen(true)}
           >
-            Thông tin khoá học
+            {t("teach.course.info")}
           </Button>
           <Button
             component={Link}
@@ -168,7 +170,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             size="small"
             endIcon={<OpenInNew />}
           >
-            Xem trước
+            {t("teach.common.preview")}
           </Button>
         </Stack>
       </Stack>
@@ -185,7 +187,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         /{course.slug}
-        {!course.published ? " · Bản nháp" : ""}
+        {!course.published ? ` · ${t("teach.dashboard.draft")}` : ""}
       </Typography>
 
       {/* ── Course metadata drawer (right) ── */}
@@ -209,7 +211,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
           direction="row"
           sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexShrink: 0 }}
         >
-          <Typography variant="h5">Thông tin khoá học</Typography>
+          <Typography variant="h5">{t("teach.course.info")}</Typography>
           <IconButton onClick={() => setInfoOpen(false)}>
             <Close />
           </IconButton>
@@ -219,19 +221,19 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
           sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", pt: 1, px: 0.5, pr: 1.5 }}
         >
           <ModernTextField
-            label="Tiêu đề"
+            label={t("teach.fields.title")}
             value={meta.title}
             onChange={(e) => setMeta({ ...meta, title: e.target.value })}
             fullWidth
           />
           <ModernTextField
-            label="Slug"
+            label={t("teach.fields.slug")}
             value={meta.slug}
             onChange={(e) => setMeta({ ...meta, slug: e.target.value })}
             fullWidth
           />
           <ModernTextField
-            label="Mô tả ngắn"
+            label={t("teach.fields.excerpt")}
             value={meta.excerpt}
             onChange={(e) => setMeta({ ...meta, excerpt: e.target.value })}
             fullWidth
@@ -240,7 +242,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             sx={{ "& textarea": { resize: "vertical" } }}
           />
           <ModernTextField
-            label="Mô tả chi tiết"
+            label={t("teach.fields.description")}
             value={meta.description}
             onChange={(e) => setMeta({ ...meta, description: e.target.value })}
             fullWidth
@@ -256,7 +258,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
               color="text.secondary"
               sx={{ mb: 0.75, display: "block" }}
             >
-              Ảnh bìa
+              {t("teach.course.coverImage")}
             </Typography>
             {meta.coverImage ? (
               <Box
@@ -281,24 +283,24 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                 startIcon={<ImageOutlined />}
                 onClick={() => setCoverPicker(true)}
               >
-                {meta.coverImage ? "Đổi ảnh bìa" : "Chọn ảnh bìa"}
+                {meta.coverImage ? t("teach.course.changeCover") : t("teach.course.chooseCover")}
               </Button>
               {meta.coverImage ? (
                 <Button color="error" onClick={() => setMeta((m) => ({ ...m, coverImage: "" }))}>
-                  Xoá
+                  {t("common.delete")}
                 </Button>
               ) : null}
             </Stack>
           </Box>
 
           <ModernTextField
-            label="Danh mục"
+            label={t("teach.fields.category")}
             value={meta.category}
             onChange={(e) => setMeta({ ...meta, category: e.target.value })}
             fullWidth
           />
           <ModernTextField
-            label="Thẻ (phân tách bằng dấu phẩy)"
+            label={t("teach.fields.tags")}
             value={meta.tags}
             onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
             fullWidth
@@ -310,7 +312,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                 onChange={(e) => setMeta({ ...meta, published: e.target.checked })}
               />
             }
-            label={meta.published ? "Đã xuất bản (học viên thấy được)" : "Bản nháp"}
+            label={meta.published ? t("teach.course.publishedSwitch") : t("teach.dashboard.draft")}
           />
         </Stack>
         <Stack
@@ -326,10 +328,10 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
           }}
         >
           <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
-            Đóng
+            {t("common.close")}
           </Button>
           <Button variant="contained" onClick={saveMeta} disabled={busy}>
-            Lưu thông tin
+            {t("teach.course.saveInfo")}
           </Button>
         </Stack>
       </Drawer>
@@ -337,7 +339,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
       <ImagePickerDialog
         open={coverPicker}
         onClose={() => setCoverPicker(false)}
-        confirmLabel="Chọn ảnh bìa"
+        confirmLabel={t("teach.course.chooseCover")}
         onSelect={(img) => setMeta((m) => ({ ...m, coverImage: img.url }))}
       />
 
@@ -346,7 +348,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
         direction="row"
         sx={{ alignItems: "center", justifyContent: "space-between", mb: 1.5 }}
       >
-        <Typography variant="h5">Nội dung khoá học</Typography>
+        <Typography variant="h5">{t("teach.course.content")}</Typography>
         <Button
           startIcon={<Add />}
           onClick={() =>
@@ -356,7 +358,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             })
           }
         >
-          Thêm mô-đun
+          {t("teach.module.add")}
         </Button>
       </Stack>
 
@@ -368,11 +370,13 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                 {mod.title}
               </Typography>
               <Chip size="small" label={mod.kind} variant="outlined" />
-              {mod.hasPassword ? <Chip size="small" color="warning" label="Mật khẩu" /> : null}
-              {mod.availableFrom || mod.availableUntil ? (
-                <Chip size="small" color="info" label="Lịch mở" />
+              {mod.hasPassword ? (
+                <Chip size="small" color="warning" label={t("teach.module.passwordChip")} />
               ) : null}
-              <Tooltip title="Lên">
+              {mod.availableFrom || mod.availableUntil ? (
+                <Chip size="small" color="info" label={t("teach.module.scheduleChip")} />
+              ) : null}
+              <Tooltip title={t("teach.common.moveUp")}>
                 <span>
                   <IconButton
                     size="small"
@@ -387,7 +391,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                   </IconButton>
                 </span>
               </Tooltip>
-              <Tooltip title="Xuống">
+              <Tooltip title={t("teach.common.moveDown")}>
                 <span>
                   <IconButton
                     size="small"
@@ -402,7 +406,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                   </IconButton>
                 </span>
               </Tooltip>
-              <Tooltip title="Sửa mô-đun">
+              <Tooltip title={t("teach.module.edit")}>
                 <IconButton
                   size="small"
                   onClick={() => setModuleDialog({ mode: "edit", data: mod })}
@@ -410,15 +414,15 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                   <EditOutlined fontSize="small" />
                 </IconButton>
               </Tooltip>
-              <Tooltip title="Xoá mô-đun">
+              <Tooltip title={t("teach.module.delete")}>
                 <IconButton
                   size="small"
                   color="error"
                   onClick={() =>
                     setConfirmState({
-                      message: `Xoá mô-đun “${mod.title}” và toàn bộ bài học?`,
+                      message: t("teach.module.deleteConfirm", { title: mod.title }),
                       onConfirm: () =>
-                        run(() => api(`/api/modules/${mod.id}`, "DELETE"), "Đã xoá mô-đun"),
+                        run(() => api(`/api/modules/${mod.id}`, "DELETE"), t("teach.module.deleted")),
                     })
                   }
                 >
@@ -470,9 +474,9 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                     color="error"
                     onClick={() =>
                       setConfirmState({
-                        message: `Xoá bài học “${lesson.title}”?`,
+                        message: t("teach.lesson.deleteConfirm", { title: lesson.title }),
                         onConfirm: () =>
-                          run(() => api(`/api/lessons/${lesson.id}`, "DELETE"), "Đã xoá bài học"),
+                          run(() => api(`/api/lessons/${lesson.id}`, "DELETE"), t("teach.lesson.deleted")),
                       })
                     }
                   >
@@ -486,7 +490,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                   startIcon={<Add />}
                   onClick={() => setLessonDialog({ moduleId: mod.id })}
                 >
-                  Thêm bài học
+                  {t("teach.lesson.add")}
                 </Button>
               </Box>
             </Stack>
@@ -494,7 +498,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
         ))}
         {course.modules.length === 0 ? (
           <Typography variant="body2" color="text.secondary">
-            Chưa có mô-đun nào.
+            {t("teach.module.empty")}
           </Typography>
         ) : null}
       </Stack>
@@ -513,7 +517,9 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                 else await api(`/api/modules/${moduleDialog.data.id}`, "PATCH", body);
                 setModuleDialog(null);
               },
-              moduleDialog.mode === "create" ? "Đã thêm mô-đun" : "Đã cập nhật mô-đun",
+              moduleDialog.mode === "create"
+                ? t("teach.module.added")
+                : t("teach.module.updated"),
             )
           }
         />
@@ -531,7 +537,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             run(async () => {
               await api(`/api/modules/${lessonDialog.moduleId}/lessons`, "POST", body);
               setLessonDialog(null);
-            }, "Đã thêm bài học")
+            }, t("teach.lesson.added"))
           }
         />
       ) : null}
@@ -540,10 +546,10 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
         open={confirmState !== null}
         onClose={() => setConfirmState(null)}
         maxWidth="xs"
-        title="Xác nhận xoá"
+        title={t("teach.confirmDelete.title")}
         footer={
           <>
-            <Button onClick={() => setConfirmState(null)}>Huỷ</Button>
+            <Button onClick={() => setConfirmState(null)}>{t("common.cancel")}</Button>
             <Button
               variant="contained"
               color="error"
@@ -552,7 +558,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                 setConfirmState(null);
               }}
             >
-              Xoá
+              {t("common.delete")}
             </Button>
           </>
         }
@@ -575,6 +581,7 @@ function ModuleDialog({
   onClose: () => void;
   onSubmit: (body: Record<string, unknown>) => void;
 }) {
+  const { t } = useTranslation();
   const d = dialog.data;
   const [title, setTitle] = useState(d.title ?? "");
   const [summary, setSummary] = useState(d.summary ?? "");
@@ -603,28 +610,28 @@ function ModuleDialog({
       open
       onClose={onClose}
       maxWidth="sm"
-      title={dialog.mode === "create" ? "Thêm mô-đun" : "Sửa mô-đun"}
+      title={dialog.mode === "create" ? t("teach.module.add") : t("teach.module.edit")}
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>
-            Huỷ
+            {t("common.cancel")}
           </Button>
           <Button variant="contained" onClick={submit} disabled={busy || !title.trim()}>
-            Lưu
+            {t("common.save")}
           </Button>
         </>
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
         <ModernTextField
-          label="Tiêu đề"
+          label={t("teach.fields.title")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           fullWidth
           autoFocus
         />
         <ModernTextField
-          label="Tóm tắt"
+          label={t("teach.fields.summary")}
           value={summary}
           onChange={(e) => setSummary(e.target.value)}
           fullWidth
@@ -633,7 +640,7 @@ function ModuleDialog({
         />
         <ModernTextField
           select
-          label="Loại mô-đun"
+          label={t("teach.fields.moduleKind")}
           value={kind}
           onChange={(e) => setKind(e.target.value as typeof kind)}
           fullWidth
@@ -645,17 +652,19 @@ function ModuleDialog({
           ))}
         </ModernTextField>
         <Divider textAlign="left">
-          <Typography variant="caption">Khoá truy cập (tuỳ chọn)</Typography>
+          <Typography variant="caption">{t("teach.module.accessSection")}</Typography>
         </Divider>
         <ModernTextField
-          label={d.hasPassword ? "Đặt mật khẩu mới" : "Mật khẩu"}
+          label={d.hasPassword ? t("teach.module.newPassword") : t("teach.module.password")}
           kind="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           fullWidth
           disabled={clearPassword}
           helperText={
-            d.hasPassword ? "Để trống = giữ nguyên mật khẩu hiện tại." : "Để trống = không khoá."
+            d.hasPassword
+              ? t("teach.module.passwordHelperExisting")
+              : t("teach.module.passwordHelper")
           }
         />
         {d.hasPassword ? (
@@ -666,12 +675,12 @@ function ModuleDialog({
                 onChange={(e) => setClearPassword(e.target.checked)}
               />
             }
-            label="Xoá mật khẩu"
+            label={t("teach.module.clearPassword")}
           />
         ) : null}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <ModernTextField
-            label="Mở từ"
+            label={t("teach.module.availableFrom")}
             type="datetime-local"
             value={from}
             onChange={(e) => setFrom(e.target.value)}
@@ -679,7 +688,7 @@ function ModuleDialog({
             slotProps={{ inputLabel: { shrink: true } }}
           />
           <ModernTextField
-            label="Đóng vào"
+            label={t("teach.module.availableUntil")}
             type="datetime-local"
             value={until}
             onChange={(e) => setUntil(e.target.value)}
@@ -704,6 +713,7 @@ function LessonDialog({
   onClose: () => void;
   onSubmit: (body: Record<string, unknown>) => void;
 }) {
+  const { t } = useTranslation();
   const [title, setTitle] = useState("");
   const [type, setType] = useState<(typeof LESSON_TYPES)[number]>("READING");
 
@@ -712,25 +722,25 @@ function LessonDialog({
       open
       onClose={onClose}
       maxWidth="xs"
-      title="Thêm bài học"
+      title={t("teach.lesson.add")}
       footer={
         <>
           <Button onClick={onClose} disabled={busy}>
-            Huỷ
+            {t("common.cancel")}
           </Button>
           <Button
             variant="contained"
             onClick={() => onSubmit({ title, type, sortOrder })}
             disabled={busy || !title.trim()}
           >
-            Thêm
+            {t("teach.lesson.addSubmit")}
           </Button>
         </>
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
         <ModernTextField
-          label="Tiêu đề"
+          label={t("teach.fields.title")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           fullWidth
@@ -738,7 +748,7 @@ function LessonDialog({
         />
         <ModernTextField
           select
-          label="Loại bài học"
+          label={t("teach.fields.lessonType")}
           value={type}
           onChange={(e) => setType(e.target.value as typeof type)}
           fullWidth

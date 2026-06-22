@@ -6,13 +6,16 @@ import ModernTextField from "@/components/ModernTextField";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import { useTranslation } from "@/contexts/LocaleContext";
 
-function detectSource(url: string): string | null {
+type VideoSource = "youtube" | "vimeo" | "direct" | "embed";
+
+function detectSource(url: string): VideoSource | null {
   if (!url) return null;
-  if (url.includes("youtube.com") || url.includes("youtu.be")) return "YouTube";
-  if (url.includes("vimeo.com")) return "Vimeo";
-  if (/\.(mp4|webm|ogg|mov)(\?.*)?$/.test(url)) return "Video trực tiếp";
-  if (url.startsWith("http")) return "Embed URL";
+  if (url.includes("youtube.com") || url.includes("youtu.be")) return "youtube";
+  if (url.includes("vimeo.com")) return "vimeo";
+  if (/\.(mp4|webm|ogg|mov)(\?.*)?$/.test(url)) return "direct";
+  if (url.startsWith("http")) return "embed";
   return null;
 }
 
@@ -34,8 +37,16 @@ export default function VideoUrlDialog({
   initialUrl?: string;
   initialCaption?: string;
 }) {
+  const { t } = useTranslation();
   const [url, setUrl] = useState(initialUrl);
   const [caption, setCaption] = useState(initialCaption);
+
+  const sourceLabel: Record<VideoSource, string> = {
+    youtube: "YouTube",
+    vimeo: "Vimeo",
+    direct: t("editor.video.sourceDirect"),
+    embed: t("editor.video.sourceEmbed"),
+  };
 
   useEffect(() => {
     if (open) {
@@ -51,11 +62,11 @@ export default function VideoUrlDialog({
       open={open}
       onClose={onClose}
       maxWidth="sm"
-      title="Chèn video"
+      title={t("editor.video.title")}
       icon={<VideocamOutlinedIcon />}
       footer={
         <>
-          <Button onClick={onClose}>Huỷ</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button
             variant="contained"
             disabled={!url.trim() || !source}
@@ -64,14 +75,14 @@ export default function VideoUrlDialog({
               onClose();
             }}
           >
-            Chèn
+            {t("editor.video.insert")}
           </Button>
         </>
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
         <ModernTextField
-          label="URL video"
+          label={t("editor.video.urlLabel")}
           placeholder="https://youtube.com/watch?v=… · vimeo.com/… · …mp4"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
@@ -81,14 +92,19 @@ export default function VideoUrlDialog({
         <Box sx={{ minHeight: 24 }}>
           {url.trim() ? (
             source ? (
-              <Chip size="small" color="primary" variant="outlined" label={source} />
+              <Chip
+                size="small"
+                color="primary"
+                variant="outlined"
+                label={sourceLabel[source]}
+              />
             ) : (
-              <ModernAlert severity="warning">URL chưa hợp lệ.</ModernAlert>
+              <ModernAlert severity="warning">{t("editor.video.invalidUrl")}</ModernAlert>
             )
           ) : null}
         </Box>
         <ModernTextField
-          label="Chú thích (tuỳ chọn)"
+          label={t("editor.video.captionLabel")}
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
           fullWidth

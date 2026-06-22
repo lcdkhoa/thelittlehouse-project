@@ -1,20 +1,11 @@
-"use client";
-
-import Analytic from "@/components/Analytic";
-import ClientWrapper from "@/components/ClientWrapper";
-import Header from "@/components/Header";
-import ThemeRegistry from "@/components/ThemeRegistry";
-import { AuthProvider } from "@/contexts/AuthContext";
-import { DeviceProvider } from "@/contexts/DeviceContext";
-import { LocaleProvider } from "@/contexts/LocaleContext";
-import { SnackbarProvider } from "@/contexts/SnackbarContext";
-import { ThemeProvider } from "@/contexts/ThemeContext";
-import "@/styles/css/index.css";
-import { Grid } from "@mui/material";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { Be_Vietnam_Pro, JetBrains_Mono, Lexend } from "next/font/google";
 import { Suspense } from "react";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import NextTopLoader from "nextjs-toploader";
-import { Be_Vietnam_Pro, Lexend, JetBrains_Mono } from "next/font/google";
+import Analytic from "@/components/Analytic";
+import { getLocale } from "@/i18n/server";
+import Providers from "./Providers";
+import "@/styles/css/index.css";
 
 // ── Lumen type system (self-hosted via next/font) ──
 // Display: Be Vietnam Pro (vi-native, premium voice).
@@ -39,50 +30,24 @@ const monoFont = JetBrains_Mono({
 
 const fontVariables = `${displayFont.variable} ${bodyFont.variable} ${monoFont.variable}`;
 
-function RootLayoutContent({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Locale is resolved server-side from the cookie (default vi) so the document
+  // language and the initial render are correct without a flash.
+  const locale = await getLocale();
+
   return (
-    <html lang="en" className={fontVariables}>
+    <html lang={locale} className={fontVariables}>
       <head>
         <link rel="icon" href="/icon.ico" />
       </head>
       <body>
         <NextTopLoader showSpinner={false} />
-        <ThemeRegistry>
-          <SnackbarProvider>
-            <DeviceProvider>
-              <AuthProvider>
-                <LocaleProvider>
-                  <Grid
-                    key="main-container"
-                    sx={{
-                      height: "100vh",
-                      display: "flex",
-                      flexDirection: "column",
-                    }}
-                  >
-                    <Grid key="header-container">
-                      <Header />
-                    </Grid>
-                    <ClientWrapper>{children}</ClientWrapper>
-                  </Grid>
-                </LocaleProvider>
-              </AuthProvider>
-            </DeviceProvider>
-          </SnackbarProvider>
-        </ThemeRegistry>
+        <Providers initialLocale={locale}>{children}</Providers>
         <SpeedInsights />
         <Suspense fallback={null}>
           <Analytic />
         </Suspense>
       </body>
     </html>
-  );
-}
-
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <ThemeProvider>
-      <RootLayoutContent>{children}</RootLayoutContent>
-    </ThemeProvider>
   );
 }

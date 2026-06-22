@@ -2,10 +2,11 @@
 
 import { AccountCircleOutlined, Login, SchoolOutlined } from "@mui/icons-material";
 import { Avatar, Button, IconButton, ListItemIcon, Menu, MenuItem, Tooltip } from "@mui/material";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
  * Header auth control: a sign-in button when anonymous, an account menu when
@@ -13,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
  */
 export default function HeaderAuth() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { user, isLoading, isAuthenticated, signOut } = useAuth();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
 
@@ -28,7 +30,7 @@ export default function HeaderAuth() {
         startIcon={<Login sx={{ fontSize: 16 }} />}
         sx={{ borderColor: "divider", color: "text.primary" }}
       >
-        Đăng nhập
+        {t("common.signIn")}
       </Button>
     );
   }
@@ -63,7 +65,7 @@ export default function HeaderAuth() {
             <ListItemIcon>
               <SchoolOutlined fontSize="small" />
             </ListItemIcon>
-            Quản lý giảng dạy
+            {t("header.manageTeaching")}
           </MenuItem>
         ) : null}
         <MenuItem
@@ -75,13 +77,13 @@ export default function HeaderAuth() {
           <ListItemIcon>
             <AccountCircleOutlined fontSize="small" />
           </ListItemIcon>
-          Tài khoản
+          {t("header.account")}
         </MenuItem>
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
             <Login fontSize="small" />
           </ListItemIcon>
-          Đăng xuất
+          {t("common.signOut")}
         </MenuItem>
       </Menu>
     </>

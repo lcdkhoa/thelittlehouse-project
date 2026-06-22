@@ -3,6 +3,7 @@
 import { Box, Button, Divider, Typography } from "@mui/material";
 import { useState } from "react";
 import { DEFAULT_ROUTE } from "@/configs/constants";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
 /**
@@ -12,6 +13,7 @@ import { authClient } from "@/lib/auth-client";
  * (and no divider) when neither is enabled.
  */
 export default function SocialButtons({ disabled, label }: { disabled?: boolean; label?: string }) {
+  const { t } = useTranslation();
   const [pending, setPending] = useState<string | null>(null);
 
   const google = process.env.NEXT_PUBLIC_AUTH_GOOGLE === "true";
@@ -38,7 +40,7 @@ export default function SocialButtons({ disabled, label }: { disabled?: boolean;
             onClick={() => handle("google")}
             sx={{ color: "text.primary", borderColor: "divider" }}
           >
-            {pending === "google" ? "Đang chuyển hướng…" : "Tiếp tục với Google"}
+            {pending === "google" ? t("auth.social.redirecting") : t("auth.social.continueGoogle")}
           </Button>
         ) : null}
         {microsoft ? (
@@ -49,13 +51,15 @@ export default function SocialButtons({ disabled, label }: { disabled?: boolean;
             onClick={() => handle("microsoft")}
             sx={{ color: "text.primary", borderColor: "divider" }}
           >
-            {pending === "microsoft" ? "Đang chuyển hướng…" : "Tiếp tục với Microsoft"}
+            {pending === "microsoft"
+              ? t("auth.social.redirecting")
+              : t("auth.social.continueMicrosoft")}
           </Button>
         ) : null}
       </Box>
       <Divider sx={{ my: 2.5 }}>
         <Typography variant="caption" color="text.secondary">
-          {label ?? "hoặc"}
+          {label ?? t("auth.social.or")}
         </Typography>
       </Divider>
     </Box>

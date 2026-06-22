@@ -15,6 +15,7 @@ import ModernTextField from "@/components/ModernTextField";
 import { useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 export interface PickedImage {
   url: string;
@@ -33,7 +34,7 @@ export default function ImagePickerDialog({
   onClose,
   onSelect,
   withMeta = false,
-  confirmLabel = "Chèn",
+  confirmLabel,
 }: {
   open: boolean;
   onClose: () => void;
@@ -41,6 +42,8 @@ export default function ImagePickerDialog({
   withMeta?: boolean;
   confirmLabel?: string;
 }) {
+  const { t } = useTranslation();
+  const resolvedConfirmLabel = confirmLabel ?? t("editor.image.insert");
   const [tab, setTab] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -71,7 +74,7 @@ export default function ImagePickerDialog({
 
   const pickFile = (f: File) => {
     if (!f.type.startsWith("image/")) {
-      setError("Tệp không hợp lệ — vui lòng chọn ảnh.");
+      setError(t("editor.image.invalidFile"));
       return;
     }
     setFile(f);
@@ -91,12 +94,12 @@ export default function ImagePickerDialog({
       const res = await fetch("/api/media/upload-image", { method: "POST", body: fd });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setError(json.error ?? "Upload thất bại.");
+        setError(json.error ?? t("editor.image.uploadError"));
         return null;
       }
       return json.data.url as string;
     } catch {
-      setError("Upload thất bại — kiểm tra kết nối mạng.");
+      setError(t("editor.image.uploadErrorNetwork"));
       return null;
     } finally {
       setUploading(false);
@@ -119,12 +122,12 @@ export default function ImagePickerDialog({
         if (!uploading) close();
       }}
       maxWidth="sm"
-      title="Chèn hình ảnh"
+      title={t("editor.image.title")}
       icon={<CloudUploadOutlined />}
       footer={
         <>
           <Button onClick={close} disabled={uploading}>
-            Huỷ
+            {t("common.cancel")}
           </Button>
           <Button
             variant="contained"
@@ -132,7 +135,7 @@ export default function ImagePickerDialog({
             disabled={!canSubmit || uploading}
             startIcon={uploading ? <CircularProgress size={16} color="inherit" /> : undefined}
           >
-            {uploading ? "Đang tải lên…" : confirmLabel}
+            {uploading ? t("editor.image.uploading") : resolvedConfirmLabel}
           </Button>
         </>
       }
@@ -146,9 +149,13 @@ export default function ImagePickerDialog({
           <Tab
             icon={<CloudUploadOutlined fontSize="small" />}
             iconPosition="start"
-            label="Tải lên"
+            label={t("editor.image.tabUpload")}
           />
-          <Tab icon={<LinkOutlined fontSize="small" />} iconPosition="start" label="Nhập URL" />
+          <Tab
+            icon={<LinkOutlined fontSize="small" />}
+            iconPosition="start"
+            label={t("editor.image.tabUrl")}
+          />
         </Tabs>
 
         {tab === 0 ? (
@@ -190,7 +197,7 @@ export default function ImagePickerDialog({
               >
                 <CloudUploadOutlined sx={{ fontSize: 40, color: "text.disabled", mb: 1 }} />
                 <Typography variant="body2" color="text.secondary">
-                  Nhấn để chọn ảnh hoặc kéo thả vào đây
+                  {t("editor.image.dropzone")}
                 </Typography>
                 <Typography variant="caption" color="text.disabled">
                   PNG, JPG, WEBP, GIF
@@ -233,7 +240,7 @@ export default function ImagePickerDialog({
           </Box>
         ) : (
           <ModernTextField
-            label="URL ảnh"
+            label={t("editor.image.urlLabel")}
             placeholder="https://…"
             value={directUrl}
             onChange={(e) => {
@@ -277,14 +284,14 @@ export default function ImagePickerDialog({
         {withMeta ? (
           <Box sx={{ mt: 2.5, display: "flex", flexDirection: "column", gap: 1.5 }}>
             <ModernTextField
-              label="Alt (mô tả ảnh)"
+              label={t("editor.image.altLabel")}
               value={alt}
               onChange={(e) => setAlt(e.target.value)}
               fullWidth
               size="small"
             />
             <ModernTextField
-              label="Chú thích (tuỳ chọn)"
+              label={t("editor.image.captionLabel")}
               value={caption}
               onChange={(e) => setCaption(e.target.value)}
               fullWidth

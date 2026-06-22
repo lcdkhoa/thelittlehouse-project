@@ -5,6 +5,7 @@ import { Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { authClient } from "@/lib/auth-client";
 
@@ -20,6 +21,7 @@ interface SessionRow {
 /** Active devices (sessions) for the current user, with revoke. (Phase 6) */
 export default function DevicesSection() {
   const { data: current } = authClient.useSession();
+  const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [sessions, setSessions] = useState<SessionRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -29,14 +31,14 @@ export default function DevicesSection() {
   const load = useCallback(async () => {
     try {
       const { data, error } = await authClient.listSessions();
-      if (error) throw new Error(error.message ?? "Không tải được danh sách thiết bị.");
+      if (error) throw new Error(error.message ?? t("auth.devices.loadFailed"));
       setSessions((data ?? []) as SessionRow[]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+      setError(e instanceof Error ? e.message : t("errors.generic"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -48,9 +50,9 @@ export default function DevicesSection() {
     try {
       await authClient.revokeSession({ token });
       await load();
-      snackbar.success("Đã đăng xuất thiết bị.");
+      snackbar.success(t("auth.devices.revoked"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Không thu hồi được.");
+      setError(e instanceof Error ? e.message : t("auth.devices.revokeFailed"));
     } finally {
       setBusy(null);
     }
@@ -62,10 +64,10 @@ export default function DevicesSection() {
     <Box sx={{ mt: 4 }}>
       <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1.5 }}>
         <DevicesOutlined />
-        <Typography variant="h5">Thiết bị đang đăng nhập</Typography>
+        <Typography variant="h5">{t("auth.devices.title")}</Typography>
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Khi vượt quá số thiết bị cho phép theo gói, thiết bị cũ nhất sẽ tự đăng xuất.
+        {t("auth.devices.description")}
       </Typography>
 
       {loading ? (
@@ -82,16 +84,16 @@ export default function DevicesSection() {
                   <Box sx={{ flex: 1, minWidth: 0 }}>
                     <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {shortUa(s.userAgent)}
+                        {shortUa(s.userAgent, t)}
                       </Typography>
                       {isCurrent ? (
-                        <Chip size="small" color="success" label="Thiết bị này" />
+                        <Chip size="small" color="success" label={t("auth.devices.thisDevice")} />
                       ) : null}
                     </Stack>
                     <Typography variant="caption" color="text.secondary">
                       {s.ipAddress ? `${s.ipAddress} · ` : ""}
                       {s.updatedAt
-                        ? `hoạt động ${format(new Date(s.updatedAt), "HH:mm dd/MM/yyyy")}`
+                        ? `${t("auth.devices.activePrefix")} ${format(new Date(s.updatedAt), "HH:mm dd/MM/yyyy")}`
                         : ""}
                     </Typography>
                   </Box>
@@ -103,7 +105,7 @@ export default function DevicesSection() {
                       disabled={busy === s.token}
                       onClick={() => revoke(s.token)}
                     >
-                      Đăng xuất
+                      {t("common.signOut")}
                     </Button>
                   ) : null}
                 </Stack>
@@ -112,7 +114,7 @@ export default function DevicesSection() {
           })}
           {sessions.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
-              Không có phiên nào.
+              {t("auth.devices.empty")}
             </Typography>
           ) : null}
         </Stack>
@@ -127,8 +129,8 @@ export default function DevicesSection() {
   );
 }
 
-function shortUa(ua?: string | null): string {
-  if (!ua) return "Thiết bị không xác định";
+function shortUa(ua: string | null | undefined, t: (key: string) => string): string {
+  if (!ua) return t("auth.devices.unknownDevice");
   const browser = /Edg/.test(ua)
     ? "Edge"
     : /Chrome/.test(ua)
@@ -137,7 +139,7 @@ function shortUa(ua?: string | null): string {
         ? "Firefox"
         : /Safari/.test(ua)
           ? "Safari"
-          : "Trình duyệt";
+          : t("auth.devices.browser");
   const os = /Windows/.test(ua)
     ? "Windows"
     : /Android/.test(ua)

@@ -1,10 +1,11 @@
 "use client";
 
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_ROUTE } from "@/configs/constants";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
 type Phase = "loading" | "waiting" | "approved" | "expired" | "error";
@@ -16,6 +17,7 @@ type Phase = "loading" | "waiting" | "approved" | "expired" | "error";
  */
 export default function QrLogin() {
   const router = useRouter();
+  const { t } = useTranslation();
   const [requestId, setRequestId] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -27,14 +29,14 @@ export default function QrLogin() {
     try {
       const res = await fetch("/api/device-link", { method: "POST" });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Không tạo được mã QR.");
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("auth.qr.createFailed"));
       setRequestId(json.data.requestId);
       setPhase("waiting");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+      setError(e instanceof Error ? e.message : t("errors.generic"));
       setPhase("error");
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     create();
@@ -56,14 +58,14 @@ export default function QrLogin() {
           clearInterval(interval);
           setPhase("approved");
           const { error } = await authClient.oneTimeToken.verify({ token });
-          if (error) throw new Error(error.message ?? "Đăng nhập thất bại.");
+          if (error) throw new Error(error.message ?? t("auth.login.signInFailed"));
           router.push(DEFAULT_ROUTE);
           router.refresh();
         }
       } catch (e) {
         if (active) {
           clearInterval(interval);
-          setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+          setError(e instanceof Error ? e.message : t("errors.generic"));
           setPhase("error");
         }
       }
@@ -72,7 +74,7 @@ export default function QrLogin() {
       active = false;
       clearInterval(interval);
     };
-  }, [phase, requestId, router]);
+  }, [phase, requestId, router, t]);
 
   const linkUrl = requestId ? `${origin}/link-device?req=${requestId}` : "";
 
@@ -100,8 +102,7 @@ export default function QrLogin() {
             <QRCodeSVG value={linkUrl} size={200} />
           </Box>
           <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center" }}>
-            Trên thiết bị đã đăng nhập, quét mã này (hoặc mở liên kết) và phê duyệt để đăng nhập tại
-            đây.
+            {t("auth.qr.instruction")}
           </Typography>
         </>
       ) : null}
@@ -109,19 +110,19 @@ export default function QrLogin() {
       {phase === "approved" ? (
         <Stack sx={{ alignItems: "center" }} spacing={1}>
           <CircularProgress />
-          <Typography variant="body2">Đã phê duyệt — đang đăng nhập…</Typography>
+          <Typography variant="body2">{t("auth.qr.approvedSigningIn")}</Typography>
         </Stack>
       ) : null}
 
       {phase === "expired" ? (
         <Button variant="outlined" onClick={create}>
-          Mã đã hết hạn — tạo mã mới
+          {t("auth.qr.expiredRetry")}
         </Button>
       ) : null}
 
       {phase === "error" ? (
         <Button variant="outlined" onClick={create}>
-          Thử lại
+          {t("auth.qr.retry")}
         </Button>
       ) : null}
     </Stack>

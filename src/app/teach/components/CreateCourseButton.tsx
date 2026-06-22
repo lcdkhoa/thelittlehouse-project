@@ -3,10 +3,11 @@
 import { Add } from "@mui/icons-material";
 import { Button, Stack } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 const slugify = (s: string) =>
   s
@@ -19,6 +20,7 @@ const slugify = (s: string) =>
 
 export default function CreateCourseButton() {
   const router = useRouter();
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
@@ -37,10 +39,10 @@ export default function CreateCourseButton() {
         body: JSON.stringify({ title, slug: slug || slugify(title), excerpt }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Tạo khoá học thất bại.");
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.createCourse.error"));
       router.push(`/teach/courses/${json.data.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
       setPending(false);
     }
   };
@@ -48,7 +50,7 @@ export default function CreateCourseButton() {
   return (
     <>
       <Button variant="contained" startIcon={<Add />} onClick={() => setOpen(true)}>
-        Tạo khoá học
+        {t("teach.createCourse.button")}
       </Button>
       <ModernDialog
         open={open}
@@ -56,19 +58,19 @@ export default function CreateCourseButton() {
           if (!pending) setOpen(false);
         }}
         maxWidth="sm"
-        title="Tạo khoá học mới"
+        title={t("teach.createCourse.dialogTitle")}
         icon={<Add />}
         footer={
           <>
             <Button onClick={() => setOpen(false)} disabled={pending}>
-              Huỷ
+              {t("common.cancel")}
             </Button>
             <Button
               variant="contained"
               onClick={create}
               disabled={pending || !title.trim() || !excerpt.trim()}
             >
-              {pending ? "Đang tạo…" : "Tạo"}
+              {pending ? t("teach.createCourse.creating") : t("teach.createCourse.submit")}
             </Button>
           </>
         }
@@ -76,7 +78,7 @@ export default function CreateCourseButton() {
         <Stack spacing={2} sx={{ mt: 1 }}>
           {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
           <ModernTextField
-            label="Tiêu đề"
+            label={t("teach.fields.title")}
             value={title}
             onChange={(e) => {
               setTitle(e.target.value);
@@ -86,17 +88,17 @@ export default function CreateCourseButton() {
             autoFocus
           />
           <ModernTextField
-            label="Slug"
+            label={t("teach.fields.slug")}
             value={slug}
             onChange={(e) => {
               setSlug(e.target.value);
               setSlugEdited(true);
             }}
-            helperText="Chữ thường, nối bằng dấu gạch ngang."
+            helperText={t("teach.createCourse.slugHelper")}
             fullWidth
           />
           <ModernTextField
-            label="Mô tả ngắn"
+            label={t("teach.fields.excerpt")}
             value={excerpt}
             onChange={(e) => setExcerpt(e.target.value)}
             fullWidth

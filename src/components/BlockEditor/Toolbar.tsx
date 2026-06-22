@@ -25,9 +25,11 @@ import type { Editor } from "@tiptap/react";
 import { useEffect, useReducer, useState } from "react";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 /** MUI toolbar for the block editor. Reflects active marks/nodes reactively. */
 export default function Toolbar({ editor }: { editor: Editor | null }) {
+  const { t } = useTranslation();
   const [, force] = useReducer((x) => x + 1, 0);
   const [media, setMedia] = useState<null | "image" | "video">(null);
 
@@ -89,14 +91,14 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       }}
     >
       <Btn
-        title="Hoàn tác"
+        title={t("editor.toolbar.undo")}
         onClick={() => editor.chain().focus().undo().run()}
         disabled={!editor.can().undo()}
       >
         <Undo fontSize="small" />
       </Btn>
       <Btn
-        title="Làm lại"
+        title={t("editor.toolbar.redo")}
         onClick={() => editor.chain().focus().redo().run()}
         disabled={!editor.can().redo()}
       >
@@ -119,28 +121,28 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       <Sep />
 
       <Btn
-        title="Đậm"
+        title={t("editor.toolbar.bold")}
         active={editor.isActive("bold")}
         onClick={() => editor.chain().focus().toggleBold().run()}
       >
         <FormatBold fontSize="small" />
       </Btn>
       <Btn
-        title="Nghiêng"
+        title={t("editor.toolbar.italic")}
         active={editor.isActive("italic")}
         onClick={() => editor.chain().focus().toggleItalic().run()}
       >
         <FormatItalic fontSize="small" />
       </Btn>
       <Btn
-        title="Gạch ngang"
+        title={t("editor.toolbar.strike")}
         active={editor.isActive("strike")}
         onClick={() => editor.chain().focus().toggleStrike().run()}
       >
         <StrikethroughS fontSize="small" />
       </Btn>
       <Btn
-        title="Mã inline"
+        title={t("editor.toolbar.inlineCode")}
         active={editor.isActive("code")}
         onClick={() => editor.chain().focus().toggleCode().run()}
       >
@@ -149,28 +151,28 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       <Sep />
 
       <Btn
-        title="Danh sách"
+        title={t("editor.toolbar.bulletList")}
         active={editor.isActive("bulletList")}
         onClick={() => editor.chain().focus().toggleBulletList().run()}
       >
         <FormatListBulleted fontSize="small" />
       </Btn>
       <Btn
-        title="Danh sách số"
+        title={t("editor.toolbar.orderedList")}
         active={editor.isActive("orderedList")}
         onClick={() => editor.chain().focus().toggleOrderedList().run()}
       >
         <FormatListNumbered fontSize="small" />
       </Btn>
       <Btn
-        title="Trích dẫn"
+        title={t("editor.toolbar.blockquote")}
         active={editor.isActive("blockquote")}
         onClick={() => editor.chain().focus().toggleBlockquote().run()}
       >
         <FormatQuote fontSize="small" />
       </Btn>
       <Btn
-        title="Khối mã"
+        title={t("editor.toolbar.codeBlock")}
         active={editor.isActive("codeBlock")}
         onClick={() => editor.chain().focus().toggleCodeBlock().run()}
       >
@@ -179,21 +181,21 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       <Sep />
 
       <Btn
-        title="Căn trái"
+        title={t("editor.toolbar.alignLeft")}
         active={editor.isActive({ textAlign: "left" })}
         onClick={() => editor.chain().focus().setTextAlign("left").run()}
       >
         <FormatAlignLeft fontSize="small" />
       </Btn>
       <Btn
-        title="Căn giữa"
+        title={t("editor.toolbar.alignCenter")}
         active={editor.isActive({ textAlign: "center" })}
         onClick={() => editor.chain().focus().setTextAlign("center").run()}
       >
         <FormatAlignCenter fontSize="small" />
       </Btn>
       <Btn
-        title="Căn phải"
+        title={t("editor.toolbar.alignRight")}
         active={editor.isActive({ textAlign: "right" })}
         onClick={() => editor.chain().focus().setTextAlign("right").run()}
       >
@@ -202,7 +204,7 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       <Sep />
 
       <Btn
-        title="Callout"
+        title={t("editor.toolbar.callout")}
         onClick={() =>
           editor
             .chain()
@@ -217,21 +219,24 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       >
         <LightbulbOutlined fontSize="small" />
       </Btn>
-      <Btn title="Ảnh" onClick={() => setMedia("image")}>
+      <Btn title={t("editor.toolbar.image")} onClick={() => setMedia("image")}>
         <ImageOutlined fontSize="small" />
       </Btn>
-      <Btn title="Video" onClick={() => setMedia("video")}>
+      <Btn title={t("editor.toolbar.video")} onClick={() => setMedia("video")}>
         <VideocamOutlined fontSize="small" />
       </Btn>
       <Btn
-        title="Bảng"
+        title={t("editor.toolbar.table")}
         onClick={() =>
           editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
         }
       >
         <TableChartOutlined fontSize="small" />
       </Btn>
-      <Btn title="Đường kẻ" onClick={() => editor.chain().focus().setHorizontalRule().run()}>
+      <Btn
+        title={t("editor.toolbar.horizontalRule")}
+        onClick={() => editor.chain().focus().setHorizontalRule().run()}
+      >
         <HorizontalRuleIcon fontSize="small" />
       </Btn>
 

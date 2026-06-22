@@ -3,10 +3,11 @@
 import { LockOutlined } from "@mui/icons-material";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
  * Password unlock for a gated module. On success records the unlock server-side
@@ -15,6 +16,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 export default function UnlockForm({ moduleId }: { moduleId: string }) {
   const router = useRouter();
   const snackbar = useSnackbar();
+  const { t } = useTranslation();
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,11 +32,11 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
         body: JSON.stringify({ password }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Mở khoá thất bại.");
-      snackbar.success("Đã mở khoá mô-đun.");
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.unlock.failed"));
+      snackbar.success(t("courses.unlock.success"));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Có lỗi xảy ra.");
+      setError(err instanceof Error ? err.message : t("courses.unlock.error"));
     } finally {
       setPending(false);
     }
@@ -44,9 +46,9 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
     <Box component="form" onSubmit={submit} sx={{ maxWidth: 360 }}>
       <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
         <LockOutlined sx={{ fontSize: 40, color: "text.secondary" }} />
-        <Typography variant="h5">Mô-đun được bảo vệ</Typography>
+        <Typography variant="h5">{t("courses.unlock.title")}</Typography>
         <Typography variant="body2" color="text.secondary">
-          Nhập mật khẩu để mở khoá nội dung của mô-đun này.
+          {t("courses.unlock.description")}
         </Typography>
         {error ? (
           <ModernAlert severity="error" sx={{ width: "100%" }}>
@@ -54,7 +56,7 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
           </ModernAlert>
         ) : null}
         <ModernTextField
-          label="Mật khẩu"
+          label={t("courses.unlock.passwordLabel")}
           kind="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -63,7 +65,7 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
           autoComplete="off"
         />
         <Button type="submit" variant="contained" disabled={pending}>
-          {pending ? "Đang mở khoá…" : "Mở khoá"}
+          {pending ? t("courses.unlock.submitting") : t("courses.unlock.submit")}
         </Button>
       </Stack>
     </Box>

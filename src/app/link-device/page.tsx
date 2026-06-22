@@ -8,6 +8,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import { AUTH } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
 type Phase = "loading" | "ready" | "approving" | "done" | "error";
@@ -15,6 +16,7 @@ type Phase = "loading" | "ready" | "approving" | "done" | "error";
 function LinkDeviceInner() {
   const req = useSearchParams().get("req");
   const { isAuthenticated, isLoading } = useAuth();
+  const { t } = useTranslation();
   const [userAgent, setUserAgent] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
@@ -27,16 +29,16 @@ function LinkDeviceInner() {
         const res = await fetch(`/api/device-link/${req}`);
         const json = await res.json();
         if (!active) return;
-        if (!res.ok || !json.success) throw new Error(json.error ?? "Không tìm thấy yêu cầu.");
+        if (!res.ok || !json.success) throw new Error(json.error ?? t("auth.link.requestNotFound"));
         setUserAgent(json.data.userAgent ?? null);
         if (json.data.status === "PENDING") setPhase("ready");
         else {
-          setError("Yêu cầu đã được xử lý hoặc đã hết hạn.");
+          setError(t("auth.link.alreadyHandled"));
           setPhase("error");
         }
       } catch (e) {
         if (active) {
-          setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+          setError(e instanceof Error ? e.message : t("errors.generic"));
           setPhase("error");
         }
       }
@@ -44,7 +46,7 @@ function LinkDeviceInner() {
     return () => {
       active = false;
     };
-  }, [req, isLoading, isAuthenticated]);
+  }, [req, isLoading, isAuthenticated, t]);
 
   const approve = useCallback(async () => {
     if (!req) return;
@@ -53,32 +55,32 @@ function LinkDeviceInner() {
     try {
       const { data, error } = await authClient.oneTimeToken.generate();
       const token = (data as { token?: string } | null)?.token;
-      if (error || !token) throw new Error(error?.message ?? "Không tạo được mã đăng nhập.");
+      if (error || !token) throw new Error(error?.message ?? t("auth.link.tokenFailed"));
       const res = await fetch(`/api/device-link/${req}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ token }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Phê duyệt thất bại.");
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("auth.link.approveFailed"));
       setPhase("done");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+      setError(e instanceof Error ? e.message : t("errors.generic"));
       setPhase("error");
     }
-  }, [req]);
+  }, [req, t]);
 
   if (!req) {
     return (
-      <AuthShell title="Liên kết không hợp lệ">
-        <ModernAlert severity="error">Thiếu mã yêu cầu.</ModernAlert>
+      <AuthShell title={t("auth.link.invalidTitle")}>
+        <ModernAlert severity="error">{t("auth.link.missingReq")}</ModernAlert>
       </AuthShell>
     );
   }
 
   if (isLoading) {
     return (
-      <AuthShell title="Đang tải…">
+      <AuthShell title={t("common.loading")}>
         <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
           <CircularProgress />
         </Box>
@@ -88,33 +90,25 @@ function LinkDeviceInner() {
 
   if (!isAuthenticated) {
     return (
-      <AuthShell
-        title="Phê duyệt đăng nhập"
-        subtitle="Đăng nhập trên thiết bị này trước, sau đó mở lại liên kết để phê duyệt."
-      >
+      <AuthShell title={t("auth.link.approveTitle")} subtitle={t("auth.link.signInFirst")}>
         <Button component={Link} href={AUTH.routes.signIn} variant="contained" fullWidth>
-          Đăng nhập
+          {t("common.signIn")}
         </Button>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell
-      title="Phê duyệt đăng nhập"
-      subtitle="Một thiết bị đang yêu cầu đăng nhập vào tài khoản của bạn."
-    >
+    <AuthShell title={t("auth.link.approveTitle")} subtitle={t("auth.link.approveSubtitle")}>
       <Stack spacing={2}>
         {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
         {userAgent ? (
           <Typography variant="body2" color="text.secondary">
-            Thiết bị yêu cầu: {userAgent}
+            {t("auth.link.requestingDevice")}: {userAgent}
           </Typography>
         ) : null}
         {phase === "done" ? (
-          <ModernAlert severity="success">
-            Đã phê duyệt. Thiết bị kia sẽ được đăng nhập.
-          </ModernAlert>
+          <ModernAlert severity="success">{t("auth.link.approved")}</ModernAlert>
         ) : (
           <Stack direction="row" spacing={1.5}>
             <Button
@@ -122,10 +116,10 @@ function LinkDeviceInner() {
               onClick={approve}
               disabled={phase === "approving" || phase === "error"}
             >
-              {phase === "approving" ? "Đang phê duyệt…" : "Phê duyệt"}
+              {phase === "approving" ? t("auth.link.approving") : t("auth.link.approve")}
             </Button>
             <Button component={Link} href={AUTH.routes.account} disabled={phase === "approving"}>
-              Huỷ
+              {t("common.cancel")}
             </Button>
           </Stack>
         )}

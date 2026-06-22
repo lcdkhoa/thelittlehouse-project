@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { Box, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
+import { getT } from "@/i18n/server";
 import { prisma } from "@/lib/prisma";
 import { COURSE_CARD_SELECT } from "@/utils/get-course";
 import CreateCourseButton from "./components/CreateCourseButton";
@@ -11,6 +12,7 @@ export const dynamic = "force-dynamic";
 
 export default async function TeachDashboard() {
   const user = await getCurrentUser();
+  const t = await getT();
   // Layout guard guarantees a teacher/admin; admins see all courses.
   const where: Prisma.CourseWhereInput = user?.role === "admin" ? {} : { ownerId: user?.id };
   const courses = await prisma.course.findMany({
@@ -32,9 +34,9 @@ export default async function TeachDashboard() {
         }}
       >
         <Box>
-          <Typography variant="h2">Khoá học của tôi</Typography>
+          <Typography variant="h2">{t("teach.dashboard.title")}</Typography>
           <Typography variant="subtitle1" color="text.secondary">
-            Tạo và quản lý khoá học, mô-đun, bài học.
+            {t("teach.dashboard.subtitle")}
           </Typography>
         </Box>
         <CreateCourseButton />
@@ -42,7 +44,7 @@ export default async function TeachDashboard() {
 
       {courses.length === 0 ? (
         <Typography variant="body1" color="text.secondary">
-          Bạn chưa có khoá học nào. Nhấn “Tạo khoá học” để bắt đầu.
+          {t("teach.dashboard.empty")}
         </Typography>
       ) : (
         <Stack spacing={2}>
@@ -61,7 +63,7 @@ export default async function TeachDashboard() {
                     <Chip
                       size="small"
                       color={course.published ? "success" : "warning"}
-                      label={course.published ? "Đã xuất bản" : "Bản nháp"}
+                      label={course.published ? t("teach.dashboard.published") : t("teach.dashboard.draft")}
                     />
                   </Stack>
                   <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>

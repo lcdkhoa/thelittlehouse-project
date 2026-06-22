@@ -4,12 +4,13 @@ import { OpenInNew } from "@mui/icons-material";
 import { Box, Button, FormControlLabel, MenuItem, Stack, Switch, Typography } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import ModernAlert from "@/components/ModernAlert";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { LESSON_TYPES } from "@/lib/validation";
 import QuizEditor from "./QuizEditor";
 
@@ -28,6 +29,7 @@ interface LessonData {
 export default function LessonEditor({ lesson }: { lesson: LessonData }) {
   const router = useRouter();
   const snackbar = useSnackbar();
+  const { t } = useTranslation();
   const [title, setTitle] = useState(lesson.title);
   const [type, setType] = useState(lesson.type);
   const [optional, setOptional] = useState(lesson.optional);
@@ -53,11 +55,11 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
         }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Lưu thất bại.");
-      snackbar.success("Đã lưu bài học.");
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
+      snackbar.success(t("teach.lesson.saved"));
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Có lỗi xảy ra.");
+      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
     } finally {
       setBusy(false);
     }
@@ -85,12 +87,12 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
           size="small"
           endIcon={<OpenInNew />}
         >
-          Xem trước
+          {t("teach.common.preview")}
         </Button>
       </Stack>
 
       <Typography variant="h3" sx={{ mb: 3 }}>
-        Chỉnh sửa bài học
+        {t("teach.lesson.editTitle")}
       </Typography>
 
       {error ? (
@@ -101,7 +103,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
 
       <Stack spacing={2} sx={{ mb: 4 }}>
         <ModernTextField
-          label="Tiêu đề"
+          label={t("teach.fields.title")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           fullWidth
@@ -109,7 +111,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <ModernTextField
             select
-            label="Loại bài học"
+            label={t("teach.fields.lessonType")}
             value={type}
             onChange={(e) => setType(e.target.value)}
             sx={{ minWidth: 200 }}
@@ -121,7 +123,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
             ))}
           </ModernTextField>
           <ModernTextField
-            label="Thời lượng (phút)"
+            label={t("teach.lesson.estimatedMinutes")}
             type="number"
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
@@ -129,7 +131,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
           />
           <FormControlLabel
             control={<Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />}
-            label="Tuỳ chọn"
+            label={t("teach.lesson.optional")}
           />
         </Stack>
         {type === "VIDEO" ? (
@@ -139,7 +141,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
               color="text.secondary"
               sx={{ mb: 0.75, display: "block" }}
             >
-              Video
+              {t("teach.lesson.video")}
             </Typography>
             {videoUrl ? (
               <Typography variant="body2" sx={{ mb: 1, wordBreak: "break-all" }}>
@@ -148,11 +150,11 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
             ) : null}
             <Stack direction="row" spacing={1}>
               <Button variant="outlined" onClick={() => setVideoDialog(true)}>
-                {videoUrl ? "Đổi video" : "Chọn video"}
+                {videoUrl ? t("teach.lesson.changeVideo") : t("teach.lesson.chooseVideo")}
               </Button>
               {videoUrl ? (
                 <Button color="error" onClick={() => setVideoUrl("")}>
-                  Xoá
+                  {t("common.delete")}
                 </Button>
               ) : null}
             </Stack>
@@ -166,7 +168,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
         ) : null}
         <Box>
           <Button variant="contained" onClick={saveMeta} disabled={busy}>
-            Lưu thông tin bài học
+            {t("teach.lesson.saveMeta")}
           </Button>
         </Box>
       </Stack>
@@ -174,22 +176,19 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
       {type === "READING" ? (
         <>
           <Typography variant="h5" sx={{ mb: 1.5 }}>
-            Nội dung bài đọc
+            {t("teach.lesson.readingContent")}
           </Typography>
           <BlockEditor lessonId={lesson.id} />
         </>
       ) : type === "QUIZ" ? (
         <>
           <Typography variant="h5" sx={{ mb: 1.5 }}>
-            Câu hỏi trắc nghiệm
+            {t("teach.lesson.quizContent")}
           </Typography>
           <QuizEditor lessonId={lesson.id} />
         </>
       ) : type === "DISCUSSION" ? (
-        <ModernAlert severity="info">
-          Bài thảo luận không cần soạn nội dung — khu vực thảo luận sẽ hiển thị cho học viên trong
-          trình phát.
-        </ModernAlert>
+        <ModernAlert severity="info">{t("teach.lesson.discussionInfo")}</ModernAlert>
       ) : null}
     </Box>
   );

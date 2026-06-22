@@ -1,50 +1,77 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  DEFAULT_LOCALE,
+  LOCALE_COOKIE,
+  LOCALE_COOKIE_MAX_AGE,
+  normalizeLocale,
+  type Locale,
+} from "@/i18n/config";
+import { getMessages, translate, type TranslateParams } from "@/i18n";
 
-export type Locale = "en" | "vi";
+export type { Locale };
 
 interface LocaleContextValue {
   locale: Locale;
   setLocale: (locale: Locale) => void;
+  /** Translate a dotted message key, with optional `{placeholder}` params. */
+  t: (key: string, params?: TranslateParams) => string;
 }
 
 const LocaleContext = createContext<LocaleContextValue>({
-  locale: "en",
+  locale: DEFAULT_LOCALE,
   setLocale: () => {},
+  t: (key) => key,
 });
 
-const STORAGE_KEY = "blog-locale-preference";
+/**
+ * Locale provider. `initialLocale` comes from the server (cookie) so the first
+ * client render matches SSR — no hydration mismatch, no flash. Switching writes
+ * the cookie and refreshes so Server Components re-render in the new language.
+ */
+export function LocaleProvider({
+  children,
+  initialLocale,
+}: {
+  children: ReactNode;
+  initialLocale?: Locale;
+}) {
+  const router = useRouter();
+  const [locale, setLocaleState] = useState<Locale>(normalizeLocale(initialLocale));
 
-export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>("en");
-  const [mounted, setMounted] = useState(false);
+  const setLocale = useCallback(
+    (next: Locale) => {
+      setLocaleState(next);
+      if (typeof document !== "undefined") {
+        document.cookie = `${LOCALE_COOKIE}=${next}; path=/; max-age=${LOCALE_COOKIE_MAX_AGE}; samesite=lax`;
+      }
+      // Re-render Server Components (course list, dashboards…) in the new language.
+      router.refresh();
+    },
+    [router],
+  );
 
-  useEffect(() => {
-    setMounted(true);
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (stored === "en" || stored === "vi") {
-      setLocaleState(stored);
-    }
-  }, []);
+  const t = useCallback(
+    (key: string, params?: TranslateParams) => translate(getMessages(locale), key, params),
+    [locale],
+  );
 
-  const setLocale = useCallback((newLocale: Locale) => {
-    setLocaleState(newLocale);
-    localStorage.setItem(STORAGE_KEY, newLocale);
-  }, []);
+  const value = useMemo<LocaleContextValue>(
+    () => ({ locale, setLocale, t }),
+    [locale, setLocale, t],
+  );
 
-  // Avoid hydration mismatch — render with default until mounted
-  if (!mounted) {
-    return (
-      <LocaleContext.Provider value={{ locale: "en", setLocale }}>
-        {children}
-      </LocaleContext.Provider>
-    );
-  }
-
-  return <LocaleContext.Provider value={{ locale, setLocale }}>{children}</LocaleContext.Provider>;
+  return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }
 
-export function useLocale() {
+/** Full locale state (locale + setter + translator). */
+export function useLocale(): LocaleContextValue {
+  return useContext(LocaleContext);
+}
+
+/** Ergonomic hook for translating in client components: `const { t } = useTranslation()`. */
+export function useTranslation(): LocaleContextValue {
   return useContext(LocaleContext);
 }

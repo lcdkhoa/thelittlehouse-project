@@ -8,6 +8,7 @@ import {
 } from "@mui/icons-material";
 import { IconButton, InputAdornment, TextField, type TextFieldProps } from "@mui/material";
 import { useState } from "react";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 export type ModernTextFieldKind = "text" | "textarea" | "password" | "search";
 
@@ -39,6 +40,7 @@ export default function ModernTextField({
   slotProps,
   ...props
 }: ModernTextFieldProps) {
+  const { t } = useTranslation();
   const [showPassword, setShowPassword] = useState(false);
 
   if (kind === "textarea") {
@@ -67,7 +69,7 @@ export default function ModernTextField({
             endAdornment: (
               <InputAdornment position="end">
                 <IconButton
-                  aria-label="hiện/ẩn mật khẩu"
+                  aria-label={t("editor.textField.togglePassword")}
                   edge="end"
                   size="small"
                   onClick={() => setShowPassword((s) => !s)}
@@ -106,7 +108,12 @@ export default function ModernTextField({
             endAdornment:
               onClear && hasValue ? (
                 <InputAdornment position="end">
-                  <IconButton aria-label="xoá tìm kiếm" edge="end" size="small" onClick={onClear}>
+                  <IconButton
+                    aria-label={t("editor.textField.clearSearch")}
+                    edge="end"
+                    size="small"
+                    onClick={onClear}
+                  >
                     <CloseIcon fontSize="small" />
                   </IconButton>
                 </InputAdornment>

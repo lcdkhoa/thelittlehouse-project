@@ -14,8 +14,9 @@ import {
   Typography,
 } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 interface Option {
   id: string;
@@ -53,6 +54,7 @@ export default function QuizRunner({
   isAuthenticated: boolean;
 }) {
   const router = useRouter();
+  const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
@@ -66,14 +68,14 @@ export default function QuizRunner({
       const res = await fetch(`/api/lessons/${lessonId}/quiz`);
       const json = await res.json();
       if (!res.ok || !json.success)
-        throw new Error(json.error ?? "Không tải được bài trắc nghiệm.");
+        throw new Error(json.error ?? t("courses.quiz.loadError"));
       setQuiz(json.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lỗi tải.");
+      setError(e instanceof Error ? e.message : t("courses.quiz.loadErrorShort"));
     } finally {
       setLoading(false);
     }
-  }, [lessonId]);
+  }, [lessonId, t]);
 
   useEffect(() => {
     load();
@@ -104,11 +106,11 @@ export default function QuizRunner({
         body: JSON.stringify({ answers }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Nộp bài thất bại.");
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
       setResult(json.data);
       router.refresh(); // reflect completion in the rail/progress
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lỗi nộp bài.");
+      setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
     } finally {
       setSubmitting(false);
     }
@@ -126,7 +128,8 @@ export default function QuizRunner({
       </Box>
     );
   }
-  if (!quiz) return <ModernAlert severity="info">Bài trắc nghiệm này chưa có câu hỏi.</ModernAlert>;
+  if (!quiz)
+    return <ModernAlert severity="info">{t("courses.quiz.noQuestions")}</ModernAlert>;
 
   const resultFor = (qid: string) => result?.results.find((r) => r.questionId === qid);
 
@@ -134,13 +137,15 @@ export default function QuizRunner({
     <Stack spacing={2}>
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
       {!isAuthenticated ? (
-        <ModernAlert severity="info">Đăng nhập để làm bài và lưu kết quả.</ModernAlert>
+        <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
       ) : null}
 
       {result ? (
         <ModernAlert severity={result.passed ? "success" : "warning"}>
-          Điểm của bạn: <b>{result.score}%</b> —{" "}
-          {result.passed ? "Đạt" : `Chưa đạt (cần ${result.passingScore}%)`}
+          {t("courses.quiz.yourScore")} <b>{result.score}%</b> —{" "}
+          {result.passed
+            ? t("courses.quiz.passed")
+            : t("courses.quiz.failed", { score: result.passingScore })}
         </ModernAlert>
       ) : null}
 
@@ -158,7 +163,7 @@ export default function QuizRunner({
                   size="small"
                   color={r.correct ? "success" : "error"}
                   icon={r.correct ? <CheckCircle /> : <Cancel />}
-                  label={r.correct ? "Đúng" : "Sai"}
+                  label={r.correct ? t("courses.quiz.correct") : t("courses.quiz.incorrect")}
                 />
               ) : null}
             </Stack>
@@ -215,11 +220,11 @@ export default function QuizRunner({
       <Box>
         {result ? (
           <Button variant="outlined" onClick={retake}>
-            Làm lại
+            {t("courses.quiz.retake")}
           </Button>
         ) : (
           <Button variant="contained" onClick={submit} disabled={submitting || !isAuthenticated}>
-            {submitting ? "Đang nộp…" : "Nộp bài"}
+            {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
           </Button>
         )}
       </Box>

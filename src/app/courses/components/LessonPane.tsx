@@ -6,6 +6,7 @@ import { format } from "date-fns";
 import Link from "next/link";
 import VideoEmbed from "@/components/content/VideoEmbed";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
+import { useTranslation } from "@/contexts/LocaleContext";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
@@ -35,12 +36,13 @@ export default function LessonPane({
   prevHref: string | null;
   nextHref: string | null;
 }) {
+  const { t } = useTranslation();
   if (!lesson || !module) {
     return (
       <Box sx={{ flex: 1, p: { xs: 3, md: 6 } }}>
-        <Typography variant="h4">Chưa có bài học</Typography>
+        <Typography variant="h4">{t("courses.player.noLessons")}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          Khoá học này chưa có nội dung. Hãy quay lại sau.
+          {t("courses.player.noContentDetail")}
         </Typography>
       </Box>
     );
@@ -50,15 +52,15 @@ export default function LessonPane({
     <Box sx={{ flex: 1, minWidth: 0, overflowY: "auto" }}>
       <Box sx={{ maxWidth: 900, mx: "auto", p: { xs: 3, md: 6 } }}>
         <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
-          <Chip size="small" label={labelForType(lesson.type)} variant="outlined" />
-          {lesson.optional ? <Chip size="small" label="Tuỳ chọn" /> : null}
+          <Chip size="small" label={labelForType(lesson.type, t)} variant="outlined" />
+          {lesson.optional ? <Chip size="small" label={t("courses.player.optional")} /> : null}
         </Stack>
         <Typography variant="h2" sx={{ mb: 3 }}>
           {lesson.title}
         </Typography>
 
         {module.lock.locked ? (
-          <LockedView module={module} />
+          <LockedView module={module} t={t} />
         ) : (
           <LessonBody
             type={lesson.type}
@@ -69,6 +71,7 @@ export default function LessonPane({
             isAuthenticated={isAuthenticated}
             currentUserId={currentUserId}
             canModerate={canModerate}
+            t={t}
           />
         )}
 
@@ -103,7 +106,7 @@ export default function LessonPane({
             startIcon={<ArrowBack />}
             sx={{ visibility: prevHref ? "visible" : "hidden" }}
           >
-            Mục trước
+            {t("courses.player.prevItem")}
           </Button>
           <Button
             component={Link}
@@ -113,13 +116,15 @@ export default function LessonPane({
             variant="contained"
             sx={{ visibility: nextHref ? "visible" : "hidden" }}
           >
-            Mục tiếp theo
+            {t("courses.player.nextItem")}
           </Button>
         </Stack>
       </Box>
     </Box>
   );
 }
+
+type TFn = (key: string, params?: Record<string, string | number>) => string;
 
 function LessonBody({
   type,
@@ -130,6 +135,7 @@ function LessonBody({
   isAuthenticated,
   currentUserId,
   canModerate,
+  t,
 }: {
   type: string;
   lessonId: string;
@@ -139,12 +145,13 @@ function LessonBody({
   isAuthenticated: boolean;
   currentUserId: string | null;
   canModerate: boolean;
+  t: TFn;
 }) {
   if (type === "VIDEO") {
     return videoUrl ? (
       <VideoEmbed url={videoUrl} title={title} />
     ) : (
-      <EmptyNote text="Bài học video này chưa có nguồn video." />
+      <EmptyNote text={t("courses.player.noVideoSource")} />
     );
   }
   if (type === "QUIZ") {
@@ -161,12 +168,12 @@ function LessonBody({
     );
   }
   if (isEmptyDoc(content)) {
-    return <EmptyNote text="Nội dung bài đọc sẽ sớm được cập nhật." />;
+    return <EmptyNote text={t("courses.player.readingComingSoon")} />;
   }
   return <Box sx={{ maxWidth: 720 }}>{renderDoc(content)}</Box>;
 }
 
-function LockedView({ module }: { module: PlayerModule }) {
+function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
   const { lock } = module;
   const scheduleBefore = lock.reasons.includes("schedule_before");
   const scheduleAfter = lock.reasons.includes("schedule_after");
@@ -180,24 +187,28 @@ function LockedView({ module }: { module: PlayerModule }) {
       {scheduleBefore && lock.availableFrom ? (
         <Stack spacing={1.5} sx={{ alignItems: "flex-start" }}>
           <ScheduleOutlined sx={{ fontSize: 40, color: "text.secondary" }} />
-          <Typography variant="h5">Mô-đun chưa mở</Typography>
+          <Typography variant="h5">{t("courses.player.lock.notOpenTitle")}</Typography>
           <Typography variant="body2" color="text.secondary">
-            Nội dung sẽ mở vào {format(lock.availableFrom, "HH:mm 'ngày' dd/MM/yyyy")}.
+            {t("courses.player.lock.opensAt", {
+              date: format(lock.availableFrom, "HH:mm dd/MM/yyyy"),
+            })}
           </Typography>
         </Stack>
       ) : scheduleAfter && lock.availableUntil ? (
         <Stack spacing={1.5} sx={{ alignItems: "flex-start" }}>
           <EventBusyOutlined sx={{ fontSize: 40, color: "text.secondary" }} />
-          <Typography variant="h5">Mô-đun đã đóng</Typography>
+          <Typography variant="h5">{t("courses.player.lock.closedTitle")}</Typography>
           <Typography variant="body2" color="text.secondary">
-            Nội dung đã đóng từ {format(lock.availableUntil, "HH:mm 'ngày' dd/MM/yyyy")}.
+            {t("courses.player.lock.closedAt", {
+              date: format(lock.availableUntil, "HH:mm dd/MM/yyyy"),
+            })}
           </Typography>
         </Stack>
       ) : needsPassword ? (
         <UnlockForm moduleId={module.id} />
       ) : (
         <Typography variant="body2" color="text.secondary">
-          Mô-đun này hiện đang bị khoá.
+          {t("courses.player.lock.locked")}
         </Typography>
       )}
     </Paper>
@@ -214,15 +225,15 @@ function EmptyNote({ text }: { text: string }) {
   );
 }
 
-function labelForType(type: string): string {
+function labelForType(type: string, t: TFn): string {
   switch (type) {
     case "VIDEO":
-      return "Video";
+      return t("courses.player.type.video");
     case "QUIZ":
-      return "Trắc nghiệm";
+      return t("courses.player.type.quiz");
     case "DISCUSSION":
-      return "Thảo luận";
+      return t("courses.player.type.discussion");
     default:
-      return "Bài đọc";
+      return t("courses.player.type.reading");
   }
 }

@@ -17,6 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 interface Message {
   id: string;
@@ -39,6 +40,7 @@ export default function DiscussionThread({
   isAuthenticated: boolean;
 }) {
   const snackbar = useSnackbar();
+  const { t } = useTranslation();
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,14 +54,15 @@ export default function DiscussionThread({
     try {
       const res = await fetch(`/api/lessons/${lessonId}/discussion`);
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Không tải được thảo luận.");
+      if (!res.ok || !json.success)
+        throw new Error(json.error ?? t("courses.discussion.loadError"));
       setMessages(json.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lỗi tải.");
+      setError(e instanceof Error ? e.message : t("courses.discussion.loadErrorShort"));
     } finally {
       setLoading(false);
     }
-  }, [lessonId]);
+  }, [lessonId, t]);
 
   useEffect(() => {
     load();
@@ -76,14 +79,14 @@ export default function DiscussionThread({
         body: JSON.stringify({ body: text, parentId: parentId ?? undefined }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Gửi thất bại.");
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.discussion.postError"));
       setBody("");
       setReplyBody("");
       setReplyTo(null);
       await load();
-      snackbar.success("Đã đăng bình luận.");
+      snackbar.success(t("courses.discussion.posted"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lỗi gửi.");
+      setError(e instanceof Error ? e.message : t("courses.discussion.postErrorShort"));
     } finally {
       setBusy(false);
     }
@@ -94,7 +97,7 @@ export default function DiscussionThread({
     try {
       await fetch(`/api/discussion/${id}`, { method: "DELETE" });
       await load();
-      snackbar.success("Đã xoá bình luận.");
+      snackbar.success(t("courses.discussion.deleted"));
     } finally {
       setBusy(false);
     }
@@ -123,12 +126,16 @@ export default function DiscussionThread({
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {m.author?.name ?? "Người dùng"}
+            {m.author?.name ?? t("courses.discussion.anonymous")}
           </Typography>
           {m.author?.role === "teacher" || m.author?.role === "admin" ? (
             <Chip
               size="small"
-              label={m.author.role === "admin" ? "Quản trị" : "Giáo viên"}
+              label={
+                m.author.role === "admin"
+                  ? t("courses.discussion.roleAdmin")
+                  : t("courses.discussion.roleTeacher")
+              }
               color="primary"
               variant="outlined"
               sx={{ height: 18 }}
@@ -148,7 +155,7 @@ export default function DiscussionThread({
               startIcon={<Reply fontSize="small" />}
               onClick={() => setReplyTo(replyTo === m.id ? null : m.id)}
             >
-              Trả lời
+              {t("courses.discussion.reply")}
             </Button>
           ) : null}
           {canDelete(m) ? (
@@ -167,7 +174,7 @@ export default function DiscussionThread({
             <ModernTextField
               size="small"
               fullWidth
-              placeholder="Viết trả lời…"
+              placeholder={t("courses.discussion.replyPlaceholder")}
               value={replyBody}
               onChange={(e) => setReplyBody(e.target.value)}
               kind="textarea"
@@ -177,7 +184,7 @@ export default function DiscussionThread({
               disabled={busy || !replyBody.trim()}
               onClick={() => post(replyBody, m.id)}
             >
-              Gửi
+              {t("courses.discussion.send")}
             </Button>
           </Stack>
         ) : null}
@@ -187,14 +194,14 @@ export default function DiscussionThread({
 
   return (
     <Stack spacing={2}>
-      <Typography variant="h5">Thảo luận</Typography>
+      <Typography variant="h5">{t("courses.discussion.title")}</Typography>
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
       {isAuthenticated ? (
         <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
           <ModernTextField
             fullWidth
-            placeholder="Chia sẻ suy nghĩ của bạn…"
+            placeholder={t("courses.discussion.composePlaceholder")}
             value={body}
             onChange={(e) => setBody(e.target.value)}
             kind="textarea"
@@ -207,16 +214,16 @@ export default function DiscussionThread({
             onClick={() => post(body, null)}
             sx={{ mt: 0.5 }}
           >
-            Gửi
+            {t("courses.discussion.send")}
           </Button>
         </Stack>
       ) : (
-        <ModernAlert severity="info">Đăng nhập để tham gia thảo luận.</ModernAlert>
+        <ModernAlert severity="info">{t("courses.discussion.signInToJoin")}</ModernAlert>
       )}
 
       {topLevel.length === 0 ? (
         <Typography variant="body2" color="text.secondary">
-          Chưa có thảo luận nào. Hãy là người đầu tiên!
+          {t("courses.discussion.empty")}
         </Typography>
       ) : (
         <Stack spacing={2.5}>
@@ -235,10 +242,10 @@ export default function DiscussionThread({
         open={pendingDelete !== null}
         onClose={() => setPendingDelete(null)}
         maxWidth="xs"
-        title="Xác nhận xoá"
+        title={t("courses.discussion.deleteTitle")}
         footer={
           <>
-            <Button onClick={() => setPendingDelete(null)}>Huỷ</Button>
+            <Button onClick={() => setPendingDelete(null)}>{t("common.cancel")}</Button>
             <Button
               variant="contained"
               color="error"
@@ -248,12 +255,12 @@ export default function DiscussionThread({
                 setPendingDelete(null);
               }}
             >
-              Xoá
+              {t("common.delete")}
             </Button>
           </>
         }
       >
-        <Typography variant="body2">Xoá bình luận này?</Typography>
+        <Typography variant="body2">{t("courses.discussion.deleteConfirm")}</Typography>
       </ModernDialog>
     </Stack>
   );

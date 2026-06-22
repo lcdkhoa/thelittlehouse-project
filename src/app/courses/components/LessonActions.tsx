@@ -3,9 +3,10 @@
 import { CheckCircle, CheckCircleOutlined } from "@mui/icons-material";
 import { Button, Stack } from "@mui/material";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { AUTH } from "@/configs/constants";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
  * Per-lesson actions for the player: enroll, mark-complete, and login prompt.
@@ -25,12 +26,13 @@ export default function LessonActions({
   isAuthenticated: boolean;
 }) {
   const router = useRouter();
+  const { t } = useTranslation();
   const [pending, setPending] = useState<null | "enroll" | "complete">(null);
 
   if (!isAuthenticated) {
     return (
       <Button component={Link} href={AUTH.routes.signIn} variant="outlined">
-        Đăng nhập để theo dõi tiến độ
+        {t("courses.actions.signInToTrack")}
       </Button>
     );
   }
@@ -63,7 +65,7 @@ export default function LessonActions({
     <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1 }}>
       {!enrolled ? (
         <Button variant="outlined" onClick={enroll} disabled={pending !== null}>
-          {pending === "enroll" ? "Đang ghi danh…" : "Ghi danh khoá học"}
+          {pending === "enroll" ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
         </Button>
       ) : null}
       <Button
@@ -73,7 +75,11 @@ export default function LessonActions({
         onClick={markComplete}
         disabled={pending !== null || completed}
       >
-        {completed ? "Đã hoàn thành" : pending === "complete" ? "Đang lưu…" : "Đánh dấu hoàn thành"}
+        {completed
+          ? t("courses.actions.completed")
+          : pending === "complete"
+            ? t("courses.actions.saving")
+            : t("courses.actions.markComplete")}
       </Button>
     </Stack>
   );

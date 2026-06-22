@@ -1,7 +1,8 @@
 import { Box, LinearProgress, Typography } from "@mui/material";
+import { getT } from "@/i18n/server";
 
 /** Top progress bar — "X / N learning items" with a filled track (Coursera-style). */
-export default function PlayerProgressBar({
+export default async function PlayerProgressBar({
   completed,
   total,
   title,
@@ -10,6 +11,7 @@ export default function PlayerProgressBar({
   total: number;
   title: string;
 }) {
+  const t = await getT();
   const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
   return (
     <Box
@@ -25,7 +27,7 @@ export default function PlayerProgressBar({
       }}
     >
       <Typography variant="caption" sx={{ whiteSpace: "nowrap", color: "text.secondary" }}>
-        {completed}/{total} mục học
+        {t("courses.player.progressCount", { completed, total })}
       </Typography>
       <LinearProgress
         variant="determinate"

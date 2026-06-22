@@ -3,13 +3,14 @@
 import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import QrLogin from "@/components/Auth/QrLogin";
 import SocialButtons from "@/components/Auth/SocialButtons";
 import ModernAlert from "@/components/ModernAlert";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
 /**
@@ -25,6 +26,7 @@ function nextTarget(): string {
 
 export default function LoginPage() {
   const router = useRouter();
+  const { t } = useTranslation();
   const [mode, setMode] = useState<"password" | "magic" | "qr">("password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -40,7 +42,7 @@ export default function LoginPage() {
     try {
       if (mode === "magic") {
         const { error } = await authClient.signIn.magicLink({ email, callbackURL: next });
-        if (error) throw new Error(error.message ?? "Không gửi được liên kết đăng nhập.");
+        if (error) throw new Error(error.message ?? t("auth.login.magicLinkFailed"));
         setMagicSent(true);
         return;
       }
@@ -54,12 +56,12 @@ export default function LoginPage() {
           router.push(`${AUTH.routes.verify}?email=${encodeURIComponent(email)}`);
           return;
         }
-        throw new Error(error.message ?? "Đăng nhập thất bại.");
+        throw new Error(error.message ?? t("auth.login.signInFailed"));
       }
       router.push(next);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Có lỗi xảy ra.");
+      setError(err instanceof Error ? err.message : t("errors.generic"));
     } finally {
       setPending(false);
     }
@@ -67,13 +69,13 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title="Đăng nhập"
-      subtitle="Chào mừng trở lại. Tiếp tục hành trình học của bạn."
+      title={t("common.signIn")}
+      subtitle={t("auth.login.subtitle")}
       footer={
         <>
-          Chưa có tài khoản?{" "}
+          {t("auth.login.noAccount")}{" "}
           <MuiLink component={Link} href={AUTH.routes.signUp}>
-            Đăng ký
+            {t("common.signUp")}
           </MuiLink>
         </>
       }
@@ -88,13 +90,12 @@ export default function LoginPage() {
             onClick={() => setMode("password")}
             sx={{ alignSelf: "center" }}
           >
-            Quay lại đăng nhập
+            {t("auth.login.backToSignIn")}
           </MuiLink>
         </Stack>
       ) : magicSent ? (
         <ModernAlert severity="success">
-          Đã gửi liên kết đăng nhập tới <b>{email}</b>. Kiểm tra hộp thư và nhấn vào liên kết để
-          vào.
+          {t("auth.login.magicSentPrefix")} <b>{email}</b>. {t("auth.login.magicSentSuffix")}
         </ModernAlert>
       ) : (
         <>
@@ -107,7 +108,7 @@ export default function LoginPage() {
           <Box component="form" onSubmit={submit}>
             <Stack spacing={2}>
               <ModernTextField
-                label="Email"
+                label={t("common.email")}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -117,7 +118,7 @@ export default function LoginPage() {
               />
               {mode === "password" ? (
                 <ModernTextField
-                  label="Mật khẩu"
+                  label={t("common.password")}
                   kind="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -128,10 +129,10 @@ export default function LoginPage() {
               ) : null}
               <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
                 {pending
-                  ? "Đang xử lý…"
+                  ? t("common.processing")
                   : mode === "password"
-                    ? "Đăng nhập"
-                    : "Gửi liên kết đăng nhập"}
+                    ? t("common.signIn")
+                    : t("auth.login.sendMagicLink")}
               </Button>
             </Stack>
           </Box>
@@ -149,10 +150,10 @@ export default function LoginPage() {
                 setError(null);
               }}
             >
-              {mode === "password" ? "Đăng nhập bằng liên kết email" : "Đăng nhập bằng mật khẩu"}
+              {mode === "password" ? t("auth.login.useMagicLink") : t("auth.login.usePassword")}
             </MuiLink>
             <MuiLink component={Link} href="/forgot-password" variant="body2">
-              Quên mật khẩu?
+              {t("auth.login.forgotPassword")}
             </MuiLink>
           </Stack>
 
@@ -166,7 +167,7 @@ export default function LoginPage() {
                 setError(null);
               }}
             >
-              Đăng nhập bằng mã QR
+              {t("auth.login.useQr")}
             </MuiLink>
           </Box>
         </>

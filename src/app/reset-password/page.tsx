@@ -4,14 +4,17 @@ import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { Suspense, useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import { AUTH } from "@/configs/constants";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
 function ResetPasswordInner() {
   const router = useRouter();
+  const { t } = useTranslation();
   const params = useSearchParams();
   const token = params.get("token");
   const tokenError = params.get("error");
@@ -25,20 +28,20 @@ function ResetPasswordInner() {
     e.preventDefault();
     setError(null);
     if (password !== confirm) {
-      setError("Mật khẩu nhập lại không khớp.");
+      setError(t("auth.reset.mismatch"));
       return;
     }
     if (!token) {
-      setError("Liên kết không hợp lệ hoặc đã hết hạn.");
+      setError(t("auth.reset.invalidLink"));
       return;
     }
     setPending(true);
     try {
       const { error } = await authClient.resetPassword({ newPassword: password, token });
-      if (error) throw new Error(error.message ?? "Đặt lại mật khẩu thất bại.");
+      if (error) throw new Error(error.message ?? t("auth.reset.resetFailed"));
       router.push(`${AUTH.routes.signIn}?reset=1`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Có lỗi xảy ra.");
+      setError(err instanceof Error ? err.message : t("errors.generic"));
     } finally {
       setPending(false);
     }
@@ -47,37 +50,35 @@ function ResetPasswordInner() {
   if (tokenError || !token) {
     return (
       <AuthShell
-        title="Liên kết không hợp lệ"
+        title={t("auth.reset.invalidTitle")}
         footer={
           <MuiLink component={Link} href="/forgot-password">
-            Yêu cầu liên kết mới
+            {t("auth.reset.requestNewLink")}
           </MuiLink>
         }
       >
-        <ModernAlert severity="error">
-          Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.
-        </ModernAlert>
+        <ModernAlert severity="error">{t("auth.reset.invalidBody")}</ModernAlert>
       </AuthShell>
     );
   }
 
   return (
-    <AuthShell title="Đặt lại mật khẩu" subtitle="Chọn mật khẩu mới cho tài khoản của bạn.">
+    <AuthShell title={t("auth.reset.title")} subtitle={t("auth.reset.subtitle")}>
       <Box component="form" onSubmit={submit}>
         <Stack spacing={2}>
           {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
           <ModernTextField
-            label="Mật khẩu mới"
+            label={t("auth.reset.newPassword")}
             kind="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             autoComplete="new-password"
-            helperText="Tối thiểu 8 ký tự."
+            helperText={t("auth.signup.passwordHint")}
             fullWidth
           />
           <ModernTextField
-            label="Nhập lại mật khẩu"
+            label={t("auth.reset.confirmPassword")}
             kind="password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
@@ -86,7 +87,7 @@ function ResetPasswordInner() {
             fullWidth
           />
           <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
-            {pending ? "Đang lưu…" : "Đặt lại mật khẩu"}
+            {pending ? t("common.saving") : t("auth.reset.title")}
           </Button>
         </Stack>
       </Box>

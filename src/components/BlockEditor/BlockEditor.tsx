@@ -5,6 +5,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { buildExtensions } from "./extensions";
 import Toolbar from "./Toolbar";
 
@@ -15,6 +16,7 @@ import Toolbar from "./Toolbar";
  */
 export default function BlockEditor({ lessonId }: { lessonId: string }) {
   const snackbar = useSnackbar();
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -22,7 +24,7 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
   const editor = useEditor({
-    extensions: buildExtensions(),
+    extensions: buildExtensions(t("editor.block.placeholder")),
     content: "",
     immediatelyRender: false, // required for Next SSR
     onUpdate: () => setDirty(true),
@@ -35,10 +37,10 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
       try {
         const res = await fetch(`/api/lessons/${lessonId}/content`);
         const json = await res.json();
-        if (!res.ok || !json.success) throw new Error(json.error ?? "Không tải được nội dung.");
+        if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.block.loadError"));
         if (active && json.data?.content) editor.commands.setContent(json.data.content);
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : "Lỗi tải nội dung.");
+        if (active) setError(e instanceof Error ? e.message : t("editor.block.loadErrorGeneric"));
       } finally {
         if (active) {
           setLoading(false);
@@ -49,7 +51,7 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
     return () => {
       active = false;
     };
-  }, [editor, lessonId]);
+  }, [editor, lessonId, t]);
 
   const save = async () => {
     if (!editor) return;
@@ -62,12 +64,12 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
         body: JSON.stringify({ content: editor.getJSON() }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Lưu thất bại.");
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.block.saveError"));
       setDirty(false);
       setSavedAt(new Date().toLocaleTimeString());
-      snackbar.success("Đã lưu nội dung.");
+      snackbar.success(t("editor.block.saveSuccess"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lỗi lưu.");
+      setError(e instanceof Error ? e.message : t("editor.block.saveErrorGeneric"));
     } finally {
       setSaving(false);
     }
@@ -117,10 +119,14 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
         sx={{ alignItems: "center", gap: 2, p: 2, borderTop: "1px solid", borderColor: "divider" }}
       >
         <Button variant="contained" onClick={save} disabled={saving || loading || !dirty}>
-          {saving ? "Đang lưu…" : "Lưu nội dung"}
+          {saving ? t("editor.block.saving") : t("editor.block.saveButton")}
         </Button>
         <Typography variant="caption" color="text.secondary">
-          {dirty ? "Có thay đổi chưa lưu" : savedAt ? `Đã lưu lúc ${savedAt}` : "Đã đồng bộ"}
+          {dirty
+            ? t("editor.block.unsaved")
+            : savedAt
+              ? t("editor.block.savedAt", { time: savedAt })
+              : t("editor.block.synced")}
         </Typography>
       </Stack>
     </Box>

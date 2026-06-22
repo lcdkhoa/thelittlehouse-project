@@ -13,17 +13,19 @@ import {
 import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
 import SocialButtons from "@/components/Auth/SocialButtons";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
 type SignupRole = "student" | "teacher";
 
 export default function SignupPage() {
   const router = useRouter();
+  const { t } = useTranslation();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -46,11 +48,11 @@ export default function SignupPage() {
         intendedRole: role,
         callbackURL: DEFAULT_ROUTE,
       } as Parameters<typeof authClient.signUp.email>[0]);
-      if (error) throw new Error(error.message ?? "Đăng ký thất bại.");
+      if (error) throw new Error(error.message ?? t("auth.signup.signUpFailed"));
       // Email verification is required → no session yet. Guide the user to verify.
       router.push(`${AUTH.routes.verify}?email=${encodeURIComponent(email)}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Có lỗi xảy ra.");
+      setError(err instanceof Error ? err.message : t("errors.generic"));
     } finally {
       setPending(false);
     }
@@ -58,13 +60,13 @@ export default function SignupPage() {
 
   return (
     <AuthShell
-      title="Tạo tài khoản"
-      subtitle="Tham gia nền tảng học tập. Chọn vai trò để bắt đầu."
+      title={t("auth.signup.title")}
+      subtitle={t("auth.signup.subtitle")}
       footer={
         <>
-          Đã có tài khoản?{" "}
+          {t("auth.signup.haveAccount")}{" "}
           <MuiLink component={Link} href={AUTH.routes.signIn}>
-            Đăng nhập
+            {t("common.signIn")}
           </MuiLink>
         </>
       }
@@ -78,7 +80,7 @@ export default function SignupPage() {
       <Box component="form" onSubmit={submit}>
         <Stack spacing={2}>
           <ModernTextField
-            label="Họ tên"
+            label={t("common.name")}
             value={name}
             onChange={(e) => setName(e.target.value)}
             required
@@ -86,7 +88,7 @@ export default function SignupPage() {
             fullWidth
           />
           <ModernTextField
-            label="Email"
+            label={t("common.email")}
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -95,19 +97,19 @@ export default function SignupPage() {
             fullWidth
           />
           <ModernTextField
-            label="Mật khẩu"
+            label={t("common.password")}
             kind="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
             autoComplete="new-password"
-            helperText="Tối thiểu 8 ký tự."
+            helperText={t("auth.signup.passwordHint")}
             fullWidth
           />
 
           <Box>
             <Typography variant="caption" component="div" sx={{ mb: 1 }}>
-              Bạn là
+              {t("auth.signup.youAre")}
             </Typography>
             <RadioGroup
               row
@@ -115,13 +117,13 @@ export default function SignupPage() {
               onChange={(e) => setRole(e.target.value as SignupRole)}
               sx={{ gap: 1 }}
             >
-              <FormControlLabel value="student" control={<Radio />} label="Học sinh" />
-              <FormControlLabel value="teacher" control={<Radio />} label="Giáo viên" />
+              <FormControlLabel value="student" control={<Radio />} label={t("auth.signup.student")} />
+              <FormControlLabel value="teacher" control={<Radio />} label={t("auth.signup.teacher")} />
             </RadioGroup>
           </Box>
 
           <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
-            {pending ? "Đang tạo tài khoản…" : "Đăng ký"}
+            {pending ? t("auth.signup.creating") : t("common.signUp")}
           </Button>
         </Stack>
       </Box>

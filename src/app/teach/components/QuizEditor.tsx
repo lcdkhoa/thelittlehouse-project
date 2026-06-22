@@ -18,6 +18,7 @@ import ModernTextField from "@/components/ModernTextField";
 import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useTranslation } from "@/contexts/LocaleContext";
 import { QUESTION_TYPES } from "@/lib/validation";
 
 type Option = { text: string; isCorrect: boolean };
@@ -42,6 +43,7 @@ const emptyQuestion = (): Question => ({
 
 export default function QuizEditor({ lessonId }: { lessonId: string }) {
   const snackbar = useSnackbar();
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
         const res = await fetch(`/api/lessons/${lessonId}/quiz`);
         const json = await res.json();
         if (!res.ok || !json.success)
-          throw new Error(json.error ?? "Không tải được bài trắc nghiệm.");
+          throw new Error(json.error ?? t("teach.quiz.loadError"));
         if (active && json.data) {
           setPassingScore(json.data.passingScore ?? 70);
           setQuestions(
@@ -77,7 +79,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
           );
         }
       } catch (e) {
-        if (active) setError(e instanceof Error ? e.message : "Lỗi tải.");
+        if (active) setError(e instanceof Error ? e.message : t("teach.quiz.loadErrorShort"));
       } finally {
         if (active) setLoading(false);
       }
@@ -85,6 +87,8 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
     return () => {
       active = false;
     };
+    // `t` is only used in error fallbacks; refetch on lessonId only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId]);
 
   const update = (qi: number, patch: Partial<Question>) =>
@@ -124,10 +128,10 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
         }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? "Lưu thất bại.");
-      snackbar.success("Đã lưu bài trắc nghiệm.");
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.saveError"));
+      snackbar.success(t("teach.quiz.saved"));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Lỗi lưu.");
+      setError(e instanceof Error ? e.message : t("teach.quiz.saveErrorShort"));
     } finally {
       setSaving(false);
     }
@@ -146,7 +150,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
       <ModernTextField
-        label="Điểm đạt (%)"
+        label={t("teach.quiz.passingScore")}
         type="number"
         value={passingScore}
         onChange={(e) => setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))}
@@ -157,7 +161,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
         <Paper key={qi} variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
           <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
             <Typography variant="caption" sx={{ flex: 1, color: "text.secondary" }}>
-              Câu {qi + 1}
+              {t("teach.quiz.questionNumber", { number: qi + 1 })}
             </Typography>
             <IconButton
               size="small"
@@ -170,7 +174,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
           </Stack>
           <Stack spacing={1.5}>
             <ModernTextField
-              label="Câu hỏi"
+              label={t("teach.quiz.prompt")}
               value={q.prompt}
               onChange={(e) => update(qi, { prompt: e.target.value })}
               fullWidth
@@ -180,7 +184,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
               <ModernTextField
                 select
-                label="Loại"
+                label={t("teach.quiz.questionType")}
                 value={q.type}
                 onChange={(e) => update(qi, { type: e.target.value })}
                 sx={{ minWidth: 180 }}
@@ -192,7 +196,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
                 ))}
               </ModernTextField>
               <ModernTextField
-                label="Điểm"
+                label={t("teach.quiz.points")}
                 type="number"
                 value={q.points}
                 onChange={(e) => update(qi, { points: Math.max(1, Number(e.target.value)) })}
@@ -201,7 +205,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
             </Stack>
 
             <Divider textAlign="left">
-              <Typography variant="caption">Lựa chọn (tích đáp án đúng)</Typography>
+              <Typography variant="caption">{t("teach.quiz.optionsLabel")}</Typography>
             </Divider>
             {q.options.map((o, oi) => (
               <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
@@ -218,7 +222,7 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
                 <ModernTextField
                   value={o.text}
                   onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                  placeholder={`Lựa chọn ${oi + 1}`}
+                  placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
                   fullWidth
                   size="small"
                 />
@@ -240,12 +244,12 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
                   update(qi, { options: [...q.options, { text: "", isCorrect: false }] })
                 }
               >
-                Thêm lựa chọn
+                {t("teach.quiz.addOption")}
               </Button>
             </Box>
 
             <ModernTextField
-              label="Giải thích (hiện sau khi nộp)"
+              label={t("teach.quiz.explanation")}
               value={q.explanation}
               onChange={(e) => update(qi, { explanation: e.target.value })}
               fullWidth
@@ -258,10 +262,10 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
 
       <Stack direction="row" spacing={1.5}>
         <Button startIcon={<Add />} onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])}>
-          Thêm câu hỏi
+          {t("teach.quiz.addQuestion")}
         </Button>
         <Button variant="contained" onClick={save} disabled={saving}>
-          {saving ? "Đang lưu…" : "Lưu bài trắc nghiệm"}
+          {saving ? t("common.saving") : t("teach.quiz.save")}
         </Button>
       </Stack>
     </Stack>

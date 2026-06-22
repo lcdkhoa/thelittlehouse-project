@@ -11,6 +11,7 @@ import {
 } from "@mui/icons-material";
 import { Box, Chip, Stack, Typography } from "@mui/material";
 import Link from "next/link";
+import { useTranslation } from "@/contexts/LocaleContext";
 import type { PlayerModule } from "@/utils/get-course-player";
 
 const TYPE_ICON: Record<string, typeof MenuBookOutlined> = {
@@ -32,6 +33,7 @@ export default function PlayerRail({
   courseSlug: string;
   courseTitle: string;
 }) {
+  const { t } = useTranslation();
   return (
     <Box
       component="nav"
@@ -53,7 +55,8 @@ export default function PlayerRail({
         <Box key={mod.id} sx={{ mb: 1 }}>
           <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 2.5, py: 1 }}>
             <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
-              {mod.kind === "STANDARD" ? `Mô-đun ${i + 1}` : mod.kind} · {mod.title}
+              {mod.kind === "STANDARD" ? t("courses.player.moduleNumber", { n: i + 1 }) : mod.kind} ·{" "}
+              {mod.title}
             </Typography>
             {mod.lock.locked ? (
               <LockOutlined sx={{ fontSize: 16, color: "text.secondary" }} />
@@ -96,14 +99,16 @@ export default function PlayerRail({
                       variant="body2"
                       sx={{ fontWeight: active ? 600 : 400, lineHeight: 1.3 }}
                     >
-                      {lesson.optional ? "(Tuỳ chọn) " : ""}
+                      {lesson.optional ? `${t("courses.player.optionalPrefix")} ` : ""}
                       {lesson.title}
                     </Typography>
                     <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mt: 0.25 }}>
                       <TypeIcon sx={{ fontSize: 13, color: "text.secondary" }} />
                       <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        {labelForType(lesson.type)}
-                        {lesson.estimatedMinutes ? ` · ${lesson.estimatedMinutes} phút` : ""}
+                        {labelForType(lesson.type, t)}
+                        {lesson.estimatedMinutes
+                          ? ` · ${t("courses.player.minutes", { n: lesson.estimatedMinutes })}`
+                          : ""}
                       </Typography>
                     </Stack>
                   </Box>
@@ -112,7 +117,7 @@ export default function PlayerRail({
             })}
             {mod.lessons.length === 0 ? (
               <Typography variant="caption" sx={{ px: 2.5, py: 1, color: "text.disabled" }}>
-                Chưa có bài học
+                {t("courses.player.noLessons")}
               </Typography>
             ) : null}
           </Stack>
@@ -122,20 +127,22 @@ export default function PlayerRail({
         </Box>
       ))}
 
-      {modules.length === 0 ? <Chip label="Khoá học chưa có nội dung" sx={{ mx: 2.5 }} /> : null}
+      {modules.length === 0 ? (
+        <Chip label={t("courses.player.noContent")} sx={{ mx: 2.5 }} />
+      ) : null}
     </Box>
   );
 }
 
-function labelForType(type: string): string {
+function labelForType(type: string, t: (key: string) => string): string {
   switch (type) {
     case "VIDEO":
-      return "Video";
+      return t("courses.player.type.video");
     case "QUIZ":
-      return "Trắc nghiệm";
+      return t("courses.player.type.quiz");
     case "DISCUSSION":
-      return "Thảo luận";
+      return t("courses.player.type.discussion");
     default:
-      return "Bài đọc";
+      return t("courses.player.type.reading");
   }
 }
