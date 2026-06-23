@@ -87,9 +87,9 @@ export default function Landing() {
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
             <Image
               src="/icon.ico"
-              alt="Little House"
-              width={30}
-              height={30}
+              alt="the Little House"
+              width={60}
+              height={60}
               style={{ objectFit: "contain" }}
             />
             <Typography
@@ -100,7 +100,7 @@ export default function Landing() {
                 letterSpacing: "-0.02em",
               }}
             >
-              Little House
+              the Little House
             </Typography>
           </Box>
 
@@ -245,7 +245,9 @@ export default function Landing() {
               </Typography>
 
               {/* accent rule */}
-              <Box sx={{ width: 64, height: 4, borderRadius: 2, bgcolor: "primary.main", mt: 2.5 }} />
+              <Box
+                sx={{ width: 64, height: 4, borderRadius: 2, bgcolor: "primary.main", mt: 2.5 }}
+              />
 
               <Typography
                 sx={{ mt: 2, color: "text.secondary", maxWidth: "34ch" }}

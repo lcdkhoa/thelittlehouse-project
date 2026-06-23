@@ -1,10 +1,7 @@
 "use client";
 
 import { Box, Paper, Typography } from "@mui/material";
-import Image from "next/image";
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { HOME } from "@/configs/constants";
 
 /**
  * Centered card layout shared by the auth pages (login / signup / verify).
@@ -34,18 +31,6 @@ export default function AuthShell({
       }}
     >
       <Box sx={{ width: "100%", maxWidth: 420 }}>
-        <Box sx={{ display: "flex", justifyContent: "center", mb: 3 }}>
-          <Link href={HOME} aria-label="Home">
-            <Image
-              src="/icon.ico"
-              alt="Logo"
-              width={44}
-              height={44}
-              style={{ objectFit: "contain" }}
-            />
-          </Link>
-        </Box>
-
         <Paper
           elevation={2}
           sx={{

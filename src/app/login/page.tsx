@@ -137,39 +137,46 @@ export default function LoginPage() {
             </Stack>
           </Box>
 
-          <Stack
-            direction="row"
-            sx={{ mt: 2, justifyContent: "space-between", flexWrap: "wrap", gap: 1 }}
-          >
-            <MuiLink
-              component="button"
-              type="button"
-              variant="body2"
-              onClick={() => {
-                setMode(mode === "password" ? "magic" : "password");
-                setError(null);
-              }}
-            >
-              {mode === "password" ? t("auth.login.useMagicLink") : t("auth.login.usePassword")}
-            </MuiLink>
-            <MuiLink component={Link} href="/forgot-password" variant="body2">
-              {t("auth.login.forgotPassword")}
-            </MuiLink>
-          </Stack>
+          <Stack spacing={2} sx={{ mt: 2, alignItems: "center" }}>
+            {mode === "password" && (
+              <MuiLink component={Link} href="/forgot-password" variant="body2" underline="hover">
+                {t("auth.login.forgotPassword")}
+              </MuiLink>
+            )}
 
-          <Box sx={{ mt: 1.5, textAlign: "center" }}>
-            <MuiLink
-              component="button"
-              type="button"
-              variant="body2"
-              onClick={() => {
-                setMode("qr");
-                setError(null);
-              }}
+            <Stack
+              direction="row"
+              spacing={2}
+              divider={
+                <Box sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: "text.disabled" }} />
+              }
             >
-              {t("auth.login.useQr")}
-            </MuiLink>
-          </Box>
+              <MuiLink
+                component="button"
+                type="button"
+                variant="body2"
+                underline="hover"
+                onClick={() => {
+                  setMode(mode === "password" ? "magic" : "password");
+                  setError(null);
+                }}
+              >
+                {mode === "password" ? t("auth.login.useMagicLink") : t("auth.login.usePassword")}
+              </MuiLink>
+              <MuiLink
+                component="button"
+                type="button"
+                variant="body2"
+                underline="hover"
+                onClick={() => {
+                  setMode("qr");
+                  setError(null);
+                }}
+              >
+                {t("auth.login.useQr")}
+              </MuiLink>
+            </Stack>
+          </Stack>
         </>
       )}
     </AuthShell>
