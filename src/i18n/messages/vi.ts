@@ -298,6 +298,9 @@ export const vi = {
       publishedSwitch: "Đã xuất bản (học viên thấy được)",
       saveInfo: "Lưu thông tin",
       content: "Nội dung khoá học",
+      delete: "Xoá khoá học",
+      deleteConfirm: "Xoá khoá học “{title}” cùng toàn bộ mô-đun và bài học? Không thể hoàn tác.",
+      deleted: "Đã xoá khoá học",
     },
     section: {
       add: "Thêm sub-module",
@@ -332,6 +335,7 @@ export const vi = {
       add: "Thêm bài học",
       addSubmit: "Thêm",
       deleteConfirm: "Xoá bài học “{title}”?",
+      deleteButton: "Xoá bài học",
       deleted: "Đã xoá bài học",
       added: "Đã thêm bài học",
       saveError: "Lưu thất bại.",

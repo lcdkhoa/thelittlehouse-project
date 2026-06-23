@@ -21,6 +21,7 @@ import { useState } from "react";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -76,6 +77,23 @@ export default function LessonEditor({
   // Metadata now lives in a right-side drawer (mirrors the Course details
   // drawer) so the content editor gets the full working area.
   const [infoOpen, setInfoOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const deleteLesson = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/lessons/${lesson.id}`, { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
+      snackbar.success(t("teach.lesson.deleted"));
+      // Navigate back to the course; this component then unmounts.
+      router.push(`/teach/courses/${lesson.courseId}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+      setBusy(false);
+    }
+  };
 
   // Rules available for the current type; coerce the stored rule into a valid
   // one when the type changes (e.g. switching READING→VIDEO).
@@ -339,7 +357,8 @@ export default function LessonEditor({
           direction="row"
           spacing={1.5}
           sx={{
-            justifyContent: "flex-end",
+            justifyContent: "space-between",
+            alignItems: "center",
             pt: 2,
             mt: 1,
             borderTop: "1px solid",
@@ -347,14 +366,48 @@ export default function LessonEditor({
             flexShrink: 0,
           }}
         >
-          <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
-            {t("common.close")}
+          <Button color="error" onClick={() => setConfirmDelete(true)} disabled={busy}>
+            {t("teach.lesson.deleteButton")}
           </Button>
-          <Button variant="contained" onClick={saveMeta} disabled={busy}>
-            {t("teach.lesson.saveMeta")}
-          </Button>
+          <Stack direction="row" spacing={1.5}>
+            <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
+              {t("common.close")}
+            </Button>
+            <Button variant="contained" onClick={saveMeta} disabled={busy}>
+              {t("teach.lesson.saveMeta")}
+            </Button>
+          </Stack>
         </Stack>
       </Drawer>
+
+      <ModernDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        maxWidth="xs"
+        title={t("teach.confirmDelete.title")}
+        footer={
+          <>
+            <Button onClick={() => setConfirmDelete(false)} disabled={busy}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="contained"
+              color="error"
+              disabled={busy}
+              onClick={() => {
+                setConfirmDelete(false);
+                deleteLesson();
+              }}
+            >
+              {t("common.delete")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">
+          {t("teach.lesson.deleteConfirm", { title: lesson.title })}
+        </Typography>
+      </ModernDialog>
 
       {type === "READING" ? (
         <>

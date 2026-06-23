@@ -299,6 +299,9 @@ export const en: Messages = {
       publishedSwitch: "Published (visible to learners)",
       saveInfo: "Save details",
       content: "Course content",
+      delete: "Delete course",
+      deleteConfirm: "Delete course “{title}” and all its modules and lessons? This can't be undone.",
+      deleted: "Course deleted",
     },
     section: {
       add: "Add sub-module",
@@ -333,6 +336,7 @@ export const en: Messages = {
       add: "Add lesson",
       addSubmit: "Add",
       deleteConfirm: "Delete lesson “{title}”?",
+      deleteButton: "Delete lesson",
       deleted: "Lesson deleted",
       added: "Lesson added",
       saveError: "Failed to save.",

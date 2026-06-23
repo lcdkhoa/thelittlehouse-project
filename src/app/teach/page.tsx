@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { Box, Button, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { COURSE_CARD_SELECT } from "@/utils/get-course";
 import { HOME } from "@/configs/constants";
 import CreateCourseButton from "./components/CreateCourseButton";
+import TeachCourseCard from "./components/TeachCourseCard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,29 +63,15 @@ export default async function TeachDashboard() {
       ) : (
         <Stack spacing={2}>
           {courses.map((course: Prisma.CourseGetPayload<{ select: typeof COURSE_CARD_SELECT }>) => (
-            <Link
+            <TeachCourseCard
               key={course.id}
-              href={`/teach/courses/${course.id}`}
-              style={{ textDecoration: "none" }}
-            >
-              <Card elevation={1} sx={{ borderRadius: "14px", "&:hover": { boxShadow: 4 } }}>
-                <CardContent>
-                  <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-                    <Typography variant="h5" sx={{ flex: 1 }}>
-                      {course.title}
-                    </Typography>
-                    <Chip
-                      size="small"
-                      color={course.published ? "success" : "warning"}
-                      label={course.published ? t("teach.dashboard.published") : t("teach.dashboard.draft")}
-                    />
-                  </Stack>
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                    /{course.slug}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Link>
+              course={{
+                id: course.id,
+                title: course.title,
+                slug: course.slug,
+                published: course.published,
+              }}
+            />
           ))}
         </Stack>
       )}
