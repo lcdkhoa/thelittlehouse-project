@@ -74,6 +74,14 @@ export default function LessonPane({
     setCriteriaMet(rule === "MANUAL");
   }, [lesson?.id, rule]);
 
+  // Soft navigation (sidebar / prev / next) reuses this scroll container, so it
+  // keeps the previous lesson's scrollTop. Reset to the top on every lesson change
+  // so new content opens at the start — otherwise a lesson opened at the bottom can
+  // accidentally satisfy the SCROLL_END completion rule.
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [lesson?.id]);
+
   // MIN_TIME (reading): satisfied after dwelling for `threshold` seconds.
   useEffect(() => {
     if (rule !== "MIN_TIME") return;

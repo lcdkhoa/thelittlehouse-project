@@ -4,7 +4,7 @@ import { SettingsOutlined } from "@mui/icons-material";
 import { Box, IconButton, Tooltip } from "@mui/material";
 import { ThemeProvider as MUIThemeProvider } from "@mui/material/styles";
 import type { ReactNode } from "react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import HeaderWeatherWidget from "@/components/Header/components/HeaderWeatherWidget";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useTheme } from "@/contexts/ThemeContext";
@@ -87,8 +87,10 @@ function Chrome({ progress, rail, pane }: { progress: ReactNode; rail: ReactNode
         <Box
           sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: { xs: "column", md: "row" } }}
         >
-          {!settings.focusMode ? rail : null}
-          {pane}
+          {/* Keyed so React doesn't treat these prop-passed nodes as an unkeyed
+              list; Fragment is layout-transparent so flex sizing is unaffected. */}
+          {!settings.focusMode ? <Fragment key="rail">{rail}</Fragment> : null}
+          <Fragment key="pane">{pane}</Fragment>
         </Box>
       </Box>
 
