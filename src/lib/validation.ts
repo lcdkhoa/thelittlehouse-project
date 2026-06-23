@@ -233,3 +233,12 @@ export const adminBanSchema = z.object({
   // Ban duration in seconds; omitted = permanent.
   banExpiresIn: z.number().int().positive().optional(),
 });
+
+// Reset learner progress (LessonProgress rows) inside one course. Enrollment is
+// kept — only the per-lesson progress is wiped. `courseId` comes from the route.
+//   - userId omitted   → reset for every learner (lesson-wide / course-wide).
+//   - lessonId omitted → reset across the whole course; else just that lesson.
+export const adminResetProgressSchema = z.object({
+  userId: z.string().min(1).optional(),
+  lessonId: z.string().min(1).optional(),
+});

@@ -71,6 +71,9 @@ export default function CoursesTable({ courses }: { courses: Row[] }) {
                     <Button component={Link} href={`/courses/${c.slug}`} size="small">
                       {t("admin.courses.open")}
                     </Button>
+                    <Button component={Link} href={`/admin/courses/${c.id}`} size="small">
+                      {t("admin.courses.progress")}
+                    </Button>
                     <Button component={Link} href={`/teach/courses/${c.id}`} size="small">
                       {t("admin.courses.edit")}
                     </Button>
