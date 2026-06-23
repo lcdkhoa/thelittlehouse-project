@@ -22,6 +22,9 @@ export interface PlayerLesson {
   optional: boolean;
   estimatedMinutes: number | null;
   videoUrl: string | null;
+  completionRule: string;
+  completionThreshold: number | null;
+  completionEnforced: boolean;
   status: LessonStatus;
 }
 
@@ -126,6 +129,9 @@ export async function getCoursePlayerData(
         optional: l.optional,
         estimatedMinutes: l.estimatedMinutes,
         videoUrl: lock.locked ? null : l.videoUrl,
+        completionRule: l.completionRule,
+        completionThreshold: l.completionThreshold,
+        completionEnforced: l.completionEnforced,
         status,
       };
     });

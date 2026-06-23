@@ -64,8 +64,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await prisma.$transaction(async (tx) => {
       const quiz = await tx.quiz.upsert({
         where: { lessonId: id },
-        update: { passingScore: data.passingScore },
-        create: { lessonId: id, passingScore: data.passingScore },
+        update: { passingScore: data.passingScore, required: data.required },
+        create: { lessonId: id, passingScore: data.passingScore, required: data.required },
       });
       await tx.question.deleteMany({ where: { quizId: quiz.id } });
       for (const [qi, q] of data.questions.entries()) {
@@ -77,6 +77,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
             explanation: q.explanation,
             points: q.points,
             sortOrder: qi,
+            atSeconds: q.atSeconds ?? null,
             options: {
               create: q.options.map((o, oi) => ({
                 text: o.text,

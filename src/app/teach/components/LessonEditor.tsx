@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   Chip,
+  Divider,
   Drawer,
   FormControlLabel,
   IconButton,
@@ -23,6 +24,12 @@ import ModernAlert from "@/components/ModernAlert";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import {
+  effectiveThreshold,
+  ruleHasThreshold,
+  rulesForType,
+  thresholdUnit,
+} from "@/lib/lesson-completion";
 import { LESSON_TYPES } from "@/lib/validation";
 import QuizEditor from "./QuizEditor";
 
@@ -33,6 +40,9 @@ interface LessonData {
   optional: boolean;
   estimatedMinutes: number | null;
   videoUrl: string | null;
+  completionRule: string;
+  completionThreshold: number | null;
+  completionEnforced: boolean;
   moduleTitle: string;
   courseId: string;
   courseSlug: string;
@@ -48,11 +58,24 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
   const [minutes, setMinutes] = useState(lesson.estimatedMinutes?.toString() ?? "");
   const [videoUrl, setVideoUrl] = useState(lesson.videoUrl ?? "");
   const [videoDialog, setVideoDialog] = useState(false);
+  const [completionRule, setCompletionRule] = useState(lesson.completionRule);
+  const [completionThreshold, setCompletionThreshold] = useState(
+    lesson.completionThreshold?.toString() ?? "",
+  );
+  const [completionEnforced, setCompletionEnforced] = useState(lesson.completionEnforced);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Metadata now lives in a right-side drawer (mirrors the Course details
   // drawer) so the content editor gets the full working area.
   const [infoOpen, setInfoOpen] = useState(false);
+
+  // Rules available for the current type; coerce the stored rule into a valid
+  // one when the type changes (e.g. switching READING→VIDEO).
+  const availableRules = rulesForType(type);
+  const rule = availableRules.includes(completionRule as never)
+    ? completionRule
+    : availableRules[0];
+  const unit = thresholdUnit(rule);
 
   const saveMeta = async () => {
     setBusy(true);
@@ -67,6 +90,10 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
           optional,
           estimatedMinutes: minutes ? Number(minutes) : undefined,
           videoUrl: type === "VIDEO" ? videoUrl || null : null,
+          completionRule: rule,
+          completionThreshold:
+            ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
+          completionEnforced,
         }),
       });
       const json = await res.json();
@@ -225,6 +252,63 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
               />
             </Box>
           ) : null}
+
+          {/* ── Completion criteria ── */}
+          <Divider sx={{ pt: 0.5 }} />
+          <Typography variant="subtitle2">{t("teach.lesson.completion.title")}</Typography>
+          {type === "QUIZ" ? (
+            <Typography variant="body2" color="text.secondary">
+              {t("teach.lesson.completion.quizNote")}
+            </Typography>
+          ) : (
+            <>
+              <ModernTextField
+                select
+                label={t("teach.lesson.completion.rule")}
+                value={rule}
+                onChange={(e) => setCompletionRule(e.target.value)}
+                fullWidth
+              >
+                {availableRules.map((r) => (
+                  <MenuItem key={r} value={r}>
+                    {t(`teach.lesson.completion.rules.${r}`)}
+                  </MenuItem>
+                ))}
+              </ModernTextField>
+              {ruleHasThreshold(rule) ? (
+                <ModernTextField
+                  label={
+                    unit === "percent"
+                      ? t("teach.lesson.completion.thresholdPercent")
+                      : t("teach.lesson.completion.thresholdSeconds")
+                  }
+                  type="number"
+                  value={completionThreshold}
+                  onChange={(e) => setCompletionThreshold(e.target.value)}
+                  placeholder={String(effectiveThreshold(rule, null))}
+                  fullWidth
+                />
+              ) : null}
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={completionEnforced}
+                    onChange={(e) => setCompletionEnforced(e.target.checked)}
+                  />
+                }
+                label={
+                  completionEnforced
+                    ? t("teach.lesson.completion.enforced")
+                    : t("teach.lesson.completion.soft")
+                }
+              />
+              {type === "VIDEO" ? (
+                <Typography variant="caption" color="text.secondary">
+                  {t("teach.lesson.completion.videoQuizHint")}
+                </Typography>
+              ) : null}
+            </>
+          )}
         </Stack>
         <Stack
           direction="row"
@@ -260,6 +344,16 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
             {t("teach.lesson.quizContent")}
           </Typography>
           <QuizEditor lessonId={lesson.id} />
+        </>
+      ) : type === "VIDEO" ? (
+        <>
+          <Typography variant="h5" sx={{ mb: 0.5 }}>
+            {t("teach.lesson.videoQuestions")}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            {t("teach.lesson.videoQuestionsHint")}
+          </Typography>
+          <QuizEditor lessonId={lesson.id} videoMode />
         </>
       ) : type === "DISCUSSION" ? (
         <ModernAlert severity="info">{t("teach.lesson.discussionInfo")}</ModernAlert>

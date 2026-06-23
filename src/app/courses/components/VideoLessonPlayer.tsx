@@ -1,0 +1,502 @@
+"use client";
+
+import { Box, Button, Checkbox, FormControlLabel, Radio, Stack, Typography } from "@mui/material";
+import { useRouter } from "nextjs-toploader/app";
+import { useCallback, useEffect, useRef, useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
+import { useTranslation } from "@/contexts/LocaleContext";
+
+// ── Source detection ──────────────────────────────────────────────────────────
+type VideoKind = "youtube" | "vimeo" | "direct";
+function youTubeId(url: string): string | null {
+  for (const re of [
+    /youtube\.com\/watch\?v=([^&?/\s]+)/,
+    /youtu\.be\/([^&?/\s]+)/,
+    /youtube\.com\/embed\/([^&?/\s]+)/,
+    /youtube\.com\/shorts\/([^&?/\s]+)/,
+  ]) {
+    const m = url.match(re);
+    if (m) return m[1];
+  }
+  return null;
+}
+function vimeoId(url: string): string | null {
+  const m = url.match(/vimeo\.com\/(\d+)/);
+  return m ? m[1] : null;
+}
+function kindOf(url: string): VideoKind {
+  if (youTubeId(url)) return "youtube";
+  if (vimeoId(url)) return "vimeo";
+  return "direct";
+}
+
+// ── Minimal typings for the externally-loaded player SDKs ──────────────────────
+interface YTPlayer {
+  getCurrentTime(): number;
+  getDuration(): number;
+  pauseVideo(): void;
+  playVideo(): void;
+  destroy(): void;
+}
+interface VimeoPlayer {
+  pause(): Promise<unknown>;
+  play(): Promise<unknown>;
+  on(event: string, cb: (data: { seconds: number; duration: number }) => void): void;
+  destroy(): Promise<unknown>;
+}
+type WindowWithSdks = Window & {
+  YT?: { Player: new (el: Element, cfg: unknown) => YTPlayer; PlayerState: { ENDED: number } };
+  onYouTubeIframeAPIReady?: () => void;
+  Vimeo?: { Player: new (el: Element, cfg: unknown) => VimeoPlayer };
+};
+
+function loadScriptOnce(src: string, id: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (document.getElementById(id)) return resolve();
+    const s = document.createElement("script");
+    s.id = id;
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error(`failed to load ${src}`));
+    document.head.appendChild(s);
+  });
+}
+
+/** Unified playback controller across the three source kinds. */
+interface Controller {
+  getTime(): number;
+  getDuration(): number;
+  pause(): void;
+  play(): void;
+  destroy(): void;
+}
+
+interface Option {
+  id: string;
+  text: string;
+}
+interface Question {
+  id: string;
+  prompt: string;
+  type: string;
+  atSeconds: number | null;
+  options: Option[];
+}
+interface SubmitResult {
+  score: number;
+  passed: boolean;
+  passingScore: number;
+}
+
+/**
+ * Video lesson player with watch tracking + in-video questions across YouTube,
+ * Vimeo and direct uploads. A shared tick reads the current time (so seeking the
+ * scrubber to the threshold still counts — Coursera-style), pauses at each
+ * checkpoint to ask its question, and grades via the existing /quiz/submit.
+ */
+export default function VideoLessonPlayer({
+  lessonId,
+  url,
+  title,
+  watchThresholdPct,
+  isAuthenticated,
+  preview,
+  onWatchedEnough,
+}: {
+  lessonId: string;
+  url: string;
+  title: string;
+  watchThresholdPct: number;
+  isAuthenticated: boolean;
+  preview: boolean;
+  onWatchedEnough: () => void;
+}) {
+  const router = useRouter();
+  const { t } = useTranslation();
+  const kind = kindOf(url);
+
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const controllerRef = useRef<Controller | null>(null);
+
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [required, setRequired] = useState(true);
+  const [answers, setAnswers] = useState<Record<string, string[]>>({});
+  const [answered, setAnswered] = useState<Set<string>>(new Set());
+  const [activeQ, setActiveQ] = useState<Question | null>(null);
+  const [result, setResult] = useState<SubmitResult | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Mirror state into refs so the long-lived poll/SDK callbacks read fresh values.
+  const questionsRef = useRef(questions);
+  const requiredRef = useRef(required);
+  const answeredRef = useRef(answered);
+  const activeQRef = useRef(activeQ);
+  const resultRef = useRef(result);
+  const answersRef = useRef(answers);
+  const watchedFired = useRef(false);
+  useEffect(() => {
+    questionsRef.current = questions;
+  }, [questions]);
+  useEffect(() => {
+    requiredRef.current = required;
+  }, [required]);
+  useEffect(() => {
+    answeredRef.current = answered;
+  }, [answered]);
+  useEffect(() => {
+    activeQRef.current = activeQ;
+  }, [activeQ]);
+  useEffect(() => {
+    resultRef.current = result;
+  }, [result]);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  // Fetch in-video questions (works for any source — the timestamps drive pauses).
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/lessons/${lessonId}/quiz`);
+        const json = await res.json();
+        if (active && res.ok && json.success && json.data) {
+          const qs: Question[] = [...json.data.questions].sort(
+            (a, b) => (a.atSeconds ?? Infinity) - (b.atSeconds ?? Infinity),
+          );
+          setQuestions(qs);
+          setRequired(json.data.required ?? true);
+        }
+      } catch {
+        /* no questions → plain watch tracking */
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [lessonId]);
+
+  const finalize = useCallback(async () => {
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers: answersRef.current }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setResult(json.data);
+        if (json.data.passed) {
+          onWatchedEnough();
+          if (!preview) router.refresh();
+        }
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }, [lessonId, preview, router, onWatchedEnough]);
+
+  const nextUnanswered = useCallback(
+    (ans: Set<string>) => questionsRef.current.find((q) => !ans.has(q.id)) ?? null,
+    [],
+  );
+
+  // Shared per-frame logic. Reads refs only, so it's safe in SDK callbacks.
+  const tick = useCallback(
+    (time: number, duration: number) => {
+      const qs = questionsRef.current;
+      // Questions gate completion only when the quiz is marked required.
+      const gated = qs.length > 0 && requiredRef.current;
+
+      // Show the next due checkpoint — required or not (engagement either way).
+      if (qs.length > 0 && !activeQRef.current && !resultRef.current) {
+        const due = qs.find(
+          (q) => q.atSeconds != null && time >= q.atSeconds && !answeredRef.current.has(q.id),
+        );
+        if (due) {
+          controllerRef.current?.pause();
+          activeQRef.current = due;
+          setActiveQ(due);
+        }
+      }
+
+      // Watch-to-end completes the lesson unless required questions gate it.
+      // Seeking counts because we read `time`.
+      if (
+        !gated &&
+        !watchedFired.current &&
+        duration > 0 &&
+        (time / duration) * 100 >= watchThresholdPct
+      ) {
+        watchedFired.current = true;
+        onWatchedEnough();
+      }
+    },
+    [watchThresholdPct, onWatchedEnough],
+  );
+
+  const handleEnded = useCallback(() => {
+    // Only required questions gate completion (and thus need grading at the end).
+    if (!requiredRef.current || questionsRef.current.length === 0 || resultRef.current) return;
+    const next = nextUnanswered(answeredRef.current);
+    if (next) {
+      activeQRef.current = next;
+      setActiveQ(next);
+    } else {
+      void finalize();
+    }
+  }, [nextUnanswered, finalize]);
+
+  // ── Set up the player + a polling loop for the current time ──
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval> | null = null;
+    let cancelled = false;
+    const w = window as WindowWithSdks;
+
+    const startPolling = () => {
+      interval = setInterval(() => {
+        const c = controllerRef.current;
+        if (c) tick(c.getTime(), c.getDuration());
+      }, 400);
+    };
+
+    if (kind === "direct") {
+      const v = videoRef.current;
+      if (v) {
+        controllerRef.current = {
+          getTime: () => v.currentTime,
+          getDuration: () => v.duration || 0,
+          pause: () => v.pause(),
+          play: () => void v.play().catch(() => {}),
+          destroy: () => {},
+        };
+        startPolling();
+      }
+    } else if (kind === "youtube") {
+      const id = youTubeId(url);
+      loadScriptOnce("https://www.youtube.com/iframe_api", "yt-iframe-api").then(() => {
+        const create = () => {
+          if (cancelled || !hostRef.current || !w.YT) return;
+          // The YT events hand back the player as `event.target`, so we don't
+          // need an outer reference to it.
+          new w.YT.Player(hostRef.current, {
+            videoId: id,
+            playerVars: { rel: 0, modestbranding: 1 },
+            events: {
+              onReady: (e: { target: YTPlayer }) => {
+                const p = e.target;
+                controllerRef.current = {
+                  getTime: () => p.getCurrentTime() || 0,
+                  getDuration: () => p.getDuration() || 0,
+                  pause: () => p.pauseVideo(),
+                  play: () => p.playVideo(),
+                  destroy: () => p.destroy(),
+                };
+                startPolling();
+              },
+              onStateChange: (e: { data: number }) => {
+                if (w.YT && e.data === w.YT.PlayerState.ENDED) handleEnded();
+              },
+            },
+          });
+        };
+        // The API may need a moment to attach YT.Player.
+        if (w.YT?.Player) create();
+        else {
+          const prev = w.onYouTubeIframeAPIReady;
+          w.onYouTubeIframeAPIReady = () => {
+            prev?.();
+            create();
+          };
+        }
+      });
+    } else {
+      // Vimeo
+      loadScriptOnce("https://player.vimeo.com/api/player.js", "vimeo-sdk").then(() => {
+        if (cancelled || !hostRef.current || !w.Vimeo) return;
+        const player = new w.Vimeo.Player(hostRef.current, { url, responsive: true });
+        let last = 0;
+        let dur = 0;
+        player.on("timeupdate", (d) => {
+          last = d.seconds;
+          dur = d.duration;
+          tick(last, dur);
+        });
+        player.on("seeked", (d) => {
+          last = d.seconds;
+          dur = d.duration;
+          tick(last, dur);
+        });
+        player.on("ended", () => handleEnded());
+        controllerRef.current = {
+          getTime: () => last,
+          getDuration: () => dur,
+          pause: () => void player.pause(),
+          play: () => void player.play(),
+          destroy: () => void player.destroy(),
+        };
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      if (interval) clearInterval(interval);
+      controllerRef.current?.destroy();
+      controllerRef.current = null;
+    };
+  }, [kind, url, tick, handleEnded]);
+
+  const select = (q: Question, optionId: string) => {
+    setAnswers((prev) => {
+      const cur = prev[q.id] ?? [];
+      if (q.type === "MULTIPLE_CHOICE") {
+        return {
+          ...prev,
+          [q.id]: cur.includes(optionId) ? cur.filter((x) => x !== optionId) : [...cur, optionId],
+        };
+      }
+      return { ...prev, [q.id]: [optionId] };
+    });
+  };
+
+  const confirmAnswer = () => {
+    if (!activeQ) return;
+    const nextAnswered = new Set(answered).add(activeQ.id);
+    answeredRef.current = nextAnswered;
+    setAnswered(nextAnswered);
+    setActiveQ(null);
+    activeQRef.current = null;
+    // Required quiz: grade once every question is answered. Optional: just resume
+    // (the questions don't gate completion — watch-to-end / manual does).
+    if (requiredRef.current && !nextUnanswered(nextAnswered)) void finalize();
+    else controllerRef.current?.play();
+  };
+
+  const retry = () => {
+    setResult(null);
+    resultRef.current = null;
+    setAnswers({});
+    answersRef.current = {};
+    setAnswered(new Set());
+    answeredRef.current = new Set();
+    controllerRef.current?.play();
+  };
+
+  const hasQuiz = questions.length > 0;
+
+  return (
+    <Box>
+      {kind === "direct" ? (
+        <Box
+          component="video"
+          ref={videoRef}
+          controls
+          preload="metadata"
+          src={url}
+          title={title}
+          onTimeUpdate={() => {
+            const v = videoRef.current;
+            if (v) tick(v.currentTime, v.duration || 0);
+          }}
+          onSeeked={() => {
+            const v = videoRef.current;
+            if (v) tick(v.currentTime, v.duration || 0);
+          }}
+          onEnded={handleEnded}
+          sx={{
+            width: "100%",
+            borderRadius: 3,
+            backgroundColor: "#000",
+            border: (theme) =>
+              `1px solid ${theme.palette.mode === "light" ? "rgba(79,70,229,0.15)" : "rgba(165,180,252,0.2)"}`,
+          }}
+        />
+      ) : (
+        <Box
+          sx={{
+            position: "relative",
+            width: "100%",
+            paddingBottom: "56.25%",
+            borderRadius: 3,
+            overflow: "hidden",
+            border: (theme) =>
+              `1px solid ${theme.palette.mode === "light" ? "rgba(79,70,229,0.15)" : "rgba(165,180,252,0.2)"}`,
+            "& iframe": { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 },
+          }}
+        >
+          <Box ref={hostRef} sx={{ position: "absolute", inset: 0 }} />
+        </Box>
+      )}
+
+      {hasQuiz ? (
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+          {t("courses.video.checkpointHint")}
+        </Typography>
+      ) : null}
+
+      {result ? (
+        <ModernAlert severity={result.passed ? "success" : "warning"} sx={{ mt: 2 }}>
+          {t("courses.quiz.yourScore")} <b>{result.score}%</b> —{" "}
+          {result.passed
+            ? t("courses.quiz.passed")
+            : t("courses.quiz.failed", { score: result.passingScore })}
+          {!result.passed ? (
+            <Box sx={{ mt: 1 }}>
+              <Button size="small" variant="outlined" onClick={retry}>
+                {t("courses.video.rewatch")}
+              </Button>
+            </Box>
+          ) : null}
+        </ModernAlert>
+      ) : null}
+
+      {/* Checkpoint question — blocks until answered. */}
+      <ModernDialog
+        open={activeQ !== null}
+        onClose={() => {}}
+        maxWidth="sm"
+        title={t("courses.video.checkpointTitle")}
+        footer={
+          <Button
+            variant="contained"
+            disabled={!activeQ || (answers[activeQ.id]?.length ?? 0) === 0 || submitting}
+            onClick={confirmAnswer}
+          >
+            {t("courses.video.continue")}
+          </Button>
+        }
+      >
+        {activeQ ? (
+          <Stack spacing={1}>
+            {!isAuthenticated ? (
+              <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
+            ) : null}
+            <Typography variant="body1" sx={{ fontWeight: 600 }}>
+              {activeQ.prompt}
+            </Typography>
+            {activeQ.options.map((o) => {
+              const checked = (answers[activeQ.id] ?? []).includes(o.id);
+              return (
+                <FormControlLabel
+                  key={o.id}
+                  control={
+                    activeQ.type === "MULTIPLE_CHOICE" ? (
+                      <Checkbox checked={checked} onChange={() => select(activeQ, o.id)} />
+                    ) : (
+                      <Radio checked={checked} onChange={() => select(activeQ, o.id)} />
+                    )
+                  }
+                  label={o.text}
+                />
+              );
+            })}
+          </Stack>
+        ) : null}
+      </ModernDialog>
+    </Box>
+  );
+}

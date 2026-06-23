@@ -4,15 +4,17 @@ import { ArrowBack, ArrowForward, EventBusyOutlined, ScheduleOutlined } from "@m
 import { Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
-import VideoEmbed from "@/components/content/VideoEmbed";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { effectiveThreshold, WATCH_END_DEFAULT_PCT } from "@/lib/lesson-completion";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
 import QuizRunner from "./QuizRunner";
 import UnlockForm from "./UnlockForm";
+import VideoLessonPlayer from "./VideoLessonPlayer";
 
 export default function LessonPane({
   courseId,
@@ -40,6 +42,35 @@ export default function LessonPane({
   nextHref: string | null;
 }) {
   const { t } = useTranslation();
+
+  // ── Completion criteria gating (client-tracked for reading/video) ──
+  // Hooks must run before the early return, so read config defensively.
+  const rule = lesson?.completionRule ?? "MANUAL";
+  const enforced = lesson?.completionEnforced ?? true;
+  const watchPct = effectiveThreshold(rule, lesson?.completionThreshold) || WATCH_END_DEFAULT_PCT;
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [criteriaMet, setCriteriaMet] = useState(false);
+
+  // Reset when the lesson changes; MANUAL has nothing to wait for.
+  useEffect(() => {
+    setCriteriaMet(rule === "MANUAL");
+  }, [lesson?.id, rule]);
+
+  // MIN_TIME (reading): satisfied after dwelling for `threshold` seconds.
+  useEffect(() => {
+    if (rule !== "MIN_TIME") return;
+    const secs = effectiveThreshold(rule, lesson?.completionThreshold);
+    const id = setTimeout(() => setCriteriaMet(true), secs * 1000);
+    return () => clearTimeout(id);
+  }, [rule, lesson?.id, lesson?.completionThreshold]);
+
+  // SCROLL_END (reading): satisfied when the content is scrolled to the bottom.
+  const handleScroll = () => {
+    if (rule !== "SCROLL_END") return;
+    const el = scrollRef.current;
+    if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 32) setCriteriaMet(true);
+  };
+
   if (!lesson || !module) {
     return (
       <Box sx={{ flex: 1, p: { xs: 3, md: 6 } }}>
@@ -51,11 +82,14 @@ export default function LessonPane({
     );
   }
 
+  // QUIZ lessons complete by passing the quiz (QuizRunner) — no manual button.
+  const autoComplete = lesson.type === "QUIZ";
+
   return (
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {/* Scrollable content — only this area scrolls, so the nav bar below stays
           pinned regardless of content length. */}
-      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+      <Box ref={scrollRef} onScroll={handleScroll} sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
         <Box sx={{ maxWidth: 900, mx: "auto", p: { xs: 3, md: 6 } }}>
           {preview ? (
             <ModernAlert severity="info" sx={{ mb: 3 }}>
@@ -83,6 +117,8 @@ export default function LessonPane({
               currentUserId={currentUserId}
               canModerate={canModerate}
               preview={preview}
+              watchThresholdPct={watchPct}
+              onWatchedEnough={() => setCriteriaMet(true)}
               t={t}
             />
           )}
@@ -97,6 +133,10 @@ export default function LessonPane({
                 completed={lesson.status === "COMPLETED"}
                 isAuthenticated={isAuthenticated}
                 preview={preview}
+                completionRule={rule}
+                completionEnforced={enforced}
+                criteriaMet={criteriaMet}
+                autoComplete={autoComplete}
               />
             </Box>
           ) : null}
@@ -159,6 +199,8 @@ function LessonBody({
   currentUserId,
   canModerate,
   preview,
+  watchThresholdPct,
+  onWatchedEnough,
   t,
 }: {
   type: string;
@@ -170,11 +212,21 @@ function LessonBody({
   currentUserId: string | null;
   canModerate: boolean;
   preview: boolean;
+  watchThresholdPct: number;
+  onWatchedEnough: () => void;
   t: TFn;
 }) {
   if (type === "VIDEO") {
     return videoUrl ? (
-      <VideoEmbed url={videoUrl} title={title} />
+      <VideoLessonPlayer
+        lessonId={lessonId}
+        url={videoUrl}
+        title={title}
+        watchThresholdPct={watchThresholdPct}
+        isAuthenticated={isAuthenticated}
+        preview={preview}
+        onWatchedEnough={onWatchedEnough}
+      />
     ) : (
       <EmptyNote text={t("courses.player.noVideoSource")} />
     );

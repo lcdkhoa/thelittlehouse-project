@@ -12,6 +12,7 @@ import {
   MenuItem,
   Paper,
   Stack,
+  Switch,
   Typography,
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
@@ -28,6 +29,8 @@ type Question = {
   type: string;
   points: number;
   explanation: string;
+  // In-video checkpoint timestamp (seconds). "" = end-of-lesson question.
+  atSeconds: string;
   options: Option[];
 };
 
@@ -36,6 +39,7 @@ const emptyQuestion = (): Question => ({
   type: "SINGLE_CHOICE",
   points: 1,
   explanation: "",
+  atSeconds: "",
   options: [
     { text: "", isCorrect: true },
     { text: "", isCorrect: false },
@@ -44,13 +48,14 @@ const emptyQuestion = (): Question => ({
 
 // Memoized for the same reason as BlockEditor: avoid re-rendering the quiz
 // builder on every metadata keystroke in the parent lesson editor.
-function QuizEditor({ lessonId }: { lessonId: string }) {
+function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMode?: boolean }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [passingScore, setPassingScore] = useState(70);
+  const [required, setRequired] = useState(true);
   const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
 
   useEffect(() => {
@@ -63,6 +68,7 @@ function QuizEditor({ lessonId }: { lessonId: string }) {
           throw new Error(json.error ?? t("teach.quiz.loadError"));
         if (active && json.data) {
           setPassingScore(json.data.passingScore ?? 70);
+          setRequired(json.data.required ?? true);
           setQuestions(
             json.data.questions.map(
               (q: {
@@ -70,12 +76,14 @@ function QuizEditor({ lessonId }: { lessonId: string }) {
                 type: string;
                 points: number;
                 explanation: string | null;
+                atSeconds: number | null;
                 options: Option[];
               }) => ({
                 prompt: q.prompt,
                 type: q.type,
                 points: q.points,
                 explanation: q.explanation ?? "",
+                atSeconds: q.atSeconds != null ? String(q.atSeconds) : "",
                 options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
               }),
             ),
@@ -121,11 +129,13 @@ function QuizEditor({ lessonId }: { lessonId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           passingScore,
+          required,
           questions: questions.map((q) => ({
             prompt: q.prompt,
             type: q.type,
             points: q.points,
             explanation: q.explanation || undefined,
+            atSeconds: videoMode && q.atSeconds !== "" ? Number(q.atSeconds) : null,
             options: q.options,
           })),
         }),
@@ -153,13 +163,30 @@ function QuizEditor({ lessonId }: { lessonId: string }) {
       <LoadingOverlay open={saving} />
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
-      <ModernTextField
-        label={t("teach.quiz.passingScore")}
-        type="number"
-        value={passingScore}
-        onChange={(e) => setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))}
-        sx={{ width: 160 }}
-      />
+      {videoMode ? (
+        <Box>
+          <FormControlLabel
+            control={
+              <Switch checked={required} onChange={(e) => setRequired(e.target.checked)} />
+            }
+            label={t("teach.quiz.requiredToPass")}
+          />
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+            {required ? t("teach.quiz.requiredHint") : t("teach.quiz.optionalHint")}
+          </Typography>
+        </Box>
+      ) : null}
+
+      {/* Passing score only matters when the questions gate completion. */}
+      {required ? (
+        <ModernTextField
+          label={t("teach.quiz.passingScore")}
+          type="number"
+          value={passingScore}
+          onChange={(e) => setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))}
+          sx={{ width: 160 }}
+        />
+      ) : null}
 
       {questions.map((q, qi) => (
         <Paper key={qi} variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
@@ -206,6 +233,16 @@ function QuizEditor({ lessonId }: { lessonId: string }) {
                 onChange={(e) => update(qi, { points: Math.max(1, Number(e.target.value)) })}
                 sx={{ width: 120 }}
               />
+              {videoMode ? (
+                <ModernTextField
+                  label={t("teach.quiz.atSeconds")}
+                  type="number"
+                  value={q.atSeconds}
+                  onChange={(e) => update(qi, { atSeconds: e.target.value })}
+                  placeholder={t("teach.quiz.atSecondsPlaceholder")}
+                  sx={{ width: 160 }}
+                />
+              ) : null}
             </Stack>
 
             <Divider textAlign="left">

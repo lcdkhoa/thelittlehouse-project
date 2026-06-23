@@ -245,6 +245,14 @@ export const vi = {
       completed: "Đã hoàn thành",
       saving: "Đang lưu…",
       markComplete: "Đánh dấu hoàn thành",
+      autoQuizHint: "Đạt điểm qua bài trắc nghiệm để hoàn thành bài học này.",
+      criteriaPending: "Hoàn thành điều kiện phía trên để mở khoá đánh dấu hoàn thành.",
+    },
+    video: {
+      checkpointHint: "Video này có câu hỏi — sẽ tạm dừng khi câu hỏi xuất hiện.",
+      checkpointTitle: "Câu hỏi nhanh",
+      continue: "Tiếp tục",
+      rewatch: "Xem lại",
     },
   },
   teach: {
@@ -329,8 +337,29 @@ export const vi = {
       saveMeta: "Lưu thông tin bài học",
       readingContent: "Nội dung bài đọc",
       quizContent: "Câu hỏi trắc nghiệm",
+      videoQuestions: "Câu hỏi trong video",
+      videoQuestionsHint:
+        "Tuỳ chọn. Câu hỏi có mốc thời gian sẽ hiện ngay tại thời điểm đó trong video (YouTube, Vimeo hoặc tải lên); học viên phải trả lời đạt mới hoàn thành.",
       discussionInfo:
         "Bài thảo luận không cần soạn nội dung — khu vực thảo luận sẽ hiển thị cho học viên trong trình phát.",
+      completion: {
+        title: "Điều kiện hoàn thành",
+        rule: "Cách tính hoàn thành",
+        quizNote: "Hoàn thành khi học viên đạt điểm qua (cấu hình ở phần câu hỏi bên dưới).",
+        thresholdPercent: "Phần trăm cần xem (%)",
+        thresholdSeconds: "Số giây tối thiểu",
+        enforced: "Bắt buộc (phải đạt mới hoàn thành)",
+        soft: "Tuỳ chọn (có thể hoàn thành bất cứ lúc nào)",
+        videoQuizHint:
+          "Nếu bạn thêm câu hỏi trong video bên dưới, học viên cũng phải trả lời đạt mới hoàn thành.",
+        rules: {
+          MANUAL: "Tự đánh dấu hoàn thành",
+          SCROLL_END: "Cuộn hết nội dung",
+          MIN_TIME: "Ở lại tối thiểu",
+          WATCH_END: "Xem hết video",
+          PASS_QUIZ: "Đạt điểm qua bài trắc nghiệm",
+        },
+      },
     },
     quiz: {
       loadError: "Không tải được bài trắc nghiệm.",
@@ -349,6 +378,11 @@ export const vi = {
       explanation: "Giải thích (hiện sau khi nộp)",
       addQuestion: "Thêm câu hỏi",
       save: "Lưu bài trắc nghiệm",
+      atSeconds: "Tại giây thứ",
+      atSecondsPlaceholder: "vd 90",
+      requiredToPass: "Bắt buộc trả lời đúng để hoàn thành",
+      requiredHint: "Học viên phải trả lời đạt mới hoàn thành bài học.",
+      optionalHint: "Câu hỏi vẫn hiện trong video nhưng không ảnh hưởng đến việc hoàn thành.",
     },
     confirmDelete: {
       title: "Xác nhận xoá",

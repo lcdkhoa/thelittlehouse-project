@@ -202,6 +202,19 @@ model Lesson {
   estimatedMinutes Int?
   // VIDEO lessons: external/uploaded URL. READING bodies live in R2 (block JSON).
   videoUrl         String?
+  // ── Completion criteria (configurable per lesson) ──
+  // How the lesson is marked complete. Valid values depend on `type`:
+  //   READING:    MANUAL | SCROLL_END | MIN_TIME
+  //   VIDEO:      MANUAL | WATCH_END   (+ optional in-video quiz checkpoints)
+  //   QUIZ:       PASS_QUIZ (graded server-side via Quiz.passingScore)
+  //   DISCUSSION: MANUAL
+  completionRule      String   @default("MANUAL")
+  // Threshold for the rule: WATCH_END = percent of the video (1–100);
+  // MIN_TIME = seconds of dwell time. null = use the per-rule default.
+  completionThreshold Int?
+  // true = required (bắt buộc): the learner can't mark complete until the rule
+  // is met. false = soft target (tùy chọn): manual completion always allowed.
+  completionEnforced  Boolean  @default(true)
   quiz             Quiz?
   progress         LessonProgress[]
   messages         DiscussionMessage[]
@@ -219,6 +232,10 @@ model Quiz {
   lesson       Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   // Percentage (0–100) required to pass.
   passingScore Int        @default(70)
+  // Whether passing gates completion. true (default) = must pass. false = the
+  // questions are shown for engagement only (used by in-video questions that
+  // shouldn't block completion); completion then comes from the watch rule.
+  required     Boolean    @default(true)
   questions    Question[]
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
@@ -236,6 +253,9 @@ model Question {
   explanation String?
   points      Int              @default(1)
   sortOrder   Int              @default(0)
+  // In-video quiz checkpoint: the video timestamp (seconds) at which this
+  // question pops up. null = a normal end-of-lesson quiz question.
+  atSeconds   Int?
   options     QuestionOption[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt

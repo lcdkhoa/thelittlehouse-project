@@ -246,6 +246,14 @@ export const en: Messages = {
       completed: "Completed",
       saving: "Saving…",
       markComplete: "Mark as complete",
+      autoQuizHint: "Pass the quiz to complete this lesson.",
+      criteriaPending: "Finish the requirement above to unlock completion.",
+    },
+    video: {
+      checkpointHint: "This video has questions — it will pause when one appears.",
+      checkpointTitle: "Quick question",
+      continue: "Continue",
+      rewatch: "Watch again",
     },
   },
   teach: {
@@ -330,8 +338,29 @@ export const en: Messages = {
       saveMeta: "Save lesson details",
       readingContent: "Reading content",
       quizContent: "Quiz questions",
+      videoQuestions: "In-video questions",
+      videoQuestionsHint:
+        "Optional. Questions with a timestamp pop up at that moment in the video (YouTube, Vimeo or uploaded); the learner must pass them to complete.",
       discussionInfo:
         "Discussion lessons don't need content — the discussion area will appear for learners in the player.",
+      completion: {
+        title: "Completion criteria",
+        rule: "How it's completed",
+        quizNote: "Completes when the learner reaches the passing score (set in the questions below).",
+        thresholdPercent: "Percent to watch (%)",
+        thresholdSeconds: "Minimum seconds",
+        enforced: "Required (must meet to complete)",
+        soft: "Optional (can complete anytime)",
+        videoQuizHint:
+          "If you add in-video questions below, the learner must also pass them to complete.",
+        rules: {
+          MANUAL: "Mark complete manually",
+          SCROLL_END: "Scroll to the end",
+          MIN_TIME: "Stay a minimum time",
+          WATCH_END: "Watch to the end",
+          PASS_QUIZ: "Pass the quiz",
+        },
+      },
     },
     quiz: {
       loadError: "Couldn't load the quiz.",
@@ -350,6 +379,11 @@ export const en: Messages = {
       explanation: "Explanation (shown after submission)",
       addQuestion: "Add question",
       save: "Save quiz",
+      atSeconds: "At second",
+      atSecondsPlaceholder: "e.g. 90",
+      requiredToPass: "Require correct answers to complete",
+      requiredHint: "Learners must pass these questions to complete the lesson.",
+      optionalHint: "Questions appear during the video but don't affect completion.",
     },
     confirmDelete: {
       title: "Confirm deletion",

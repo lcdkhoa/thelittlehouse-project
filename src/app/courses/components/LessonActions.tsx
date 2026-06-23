@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle, CheckCircleOutlined } from "@mui/icons-material";
-import { Button, Stack } from "@mui/material";
+import { Button, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
@@ -19,6 +19,10 @@ export default function LessonActions({
   completed,
   isAuthenticated,
   preview,
+  completionRule = "MANUAL",
+  completionEnforced = true,
+  criteriaMet = true,
+  autoComplete = false,
 }: {
   courseId: string;
   lessonId: string;
@@ -26,6 +30,14 @@ export default function LessonActions({
   completed: boolean;
   isAuthenticated: boolean;
   preview: boolean;
+  /** How this lesson completes (see COMPLETION_RULES). */
+  completionRule?: string;
+  /** Whether the rule blocks manual completion until met (bắt buộc). */
+  completionEnforced?: boolean;
+  /** Whether the rule's criteria has been satisfied (watched/scrolled/dwelled). */
+  criteriaMet?: boolean;
+  /** Completion is handled by the content itself (quiz pass) — hide the button. */
+  autoComplete?: boolean;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -71,20 +83,39 @@ export default function LessonActions({
   };
 
   const isCompleted = completed || previewCompleted;
+  // When the rule is enforced and its criteria isn't met yet, block the manual
+  // button (the learner must watch/scroll/dwell first). Soft rules never block.
+  const locked = completionEnforced && completionRule !== "MANUAL" && !criteriaMet && !isCompleted;
+
+  const enrollBtn =
+    !enrolled && !preview ? (
+      <Button variant="outlined" onClick={enroll} disabled={pending !== null}>
+        {pending === "enroll" ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
+      </Button>
+    ) : null;
+
+  // Quiz lessons (and video with required questions) complete by passing — no
+  // manual mark-complete button; show a short hint instead.
+  if (autoComplete && !isCompleted) {
+    return (
+      <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+        {enrollBtn}
+        <Typography variant="body2" color="text.secondary">
+          {t("courses.actions.autoQuizHint")}
+        </Typography>
+      </Stack>
+    );
+  }
 
   return (
-    <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1 }}>
-      {!enrolled && !preview ? (
-        <Button variant="outlined" onClick={enroll} disabled={pending !== null}>
-          {pending === "enroll" ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
-        </Button>
-      ) : null}
+    <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
+      {enrollBtn}
       <Button
         variant={isCompleted ? "outlined" : "contained"}
         color={isCompleted ? "success" : "primary"}
         startIcon={isCompleted ? <CheckCircle /> : <CheckCircleOutlined />}
         onClick={markComplete}
-        disabled={pending !== null || isCompleted}
+        disabled={pending !== null || isCompleted || locked}
       >
         {isCompleted
           ? t("courses.actions.completed")
@@ -92,6 +123,11 @@ export default function LessonActions({
             ? t("courses.actions.saving")
             : t("courses.actions.markComplete")}
       </Button>
+      {locked ? (
+        <Typography variant="body2" color="text.secondary">
+          {t("courses.actions.criteriaPending")}
+        </Typography>
+      ) : null}
     </Stack>
   );
 }

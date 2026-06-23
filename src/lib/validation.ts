@@ -46,6 +46,15 @@ export const courseUpdateSchema = z.object(courseCreateShape).partial();
 export const MODULE_KINDS = ["INTRO", "STANDARD", "QUIZ", "RESOURCES"] as const;
 export const LESSON_TYPES = ["READING", "VIDEO", "QUIZ", "DISCUSSION"] as const;
 export const QUESTION_TYPES = ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"] as const;
+// How a lesson is marked complete. See `src/lib/lesson-completion.ts` for which
+// rules apply to which lesson type + per-rule defaults.
+export const COMPLETION_RULES = [
+  "MANUAL", // mark-complete button
+  "SCROLL_END", // reading: scrolled to the end
+  "MIN_TIME", // reading: dwelled for completionThreshold seconds
+  "WATCH_END", // video: watched completionThreshold % of the runtime
+  "PASS_QUIZ", // quiz / in-video questions: passed the graded quiz
+] as const;
 
 const moduleCreateShape = {
   title: z.string().trim().min(1, "title is required"),
@@ -67,6 +76,10 @@ const lessonCreateShape = {
   optional: z.boolean().default(false),
   estimatedMinutes: z.number().int().positive().optional(),
   videoUrl: z.string().trim().url().nullable().optional(),
+  // Completion criteria (see COMPLETION_RULES). threshold null = per-rule default.
+  completionRule: z.enum(COMPLETION_RULES).optional(),
+  completionThreshold: z.number().int().positive().nullable().optional(),
+  completionEnforced: z.boolean().optional(),
 };
 export const lessonCreateSchema = z.object(lessonCreateShape);
 export const lessonUpdateSchema = z.object(lessonCreateShape).partial();
@@ -93,6 +106,8 @@ export const moduleUnlockSchema = z.object({
 // validated together and written in one transaction.
 export const quizSchema = z.object({
   passingScore: z.number().int().min(0).max(100).default(70),
+  // false = questions are engagement-only (don't gate completion). See Quiz.required.
+  required: z.boolean().default(true),
   questions: z
     .array(
       z.object({
@@ -100,6 +115,8 @@ export const quizSchema = z.object({
         type: z.enum(QUESTION_TYPES).default("SINGLE_CHOICE"),
         explanation: z.string().trim().min(1).optional(),
         points: z.number().int().positive().default(1),
+        // In-video checkpoint timestamp (seconds). null/omitted = end-of-lesson question.
+        atSeconds: z.number().int().min(0).nullable().optional(),
         options: z
           .array(
             z.object({ text: z.string().trim().min(1), isCorrect: z.boolean().default(false) }),
