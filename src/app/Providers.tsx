@@ -4,6 +4,7 @@ import { Grid } from "@mui/material";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import ClientWrapper from "@/components/ClientWrapper";
 import Header from "@/components/Header";
+import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ThemeRegistry from "@/components/ThemeRegistry";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { DeviceProvider } from "@/contexts/DeviceContext";
@@ -39,6 +40,7 @@ export default function Providers({
                     <Grid key="header-container">
                       <Header />
                     </Grid>
+                    <ImpersonationBanner />
                     <ClientWrapper>{children}</ClientWrapper>
                   </Grid>
                 </LocaleProvider>

@@ -1,5 +1,7 @@
 import "server-only";
+import type { Visibility } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth";
+import { canViewCourse } from "@/lib/course-access";
 import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 
@@ -58,7 +60,7 @@ export interface CoursePlayerData {
     coverImage: string | null;
     category: string | null;
     tags: string[];
-    published: boolean;
+    visibility: Visibility;
     ownerId: string | null;
   };
   isOwnerOrAdmin: boolean;
@@ -83,6 +85,8 @@ export async function getCoursePlayerData(
   const course = await prisma.course.findUnique({
     where: { slug },
     include: {
+      invites: { where: { email: user?.email ?? "" }, select: { id: true } },
+      enrollments: { where: { userId: user?.id ?? "" }, select: { lastLessonId: true } },
       modules: {
         orderBy: { sortOrder: "asc" },
         include: {
@@ -95,20 +99,19 @@ export async function getCoursePlayerData(
   if (!course) return null;
 
   const isOwnerOrAdmin = !!user && (user.role === "admin" || user.id === course.ownerId);
-  if (!course.published && !isOwnerOrAdmin) return null;
+  const enrollment = course.enrollments[0] ?? null;
+  const enrolled = enrollment != null;
+  const resumeLessonId = enrollment?.lastLessonId ?? null;
+  if (!canViewCourse(course, user, { invited: course.invites.length > 0, enrolled })) {
+    return null;
+  }
 
   // Viewer-specific state.
-  let enrolled = false;
-  let resumeLessonId: string | null = null;
   const unlockedModuleIds = new Set<string>();
   const progressByLesson = new Map<string, LessonStatus>();
 
   if (user) {
-    const [enrollment, unlocks, progress] = await Promise.all([
-      prisma.enrollment.findUnique({
-        where: { userId_courseId: { userId: user.id, courseId: course.id } },
-        select: { lastLessonId: true },
-      }),
+    const [unlocks, progress] = await Promise.all([
       prisma.moduleUnlock.findMany({
         where: { userId: user.id, module: { courseId: course.id } },
         select: { moduleId: true },
@@ -118,8 +121,6 @@ export async function getCoursePlayerData(
         select: { lessonId: true, status: true },
       }),
     ]);
-    enrolled = enrollment != null;
-    resumeLessonId = enrollment?.lastLessonId ?? null;
     unlocks.forEach((u) => unlockedModuleIds.add(u.moduleId));
     progress.forEach((p) => progressByLesson.set(p.lessonId, p.status as LessonStatus));
   }
@@ -197,7 +198,7 @@ export async function getCoursePlayerData(
       coverImage: course.coverImage,
       category: course.category,
       tags: course.tags,
-      published: course.published,
+      visibility: course.visibility,
       ownerId: course.ownerId,
     },
     isOwnerOrAdmin,

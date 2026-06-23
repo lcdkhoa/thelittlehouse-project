@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
-import { getModuleContext } from "@/lib/course-access";
+import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
 import { hashModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
 import { moduleUpdateSchema } from "@/lib/validation";
@@ -21,21 +21,15 @@ export async function GET(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const mod = await prisma.module.findUnique({
       where: { id },
-      include: {
-        lessons: { orderBy: { sortOrder: "asc" } },
-        course: { select: { published: true, ownerId: true } },
-      },
+      include: { lessons: { orderBy: { sortOrder: "asc" } } },
     });
     if (!mod) return jsonError(404, "Module not found");
 
-    if (!mod.course.published) {
-      const ctx = await getAuthContext(req);
-      const allowed = ctx.user && (ctx.user.role === "admin" || ctx.user.id === mod.course.ownerId);
-      if (!allowed) return jsonError(404, "Module not found");
-    }
+    const ctx = await getAuthContext(req);
+    const access = await getCourseViewAccess(mod.courseId, ctx.user);
+    if (!access?.canView) return jsonError(404, "Module not found");
 
-    const { course: _course, ...rest } = mod;
-    return jsonOk(serializeModule(rest));
+    return jsonOk(serializeModule(mod));
   } catch (error) {
     return handleApiError(error, "GET /api/modules/[id]");
   }

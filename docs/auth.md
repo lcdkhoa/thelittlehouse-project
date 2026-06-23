@@ -95,7 +95,21 @@ Capability matrix (enforced server-side):
 - Enforcement chokepoint stays **`requirePermission(req, action, resource, opts)`** in `src/lib/auth.ts`.
   Replace the pass-through: resolve the Better Auth session → `AuthUser { id, role }`; throw `AuthError(401)`
   if write requires auth and none; `AuthError(403)` if role/ownership fails. Ownership via `opts.ownerId`.
-- `Resource` expands from `"learning"` to course resources (`course`, `module`, `lesson`, `quiz`, `discussion`).
+- `Resource` expands from `"learning"` to course resources (`course`, `module`, `section`, `lesson`, `quiz`, `discussion`, `user`).
+- **Admin-only user management (D-42).** `requirePermission`'s `can()` is action-only and grants teachers write,
+  so it can't express "admin-only". User-management routes (`/api/admin/*`) use **`requireAdmin(req)`** instead
+  (throws `AuthError(403)` unless `role === "admin"`); the Better Auth admin endpoints they call via `auth.api.*`
+  re-check the admin role from forwarded headers (defense in depth). Every action is recorded in `AdminAuditLog`
+  (`src/lib/admin-audit.ts`). Guardrails: no self role-change/ban, no demoting the last admin, no impersonating an admin.
+  - **Password resets are sent, not set:** the admin triggers `auth.api.requestPasswordReset` (reuses the email
+    adapter) — admins never see or set a password (`setUserPassword` is intentionally unused).
+  - **Impersonation runs client-side** (`authClient.admin.impersonateUser`): the impersonation cookie is only set
+    when the call flows through the Better Auth Next handler (`nextCookies`). The UI records `impersonate.start`
+    via `POST /api/admin/audit` first (while still admin), then swaps the session; `<ImpersonationBanner>` (global)
+    offers "stop".
+- **Course visibility (D-41).** `Course.visibility` (DRAFT/PRIVATE/PUBLIC) replaces `published`. PRIVATE is
+  invite-only — `canViewCourse`/`getCourseViewAccess`/`getLessonGate` in `src/lib/course-access.ts` grant access to
+  owner/admin, an invited email (`CourseInvite`), or an enrolled learner; everyone else gets 404.
 - Client: `AuthContext` (`src/contexts/AuthContext.tsx`) resolves the real session (replaces anonymous stub);
   `AUTH.enabled` flips true (`src/configs/constants.ts`).
 

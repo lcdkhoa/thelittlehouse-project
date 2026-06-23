@@ -20,7 +20,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const ctx = await getAuthContext(req);
     const gate = await getLessonGate(id, ctx.user);
     if (!gate) return jsonError(404, "Lesson not found");
-    if (!gate.published && !gate.isOwnerOrAdmin) return jsonError(404, "Lesson not found");
+    if (!gate.canView) return jsonError(404, "Lesson not found");
 
     const lesson = await prisma.lesson.findUnique({ where: { id } });
     if (!lesson) return jsonError(404, "Lesson not found");

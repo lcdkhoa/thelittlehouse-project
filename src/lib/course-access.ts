@@ -1,6 +1,34 @@
 import "server-only";
+import type { Visibility } from "@prisma/client";
 import { computeModuleLock, type ModuleLock } from "./module-gating";
 import { prisma } from "./prisma";
+
+export interface CourseViewer {
+  id: string;
+  email: string;
+  role: string;
+}
+
+/**
+ * Whether `viewer` may VIEW a course, given its visibility + the viewer's
+ * relationship to it. Single source of truth for course-level access; the
+ * listing query in `courseListWhere` (get-course.ts) mirrors this rule.
+ *   PUBLIC  → anyone
+ *   DRAFT   → owner/admin only
+ *   PRIVATE → owner/admin, an invited email, or an enrolled learner
+ */
+export function canViewCourse(
+  course: { visibility: Visibility; ownerId: string | null },
+  viewer: CourseViewer | null,
+  rel: { invited: boolean; enrolled: boolean },
+): boolean {
+  const isOwnerOrAdmin =
+    !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
+  if (isOwnerOrAdmin) return true;
+  if (course.visibility === "PUBLIC") return true;
+  if (course.visibility === "PRIVATE") return rel.invited || rel.enrolled;
+  return false; // DRAFT
+}
 
 /**
  * Ownership lookups for course-tree write authorization. Modules and lessons
@@ -66,17 +94,53 @@ export async function getLessonContext(lessonId: string): Promise<{
 }
 
 /**
- * Resolve a lesson's access gate for a viewer: course publish state, ownership,
- * and the computed module lock (schedule + password + unlock). Used by the
- * content route and lesson GET to enforce gating server-side.
+ * Resolve course-level view access for a viewer in one query: visibility,
+ * ownership, and the invite/enroll relationship. Returns null when the course
+ * does not exist. Reused by the course/module/enroll/unlock gating checks so the
+ * visibility + invite rule lives in exactly one place.
+ */
+export async function getCourseViewAccess(
+  courseId: string,
+  viewer: CourseViewer | null,
+): Promise<{
+  visibility: Visibility;
+  ownerId: string | null;
+  isOwnerOrAdmin: boolean;
+  canView: boolean;
+} | null> {
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: {
+      visibility: true,
+      ownerId: true,
+      invites: { where: { email: viewer?.email ?? "" }, select: { id: true } },
+      enrollments: { where: { userId: viewer?.id ?? "" }, select: { id: true } },
+    },
+  });
+  if (!course) return null;
+
+  const isOwnerOrAdmin =
+    !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
+  const canView = canViewCourse(course, viewer, {
+    invited: course.invites.length > 0,
+    enrolled: course.enrollments.length > 0,
+  });
+  return { visibility: course.visibility, ownerId: course.ownerId, isOwnerOrAdmin, canView };
+}
+
+/**
+ * Resolve a lesson's access gate for a viewer: course visibility + invite/enroll
+ * (→ `canView`), ownership, and the computed module lock (schedule + password +
+ * unlock). Used by the content route and lesson GET to enforce gating
+ * server-side. `canView` replaces the old `published` flag (Decision Log D-41).
  */
 export async function getLessonGate(
   lessonId: string,
-  user: { id: string; role: string } | null,
+  user: CourseViewer | null,
 ): Promise<{
   courseId: string;
   ownerId: string | null;
-  published: boolean;
+  canView: boolean;
   isOwnerOrAdmin: boolean;
   lock: ModuleLock;
 } | null> {
@@ -89,7 +153,14 @@ export async function getLessonGate(
           availableFrom: true,
           availableUntil: true,
           courseId: true,
-          course: { select: { published: true, ownerId: true } },
+          course: {
+            select: {
+              visibility: true,
+              ownerId: true,
+              invites: { where: { email: user?.email ?? "" }, select: { id: true } },
+              enrollments: { where: { userId: user?.id ?? "" }, select: { id: true } },
+            },
+          },
           unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
         },
       },
@@ -99,6 +170,10 @@ export async function getLessonGate(
 
   const mod = lesson.module;
   const isOwnerOrAdmin = !!user && (user.role === "admin" || user.id === mod.course.ownerId);
+  const canView = canViewCourse(mod.course, user, {
+    invited: mod.course.invites.length > 0,
+    enrolled: mod.course.enrollments.length > 0,
+  });
   const lock = computeModuleLock({
     passwordHash: mod.passwordHash,
     availableFrom: mod.availableFrom,
@@ -110,7 +185,7 @@ export async function getLessonGate(
   return {
     courseId: mod.courseId,
     ownerId: mod.course.ownerId,
-    published: mod.course.published,
+    canView,
     isOwnerOrAdmin,
     lock,
   };

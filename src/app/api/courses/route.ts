@@ -1,10 +1,9 @@
-import { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { courseCreateSchema } from "@/lib/validation";
-import { COURSE_CARD_SELECT } from "@/utils/get-course";
+import { COURSE_CARD_SELECT, courseListWhere } from "@/utils/get-course";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,13 +14,8 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   try {
     const ctx = await getAuthContext(req);
-    let where: Prisma.CourseWhereInput;
-    if (ctx.user?.role === "admin") where = {};
-    else if (ctx.user) where = { OR: [{ published: true }, { ownerId: ctx.user.id }] };
-    else where = { published: true };
-
     const courses = await prisma.course.findMany({
-      where,
+      where: courseListWhere(ctx.user),
       select: COURSE_CARD_SELECT,
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     });

@@ -36,7 +36,8 @@ export type Resource =
   | "section"
   | "lesson"
   | "quiz"
-  | "discussion";
+  | "discussion"
+  | "user";
 
 /** Thrown when a request fails authentication (401) or authorization (403). */
 export class AuthError extends Error {
@@ -123,6 +124,20 @@ export async function requireAuth(req: NextRequest): Promise<AuthUser> {
   const ctx = await getAuthContext(req);
   if (!ctx.user) throw new AuthError(401, "Authentication required");
   return ctx.user;
+}
+
+/**
+ * Require an authenticated admin. The capability matrix (`can`) is action-only
+ * and grants teachers write access, so it can't express "admin-only" —
+ * user-management routes use this stricter guard. The Better Auth admin
+ * endpoints we call via `auth.api.*` re-check the role too (defense in depth).
+ */
+export async function requireAdmin(req: NextRequest): Promise<AuthUser> {
+  const user = await requireAuth(req);
+  if (user.role !== "admin") {
+    throw new AuthError(403, "Admin access required");
+  }
+  return user;
 }
 
 /**

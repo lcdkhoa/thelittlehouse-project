@@ -29,7 +29,7 @@ import {
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
@@ -92,7 +92,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
     coverImage: course.coverImage ?? "",
     category: course.category ?? "",
     tags: course.tags.join(", "),
-    published: course.published,
+    visibility: course.visibility,
   });
 
   const saveMeta = () =>
@@ -108,7 +108,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
           .split(",")
           .map((t) => t.trim())
           .filter(Boolean),
-        published: meta.published,
+        visibility: meta.visibility,
       });
     }, t("teach.course.metaSaved"));
 
@@ -250,7 +250,11 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         /{course.slug}
-        {!course.published ? ` · ${t("teach.dashboard.draft")}` : ""}
+        {course.visibility === "DRAFT"
+          ? ` · ${t("teach.visibility.draft")}`
+          : course.visibility === "PRIVATE"
+            ? ` · ${t("teach.visibility.private")}`
+            : ""}
       </Typography>
 
       {/* ── Course metadata drawer (right) ── */}
@@ -368,15 +372,22 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
             fullWidth
           />
-          <FormControlLabel
-            control={
-              <Switch
-                checked={meta.published}
-                onChange={(e) => setMeta({ ...meta, published: e.target.checked })}
-              />
+          <ModernTextField
+            select
+            label={t("teach.visibility.label")}
+            value={meta.visibility}
+            onChange={(e) =>
+              setMeta({ ...meta, visibility: e.target.value as typeof meta.visibility })
             }
-            label={meta.published ? t("teach.course.publishedSwitch") : t("teach.dashboard.draft")}
-          />
+            fullWidth
+            helperText={t(`teach.visibility.help.${meta.visibility.toLowerCase()}`)}
+          >
+            <MenuItem value="DRAFT">{t("teach.visibility.draft")}</MenuItem>
+            <MenuItem value="PRIVATE">{t("teach.visibility.private")}</MenuItem>
+            <MenuItem value="PUBLIC">{t("teach.visibility.public")}</MenuItem>
+          </ModernTextField>
+
+          {meta.visibility === "PRIVATE" ? <InvitesManager courseId={course.id} /> : null}
         </Stack>
         <Stack
           direction="row"
@@ -928,5 +939,114 @@ function SectionDialog({
         />
       </Stack>
     </ModernDialog>
+  );
+}
+
+// Manage the invite allowlist for a PRIVATE course. Loads on mount and on each
+// add/remove; uses the shared `api()` helper. Errors render inline (own state),
+// independent of the parent editor's busy/error flow.
+function InvitesManager({ courseId }: { courseId: string }) {
+  const { t } = useTranslation();
+  const [invites, setInvites] = useState<{ id: string; email: string }[] | null>(null);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  const load = async () => {
+    try {
+      setInvites(await api(`/api/courses/${courseId}/invites`, "GET"));
+    } catch {
+      setInvites([]);
+    }
+  };
+  useEffect(() => {
+    load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [courseId]);
+
+  const fail = (e: unknown) =>
+    setErr(e instanceof Error && e.message ? e.message : t("teach.common.requestFailed"));
+
+  const add = async () => {
+    const value = email.trim();
+    if (!value) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await api(`/api/courses/${courseId}/invites`, "POST", { email: value });
+      setEmail("");
+      await load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (id: string) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await api(`/api/courses/${courseId}/invites/${id}`, "DELETE");
+      await load();
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 2 }}>
+      <Typography variant="subtitle2">{t("teach.invites.title")}</Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+        {t("teach.invites.help")}
+      </Typography>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+        <ModernTextField
+          label={t("teach.invites.emailLabel")}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              add();
+            }
+          }}
+          fullWidth
+          size="small"
+        />
+        <Button variant="outlined" onClick={add} disabled={busy || !email.trim()} sx={{ mt: 0.25 }}>
+          {t("common.add")}
+        </Button>
+      </Stack>
+      {err ? (
+        <ModernAlert severity="error" sx={{ mt: 1 }} onClose={() => setErr(null)}>
+          {err}
+        </ModernAlert>
+      ) : null}
+      <Stack spacing={0.5} sx={{ mt: 1.5 }}>
+        {invites === null ? (
+          <Typography variant="caption" color="text.secondary">
+            {t("common.loading")}
+          </Typography>
+        ) : invites.length === 0 ? (
+          <Typography variant="caption" color="text.secondary">
+            {t("teach.invites.empty")}
+          </Typography>
+        ) : (
+          invites.map((inv) => (
+            <Stack key={inv.id} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+              <Typography variant="body2" sx={{ flex: 1, wordBreak: "break-all" }}>
+                {inv.email}
+              </Typography>
+              <IconButton size="small" color="error" disabled={busy} onClick={() => remove(inv.id)}>
+                <DeleteOutlined fontSize="small" />
+              </IconButton>
+            </Stack>
+          ))
+        )}
+      </Stack>
+    </Box>
   );
 }

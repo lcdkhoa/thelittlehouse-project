@@ -12,6 +12,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import type { Visibility } from "@prisma/client";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
@@ -24,7 +25,7 @@ interface CourseCard {
   id: string;
   title: string;
   slug: string;
-  published: boolean;
+  visibility: Visibility;
 }
 
 /**
@@ -38,6 +39,13 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
   const snackbar = useSnackbar();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const vis =
+    course.visibility === "PUBLIC"
+      ? { color: "success" as const, label: t("teach.visibility.public") }
+      : course.visibility === "PRIVATE"
+        ? { color: "info" as const, label: t("teach.visibility.private") }
+        : { color: "warning" as const, label: t("teach.visibility.draft") };
 
   const onDelete = async () => {
     setBusy(true);
@@ -71,11 +79,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                 /{course.slug}
               </Typography>
             </Box>
-            <Chip
-              size="small"
-              color={course.published ? "success" : "warning"}
-              label={course.published ? t("teach.dashboard.published") : t("teach.dashboard.draft")}
-            />
+            <Chip size="small" color={vis.color} label={vis.label} />
             <Tooltip title={t("teach.course.delete")}>
               <IconButton size="small" color="error" onClick={() => setConfirm(true)}>
                 <DeleteOutlined fontSize="small" />

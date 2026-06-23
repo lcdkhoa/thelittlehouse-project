@@ -38,7 +38,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     const ctx = await getAuthContext(req);
     const gate = await getLessonGate(id, ctx.user);
     if (!gate) return jsonError(404, "Lesson not found");
-    if (!gate.published && !gate.isOwnerOrAdmin) return jsonError(404, "Lesson not found");
+    if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const messages = await prisma.discussionMessage.findMany({
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const user = await requireAuth(req);
     const gate = await getLessonGate(id, user);
     if (!gate) return jsonError(404, "Lesson not found");
-    if (!gate.published && !gate.isOwnerOrAdmin) return jsonError(404, "Lesson not found");
+    if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const { body, parentId } = discussionMessageSchema.parse(await req.json());

@@ -1,6 +1,11 @@
 "use client";
 
-import { AccountCircleOutlined, Login, SchoolOutlined } from "@mui/icons-material";
+import {
+  AccountCircleOutlined,
+  AdminPanelSettingsOutlined,
+  Login,
+  SchoolOutlined,
+} from "@mui/icons-material";
 import { Avatar, Button, IconButton, ListItemIcon, Menu, MenuItem, Tooltip } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
@@ -55,6 +60,19 @@ export default function HeaderAuth() {
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}>
+        {user.role === "admin" ? (
+          <MenuItem
+            onClick={() => {
+              close();
+              router.push("/admin");
+            }}
+          >
+            <ListItemIcon>
+              <AdminPanelSettingsOutlined fontSize="small" />
+            </ListItemIcon>
+            {t("header.admin")}
+          </MenuItem>
+        ) : null}
         {user.role === "teacher" || user.role === "admin" ? (
           <MenuItem
             onClick={() => {

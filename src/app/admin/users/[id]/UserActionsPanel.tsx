@@ -1,0 +1,368 @@
+"use client";
+
+import { ArrowBack } from "@mui/icons-material";
+import {
+  Box,
+  Button,
+  Chip,
+  Divider,
+  MenuItem,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material";
+import Link from "next/link";
+import { useRouter } from "nextjs-toploader/app";
+import { useState } from "react";
+import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
+import ModernTextField from "@/components/ModernTextField";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { authClient } from "@/lib/auth-client";
+
+type Role = "admin" | "teacher" | "student";
+
+interface PanelUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  tier: string;
+  banned: boolean;
+  banReason: string | null;
+  emailVerified: boolean;
+  createdAt: string;
+}
+
+async function call(path: string, method: string, body?: unknown) {
+  const res = await fetch(path, {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || json.success === false) throw new Error(json.error ?? "");
+  return json.data;
+}
+
+export default function UserActionsPanel({
+  user,
+  sessions,
+  audit,
+  isSelf,
+}: {
+  user: PanelUser;
+  sessions: { token: string; userAgent: string | null; createdAt: string }[];
+  audit: { id: string; action: string; actorEmail: string; createdAt: string }[];
+  isSelf: boolean;
+}) {
+  const router = useRouter();
+  const snackbar = useSnackbar();
+  const { t } = useTranslation();
+
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+  const [tier, setTier] = useState(user.tier);
+  const [banDialog, setBanDialog] = useState(false);
+  const [banReason, setBanReason] = useState("");
+  const [impersonateDialog, setImpersonateDialog] = useState(false);
+
+  const run = async (fn: () => Promise<void>, successMsg?: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      if (successMsg) snackbar.success(successMsg);
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : t("admin.requestFailed"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const roleLabel = (r: Role) =>
+    r === "admin" ? t("admin.roles.admin") : r === "teacher" ? t("admin.roles.teacher") : t("admin.roles.student");
+
+  const saveProfile = () =>
+    run(
+      () => call(`/api/admin/users/${user.id}`, "PATCH", { name, email, tier }),
+      t("admin.detail.profileSaved"),
+    );
+
+  const setRole = (role: "teacher" | "student") =>
+    run(() => call(`/api/admin/users/${user.id}/role`, "PATCH", { role }), t("admin.actions.roleChanged"));
+
+  const ban = () =>
+    run(async () => {
+      await call(`/api/admin/users/${user.id}/ban`, "POST", {
+        reason: banReason.trim() || undefined,
+      });
+      setBanDialog(false);
+      setBanReason("");
+    }, t("admin.actions.banned"));
+
+  const unban = () =>
+    run(() => call(`/api/admin/users/${user.id}/ban`, "DELETE"), t("admin.actions.unbanned"));
+
+  const sendReset = () =>
+    run(
+      () => call(`/api/admin/users/${user.id}/reset-password`, "POST"),
+      t("admin.actions.resetSent"),
+    );
+
+  const revoke = (sessionToken: string) =>
+    run(
+      () => call(`/api/admin/users/${user.id}/sessions/revoke`, "POST", { sessionToken }),
+      t("admin.detail.sessionRevoked"),
+    );
+
+  // Impersonation must set the caller's session cookie, so it runs client-side.
+  // Record the audit entry first (while we're still the admin), then swap.
+  const impersonate = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await call("/api/admin/audit", "POST", {
+        targetUserId: user.id,
+        action: "impersonate.start",
+      });
+      await authClient.admin.impersonateUser({ userId: user.id });
+      setImpersonateDialog(false);
+      router.push("/courses");
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : t("admin.requestFailed"));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Box>
+      <LoadingOverlay open={busy} />
+      <Button component={Link} href="/admin/users" size="small" startIcon={<ArrowBack />} sx={{ mb: 2 }}>
+        {t("admin.detail.back")}
+      </Button>
+
+      <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, mb: 1, flexWrap: "wrap" }}>
+        <Typography variant="h4">{user.name}</Typography>
+        <Chip size="small" label={roleLabel(user.role)} />
+        {user.banned ? <Chip size="small" color="warning" label={t("admin.users.banned")} /> : null}
+        {isSelf ? <Chip size="small" variant="outlined" label={t("admin.detail.self")} /> : null}
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        {user.email}
+      </Typography>
+
+      {error ? (
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+          {error}
+        </ModernAlert>
+      ) : null}
+
+      {/* Profile */}
+      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 2 }}>
+          {t("admin.detail.profile")}
+        </Typography>
+        <Stack spacing={2}>
+          <ModernTextField
+            label={t("admin.detail.name")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            fullWidth
+          />
+          <ModernTextField
+            label={t("admin.detail.email")}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            fullWidth
+          />
+          <ModernTextField
+            select
+            label={t("admin.detail.tier")}
+            value={tier}
+            onChange={(e) => setTier(e.target.value)}
+            fullWidth
+          >
+            <MenuItem value="free">{t("admin.tiers.free")}</MenuItem>
+            <MenuItem value="premium">{t("admin.tiers.premium")}</MenuItem>
+          </ModernTextField>
+          <Box>
+            <Button variant="contained" onClick={saveProfile} disabled={busy}>
+              {t("admin.detail.saveProfile")}
+            </Button>
+          </Box>
+        </Stack>
+      </Paper>
+
+      {/* Actions */}
+      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 0.5 }}>
+          {t("admin.actions.role")}
+        </Typography>
+        <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap", gap: 1 }}>
+          <Button
+            variant="outlined"
+            size="small"
+            disabled={busy || isSelf || user.role === "teacher"}
+            onClick={() => setRole("teacher")}
+          >
+            {t("admin.actions.makeTeacher")}
+          </Button>
+          <Button
+            variant="outlined"
+            size="small"
+            disabled={busy || isSelf || user.role === "student"}
+            onClick={() => setRole("student")}
+          >
+            {t("admin.actions.makeStudent")}
+          </Button>
+        </Stack>
+        <Divider sx={{ mb: 2 }} />
+        <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
+          {user.banned ? (
+            <Button variant="outlined" size="small" color="success" disabled={busy} onClick={unban}>
+              {t("admin.actions.unban")}
+            </Button>
+          ) : (
+            <Button
+              variant="outlined"
+              size="small"
+              color="warning"
+              disabled={busy || isSelf}
+              onClick={() => setBanDialog(true)}
+            >
+              {t("admin.actions.ban")}
+            </Button>
+          )}
+          <Button variant="outlined" size="small" disabled={busy} onClick={sendReset}>
+            {t("admin.actions.sendReset")}
+          </Button>
+          <Button
+            variant="outlined"
+            size="small"
+            disabled={busy || isSelf || user.role === "admin"}
+            onClick={() => setImpersonateDialog(true)}
+          >
+            {t("admin.actions.impersonate")}
+          </Button>
+        </Stack>
+      </Paper>
+
+      {/* Sessions */}
+      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 1.5 }}>
+          {t("admin.detail.sessions")}
+        </Typography>
+        {sessions.length === 0 ? (
+          <Typography variant="body2" color="text.secondary">
+            {t("admin.detail.noSessions")}
+          </Typography>
+        ) : (
+          <Stack spacing={1}>
+            {sessions.map((s) => (
+              <Stack key={s.token} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  <Typography variant="body2" noWrap>
+                    {s.userAgent || "—"}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {s.createdAt.slice(0, 10)}
+                  </Typography>
+                </Box>
+                <Button size="small" color="error" disabled={busy} onClick={() => revoke(s.token)}>
+                  {t("admin.detail.revoke")}
+                </Button>
+              </Stack>
+            ))}
+          </Stack>
+        )}
+      </Paper>
+
+      {/* Audit */}
+      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2 }}>
+        <Typography variant="h6" sx={{ mb: 1.5 }}>
+          {t("admin.detail.auditTitle")}
+        </Typography>
+        {audit.length === 0 ? (
+          <Typography variant="body2" color="text.secondary">
+            {t("admin.detail.noAudit")}
+          </Typography>
+        ) : (
+          <Stack spacing={1}>
+            {audit.map((a) => (
+              <Stack
+                key={a.id}
+                direction="row"
+                sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}
+              >
+                <Chip size="small" variant="outlined" label={a.action} sx={{ fontFamily: "var(--font-mono)" }} />
+                <Typography variant="body2" sx={{ flex: 1 }}>
+                  {a.actorEmail}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {a.createdAt.replace("T", " ").slice(0, 16)}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+        )}
+      </Paper>
+
+      {/* Ban confirm */}
+      <ModernDialog
+        open={banDialog}
+        onClose={() => setBanDialog(false)}
+        maxWidth="xs"
+        title={t("admin.actions.confirmBanTitle")}
+        footer={
+          <>
+            <Button onClick={() => setBanDialog(false)} disabled={busy}>
+              {t("common.cancel")}
+            </Button>
+            <Button variant="contained" color="warning" onClick={ban} disabled={busy}>
+              {t("admin.actions.ban")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2" sx={{ mb: 2 }}>
+          {t("admin.actions.confirmBanBody")}
+        </Typography>
+        <ModernTextField
+          label={t("admin.actions.banReason")}
+          value={banReason}
+          onChange={(e) => setBanReason(e.target.value)}
+          fullWidth
+          kind="textarea"
+          minRows={2}
+        />
+      </ModernDialog>
+
+      {/* Impersonate confirm */}
+      <ModernDialog
+        open={impersonateDialog}
+        onClose={() => setImpersonateDialog(false)}
+        maxWidth="xs"
+        title={t("admin.actions.impersonateConfirmTitle")}
+        footer={
+          <>
+            <Button onClick={() => setImpersonateDialog(false)} disabled={busy}>
+              {t("common.cancel")}
+            </Button>
+            <Button variant="contained" onClick={impersonate} disabled={busy}>
+              {t("admin.actions.confirm")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">{t("admin.actions.impersonateConfirmBody")}</Typography>
+      </ModernDialog>
+    </Box>
+  );
+}

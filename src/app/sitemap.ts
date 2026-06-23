@@ -20,7 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let courseRoutes: MetadataRoute.Sitemap = [];
   try {
     const courses = await prisma.course.findMany({
-      where: { published: true },
+      where: { visibility: "PUBLIC" },
       select: { slug: true, updatedAt: true },
     });
     courseRoutes = courses.map((course) => ({

@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
+import { getCourseViewAccess } from "@/lib/course-access";
 import { verifyModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
 import { moduleUnlockSchema } from "@/lib/validation";
@@ -21,12 +22,12 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const mod = await prisma.module.findUnique({
       where: { id: moduleId },
-      select: { passwordHash: true, course: { select: { published: true, ownerId: true } } },
+      select: { passwordHash: true, courseId: true },
     });
     if (!mod) return jsonError(404, "Module not found");
 
-    const isOwnerOrAdmin = user.role === "admin" || user.id === mod.course.ownerId;
-    if (!mod.course.published && !isOwnerOrAdmin) return jsonError(404, "Module not found");
+    const access = await getCourseViewAccess(mod.courseId, user);
+    if (!access?.canView) return jsonError(404, "Module not found");
     if (mod.passwordHash == null) return jsonError(400, "Module is not password protected");
 
     const { password } = moduleUnlockSchema.parse(await req.json());

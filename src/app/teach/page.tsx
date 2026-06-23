@@ -69,7 +69,7 @@ export default async function TeachDashboard() {
                 id: course.id,
                 title: course.title,
                 slug: course.slug,
-                published: course.published,
+                visibility: course.visibility,
               }}
             />
           ))}

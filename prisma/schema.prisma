@@ -138,6 +138,18 @@ enum ProgressStatus {
   @@schema("littlehouse")
 }
 
+// Course visibility (replaces the old `published` boolean — see Decision Log D-41).
+//   DRAFT   — owner/admin only (unlisted, 404 to everyone else)
+//   PRIVATE — invite-only: owner/admin, an invited email, or an enrolled learner
+//   PUBLIC  — anyone may view + enroll
+enum Visibility {
+  DRAFT
+  PRIVATE
+  PUBLIC
+
+  @@schema("littlehouse")
+}
+
 model Course {
   id          String       @id @default(cuid())
   slug        String       @unique
@@ -147,18 +159,54 @@ model Course {
   coverImage  String?
   category    String?
   tags        String[]     @default([])
-  published   Boolean      @default(false)
+  visibility  Visibility   @default(DRAFT)
   sortOrder   Int          @default(0)
   ownerId     String?
   owner       User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   modules     Module[]
   enrollments Enrollment[]
+  invites     CourseInvite[]
   settings    CourseSetting[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
   @@index([ownerId])
   @@map("courses")
+  @@schema("littlehouse")
+}
+
+// Invite allowlist for PRIVATE courses (see Decision Log D-41). Stored by email
+// (normalized lowercase) so a teacher can invite someone before they sign up; at
+// access time the viewer's verified email is matched against this list.
+model CourseInvite {
+  id        String   @id @default(cuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  email     String
+  invitedBy String?
+  createdAt DateTime @default(now())
+
+  @@unique([courseId, email])
+  @@index([email])
+  @@map("course_invites")
+  @@schema("littlehouse")
+}
+
+// Audit trail for admin actions on users (role change, ban, reset, impersonate,
+// session revoke). Append-only; see Decision Log D-42.
+model AdminAuditLog {
+  id           String   @id @default(cuid())
+  actorId      String
+  actorEmail   String
+  targetUserId String?
+  targetEmail  String?
+  action       String
+  detail       Json?
+  createdAt    DateTime @default(now())
+
+  @@index([targetUserId])
+  @@index([actorId])
+  @@map("admin_audit_logs")
   @@schema("littlehouse")
 }
 

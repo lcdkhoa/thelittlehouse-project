@@ -1,9 +1,8 @@
-import { Prisma } from "@prisma/client";
 import { Box, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { COURSE_CARD_SELECT } from "@/utils/get-course";
+import { COURSE_CARD_SELECT, courseListWhere } from "@/utils/get-course";
 import { getT } from "@/i18n/server";
 
 export const runtime = "nodejs";
@@ -13,13 +12,8 @@ export default async function CoursesIndexPage() {
   const t = await getT();
   const user = await getCurrentUser();
 
-  let where: Prisma.CourseWhereInput;
-  if (user?.role === "admin") where = {};
-  else if (user) where = { OR: [{ published: true }, { ownerId: user.id }] };
-  else where = { published: true };
-
   const courses = await prisma.course.findMany({
-    where,
+    where: courseListWhere(user),
     select: COURSE_CARD_SELECT,
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
@@ -46,7 +40,12 @@ export default async function CoursesIndexPage() {
           }}
         >
           {courses.map((course) => {
-            const isDraft = !course.published;
+            const visChip =
+              course.visibility === "DRAFT"
+                ? { color: "warning" as const, label: t("courses.visibility.draft") }
+                : course.visibility === "PRIVATE"
+                  ? { color: "info" as const, label: t("courses.visibility.private") }
+                  : null;
             return (
               <Link
                 key={course.id}
@@ -83,8 +82,8 @@ export default async function CoursesIndexPage() {
                       {course.category ? (
                         <Chip size="small" label={course.category} variant="outlined" />
                       ) : null}
-                      {isDraft ? (
-                        <Chip size="small" color="warning" label={t("courses.draft")} />
+                      {visChip ? (
+                        <Chip size="small" color={visChip.color} label={visChip.label} />
                       ) : null}
                     </Stack>
                     <Typography variant="h5" sx={{ mb: 0.5 }}>

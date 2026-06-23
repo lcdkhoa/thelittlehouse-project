@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { APIError } from "better-auth/api";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuthError } from "./auth";
@@ -19,6 +20,7 @@ export function jsonError(status: number, error: string, details?: unknown) {
 /**
  * Maps thrown errors to safe HTTP responses:
  *  - AuthError              → 401/403
+ *  - Better Auth APIError   → its own status (e.g. admin guard 401/403, 404)
  *  - ZodError               → 400 with field issues
  *  - Prisma P2025 (no row)  → 404
  *  - Prisma P2002 (unique)  → 409 conflict
@@ -27,6 +29,13 @@ export function jsonError(status: number, error: string, details?: unknown) {
 export function handleApiError(error: unknown, context: string) {
   if (error instanceof AuthError) {
     return jsonError(error.status, error.message);
+  }
+
+  if (error instanceof APIError) {
+    const status = typeof error.statusCode === "number" ? error.statusCode : 400;
+    const message =
+      (error.body as { message?: string } | undefined)?.message ?? error.message ?? "Request failed";
+    return jsonError(status, message);
   }
 
   if (error instanceof z.ZodError) {

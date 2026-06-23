@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
+import { getCourseViewAccess } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 import { courseUpdateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, getCourseDetailById } from "@/utils/get-course";
@@ -21,11 +22,10 @@ export async function GET(req: NextRequest, { params }: Params) {
     const course = await getCourseDetailById(id);
     if (!course) return jsonError(404, "Course not found");
 
-    if (!course.published) {
-      const ctx = await getAuthContext(req);
-      const allowed = ctx.user && (ctx.user.role === "admin" || ctx.user.id === course.ownerId);
-      if (!allowed) return jsonError(404, "Course not found");
-    }
+    const ctx = await getAuthContext(req);
+    const access = await getCourseViewAccess(id, ctx.user);
+    if (!access?.canView) return jsonError(404, "Course not found");
+
     return jsonOk(course);
   } catch (error) {
     return handleApiError(error, "GET /api/courses/[id]");

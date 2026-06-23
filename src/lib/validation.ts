@@ -23,6 +23,9 @@ const slug = z
   .trim()
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "slug must be lowercase, hyphen-separated");
 
+// Course visibility (mirrors the Prisma Visibility enum; z.enum per D-15).
+export const VISIBILITY = ["DRAFT", "PRIVATE", "PUBLIC"] as const;
+
 const courseCreateShape = {
   slug,
   title: z.string().trim().min(1, "title is required"),
@@ -31,11 +34,16 @@ const courseCreateShape = {
   coverImage: z.string().trim().min(1).optional(),
   category: z.string().trim().min(1).optional(),
   tags,
-  published: z.boolean().default(false),
+  visibility: z.enum(VISIBILITY).default("DRAFT"),
   sortOrder: z.number().int().optional(),
 };
 export const courseCreateSchema = z.object(courseCreateShape);
 export const courseUpdateSchema = z.object(courseCreateShape).partial();
+
+// Invite a learner (by email) to a PRIVATE course. courseId comes from the route.
+export const courseInviteSchema = z.object({
+  email: z.string().trim().toLowerCase().email("a valid email is required"),
+});
 
 // Module write. `courseId` comes from the route, not the body. `password` is
 // plaintext (hashed server-side → passwordHash); null clears the gate, undefined
@@ -163,4 +171,26 @@ export const discussionMessageSchema = z.object({
 // The approving (phone) device sends the Better Auth one-time token it generated.
 export const deviceApproveSchema = z.object({
   token: z.string().min(1, "token is required"),
+});
+
+// ─── Admin console (user management) ──────────────────────────────────────────
+// Admins may set a user to teacher/student only — "admin" is never assignable
+// through the console (granted via seed/promotion at the DB level).
+export const adminSetRoleSchema = z.object({
+  role: z.enum(["student", "teacher"]),
+});
+
+// Editable profile fields. All optional → PATCH sends only what changed.
+export const adminUpdateUserSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    email: z.string().trim().toLowerCase().email(),
+    tier: z.enum(["free", "premium"]),
+  })
+  .partial();
+
+export const adminBanSchema = z.object({
+  reason: z.string().trim().min(1).max(500).optional(),
+  // Ban duration in seconds; omitted = permanent.
+  banExpiresIn: z.number().int().positive().optional(),
 });

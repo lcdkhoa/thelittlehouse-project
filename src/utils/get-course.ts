@@ -12,6 +12,30 @@ import { prisma } from "@/lib/prisma";
  * Phase 3.
  */
 
+/**
+ * `where` filter for listing courses a viewer is allowed to see (cards/index).
+ * Mirrors the view-access rule in course-access.ts but expressed as a Prisma
+ * query so listing stays a single round-trip. Used by /courses, /api/courses and
+ * anywhere else that lists courses for a viewer.
+ *   admin  → everything
+ *   anon   → PUBLIC only
+ *   user   → PUBLIC, owned (any visibility), enrolled, or PRIVATE-and-invited
+ */
+export function courseListWhere(
+  user: { id: string; email: string; role: string } | null,
+): Prisma.CourseWhereInput {
+  if (user?.role === "admin") return {};
+  if (!user) return { visibility: "PUBLIC" };
+  return {
+    OR: [
+      { visibility: "PUBLIC" },
+      { ownerId: user.id },
+      { enrollments: { some: { userId: user.id } } },
+      { visibility: "PRIVATE", invites: { some: { email: user.email } } },
+    ],
+  };
+}
+
 export const COURSE_CARD_SELECT = {
   id: true,
   slug: true,
@@ -20,7 +44,7 @@ export const COURSE_CARD_SELECT = {
   coverImage: true,
   category: true,
   tags: true,
-  published: true,
+  visibility: true,
   sortOrder: true,
   ownerId: true,
   createdAt: true,
