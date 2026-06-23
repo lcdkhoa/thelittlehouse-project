@@ -44,6 +44,11 @@ export default function LessonActions({
   const [pending, setPending] = useState<null | "enroll" | "complete">(null);
   // In preview, completion is shown locally only — never persisted.
   const [previewCompleted, setPreviewCompleted] = useState(false);
+  // Optimistic completion: holds the lessonId we just marked done so the button
+  // flips immediately and stays flipped while router.refresh() (fire-and-forget)
+  // re-renders the server tree. Tagging by lessonId means it auto-clears when the
+  // learner navigates to another lesson — no flicker back to "mark complete".
+  const [optimisticDoneId, setOptimisticDoneId] = useState<string | null>(null);
 
   if (!isAuthenticated) {
     return (
@@ -70,19 +75,28 @@ export default function LessonActions({
       return;
     }
     setPending("complete");
+    // Optimistically flip now; keep it flipped through the async refresh.
+    setOptimisticDoneId(lessonId);
     try {
-      await fetch(`/api/lessons/${lessonId}/progress`, {
+      const res = await fetch(`/api/lessons/${lessonId}/progress`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "COMPLETED" }),
       });
+      if (!res.ok) {
+        // Roll back the optimistic flip on a failed write.
+        setOptimisticDoneId(null);
+        return;
+      }
       router.refresh();
+    } catch {
+      setOptimisticDoneId(null);
     } finally {
       setPending(null);
     }
   };
 
-  const isCompleted = completed || previewCompleted;
+  const isCompleted = completed || previewCompleted || optimisticDoneId === lessonId;
   // When the rule is enforced and its criteria isn't met yet, block the manual
   // button (the learner must watch/scroll/dwell first). Soft rules never block.
   const locked = completionEnforced && completionRule !== "MANUAL" && !criteriaMet && !isCompleted;
