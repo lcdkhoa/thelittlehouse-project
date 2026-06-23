@@ -4,7 +4,7 @@
 
 export const vi = {
   common: {
-    appName: "Little House",
+    appName: "the Little House",
     signIn: "Đăng nhập",
     signOut: "Đăng xuất",
     signUp: "Đăng ký",
@@ -91,8 +91,7 @@ export const vi = {
       subtitleNoEmail:
         "Chúng tôi đã gửi một liên kết xác minh. Mở email và nhấn vào liên kết để kích hoạt tài khoản.",
       sentPrefix: "Đã gửi liên kết xác minh tới",
-      sentSuffix:
-        "Mở email và nhấn vào liên kết để kích hoạt tài khoản. (Ở môi trường dev, liên kết được in ra terminal.)",
+      sentSuffix: "Mở email và nhấn vào liên kết để kích hoạt tài khoản.",
       resend: "Gửi lại email xác minh",
       resent: "Đã gửi lại email xác minh.",
       resendFailed: "Không gửi lại được email.",
@@ -128,8 +127,7 @@ export const vi = {
     },
     devices: {
       title: "Thiết bị đang đăng nhập",
-      description:
-        "Khi vượt quá số thiết bị cho phép theo gói, thiết bị cũ nhất sẽ tự đăng xuất.",
+      description: "Khi vượt quá số thiết bị cho phép theo gói, thiết bị cũ nhất sẽ tự đăng xuất.",
       thisDevice: "Thiết bị này",
       activePrefix: "hoạt động",
       empty: "Không có phiên nào.",
@@ -333,7 +331,8 @@ export const vi = {
       added: "Đã thêm sub-module",
       updated: "Đã cập nhật sub-module",
       deleted: "Đã xoá sub-module",
-      deleteConfirm: "Xoá sub-module “{title}”? Các bài học sẽ chuyển ra ngoài nhóm (không bị xoá).",
+      deleteConfirm:
+        "Xoá sub-module “{title}”? Các bài học sẽ chuyển ra ngoài nhóm (không bị xoá).",
     },
     module: {
       add: "Thêm mô-đun",

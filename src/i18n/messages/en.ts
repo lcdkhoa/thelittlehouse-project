@@ -5,7 +5,7 @@ import type { Messages } from "../index";
 
 export const en: Messages = {
   common: {
-    appName: "Little House",
+    appName: "the Little House",
     signIn: "Sign in",
     signOut: "Sign out",
     signUp: "Sign up",
@@ -92,8 +92,7 @@ export const en: Messages = {
       subtitleNoEmail:
         "We've sent a verification link. Open your email and click the link to activate your account.",
       sentPrefix: "A verification link has been sent to",
-      sentSuffix:
-        "Open your email and click the link to activate your account. (In dev, the link is printed to the terminal.)",
+      sentSuffix: "Open your email and click the link to activate your account.",
       resend: "Resend verification email",
       resent: "Verification email resent.",
       resendFailed: "Could not resend the email.",
@@ -324,7 +323,8 @@ export const en: Messages = {
       saveInfo: "Save details",
       content: "Course content",
       delete: "Delete course",
-      deleteConfirm: "Delete course “{title}” and all its modules and lessons? This can't be undone.",
+      deleteConfirm:
+        "Delete course “{title}” and all its modules and lessons? This can't be undone.",
       deleted: "Course deleted",
     },
     section: {
@@ -334,7 +334,8 @@ export const en: Messages = {
       added: "Sub-module added",
       updated: "Sub-module updated",
       deleted: "Sub-module deleted",
-      deleteConfirm: "Delete sub-module “{title}”? Its lessons move out of the group (not deleted).",
+      deleteConfirm:
+        "Delete sub-module “{title}”? Its lessons move out of the group (not deleted).",
     },
     module: {
       add: "Add module",
@@ -385,7 +386,8 @@ export const en: Messages = {
       completion: {
         title: "Completion criteria",
         rule: "How it's completed",
-        quizNote: "Completes when the learner reaches the passing score (set in the questions below).",
+        quizNote:
+          "Completes when the learner reaches the passing score (set in the questions below).",
         thresholdPercent: "Percent to watch (%)",
         thresholdSeconds: "Minimum seconds",
         enforced: "Required (must meet to complete)",
