@@ -267,6 +267,7 @@ export const en: Messages = {
       background: "Content background",
       bgNone: "None",
       bgColor: "Color",
+      pickColor: "Pick a color",
       bgImage: "Image",
       chooseImage: "Choose image",
       changeImage: "Change image",

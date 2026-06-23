@@ -1,18 +1,21 @@
 "use client";
 
+import { PaletteOutlined } from "@mui/icons-material";
 import {
   Box,
   Button,
   Divider,
   FormControlLabel,
+  IconButton,
   Slider,
   Stack,
   Switch,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernDialog from "@/components/ModernDialog";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
@@ -45,6 +48,7 @@ export default function CourseSettingsDialog({
   const { t } = useTranslation();
   const { settings, update } = useCourseSettings();
   const [picker, setPicker] = useState(false);
+  const colorInputRef = useRef<HTMLInputElement | null>(null);
 
   return (
     <ModernDialog
@@ -110,22 +114,42 @@ export default function CourseSettingsDialog({
 
           {settings.bgType === "color" ? (
             <Stack direction="row" sx={{ mt: 1.5, alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+              {/* Palette button opens the native picker (a clearer affordance than
+                  a bare colour swatch). The input itself is visually hidden. */}
+              <Tooltip title={t("courses.settings.pickColor")}>
+                <IconButton
+                  onClick={() => colorInputRef.current?.click()}
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: "10px",
+                    border: "1px solid",
+                    borderColor: "divider",
+                    color: "primary.main",
+                  }}
+                >
+                  <PaletteOutlined />
+                </IconButton>
+              </Tooltip>
               <Box
                 component="input"
+                ref={colorInputRef}
                 type="color"
                 value={settings.bgColor ?? "#ffffff"}
                 onChange={(e) =>
                   update({ bgType: "color", bgColor: (e.target as HTMLInputElement).value })
                 }
+                sx={{ position: "absolute", width: 0, height: 0, opacity: 0, p: 0, border: 0 }}
+              />
+              {/* Current colour preview. */}
+              <Box
                 sx={{
-                  width: 40,
-                  height: 40,
-                  p: 0,
-                  border: "1px solid",
-                  borderColor: "divider",
-                  borderRadius: "10px",
-                  cursor: "pointer",
-                  bgcolor: "transparent",
+                  width: 28,
+                  height: 28,
+                  borderRadius: "8px",
+                  bgcolor: settings.bgColor ?? "transparent",
+                  border: "2px solid",
+                  borderColor: "primary.main",
                 }}
               />
               {SWATCHES.map((c) => (

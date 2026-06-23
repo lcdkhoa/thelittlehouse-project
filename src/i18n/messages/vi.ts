@@ -266,6 +266,7 @@ export const vi = {
       background: "Nền nội dung",
       bgNone: "Không",
       bgColor: "Màu",
+      pickColor: "Chọn màu",
       bgImage: "Hình ảnh",
       chooseImage: "Chọn ảnh",
       changeImage: "Đổi ảnh",
