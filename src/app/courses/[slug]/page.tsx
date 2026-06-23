@@ -44,10 +44,14 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   if (index < 0 && flat.length > 0) index = 0;
 
   const current = index >= 0 ? flat[index] : null;
-  const prevHref = index > 0 ? `/courses/${slug}?lesson=${flat[index - 1].lesson.id}` : null;
+  // Keep preview mode sticky across in-player navigation — otherwise clicking a
+  // lesson drops ?preview=1 and the visit gets tracked as real progress.
+  const previewSuffix = preview ? "&preview=1" : "";
+  const prevHref =
+    index > 0 ? `/courses/${slug}?lesson=${flat[index - 1].lesson.id}${previewSuffix}` : null;
   const nextHref =
     index >= 0 && index < flat.length - 1
-      ? `/courses/${slug}?lesson=${flat[index + 1].lesson.id}`
+      ? `/courses/${slug}?lesson=${flat[index + 1].lesson.id}${previewSuffix}`
       : null;
 
   // Reading body is fetched only when accessible (gating enforced again server-side).
@@ -71,6 +75,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
           currentLessonId={current?.lesson.id ?? null}
           courseSlug={slug}
           courseTitle={data.course.title}
+          preview={preview}
         />
         <LessonPane
           courseId={data.course.id}

@@ -28,13 +28,18 @@ export default function PlayerRail({
   currentLessonId,
   courseSlug,
   courseTitle,
+  preview = false,
 }: {
   modules: PlayerModule[];
   currentLessonId: string | null;
   courseSlug: string;
   courseTitle: string;
+  preview?: boolean;
 }) {
   const { t } = useTranslation();
+  // Preserve preview mode when navigating between lessons so the visit isn't
+  // tracked as real progress.
+  const previewSuffix = preview ? "&preview=1" : "";
   return (
     <Box
       component="nav"
@@ -93,7 +98,7 @@ export default function PlayerRail({
                 <Box
                   key={lesson.id}
                   component={Link}
-                  href={`/courses/${courseSlug}?lesson=${lesson.id}`}
+                  href={`/courses/${courseSlug}?lesson=${lesson.id}${previewSuffix}`}
                   sx={{
                     display: "flex",
                     alignItems: "center",

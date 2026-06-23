@@ -109,6 +109,48 @@ function BlockEditor({ lessonId }: { lessonId: string }) {
             height: 0,
             pointerEvents: "none",
           },
+          // Tables: without explicit borders the inserted table is invisible in
+          // the editor and the teacher can't see where to type. Mirror the
+          // player renderer (renderDoc) and add the ProseMirror table affordances
+          // (resize handle + cell selection highlight).
+          "& .ProseMirror .tableWrapper": { overflowX: "auto", my: 2 },
+          "& .ProseMirror table": {
+            borderCollapse: "collapse",
+            tableLayout: "fixed",
+            width: "100%",
+            margin: 0,
+            overflow: "hidden",
+          },
+          "& .ProseMirror td, & .ProseMirror th": {
+            border: "1px solid",
+            borderColor: "divider",
+            p: 1,
+            verticalAlign: "top",
+            boxSizing: "border-box",
+            position: "relative",
+            minWidth: "1.5em",
+            textAlign: "left",
+          },
+          "& .ProseMirror th": { bgcolor: "action.hover", fontWeight: 700 },
+          "& .ProseMirror .selectedCell:after": {
+            content: '""',
+            position: "absolute",
+            inset: 0,
+            bgcolor: "primary.main",
+            opacity: 0.12,
+            pointerEvents: "none",
+            zIndex: 2,
+          },
+          "& .ProseMirror .column-resize-handle": {
+            position: "absolute",
+            right: -2,
+            top: 0,
+            bottom: -2,
+            width: 4,
+            bgcolor: "primary.main",
+            pointerEvents: "none",
+          },
+          "& .ProseMirror.resize-cursor": { cursor: "col-resize" },
         }}
       >
         {loading ? (
