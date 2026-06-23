@@ -15,7 +15,7 @@ import {
   Typography,
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -41,7 +41,9 @@ const emptyQuestion = (): Question => ({
   ],
 });
 
-export default function QuizEditor({ lessonId }: { lessonId: string }) {
+// Memoized for the same reason as BlockEditor: avoid re-rendering the quiz
+// builder on every metadata keystroke in the parent lesson editor.
+function QuizEditor({ lessonId }: { lessonId: string }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
@@ -271,3 +273,5 @@ export default function QuizEditor({ lessonId }: { lessonId: string }) {
     </Stack>
   );
 }
+
+export default memo(QuizEditor);

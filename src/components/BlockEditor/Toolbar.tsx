@@ -61,6 +61,10 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       <span>
         <IconButton
           size="small"
+          // Keep the editor's selection: prevent the button from stealing focus
+          // on mouse-down, otherwise the first click applies the command to a
+          // collapsed/empty selection and appears to do nothing.
+          onMouseDown={(e) => e.preventDefault()}
           onClick={onClick}
           disabled={disabled}
           sx={{
@@ -84,6 +88,10 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
         p: 1,
         borderBottom: "1px solid",
         borderColor: "divider",
+        // Match the card's rounded top corners now that the card no longer clips
+        // with overflow:hidden (required for the sticky behaviour below to work).
+        borderTopLeftRadius: "inherit",
+        borderTopRightRadius: "inherit",
         position: "sticky",
         top: 0,
         bgcolor: "background.paper",
@@ -112,6 +120,7 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
           value={`h${level}`}
           size="small"
           selected={editor.isActive("heading", { level })}
+          onMouseDown={(e) => e.preventDefault()}
           onChange={() => editor.chain().focus().toggleHeading({ level }).run()}
           sx={{ border: 0, px: 1, py: 0.25, fontSize: 13, fontWeight: 700 }}
         >

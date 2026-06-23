@@ -320,6 +320,7 @@ export const vi = {
       saveError: "Lưu thất bại.",
       saved: "Đã lưu bài học.",
       editTitle: "Chỉnh sửa bài học",
+      details: "Thông tin bài học",
       estimatedMinutes: "Thời lượng (phút)",
       optional: "Tuỳ chọn",
       video: "Video",

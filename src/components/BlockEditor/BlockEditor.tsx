@@ -2,7 +2,7 @@
 
 import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useEffect, useState } from "react";
+import { memo, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -14,7 +14,10 @@ import Toolbar from "./Toolbar";
  * content API, edits it, and saves it back. The same document is rendered in the
  * player by renderDoc. Used by the teacher lesson editor.
  */
-export default function BlockEditor({ lessonId }: { lessonId: string }) {
+// Memoized: the parent lesson editor re-renders on every metadata keystroke,
+// and re-rendering the Tiptap editor on each keystroke causes visible typing
+// lag. `lessonId` is stable, so memo skips those re-renders entirely.
+function BlockEditor({ lessonId }: { lessonId: string }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
@@ -81,7 +84,9 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
         border: "1px solid",
         borderColor: "divider",
         borderRadius: 3,
-        overflow: "hidden",
+        // No overflow:hidden here — it would create a scroll container and break
+        // the toolbar's position:sticky. The toolbar/footer round their own
+        // corners to match instead.
         bgcolor: "background.paper",
       }}
     >
@@ -116,7 +121,15 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
       </Box>
       <Stack
         direction="row"
-        sx={{ alignItems: "center", gap: 2, p: 2, borderTop: "1px solid", borderColor: "divider" }}
+        sx={{
+          alignItems: "center",
+          gap: 2,
+          p: 2,
+          borderTop: "1px solid",
+          borderColor: "divider",
+          borderBottomLeftRadius: "inherit",
+          borderBottomRightRadius: "inherit",
+        }}
       >
         <Button variant="contained" onClick={save} disabled={saving || loading || !dirty}>
           {saving ? t("editor.block.saving") : t("editor.block.saveButton")}
@@ -132,3 +145,5 @@ export default function BlockEditor({ lessonId }: { lessonId: string }) {
     </Box>
   );
 }
+
+export default memo(BlockEditor);

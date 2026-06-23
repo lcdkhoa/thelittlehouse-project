@@ -1,7 +1,18 @@
 "use client";
 
-import { OpenInNew } from "@mui/icons-material";
-import { Box, Button, FormControlLabel, MenuItem, Stack, Switch, Typography } from "@mui/material";
+import { Close, OpenInNew, TuneOutlined } from "@mui/icons-material";
+import {
+  Box,
+  Button,
+  Chip,
+  Drawer,
+  FormControlLabel,
+  IconButton,
+  MenuItem,
+  Stack,
+  Switch,
+  Typography,
+} from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
@@ -38,6 +49,9 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
   const [videoDialog, setVideoDialog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Metadata now lives in a right-side drawer (mirrors the Course details
+  // drawer) so the content editor gets the full working area.
+  const [infoOpen, setInfoOpen] = useState(false);
 
   const saveMeta = async () => {
     setBusy(true);
@@ -57,6 +71,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
       snackbar.success(t("teach.lesson.saved"));
+      setInfoOpen(false);
       router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("teach.common.genericError"));
@@ -66,7 +81,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
   };
 
   return (
-    <Box sx={{ maxWidth: 900, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
+    <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
       <Stack
         direction="row"
         sx={{
@@ -80,45 +95,88 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
         <Button component={Link} href={`/teach/courses/${lesson.courseId}`} size="small">
           ← {lesson.moduleTitle}
         </Button>
-        <Button
-          component={Link}
-          href={`/courses/${lesson.courseSlug}?lesson=${lesson.id}&preview=1`}
-          target="_blank"
-          size="small"
-          endIcon={<OpenInNew />}
-        >
-          {t("teach.common.preview")}
-        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<TuneOutlined />}
+            onClick={() => setInfoOpen(true)}
+          >
+            {t("teach.lesson.details")}
+          </Button>
+          <Button
+            component={Link}
+            href={`/courses/${lesson.courseSlug}?lesson=${lesson.id}&preview=1`}
+            target="_blank"
+            size="small"
+            endIcon={<OpenInNew />}
+          >
+            {t("teach.common.preview")}
+          </Button>
+        </Stack>
       </Stack>
 
-      <Typography variant="h3" sx={{ mb: 3 }}>
-        {t("teach.lesson.editTitle")}
+      {/* Title shown as context now that the fields live in the drawer. */}
+      <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, mb: 0.5, flexWrap: "wrap" }}>
+        <Typography variant="h3">{title || t("teach.lesson.editTitle")}</Typography>
+        <Chip size="small" label={type} variant="outlined" />
+      </Stack>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        {lesson.moduleTitle}
       </Typography>
 
       {error ? (
-        <ModernAlert severity="error" sx={{ mb: 2 }}>
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
           {error}
         </ModernAlert>
       ) : null}
 
-      <Stack spacing={2} sx={{ mb: 4 }}>
-        <ModernTextField
-          label={t("teach.fields.title")}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          fullWidth
-        />
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+      {/* ── Lesson metadata drawer (right) ── */}
+      <Drawer
+        anchor="right"
+        open={infoOpen}
+        onClose={() => setInfoOpen(false)}
+        slotProps={{
+          paper: {
+            sx: {
+              width: { xs: "100%", sm: "40vw" },
+              minWidth: { sm: 360 },
+              p: 3,
+              display: "flex",
+              flexDirection: "column",
+            },
+          },
+        }}
+      >
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexShrink: 0 }}
+        >
+          <Typography variant="h5">{t("teach.lesson.details")}</Typography>
+          <IconButton onClick={() => setInfoOpen(false)}>
+            <Close />
+          </IconButton>
+        </Stack>
+        <Stack
+          spacing={2}
+          sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", pt: 1, px: 0.5, pr: 1.5 }}
+        >
+          <ModernTextField
+            label={t("teach.fields.title")}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            fullWidth
+          />
           <ModernTextField
             select
             label={t("teach.fields.lessonType")}
             value={type}
             onChange={(e) => setType(e.target.value)}
-            sx={{ minWidth: 200 }}
+            fullWidth
           >
-            {LESSON_TYPES.map((t) => (
-              <MenuItem key={t} value={t}>
-                {t}
+            {LESSON_TYPES.map((lt) => (
+              <MenuItem key={lt} value={lt}>
+                {lt}
               </MenuItem>
             ))}
           </ModernTextField>
@@ -127,51 +185,65 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
             type="number"
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
-            sx={{ width: 180 }}
+            fullWidth
           />
           <FormControlLabel
             control={<Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />}
             label={t("teach.lesson.optional")}
           />
-        </Stack>
-        {type === "VIDEO" ? (
-          <Box>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ mb: 0.75, display: "block" }}
-            >
-              {t("teach.lesson.video")}
-            </Typography>
-            {videoUrl ? (
-              <Typography variant="body2" sx={{ mb: 1, wordBreak: "break-all" }}>
-                {videoUrl}
+          {type === "VIDEO" ? (
+            <Box>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ mb: 0.75, display: "block" }}
+              >
+                {t("teach.lesson.video")}
               </Typography>
-            ) : null}
-            <Stack direction="row" spacing={1}>
-              <Button variant="outlined" onClick={() => setVideoDialog(true)}>
-                {videoUrl ? t("teach.lesson.changeVideo") : t("teach.lesson.chooseVideo")}
-              </Button>
               {videoUrl ? (
-                <Button color="error" onClick={() => setVideoUrl("")}>
-                  {t("common.delete")}
-                </Button>
+                <Typography variant="body2" sx={{ mb: 1, wordBreak: "break-all" }}>
+                  {videoUrl}
+                </Typography>
               ) : null}
-            </Stack>
-            <VideoUrlDialog
-              open={videoDialog}
-              onClose={() => setVideoDialog(false)}
-              initialUrl={videoUrl}
-              onSelect={(v) => setVideoUrl(v.url)}
-            />
-          </Box>
-        ) : null}
-        <Box>
+              <Stack direction="row" spacing={1}>
+                <Button variant="outlined" onClick={() => setVideoDialog(true)}>
+                  {videoUrl ? t("teach.lesson.changeVideo") : t("teach.lesson.chooseVideo")}
+                </Button>
+                {videoUrl ? (
+                  <Button color="error" onClick={() => setVideoUrl("")}>
+                    {t("common.delete")}
+                  </Button>
+                ) : null}
+              </Stack>
+              <VideoUrlDialog
+                open={videoDialog}
+                onClose={() => setVideoDialog(false)}
+                initialUrl={videoUrl}
+                onSelect={(v) => setVideoUrl(v.url)}
+              />
+            </Box>
+          ) : null}
+        </Stack>
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{
+            justifyContent: "flex-end",
+            pt: 2,
+            mt: 1,
+            borderTop: "1px solid",
+            borderColor: "divider",
+            flexShrink: 0,
+          }}
+        >
+          <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
+            {t("common.close")}
+          </Button>
           <Button variant="contained" onClick={saveMeta} disabled={busy}>
             {t("teach.lesson.saveMeta")}
           </Button>
-        </Box>
-      </Stack>
+        </Stack>
+      </Drawer>
 
       {type === "READING" ? (
         <>

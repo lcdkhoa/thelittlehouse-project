@@ -321,6 +321,7 @@ export const en: Messages = {
       saveError: "Failed to save.",
       saved: "Lesson saved.",
       editTitle: "Edit lesson",
+      details: "Lesson details",
       estimatedMinutes: "Duration (minutes)",
       optional: "Optional",
       video: "Video",
