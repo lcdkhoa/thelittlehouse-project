@@ -13,7 +13,11 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
     where: { id },
     include: {
       module: {
-        select: { title: true, course: { select: { id: true, slug: true, ownerId: true } } },
+        select: {
+          title: true,
+          course: { select: { id: true, slug: true, ownerId: true } },
+          sections: { orderBy: { sortOrder: "asc" }, select: { id: true, title: true } },
+        },
       },
     },
   });
@@ -34,10 +38,12 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
         completionRule: lesson.completionRule,
         completionThreshold: lesson.completionThreshold,
         completionEnforced: lesson.completionEnforced,
+        sectionId: lesson.sectionId,
         moduleTitle: lesson.module.title,
         courseId: lesson.module.course.id,
         courseSlug: lesson.module.course.slug,
       }}
+      sections={lesson.module.sections}
     />
   );
 }

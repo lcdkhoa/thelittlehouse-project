@@ -36,7 +36,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { LESSON_TYPES, MODULE_KINDS } from "@/lib/validation";
+import { LESSON_TYPES } from "@/lib/validation";
 import type { SafeCourseDetail } from "@/utils/get-course";
 
 async function api(path: string, method: string, body?: unknown) {
@@ -60,6 +60,7 @@ const toLocalInput = (d: Date | string | null): string => {
 
 type Module = SafeCourseDetail["modules"][number];
 type Lesson = Module["lessons"][number];
+type Section = Module["sections"][number];
 
 export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
   const router = useRouter();
@@ -118,7 +119,15 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
     mode: "create" | "edit";
     data: Partial<Module>;
   }>(null);
-  const [lessonDialog, setLessonDialog] = useState<null | { moduleId: string }>(null);
+  const [lessonDialog, setLessonDialog] = useState<null | {
+    moduleId: string;
+    sectionId: string | null;
+  }>(null);
+  const [sectionDialog, setSectionDialog] = useState<null | {
+    moduleId: string;
+    mode: "create" | "edit";
+    data?: { id: string; title: string };
+  }>(null);
   // Inline delete confirmation (replaces window.confirm).
   const [confirmState, setConfirmState] = useState<null | {
     message: string;
@@ -139,6 +148,56 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
       await Promise.all([patch(a.id, b.sortOrder), patch(b.id, a.sortOrder)]);
     });
   };
+
+  // Lessons grouped within a module: ungrouped (sectionId null) + per section.
+  const ungroupedLessons = (mod: Module) => mod.lessons.filter((l) => l.sectionId == null);
+  const sectionLessons = (mod: Module, sectionId: string) =>
+    mod.lessons.filter((l) => l.sectionId === sectionId);
+
+  // One lesson row. `list` is its sibling list (ungrouped or a section's lessons)
+  // so reorder swaps within that group only.
+  const lessonRow = (list: Lesson[], lesson: Lesson, li: number) => (
+    <Stack key={lesson.id} direction="row" sx={{ alignItems: "center", gap: 1, py: 0.5 }}>
+      <Chip size="small" label={lesson.type} variant="outlined" sx={{ minWidth: 92 }} />
+      <Typography variant="body2" sx={{ flex: 1 }}>
+        {lesson.title}
+      </Typography>
+      <IconButton
+        size="small"
+        disabled={busy || li === 0}
+        onClick={() =>
+          reorder(list, li, -1, (id, sortOrder) => api(`/api/lessons/${id}`, "PATCH", { sortOrder }))
+        }
+      >
+        <ArrowUpward fontSize="small" />
+      </IconButton>
+      <IconButton
+        size="small"
+        disabled={busy || li === list.length - 1}
+        onClick={() =>
+          reorder(list, li, 1, (id, sortOrder) => api(`/api/lessons/${id}`, "PATCH", { sortOrder }))
+        }
+      >
+        <ArrowDownward fontSize="small" />
+      </IconButton>
+      <IconButton size="small" component={Link} href={`/teach/lessons/${lesson.id}`}>
+        <EditOutlined fontSize="small" />
+      </IconButton>
+      <IconButton
+        size="small"
+        color="error"
+        onClick={() =>
+          setConfirmState({
+            message: t("teach.lesson.deleteConfirm", { title: lesson.title }),
+            onConfirm: () =>
+              run(() => api(`/api/lessons/${lesson.id}`, "DELETE"), t("teach.lesson.deleted")),
+          })
+        }
+      >
+        <DeleteOutlined fontSize="small" />
+      </IconButton>
+    </Stack>
+  );
 
   return (
     <Box sx={{ maxWidth: 920, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
@@ -358,7 +417,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
           onClick={() =>
             setModuleDialog({
               mode: "create",
-              data: { kind: "STANDARD", sortOrder: course.modules.length },
+              data: { sortOrder: course.modules.length },
             })
           }
         >
@@ -373,7 +432,6 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
               <Typography variant="h6" sx={{ flex: 1 }}>
                 {mod.title}
               </Typography>
-              <Chip size="small" label={mod.kind} variant="outlined" />
               {mod.hasPassword ? (
                 <Chip size="small" color="warning" label={t("teach.module.passwordChip")} />
               ) : null}
@@ -438,63 +496,105 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             <Divider sx={{ my: 1.5 }} />
 
             <Stack spacing={0.5}>
-              {mod.lessons.map((lesson: Lesson, li: number) => (
-                <Stack
-                  key={lesson.id}
-                  direction="row"
-                  sx={{ alignItems: "center", gap: 1, py: 0.5 }}
-                >
-                  <Chip size="small" label={lesson.type} variant="outlined" sx={{ minWidth: 92 }} />
-                  <Typography variant="body2" sx={{ flex: 1 }}>
-                    {lesson.title}
-                  </Typography>
-                  <IconButton
-                    size="small"
-                    disabled={busy || li === 0}
-                    onClick={() =>
-                      reorder(mod.lessons, li, -1, (id, sortOrder) =>
-                        api(`/api/lessons/${id}`, "PATCH", { sortOrder }),
-                      )
-                    }
-                  >
-                    <ArrowUpward fontSize="small" />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    disabled={busy || li === mod.lessons.length - 1}
-                    onClick={() =>
-                      reorder(mod.lessons, li, 1, (id, sortOrder) =>
-                        api(`/api/lessons/${id}`, "PATCH", { sortOrder }),
-                      )
-                    }
-                  >
-                    <ArrowDownward fontSize="small" />
-                  </IconButton>
-                  <IconButton size="small" component={Link} href={`/teach/lessons/${lesson.id}`}>
-                    <EditOutlined fontSize="small" />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    onClick={() =>
-                      setConfirmState({
-                        message: t("teach.lesson.deleteConfirm", { title: lesson.title }),
-                        onConfirm: () =>
-                          run(() => api(`/api/lessons/${lesson.id}`, "DELETE"), t("teach.lesson.deleted")),
-                      })
-                    }
-                  >
-                    <DeleteOutlined fontSize="small" />
-                  </IconButton>
-                </Stack>
-              ))}
+              {/* Ungrouped lessons (render directly under the module). */}
+              {ungroupedLessons(mod).map((lesson, li) =>
+                lessonRow(ungroupedLessons(mod), lesson, li),
+              )}
               <Box>
                 <Button
                   size="small"
                   startIcon={<Add />}
-                  onClick={() => setLessonDialog({ moduleId: mod.id })}
+                  onClick={() => setLessonDialog({ moduleId: mod.id, sectionId: null })}
                 >
                   {t("teach.lesson.add")}
+                </Button>
+              </Box>
+
+              {/* Sub-modules (lesson groups). */}
+              {mod.sections.map((section: Section, si: number) => (
+                <Box
+                  key={section.id}
+                  sx={{ mt: 1, pl: 1.5, borderLeft: "2px solid", borderColor: "divider" }}
+                >
+                  <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                    <Typography variant="subtitle2" sx={{ flex: 1 }}>
+                      {section.title}
+                    </Typography>
+                    <IconButton
+                      size="small"
+                      disabled={busy || si === 0}
+                      onClick={() =>
+                        reorder(mod.sections, si, -1, (id, sortOrder) =>
+                          api(`/api/sections/${id}`, "PATCH", { sortOrder }),
+                        )
+                      }
+                    >
+                      <ArrowUpward fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      disabled={busy || si === mod.sections.length - 1}
+                      onClick={() =>
+                        reorder(mod.sections, si, 1, (id, sortOrder) =>
+                          api(`/api/sections/${id}`, "PATCH", { sortOrder }),
+                        )
+                      }
+                    >
+                      <ArrowDownward fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      onClick={() =>
+                        setSectionDialog({
+                          moduleId: mod.id,
+                          mode: "edit",
+                          data: { id: section.id, title: section.title },
+                        })
+                      }
+                    >
+                      <EditOutlined fontSize="small" />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      onClick={() =>
+                        setConfirmState({
+                          message: t("teach.section.deleteConfirm", { title: section.title }),
+                          onConfirm: () =>
+                            run(
+                              () => api(`/api/sections/${section.id}`, "DELETE"),
+                              t("teach.section.deleted"),
+                            ),
+                        })
+                      }
+                    >
+                      <DeleteOutlined fontSize="small" />
+                    </IconButton>
+                  </Stack>
+                  <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+                    {sectionLessons(mod, section.id).map((lesson, li) =>
+                      lessonRow(sectionLessons(mod, section.id), lesson, li),
+                    )}
+                  </Stack>
+                  <Box>
+                    <Button
+                      size="small"
+                      startIcon={<Add />}
+                      onClick={() => setLessonDialog({ moduleId: mod.id, sectionId: section.id })}
+                    >
+                      {t("teach.lesson.add")}
+                    </Button>
+                  </Box>
+                </Box>
+              ))}
+
+              <Box sx={{ mt: 1 }}>
+                <Button
+                  size="small"
+                  startIcon={<Add />}
+                  onClick={() => setSectionDialog({ moduleId: mod.id, mode: "create" })}
+                >
+                  {t("teach.section.add")}
                 </Button>
               </Box>
             </Stack>
@@ -531,7 +631,6 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
 
       {lessonDialog ? (
         <LessonDialog
-          moduleId={lessonDialog.moduleId}
           sortOrder={
             course.modules.find((m) => m.id === lessonDialog.moduleId)?.lessons.length ?? 0
           }
@@ -539,9 +638,41 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
           onClose={() => setLessonDialog(null)}
           onSubmit={(body) =>
             run(async () => {
-              await api(`/api/modules/${lessonDialog.moduleId}/lessons`, "POST", body);
+              await api(`/api/modules/${lessonDialog.moduleId}/lessons`, "POST", {
+                ...body,
+                sectionId: lessonDialog.sectionId,
+              });
               setLessonDialog(null);
             }, t("teach.lesson.added"))
+          }
+        />
+      ) : null}
+
+      {sectionDialog ? (
+        <SectionDialog
+          dialog={sectionDialog}
+          busy={busy}
+          onClose={() => setSectionDialog(null)}
+          onSubmit={(title) =>
+            run(
+              async () => {
+                if (sectionDialog.mode === "create") {
+                  const sortOrder =
+                    course.modules.find((m) => m.id === sectionDialog.moduleId)?.sections.length ??
+                    0;
+                  await api(`/api/modules/${sectionDialog.moduleId}/sections`, "POST", {
+                    title,
+                    sortOrder,
+                  });
+                } else if (sectionDialog.data) {
+                  await api(`/api/sections/${sectionDialog.data.id}`, "PATCH", { title });
+                }
+                setSectionDialog(null);
+              },
+              sectionDialog.mode === "create"
+                ? t("teach.section.added")
+                : t("teach.section.updated"),
+            )
           }
         />
       ) : null}
@@ -589,7 +720,6 @@ function ModuleDialog({
   const d = dialog.data;
   const [title, setTitle] = useState(d.title ?? "");
   const [summary, setSummary] = useState(d.summary ?? "");
-  const [kind, setKind] = useState(d.kind ?? "STANDARD");
   const [password, setPassword] = useState("");
   const [clearPassword, setClearPassword] = useState(false);
   const [from, setFrom] = useState(toLocalInput(d.availableFrom ?? null));
@@ -599,7 +729,6 @@ function ModuleDialog({
     const body: Record<string, unknown> = {
       title,
       summary: summary || undefined,
-      kind,
       availableFrom: from ? new Date(from).toISOString() : null,
       availableUntil: until ? new Date(until).toISOString() : null,
     };
@@ -642,19 +771,6 @@ function ModuleDialog({
           kind="textarea"
           minRows={2}
         />
-        <ModernTextField
-          select
-          label={t("teach.fields.moduleKind")}
-          value={kind}
-          onChange={(e) => setKind(e.target.value as typeof kind)}
-          fullWidth
-        >
-          {MODULE_KINDS.map((k) => (
-            <MenuItem key={k} value={k}>
-              {k}
-            </MenuItem>
-          ))}
-        </ModernTextField>
         <Divider textAlign="left">
           <Typography variant="caption">{t("teach.module.accessSection")}</Typography>
         </Divider>
@@ -711,7 +827,6 @@ function LessonDialog({
   onClose,
   onSubmit,
 }: {
-  moduleId: string;
   sortOrder: number;
   busy: boolean;
   onClose: () => void;
@@ -763,6 +878,54 @@ function LessonDialog({
             </MenuItem>
           ))}
         </ModernTextField>
+      </Stack>
+    </ModernDialog>
+  );
+}
+
+function SectionDialog({
+  dialog,
+  busy,
+  onClose,
+  onSubmit,
+}: {
+  dialog: { mode: "create" | "edit"; data?: { id: string; title: string } };
+  busy: boolean;
+  onClose: () => void;
+  onSubmit: (title: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [title, setTitle] = useState(dialog.data?.title ?? "");
+
+  return (
+    <ModernDialog
+      open
+      onClose={onClose}
+      maxWidth="xs"
+      title={dialog.mode === "create" ? t("teach.section.add") : t("teach.section.edit")}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={busy}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            variant="contained"
+            onClick={() => onSubmit(title)}
+            disabled={busy || !title.trim()}
+          >
+            {t("common.save")}
+          </Button>
+        </>
+      }
+    >
+      <Stack spacing={2} sx={{ mt: 1 }}>
+        <ModernTextField
+          label={t("teach.section.titleField")}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          fullWidth
+          autoFocus
+        />
       </Stack>
     </ModernDialog>
   );

@@ -43,12 +43,19 @@ interface LessonData {
   completionRule: string;
   completionThreshold: number | null;
   completionEnforced: boolean;
+  sectionId: string | null;
   moduleTitle: string;
   courseId: string;
   courseSlug: string;
 }
 
-export default function LessonEditor({ lesson }: { lesson: LessonData }) {
+export default function LessonEditor({
+  lesson,
+  sections,
+}: {
+  lesson: LessonData;
+  sections: { id: string; title: string }[];
+}) {
   const router = useRouter();
   const snackbar = useSnackbar();
   const { t } = useTranslation();
@@ -63,6 +70,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
     lesson.completionThreshold?.toString() ?? "",
   );
   const [completionEnforced, setCompletionEnforced] = useState(lesson.completionEnforced);
+  const [sectionId, setSectionId] = useState(lesson.sectionId ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Metadata now lives in a right-side drawer (mirrors the Course details
@@ -90,6 +98,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
           optional,
           estimatedMinutes: minutes ? Number(minutes) : undefined,
           videoUrl: type === "VIDEO" ? videoUrl || null : null,
+          sectionId: sectionId || null,
           completionRule: rule,
           completionThreshold:
             ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
@@ -220,6 +229,22 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
             control={<Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />}
             label={t("teach.lesson.optional")}
           />
+          {sections.length > 0 ? (
+            <ModernTextField
+              select
+              label={t("teach.lesson.section")}
+              value={sectionId}
+              onChange={(e) => setSectionId(e.target.value)}
+              fullWidth
+            >
+              <MenuItem value="">{t("teach.lesson.noSection")}</MenuItem>
+              {sections.map((s) => (
+                <MenuItem key={s.id} value={s.id}>
+                  {s.title}
+                </MenuItem>
+              ))}
+            </ModernTextField>
+          ) : null}
           {type === "VIDEO" ? (
             <Box>
               <Typography

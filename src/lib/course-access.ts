@@ -29,6 +29,18 @@ export async function getModuleContext(
   return mod ? { moduleId: mod.id, courseId: mod.courseId, ownerId: mod.course.ownerId } : null;
 }
 
+export async function getSectionContext(
+  sectionId: string,
+): Promise<{ sectionId: string; moduleId: string; ownerId: string | null } | null> {
+  const section = await prisma.section.findUnique({
+    where: { id: sectionId },
+    select: { id: true, moduleId: true, module: { select: { course: { select: { ownerId: true } } } } },
+  });
+  return section
+    ? { sectionId: section.id, moduleId: section.moduleId, ownerId: section.module.course.ownerId }
+    : null;
+}
+
 export async function getLessonContext(lessonId: string): Promise<{
   lessonId: string;
   moduleId: string;

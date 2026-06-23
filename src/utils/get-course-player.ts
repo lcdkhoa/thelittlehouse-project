@@ -19,6 +19,7 @@ export interface PlayerLesson {
   title: string;
   type: string;
   sortOrder: number;
+  sectionId: string | null;
   optional: boolean;
   estimatedMinutes: number | null;
   videoUrl: string | null;
@@ -28,13 +29,22 @@ export interface PlayerLesson {
   status: LessonStatus;
 }
 
+/** A lesson group within a module. `id`/`title` null = the ungrouped lessons. */
+export interface PlayerGroup {
+  id: string | null;
+  title: string | null;
+  lessons: PlayerLesson[];
+}
+
 export interface PlayerModule {
   id: string;
   title: string;
   summary: string | null;
-  kind: string;
   sortOrder: number;
   lock: ModuleLock;
+  // Lessons grouped into sub-modules for display (ungrouped first).
+  groups: PlayerGroup[];
+  // Flat lesson list in display order (ungrouped → sections), for nav/progress.
   lessons: PlayerLesson[];
 }
 
@@ -67,7 +77,10 @@ export async function getCoursePlayerData(
     include: {
       modules: {
         orderBy: { sortOrder: "asc" },
-        include: { lessons: { orderBy: { sortOrder: "asc" } } },
+        include: {
+          lessons: { orderBy: { sortOrder: "asc" } },
+          sections: { orderBy: { sortOrder: "asc" } },
+        },
       },
     },
   });
@@ -117,7 +130,7 @@ export async function getCoursePlayerData(
       now,
     });
 
-    const lessons: PlayerLesson[] = m.lessons.map((l) => {
+    const allLessons: PlayerLesson[] = m.lessons.map((l) => {
       total += 1;
       const status = progressByLesson.get(l.id) ?? "NOT_STARTED";
       if (status === "COMPLETED") completed += 1;
@@ -126,6 +139,7 @@ export async function getCoursePlayerData(
         title: l.title,
         type: l.type,
         sortOrder: l.sortOrder,
+        sectionId: l.sectionId,
         optional: l.optional,
         estimatedMinutes: l.estimatedMinutes,
         videoUrl: lock.locked ? null : l.videoUrl,
@@ -136,13 +150,26 @@ export async function getCoursePlayerData(
       };
     });
 
+    // Group: ungrouped lessons first, then each section in order.
+    const groups: PlayerGroup[] = [];
+    const ungrouped = allLessons.filter((l) => l.sectionId == null);
+    if (ungrouped.length > 0) groups.push({ id: null, title: null, lessons: ungrouped });
+    for (const s of m.sections) {
+      groups.push({
+        id: s.id,
+        title: s.title,
+        lessons: allLessons.filter((l) => l.sectionId === s.id),
+      });
+    }
+    const lessons = groups.flatMap((g) => g.lessons);
+
     return {
       id: m.id,
       title: m.title,
       summary: m.summary,
-      kind: m.kind,
       sortOrder: m.sortOrder,
       lock,
+      groups,
       lessons,
     };
   });

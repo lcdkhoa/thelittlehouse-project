@@ -43,7 +43,6 @@ export const courseUpdateSchema = z.object(courseCreateShape).partial();
 // String-literal enums mirroring the Prisma enums (kept in sync by hand). Using
 // z.enum rather than z.nativeEnum avoids depending on Prisma's runtime enum
 // object, which isn't reliably available in the bundled server runtime.
-export const MODULE_KINDS = ["INTRO", "STANDARD", "QUIZ", "RESOURCES"] as const;
 export const LESSON_TYPES = ["READING", "VIDEO", "QUIZ", "DISCUSSION"] as const;
 export const QUESTION_TYPES = ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"] as const;
 // How a lesson is marked complete. See `src/lib/lesson-completion.ts` for which
@@ -59,7 +58,6 @@ export const COMPLETION_RULES = [
 const moduleCreateShape = {
   title: z.string().trim().min(1, "title is required"),
   summary: z.string().trim().min(1).optional(),
-  kind: z.enum(MODULE_KINDS).default("STANDARD"),
   sortOrder: z.number().int().optional(),
   password: z.string().min(1).nullable().optional(),
   availableFrom: z.coerce.date().nullable().optional(),
@@ -67,6 +65,14 @@ const moduleCreateShape = {
 };
 export const moduleCreateSchema = z.object(moduleCreateShape);
 export const moduleUpdateSchema = z.object(moduleCreateShape).partial();
+
+// Section (sub-module). `moduleId` comes from the route.
+const sectionCreateShape = {
+  title: z.string().trim().min(1, "title is required"),
+  sortOrder: z.number().int().optional(),
+};
+export const sectionCreateSchema = z.object(sectionCreateShape);
+export const sectionUpdateSchema = z.object(sectionCreateShape).partial();
 
 // Lesson write. `moduleId` comes from the route.
 const lessonCreateShape = {
@@ -76,6 +82,8 @@ const lessonCreateShape = {
   optional: z.boolean().default(false),
   estimatedMinutes: z.number().int().positive().optional(),
   videoUrl: z.string().trim().url().nullable().optional(),
+  // Sub-module this lesson belongs to (null = ungrouped). Comes from the body.
+  sectionId: z.string().min(1).nullable().optional(),
   // Completion criteria (see COMPLETION_RULES). threshold null = per-rule default.
   completionRule: z.enum(COMPLETION_RULES).optional(),
   completionThreshold: z.number().int().positive().nullable().optional(),

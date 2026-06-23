@@ -113,15 +113,6 @@ model Verification {
 // `courses/<courseId>/lessons/<lessonId>.json`. Module-level gating (password /
 // schedule) is server-enforced. See docs/learning-platform-redesign.md §2,§5.
 
-enum ModuleKind {
-  INTRO
-  STANDARD
-  QUIZ
-  RESOURCES
-
-  @@schema("littlehouse")
-}
-
 enum LessonType {
   READING
   VIDEO
@@ -175,12 +166,12 @@ model Module {
   course         Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title          String
   summary        String?
-  kind           ModuleKind     @default(STANDARD)
   sortOrder      Int            @default(0)
   // ── Gating config (server-enforced; null = open) ──
   passwordHash   String?
   availableFrom  DateTime?
   availableUntil DateTime?
+  sections       Section[]
   lessons        Lesson[]
   unlocks        ModuleUnlock[]
   createdAt      DateTime       @default(now())
@@ -195,6 +186,11 @@ model Lesson {
   id               String              @id @default(cuid())
   moduleId         String
   module           Module              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  // Optional sub-module (lesson group) within the module. null = ungrouped
+  // (renders directly under the module). Deleting a section moves its lessons
+  // back to ungrouped (SetNull), it does not delete them.
+  sectionId        String?
+  section          Section?            @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   title            String
   type             LessonType          @default(READING)
   sortOrder        Int                 @default(0)
@@ -222,7 +218,26 @@ model Lesson {
   updatedAt        DateTime            @updatedAt
 
   @@index([moduleId])
+  @@index([sectionId])
   @@map("lessons")
+  @@schema("littlehouse")
+}
+
+// Sub-module: a titled group of lessons within a module (Coursera-style lesson
+// sections, e.g. "Welcome to the Course" / "[Optional] …"). Optional — a module
+// may have lessons directly (no sections). See Decision Log D-39.
+model Section {
+  id        String   @id @default(cuid())
+  moduleId  String
+  module    Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  title     String
+  sortOrder Int      @default(0)
+  lessons   Lesson[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([moduleId])
+  @@map("sections")
   @@schema("littlehouse")
 }
 

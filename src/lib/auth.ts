@@ -29,7 +29,14 @@ export interface AuthContext {
 export type Action = "read" | "create" | "update" | "delete";
 
 /** Content resources guarded by RBAC. Expands as the course model lands. */
-export type Resource = "learning" | "course" | "module" | "lesson" | "quiz" | "discussion";
+export type Resource =
+  | "learning"
+  | "course"
+  | "module"
+  | "section"
+  | "lesson"
+  | "quiz"
+  | "discussion";
 
 /** Thrown when a request fails authentication (401) or authorization (403). */
 export class AuthError extends Error {

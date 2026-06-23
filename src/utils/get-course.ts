@@ -28,7 +28,7 @@ export const COURSE_CARD_SELECT = {
 } as const;
 
 type CourseTree = Prisma.CourseGetPayload<{
-  include: { modules: { include: { lessons: true } } };
+  include: { modules: { include: { lessons: true; sections: true } } };
 }>;
 
 /**
@@ -43,10 +43,12 @@ export function serializeModule<T extends { passwordHash: string | null }>(
 }
 
 function toSafeModule(mod: CourseTree["modules"][number]) {
-  const { lessons, ...flat } = mod;
+  const { lessons, sections, ...flat } = mod;
   return {
     ...serializeModule(flat),
+    // Flat lesson list (each carries `sectionId`); the editor groups by section.
     lessons: [...lessons].sort((a, b) => a.sortOrder - b.sortOrder),
+    sections: [...sections].sort((a, b) => a.sortOrder - b.sortOrder),
   };
 }
 
@@ -65,7 +67,10 @@ async function fetchCourseTree(where: Prisma.CourseWhereUniqueInput): Promise<Co
     include: {
       modules: {
         orderBy: { sortOrder: "asc" },
-        include: { lessons: { orderBy: { sortOrder: "asc" } } },
+        include: {
+          lessons: { orderBy: { sortOrder: "asc" } },
+          sections: { orderBy: { sortOrder: "asc" } },
+        },
       },
     },
   });
