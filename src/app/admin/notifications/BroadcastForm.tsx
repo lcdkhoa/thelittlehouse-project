@@ -1,0 +1,119 @@
+"use client";
+
+import { Alert, Box, Button, MenuItem, Paper, Stack, TextField } from "@mui/material";
+import { useRouter } from "nextjs-toploader/app";
+import { useState } from "react";
+import { useTranslation } from "@/contexts/LocaleContext";
+
+type Status = { kind: "idle" } | { kind: "ok" } | { kind: "error"; message: string };
+
+/**
+ * Compose + send a broadcast (MARKETING or SYSTEM). MARKETING reaches only
+ * opted-in users (enforced server-side at read time). A client-generated
+ * idempotency key makes a double-submit safe.
+ */
+export default function BroadcastForm() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const [type, setType] = useState<"MARKETING" | "SYSTEM">("MARKETING");
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [ctaUrl, setCtaUrl] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [status, setStatus] = useState<Status>({ kind: "idle" });
+
+  const submit = async () => {
+    setSubmitting(true);
+    setStatus({ kind: "idle" });
+    try {
+      const res = await fetch("/api/notifications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type,
+          title: title.trim(),
+          body: body.trim(),
+          ctaUrl: ctaUrl.trim() || undefined,
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setStatus({ kind: "ok" });
+        setTitle("");
+        setBody("");
+        setCtaUrl("");
+        router.refresh();
+      } else {
+        setStatus({ kind: "error", message: json?.error ?? t("admin.notifications.error") });
+      }
+    } catch {
+      setStatus({ kind: "error", message: t("admin.notifications.error") });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const ctaInvalid = ctaUrl.trim() !== "" && !ctaUrl.trim().startsWith("/");
+  const canSubmit = title.trim() !== "" && body.trim() !== "" && !ctaInvalid && !submitting;
+
+  return (
+    <Paper
+      elevation={1}
+      sx={{ p: 3, mb: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+    >
+      <Stack spacing={2.5}>
+        <TextField
+          select
+          label={t("admin.notifications.type")}
+          value={type}
+          onChange={(e) => setType(e.target.value as "MARKETING" | "SYSTEM")}
+          size="small"
+          sx={{ maxWidth: 240 }}
+        >
+          <MenuItem value="MARKETING">{t("admin.notifications.typeMarketing")}</MenuItem>
+          <MenuItem value="SYSTEM">{t("admin.notifications.typeSystem")}</MenuItem>
+        </TextField>
+        <TextField
+          label={t("admin.notifications.titleField")}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          fullWidth
+          size="small"
+          slotProps={{ htmlInput: { maxLength: 140 } }}
+        />
+        <TextField
+          label={t("admin.notifications.bodyField")}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          fullWidth
+          multiline
+          minRows={3}
+          size="small"
+          slotProps={{ htmlInput: { maxLength: 2000 } }}
+        />
+        <TextField
+          label={t("admin.notifications.ctaField")}
+          value={ctaUrl}
+          onChange={(e) => setCtaUrl(e.target.value)}
+          fullWidth
+          size="small"
+          placeholder="/courses/your-course"
+          error={ctaInvalid}
+          helperText={
+            ctaInvalid ? t("admin.notifications.ctaError") : t("admin.notifications.ctaHint")
+          }
+        />
+        {status.kind === "ok" ? (
+          <Alert severity="success">{t("admin.notifications.sent")}</Alert>
+        ) : null}
+        {status.kind === "error" ? <Alert severity="error">{status.message}</Alert> : null}
+        <Box>
+          <Button variant="contained" onClick={submit} disabled={!canSubmit}>
+            {t("admin.notifications.send")}
+          </Button>
+        </Box>
+      </Stack>
+    </Paper>
+  );
+}

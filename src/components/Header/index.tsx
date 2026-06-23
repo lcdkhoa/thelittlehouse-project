@@ -11,6 +11,7 @@ import { useTheme } from "@/contexts/ThemeContext";
 
 import HeaderAuth from "./components/HeaderAuth";
 import HeaderLanguageToggle from "./components/HeaderLanguageToggle";
+import HeaderNotificationBell from "./components/HeaderNotificationBell";
 import HeaderWeatherWidget from "./components/HeaderWeatherWidget";
 
 /**
@@ -126,6 +127,7 @@ const Header = () => {
             {isDark ? <LightMode sx={{ fontSize: 16 }} /> : <DarkMode sx={{ fontSize: 16 }} />}
           </IconButton>
         </Tooltip>
+        <HeaderNotificationBell />
         <HeaderAuth />
       </Box>
     </Toolbar>

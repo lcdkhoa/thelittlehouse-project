@@ -3,6 +3,7 @@ import { APIError } from "better-auth/api";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuthError } from "./auth";
+import { RateLimitError } from "./rate-limit";
 
 /**
  * Shared API helpers: consistent JSON success/error envelopes and centralized
@@ -20,6 +21,7 @@ export function jsonError(status: number, error: string, details?: unknown) {
 /**
  * Maps thrown errors to safe HTTP responses:
  *  - AuthError              → 401/403
+ *  - RateLimitError         → 429
  *  - Better Auth APIError   → its own status (e.g. admin guard 401/403, 404)
  *  - ZodError               → 400 with field issues
  *  - Prisma P2025 (no row)  → 404
@@ -31,10 +33,16 @@ export function handleApiError(error: unknown, context: string) {
     return jsonError(error.status, error.message);
   }
 
+  if (error instanceof RateLimitError) {
+    return jsonError(429, error.message);
+  }
+
   if (error instanceof APIError) {
     const status = typeof error.statusCode === "number" ? error.statusCode : 400;
     const message =
-      (error.body as { message?: string } | undefined)?.message ?? error.message ?? "Request failed";
+      (error.body as { message?: string } | undefined)?.message ??
+      error.message ??
+      "Request failed";
     return jsonError(status, message);
   }
 

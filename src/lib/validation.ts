@@ -167,6 +167,45 @@ export const discussionMessageSchema = z.object({
   parentId: z.string().min(1).optional(),
 });
 
+// ─── Notifications (Phase 8) ──────────────────────────────────────────────────
+// Broadcast types an admin may create (mirrors the Prisma NotificationType enum,
+// minus TRANSACTIONAL which is only ever created server-side by app events like
+// course invites). z.enum per D-15.
+export const BROADCAST_TYPES = ["MARKETING", "SYSTEM"] as const;
+
+// CTA must be an internal path ("/...") — blocks open-redirects. Plain string
+// elsewhere; never rendered as HTML.
+const internalPath = z
+  .string()
+  .trim()
+  .regex(/^\/[^\s]*$/, "ctaUrl must be an internal path starting with /");
+
+// Admin-created campaign / announcement. audience is implicitly ALL.
+export const notificationBroadcastSchema = z.object({
+  type: z.enum(BROADCAST_TYPES),
+  title: z.string().trim().min(1, "title is required").max(140),
+  body: z.string().trim().min(1, "body is required").max(2000),
+  ctaUrl: internalPath.nullable().optional(),
+  icon: z.string().trim().min(1).max(64).nullable().optional(),
+  // Schedule the campaign; omitted = publish now. expiresAt null = never expires.
+  publishAt: z.coerce.date().optional(),
+  expiresAt: z.coerce.date().nullable().optional(),
+  // Optional client-supplied key to make retries safe (no duplicate campaign).
+  idempotencyKey: z.string().trim().min(8).max(128).optional(),
+});
+
+// Per-user consent toggle.
+export const notificationPreferenceSchema = z.object({
+  marketingOptIn: z.boolean(),
+});
+
+// Inbox query (cursor pagination). unreadOnly trims to actionable items.
+export const notificationQuerySchema = z.object({
+  cursor: z.string().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+  unreadOnly: z.coerce.boolean().optional(),
+});
+
 // ─── Device link (QR login) ───────────────────────────────────────────────────
 // The approving (phone) device sends the Better Auth one-time token it generated.
 export const deviceApproveSchema = z.object({

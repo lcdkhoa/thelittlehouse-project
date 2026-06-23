@@ -37,6 +37,7 @@ export type Resource =
   | "lesson"
   | "quiz"
   | "discussion"
+  | "notification"
   | "user";
 
 /** Thrown when a request fails authentication (401) or authorization (403). */

@@ -13,6 +13,7 @@ export default function AdminNav() {
   const items = [
     { href: "/admin/users", label: t("admin.nav.users") },
     { href: "/admin/courses", label: t("admin.nav.courses") },
+    { href: "/admin/notifications", label: t("admin.nav.notifications") },
   ];
 
   return (

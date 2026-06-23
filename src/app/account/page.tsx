@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useEffect } from "react";
 import DevicesSection from "@/components/Auth/DevicesSection";
+import NotificationPreferencesSection from "@/components/Auth/NotificationPreferencesSection";
 import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -74,6 +75,8 @@ export default function AccountPage() {
           </Box>
         </Stack>
       </Paper>
+
+      <NotificationPreferencesSection />
 
       <DevicesSection />
     </Box>

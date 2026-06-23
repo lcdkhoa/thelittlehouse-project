@@ -110,9 +110,58 @@ CLOUDINARY_API_SECRET=your_api_secret
 
 ---
 
-## 5. Thời tiết (header) — KHÔNG cần key
+## 5. Supabase Realtime — đẩy thông báo (notification bell)
+
+Chuông thông báo (Phase 8) dùng **Supabase Realtime** để đẩy tin tức thời. App xác thực bằng Better
+Auth (không phải Supabase Auth), nên server tự **mint một JWT ngắn hạn** ký bằng `SUPABASE_JWT_SECRET`
+để client `setAuth()` cho kênh Realtime; RLS lọc đúng thông báo của từng user. Thiếu các biến này →
+chuông tự **fallback sang polling** (vẫn chạy, chỉ chậm hơn ~90s).
+
+```bash
+# Project URL + anon (public) key — Supabase Dashboard → Project Settings → API
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
+
+# JWT secret (HS256) — Project Settings → API → JWT Settings. Server-only.
+SUPABASE_JWT_SECRET=your_jwt_secret
+```
+
+| Biến                            | Bắt buộc | Ghi chú                                                                           |
+| ------------------------------- | -------- | --------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`      | ❌\*     | Project URL. Thiếu → chuông polling.                                              |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ❌\*     | Anon key (public). Thiếu → chuông polling.                                        |
+| `SUPABASE_JWT_SECRET`           | ❌\*     | Ký JWT realtime (`src/lib/supabase-token.ts`). Thiếu → token route 503 → polling. |
+
+> \* Không bắt buộc để app chạy, nhưng **cả ba** phải có thì notification mới realtime. RLS đã được
+> bật cho `littlehouse.notifications` + `notification_receipts` (migration
+> `20260623140000_notifications_rls`); kết nối Prisma (role chủ bảng) **bỏ qua RLS** nên API không bị
+> ảnh hưởng.
+
+---
+
+## 6. Thời tiết (header) — KHÔNG cần key
 
 Widget thời tiết trên header gọi `/api/weather` — một edge proxy **miễn phí, không cần API key** (ip-api.com để định vị + Open-Meteo cho thời tiết + Nominatim để reverse-geocode). Không cần cấu hình gì.
+
+---
+
+## 7. Cron — dọn thông báo hết hạn
+
+Vercel Cron (`vercel.json`) gọi `GET /api/cron/notifications-cleanup` mỗi ngày để xoá notification
+quá `expiresAt`. Endpoint **bắt buộc** có `CRON_SECRET`: Vercel tự gắn header
+`Authorization: Bearer <CRON_SECRET>` khi biến này được đặt trong project env; route từ chối mọi
+request khác (và từ chối hoàn toàn nếu chưa đặt secret — không để endpoint xoá dữ liệu mở).
+
+```bash
+# Đặt trong Vercel Project Settings → Environment Variables (và .env.local nếu test local)
+CRON_SECRET=$(openssl rand -hex 32)
+```
+
+| Biến          | Bắt buộc               | Ghi chú                                                            |
+| ------------- | ---------------------- | ------------------------------------------------------------------ |
+| `CRON_SECRET` | ✅ (để cron chạy được) | Bí mật xác thực cron. Thiếu → endpoint trả 401, cron không xoá gì. |
+
+> Test local: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/notifications-cleanup`.
 
 ---
 

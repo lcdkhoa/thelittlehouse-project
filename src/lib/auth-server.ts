@@ -6,6 +6,7 @@ import { nextCookies } from "better-auth/next-js";
 import { Redis } from "@upstash/redis";
 import { prisma } from "./prisma";
 import { deviceLimitForTier } from "./device-limit";
+import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
 import { magicLinkEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
 
@@ -67,6 +68,28 @@ export const auth = betterAuth({
           const requested = (ctx?.body as { intendedRole?: string } | undefined)?.intendedRole;
           const role = requested === "teacher" ? "teacher" : "student";
           return { data: { ...user, role } };
+        },
+        // After a user signs up, turn any course invites that were sent to their
+        // email before they had an account into inbox notifications (best-effort;
+        // never blocks signup). See Decision Log D-43.
+        after: async (user) => {
+          try {
+            const invites = await prisma.courseInvite.findMany({
+              where: { email: user.email },
+              select: { id: true, courseId: true, course: { select: { slug: true, title: true } } },
+            });
+            for (const invite of invites) {
+              await createTransactionalNotification({
+                userId: user.id,
+                title: `You're invited to ${invite.course.title}`,
+                body: `You've been invited to join the course "${invite.course.title}".`,
+                ctaUrl: `/courses/${invite.course.slug}`,
+                data: { courseId: invite.courseId, inviteId: invite.id },
+              });
+            }
+          } catch (err) {
+            console.error("[auth-server] invite→notification backfill failed", err);
+          }
         },
       },
     },

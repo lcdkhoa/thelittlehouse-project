@@ -50,6 +50,9 @@ model User {
   messages      DiscussionMessage[]
   unlocks       ModuleUnlock[]
   courseSettings CourseSetting[]
+  notifications  Notification[]          @relation("NotificationRecipient")
+  notificationReceipts NotificationReceipt[]
+  notificationPreference NotificationPreference?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -434,6 +437,94 @@ model ModuleUnlock {
   @@unique([moduleId, userId])
   @@index([userId])
   @@map("module_unlocks")
+  @@schema("littlehouse")
+}
+
+// ─── Notifications (Phase 8) ──────────────────────────────────────────────────
+// In-app notification inbox. Three kinds (see Decision Log D-43):
+//   TRANSACTIONAL — 1→1, tied to one user (e.g. a course invite). No consent needed.
+//   MARKETING     — 1→N broadcast (ads / sale campaigns). Shown only to users who
+//                   opted in (NotificationPreference.marketingOptIn).
+//   SYSTEM        — 1→N operational broadcast (maintenance, policy). No consent.
+// Broadcasts are stored as a SINGLE row (audience=ALL) and fanned out on read —
+// read/dismiss state lives per-user in NotificationReceipt, so a campaign to N
+// users never writes N notification rows. See docs/notifications.md.
+enum NotificationType {
+  TRANSACTIONAL
+  MARKETING
+  SYSTEM
+
+  @@schema("littlehouse")
+}
+
+enum NotificationAudience {
+  USER // a single recipient (userId set)
+  ALL // every user (userId null) — fanned out on read
+
+  @@schema("littlehouse")
+}
+
+model Notification {
+  id        String               @id @default(cuid())
+  type      NotificationType
+  audience  NotificationAudience
+  // Recipient for USER notifications; null for ALL broadcasts.
+  userId    String?
+  user      User?                @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  // Deep-link target. Internal path only (validated server-side) to avoid
+  // open-redirects; rendered as plain text everywhere else (no HTML).
+  ctaUrl    String?
+  icon      String?
+  // Structured payload for the client (e.g. { courseId, inviteId }).
+  data      Json?
+  // Scheduling: a broadcast is visible only once publishAt has passed and before
+  // expiresAt (null = never expires). Transactional defaults to now.
+  publishAt DateTime             @default(now())
+  expiresAt DateTime?
+  createdBy String?
+  receipts  NotificationReceipt[]
+  createdAt DateTime             @default(now())
+
+  @@index([userId, publishAt])
+  @@index([audience, publishAt])
+  @@map("notifications")
+  @@schema("littlehouse")
+}
+
+// Per-user read/dismiss state for a notification (the fan-out-on-read store). A
+// row exists only once a user has interacted with the notification; absence =
+// unread + not dismissed.
+model NotificationReceipt {
+  id             String       @id @default(cuid())
+  notificationId String
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt         DateTime?
+  dismissedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([notificationId, userId])
+  @@index([userId])
+  @@map("notification_receipts")
+  @@schema("littlehouse")
+}
+
+// Per-user notification consent. marketingOptIn defaults to false (opt-in
+// required for ads/sale) — MARKETING notifications are filtered out at read time
+// for users who haven't opted in. See Decision Log D-43.
+model NotificationPreference {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  marketingOptIn Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("notification_preferences")
   @@schema("littlehouse")
 }
 
