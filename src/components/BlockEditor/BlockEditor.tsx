@@ -3,6 +3,7 @@
 import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { memo, useEffect, useState } from "react";
+import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -90,6 +91,7 @@ function BlockEditor({ lessonId }: { lessonId: string }) {
         bgcolor: "background.paper",
       }}
     >
+      <LoadingOverlay open={saving} label={t("editor.block.saving")} />
       <Toolbar editor={editor} />
       {error ? (
         <ModernAlert severity="error" sx={{ m: 2 }}>

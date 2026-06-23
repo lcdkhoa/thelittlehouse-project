@@ -16,6 +16,7 @@ import {
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import { memo, useEffect, useState } from "react";
+import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -149,6 +150,7 @@ function QuizEditor({ lessonId }: { lessonId: string }) {
 
   return (
     <Stack spacing={2}>
+      <LoadingOverlay open={saving} />
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
       <ModernTextField

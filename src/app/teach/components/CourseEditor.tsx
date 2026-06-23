@@ -30,6 +30,7 @@ import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
+import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
@@ -141,6 +142,9 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
 
   return (
     <Box sx={{ maxWidth: 920, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
+      {/* Blocking spinner for every API call (save, create, delete, reorder)
+          — all of them flow through run() which toggles `busy`. */}
+      <LoadingOverlay open={busy} />
       <Stack
         direction="row"
         sx={{

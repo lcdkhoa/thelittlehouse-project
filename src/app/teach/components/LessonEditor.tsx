@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
+import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -82,6 +83,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
 
   return (
     <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
+      <LoadingOverlay open={busy} />
       <Stack
         direction="row"
         sx={{
