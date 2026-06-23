@@ -178,6 +178,7 @@ export const en: Messages = {
       prevItem: "Previous item",
       nextItem: "Next item",
       progressCount: "{completed}/{total} learning items",
+      previewBanner: "Preview mode — your learning activity won't be saved.",
       type: {
         video: "Video",
         quiz: "Quiz",

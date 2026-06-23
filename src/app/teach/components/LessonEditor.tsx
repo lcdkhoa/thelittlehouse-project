@@ -82,7 +82,7 @@ export default function LessonEditor({ lesson }: { lesson: LessonData }) {
         </Button>
         <Button
           component={Link}
-          href={`/courses/${lesson.courseSlug}?lesson=${lesson.id}`}
+          href={`/courses/${lesson.courseSlug}?lesson=${lesson.id}&preview=1`}
           target="_blank"
           size="small"
           endIcon={<OpenInNew />}

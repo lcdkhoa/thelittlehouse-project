@@ -18,16 +18,20 @@ export default function LessonActions({
   enrolled,
   completed,
   isAuthenticated,
+  preview,
 }: {
   courseId: string;
   lessonId: string;
   enrolled: boolean;
   completed: boolean;
   isAuthenticated: boolean;
+  preview: boolean;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
   const [pending, setPending] = useState<null | "enroll" | "complete">(null);
+  // In preview, completion is shown locally only — never persisted.
+  const [previewCompleted, setPreviewCompleted] = useState(false);
 
   if (!isAuthenticated) {
     return (
@@ -48,6 +52,11 @@ export default function LessonActions({
   };
 
   const markComplete = async () => {
+    // Preview: toggle the checkmark locally without touching the server.
+    if (preview) {
+      setPreviewCompleted(true);
+      return;
+    }
     setPending("complete");
     try {
       await fetch(`/api/lessons/${lessonId}/progress`, {
@@ -61,21 +70,23 @@ export default function LessonActions({
     }
   };
 
+  const isCompleted = completed || previewCompleted;
+
   return (
     <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1 }}>
-      {!enrolled ? (
+      {!enrolled && !preview ? (
         <Button variant="outlined" onClick={enroll} disabled={pending !== null}>
           {pending === "enroll" ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
         </Button>
       ) : null}
       <Button
-        variant={completed ? "outlined" : "contained"}
-        color={completed ? "success" : "primary"}
-        startIcon={completed ? <CheckCircle /> : <CheckCircleOutlined />}
+        variant={isCompleted ? "outlined" : "contained"}
+        color={isCompleted ? "success" : "primary"}
+        startIcon={isCompleted ? <CheckCircle /> : <CheckCircleOutlined />}
         onClick={markComplete}
-        disabled={pending !== null || completed}
+        disabled={pending !== null || isCompleted}
       >
-        {completed
+        {isCompleted
           ? t("courses.actions.completed")
           : pending === "complete"
             ? t("courses.actions.saving")

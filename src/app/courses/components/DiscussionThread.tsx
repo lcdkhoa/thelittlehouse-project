@@ -33,11 +33,13 @@ export default function DiscussionThread({
   currentUserId,
   canModerate,
   isAuthenticated,
+  preview,
 }: {
   lessonId: string;
   currentUserId: string | null;
   canModerate: boolean;
   isAuthenticated: boolean;
+  preview: boolean;
 }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
@@ -70,6 +72,23 @@ export default function DiscussionThread({
 
   const post = async (text: string, parentId: string | null) => {
     if (!text.trim()) return;
+    // Preview: append the message to local state only — never persisted.
+    if (preview) {
+      const local: Message = {
+        id: `preview-${crypto.randomUUID()}`,
+        body: text,
+        parentId,
+        createdAt: new Date().toISOString(),
+        userId: currentUserId,
+        author: null,
+      };
+      setMessages((prev) => [...prev, local]);
+      setBody("");
+      setReplyBody("");
+      setReplyTo(null);
+      snackbar.success(t("courses.discussion.posted"));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -93,6 +112,12 @@ export default function DiscussionThread({
   };
 
   const doRemove = async (id: string) => {
+    // Preview: drop the message from local state only — never persisted.
+    if (preview) {
+      setMessages((prev) => prev.filter((m) => m.id !== id && m.parentId !== id));
+      snackbar.success(t("courses.discussion.deleted"));
+      return;
+    }
     setBusy(true);
     try {
       await fetch(`/api/discussion/${id}`, { method: "DELETE" });

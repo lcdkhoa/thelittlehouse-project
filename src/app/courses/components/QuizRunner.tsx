@@ -49,9 +49,11 @@ interface SubmitResult {
 export default function QuizRunner({
   lessonId,
   isAuthenticated,
+  preview,
 }: {
   lessonId: string;
   isAuthenticated: boolean;
+  preview: boolean;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -100,15 +102,19 @@ export default function QuizRunner({
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch(`/api/lessons/${lessonId}/quiz/submit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers }),
-      });
+      // Preview: grade on the server but don't persist (no progress recorded).
+      const res = await fetch(
+        `/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ answers }),
+        },
+      );
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
       setResult(json.data);
-      router.refresh(); // reflect completion in the rail/progress
+      if (!preview) router.refresh(); // reflect completion in the rail/progress
     } catch (e) {
       setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
     } finally {

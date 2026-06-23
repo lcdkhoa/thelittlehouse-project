@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ lesson?: string | string[] }>;
+  searchParams: Promise<{ lesson?: string | string[]; preview?: string | string[] }>;
 };
 
 export default async function CoursePlayerPage({ params, searchParams }: PageProps) {
@@ -27,6 +27,11 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   const user = await getCurrentUser();
   const data = await getCoursePlayerData(slug, user);
   if (!data) notFound();
+
+  // Preview mode: a teacher/admin viewing their own course via the "Xem trước"
+  // button. Learning activity is not persisted. Honored only for owner/admin so
+  // students can't append ?preview=1 to dodge their own progress tracking.
+  const preview = sp.preview === "1" && data.isOwnerOrAdmin;
 
   // Flatten lessons in display order to drive selection + prev/next nav.
   const flat: { lesson: PlayerLesson; module: PlayerModule }[] = [];
@@ -76,6 +81,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
           isAuthenticated={Boolean(user)}
           currentUserId={user?.id ?? null}
           canModerate={data.isOwnerOrAdmin}
+          preview={preview}
           prevHref={prevHref}
           nextHref={nextHref}
         />

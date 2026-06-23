@@ -177,6 +177,7 @@ export const vi = {
       prevItem: "Mục trước",
       nextItem: "Mục tiếp theo",
       progressCount: "{completed}/{total} mục học",
+      previewBanner: "Chế độ xem trước — hoạt động học tập của bạn sẽ không được lưu.",
       type: {
         video: "Video",
         quiz: "Trắc nghiệm",

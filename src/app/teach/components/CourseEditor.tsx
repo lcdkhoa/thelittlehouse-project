@@ -165,7 +165,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
           </Button>
           <Button
             component={Link}
-            href={`/courses/${course.slug}`}
+            href={`/courses/${course.slug}?preview=1`}
             target="_blank"
             size="small"
             endIcon={<OpenInNew />}

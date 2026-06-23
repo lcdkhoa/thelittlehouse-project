@@ -4,6 +4,7 @@ import { ArrowBack, ArrowForward, EventBusyOutlined, ScheduleOutlined } from "@m
 import { Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
+import ModernAlert from "@/components/ModernAlert";
 import VideoEmbed from "@/components/content/VideoEmbed";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -22,6 +23,7 @@ export default function LessonPane({
   isAuthenticated,
   currentUserId,
   canModerate,
+  preview,
   prevHref,
   nextHref,
 }: {
@@ -33,6 +35,7 @@ export default function LessonPane({
   isAuthenticated: boolean;
   currentUserId: string | null;
   canModerate: boolean;
+  preview: boolean;
   prevHref: string | null;
   nextHref: string | null;
 }) {
@@ -51,6 +54,11 @@ export default function LessonPane({
   return (
     <Box sx={{ flex: 1, minWidth: 0, overflowY: "auto" }}>
       <Box sx={{ maxWidth: 900, mx: "auto", p: { xs: 3, md: 6 } }}>
+        {preview ? (
+          <ModernAlert severity="info" sx={{ mb: 3 }}>
+            {t("courses.player.previewBanner")}
+          </ModernAlert>
+        ) : null}
         <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
           <Chip size="small" label={labelForType(lesson.type, t)} variant="outlined" />
           {lesson.optional ? <Chip size="small" label={t("courses.player.optional")} /> : null}
@@ -71,6 +79,7 @@ export default function LessonPane({
             isAuthenticated={isAuthenticated}
             currentUserId={currentUserId}
             canModerate={canModerate}
+            preview={preview}
             t={t}
           />
         )}
@@ -84,6 +93,7 @@ export default function LessonPane({
               enrolled={enrolled}
               completed={lesson.status === "COMPLETED"}
               isAuthenticated={isAuthenticated}
+              preview={preview}
             />
           </Box>
         ) : null}
@@ -135,6 +145,7 @@ function LessonBody({
   isAuthenticated,
   currentUserId,
   canModerate,
+  preview,
   t,
 }: {
   type: string;
@@ -145,6 +156,7 @@ function LessonBody({
   isAuthenticated: boolean;
   currentUserId: string | null;
   canModerate: boolean;
+  preview: boolean;
   t: TFn;
 }) {
   if (type === "VIDEO") {
@@ -155,7 +167,7 @@ function LessonBody({
     );
   }
   if (type === "QUIZ") {
-    return <QuizRunner lessonId={lessonId} isAuthenticated={isAuthenticated} />;
+    return <QuizRunner lessonId={lessonId} isAuthenticated={isAuthenticated} preview={preview} />;
   }
   if (type === "DISCUSSION") {
     return (
@@ -164,6 +176,7 @@ function LessonBody({
         currentUserId={currentUserId}
         canModerate={canModerate}
         isAuthenticated={isAuthenticated}
+        preview={preview}
       />
     );
   }

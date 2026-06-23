@@ -56,6 +56,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     const completedAt = passed ? new Date() : null;
     const status = passed ? "COMPLETED" : "IN_PROGRESS";
 
+    // Preview (owner/admin testing via the "Xem trước" button): grade and return
+    // feedback, but do not persist progress/enrollment. Non-owners can't preview.
+    const preview = req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin;
+    if (preview) {
+      return jsonOk({ score, passed, passingScore: quiz.passingScore, earned, totalPoints, results });
+    }
+
     await prisma.$transaction([
       prisma.lessonProgress.upsert({
         where: { userId_lessonId: { userId: user.id, lessonId: id } },
