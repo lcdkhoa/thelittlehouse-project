@@ -54,18 +54,8 @@ export default function PlayerProgressBar({
   const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
 
   return (
-    <Box
-      sx={{
-        display: "flex",
-        justifyContent: "center",
-        px: { xs: 2, md: 3 },
-        py: 1.25,
-        borderBottom: "1px solid",
-        borderColor: "divider",
-        bgcolor: "background.paper",
-      }}
-    >
-      {/* The clickable pill. */}
+    <>
+      {/* The clickable pill (the top bar that hosts it lives in PlayerShell). */}
       <Box
         role="button"
         aria-expanded={open}
@@ -75,7 +65,6 @@ export default function PlayerProgressBar({
           alignItems: "center",
           gap: 1.5,
           width: "100%",
-          maxWidth: 560,
           px: 2,
           py: 0.75,
           borderRadius: 999,
@@ -184,6 +173,6 @@ export default function PlayerProgressBar({
           })}
         </Stack>
       </Popover>
-    </Box>
+    </>
   );
 }

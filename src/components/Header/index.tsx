@@ -29,7 +29,9 @@ const Header = () => {
   const isDark = colorMode === "dark";
   const pathname = usePathname();
 
-  if (pathname === "/") return null;
+  // Hidden on the landing ("/") and inside the course player ("/courses/<slug>"),
+  // which carries its own top bar (clock/weather + progress + settings).
+  if (pathname === "/" || pathname.startsWith("/courses/")) return null;
 
   return (
     <Toolbar

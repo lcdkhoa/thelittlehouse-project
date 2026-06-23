@@ -7,7 +7,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
+import { useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { CONTENT_WIDTH_PX } from "@/lib/course-settings";
 import { effectiveThreshold, WATCH_END_DEFAULT_PCT } from "@/lib/lesson-completion";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import DiscussionThread from "./DiscussionThread";
@@ -42,6 +44,22 @@ export default function LessonPane({
   nextHref: string | null;
 }) {
   const { t } = useTranslation();
+  const { settings } = useCourseSettings();
+
+  // Per-course viewing prefs → background, reading width + font scale.
+  const contentMaxWidth = CONTENT_WIDTH_PX[settings.contentWidth];
+  const bgSx =
+    settings.bgType === "color" && settings.bgColor
+      ? { bgcolor: settings.bgColor }
+      : settings.bgType === "image" && settings.bgImage
+        ? {
+            backgroundImage: `url(${settings.bgImage})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundAttachment: "fixed",
+          }
+        : {};
+  const carded = settings.bgType === "image" && !!settings.bgImage;
 
   // ── Completion criteria gating (client-tracked for reading/video) ──
   // Hooks must run before the early return, so read config defensively.
@@ -89,8 +107,27 @@ export default function LessonPane({
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {/* Scrollable content — only this area scrolls, so the nav bar below stays
           pinned regardless of content length. */}
-      <Box ref={scrollRef} onScroll={handleScroll} sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-        <Box sx={{ maxWidth: 900, mx: "auto", p: { xs: 3, md: 6 } }}>
+      <Box
+        ref={scrollRef}
+        onScroll={handleScroll}
+        sx={{ flex: 1, minHeight: 0, overflowY: "auto", ...bgSx }}
+      >
+        <Box
+          sx={{
+            maxWidth: contentMaxWidth,
+            mx: "auto",
+            p: { xs: 3, md: 6 },
+            // Reading comfort: scale the whole content block.
+            zoom: settings.fontScale / 100,
+            // When a background image is set, sit the content on a readable card.
+            ...(carded && {
+              my: { xs: 3, md: 5 },
+              bgcolor: "background.paper",
+              borderRadius: 4,
+              boxShadow: 3,
+            }),
+          }}
+        >
           {preview ? (
             <ModernAlert severity="info" sx={{ mb: 3 }}>
               {t("courses.player.previewBanner")}
@@ -156,7 +193,7 @@ export default function LessonPane({
           direction="row"
           sx={{
             justifyContent: "space-between",
-            maxWidth: 900,
+            maxWidth: contentMaxWidth,
             mx: "auto",
             px: { xs: 3, md: 6 },
             py: 2,

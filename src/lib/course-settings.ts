@@ -1,0 +1,74 @@
+/**
+ * Per-learner course viewing preferences (theme/background/reading layout),
+ * persisted server-side per (user, course). Shared by the API, the player page,
+ * and the client settings context — keep it free of server-only imports.
+ */
+
+export interface CourseSettings {
+  theme: "light" | "dark" | null; // null = inherit the global theme
+  bgType: "none" | "color" | "image";
+  bgColor: string | null;
+  bgImage: string | null;
+  fontScale: number; // percent, 80–160
+  contentWidth: "narrow" | "comfortable" | "wide";
+  focusMode: boolean; // hide the left module rail
+  hideWidgets: boolean; // hide the clock/weather widget in the top bar
+}
+
+export const DEFAULT_COURSE_SETTINGS: CourseSettings = {
+  theme: null,
+  bgType: "none",
+  bgColor: null,
+  bgImage: null,
+  fontScale: 100,
+  contentWidth: "comfortable",
+  focusMode: false,
+  hideWidgets: false,
+};
+
+/** Reading-content max width (px) per `contentWidth` choice. */
+export const CONTENT_WIDTH_PX: Record<CourseSettings["contentWidth"], number> = {
+  narrow: 640,
+  comfortable: 820,
+  wide: 1040,
+};
+
+export const FONT_SCALE_MIN = 80;
+export const FONT_SCALE_MAX = 160;
+export const FONT_SCALE_STEP = 10;
+
+/**
+ * Coerce a DB row (whose string columns aren't narrowed) into a typed, fully
+ * populated settings object, falling back to defaults for missing/invalid values.
+ */
+export function normalizeCourseSettings(
+  row:
+    | {
+        theme?: string | null;
+        bgType?: string | null;
+        bgColor?: string | null;
+        bgImage?: string | null;
+        fontScale?: number | null;
+        contentWidth?: string | null;
+        focusMode?: boolean | null;
+        hideWidgets?: boolean | null;
+      }
+    | null
+    | undefined,
+): CourseSettings {
+  const d = DEFAULT_COURSE_SETTINGS;
+  if (!row) return { ...d };
+  return {
+    theme: row.theme === "light" || row.theme === "dark" ? row.theme : null,
+    bgType: row.bgType === "color" || row.bgType === "image" ? row.bgType : "none",
+    bgColor: row.bgColor ?? null,
+    bgImage: row.bgImage ?? null,
+    fontScale: typeof row.fontScale === "number" ? row.fontScale : d.fontScale,
+    contentWidth:
+      row.contentWidth === "narrow" || row.contentWidth === "wide"
+        ? row.contentWidth
+        : "comfortable",
+    focusMode: !!row.focusMode,
+    hideWidgets: !!row.hideWidgets,
+  };
+}

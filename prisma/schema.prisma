@@ -49,6 +49,7 @@ model User {
   progress      LessonProgress[]
   messages      DiscussionMessage[]
   unlocks       ModuleUnlock[]
+  courseSettings CourseSetting[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -152,11 +153,37 @@ model Course {
   owner       User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   modules     Module[]
   enrollments Enrollment[]
+  settings    CourseSetting[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
   @@index([ownerId])
   @@map("courses")
+  @@schema("littlehouse")
+}
+
+// Per-learner viewing preferences for a course (theme/background/reading), saved
+// to the account so they sync across devices. See Decision Log D-40.
+model CourseSetting {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  theme        String? // "light" | "dark" | null (inherit global)
+  bgType       String   @default("none") // "none" | "color" | "image"
+  bgColor      String?
+  bgImage      String?
+  fontScale    Int      @default(100) // percent, 80–160
+  contentWidth String   @default("comfortable") // "narrow" | "comfortable" | "wide"
+  focusMode    Boolean  @default(false)
+  hideWidgets  Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@map("course_settings")
   @@schema("littlehouse")
 }
 

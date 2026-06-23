@@ -1,6 +1,7 @@
-import { Box } from "@mui/material";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { normalizeCourseSettings } from "@/lib/course-settings";
+import { prisma } from "@/lib/prisma";
 import {
   getCoursePlayerData,
   type PlayerLesson,
@@ -10,6 +11,7 @@ import { readLessonContent } from "@/utils/lesson-content";
 import LessonPane from "../components/LessonPane";
 import PlayerProgressBar from "../components/PlayerProgressBar";
 import PlayerRail from "../components/PlayerRail";
+import PlayerShell from "../components/PlayerShell";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -60,16 +62,26 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     content = await readLessonContent(data.course.id, current.lesson.id);
   }
 
+  // The learner's saved viewing settings for this course (defaults if none).
+  const settingsRow = user
+    ? await prisma.courseSetting.findUnique({
+        where: { userId_courseId: { userId: user.id, courseId: data.course.id } },
+      })
+    : null;
+  const initialSettings = normalizeCourseSettings(settingsRow);
+
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", height: "calc(100vh - 64px)" }}>
-      <PlayerProgressBar
-        completed={data.progress.completed}
-        total={data.progress.total}
-        byType={data.progress.byType}
-      />
-      <Box
-        sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: { xs: "column", md: "row" } }}
-      >
+    <PlayerShell
+      courseId={data.course.id}
+      initialSettings={initialSettings}
+      progress={
+        <PlayerProgressBar
+          completed={data.progress.completed}
+          total={data.progress.total}
+          byType={data.progress.byType}
+        />
+      }
+      rail={
         <PlayerRail
           modules={data.modules}
           currentLessonId={current?.lesson.id ?? null}
@@ -77,6 +89,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
           courseTitle={data.course.title}
           preview={preview}
         />
+      }
+      pane={
         <LessonPane
           courseId={data.course.id}
           lesson={current?.lesson ?? null}
@@ -90,7 +104,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
           prevHref={prevHref}
           nextHref={nextHref}
         />
-      </Box>
-    </Box>
+      }
+    />
   );
 }
