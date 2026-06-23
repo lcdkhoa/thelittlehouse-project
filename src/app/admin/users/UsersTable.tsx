@@ -13,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import Link from "next/link";
+import { useRouter } from "nextjs-toploader/app";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface Row {
@@ -52,6 +53,7 @@ export default function UsersTable({
   status: string;
 }) {
   const { t } = useTranslation();
+  const router = useRouter();
 
   const roleLabel = (r: string | null) =>
     r === "admin"
@@ -100,10 +102,9 @@ export default function UsersTable({
               users.map((u) => (
                 <TableRow
                   key={u.id}
-                  component={Link}
-                  href={`/admin/users/${u.id}`}
                   hover
-                  sx={{ textDecoration: "none", cursor: "pointer" }}
+                  onClick={() => router.push(`/admin/users/${u.id}`)}
+                  sx={{ cursor: "pointer" }}
                 >
                   <TableCell>{u.name}</TableCell>
                   <TableCell>{u.email}</TableCell>
