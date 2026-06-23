@@ -1,6 +1,7 @@
 "use client";
 
 import { Grid } from "@mui/material";
+import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
 import ClientWrapper from "@/components/ClientWrapper";
 import Header from "@/components/Header";
 import ThemeRegistry from "@/components/ThemeRegistry";
@@ -24,26 +25,28 @@ export default function Providers({
   initialLocale: Locale;
 }) {
   return (
-    <ThemeProvider>
-      <ThemeRegistry>
-        <SnackbarProvider>
-          <DeviceProvider>
-            <AuthProvider>
-              <LocaleProvider initialLocale={initialLocale}>
-                <Grid
-                  key="main-container"
-                  sx={{ height: "100vh", display: "flex", flexDirection: "column" }}
-                >
-                  <Grid key="header-container">
-                    <Header />
+    <AppRouterCacheProvider options={{ key: "mui" }}>
+      <ThemeProvider>
+        <ThemeRegistry>
+          <SnackbarProvider>
+            <DeviceProvider>
+              <AuthProvider>
+                <LocaleProvider initialLocale={initialLocale}>
+                  <Grid
+                    key="main-container"
+                    sx={{ height: "100vh", display: "flex", flexDirection: "column" }}
+                  >
+                    <Grid key="header-container">
+                      <Header />
+                    </Grid>
+                    <ClientWrapper>{children}</ClientWrapper>
                   </Grid>
-                  <ClientWrapper>{children}</ClientWrapper>
-                </Grid>
-              </LocaleProvider>
-            </AuthProvider>
-          </DeviceProvider>
-        </SnackbarProvider>
-      </ThemeRegistry>
-    </ThemeProvider>
+                </LocaleProvider>
+              </AuthProvider>
+            </DeviceProvider>
+          </SnackbarProvider>
+        </ThemeRegistry>
+      </ThemeProvider>
+    </AppRouterCacheProvider>
   );
 }

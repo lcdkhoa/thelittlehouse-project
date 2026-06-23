@@ -1,6 +1,8 @@
 "use client";
 
 import { Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useEffect } from "react";
 import DevicesSection from "@/components/Auth/DevicesSection";
@@ -39,6 +41,16 @@ export default function AccountPage() {
 
   return (
     <Box sx={{ maxWidth: 560, mx: "auto", px: 2, py: 6 }}>
+      <Box sx={{ mb: 2 }}>
+        <Button
+          component={Link}
+          href={HOME}
+          startIcon={<ArrowBackIcon />}
+          sx={{ color: "text.secondary", ml: -1 }}
+        >
+          {t("common.backToHome")}
+        </Button>
+      </Box>
       <Typography variant="h3" sx={{ mb: 3 }}>
         {t("account.title")}
       </Typography>

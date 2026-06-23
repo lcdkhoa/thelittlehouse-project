@@ -16,6 +16,7 @@ export const vi = {
     confirm: "Xác nhận",
     close: "Đóng",
     back: "Quay lại",
+    backToHome: "Quay lại trang chủ",
     next: "Tiếp",
     previous: "Trước",
     loading: "Đang tải…",
@@ -163,6 +164,7 @@ export const vi = {
     },
     draft: "Bản nháp",
     player: {
+      backToCourses: "Tất cả khóa học",
       moduleNumber: "Mô-đun {n}",
       optionalPrefix: "(Tuỳ chọn)",
       optional: "Tuỳ chọn",

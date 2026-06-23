@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  ArrowBack,
   CheckCircle,
   ForumOutlined,
   LockOutlined,
@@ -47,6 +48,26 @@ export default function PlayerRail({
         py: 2,
       }}
     >
+      <Box
+        component={Link}
+        href="/courses"
+        sx={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 0.75,
+          px: 2.5,
+          pb: 1,
+          color: "text.secondary",
+          textDecoration: "none",
+          "&:hover": { color: "primary.main" },
+        }}
+      >
+        <ArrowBack sx={{ fontSize: 18 }} />
+        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+          {t("courses.player.backToCourses")}
+        </Typography>
+      </Box>
+
       <Typography variant="h5" sx={{ px: 2.5, pb: 1.5 }}>
         {courseTitle}
       </Typography>

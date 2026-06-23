@@ -17,6 +17,7 @@ export const en: Messages = {
     confirm: "Confirm",
     close: "Close",
     back: "Back",
+    backToHome: "Back to home",
     next: "Next",
     previous: "Previous",
     loading: "Loading…",
@@ -164,6 +165,7 @@ export const en: Messages = {
     },
     draft: "Draft",
     player: {
+      backToCourses: "All courses",
       moduleNumber: "Module {n}",
       optionalPrefix: "(Optional)",
       optional: "Optional",

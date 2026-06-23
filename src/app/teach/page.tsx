@@ -1,10 +1,12 @@
 import { Prisma } from "@prisma/client";
-import { Box, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
+import { Box, Button, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { prisma } from "@/lib/prisma";
 import { COURSE_CARD_SELECT } from "@/utils/get-course";
+import { HOME } from "@/configs/constants";
 import CreateCourseButton from "./components/CreateCourseButton";
 
 export const runtime = "nodejs";
@@ -23,6 +25,17 @@ export default async function TeachDashboard() {
 
   return (
     <Box sx={{ maxWidth: 1080, mx: "auto", px: { xs: 2, md: 3 }, py: 6 }}>
+      <Box sx={{ mb: 2 }}>
+        <Link href={HOME} style={{ textDecoration: "none" }}>
+          <Button
+            startIcon={<ArrowBackIcon />}
+            sx={{ color: "text.secondary", ml: -1 }}
+            tabIndex={-1}
+          >
+            {t("common.backToHome")}
+          </Button>
+        </Link>
+      </Box>
       <Stack
         direction="row"
         sx={{
@@ -48,7 +61,7 @@ export default async function TeachDashboard() {
         </Typography>
       ) : (
         <Stack spacing={2}>
-          {courses.map((course) => (
+          {courses.map((course: Prisma.CourseGetPayload<{ select: typeof COURSE_CARD_SELECT }>) => (
             <Link
               key={course.id}
               href={`/teach/courses/${course.id}`}
