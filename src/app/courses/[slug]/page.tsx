@@ -65,7 +65,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
       <PlayerProgressBar
         completed={data.progress.completed}
         total={data.progress.total}
-        title={current?.lesson.title ?? data.course.title}
+        byType={data.progress.byType}
       />
       <Box
         sx={{ flex: 1, minHeight: 0, display: "flex", flexDirection: { xs: "column", md: "row" } }}

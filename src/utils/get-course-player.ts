@@ -64,9 +64,17 @@ export interface CoursePlayerData {
   isOwnerOrAdmin: boolean;
   enrolled: boolean;
   resumeLessonId: string | null;
-  progress: { total: number; completed: number };
+  progress: {
+    total: number;
+    completed: number;
+    // Per-lesson-type breakdown (only types present in the course), for the
+    // progress popover. Ordered READING → VIDEO → QUIZ → DISCUSSION.
+    byType: { type: string; total: number; completed: number }[];
+  };
   modules: PlayerModule[];
 }
+
+const TYPE_ORDER = ["READING", "VIDEO", "QUIZ", "DISCUSSION"];
 
 export async function getCoursePlayerData(
   slug: string,
@@ -119,6 +127,7 @@ export async function getCoursePlayerData(
   const now = new Date();
   let total = 0;
   let completed = 0;
+  const byTypeMap = new Map<string, { total: number; completed: number }>();
 
   const modules: PlayerModule[] = course.modules.map((m) => {
     const lock = computeModuleLock({
@@ -134,6 +143,10 @@ export async function getCoursePlayerData(
       total += 1;
       const status = progressByLesson.get(l.id) ?? "NOT_STARTED";
       if (status === "COMPLETED") completed += 1;
+      const tc = byTypeMap.get(l.type) ?? { total: 0, completed: 0 };
+      tc.total += 1;
+      if (status === "COMPLETED") tc.completed += 1;
+      byTypeMap.set(l.type, tc);
       return {
         id: l.id,
         title: l.title,
@@ -190,7 +203,14 @@ export async function getCoursePlayerData(
     isOwnerOrAdmin,
     enrolled,
     resumeLessonId,
-    progress: { total, completed },
+    progress: {
+      total,
+      completed,
+      byType: TYPE_ORDER.filter((type) => byTypeMap.has(type)).map((type) => ({
+        type,
+        ...byTypeMap.get(type)!,
+      })),
+    },
     modules,
   };
 }
