@@ -52,61 +52,74 @@ export default function LessonPane({
   }
 
   return (
-    <Box sx={{ flex: 1, minWidth: 0, overflowY: "auto" }}>
-      <Box sx={{ maxWidth: 900, mx: "auto", p: { xs: 3, md: 6 } }}>
-        {preview ? (
-          <ModernAlert severity="info" sx={{ mb: 3 }}>
-            {t("courses.player.previewBanner")}
-          </ModernAlert>
-        ) : null}
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
-          <Chip size="small" label={labelForType(lesson.type, t)} variant="outlined" />
-          {lesson.optional ? <Chip size="small" label={t("courses.player.optional")} /> : null}
-        </Stack>
-        <Typography variant="h2" sx={{ mb: 3 }}>
-          {lesson.title}
-        </Typography>
+    <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+      {/* Scrollable content — only this area scrolls, so the nav bar below stays
+          pinned regardless of content length. */}
+      <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+        <Box sx={{ maxWidth: 900, mx: "auto", p: { xs: 3, md: 6 } }}>
+          {preview ? (
+            <ModernAlert severity="info" sx={{ mb: 3 }}>
+              {t("courses.player.previewBanner")}
+            </ModernAlert>
+          ) : null}
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
+            <Chip size="small" label={labelForType(lesson.type, t)} variant="outlined" />
+            {lesson.optional ? <Chip size="small" label={t("courses.player.optional")} /> : null}
+          </Stack>
+          <Typography variant="h2" sx={{ mb: 3 }}>
+            {lesson.title}
+          </Typography>
 
-        {module.lock.locked ? (
-          <LockedView module={module} t={t} />
-        ) : (
-          <LessonBody
-            type={lesson.type}
-            lessonId={lesson.id}
-            videoUrl={lesson.videoUrl}
-            content={content}
-            title={lesson.title}
-            isAuthenticated={isAuthenticated}
-            currentUserId={currentUserId}
-            canModerate={canModerate}
-            preview={preview}
-            t={t}
-          />
-        )}
-
-        {/* Action bar */}
-        {!module.lock.locked ? (
-          <Box sx={{ mt: 5 }}>
-            <LessonActions
-              courseId={courseId}
+          {module.lock.locked ? (
+            <LockedView module={module} t={t} />
+          ) : (
+            <LessonBody
+              type={lesson.type}
               lessonId={lesson.id}
-              enrolled={enrolled}
-              completed={lesson.status === "COMPLETED"}
+              videoUrl={lesson.videoUrl}
+              content={content}
+              title={lesson.title}
               isAuthenticated={isAuthenticated}
+              currentUserId={currentUserId}
+              canModerate={canModerate}
               preview={preview}
+              t={t}
             />
-          </Box>
-        ) : null}
+          )}
 
-        {/* Prev / next navigation */}
+          {/* Action bar */}
+          {!module.lock.locked ? (
+            <Box sx={{ mt: 5 }}>
+              <LessonActions
+                courseId={courseId}
+                lessonId={lesson.id}
+                enrolled={enrolled}
+                completed={lesson.status === "COMPLETED"}
+                isAuthenticated={isAuthenticated}
+                preview={preview}
+              />
+            </Box>
+          ) : null}
+        </Box>
+      </Box>
+
+      {/* Prev / next navigation — pinned footer, always visible. */}
+      <Box
+        sx={{
+          flexShrink: 0,
+          borderTop: "1px solid",
+          borderColor: "divider",
+          bgcolor: "background.paper",
+        }}
+      >
         <Stack
           direction="row"
           sx={{
             justifyContent: "space-between",
-            mt: 5,
-            pt: 3,
-            borderTop: "1px solid",
-            borderColor: "divider",
+            maxWidth: 900,
+            mx: "auto",
+            px: { xs: 3, md: 6 },
+            py: 2,
           }}
         >
           <Button

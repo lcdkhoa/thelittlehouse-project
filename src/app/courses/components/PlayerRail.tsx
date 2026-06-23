@@ -81,7 +81,6 @@ export default function PlayerRail({
         <Box key={mod.id} sx={{ mb: 1 }}>
           <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 2.5, py: 1 }}>
             <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
-              {mod.kind === "STANDARD" ? t("courses.player.moduleNumber", { n: i + 1 }) : mod.kind} ·{" "}
               {mod.title}
             </Typography>
             {mod.lock.locked ? (
