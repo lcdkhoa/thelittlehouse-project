@@ -57,6 +57,11 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
   const [passingScore, setPassingScore] = useState(70);
   const [required, setRequired] = useState(true);
   const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
+  // Master switch (video lessons only): whether this video uses in-video
+  // questions at all. QUIZ lessons are always "on" (the quiz IS the lesson).
+  // Default off for video until we load an existing quiz with questions, so a
+  // teacher who doesn't want questions sees an uncluttered, opt-in builder.
+  const [enabled, setEnabled] = useState(!videoMode);
 
   useEffect(() => {
     let active = true;
@@ -64,11 +69,11 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
       try {
         const res = await fetch(`/api/lessons/${lessonId}/quiz`);
         const json = await res.json();
-        if (!res.ok || !json.success)
-          throw new Error(json.error ?? t("teach.quiz.loadError"));
+        if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.loadError"));
         if (active && json.data) {
           setPassingScore(json.data.passingScore ?? 70);
           setRequired(json.data.required ?? true);
+          if (videoMode) setEnabled((json.data.questions?.length ?? 0) > 0);
           setQuestions(
             json.data.questions.map(
               (q: {
@@ -124,6 +129,14 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
     setSaving(true);
     setError(null);
     try {
+      // Video quiz turned off → remove any existing quiz (idempotent).
+      if (videoMode && !enabled) {
+        const res = await fetch(`/api/lessons/${lessonId}/quiz`, { method: "DELETE" });
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.saveError"));
+        snackbar.success(t("teach.quiz.removed"));
+        return;
+      }
       const res = await fetch(`/api/lessons/${lessonId}/quiz`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -163,148 +176,173 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
       <LoadingOverlay open={saving} />
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
+      {/* Master switch: opt in/out of in-video questions to declutter the UI. */}
       {videoMode ? (
         <Box>
           <FormControlLabel
-            control={
-              <Switch checked={required} onChange={(e) => setRequired(e.target.checked)} />
-            }
-            label={t("teach.quiz.requiredToPass")}
+            control={<Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />}
+            label={t("teach.quiz.useQuiz")}
           />
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-            {required ? t("teach.quiz.requiredHint") : t("teach.quiz.optionalHint")}
-          </Typography>
+          {!enabled ? (
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+              {t("teach.quiz.useQuizHintOff")}
+            </Typography>
+          ) : null}
         </Box>
       ) : null}
 
-      {/* Passing score only matters when the questions gate completion. */}
-      {required ? (
-        <ModernTextField
-          label={t("teach.quiz.passingScore")}
-          type="number"
-          value={passingScore}
-          onChange={(e) => setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))}
-          sx={{ width: 160 }}
-        />
-      ) : null}
-
-      {questions.map((q, qi) => (
-        <Paper key={qi} variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
-          <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
-            <Typography variant="caption" sx={{ flex: 1, color: "text.secondary" }}>
-              {t("teach.quiz.questionNumber", { number: qi + 1 })}
-            </Typography>
-            <IconButton
-              size="small"
-              color="error"
-              disabled={questions.length === 1}
-              onClick={() => setQuestions((qs) => qs.filter((_, i) => i !== qi))}
-            >
-              <DeleteOutlined fontSize="small" />
-            </IconButton>
-          </Stack>
-          <Stack spacing={1.5}>
-            <ModernTextField
-              label={t("teach.quiz.prompt")}
-              value={q.prompt}
-              onChange={(e) => update(qi, { prompt: e.target.value })}
-              fullWidth
-              kind="textarea"
-              minRows={2}
-            />
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-              <ModernTextField
-                select
-                label={t("teach.quiz.questionType")}
-                value={q.type}
-                onChange={(e) => update(qi, { type: e.target.value })}
-                sx={{ minWidth: 180 }}
-              >
-                {QUESTION_TYPES.map((t) => (
-                  <MenuItem key={t} value={t}>
-                    {t}
-                  </MenuItem>
-                ))}
-              </ModernTextField>
-              <ModernTextField
-                label={t("teach.quiz.points")}
-                type="number"
-                value={q.points}
-                onChange={(e) => update(qi, { points: Math.max(1, Number(e.target.value)) })}
-                sx={{ width: 120 }}
+      {enabled ? (
+        <>
+          {videoMode ? (
+            <Box>
+              <FormControlLabel
+                control={
+                  <Switch checked={required} onChange={(e) => setRequired(e.target.checked)} />
+                }
+                label={t("teach.quiz.requiredToPass")}
               />
-              {videoMode ? (
-                <ModernTextField
-                  label={t("teach.quiz.atSeconds")}
-                  type="number"
-                  value={q.atSeconds}
-                  onChange={(e) => update(qi, { atSeconds: e.target.value })}
-                  placeholder={t("teach.quiz.atSecondsPlaceholder")}
-                  sx={{ width: 160 }}
-                />
-              ) : null}
-            </Stack>
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                {required ? t("teach.quiz.requiredHint") : t("teach.quiz.optionalHint")}
+              </Typography>
+            </Box>
+          ) : null}
 
-            <Divider textAlign="left">
-              <Typography variant="caption">{t("teach.quiz.optionsLabel")}</Typography>
-            </Divider>
-            {q.options.map((o, oi) => (
-              <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                <FormControlLabel
-                  control={
-                    <Checkbox
-                      checked={o.isCorrect}
-                      onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
-                    />
-                  }
-                  label=""
-                  sx={{ m: 0 }}
-                />
-                <ModernTextField
-                  value={o.text}
-                  onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                  placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                  fullWidth
-                  size="small"
-                />
+          {/* Passing score only matters when the questions gate completion. */}
+          {required ? (
+            <ModernTextField
+              label={t("teach.quiz.passingScore")}
+              type="number"
+              value={passingScore}
+              onChange={(e) => setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))}
+              sx={{ width: 160 }}
+            />
+          ) : null}
+
+          {questions.map((q, qi) => (
+            <Paper key={qi} variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
+              <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
+                <Typography variant="caption" sx={{ flex: 1, color: "text.secondary" }}>
+                  {t("teach.quiz.questionNumber", { number: qi + 1 })}
+                </Typography>
                 <IconButton
                   size="small"
                   color="error"
-                  disabled={q.options.length <= 2}
-                  onClick={() => update(qi, { options: q.options.filter((_, j) => j !== oi) })}
+                  disabled={questions.length === 1}
+                  onClick={() => setQuestions((qs) => qs.filter((_, i) => i !== qi))}
                 >
                   <DeleteOutlined fontSize="small" />
                 </IconButton>
               </Stack>
-            ))}
-            <Box>
-              <Button
-                size="small"
-                startIcon={<Add />}
-                onClick={() =>
-                  update(qi, { options: [...q.options, { text: "", isCorrect: false }] })
-                }
-              >
-                {t("teach.quiz.addOption")}
-              </Button>
-            </Box>
+              <Stack spacing={1.5}>
+                <ModernTextField
+                  label={t("teach.quiz.prompt")}
+                  value={q.prompt}
+                  onChange={(e) => update(qi, { prompt: e.target.value })}
+                  fullWidth
+                  kind="textarea"
+                  minRows={2}
+                />
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                  <ModernTextField
+                    select
+                    label={t("teach.quiz.questionType")}
+                    value={q.type}
+                    onChange={(e) => update(qi, { type: e.target.value })}
+                    sx={{ minWidth: 180 }}
+                  >
+                    {QUESTION_TYPES.map((t) => (
+                      <MenuItem key={t} value={t}>
+                        {t}
+                      </MenuItem>
+                    ))}
+                  </ModernTextField>
+                  <ModernTextField
+                    label={t("teach.quiz.points")}
+                    type="number"
+                    value={q.points}
+                    onChange={(e) => update(qi, { points: Math.max(1, Number(e.target.value)) })}
+                    sx={{ width: 120 }}
+                  />
+                  {videoMode ? (
+                    <ModernTextField
+                      label={t("teach.quiz.atSeconds")}
+                      type="number"
+                      value={q.atSeconds}
+                      onChange={(e) => update(qi, { atSeconds: e.target.value })}
+                      placeholder={t("teach.quiz.atSecondsPlaceholder")}
+                      sx={{ width: 160 }}
+                    />
+                  ) : null}
+                </Stack>
 
-            <ModernTextField
-              label={t("teach.quiz.explanation")}
-              value={q.explanation}
-              onChange={(e) => update(qi, { explanation: e.target.value })}
-              fullWidth
-              kind="textarea"
-              minRows={1}
-            />
-          </Stack>
-        </Paper>
-      ))}
+                <Divider textAlign="left">
+                  <Typography variant="caption">{t("teach.quiz.optionsLabel")}</Typography>
+                </Divider>
+                {q.options.map((o, oi) => (
+                  <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                    <FormControlLabel
+                      control={
+                        <Checkbox
+                          checked={o.isCorrect}
+                          onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
+                        />
+                      }
+                      label=""
+                      sx={{ m: 0 }}
+                    />
+                    <ModernTextField
+                      value={o.text}
+                      onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                      placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                      fullWidth
+                      size="small"
+                    />
+                    <IconButton
+                      size="small"
+                      color="error"
+                      disabled={q.options.length <= 2}
+                      onClick={() => update(qi, { options: q.options.filter((_, j) => j !== oi) })}
+                    >
+                      <DeleteOutlined fontSize="small" />
+                    </IconButton>
+                  </Stack>
+                ))}
+                <Box>
+                  <Button
+                    size="small"
+                    startIcon={<Add />}
+                    onClick={() =>
+                      update(qi, { options: [...q.options, { text: "", isCorrect: false }] })
+                    }
+                  >
+                    {t("teach.quiz.addOption")}
+                  </Button>
+                </Box>
+
+                <ModernTextField
+                  label={t("teach.quiz.explanation")}
+                  value={q.explanation}
+                  onChange={(e) => update(qi, { explanation: e.target.value })}
+                  fullWidth
+                  kind="textarea"
+                  minRows={1}
+                />
+              </Stack>
+            </Paper>
+          ))}
+
+          <Box>
+            <Button
+              startIcon={<Add />}
+              onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])}
+            >
+              {t("teach.quiz.addQuestion")}
+            </Button>
+          </Box>
+        </>
+      ) : null}
 
       <Stack direction="row" spacing={1.5}>
-        <Button startIcon={<Add />} onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])}>
-          {t("teach.quiz.addQuestion")}
-        </Button>
         <Button variant="contained" onClick={save} disabled={saving}>
           {saving ? t("common.saving") : t("teach.quiz.save")}
         </Button>

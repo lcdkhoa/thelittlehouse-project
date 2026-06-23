@@ -1,16 +1,26 @@
 "use client";
 
-import { ArrowBack, ArrowForward, EventBusyOutlined, ScheduleOutlined } from "@mui/icons-material";
-import { Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
+import {
+  ArrowBack,
+  ArrowForward,
+  EventBusyOutlined,
+  LockOutlined,
+  ScheduleOutlined,
+} from "@mui/icons-material";
+import { alpha, Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { CONTENT_WIDTH_PX } from "@/lib/course-settings";
-import { effectiveThreshold, WATCH_END_DEFAULT_PCT } from "@/lib/lesson-completion";
+import {
+  completionRequirementHint,
+  effectiveThreshold,
+  WATCH_END_DEFAULT_PCT,
+} from "@/lib/lesson-completion";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
@@ -69,9 +79,20 @@ export default function LessonPane({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [criteriaMet, setCriteriaMet] = useState(false);
 
-  // Reset when the lesson changes; MANUAL has nothing to wait for.
+  // Stable identity so the video player's setup effect never tears down just
+  // because this callback was recreated on a parent re-render.
+  const handleWatchedEnough = useCallback(() => setCriteriaMet(true), []);
+
+  // Whether the current video is gated by required in-video questions — drives a
+  // single, accurate completion hint next to the mark-complete button.
+  const [videoRequiredQuiz, setVideoRequiredQuiz] = useState(false);
+  const handleRequiredQuizChange = useCallback((v: boolean) => setVideoRequiredQuiz(v), []);
+
+  // Reset when the lesson changes; MANUAL has nothing to wait for. The quiz flag
+  // resets too (the new video re-reports it once its questions load).
   useEffect(() => {
     setCriteriaMet(rule === "MANUAL");
+    setVideoRequiredQuiz(false);
   }, [lesson?.id, rule]);
 
   // Soft navigation (sidebar / prev / next) reuses this scroll container, so it
@@ -110,6 +131,16 @@ export default function LessonPane({
 
   // QUIZ lessons complete by passing the quiz (QuizRunner) — no manual button.
   const autoComplete = lesson.type === "QUIZ";
+
+  // Show the completion requirement up top (above the player) so the learner
+  // grasps it before watching — only while it's still pending.
+  const isGatedRule = rule === "WATCH_END" || rule === "MIN_TIME" || rule === "SCROLL_END";
+  const showRequirement = enforced && isGatedRule && !criteriaMet && lesson.status !== "COMPLETED";
+  const requirement = completionRequirementHint(
+    rule,
+    effectiveThreshold(rule, lesson.completionThreshold),
+    lesson.type === "VIDEO" && videoRequiredQuiz,
+  );
 
   return (
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
@@ -152,20 +183,28 @@ export default function LessonPane({
           {module.lock.locked ? (
             <LockedView module={module} t={t} />
           ) : (
-            <LessonBody
-              type={lesson.type}
-              lessonId={lesson.id}
-              videoUrl={lesson.videoUrl}
-              content={content}
-              title={lesson.title}
-              isAuthenticated={isAuthenticated}
-              currentUserId={currentUserId}
-              canModerate={canModerate}
-              preview={preview}
-              watchThresholdPct={watchPct}
-              onWatchedEnough={() => setCriteriaMet(true)}
-              t={t}
-            />
+            <>
+              {showRequirement ? (
+                <RequirementHint
+                  text={t(`courses.actions.${requirement.key}`, requirement.params)}
+                />
+              ) : null}
+              <LessonBody
+                type={lesson.type}
+                lessonId={lesson.id}
+                videoUrl={lesson.videoUrl}
+                content={content}
+                title={lesson.title}
+                isAuthenticated={isAuthenticated}
+                currentUserId={currentUserId}
+                canModerate={canModerate}
+                preview={preview}
+                watchThresholdPct={watchPct}
+                onWatchedEnough={handleWatchedEnough}
+                onRequiredQuizChange={handleRequiredQuizChange}
+                t={t}
+              />
+            </>
           )}
 
           {/* Action bar */}
@@ -246,6 +285,7 @@ function LessonBody({
   preview,
   watchThresholdPct,
   onWatchedEnough,
+  onRequiredQuizChange,
   t,
 }: {
   type: string;
@@ -259,11 +299,15 @@ function LessonBody({
   preview: boolean;
   watchThresholdPct: number;
   onWatchedEnough: () => void;
+  onRequiredQuizChange: (hasRequiredQuiz: boolean) => void;
   t: TFn;
 }) {
   if (type === "VIDEO") {
     return videoUrl ? (
+      // Key per lesson: a soft-nav between two video lessons reuses this slot, so
+      // remount to reset watch tracking / quiz state for the new video.
       <VideoLessonPlayer
+        key={lessonId}
         lessonId={lessonId}
         url={videoUrl}
         title={title}
@@ -271,6 +315,7 @@ function LessonBody({
         isAuthenticated={isAuthenticated}
         preview={preview}
         onWatchedEnough={onWatchedEnough}
+        onRequiredQuizChange={onRequiredQuizChange}
       />
     ) : (
       <EmptyNote text={t("courses.player.noVideoSource")} />
@@ -335,6 +380,31 @@ function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
         </Typography>
       )}
     </Paper>
+  );
+}
+
+/** Completion requirement banner shown above the player so it's clear up front. */
+function RequirementHint({ text }: { text: string }) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1,
+        px: 2,
+        py: 1.25,
+        mb: 2.5,
+        borderRadius: "12px",
+        border: "1px solid",
+        borderColor: (theme) => alpha(theme.palette.primary.main, 0.2),
+        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.06),
+      }}
+    >
+      <LockOutlined sx={{ fontSize: 20, color: "primary.main", flexShrink: 0 }} />
+      <Typography variant="body2" sx={{ color: "text.secondary" }}>
+        {text}
+      </Typography>
+    </Box>
   );
 }
 

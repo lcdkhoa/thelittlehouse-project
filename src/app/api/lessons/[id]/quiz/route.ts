@@ -94,3 +94,21 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return handleApiError(error, "PUT /api/lessons/[id]/quiz");
   }
 }
+
+// ─── DELETE /api/lessons/[id]/quiz ─────────────────────────────────────────────
+// Owner/admin remove the whole quiz (used when a teacher turns OFF in-video
+// questions). Idempotent: succeeds even when no quiz exists. Questions + options
+// cascade via the schema FKs.
+export async function DELETE(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const ctx = await getLessonContext(id);
+    if (!ctx) return jsonError(404, "Lesson not found");
+
+    await requirePermission(req, "update", "quiz", { ownerId: ctx.ownerId });
+    await prisma.quiz.deleteMany({ where: { lessonId: id } });
+    return jsonOk({ ok: true });
+  } catch (error) {
+    return handleApiError(error, "DELETE /api/lessons/[id]/quiz");
+  }
+}

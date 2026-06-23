@@ -137,11 +137,6 @@ export default function LessonActions({
             ? t("courses.actions.saving")
             : t("courses.actions.markComplete")}
       </Button>
-      {locked ? (
-        <Typography variant="body2" color="text.secondary">
-          {t("courses.actions.criteriaPending")}
-        </Typography>
-      ) : null}
     </Stack>
   );
 }

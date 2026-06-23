@@ -46,3 +46,34 @@ export function thresholdUnit(rule: string): "percent" | "seconds" | null {
   if (rule === "MIN_TIME") return "seconds";
   return null;
 }
+
+/**
+ * The i18n key (+ params) describing what a learner must do to complete a gated
+ * lesson — one combined sentence (e.g. watch X% AND answer the questions). The
+ * key lives under `courses.actions.*`. Pure so the player can show it anywhere.
+ */
+export function completionRequirementHint(
+  rule: string,
+  threshold: number,
+  hasRequiredQuiz: boolean,
+): { key: string; params?: Record<string, number> } {
+  switch (rule) {
+    case "WATCH_END": {
+      const full = threshold >= 100;
+      if (hasRequiredQuiz) {
+        return full
+          ? { key: "criteriaWatchFullQuiz" }
+          : { key: "criteriaWatchQuiz", params: { pct: threshold } };
+      }
+      return full
+        ? { key: "criteriaWatchFull" }
+        : { key: "criteriaWatch", params: { pct: threshold } };
+    }
+    case "MIN_TIME":
+      return { key: "criteriaMinTime", params: { secs: threshold } };
+    case "SCROLL_END":
+      return { key: "criteriaScroll" };
+    default:
+      return { key: "criteriaPending" };
+  }
+}

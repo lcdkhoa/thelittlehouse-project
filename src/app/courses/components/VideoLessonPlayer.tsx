@@ -7,6 +7,10 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 
+// Grace applied to the watch threshold so a "100%" target is actually reachable:
+// sampled player time lags the true duration by a few tenths of a second.
+const WATCH_THRESHOLD_TOLERANCE_PCT = 1;
+
 // ── Source detection ──────────────────────────────────────────────────────────
 type VideoKind = "youtube" | "vimeo" | "direct";
 function youTubeId(url: string): string | null {
@@ -104,6 +108,7 @@ export default function VideoLessonPlayer({
   isAuthenticated,
   preview,
   onWatchedEnough,
+  onRequiredQuizChange,
 }: {
   lessonId: string;
   url: string;
@@ -112,6 +117,8 @@ export default function VideoLessonPlayer({
   isAuthenticated: boolean;
   preview: boolean;
   onWatchedEnough: () => void;
+  /** Tells the parent whether completion is gated by required in-video questions. */
+  onRequiredQuizChange?: (hasRequiredQuiz: boolean) => void;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -179,14 +186,23 @@ export default function VideoLessonPlayer({
     };
   }, [lessonId]);
 
+  // Surface "this video is gated by required questions" to the parent so the
+  // single mark-complete hint can be accurate (watch-to-end vs answer-questions).
+  useEffect(() => {
+    onRequiredQuizChange?.(questions.length > 0 && required);
+  }, [questions, required, onRequiredQuizChange]);
+
   const finalize = useCallback(async () => {
     setSubmitting(true);
     try {
-      const res = await fetch(`/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: answersRef.current }),
-      });
+      const res = await fetch(
+        `/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ answers: answersRef.current }),
+        },
+      );
       const json = await res.json();
       if (res.ok && json.success) {
         setResult(json.data);
@@ -225,12 +241,14 @@ export default function VideoLessonPlayer({
       }
 
       // Watch-to-end completes the lesson unless required questions gate it.
-      // Seeking counts because we read `time`.
+      // Seeking counts because we read `time`. The small tolerance matters for a
+      // 100% threshold: YouTube/Vimeo's sampled currentTime rarely equals the
+      // exact duration, so an exact `>=` would never trip (see also handleEnded).
       if (
         !gated &&
         !watchedFired.current &&
         duration > 0 &&
-        (time / duration) * 100 >= watchThresholdPct
+        (time / duration) * 100 >= watchThresholdPct - WATCH_THRESHOLD_TOLERANCE_PCT
       ) {
         watchedFired.current = true;
         onWatchedEnough();
@@ -240,6 +258,14 @@ export default function VideoLessonPlayer({
   );
 
   const handleEnded = useCallback(() => {
+    // Reaching the end satisfies a watch-to-end threshold (esp. 100%, which the
+    // sampled currentTime may never quite reach, or which is missed when the
+    // poll stops on pause/ended) — unless required questions gate completion.
+    const gated = questionsRef.current.length > 0 && requiredRef.current;
+    if (!gated && !watchedFired.current) {
+      watchedFired.current = true;
+      onWatchedEnough();
+    }
     // Only required questions gate completion (and thus need grading at the end).
     if (!requiredRef.current || questionsRef.current.length === 0 || resultRef.current) return;
     const next = nextUnanswered(answeredRef.current);
@@ -249,7 +275,22 @@ export default function VideoLessonPlayer({
     } else {
       void finalize();
     }
-  }, [nextUnanswered, finalize]);
+  }, [nextUnanswered, finalize, onWatchedEnough]);
+
+  // The player-setup effect must NOT depend on tick/handleEnded identity, or an
+  // unstable `onWatchedEnough` (or any parent re-render — settings change, the
+  // completion milestone itself calling setCriteriaMet, router.refresh) would
+  // tear down and recreate the YouTube/Vimeo player, restarting playback from 0.
+  // So we read the latest callbacks through refs and key the setup effect only
+  // on [kind, url].
+  const tickRef = useRef(tick);
+  const handleEndedRef = useRef(handleEnded);
+  useEffect(() => {
+    tickRef.current = tick;
+  }, [tick]);
+  useEffect(() => {
+    handleEndedRef.current = handleEnded;
+  }, [handleEnded]);
 
   // ── Set up the player + a polling loop for the current time ──
   useEffect(() => {
@@ -260,7 +301,7 @@ export default function VideoLessonPlayer({
     const startPolling = () => {
       interval = setInterval(() => {
         const c = controllerRef.current;
-        if (c) tick(c.getTime(), c.getDuration());
+        if (c) tickRef.current(c.getTime(), c.getDuration());
       }, 400);
     };
 
@@ -299,7 +340,7 @@ export default function VideoLessonPlayer({
                 startPolling();
               },
               onStateChange: (e: { data: number }) => {
-                if (w.YT && e.data === w.YT.PlayerState.ENDED) handleEnded();
+                if (w.YT && e.data === w.YT.PlayerState.ENDED) handleEndedRef.current();
               },
             },
           });
@@ -324,14 +365,14 @@ export default function VideoLessonPlayer({
         player.on("timeupdate", (d) => {
           last = d.seconds;
           dur = d.duration;
-          tick(last, dur);
+          tickRef.current(last, dur);
         });
         player.on("seeked", (d) => {
           last = d.seconds;
           dur = d.duration;
-          tick(last, dur);
+          tickRef.current(last, dur);
         });
-        player.on("ended", () => handleEnded());
+        player.on("ended", () => handleEndedRef.current());
         controllerRef.current = {
           getTime: () => last,
           getDuration: () => dur,
@@ -348,7 +389,7 @@ export default function VideoLessonPlayer({
       controllerRef.current?.destroy();
       controllerRef.current = null;
     };
-  }, [kind, url, tick, handleEnded]);
+  }, [kind, url]);
 
   const select = (q: Question, optionId: string) => {
     setAnswers((prev) => {
@@ -385,8 +426,6 @@ export default function VideoLessonPlayer({
     answeredRef.current = new Set();
     controllerRef.current?.play();
   };
-
-  const hasQuiz = questions.length > 0;
 
   return (
     <Box>
@@ -425,18 +464,18 @@ export default function VideoLessonPlayer({
             overflow: "hidden",
             border: (theme) =>
               `1px solid ${theme.palette.mode === "light" ? "rgba(79,70,229,0.15)" : "rgba(165,180,252,0.2)"}`,
-            "& iframe": { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 },
+            "& iframe": {
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              border: 0,
+            },
           }}
         >
           <Box ref={hostRef} sx={{ position: "absolute", inset: 0 }} />
         </Box>
       )}
-
-      {hasQuiz ? (
-        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
-          {t("courses.video.checkpointHint")}
-        </Typography>
-      ) : null}
 
       {result ? (
         <ModernAlert severity={result.passed ? "success" : "warning"} sx={{ mt: 2 }}>
