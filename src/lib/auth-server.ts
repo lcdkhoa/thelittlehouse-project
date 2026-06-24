@@ -1,4 +1,3 @@
-import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin, magicLink, oneTimeToken } from "better-auth/plugins";
@@ -53,6 +52,19 @@ export const auth = betterAuth({
   baseURL: appUrl,
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
+
+  // Expose custom user columns in the session response so the client can read
+  // them via useSession() / get-session without a separate API call.
+  user: {
+    additionalFields: {
+      username: { type: "string", required: false, defaultValue: null },
+      phone: { type: "string", required: false, defaultValue: null },
+      dateOfBirth: { type: "date", required: false, defaultValue: null },
+      gender: { type: "string", required: false, defaultValue: null },
+      role: { type: "string", required: false, defaultValue: "student" },
+      tier: { type: "string", required: false, defaultValue: "free" },
+    },
+  },
 
   // Email verification is required, so signup does not create a session — set the
   // role at creation time rather than via a later authenticated call.

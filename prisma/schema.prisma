@@ -35,6 +35,10 @@ model User {
   email         String    @unique
   emailVerified Boolean   @default(false)
   image         String?
+  username      String?   @unique
+  phone         String?
+  dateOfBirth   DateTime?
+  gender        String?   // "male" | "female" | "other"
   role          String?   @default("student")
   // Subscription tier — drives the active-device limit (free=2, premium=5).
   // Set manually for now (no billing yet). See src/lib/device-limit.ts.

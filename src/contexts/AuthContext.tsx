@@ -21,6 +21,11 @@ export interface AuthUser {
   id: string;
   email: string;
   name?: string;
+  image?: string;
+  username?: string;
+  phone?: string;
+  dateOfBirth?: string; // ISO string (serialized from Date)
+  gender?: string;
   role: AuthRole;
 }
 
@@ -49,16 +54,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AuthState>(() => {
     const sessionUser = session?.user;
+    const extUser = sessionUser as
+      | (typeof sessionUser & {
+          role?: string;
+          image?: string;
+          username?: string;
+          phone?: string;
+          dateOfBirth?: string | Date | null;
+          gender?: string;
+        })
+      | undefined;
     return {
-      user: sessionUser
+      user: extUser
         ? {
-            id: sessionUser.id,
-            email: sessionUser.email,
-            name: sessionUser.name ?? undefined,
-            role: normalizeRole((sessionUser as { role?: string }).role),
+            id: extUser.id,
+            email: extUser.email,
+            name: extUser.name ?? undefined,
+            image: extUser.image ?? undefined,
+            username: extUser.username ?? undefined,
+            phone: extUser.phone ?? undefined,
+            dateOfBirth: extUser.dateOfBirth
+              ? typeof extUser.dateOfBirth === "string"
+                ? extUser.dateOfBirth
+                : extUser.dateOfBirth.toISOString()
+              : undefined,
+            gender: extUser.gender ?? undefined,
+            role: normalizeRole(extUser.role),
           }
         : null,
-      isAuthenticated: Boolean(sessionUser),
+      isAuthenticated: Boolean(extUser),
       isLoading: isPending,
       signOut: async () => {
         await authClient.signOut();

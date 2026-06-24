@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { auth } from "@/lib/auth-server";
 import { selfRoleSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -22,9 +23,14 @@ export async function POST(req: NextRequest) {
       return jsonOk({ id: user.id, role: user.role });
     }
 
-    const updated = await prisma.user.update({
+    // Update using Better Auth API to invalidate/update session cache (Redis)
+    await auth.api.updateUser({
+      body: { role },
+      headers: req.headers,
+    });
+
+    const updated = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
-      data: { role },
       select: { id: true, role: true },
     });
     return jsonOk(updated);

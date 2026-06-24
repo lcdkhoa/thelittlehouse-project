@@ -54,8 +54,11 @@ export default function HeaderAuth() {
     <>
       <Tooltip title={user.name || user.email}>
         <IconButton onClick={(e) => setAnchor(e.currentTarget)} size="small" sx={{ p: 0.25 }}>
-          <Avatar sx={{ width: 32, height: 32, bgcolor: "primary.main", fontSize: 14 }}>
-            {initial}
+          <Avatar
+            src={user.image || undefined}
+            sx={{ width: 32, height: 32, bgcolor: "primary.main", fontSize: 14 }}
+          >
+            {!user.image && initial}
           </Avatar>
         </IconButton>
       </Tooltip>

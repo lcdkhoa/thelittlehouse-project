@@ -17,6 +17,29 @@ export const selfRoleSchema = z.object({
   role: z.enum(["student", "teacher"]),
 });
 
+// Self-service profile update (PATCH /api/account/profile). All fields optional.
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120),
+    username: z
+      .string()
+      .trim()
+      .min(3, "username must be at least 3 characters")
+      .max(40)
+      .regex(/^[a-zA-Z0-9_]+$/, "only letters, numbers, and underscores"),
+    phone: z.string().trim().max(20).nullable(),
+    dateOfBirth: z.coerce.date().nullable(),
+    gender: z.enum(["male", "female", "other"]).nullable(),
+    image: z.string().trim().url().nullable(),
+  })
+  .partial();
+
+// Self-service password change (POST /api/account/password).
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "current password is required"),
+  newPassword: z.string().min(8, "password must be at least 8 characters"),
+});
+
 // ─── Courses (Course → Module → Lesson) ──────────────────────────────────────
 const slug = z
   .string()
