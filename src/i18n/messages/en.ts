@@ -417,6 +417,11 @@ export const en: Messages = {
       timeLimitTitle: "Time Limit: {minutes} minutes",
       quizTimeLimit: "This quiz has a time limit of {minutes} minutes. Once you click 'Start Quiz', the countdown will begin and the questions will be displayed. When time expires, your answers will be automatically submitted.",
       milestoneElapsed: "Elapsed {fraction} of the quiz time",
+      selectPlaceholder: "Select...",
+      unansweredError: "Please answer all questions.",
+      unansweredTrueFalseError: "Please select True or False for all sub-statements.",
+      true: "True",
+      false: "False",
     },
     discussion: {
       title: "Discussion",
@@ -664,6 +669,13 @@ export const en: Messages = {
       requiredToPass: "Require correct answers to complete",
       requiredHint: "Learners must pass these questions to complete the lesson.",
       optionalHint: "Questions appear during the video but don't affect completion.",
+      types: {
+        SINGLE_CHOICE: "Single choice",
+        MULTIPLE_CHOICE: "Multiple choice",
+        TRUE_FALSE: "True / False",
+      },
+      true: "True",
+      false: "False",
     },
     confirmDelete: {
       title: "Confirm deletion",

@@ -197,20 +197,24 @@ export const vi = {
     },
     payment: {
       title: "Phương thức thanh toán",
-      description: "Bạn chưa liên kết phương thức thanh toán nào. Tính năng thanh toán và quản lý hóa đơn sẽ sớm được ra mắt.",
+      description:
+        "Bạn chưa liên kết phương thức thanh toán nào. Tính năng thanh toán và quản lý hóa đơn sẽ sớm được ra mắt.",
       addMethod: "Thêm phương thức",
     },
     communication: {
       title: "Tùy chọn thông báo",
       description: "Quản lý cách chúng tôi liên lạc và gửi thông báo cho bạn.",
       courseTitle: "Thông báo khóa học",
-      courseDescription: "Bật/tắt và tùy chỉnh thông báo cho các thông báo quan trọng, lời nhắc hoặc hoạt động thảo luận của các khóa học bạn tham gia.",
+      courseDescription:
+        "Bật/tắt và tùy chỉnh thông báo cho các thông báo quan trọng, lời nhắc hoặc hoạt động thảo luận của các khóa học bạn tham gia.",
       selectedCount: "Đã chọn {count}/{count} mục",
-      noCourses: "Bạn chưa tham gia khóa học nào. Hãy đăng ký khóa học để quản lý thông báo tại đây.",
+      noCourses:
+        "Bạn chưa tham gia khóa học nào. Hãy đăng ký khóa học để quản lý thông báo tại đây.",
     },
     notes: {
       title: "Ghi chú và Nổi bật",
-      description: "Hoạt động tô sáng và ghi chú của bạn có thể được kết hợp với những người học khác trong khóa học để xác định các cụm từ được làm nổi bật nhiều nhất. Không có thông tin cá nhân nào được hiển thị cho người khác.",
+      description:
+        "Hoạt động tô sáng và ghi chú của bạn có thể được kết hợp với những người học khác trong khóa học để xác định các cụm từ được làm nổi bật nhiều nhất. Không có thông tin cá nhân nào được hiển thị cho người khác.",
       empty: "Chưa có ghi chú hoặc nổi bật nào. Bắt đầu ghi chú trong bài học để xem lại tại đây.",
     },
   },
@@ -413,8 +417,14 @@ export const vi = {
       timeExpiredSoon: "Sắp hết giờ!",
       timeExpired: "Hết giờ làm bài! Bài làm của bạn đang được tự động nộp.",
       timeLimitTitle: "Giới hạn thời gian: {minutes} phút",
-      quizTimeLimit: "Bài trắc nghiệm này có giới hạn thời gian làm bài là {minutes} phút. Khi bấm 'Bắt đầu làm bài', thời gian sẽ bắt đầu đếm ngược và nội dung câu hỏi sẽ hiển thị. Hết giờ hệ thống sẽ tự động nộp bài.",
+      quizTimeLimit:
+        "Bài trắc nghiệm này có giới hạn thời gian làm bài là {minutes} phút. Khi bấm 'Bắt đầu làm bài', thời gian sẽ bắt đầu đếm ngược và nội dung câu hỏi sẽ hiển thị. Hết giờ hệ thống sẽ tự động nộp bài.",
       milestoneElapsed: "Đã trôi qua {fraction} thời gian làm bài",
+      selectPlaceholder: "Chọn...",
+      unansweredError: "Vui lòng trả lời đầy đủ tất cả các câu hỏi.",
+      unansweredTrueFalseError: "Vui lòng chọn Đúng hoặc Sai cho tất cả các câu hỏi con.",
+      true: "Đúng",
+      false: "Sai",
     },
     discussion: {
       title: "Thảo luận",
@@ -660,6 +670,13 @@ export const vi = {
       requiredToPass: "Bắt buộc trả lời đúng để hoàn thành",
       requiredHint: "Học viên phải trả lời đạt mới hoàn thành bài học.",
       optionalHint: "Câu hỏi vẫn hiện trong video nhưng không ảnh hưởng đến việc hoàn thành.",
+      types: {
+        SINGLE_CHOICE: "Chọn một đáp án đúng",
+        MULTIPLE_CHOICE: "Chọn nhiều đáp án đúng",
+        TRUE_FALSE: "Chọn Đúng / Sai",
+      },
+      true: "Đúng",
+      false: "Sai",
     },
     confirmDelete: {
       title: "Xác nhận xoá",

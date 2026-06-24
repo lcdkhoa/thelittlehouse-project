@@ -9,11 +9,13 @@ import {
   Chip,
   CircularProgress,
   FormControlLabel,
+  MenuItem,
   Paper,
   Radio,
   Stack,
   Typography,
 } from "@mui/material";
+import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -85,14 +87,12 @@ export default function QuizRunner({
     registerSubmit,
   } = useQuizTimer();
 
-
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch(`/api/lessons/${lessonId}/quiz`);
       const json = await res.json();
-      if (!res.ok || !json.success)
-        throw new Error(json.error ?? t("courses.quiz.loadError"));
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.loadError"));
       setQuiz(json.data);
 
       if (json.data?.userProgress?.status === "COMPLETED") {
@@ -144,30 +144,64 @@ export default function QuizRunner({
     });
   };
 
-  const submit = useCallback(async (currentAnswers = answers) => {
-    setSubmitting(true);
-    setError(null);
-    stopTimer();
-    try {
-      // Preview: grade on the server but don't persist (no progress recorded).
-      const res = await fetch(
-        `/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answers: currentAnswers }),
-        },
-      );
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
-      setResult(json.data);
-      if (!preview) router.refresh(); // reflect completion in the rail/progress
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
-    } finally {
-      setSubmitting(false);
-    }
-  }, [lessonId, preview, answers, t, router, stopTimer]);
+  const submit = useCallback(
+    async (currentAnswers = answers, force = false) => {
+      // Skip client-side validation when timer auto-submits (force=true)
+      if (!force && quiz) {
+        for (const q of quiz.questions) {
+          const selected = currentAnswers[q.id] ?? [];
+          if (q.type === "TRUE_FALSE") {
+            const allAnswered = q.options.every(
+              (o) => selected.includes(o.id) || selected.includes(o.id + ":false"),
+            );
+            if (!allAnswered) {
+              setError(
+                t("courses.quiz.unansweredTrueFalseError") ||
+                  "Vui lòng chọn Đúng hoặc Sai cho tất cả các câu hỏi con.",
+              );
+              return;
+            }
+          } else {
+            if (selected.length === 0) {
+              setError(
+                t("courses.quiz.unansweredError") || "Vui lòng trả lời đầy đủ tất cả các câu hỏi.",
+              );
+              return;
+            }
+          }
+        }
+      }
+
+      setSubmitting(true);
+      setError(null);
+      stopTimer();
+      try {
+        const cleanedAnswers: Record<string, string[]> = {};
+        for (const [qid, opts] of Object.entries(currentAnswers)) {
+          cleanedAnswers[qid] = opts.filter((opt) => !opt.endsWith(":false"));
+        }
+
+        // Preview: grade on the server but don't persist (no progress recorded).
+        const res = await fetch(
+          `/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ answers: cleanedAnswers }),
+          },
+        );
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
+        setResult(json.data);
+        if (!preview) router.refresh(); // reflect completion in the rail/progress
+      } catch (e) {
+        setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [lessonId, preview, answers, t, router, stopTimer, quiz],
+  );
 
   const submitRef = useRef(submit);
   useEffect(() => {
@@ -187,13 +221,14 @@ export default function QuizRunner({
       initTimer(
         lessonId,
         durationMinutes ?? 0,
-        status === "COMPLETED" || quiz.userProgress?.status === "COMPLETED"
+        status === "COMPLETED" || quiz.userProgress?.status === "COMPLETED",
       );
     }
   }, [lessonId, durationMinutes, status, quiz, initTimer]);
 
   // Register submit function to context for auto-submission
   useEffect(() => {
+    // submit signature matches context's force-aware type
     registerSubmit(submit);
   }, [submit, registerSubmit]);
 
@@ -224,8 +259,7 @@ export default function QuizRunner({
       </Box>
     );
   }
-  if (!quiz)
-    return <ModernAlert severity="info">{t("courses.quiz.noQuestions")}</ModernAlert>;
+  if (!quiz) return <ModernAlert severity="info">{t("courses.quiz.noQuestions")}</ModernAlert>;
 
   const resultFor = (qid: string) => result?.results.find((r) => r.questionId === qid);
 
@@ -330,41 +364,144 @@ export default function QuizRunner({
                   ) : null}
                 </Stack>
                 <Stack>
-                  {q.options.map((o) => {
-                    const checked = selected.includes(o.id);
-                    const isAnswerKey = r?.correctOptionIds.includes(o.id);
-                    return (
-                      <FormControlLabel
-                        key={o.id}
-                        control={
-                          q.type === "MULTIPLE_CHOICE" ? (
-                            <Checkbox
-                              checked={checked}
-                              disabled={!!result || !isAuthenticated}
-                              onChange={() => select(q, o.id)}
-                            />
-                          ) : (
-                            <Radio
-                              checked={checked}
-                              disabled={!!result || !isAuthenticated}
-                              onChange={() => select(q, o.id)}
-                            />
-                          )
+                  {q.type === "TRUE_FALSE" ? (
+                    <Stack spacing={2} sx={{ mt: 1 }}>
+                      {q.options.map((o) => {
+                        const isAnswerKeyTrue = r?.correctOptionIds.includes(o.id);
+                        let currentValue = "";
+                        if (selected.includes(o.id)) {
+                          currentValue = "true";
+                        } else if (selected.includes(o.id + ":false")) {
+                          currentValue = "false";
                         }
-                        label={o.text}
-                        sx={{
-                          ...(isAnswerKey
-                            ? {
-                                "& .MuiFormControlLabel-label": {
-                                  fontWeight: 700,
-                                  color: "success.main",
+
+                        const isSubCorrect = r ? (
+                          (currentValue === "true" && isAnswerKeyTrue) ||
+                          (currentValue === "false" && !isAnswerKeyTrue)
+                        ) : null;
+
+                        return (
+                          <Stack
+                            key={o.id}
+                            direction="row"
+                            sx={{
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: 2,
+                              py: 1,
+                              borderBottom: "1px dashed",
+                              borderColor: "divider",
+                            }}
+                          >
+                            <Box sx={{ flex: 1 }}>
+                              <Typography variant="body2">{o.text}</Typography>
+                              {r ? (
+                                <Typography
+                                  variant="caption"
+                                  sx={{
+                                    fontWeight: 600,
+                                    color: isSubCorrect ? "success.main" : "error.main",
+                                    display: "block",
+                                    mt: 0.5,
+                                  }}
+                                >
+                                  {isSubCorrect
+                                    ? "✓"
+                                    : `✗ (Đáp án đúng: ${isAnswerKeyTrue ? t("courses.quiz.true") : t("courses.quiz.false")})`}
+                                </Typography>
+                              ) : null}
+                            </Box>
+                            <ModernTextField
+                              select
+                              value={currentValue}
+                              disabled={!!result || !isAuthenticated}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setAnswers((prev) => {
+                                  const cur = prev[q.id] ?? [];
+                                  const filtered = cur.filter(
+                                    (x) => x !== o.id && x !== o.id + ":false"
+                                  );
+                                  if (val === "true") {
+                                    filtered.push(o.id);
+                                  } else if (val === "false") {
+                                    filtered.push(o.id + ":false");
+                                  }
+                                  const updated = { ...prev, [q.id]: filtered };
+                                  if (isActive) {
+                                    localStorage.setItem(
+                                      `quiz_answers_${lessonId}`,
+                                      JSON.stringify(updated)
+                                    );
+                                  }
+                                  return updated;
+                                });
+                              }}
+                              sx={{ minWidth: 120 }}
+                              size="small"
+                              slotProps={{
+                                select: {
+                                  displayEmpty: true,
+                                  renderValue: (val) => {
+                                    if (!val) {
+                                      return (
+                                        <span style={{ opacity: 0.5 }}>
+                                          {t("courses.quiz.selectPlaceholder")}
+                                        </span>
+                                      );
+                                    }
+                                    return val === "true"
+                                      ? t("courses.quiz.true")
+                                      : t("courses.quiz.false");
+                                  },
                                 },
-                              }
-                            : {}),
-                        }}
-                      />
-                    );
-                  })}
+                              }}
+                            >
+                              <MenuItem value="">{t("courses.quiz.selectPlaceholder")}</MenuItem>
+                              <MenuItem value="true">{t("courses.quiz.true")}</MenuItem>
+                              <MenuItem value="false">{t("courses.quiz.false")}</MenuItem>
+                            </ModernTextField>
+                          </Stack>
+                        );
+                      })}
+                    </Stack>
+                  ) : (
+                    q.options.map((o) => {
+                      const checked = selected.includes(o.id);
+                      const isAnswerKey = r?.correctOptionIds.includes(o.id);
+                      return (
+                        <FormControlLabel
+                          key={o.id}
+                          control={
+                            q.type === "MULTIPLE_CHOICE" ? (
+                              <Checkbox
+                                checked={checked}
+                                disabled={!!result || !isAuthenticated}
+                                onChange={() => select(q, o.id)}
+                              />
+                            ) : (
+                              <Radio
+                                checked={checked}
+                                disabled={!!result || !isAuthenticated}
+                                onChange={() => select(q, o.id)}
+                              />
+                            )
+                          }
+                          label={o.text}
+                          sx={{
+                            ...(isAnswerKey
+                              ? {
+                                  "& .MuiFormControlLabel-label": {
+                                    fontWeight: 700,
+                                    color: "success.main",
+                                  },
+                                }
+                              : {}),
+                          }}
+                        />
+                      );
+                    })
+                  )}
                 </Stack>
                 {r?.explanation ? (
                   <Typography

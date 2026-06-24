@@ -1,10 +1,11 @@
 "use client";
 
-import { Box, Button, Checkbox, FormControlLabel, Radio, Stack, Typography } from "@mui/material";
+import { Box, Button, Checkbox, FormControlLabel, MenuItem, Radio, Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 // Grace applied to the watch threshold so a "100%" target is actually reachable:
@@ -195,12 +196,17 @@ export default function VideoLessonPlayer({
   const finalize = useCallback(async () => {
     setSubmitting(true);
     try {
+      const cleanedAnswers: Record<string, string[]> = {};
+      for (const [qid, opts] of Object.entries(answersRef.current)) {
+        cleanedAnswers[qid] = opts.filter((opt) => !opt.endsWith(":false"));
+      }
+
       const res = await fetch(
         `/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answers: answersRef.current }),
+          body: JSON.stringify({ answers: cleanedAnswers }),
         },
       );
       const json = await res.json();
@@ -404,8 +410,36 @@ export default function VideoLessonPlayer({
     });
   };
 
+  const [dialogError, setDialogError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDialogError(null);
+  }, [activeQ]);
+
   const confirmAnswer = () => {
     if (!activeQ) return;
+    const selected = answers[activeQ.id] ?? [];
+    if (activeQ.type === "TRUE_FALSE") {
+      const allAnswered = activeQ.options.every(
+        (o) => selected.includes(o.id) || selected.includes(o.id + ":false"),
+      );
+      if (!allAnswered) {
+        setDialogError(
+          t("courses.quiz.unansweredTrueFalseError") ||
+            "Vui lòng chọn Đúng hoặc Sai cho tất cả các câu hỏi con.",
+        );
+        return;
+      }
+    } else {
+      if (selected.length === 0) {
+        setDialogError(
+          t("courses.quiz.unansweredError") || "Vui lòng chọn ít nhất một đáp án.",
+        );
+        return;
+      }
+    }
+
+    setDialogError(null);
     const nextAnswered = new Set(answered).add(activeQ.id);
     answeredRef.current = nextAnswered;
     setAnswered(nextAnswered);
@@ -511,28 +545,90 @@ export default function VideoLessonPlayer({
       >
         {activeQ ? (
           <Stack spacing={1}>
+            {dialogError ? (
+              <ModernAlert severity="error">{dialogError}</ModernAlert>
+            ) : null}
             {!isAuthenticated ? (
               <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
             ) : null}
             <Typography variant="body1" sx={{ fontWeight: 600 }}>
               {activeQ.prompt}
             </Typography>
-            {activeQ.options.map((o) => {
-              const checked = (answers[activeQ.id] ?? []).includes(o.id);
-              return (
-                <FormControlLabel
-                  key={o.id}
-                  control={
-                    activeQ.type === "MULTIPLE_CHOICE" ? (
-                      <Checkbox checked={checked} onChange={() => select(activeQ, o.id)} />
-                    ) : (
-                      <Radio checked={checked} onChange={() => select(activeQ, o.id)} />
-                    )
+            {activeQ.type === "TRUE_FALSE" ? (
+              <Stack spacing={1.5} sx={{ mt: 1 }}>
+                {activeQ.options.map((o) => {
+                  const selected = answers[activeQ.id] ?? [];
+                  let currentValue = "";
+                  if (selected.includes(o.id)) {
+                    currentValue = "true";
+                  } else if (selected.includes(o.id + ":false")) {
+                    currentValue = "false";
                   }
-                  label={o.text}
-                />
-              );
-            })}
+
+                  return (
+                    <Stack
+                      key={o.id}
+                      direction="row"
+                      sx={{
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: 2,
+                        py: 0.5,
+                      }}
+                    >
+                      <Typography variant="body2" sx={{ flex: 1 }}>
+                        {o.text}
+                      </Typography>
+                      <ModernTextField
+                        select
+                        value={currentValue}
+                        disabled={submitting}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setAnswers((prev) => {
+                            const cur = prev[activeQ.id] ?? [];
+                            const filtered = cur.filter(
+                              (x) => x !== o.id && x !== o.id + ":false"
+                            );
+                            if (val === "true") {
+                              filtered.push(o.id);
+                            } else if (val === "false") {
+                              filtered.push(o.id + ":false");
+                            }
+                            const updated = { ...prev, [activeQ.id]: filtered };
+                            answersRef.current = updated;
+                            return updated;
+                          });
+                        }}
+                        sx={{ minWidth: 120 }}
+                        size="small"
+                      >
+                        <MenuItem value="">{t("courses.quiz.selectPlaceholder")}</MenuItem>
+                        <MenuItem value="true">{t("courses.quiz.true")}</MenuItem>
+                        <MenuItem value="false">{t("courses.quiz.false")}</MenuItem>
+                      </ModernTextField>
+                    </Stack>
+                  );
+                })}
+              </Stack>
+            ) : (
+              activeQ.options.map((o) => {
+                const checked = (answers[activeQ.id] ?? []).includes(o.id);
+                return (
+                  <FormControlLabel
+                    key={o.id}
+                    control={
+                      activeQ.type === "MULTIPLE_CHOICE" ? (
+                        <Checkbox checked={checked} onChange={() => select(activeQ, o.id)} />
+                      ) : (
+                        <Radio checked={checked} onChange={() => select(activeQ, o.id)} />
+                      )
+                    }
+                    label={o.text}
+                  />
+                );
+              })
+            )}
           </Stack>
         ) : null}
       </ModernDialog>

@@ -11,7 +11,8 @@ export interface QuizTimerContextType {
   initTimer: (lessonId: string, durationMinutes: number, isCompleted: boolean) => void;
   startTimer: () => void;
   stopTimer: () => void;
-  registerSubmit: (submitFn: (answers?: Record<string, string[]>) => Promise<void>) => void;
+  /** force=true skips client-side validation (used for timer auto-submit). */
+  registerSubmit: (submitFn: (answers?: Record<string, string[]>, force?: boolean) => Promise<void>) => void;
 }
 
 const QuizTimerContext = createContext<QuizTimerContextType | undefined>(undefined);
@@ -22,14 +23,14 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [durationMinutes, setDurationMinutes] = useState<number | null>(null);
   const [lessonId, setLessonId] = useState<string | null>(null);
-  const submitFnRef = useRef<((answers?: Record<string, string[]>) => Promise<void>) | null>(null);
+  const submitFnRef = useRef<((answers?: Record<string, string[]>, force?: boolean) => Promise<void>) | null>(null);
 
   const initTimer = useCallback((id: string, duration: number, isCompleted: boolean) => {
     setLessonId(id);
     setDurationMinutes(duration);
     submitFnRef.current = null; // Reset submit ref on init
 
-    if (isCompleted) {
+    if (isCompleted || duration === 0) {
       setIsActive(false);
       setIsStarted(true);
       setRemainingSeconds(0);
@@ -49,7 +50,7 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
       } else {
         setIsStarted(true);
         setRemainingSeconds(0);
-        // Time expired while away. When submit is registered, it will auto-trigger
+        // Time expired while away — auto-submit will fire via registerSubmit
       }
     } else {
       setIsStarted(false);
@@ -75,27 +76,33 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
     setRemainingSeconds(0);
   }, [lessonId]);
 
-  const registerSubmit = useCallback((submitFn: (answers?: Record<string, string[]>) => Promise<void>) => {
-    submitFnRef.current = submitFn;
-    // If timer already expired, trigger immediately (deferred to prevent render phase state updates)
-    if (isStarted && remainingSeconds <= 0 && submitFnRef.current) {
-      setTimeout(() => {
-        if (!submitFnRef.current) return;
-        let savedAnswers: Record<string, string[]> | undefined = undefined;
-        if (lessonId) {
-          const storedAnswersStr = localStorage.getItem(`quiz_answers_${lessonId}`);
-          if (storedAnswersStr) {
-            try {
-              savedAnswers = JSON.parse(storedAnswersStr);
-            } catch (e) {
-              console.error(e);
+  const registerSubmit = useCallback(
+    (submitFn: (answers?: Record<string, string[]>, force?: boolean) => Promise<void>) => {
+      submitFnRef.current = submitFn;
+      // Only auto-trigger when the timer is genuinely active (has a real time limit)
+      // AND has already expired (e.g. student came back after time ran out).
+      // isActive=false means no time limit or already completed — do NOT auto-submit.
+      if (isActive && isStarted && remainingSeconds <= 0 && submitFnRef.current) {
+        setTimeout(() => {
+          if (!submitFnRef.current) return;
+          let savedAnswers: Record<string, string[]> | undefined = undefined;
+          if (lessonId) {
+            const storedAnswersStr = localStorage.getItem(`quiz_answers_${lessonId}`);
+            if (storedAnswersStr) {
+              try {
+                savedAnswers = JSON.parse(storedAnswersStr);
+              } catch (e) {
+                console.error(e);
+              }
             }
           }
-        }
-        void submitFnRef.current(savedAnswers);
-      }, 0);
-    }
-  }, [isStarted, remainingSeconds, lessonId]);
+          // force=true → skip client-side validation (submit whatever is answered)
+          void submitFnRef.current(savedAnswers, true);
+        }, 0);
+      }
+    },
+    [isActive, isStarted, remainingSeconds, lessonId],
+  );
 
   // Trigger auto-submit when timer reaches 0
   useEffect(() => {
@@ -112,7 +119,8 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
             }
           }
         }
-        void submitFnRef.current(savedAnswers);
+        // force=true → skip client-side validation (submit whatever is answered)
+        void submitFnRef.current(savedAnswers, true);
       }
     }
   }, [isActive, isStarted, remainingSeconds, lessonId]);

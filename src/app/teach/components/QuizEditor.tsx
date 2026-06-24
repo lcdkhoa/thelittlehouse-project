@@ -114,7 +114,7 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
     setQuestions((qs) =>
       qs.map((q, i) => {
         if (i !== qi) return q;
-        const single = q.type !== "MULTIPLE_CHOICE";
+        const single = q.type !== "MULTIPLE_CHOICE" && q.type !== "TRUE_FALSE";
         const options = q.options.map((o, j) => {
           if (j === oi) return { ...o, ...patch };
           // single-answer types: turning one correct unsets the others
@@ -248,12 +248,27 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
                     select
                     label={t("teach.quiz.questionType")}
                     value={q.type}
-                    onChange={(e) => update(qi, { type: e.target.value })}
+                    onChange={(e) => {
+                      const newType = e.target.value;
+                      const patch: Partial<Question> = { type: newType };
+                      if (newType === "TRUE_FALSE") {
+                        patch.options = [
+                          { text: "", isCorrect: true },
+                          { text: "", isCorrect: false },
+                        ];
+                      } else if (q.type === "TRUE_FALSE") {
+                        patch.options = [
+                          { text: "", isCorrect: true },
+                          { text: "", isCorrect: false },
+                        ];
+                      }
+                      update(qi, patch);
+                    }}
                     sx={{ minWidth: 180 }}
                   >
-                    {QUESTION_TYPES.map((t) => (
-                      <MenuItem key={t} value={t}>
-                        {t}
+                    {QUESTION_TYPES.map((type) => (
+                      <MenuItem key={type} value={type}>
+                        {t(`teach.quiz.types.${type}`)}
                       </MenuItem>
                     ))}
                   </ModernTextField>
@@ -279,47 +294,95 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
                 <Divider textAlign="left">
                   <Typography variant="caption">{t("teach.quiz.optionsLabel")}</Typography>
                 </Divider>
-                {q.options.map((o, oi) => (
-                  <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                    <FormControlLabel
-                      control={
-                        <Checkbox
-                          checked={o.isCorrect}
-                          onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
+                {q.type === "TRUE_FALSE" ? (
+                  <Stack spacing={1.5} sx={{ py: 1 }}>
+                    {q.options.map((o, oi) => (
+                      <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
+                        <ModernTextField
+                          select
+                          value={o.isCorrect ? "true" : "false"}
+                          onChange={(e) => setOption(qi, oi, { isCorrect: e.target.value === "true" })}
+                          sx={{ minWidth: 100 }}
+                          size="small"
+                        >
+                          <MenuItem value="true">{t("teach.quiz.true")}</MenuItem>
+                          <MenuItem value="false">{t("teach.quiz.false")}</MenuItem>
+                        </ModernTextField>
+                        <ModernTextField
+                          value={o.text}
+                          onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                          placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                          required
+                          fullWidth
+                          size="small"
                         />
-                      }
-                      label=""
-                      sx={{ m: 0 }}
-                    />
-                    <ModernTextField
-                      value={o.text}
-                      onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                      placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                      required
-                      fullWidth
-                      size="small"
-                    />
-                    <IconButton
-                      size="small"
-                      color="error"
-                      disabled={q.options.length <= 2}
-                      onClick={() => update(qi, { options: q.options.filter((_, j) => j !== oi) })}
-                    >
-                      <DeleteOutlined fontSize="small" />
-                    </IconButton>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          disabled={q.options.length <= 1}
+                          onClick={() => update(qi, { options: q.options.filter((_, j) => j !== oi) })}
+                        >
+                          <DeleteOutlined fontSize="small" />
+                        </IconButton>
+                      </Stack>
+                    ))}
+                    <Box>
+                      <Button
+                        size="small"
+                        startIcon={<Add />}
+                        onClick={() =>
+                          update(qi, { options: [...q.options, { text: "", isCorrect: false }] })
+                        }
+                      >
+                        {t("teach.quiz.addOption")}
+                      </Button>
+                    </Box>
                   </Stack>
-                ))}
-                <Box>
-                  <Button
-                    size="small"
-                    startIcon={<Add />}
-                    onClick={() =>
-                      update(qi, { options: [...q.options, { text: "", isCorrect: false }] })
-                    }
-                  >
-                    {t("teach.quiz.addOption")}
-                  </Button>
-                </Box>
+                ) : (
+                  <>
+                    {q.options.map((o, oi) => (
+                      <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                        <FormControlLabel
+                          control={
+                            <Checkbox
+                              checked={o.isCorrect}
+                              onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
+                            />
+                          }
+                          label=""
+                          sx={{ m: 0 }}
+                        />
+                        <ModernTextField
+                          value={o.text}
+                          onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                          placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                          required
+                          fullWidth
+                          size="small"
+                        />
+                        <IconButton
+                          size="small"
+                          color="error"
+                          disabled={q.options.length <= 2}
+                          onClick={() => update(qi, { options: q.options.filter((_, j) => j !== oi) })}
+                        >
+                          <DeleteOutlined fontSize="small" />
+                        </IconButton>
+                      </Stack>
+                    ))}
+                    <Box>
+                      <Button
+                        size="small"
+                        startIcon={<Add />}
+                        onClick={() =>
+                          update(qi, { options: [...q.options, { text: "", isCorrect: false }] })
+                        }
+                      >
+                        {t("teach.quiz.addOption")}
+                      </Button>
+                    </Box>
+                  </>
+                )}
 
                 <ModernTextField
                   label={t("teach.quiz.explanation")}
