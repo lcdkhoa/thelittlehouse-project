@@ -1,108 +1,158 @@
-# 🏡 Littlehouse
+# 🏡 The Little House | Online Education Platform
 
-> Nền tảng học tập (EdTech) song ngữ **Việt / Anh** — nơi xuất bản và đọc các bài học dạng MDX, với trình soạn thảo tích hợp.
+> Nền tảng học trực tuyến (EdTech) song ngữ **Việt / Anh** — kiểu Coursera: **Khoá học → Module → Bài học**, soạn bài bằng trình biên tập block WYSIWYG (Tiptap), có auth/RBAC, course player, và bảng quản trị.
 
-Dự án được tách ra từ một portfolio cá nhân, nay tập trung **duy nhất vào module Learning**. Giao diện theo hệ thiết kế **Lumen** (sáng, premium, tối ưu cho việc đọc/học) — chi tiết tại [`docs/design_philosophy.md`](docs/design_philosophy.md).
+Giao diện theo hệ thiết kế **Lumen** (sáng, premium, tối ưu cho việc đọc/học) — chi tiết tại [`docs/design_philosophy.md`](docs/design_philosophy.md).  
+Tài liệu kiến trúc & quyết định kỹ thuật: [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md).
+
+---
+
+## Tính năng chính
+
+| Vai trò | Đường dẫn | Mô tả |
+| ------- | --------- | ----- |
+| Khách | `/` | Landing (thời tiết + mascot); đã đăng nhập → redirect `/courses` |
+| Học viên | `/courses`, `/courses/[slug]` | Danh sách khoá & course player (sidebar module, progress, reading/video/quiz/discussion) |
+| Giáo viên | `/teach` | Soạn khoá, module, bài học; block editor Tiptap; cấu hình gating (mật khẩu, lịch mở) |
+| Admin | `/admin` | Quản lý user, khoá học, broadcast thông báo, xem/reset tiến độ học |
+| Mọi user | `/account`, `/login`, `/signup` | Tài khoản, thiết bị, tuỳ chọn thông báo; đăng nhập email/OAuth/magic link/QR |
+
+- **Auth:** Better Auth — vai trò `admin` > `teacher` > `student`; xác minh email bắt buộc.
+- **Nội dung:** metadata trên PostgreSQL, thân bài reading (ProseMirror JSON) trên Cloudflare R2.
+- **Thông báo:** chuông inbox + Supabase Realtime (fallback polling).
+- **i18n:** Vi/En, mặc định **vi**, lưu cookie — `src/i18n/`.
 
 ---
 
 ## Công nghệ
 
-| Lớp        | Công nghệ                                                                              |
-| ---------- | -------------------------------------------------------------------------------------- |
-| Framework  | **Next.js 16** (App Router) + **React 19** + **TypeScript**                            |
-| UI         | **MUI 9** + Emotion · hệ thiết kế **Lumen**                                            |
-| Font       | Be Vietnam Pro (display) · Lexend (body) · JetBrains Mono (code) — nạp qua `next/font` |
-| Nội dung   | **MDX** (`next-mdx-remote`) — thân bài lưu trên **Cloudflare R2**, metadata trên DB    |
-| Database   | **PostgreSQL** (Supabase) qua **Prisma 7** (driver adapter `@prisma/adapter-pg`)       |
-| Upload ảnh | **Cloudinary** (trong MDX editor)                                                      |
-| Analytics  | Google Analytics 4 (`react-ga4`)                                                       |
-| Deploy     | **Vercel**                                                                             |
+| Lớp | Công nghệ |
+| --- | --------- |
+| Framework | **Next.js 16** (App Router) + **React 19** + **TypeScript** |
+| UI | **MUI 9** + Emotion · hệ thiết kế **Lumen** |
+| Font | Be Vietnam Pro (display) · Lexend (body) · JetBrains Mono (code) — `next/font` |
+| Soạn thảo | **Tiptap v3** (`src/components/BlockEditor/`) — JSON → `renderDoc` |
+| Auth | **Better Auth** + Prisma adapter · Upstash Redis (rate limit, tuỳ chọn) |
+| Database | **PostgreSQL** (Supabase) qua **Prisma 7** (`@prisma/adapter-pg`) |
+| Lưu trữ | **Cloudflare R2** (thân bài JSON) · **Cloudinary** (ảnh) |
+| Realtime | **Supabase Realtime** (thông báo) — JWT mint từ Better Auth |
+| Email | Adapter `src/lib/email/` — console (dev) / Resend (prod) |
+| Analytics | Google Analytics 4 (`react-ga4`) — tuỳ chọn |
+| Deploy | **Vercel** |
 
 ---
 
 ## Yêu cầu
 
 - **Node.js 24** trở lên
-- Một database PostgreSQL (khuyến nghị Supabase)
-- (Tuỳ chọn) Cloudflare R2 + Cloudinary để xem/soạn nội dung; Google Analytics để bật tracking
+- PostgreSQL (khuyến nghị Supabase)
+- **Bắt buộc để chạy app:** `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`
+- **Bắt buộc để xem/soạn nội dung bài đọc:** biến Cloudflare R2
+- Tuỳ chọn: Cloudinary (upload ảnh), OAuth, Resend, Upstash, Supabase Realtime, GA4
 
 ---
 
 ## Cài đặt & chạy
 
 ```bash
-# 1. Cài dependencies (postinstall sẽ tự chạy prisma generate)
+# 1. Cài dependencies (postinstall tự chạy prisma generate)
 npm install
 
 # 2. Tạo file môi trường rồi điền giá trị
 cp .env.sample .env.local
 
-# 3. Áp migration + seed dữ liệu mẫu (1 bài học)
+# 3. Áp migration
 npm run db:migrate:deploy
+
+# 4. (Tuỳ chọn) Promote tài khoản admin — đăng ký trước với email trong ADMIN_EMAIL
 npm run db:seed
 
-# 4. Chạy dev server → http://localhost:3000  (/ sẽ redirect sang /learning)
+# 5. Chạy dev server → http://localhost:3000
 npm run dev
 ```
 
-> Cấu hình biến môi trường chi tiết: [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md).
+Luồng mặc định:
+
+- Chưa đăng nhập: `/` → Landing.
+- Đã đăng nhập: `/` → redirect `/courses`.
+- Logo header link về `/` (`HOME`).
+
+> Cấu hình biến môi trường chi tiết: [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md) · Auth: [`docs/auth.md`](docs/auth.md).
 
 ---
 
 ## Biến môi trường (tóm tắt)
 
-| Nhóm          | Biến                                                                                                                                                                                           | Bắt buộc                  |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
-| App           | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`                                                                                                                                         | ❌                        |
-| Database      | `DATABASE_URL` (pooled), `DIRECT_URL` (migrate), `DATABASE_LOGGING`                                                                                                                            | ✅                        |
-| Cloudflare R2 | `CLOUDFLARE_R2_BUCKET`, endpoint (`CLOUDFLARE_R2_URL` _hoặc_ `CLOUDFLARE_ACCOUNT_ID`), `CLOUDFLARE_R2_ACCESS_KEY_ID`, secret (`CLOUDFLARE_R2_SECRET_ACCESS_KEY` _hoặc_ `CLOUDFLARE_API_TOKEN`) | ✅ (để xem/soạn nội dung) |
-| Cloudinary    | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`                                                                                                                         | ✅ (để upload ảnh)        |
+| Nhóm | Biến chính | Bắt buộc |
+| ---- | ---------- | -------- |
+| App | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_GA_MEASUREMENT_ID` | ❌ |
+| Database | `DATABASE_URL`, `DIRECT_URL` | ✅ |
+| Auth | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL` (seed admin) | ✅\* |
+| OAuth | `GOOGLE_*`, `MICROSOFT_*`, `NEXT_PUBLIC_AUTH_*` | ❌ |
+| Email | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM` | ❌ (dev: `console`) |
+| R2 | `CLOUDFLARE_R2_BUCKET`, endpoint, access key, secret | ✅ (nội dung bài) |
+| Cloudinary | `CLOUDINARY_*` | ❌ (upload ảnh) |
+| Redis | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | ❌ |
+| Realtime | `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_JWT_SECRET` | ❌ (thiếu → polling) |
+| Cron | `CRON_SECRET` | ✅ trên Vercel (dọn notification) |
 
-> Widget thời tiết trên header **không cần** API key. Xem đầy đủ ở [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md).
+\* `BETTER_AUTH_*` bắt buộc khi bật auth (mặc định đã bật). Widget thời tiết **không cần** API key.
 
 ---
 
 ## Scripts
 
-| Lệnh                        | Mô tả                                             |
-| --------------------------- | ------------------------------------------------- |
-| `npm run dev`               | Chạy dev server (localhost:3000)                  |
-| `npm run build`             | Build production                                  |
-| `npm run start`             | Chạy bản build                                    |
-| `npm run lint`              | ESLint toàn repo                                  |
-| `npm run format`            | Prettier (ghi đè); `format:check` để chỉ kiểm tra |
-| `npm run db:generate`       | Tạo lại Prisma Client sau khi đổi schema          |
-| `npm run db:migrate`        | `prisma migrate dev` — tạo/áp migration ở local   |
-| `npm run db:migrate:deploy` | Áp migration (production / không tương tác)       |
-| `npm run db:seed`           | Seed dữ liệu (1 bài học mẫu) qua `prisma/seed.ts` |
-| `npm run db:studio`         | Mở Prisma Studio                                  |
-| `npm run db:reset`          | Reset + migrate + seed lại (xoá dữ liệu)          |
+| Lệnh | Mô tả |
+| ---- | ----- |
+| `npm run dev` | Dev server (localhost:3000) |
+| `npm run build` | Build production |
+| `npm run start` | Chạy bản build |
+| `npm run lint` | ESLint toàn repo |
+| `npm run format` | Prettier (ghi đè); `format:check` để chỉ kiểm tra |
+| `npm run db:generate` | Tạo lại Prisma Client sau khi đổi schema |
+| `npm run db:migrate` | `prisma migrate dev` — local, tương tác |
+| `npm run db:migrate:deploy` | Áp migration (CI/production) |
+| `npm run db:seed` | Promote `ADMIN_EMAIL` thành admin (`prisma/seed.ts`) |
+| `npm run db:studio` | Prisma Studio |
+| `npm run db:reset` | Reset + migrate + seed (xoá dữ liệu) |
 
-> Chưa cấu hình test runner.
+> Chưa cấu hình test runner. Sau khi sửa schema: `db:generate` + migration. Migration phá bảng có dữ liệu có thể cần viết tay SQL — xem `CLAUDE.md`.
 
 ---
 
 ## Kiến trúc
 
-### Nội dung = Metadata (DB) + Thân bài (R2)
+### Phân cấp nội dung
 
-- **PostgreSQL** chỉ lưu _metadata_ của bài học (title, excerpt, slug, tags, `sortOrder`…). Bảng nằm trong Postgres schema riêng **`littlehouse`** (mapping qua `@@schema`), gồm `users` + `learning`.
-- **Cloudflare R2** (S3-compatible) lưu _thân bài MDX_ tại `learning/<id>.mdx`. DB là nguồn sự thật cho "bài nào tồn tại"; R2 là nguồn sự thật cho "nội dung".
-- Luồng đọc (`src/utils/get-learning-post.ts`): tra DB theo slug → đọc `learning/<id>.mdx` từ R2 → `gray-matter` parse frontmatter + body.
+```
+Course
+ ├─ Module
+ │   ├─ Section (tuỳ chọn — nhóm bài trong module)
+ │   └─ Lesson (Reading · Video · Quiz · Discussion)
+ └─ ...
+```
+
+### Lưu trữ
+
+| Dữ liệu | Nơi lưu |
+| ------- | ------- |
+| Metadata khoá/module/bài, quiz, discussion, progress, enrollment | PostgreSQL (`littlehouse` schema) |
+| Thân bài Reading (block JSON) | R2: `courses/<courseId>/lessons/<lessonId>.json` |
+| Ảnh / file upload | Cloudinary / R2 |
+
+### Phân quyền
+
+Mọi API ghi đi qua `requirePermission(req, action, resource)` (`src/lib/auth.ts`). Admin-only dùng `requireAdmin`. Chi tiết RBAC: [`docs/auth.md`](docs/auth.md).
+
+### Giao diện & shell
+
+- **Header toàn cục:** overlay trong suốt (`position: fixed`), logo trái, cụm **`UtilityControls`** phải (weather/clock · ngôn ngữ · theme · thông báo · tài khoản). Shell chừa `padding-top: 64px`; nội dung cuộn xuyên qua thanh header.
+- **Ẩn header** ở `/` (Landing tự dựng top bar) và `/courses/<slug>` (PlayerShell có chrome riêng).
+- Theme sáng/tối: `src/styles/theme.ts`; token Lumen: `src/styles/color.ts` + [`docs/design_philosophy.md`](docs/design_philosophy.md). **Không hardcode** màu/kích thước.
 
 ### Song ngữ
 
-Các field như `title`/`excerpt` có thể là chuỗi thường **hoặc** object `{ en, vi }`. Luôn đọc qua `resolveLocale(field, locale)` (`src/utils/resolve-locale.ts`). Locale lưu ở `localStorage` qua `LocaleContext` (mặc định `en`).
-
-### Phân quyền (placeholder)
-
-`src/lib/auth.ts` là lớp uỷ quyền **chưa kích hoạt**: mọi API ghi đều đi qua `requirePermission(...)` (hiện cho qua hết). RBAC + ownership đã viết sẵn (comment), chỉ chờ bật khi làm tính năng đăng nhập — model `User` và cột `ownerId` tồn tại sẵn cho mục đích này.
-
-### Giao diện
-
-- Layout là shell tối giản: `Header` (logo + widget thời tiết + nút đổi theme, **không có menu**) phía trên vùng nội dung.
-- Theme sáng/tối từ `src/styles/theme.ts`; token màu/typography/spacing… tập trung ở `src/styles/color.ts` + [`docs/design_philosophy.md`](docs/design_philosophy.md). **Không hardcode** màu/size — lấy từ `theme.*` hoặc `tokens`.
+Catalog `src/i18n/messages/{vi,en}.ts`. Locale trong cookie (`DEFAULT_LOCALE = vi`). Server đọc cookie ở root layout; client đổi qua `useTranslation()` + `router.refresh()`.
 
 ---
 
@@ -110,31 +160,33 @@ Các field như `title`/`excerpt` có thể là chuỗi thường **hoặc** obj
 
 ```
 littlehouse-project/
-├── public/                     # icon.ico, icons/, images/, robots.txt
 ├── prisma/
-│   ├── schema.prisma           # User + Learning (schema "littlehouse")
-│   ├── migrations/             # 20260620000000_init (learning-only)
-│   ├── seed.ts                 # Seed metadata + upload .mdx lên R2
-│   └── seed-content/learning/  # MDX mẫu (sample.mdx)
+│   ├── schema.prisma          # User, Course, Module, Lesson, Quiz, Progress, Notification, …
+│   ├── migrations/
+│   └── seed.ts                # Promote ADMIN_EMAIL → admin
 ├── src/
 │   ├── app/
-│   │   ├── api/                # API routes: learning, files, mdx, weather
-│   │   ├── learning/           # Trang list, [slug], create, editor + components
-│   │   ├── layout.tsx          # Root layout (Header + providers)
-│   │   ├── page.tsx            # "/" → redirect /learning
-│   │   ├── not-found.tsx       # Trang 404
-│   │   └── sitemap.ts          # sitemap.xml (bài học)
-│   ├── components/             # Analytic, Header, MdxEditor, Buttons, Modern*,
-│   │                           #   ThemeRegistry, PageHero, SearchAndFilter, EmptyState, Icons
-│   ├── configs/                # constants.ts (nav, page title)
-│   ├── contexts/               # ThemeContext, LocaleContext, DeviceContext
-│   ├── hooks/                  # useContentList, useFavorites, usePageTitle, useWeather, useClockTick
-│   ├── lib/                    # prisma, api-helpers, validation, auth (placeholder)
-│   ├── styles/                 # color.ts (token), theme.ts (MUI), css/
-│   ├── types/                  # card.types, section.types
-│   ├── utils/                  # cloudflare-bucket, get-learning-post, resolve-locale
-│   └── proxy.ts                # Middleware (log truy cập)
-└── docs/                       # Tài liệu
+│   │   ├── api/               # courses, lessons, modules, auth, notifications, admin, …
+│   │   ├── courses/           # Danh sách + course player
+│   │   ├── teach/             # Teacher authoring
+│   │   ├── admin/             # Admin console
+│   │   ├── account/           # Tài khoản, thiết bị, tuỳ chọn noti
+│   │   ├── login|signup|…     # Auth pages
+│   │   ├── layout.tsx         # Root layout (fonts, Providers)
+│   │   ├── Providers.tsx      # Shell: Header overlay + ClientWrapper
+│   │   └── page.tsx           # "/" → Landing hoặc redirect /courses
+│   ├── components/
+│   │   ├── Header/            # Overlay header + UtilityControls
+│   │   ├── BlockEditor/       # Tiptap authoring + renderDoc
+│   │   ├── Landing/           # Signed-out landing
+│   │   ├── Auth/, AuthGuard/, Modern*
+│   │   └── …
+│   ├── contexts/              # Auth, Theme, Locale, Snackbar, CourseSettings, …
+│   ├── i18n/                  # vi/en messages + server helpers
+│   ├── lib/                   # prisma, auth, api-helpers, validation, notifications, email
+│   ├── styles/                # color tokens, MUI theme
+│   └── utils/                 # cloudflare-bucket, get-course, resolve-locale, …
+└── docs/                      # Tài liệu (xem bên dưới)
 ```
 
 ---
@@ -142,33 +194,34 @@ littlehouse-project/
 ## Database (Prisma)
 
 ```bash
-# Sau khi đổi prisma/schema.prisma
-npm run db:generate           # tạo lại client
-
-# Áp migration
-npm run db:migrate:deploy     # production / CI (không tương tác)
-# hoặc local dev:
-npm run db:migrate
-
-# Seed lại nội dung mẫu
-npm run db:seed
+npm run db:generate           # sau khi đổi schema
+npm run db:migrate:deploy     # production / CI
+npm run db:migrate            # local dev
 ```
 
-Schema gồm 2 model: `User` và `Learning`, đặt trong Postgres schema **`littlehouse`** (DB có thể dùng chung với app khác ở schema `public`). `DATABASE_URL` dùng kết nối **pooled** (Supabase 6543) lúc runtime; `DIRECT_URL` dùng kết nối **trực tiếp** (5432) cho lệnh migrate.
+- Schema Postgres: **`littlehouse`** (DB có thể dùng chung với app khác).
+- `DATABASE_URL` = pooled (Supabase 6543) lúc runtime; `DIRECT_URL` = trực tiếp (5432) cho migrate.
+- Model chính: `User`, `Course`, `Module`, `Section`, `Lesson`, `Quiz`, `Enrollment`, `LessonProgress`, `DiscussionMessage`, `Notification`, `CourseSetting`, `DeviceLoginRequest`, …
 
 ---
 
 ## Triển khai
 
-1. Tạo Pull Request và merge vào nhánh chính (`main`).
-2. **Vercel** tự động build & deploy khi PR được merge.
-3. Nhớ khai báo đầy đủ biến môi trường trong Vercel (đặc biệt `DATABASE_URL`, các biến R2/Cloudinary, và `NEXT_PUBLIC_GA_MEASUREMENT_ID` nếu muốn bật analytics).
+1. Tạo Pull Request và merge vào nhánh **`master`**.
+2. **Vercel** tự build & deploy khi PR được merge.
+3. Khai báo đủ biến môi trường trên Vercel (`DATABASE_URL`, `BETTER_AUTH_*`, R2, `CRON_SECRET`, …).
 
 ---
 
 ## Tài liệu
 
-- [`docs/design_philosophy.md`](docs/design_philosophy.md) — Hệ thiết kế Lumen (màu, typography, spacing, radius, layout, motion).
-- [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md) — Hướng dẫn cấu hình biến môi trường.
-- [`docs/MDX_EDITOR.md`](docs/MDX_EDITOR.md) — Kiến trúc & tối ưu hiệu năng của MDX editor.
-- `CLAUDE.md` — Ghi chú kiến trúc cho Claude Code / dev mới.
+| Tài liệu | Nội dung |
+| -------- | -------- |
+| [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md) | North star — vision, phasing, **Decision Log** |
+| [`docs/auth.md`](docs/auth.md) | Better Auth, RBAC, schema, email adapter |
+| [`docs/design_philosophy.md`](docs/design_philosophy.md) | Hệ thiết kế Lumen (màu, type, layout, motion) |
+| [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md) | Biến môi trường |
+| [`docs/notifications.md`](docs/notifications.md) | Hệ thống thông báo in-app |
+| `CLAUDE.md` | Ghi chú kiến trúc cho AI / dev mới |
+
+> Module **Learning** (blog MDX + `/learning`) và tài liệu `docs/MDX_EDITOR.md` đã **retired** — không còn trong codebase.

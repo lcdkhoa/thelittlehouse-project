@@ -1,6 +1,6 @@
 /**
  * HeaderWeatherWidget — compact weather + clock chip for the header.
- * Shown only on non-home pages, positioned next to the theme toggle.
+ * Shown in the global header beside the logo; also used in the course player.
  */
 "use client";
 

@@ -24,7 +24,7 @@ export const WEATHER_CLIPS: readonly WeatherCondition[] = [
 /** Resolve the clip URL for a weather condition (null → default). */
 export function clipFor(condition: WeatherCondition | null | undefined): string {
   if (!condition) return DEFAULT_CLIP;
-  return `/clips/hi-${condition}.mp4`;
+  return `/clips/hi-${condition}.webm`;
 }
 
 // ── Copy ──────────────────────────────────────────────────────────────────────

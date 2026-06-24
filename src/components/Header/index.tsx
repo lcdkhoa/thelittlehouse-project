@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HOME } from "@/configs/constants";
+import HeaderWeatherWidget from "./components/HeaderWeatherWidget";
 import UtilityControls from "./components/UtilityControls";
 import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
 
@@ -16,8 +17,8 @@ import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
  * top padding equal to HEADER_HEIGHT so content starts below the bar; content
  * scrolls underneath it.
  *
- * Layout: logo on the left (links home), the shared UtilityControls cluster on
- * the right (weather/clock · language · theme · notifications · account).
+ * Layout: logo + weather/clock on the left; language · theme · notifications ·
+ * account on the right via UtilityControls.
  *
  * Hidden on the landing ("/") and inside the course player ("/courses/<slug>"),
  * which carry their own chrome.
@@ -46,28 +47,37 @@ const Header = () => {
         pointerEvents: "none",
       }}
     >
-      {/* ── Left — logo (links home) ── */}
-      <Link
-        href={HOME}
-        style={{
+      {/* ── Left — logo + weather/clock ── */}
+      <Box
+        sx={{
           display: "flex",
           alignItems: "center",
-          justifyContent: "center",
-          cursor: "pointer",
+          gap: { xs: 0.5, sm: 1 },
           pointerEvents: "auto",
         }}
       >
-        <Image
-          src="/icon.ico"
-          alt="Logo"
-          width={38}
-          height={38}
-          style={{ objectFit: "contain" }}
-        />
-      </Link>
+        <Link
+          href={HOME}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            cursor: "pointer",
+          }}
+        >
+          <Image
+            src="/icon.ico"
+            alt="Logo"
+            width={38}
+            height={38}
+            style={{ objectFit: "contain" }}
+          />
+        </Link>
+        <HeaderWeatherWidget />
+      </Box>
 
-      {/* ── Right — shared utility cluster ── */}
-      <UtilityControls sx={{ pointerEvents: "auto" }} />
+      {/* ── Right — language · theme · notifications · account ── */}
+      <UtilityControls weather={false} sx={{ pointerEvents: "auto" }} />
     </Box>
   );
 };

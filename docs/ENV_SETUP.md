@@ -1,6 +1,6 @@
 # Cấu hình biến môi trường (.env.local)
 
-> **Cập nhật:** 2026-06-22 — đồng bộ với codebase hiện tại (module Learning, lưu nội dung trên Cloudflare R2, Prisma 7).
+> **Cập nhật:** 2026-06-24 — đồng bộ với nền tảng khoá học hiện tại (Better Auth, Tiptap block editor, R2 JSON, Prisma 7).
 
 App đọc biến môi trường từ file `.env.local` ở thư mục gốc:
 
@@ -13,12 +13,14 @@ App đọc biến môi trường từ file `.env.local` ở thư mục gốc:
 > cp .env.sample .env.local
 > ```
 
+Tài liệu liên quan: [`auth.md`](./auth.md) · [`README.md`](../README.md).
+
 ---
 
 ## 1. App
 
 ```bash
-# URL gốc của app (dùng cho sitemap.xml, OG tags, canonical URLs)
+# URL gốc của app (dùng cho sitemap.xml, OG tags, canonical URLs, Better Auth callback)
 # Local:      http://localhost:3000
 # Production: https://your-domain.com
 NEXT_PUBLIC_APP_URL=http://localhost:3000
@@ -29,7 +31,7 @@ NEXT_PUBLIC_GA_MEASUREMENT_ID=
 
 | Biến                            | Bắt buộc | Ghi chú                                                                                                                                  |
 | ------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`           | ❌       | URL gốc cho sitemap/OG.                                                                                                                  |
+| `NEXT_PUBLIC_APP_URL`           | ❌       | URL gốc cho sitemap/OG; fallback cho `BETTER_AUTH_URL`.                                                                                  |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | ❌       | Bật GA4 (`src/components/Analytic`). Để trống → analytics tắt. Dev dùng `testMode` (không gửi hit thật), chỉ production mới gửi dữ liệu. |
 
 > `VERCEL_URL` và `NODE_ENV` được Vercel/Next tự set khi deploy — **không** cần khai báo thủ công.
@@ -38,7 +40,7 @@ NEXT_PUBLIC_GA_MEASUREMENT_ID=
 
 ## 2. Database — PostgreSQL (Supabase)
 
-App dùng **Prisma 7** với driver adapter `@prisma/adapter-pg`. Chỉ cần **connection string**, không cần khai báo từng field `DATABASE_HOST/USER/...` rời rạc.
+App dùng **Prisma 7** với driver adapter `@prisma/adapter-pg`. Bảng nằm trong Postgres schema **`littlehouse`**. Chỉ cần **connection string**, không cần khai báo từng field `DATABASE_HOST/USER/...` rời rạc.
 
 ```bash
 # Runtime — connection POOLED (Supabase port 6543). App đọc biến này.
@@ -61,26 +63,80 @@ DATABASE_LOGGING=false
 
 ---
 
-## 3. Cloudflare R2 — lưu nội dung bài học (MDX)
+## 3. Auth — Better Auth
 
-Nội dung bài học (file `.mdx`) được lưu trên **Cloudflare R2** (API tương thích S3). DB chỉ giữ metadata; R2 giữ phần thân bài. **Bắt buộc** để xem/tạo/sửa nội dung. Xử lý tại `src/utils/cloudflare-bucket.ts`.
+Xác thực & phiên qua **Better Auth** (`src/lib/auth-server.ts`). Chi tiết RBAC, plugin, email: [`auth.md`](./auth.md).
 
 ```bash
-# Tên bucket R2
+# Bắt buộc — chuỗi ngẫu nhiên >= 32 ký tự (vd: openssl rand -base64 32)
+BETTER_AUTH_SECRET=
+# URL gốc (callback OAuth, link trong email). Thường trùng NEXT_PUBLIC_APP_URL.
+BETTER_AUTH_URL=http://localhost:3000
+
+# Email tài khoản admin — db:seed promote user này thành admin (đăng ký trước, rồi seed).
+ADMIN_EMAIL=
+
+# ── Google OAuth (tuỳ chọn) ──
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+# ── Microsoft OAuth (tuỳ chọn) ── tenantId: "common" cho multi-tenant.
+MICROSOFT_CLIENT_ID=
+MICROSOFT_CLIENT_SECRET=
+MICROSOFT_TENANT_ID=common
+
+# Cờ public — client biết nút OAuth nào hiện (mirror credentials server ở trên).
+NEXT_PUBLIC_AUTH_GOOGLE=false
+NEXT_PUBLIC_AUTH_MICROSOFT=false
+```
+
+| Biến | Bắt buộc | Ghi chú |
+| ---- | -------- | ------- |
+| `BETTER_AUTH_SECRET` | ✅ | Ký session/cookie. Thiếu → auth không khởi động. |
+| `BETTER_AUTH_URL` | ✅ | Base URL cho OAuth callback & email links. |
+| `ADMIN_EMAIL` | ❌ | `npm run db:seed` promote email này → `admin`. |
+| `GOOGLE_*` / `MICROSOFT_*` | ❌ | Chỉ cần khi bật OAuth tương ứng. |
+| `NEXT_PUBLIC_AUTH_*` | ❌ | Đặt `"true"` khi đã cấu hình provider (UI `SocialButtons`). |
+
+> Dev tối thiểu: `BETTER_AUTH_SECRET` + `BETTER_AUTH_URL` + `EMAIL_PROVIDER=console` (mục 4) — đăng ký/đăng nhập email+password và magic link in link ra terminal.
+
+---
+
+## 4. Email
+
+Adapter provider-agnostic (`src/lib/email/`). Dev mặc định **console** (in link xác minh / magic-link ra terminal).
+
+```bash
+EMAIL_PROVIDER=console
+# Người gửi đã verify (khi dùng resend), vd: "The Little House <no-reply@your-domain.com>"
+EMAIL_FROM=
+RESEND_API_KEY=
+```
+
+| Biến | Bắt buộc | Ghi chú |
+| ---- | -------- | ------- |
+| `EMAIL_PROVIDER` | ❌ | `console` (dev) \| `resend` \| `smtp`. Mặc định: console (dev), resend (prod). |
+| `EMAIL_FROM` | ✅ (resend) | Địa chỉ From đã verify trên Resend. |
+| `RESEND_API_KEY` | ✅ (resend) | API key Resend. |
+
+---
+
+## 5. Cloudflare R2 — thân bài bài học (block JSON)
+
+Thân bài **Reading** (ProseMirror JSON) lưu trên **Cloudflare R2** (API tương thích S3) tại `courses/<courseId>/lessons/<lessonId>.json`. DB chỉ giữ metadata; R2 giữ nội dung. **Bắt buộc** để xem/tạo/sửa bài đọc. Xử lý tại `src/utils/cloudflare-bucket.ts`.
+
+```bash
 CLOUDFLARE_R2_BUCKET=your-bucket-name
 
 # Endpoint — chọn MỘT trong hai:
 CLOUDFLARE_R2_URL=https://<account-id>.r2.cloudflarestorage.com
-#   hoặc chỉ cần account id, endpoint sẽ tự dựng:
-CLOUDFLARE_ACCOUNT_ID=your_cloudflare_account_id
+# CLOUDFLARE_ACCOUNT_ID=your_cloudflare_account_id
 
-# Access Key ID (= id của Cloudflare API token)
 CLOUDFLARE_R2_ACCESS_KEY_ID=your_r2_access_key_id
 
 # Secret — chọn MỘT trong hai:
 CLOUDFLARE_R2_SECRET_ACCESS_KEY=your_r2_secret_access_key
-#   hoặc cung cấp API token value, secret sẽ tự suy ra = sha256(value):
-CLOUDFLARE_API_TOKEN=your_cloudflare_api_token
+# CLOUDFLARE_API_TOKEN=your_cloudflare_api_token
 ```
 
 **Cách R2 xác thực (S3 API):**
@@ -97,9 +153,9 @@ CLOUDFLARE_API_TOKEN=your_cloudflare_api_token
 
 ---
 
-## 4. Cloudinary — upload ảnh trong editor
+## 6. Cloudinary — upload ảnh trong block editor
 
-Khi soạn bài, nút chèn ảnh upload qua Cloudinary (`/api/learning/upload-image`). Cần thiết nếu dùng tính năng upload ảnh trong MDX editor.
+Khi soạn bài (Tiptap), nút chèn ảnh upload qua Cloudinary (`POST /api/media/upload-image`). Cần thiết nếu dùng tính năng upload ảnh trong editor.
 
 ```bash
 # Đăng ký: https://cloudinary.com → Dashboard
@@ -108,21 +164,35 @@ CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
+| Biến | Bắt buộc | Ghi chú |
+| ---- | -------- | ------- |
+| `CLOUDINARY_*` (cả 3) | ❌\* | Thiếu → upload ảnh trong editor lỗi; app vẫn chạy. |
+
 ---
 
-## 5. Supabase Realtime — đẩy thông báo (notification bell)
+## 7. Upstash Redis (tuỳ chọn)
 
-Chuông thông báo (Phase 8) dùng **Supabase Realtime** để đẩy tin tức thời. App xác thực bằng Better
-Auth (không phải Supabase Auth), nên server tự **mint một JWT ngắn hạn** ký bằng `SUPABASE_JWT_SECRET`
-để client `setAuth()` cho kênh Realtime; RLS lọc đúng thông báo của từng user. Thiếu các biến này →
-chuông tự **fallback sang polling** (vẫn chạy, chỉ chậm hơn ~90s).
+Dùng cho **rate limit** (`src/lib/rate-limit.ts`), secondary storage session Better Auth, idempotency broadcast, và nền tảng QR-login / device limits. Bỏ trống → rate limit no-op, session chỉ trên DB.
 
 ```bash
-# Project URL + anon (public) key — Supabase Dashboard → Project Settings → API
+UPSTASH_REDIS_REST_URL=
+UPSTASH_REDIS_REST_TOKEN=
+```
+
+| Biến | Bắt buộc | Ghi chú |
+| ---- | -------- | ------- |
+| `UPSTASH_REDIS_REST_URL` | ❌ | REST URL từ Upstash console. |
+| `UPSTASH_REDIS_REST_TOKEN` | ❌ | Token tương ứng. |
+
+---
+
+## 8. Supabase Realtime — đẩy thông báo (notification bell)
+
+Chuông thông báo dùng **Supabase Realtime** để đẩy tin tức thời. App xác thực bằng Better Auth (không phải Supabase Auth), nên server tự **mint JWT ngắn hạn** ký bằng `SUPABASE_JWT_SECRET` để client `setAuth()` cho kênh Realtime; RLS lọc đúng thông báo của từng user. Thiếu các biến này → chuông **fallback sang polling** (~90s, vẫn chạy).
+
+```bash
 NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key
-
-# JWT secret (HS256) — Project Settings → API → JWT Settings. Server-only.
 SUPABASE_JWT_SECRET=your_jwt_secret
 ```
 
@@ -132,28 +202,21 @@ SUPABASE_JWT_SECRET=your_jwt_secret
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | ❌\*     | Anon key (public). Thiếu → chuông polling.                                        |
 | `SUPABASE_JWT_SECRET`           | ❌\*     | Ký JWT realtime (`src/lib/supabase-token.ts`). Thiếu → token route 503 → polling. |
 
-> \* Không bắt buộc để app chạy, nhưng **cả ba** phải có thì notification mới realtime. RLS đã được
-> bật cho `littlehouse.notifications` + `notification_receipts` (migration
-> `20260623140000_notifications_rls`); kết nối Prisma (role chủ bảng) **bỏ qua RLS** nên API không bị
-> ảnh hưởng.
+> \* Không bắt buộc để app chạy, nhưng **cả ba** phải có thì notification mới realtime. RLS bật cho `littlehouse.notifications` + `notification_receipts` (migration `20260623140000_notifications_rls`); Prisma (role chủ bảng) **bỏ qua RLS** nên API không bị ảnh hưởng.
 
 ---
 
-## 6. Thời tiết (header) — KHÔNG cần key
+## 9. Thời tiết (header) — KHÔNG cần key
 
-Widget thời tiết trên header gọi `/api/weather` — một edge proxy **miễn phí, không cần API key** (ip-api.com để định vị + Open-Meteo cho thời tiết + Nominatim để reverse-geocode). Không cần cấu hình gì.
+Widget thời tiết (`UtilityControls` / Landing) gọi `/api/weather` — edge proxy **miễn phí, không API key** (ip-api.com + Open-Meteo + Nominatim). Không cần cấu hình gì.
 
 ---
 
-## 7. Cron — dọn thông báo hết hạn
+## 10. Cron — dọn thông báo hết hạn
 
-Vercel Cron (`vercel.json`) gọi `GET /api/cron/notifications-cleanup` mỗi ngày để xoá notification
-quá `expiresAt`. Endpoint **bắt buộc** có `CRON_SECRET`: Vercel tự gắn header
-`Authorization: Bearer <CRON_SECRET>` khi biến này được đặt trong project env; route từ chối mọi
-request khác (và từ chối hoàn toàn nếu chưa đặt secret — không để endpoint xoá dữ liệu mở).
+Vercel Cron (`vercel.json`) gọi `GET /api/cron/notifications-cleanup` mỗi ngày để xoá notification quá `expiresAt`. Endpoint **bắt buộc** `CRON_SECRET`: Vercel gắn `Authorization: Bearer <CRON_SECRET>` khi biến được đặt; route từ chối mọi request khác (và từ chối hoàn toàn nếu chưa đặt secret).
 
 ```bash
-# Đặt trong Vercel Project Settings → Environment Variables (và .env.local nếu test local)
 CRON_SECRET=$(openssl rand -hex 32)
 ```
 
@@ -167,9 +230,9 @@ CRON_SECRET=$(openssl rand -hex 32)
 
 ## Đã loại bỏ (không còn dùng)
 
-Sau khi gỡ các module Blogs/Tools/Resume, các biến sau **không còn cần** — có thể xoá khỏi `.env.local` cũ:
+Sau khi gỡ module Learning (blog MDX), Blogs/Tools/Resume, các biến sau **không còn cần** — có thể xoá khỏi `.env.local` cũ:
 
-`UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `VIRUSTOTAL_API_KEY`, `GOOGLE_SAFE_BROWSING_API_KEY`, `SCREENSHOT_API_KEY`, và các field DB rời `DATABASE_TYPE / DATABASE_HOST / DATABASE_PORT / DATABASE_USER / DATABASE_PASSWORD / DATABASE_NAME` (đã thay bằng `DATABASE_URL`).
+`VIRUSTOTAL_API_KEY`, `GOOGLE_SAFE_BROWSING_API_KEY`, `SCREENSHOT_API_KEY`, và các field DB rời `DATABASE_TYPE / DATABASE_HOST / DATABASE_PORT / DATABASE_USER / DATABASE_PASSWORD / DATABASE_NAME` (đã thay bằng `DATABASE_URL`).
 
 ---
 
@@ -182,24 +245,39 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 # Database (Supabase)
 DATABASE_URL=postgresql://USER:PASSWORD@HOST:6543/postgres?pgbouncer=true
 DIRECT_URL=postgresql://USER:PASSWORD@HOST:5432/postgres
-DATABASE_LOGGING=false
 
-# Cloudflare R2 (nội dung MDX)
+# Auth (Better Auth)
+BETTER_AUTH_SECRET=   # openssl rand -base64 32
+BETTER_AUTH_URL=http://localhost:3000
+ADMIN_EMAIL=
+EMAIL_PROVIDER=console
+
+# Cloudflare R2 (thân bài JSON)
 CLOUDFLARE_R2_BUCKET=your-bucket-name
 CLOUDFLARE_R2_URL=https://<account-id>.r2.cloudflarestorage.com
 CLOUDFLARE_R2_ACCESS_KEY_ID=your_r2_access_key_id
 CLOUDFLARE_R2_SECRET_ACCESS_KEY=your_r2_secret_access_key
 
-# Cloudinary (upload ảnh editor)
+# Cloudinary (upload ảnh editor — tuỳ chọn)
 CLOUDINARY_CLOUD_NAME=your_cloud_name
 CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
+
+# Supabase Realtime (tuỳ chọn — thiếu thì chuông polling)
+# NEXT_PUBLIC_SUPABASE_URL=
+# NEXT_PUBLIC_SUPABASE_ANON_KEY=
+# SUPABASE_JWT_SECRET=
+
+# Cron (production / Vercel)
+# CRON_SECRET=
 ```
 
 ---
 
 ## Lưu ý
 
-- **Không commit** `.env.local` (đã nằm trong `.gitignore`). File `.env.sample` mới là file được commit để team biết cần key gì.
+- **Không commit** `.env.local` (đã nằm trong `.gitignore`). File `.env.sample` là file được commit để team biết cần key gì.
 - Sửa `.env.local` xong phải **khởi động lại** `npm run dev`.
-- Thiếu `DATABASE_URL` → app throw ngay khi import `src/lib/prisma.ts`. Thiếu key R2 → đọc/ghi nội dung bài học sẽ lỗi (các biến R2 được `requireEnv` kiểm tra).
+- Thiếu `DATABASE_URL` → app throw khi import `src/lib/prisma.ts`.
+- Thiếu key R2 → đọc/ghi thân bài Reading sẽ lỗi (`requireEnv` trong `cloudflare-bucket.ts`).
+- Thiếu `BETTER_AUTH_SECRET` → auth routes không hoạt động.
