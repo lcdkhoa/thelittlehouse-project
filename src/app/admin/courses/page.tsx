@@ -1,10 +1,16 @@
+import type { Metadata } from "next";
 import { Container, Typography } from "@mui/material";
 import { prisma } from "@/lib/prisma";
 import { getT } from "@/i18n/server";
+import { pageTitleFromKey } from "@/lib/page-metadata";
 import CoursesTable from "./CoursesTable";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageTitleFromKey("admin.courses.title");
+}
 
 // Admin course management: every non-draft course (public + private), regardless
 // of owner. Drafts are intentionally excluded (see the requirement).

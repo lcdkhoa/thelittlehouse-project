@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Container } from "@mui/material";
 import { auth } from "@/lib/auth-server";
 import { getCurrentUser } from "@/lib/auth";
+import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import UserActionsPanel from "./UserActionsPanel";
 
@@ -10,6 +12,16 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { id } = await params;
+  const user = await prisma.user.findUnique({
+    where: { id },
+    select: { name: true, email: true },
+  });
+  if (!user) return {};
+  return pageTitleFromLabel(user.name?.trim() || user.email);
+}
 
 export default async function AdminUserDetailPage({ params }: Params) {
   const { id } = await params;

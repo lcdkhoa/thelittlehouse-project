@@ -17,7 +17,7 @@ import {
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
@@ -25,6 +25,7 @@ import ModernDialog from "@/components/ModernDialog";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { SITE_NAME } from "@/configs/constants";
 import {
   effectiveThreshold,
   ruleHasThreshold,
@@ -78,6 +79,11 @@ export default function LessonEditor({
   // drawer) so the content editor gets the full working area.
   const [infoOpen, setInfoOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    const label = title.trim() || t("teach.lesson.editTitle");
+    document.title = `${label} | ${SITE_NAME}`;
+  }, [title, t]);
 
   const deleteLesson = async () => {
     setBusy(true);

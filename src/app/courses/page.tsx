@@ -1,12 +1,18 @@
+import type { Metadata } from "next";
 import { Box, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { COURSE_CARD_SELECT, courseListWhere } from "@/utils/get-course";
 import { getT } from "@/i18n/server";
+import { pageTitleFromKey } from "@/lib/page-metadata";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageTitleFromKey("courses.index.title");
+}
 
 export default async function CoursesIndexPage() {
   const t = await getT();

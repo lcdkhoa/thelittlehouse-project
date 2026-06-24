@@ -1,9 +1,11 @@
+import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
 import { Box, Button, Stack, Typography } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
+import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { COURSE_CARD_SELECT } from "@/utils/get-course";
 import { HOME } from "@/configs/constants";
@@ -12,6 +14,10 @@ import TeachCourseCard from "./components/TeachCourseCard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageTitleFromKey("teach.dashboard.title");
+}
 
 export default async function TeachDashboard() {
   const user = await getCurrentUser();

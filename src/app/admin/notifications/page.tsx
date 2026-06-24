@@ -1,11 +1,17 @@
+import type { Metadata } from "next";
 import { Container, Typography } from "@mui/material";
 import { getT } from "@/i18n/server";
+import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import BroadcastForm from "./BroadcastForm";
 import BroadcastList from "./BroadcastList";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageTitleFromKey("admin.notifications.title");
+}
 
 // Admin broadcast console: compose a campaign / announcement (audience = ALL) and
 // review recent broadcasts. Page is guarded by the admin layout's AuthGuard; the

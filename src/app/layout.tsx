@@ -4,8 +4,11 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import NextTopLoader from "nextjs-toploader";
 import Analytic from "@/components/Analytic";
 import { getLocale } from "@/i18n/server";
+import { rootMetadata } from "@/lib/page-metadata";
 import Providers from "./Providers";
 import "@/styles/css/index.css";
+
+export const metadata = rootMetadata;
 
 // ── Lumen type system (self-hosted via next/font) ──
 // Display: Be Vietnam Pro (vi-native, premium voice).

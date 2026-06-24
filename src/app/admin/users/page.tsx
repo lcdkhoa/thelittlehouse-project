@@ -1,12 +1,18 @@
+import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
 import { Container, Typography } from "@mui/material";
 import { prisma } from "@/lib/prisma";
 import { getT } from "@/i18n/server";
+import { pageTitleFromKey } from "@/lib/page-metadata";
 import UsersToolbar from "./UsersToolbar";
 import UsersTable from "./UsersTable";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageTitleFromKey("admin.users.title");
+}
 
 const PAGE_SIZE = 20;
 

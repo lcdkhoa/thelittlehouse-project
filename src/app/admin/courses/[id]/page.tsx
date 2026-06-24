@@ -1,6 +1,8 @@
+import type { Metadata } from "next";
 import { Container, Typography } from "@mui/material";
 import { notFound } from "next/navigation";
 import { getT } from "@/i18n/server";
+import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import CourseProgressPanel, { type Learner, type LessonLite } from "./CourseProgressPanel";
 
@@ -8,6 +10,16 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { id } = await params;
+  const course = await prisma.course.findUnique({
+    where: { id },
+    select: { title: true },
+  });
+  if (!course) return {};
+  return pageTitleFromLabel(course.title);
+}
 
 // Admin course progress: who is learning this course and how far along, with
 // per-lesson / per-course progress resets. Data is read here (RSC, admin-guarded

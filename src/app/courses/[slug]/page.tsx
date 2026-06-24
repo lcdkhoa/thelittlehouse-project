@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import {
@@ -5,6 +6,7 @@ import {
   DEFAULT_COURSE_SETTINGS,
   normalizeCourseSettings,
 } from "@/lib/course-settings";
+import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import {
   getCoursePlayerData,
@@ -24,6 +26,16 @@ type PageProps = {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ lesson?: string | string[]; preview?: string | string[] }>;
 };
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const course = await prisma.course.findUnique({
+    where: { slug },
+    select: { title: true },
+  });
+  if (!course) return {};
+  return pageTitleFromLabel(course.title);
+}
 
 export default async function CoursePlayerPage({ params, searchParams }: PageProps) {
   const { slug } = await params;

@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import AuthGuard from "@/components/AuthGuard";
+import { pageTitleFromKey } from "@/lib/page-metadata";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageTitleFromKey("account.title");
+}
 
 /** Account pages require a signed-in user. */
 export default function AccountLayout({ children }: { children: React.ReactNode }) {

@@ -1,10 +1,34 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import LessonEditor from "../../components/LessonEditor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const user = await getCurrentUser();
+  const lesson = await prisma.lesson.findUnique({
+    where: { id },
+    select: {
+      title: true,
+      module: { select: { course: { select: { ownerId: true } } } },
+    },
+  });
+  if (!lesson) return {};
+
+  const allowed = user && (user.role === "admin" || user.id === lesson.module.course.ownerId);
+  if (!allowed) return {};
+
+  return pageTitleFromLabel(lesson.title, "teach.lesson.editTitle");
+}
 
 export default async function LessonEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
