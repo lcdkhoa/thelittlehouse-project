@@ -142,7 +142,13 @@ export const en: Messages = {
     },
   },
   account: {
-    title: "Account",
+    title: "Account settings",
+    tabs: {
+      account: "Account",
+      payment: "Payment",
+      communication: "Communication Preferences",
+      notes: "Notes & Highlights",
+    },
     role: {
       label: "Role",
       admin: "Administrator",
@@ -184,6 +190,30 @@ export const en: Messages = {
       changeFailed: "Could not update password.",
       wrongCurrent: "Current password is incorrect.",
       changing: "Updating…",
+    },
+    appearance: {
+      title: "Appearance",
+      description: "Personalize the way the application appears through theming controls.",
+      light: "Light mode",
+      dark: "Dark mode",
+    },
+    payment: {
+      title: "Payment methods",
+      description: "You don't have any payment methods saved yet. Payment and billing features are coming soon.",
+      addMethod: "Add payment method",
+    },
+    communication: {
+      title: "Communication Preferences",
+      description: "Choose what we may send to your inbox.",
+      courseTitle: "Course communications",
+      courseDescription: "Toggle and customize alerts for relevant announcements, reminders, or discussion forums activity for courses you're enrolled in.",
+      selectedCount: "{count} of {count} selected",
+      noCourses: "You are not enrolled in any courses yet. Enroll in a course to manage communications here.",
+    },
+    notes: {
+      title: "Notes and highlights",
+      description: "Your highlighting and note-taking activity can be used in combination with that of other learners in the course to determine the most highlighted phrases. No personal information is displayed to other learners.",
+      empty: "No notes or highlights yet. Start taking notes while learning to review them here.",
     },
   },
   header: {

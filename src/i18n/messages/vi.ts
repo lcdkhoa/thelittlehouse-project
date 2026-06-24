@@ -140,7 +140,13 @@ export const vi = {
     },
   },
   account: {
-    title: "Tài khoản",
+    title: "Cài đặt tài khoản",
+    tabs: {
+      account: "Tài khoản",
+      payment: "Thanh toán",
+      communication: "Tùy chọn thông báo",
+      notes: "Ghi chú & Nổi bật",
+    },
     role: {
       label: "Vai trò",
       admin: "Quản trị viên",
@@ -182,6 +188,30 @@ export const vi = {
       changeFailed: "Không thể đổi mật khẩu.",
       wrongCurrent: "Mật khẩu hiện tại không đúng.",
       changing: "Đang cập nhật…",
+    },
+    appearance: {
+      title: "Giao diện",
+      description: "Cá nhân hóa cách hiển thị của ứng dụng thông qua các tùy chọn giao diện.",
+      light: "Nền sáng",
+      dark: "Nền tối",
+    },
+    payment: {
+      title: "Phương thức thanh toán",
+      description: "Bạn chưa liên kết phương thức thanh toán nào. Tính năng thanh toán và quản lý hóa đơn sẽ sớm được ra mắt.",
+      addMethod: "Thêm phương thức",
+    },
+    communication: {
+      title: "Tùy chọn thông báo",
+      description: "Quản lý cách chúng tôi liên lạc và gửi thông báo cho bạn.",
+      courseTitle: "Thông báo khóa học",
+      courseDescription: "Bật/tắt và tùy chỉnh thông báo cho các thông báo quan trọng, lời nhắc hoặc hoạt động thảo luận của các khóa học bạn tham gia.",
+      selectedCount: "Đã chọn {count}/{count} mục",
+      noCourses: "Bạn chưa tham gia khóa học nào. Hãy đăng ký khóa học để quản lý thông báo tại đây.",
+    },
+    notes: {
+      title: "Ghi chú và Nổi bật",
+      description: "Hoạt động tô sáng và ghi chú của bạn có thể được kết hợp với những người học khác trong khóa học để xác định các cụm từ được làm nổi bật nhiều nhất. Không có thông tin cá nhân nào được hiển thị cho người khác.",
+      empty: "Chưa có ghi chú hoặc nổi bật nào. Bắt đầu ghi chú trong bài học để xem lại tại đây.",
     },
   },
   header: {

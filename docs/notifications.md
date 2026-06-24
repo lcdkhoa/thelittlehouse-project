@@ -51,7 +51,7 @@ invitee).
   before `HeaderAuth`, signed-in only, hydration-guarded. Lumen tokens only (`theme.palette.*`).
 - **Admin broadcast:** `/admin/notifications` (`BroadcastForm` + `BroadcastList`) — compose a
   MARKETING/SYSTEM campaign + review recent broadcasts. Guarded by the admin-layout `AuthGuard`.
-- **Consent:** `NotificationPreferencesSection` on `/account` — marketing opt-in Switch.
+- **Consent:** `NotificationPreferencesSection` on `/account` (under the **Communication Preferences** tab) — marketing opt-in Switch. Course-level and lesson-level notification controls (planned) are also scoped to this tab.
 - **Invite → notification:** the invites route creates one for an existing invitee; the Better Auth
   `user.create.after` hook backfills pending `CourseInvite`s into notifications at signup.
 
@@ -111,3 +111,18 @@ persistence off).
   dedicated service (Ably/Pusher) only if exceeded.
 - **Future segments**: an `audience = COURSE` value would let a teacher notify a course's enrolled
   learners (join via `Enrollment`); deferred.
+
+## 📝 TODO: Course-level Notifications (Announcements, Reminders, Discussions)
+
+To fully implement the Coursera-style course-specific settings shown under the "Course communications" settings tab (allowing learners to toggle Announcements, Reminders, and Discussion Forums notifications per course):
+1. **Database Schema**:
+   - Add columns directly to the `Enrollment` model or create a new `CourseNotificationPreference` model:
+     - `announcementsEnabled` (Boolean, default: true)
+     - `remindersEnabled` (Boolean, default: true)
+     - `forumEnabled` (Boolean, default: true)
+2. **API Layer**:
+   - Create a `PATCH /api/account/courses/[id]/notifications` endpoint to persist settings when toggled in the UI.
+3. **Notification Dispatch Logic**:
+   - Update `src/lib/notifications.ts` (specifically during transactional or fanned-out notification generation).
+   - Before delivering a course announcement, check the user's `announcementsEnabled` flag for that specific course enrollment to decide whether to create/display the notification.
+
