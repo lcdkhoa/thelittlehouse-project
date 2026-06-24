@@ -238,6 +238,7 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
                   label={t("teach.quiz.prompt")}
                   value={q.prompt}
                   onChange={(e) => update(qi, { prompt: e.target.value })}
+                  required
                   fullWidth
                   kind="textarea"
                   minRows={2}
@@ -294,6 +295,7 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
                       value={o.text}
                       onChange={(e) => setOption(qi, oi, { text: e.target.value })}
                       placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                      required
                       fullWidth
                       size="small"
                     />

@@ -225,6 +225,13 @@ const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => ({
         root: { borderRadius: tokens.radius.xs, fontWeight: 500 }, // 6px
       },
     },
+    MuiFormLabel: {
+      styleOverrides: {
+        asterisk: {
+          color: mode === "light" ? color.light.error.main : color.dark.error.main,
+        },
+      },
+    },
     MuiPaper: {
       styleOverrides: {
         rounded: { borderRadius: tokens.radius.md },

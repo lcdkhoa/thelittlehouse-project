@@ -86,6 +86,7 @@ export default function VideoUrlDialog({
           placeholder="https://youtube.com/watch?v=… · vimeo.com/… · …mp4"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
+          required
           fullWidth
           autoFocus
         />

@@ -75,28 +75,31 @@ export default function ChangePasswordSection() {
       >
         <ModernTextField
           kind="password"
-          label={`${t("account.password.current")} *`}
+          label={t("account.password.current")}
           value={form.currentPassword}
           onChange={(e) => setForm((f) => ({ ...f, currentPassword: e.target.value }))}
+          required
           autoComplete="current-password"
           fullWidth
           sx={{ gridColumn: { sm: "span 2" } }}
         />
         <ModernTextField
           kind="password"
-          label={`${t("account.password.newPassword")} *`}
+          label={t("account.password.newPassword")}
           value={form.newPassword}
           onChange={(e) => setForm((f) => ({ ...f, newPassword: e.target.value }))}
+          required
           autoComplete="new-password"
           fullWidth
         />
         <ModernTextField
           kind="password"
-          label={`${t("account.password.confirm")} *`}
+          label={t("account.password.confirm")}
           value={form.confirm}
           onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))}
           error={mismatch}
           helperText={mismatch ? t("account.password.mismatch") : undefined}
+          required
           autoComplete="new-password"
           fullWidth
         />

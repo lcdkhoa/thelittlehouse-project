@@ -84,6 +84,7 @@ export default function CreateCourseButton() {
               setTitle(e.target.value);
               if (!slugEdited) setSlug(slugify(e.target.value));
             }}
+            required
             fullWidth
             autoFocus
           />
@@ -95,12 +96,14 @@ export default function CreateCourseButton() {
               setSlugEdited(true);
             }}
             helperText={t("teach.createCourse.slugHelper")}
+            required
             fullWidth
           />
           <ModernTextField
             label={t("teach.fields.excerpt")}
             value={excerpt}
             onChange={(e) => setExcerpt(e.target.value)}
+            required
             fullWidth
             kind="textarea"
             minRows={2}

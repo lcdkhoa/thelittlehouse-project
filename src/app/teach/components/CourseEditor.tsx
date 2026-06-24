@@ -291,18 +291,21 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
             label={t("teach.fields.title")}
             value={meta.title}
             onChange={(e) => setMeta({ ...meta, title: e.target.value })}
+            required
             fullWidth
           />
           <ModernTextField
             label={t("teach.fields.slug")}
             value={meta.slug}
             onChange={(e) => setMeta({ ...meta, slug: e.target.value })}
+            required
             fullWidth
           />
           <ModernTextField
             label={t("teach.fields.excerpt")}
             value={meta.excerpt}
             onChange={(e) => setMeta({ ...meta, excerpt: e.target.value })}
+            required
             fullWidth
             kind="textarea"
             rows={3}
@@ -771,6 +774,7 @@ function ModuleDialog({
           label={t("teach.fields.title")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          required
           fullWidth
           autoFocus
         />
@@ -873,6 +877,7 @@ function LessonDialog({
           label={t("teach.fields.title")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          required
           fullWidth
           autoFocus
         />
@@ -934,6 +939,7 @@ function SectionDialog({
           label={t("teach.section.titleField")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          required
           fullWidth
           autoFocus
         />

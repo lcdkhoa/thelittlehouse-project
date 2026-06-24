@@ -201,11 +201,12 @@ export default function ProfileSection() {
       >
         {/* Full name – required */}
         <ModernTextField
-          label={`${t("common.name")} *`}
+          label={t("common.name")}
           value={form.name}
           onChange={(e) => handleFieldChange("name", e.target.value)}
           error={Boolean(errors.name)}
           helperText={errors.name}
+          required
           autoComplete="name"
           fullWidth
         />

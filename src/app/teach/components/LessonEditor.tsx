@@ -227,6 +227,7 @@ export default function LessonEditor({
             label={t("teach.fields.title")}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            required
             fullWidth
           />
           <ModernTextField

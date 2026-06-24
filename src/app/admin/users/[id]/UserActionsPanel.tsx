@@ -174,12 +174,14 @@ export default function UserActionsPanel({
             label={t("admin.detail.name")}
             value={name}
             onChange={(e) => setName(e.target.value)}
+            required
             fullWidth
           />
           <ModernTextField
             label={t("admin.detail.email")}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            required
             fullWidth
           />
           <ModernTextField
