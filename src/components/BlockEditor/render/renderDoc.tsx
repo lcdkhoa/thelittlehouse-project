@@ -2,6 +2,7 @@ import { Box, Divider, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import Callout, { type CalloutType } from "@/components/content/Callout";
 import ContentImage from "@/components/content/ContentImage";
+import { imageFrameSx, type ImageAlign } from "@/components/content/imageFrame";
 import VideoEmbed from "@/components/content/VideoEmbed";
 
 /**
@@ -25,6 +26,10 @@ interface PMNode {
 
 function str(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback;
+}
+
+function num(value: unknown, fallback = 0): number {
+  return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
 function renderText(node: PMNode, key: number): ReactNode {
@@ -156,15 +161,27 @@ function renderNode(node: PMNode, key: number): ReactNode {
           {renderChildren(node.content)}
         </Callout>
       );
-    case "contentImage":
+    case "contentImage": {
+      const rot = num(node.attrs?.rotation);
+      const alignRaw = str(node.attrs?.align, "center");
+      const align: ImageAlign = (["left", "center", "right"] as const).includes(
+        alignRaw as ImageAlign,
+      )
+        ? (alignRaw as ImageAlign)
+        : "center";
       return (
-        <ContentImage
-          key={key}
-          src={str(node.attrs?.src)}
-          alt={str(node.attrs?.alt)}
-          caption={str(node.attrs?.caption)}
-        />
+        <Box key={key} component="figure" sx={{ ...imageFrameSx(align, num(node.attrs?.width, 100)) }}>
+          <ContentImage
+            src={str(node.attrs?.src)}
+            alt={str(node.attrs?.alt)}
+            caption={str(node.attrs?.caption)}
+            rotation={([0, 90, 180, 270].includes(rot) ? rot : 0) as 0 | 90 | 180 | 270}
+            flipH={node.attrs?.flipH === true}
+            flipV={node.attrs?.flipV === true}
+          />
+        </Box>
       );
+    }
     case "videoEmbed":
       return (
         <VideoEmbed

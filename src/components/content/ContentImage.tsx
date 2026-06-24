@@ -1,41 +1,109 @@
 "use client";
 
 import { Box, Typography } from "@mui/material";
+import { useEffect, useRef, useState } from "react";
+import type { ImageRotation } from "./imageFrame";
+
+export type { ImageRotation } from "./imageFrame";
 
 /**
  * Shared image block with caption — used by the editor NodeView and the player
  * renderer. Independent of the /learning module.
+ *
+ * The component fills 100% of its frame; the *frame* (width %, centering, and
+ * float-based text wrapping) is supplied by the caller via `imageFrame.imageFrameSx`
+ * (editor: the NodeViewWrapper style; player: a wrapper Box). Here we only handle
+ * the image itself: rotation/flip transforms, the rounded frame chrome, the
+ * caption, and the rotated-layout height fix.
+ *
+ * For 90°/270° rotation the visual bounding box swaps, so we measure the rendered
+ * width + the image's natural aspect ratio and give the container the correct
+ * height instead of letting the rotated image overflow / overlap the caption.
  */
 export default function ContentImage({
   src,
   alt = "",
   caption,
-  maxWidth = "100%",
+  rotation = 0,
+  flipH = false,
+  flipV = false,
+  selected = false,
 }: {
   src: string;
   alt?: string;
   caption?: string;
-  maxWidth?: string | number;
+  rotation?: ImageRotation;
+  flipH?: boolean;
+  flipV?: boolean;
+  selected?: boolean;
 }) {
+  const slotRef = useRef<HTMLDivElement | null>(null);
+  const [slotW, setSlotW] = useState(0);
+  // natural aspect ratio = height / width
+  const [aspect, setAspect] = useState<number | null>(null);
+
+  const quarterTurned = rotation === 90 || rotation === 270;
+
+  // Only measure the slot while the image is quarter-turned (the only case whose
+  // layout depends on the rendered width). Avoids a ResizeObserver otherwise.
+  useEffect(() => {
+    const el = slotRef.current;
+    if (!el || !quarterTurned) return;
+    const update = () => setSlotW(el.clientWidth);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [quarterTurned]);
+
+  // CSS applies transforms right-to-left, so listing flips before the rotation
+  // flips the already-rotated image (intuitive "fix orientation then mirror").
+  const transform =
+    [flipH ? "scaleX(-1)" : "", flipV ? "scaleY(-1)" : "", rotation ? `rotate(${rotation}deg)` : ""]
+      .filter(Boolean)
+      .join(" ") || undefined;
+
+  let slotHeight: number | undefined;
+  let imgSx: Record<string, unknown>;
+  if (quarterTurned && aspect && slotW) {
+    // Display the (pre-rotation) image so that after a 90°/270° turn its visual
+    // width fills the slot: rotated-width = pre-rotation height = slotW.
+    const displayHeight = slotW;
+    const displayWidth = slotW / aspect;
+    slotHeight = displayWidth; // rotated-height = pre-rotation width
+    imgSx = {
+      position: "absolute",
+      top: "50%",
+      left: "50%",
+      width: displayWidth,
+      height: displayHeight,
+      transform: `translate(-50%, -50%) ${transform ?? ""}`.trim(),
+      objectFit: "contain",
+    };
+  } else {
+    imgSx = {
+      display: "block",
+      width: "100%",
+      height: "auto",
+      objectFit: "contain",
+      transform,
+      transformOrigin: "center",
+    };
+  }
+
   return (
-    <Box
-      component="figure"
-      sx={{
-        my: 4,
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        width: "100%",
-        mx: "auto",
-      }}
-    >
+    <Box sx={{ position: "relative", width: "100%" }}>
       <Box
+        ref={slotRef}
         sx={{
           position: "relative",
           width: "100%",
-          maxWidth,
+          height: slotHeight,
           borderRadius: 3,
           overflow: "hidden",
+          outline: selected ? "2px solid" : "none",
+          outlineColor: "primary.main",
+          transition: "outline-color 120ms ease",
           border: (theme) =>
             `1px solid ${theme.palette.mode === "light" ? "rgba(79,70,229,0.15)" : "rgba(165,180,252,0.2)"}`,
           boxShadow: (theme) =>
@@ -49,11 +117,15 @@ export default function ContentImage({
           src={src}
           alt={alt}
           loading="lazy"
-          sx={{ display: "block", width: "100%", height: "auto", objectFit: "contain" }}
+          onLoad={(e) => {
+            const img = e.currentTarget as HTMLImageElement;
+            if (img.naturalWidth) setAspect(img.naturalHeight / img.naturalWidth);
+          }}
+          sx={imgSx}
         />
       </Box>
       {caption ? (
-        <Box component="figcaption" sx={{ mt: 2, px: 3, textAlign: "center", maxWidth: 640 }}>
+        <Box component="figcaption" sx={{ mt: 1.5, px: 1, textAlign: "center" }}>
           <Typography
             variant="caption"
             sx={{
