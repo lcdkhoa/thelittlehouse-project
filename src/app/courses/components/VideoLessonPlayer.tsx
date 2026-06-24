@@ -424,17 +424,12 @@ export default function VideoLessonPlayer({
         (o) => selected.includes(o.id) || selected.includes(o.id + ":false"),
       );
       if (!allAnswered) {
-        setDialogError(
-          t("courses.quiz.unansweredTrueFalseError") ||
-            "Vui lòng chọn Đúng hoặc Sai cho tất cả các câu hỏi con.",
-        );
+        setDialogError(t("courses.quiz.unansweredTrueFalseError"));
         return;
       }
     } else {
       if (selected.length === 0) {
-        setDialogError(
-          t("courses.quiz.unansweredError") || "Vui lòng chọn ít nhất một đáp án.",
-        );
+        setDialogError(t("courses.quiz.unansweredError"));
         return;
       }
     }

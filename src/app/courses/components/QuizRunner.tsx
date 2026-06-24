@@ -155,17 +155,12 @@ export default function QuizRunner({
               (o) => selected.includes(o.id) || selected.includes(o.id + ":false"),
             );
             if (!allAnswered) {
-              setError(
-                t("courses.quiz.unansweredTrueFalseError") ||
-                  "Vui lòng chọn Đúng hoặc Sai cho tất cả các câu hỏi con.",
-              );
+              setError(t("courses.quiz.unansweredTrueFalseError"));
               return;
             }
           } else {
             if (selected.length === 0) {
-              setError(
-                t("courses.quiz.unansweredError") || "Vui lòng trả lời đầy đủ tất cả các câu hỏi.",
-              );
+              setError(t("courses.quiz.unansweredError"));
               return;
             }
           }
