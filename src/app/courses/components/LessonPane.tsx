@@ -146,12 +146,18 @@ export default function LessonPane({
   // Show the completion requirement up top (above the player) so the learner
   // grasps it before watching — only while it's still pending.
   const isGatedRule = rule === "WATCH_END" || rule === "MIN_TIME" || rule === "SCROLL_END";
-  const showRequirement = enforced && isGatedRule && !criteriaMet && lesson.status !== "COMPLETED";
-  const requirement = completionRequirementHint(
-    rule,
-    effectiveThreshold(rule, lesson.completionThreshold),
-    lesson.type === "VIDEO" && videoRequiredQuiz,
-  );
+  const showRequirement =
+    lesson.type === "QUIZ"
+      ? lesson.status !== "COMPLETED"
+      : enforced && isGatedRule && !criteriaMet && lesson.status !== "COMPLETED";
+  const requirement =
+    lesson.type === "QUIZ"
+      ? { key: "autoQuizHint", params: undefined }
+      : completionRequirementHint(
+          rule,
+          effectiveThreshold(rule, lesson.completionThreshold),
+          lesson.type === "VIDEO" && videoRequiredQuiz,
+        );
 
   return (
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
@@ -213,6 +219,8 @@ export default function LessonPane({
                 watchThresholdPct={watchPct}
                 onWatchedEnough={handleWatchedEnough}
                 onRequiredQuizChange={handleRequiredQuizChange}
+                status={lesson.status}
+                durationMinutes={lesson.estimatedMinutes}
                 t={t}
               />
             </>
@@ -297,6 +305,8 @@ function LessonBody({
   watchThresholdPct,
   onWatchedEnough,
   onRequiredQuizChange,
+  status,
+  durationMinutes,
   t,
 }: {
   type: string;
@@ -311,6 +321,8 @@ function LessonBody({
   watchThresholdPct: number;
   onWatchedEnough: () => void;
   onRequiredQuizChange: (hasRequiredQuiz: boolean) => void;
+  status?: string;
+  durationMinutes?: number | null;
   t: TFn;
 }) {
   if (type === "VIDEO") {
@@ -333,7 +345,15 @@ function LessonBody({
     );
   }
   if (type === "QUIZ") {
-    return <QuizRunner lessonId={lessonId} isAuthenticated={isAuthenticated} preview={preview} />;
+    return (
+      <QuizRunner
+        lessonId={lessonId}
+        isAuthenticated={isAuthenticated}
+        preview={preview}
+        status={status}
+        durationMinutes={durationMinutes}
+      />
+    );
   }
   if (type === "DISCUSSION") {
     return (

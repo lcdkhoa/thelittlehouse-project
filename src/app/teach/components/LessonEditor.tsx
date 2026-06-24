@@ -120,7 +120,7 @@ export default function LessonEditor({
           title,
           type,
           optional,
-          estimatedMinutes: minutes ? Number(minutes) : undefined,
+          estimatedMinutes: minutes ? Number(minutes) : null,
           videoUrl: type === "VIDEO" ? videoUrl || null : null,
           sectionId: sectionId || null,
           completionRule: rule,

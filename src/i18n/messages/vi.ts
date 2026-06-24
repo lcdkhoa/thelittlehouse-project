@@ -408,6 +408,13 @@ export const vi = {
       retake: "Làm lại",
       submitting: "Đang nộp…",
       submit: "Nộp bài",
+      start: "Bắt đầu làm bài",
+      timeRemaining: "Thời gian còn lại: {time}",
+      timeExpiredSoon: "Sắp hết giờ!",
+      timeExpired: "Hết giờ làm bài! Bài làm của bạn đang được tự động nộp.",
+      timeLimitTitle: "Giới hạn thời gian: {minutes} phút",
+      quizTimeLimit: "Bài trắc nghiệm này có giới hạn thời gian làm bài là {minutes} phút. Khi bấm 'Bắt đầu làm bài', thời gian sẽ bắt đầu đếm ngược và nội dung câu hỏi sẽ hiển thị. Hết giờ hệ thống sẽ tự động nộp bài.",
+      milestoneElapsed: "Đã trôi qua {fraction} thời gian làm bài",
     },
     discussion: {
       title: "Thảo luận",

@@ -410,6 +410,13 @@ export const en: Messages = {
       retake: "Retake",
       submitting: "Submitting…",
       submit: "Submit",
+      start: "Start Quiz",
+      timeRemaining: "Time remaining: {time}",
+      timeExpiredSoon: "Ending soon!",
+      timeExpired: "Time expired! Your quiz is being automatically submitted.",
+      timeLimitTitle: "Time Limit: {minutes} minutes",
+      quizTimeLimit: "This quiz has a time limit of {minutes} minutes. Once you click 'Start Quiz', the countdown will begin and the questions will be displayed. When time expires, your answers will be automatically submitted.",
+      milestoneElapsed: "Elapsed {fraction} of the quiz time",
     },
     discussion: {
       title: "Discussion",

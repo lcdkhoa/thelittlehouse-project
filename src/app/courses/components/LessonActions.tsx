@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckCircle, CheckCircleOutlined } from "@mui/icons-material";
-import { Button, Stack, Typography } from "@mui/material";
+import { Button, Stack } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
@@ -108,17 +108,13 @@ export default function LessonActions({
       </Button>
     ) : null;
 
-  // Quiz lessons (and video with required questions) complete by passing — no
-  // manual mark-complete button; show a short hint instead.
+  // Quiz lessons complete by passing — no manual mark-complete button.
   if (autoComplete && !isCompleted) {
-    return (
+    return enrollBtn ? (
       <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         {enrollBtn}
-        <Typography variant="body2" color="text.secondary">
-          {t("courses.actions.autoQuizHint")}
-        </Typography>
       </Stack>
-    );
+    ) : null;
   }
 
   return (

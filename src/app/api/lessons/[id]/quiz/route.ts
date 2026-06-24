@@ -34,11 +34,24 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     if (!quiz) return jsonOk(null);
 
-    if (gate.isOwnerOrAdmin) return jsonOk(quiz);
+    let userProgress = null;
+    if (ctx.user) {
+      userProgress = await prisma.lessonProgress.findUnique({
+        where: { userId_lessonId: { userId: ctx.user.id, lessonId: id } },
+        select: { status: true, score: true, completedAt: true },
+      });
+    }
+
+    const responseData = {
+      ...quiz,
+      userProgress,
+    };
+
+    if (gate.isOwnerOrAdmin) return jsonOk(responseData);
 
     // Strip the answer key for learners.
     return jsonOk({
-      ...quiz,
+      ...responseData,
       questions: quiz.questions.map((q) => ({
         ...q,
         explanation: null,

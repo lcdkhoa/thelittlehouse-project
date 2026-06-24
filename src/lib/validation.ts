@@ -111,7 +111,7 @@ const lessonCreateShape = {
   type: z.enum(LESSON_TYPES).default("READING"),
   sortOrder: z.number().int().optional(),
   optional: z.boolean().default(false),
-  estimatedMinutes: z.number().int().positive().optional(),
+  estimatedMinutes: z.number().int().positive().nullable().optional(),
   videoUrl: z.string().trim().url().nullable().optional(),
   // Sub-module this lesson belongs to (null = ungrouped). Comes from the body.
   sectionId: z.string().min(1).nullable().optional(),
