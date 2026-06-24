@@ -6,19 +6,19 @@
 // site.
 "use client";
 
-import { ArrowForward, DarkMode, LightMode } from "@mui/icons-material";
-import { Box, IconButton, Tooltip, Typography } from "@mui/material";
+import { ArrowForward } from "@mui/icons-material";
+import { Box, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import ActionButton from "@/components/Buttons/ActionButton";
+import UtilityControls from "@/components/Header/components/UtilityControls";
 import { AUTH } from "@/configs/constants";
 import { useLocale } from "@/contexts/LocaleContext";
-import { useTheme as useColorMode } from "@/contexts/ThemeContext";
 import { useWeather } from "@/hooks/useWeather";
-import { tokens } from "@/styles/color";
 import MascotVideo from "./MascotVideo";
+import WeatherScene from "./WeatherScene";
 import { clipFor, greetingFor, LANDING_COPY } from "./content";
 
 function pad(n: number): string {
@@ -28,8 +28,7 @@ function pad(n: number): string {
 export default function Landing() {
   const muiTheme = useTheme();
   const dark = muiTheme.palette.mode === "dark";
-  const { toggleTheme } = useColorMode();
-  const { locale, setLocale } = useLocale();
+  const { locale } = useLocale();
   const { weather } = useWeather();
 
   // Live clock — null until mounted to avoid an SSR hydration mismatch.
@@ -57,12 +56,12 @@ export default function Landing() {
         zIndex: 1,
         overflow: "hidden",
         color: "text.primary",
-        background: `radial-gradient(120% 80% at 50% 0%, ${alpha(
-          muiTheme.palette.primary.main,
-          dark ? 0.16 : 0.12,
-        )} 0%, ${muiTheme.palette.background.default} 60%)`,
+        bgcolor: "background.default",
       }}
     >
+      {/* Weather-reactive background (behind everything) */}
+      <WeatherScene condition={weather?.condition} isDay={weather?.isDay ?? true} dark={dark} />
+
       {/* Foreground */}
       <Box
         sx={{
@@ -104,73 +103,15 @@ export default function Landing() {
             </Typography>
           </Box>
 
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
-            {/* Language */}
-            <Box
-              role="group"
-              aria-label="Language"
-              sx={{
-                display: "inline-flex",
-                p: "3px",
-                gap: "2px",
-                borderRadius: 9999,
-                border: "1px solid",
-                borderColor: "divider",
-                bgcolor: alpha(muiTheme.palette.background.paper, 0.55),
-                backdropFilter: "blur(14px)",
-              }}
-            >
-              {(["en", "vi"] as const).map((l) => {
-                const active = locale === l;
-                return (
-                  <Box
-                    key={l}
-                    component="button"
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setLocale(l)}
-                    sx={{
-                      fontFamily: "var(--font-mono)",
-                      fontSize: "0.72rem",
-                      fontWeight: 600,
-                      letterSpacing: "0.04em",
-                      cursor: "pointer",
-                      border: 0,
-                      px: 1.4,
-                      py: 0.6,
-                      borderRadius: 9999,
-                      color: active ? (dark ? "background.default" : "#fff") : "text.secondary",
-                      bgcolor: active ? "primary.main" : "transparent",
-                      transition: "color .2s, background .2s",
-                    }}
-                  >
-                    {l.toUpperCase()}
-                  </Box>
-                );
-              })}
-            </Box>
-
-            {/* Theme */}
-            <Tooltip title={dark ? "Switch to light mode" : "Switch to dark mode"}>
-              <IconButton
-                onClick={toggleTheme}
-                aria-label="Toggle theme"
-                sx={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: "10px",
-                  border: "1px solid",
-                  borderColor: "divider",
-                  color: "text.secondary",
-                  bgcolor: alpha(muiTheme.palette.background.paper, 0.55),
-                  backdropFilter: "blur(14px)",
-                  "&:hover": { color: "text.primary", borderColor: "primary.main" },
-                }}
-              >
-                {dark ? <LightMode sx={{ fontSize: 17 }} /> : <DarkMode sx={{ fontSize: 17 }} />}
-              </IconButton>
-            </Tooltip>
-          </Box>
+          {/* Shared utility cluster — landing only needs language + theme (it is
+              signed-out and weather drives the mascot clip, not an on-screen chip). */}
+          <UtilityControls
+            weather={false}
+            notifications={false}
+            account={false}
+            frosted
+            sx={{ gap: 1.25 }}
+          />
         </Box>
 
         {/* ── Hero — copy left, character in a tinted side panel ── */}
@@ -274,26 +215,16 @@ export default function Landing() {
               </ActionButton>
             </Box>
 
-            {/* Tinted panel + character */}
+            {/* Character (no backdrop frame) */}
             <Box
               sx={{
                 position: "relative",
                 flexShrink: 0,
-                overflow: "hidden",
                 display: "flex",
                 alignItems: "flex-end",
                 justifyContent: "center",
                 width: { xs: "min(80vw, 340px)", md: "clamp(320px, 34vw, 480px)" },
                 height: { xs: "min(46vh, 360px)", md: "min(76vh, 620px)" },
-                borderRadius: { xs: "28px", md: "32px" },
-                border: "1px solid",
-                borderColor: dark ? alpha("#FFFFFF", 0.06) : alpha(tokens.indigo[300], 0.5),
-                background: dark
-                  ? `linear-gradient(165deg, ${tokens.indigo[800]} 0%, ${muiTheme.palette.background.paper} 100%)`
-                  : `linear-gradient(165deg, ${tokens.indigo[200]} 0%, ${tokens.indigo[50]} 58%, #FFFFFF 100%)`,
-                boxShadow: dark
-                  ? `0 30px 80px ${alpha("#000000", 0.5)}`
-                  : `0 30px 80px ${alpha(tokens.indigo[600], 0.18)}`,
               }}
             >
               {/* glow halo behind the character */}

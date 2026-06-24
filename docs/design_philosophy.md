@@ -169,7 +169,7 @@ Dùng `elevation` thấp (1–3) cho card/chip, 6–8 cho popover/menu, 12+ cho 
 
 - Breakpoints giữ mặc định MUI: `xs 0 · sm 600 · md 900 · lg 1200 · xl 1536`.
 - Bài học giới hạn ở `reading` (720px) để giữ độ dài dòng dễ đọc; ảnh/quote có thể "tràn" rộng hơn để tạo nhịp.
-- Header dạng kính (glass): nền `rgba(247,248,252,0.80)` + `backdrop-filter: blur(14px)`.
+- Header là **overlay trong suốt** (`position: fixed`, không nền/viền/blur riêng) nổi trên nội dung — page background liền mạch edge-to-edge, không tạo "vùng surface" thứ hai. Logo bên trái, cụm control (`UtilityControls`: weather/clock · ngôn ngữ · theme · noti · account) bên phải. Shell chừa `padding-top = HEADER_HEIGHT (64px)` để nội dung bắt đầu dưới header và cuộn xuyên qua. Cụm control là **một component dùng chung** — Landing & course player compose lại (bật/tắt từng item) thay vì code lại. Ẩn ở `/` (Landing) và `/courses/<slug>` (player tự dựng chrome riêng).
 
 ---
 

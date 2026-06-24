@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Button, Link as MuiLink, Stack } from "@mui/material";
+import { Box, Button, CircularProgress, Link as MuiLink, Stack } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
@@ -44,6 +44,7 @@ export default function LoginPage() {
         const { error } = await authClient.signIn.magicLink({ email, callbackURL: next });
         if (error) throw new Error(error.message ?? t("auth.login.magicLinkFailed"));
         setMagicSent(true);
+        setPending(false);
         return;
       }
       const { error } = await authClient.signIn.email({
@@ -53,16 +54,19 @@ export default function LoginPage() {
       });
       if (error) {
         if (error.code === "EMAIL_NOT_VERIFIED") {
+          // Keep `pending` true while navigating away so the button doesn't
+          // flash back to its idle label mid-transition.
           router.push(`${AUTH.routes.verify}?email=${encodeURIComponent(email)}`);
           return;
         }
         throw new Error(error.message ?? t("auth.login.signInFailed"));
       }
+      // Success: stay in the pending state through the navigation. Resetting
+      // `pending` here would briefly revert the button and stutter the transition.
       router.push(next);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("errors.generic"));
-    } finally {
       setPending(false);
     }
   };
@@ -127,7 +131,16 @@ export default function LoginPage() {
                   fullWidth
                 />
               ) : null}
-              <Button type="submit" variant="contained" size="large" disabled={pending} fullWidth>
+              <Button
+                type="submit"
+                variant="contained"
+                size="large"
+                disabled={pending}
+                fullWidth
+                startIcon={
+                  pending ? <CircularProgress size={18} thickness={5} color="inherit" /> : null
+                }
+              >
                 {pending
                   ? t("common.processing")
                   : mode === "password"

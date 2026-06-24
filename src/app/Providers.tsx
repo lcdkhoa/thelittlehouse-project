@@ -37,11 +37,11 @@ export default function Providers({
                     key="main-container"
                     sx={{ height: "100vh", display: "flex", flexDirection: "column" }}
                   >
-                    <Grid key="header-container">
-                      <Header />
-                    </Grid>
-                    <ImpersonationBanner />
-                    <ClientWrapper>{children}</ClientWrapper>
+                    <Header />
+                    <ClientWrapper>
+                      <ImpersonationBanner />
+                      {children}
+                    </ClientWrapper>
                   </Grid>
                 </LocaleProvider>
               </AuthProvider>
