@@ -94,7 +94,7 @@ export default function ModernTextField({
       <TextField
         {...props}
         variant={variant}
-        type="search"
+        type="text"
         sx={sx}
         slotProps={{
           ...slotProps,
