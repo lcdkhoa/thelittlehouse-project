@@ -1,10 +1,10 @@
 "use client";
 
-import { Box } from "@mui/material";
-import Image from "next/image";
+import { CottageOutlined } from "@mui/icons-material";
+import { Box, Tooltip, useTheme } from "@mui/material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HOME } from "@/configs/constants";
+import { HOME, SITE_NAME } from "@/configs/constants";
 import HeaderWeatherWidget from "./components/HeaderWeatherWidget";
 import UtilityControls from "./components/UtilityControls";
 import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
@@ -25,6 +25,10 @@ import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
  */
 const Header = () => {
   const pathname = usePathname();
+  const theme = useTheme();
+  const isDark = theme.palette.mode === "dark";
+  const brand = theme.palette.primary.main;
+  const border = isDark ? "#30363D" : "#DDE4F5";
 
   if (isHeaderHidden(pathname)) return null;
 
@@ -56,23 +60,39 @@ const Header = () => {
           pointerEvents: "auto",
         }}
       >
-        <Link
-          href={HOME}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            cursor: "pointer",
-          }}
-        >
-          <Image
-            src="/icon.ico"
-            alt="Logo"
-            width={38}
-            height={38}
-            style={{ objectFit: "contain" }}
-          />
-        </Link>
+        <Tooltip title={SITE_NAME} placement="bottom">
+          <Link
+            href={HOME}
+            aria-label={SITE_NAME}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              cursor: "pointer",
+              textDecoration: "none",
+            }}
+          >
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 35,
+                height: 35,
+                borderRadius: "10px",
+                color: brand,
+                border: `1px solid ${border}`,
+                transition: "all 0.2s ease",
+                "&:hover": {
+                  borderColor: brand,
+                  color: isDark ? theme.palette.primary.light : theme.palette.primary.dark,
+                },
+              }}
+            >
+              <CottageOutlined sx={{ fontSize: 22 }} aria-hidden />
+            </Box>
+          </Link>
+        </Tooltip>
         <HeaderWeatherWidget />
       </Box>
 
