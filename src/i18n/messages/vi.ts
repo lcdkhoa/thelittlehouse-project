@@ -405,6 +405,8 @@ export const vi = {
       title: "Cài đặt khóa học",
       done: "Xong",
       reset: "Khôi phục mặc định",
+      language: "Ngôn ngữ",
+      lang: { vi: "Tiếng Việt", en: "English" },
       theme: "Giao diện",
       themeSystem: "Theo hệ thống",
       themeLight: "Sáng",

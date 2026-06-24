@@ -1,6 +1,10 @@
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import { normalizeCourseSettings } from "@/lib/course-settings";
+import {
+  courseDefaultsFromOwner,
+  DEFAULT_COURSE_SETTINGS,
+  normalizeCourseSettings,
+} from "@/lib/course-settings";
 import { prisma } from "@/lib/prisma";
 import {
   getCoursePlayerData,
@@ -62,18 +66,37 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     content = await readLessonContent(data.course.id, current.lesson.id);
   }
 
-  // The learner's saved viewing settings for this course (defaults if none).
-  const settingsRow = user
+  // Viewing settings resolution:
+  //  - The course "default look" = the owner's own saved settings (appearance
+  //    only), so a learner who hasn't customized anything inherits the author's
+  //    background/theme/font/width.
+  //  - A learner who has saved a personal row uses it (it was seeded from the
+  //    course default when first created, then patched by their changes).
+  //  - The owner themselves edits the course default directly (their row IS it).
+  const isCourseOwner = !!user && user.id === data.course.ownerId;
+  const viewerRow = user
     ? await prisma.courseSetting.findUnique({
         where: { userId_courseId: { userId: user.id, courseId: data.course.id } },
       })
     : null;
-  const initialSettings = normalizeCourseSettings(settingsRow);
+  const ownerRow = data.course.ownerId
+    ? isCourseOwner
+      ? viewerRow
+      : await prisma.courseSetting.findUnique({
+          where: { userId_courseId: { userId: data.course.ownerId, courseId: data.course.id } },
+        })
+    : null;
+  const courseDefaults = courseDefaultsFromOwner(normalizeCourseSettings(ownerRow));
+  const initialSettings = viewerRow ? normalizeCourseSettings(viewerRow) : courseDefaults;
+  // "Reset" restores the inherited course default for learners; the owner resets
+  // to the system default (they define the course default).
+  const resetDefaults = isCourseOwner ? DEFAULT_COURSE_SETTINGS : courseDefaults;
 
   return (
     <PlayerShell
       courseId={data.course.id}
       initialSettings={initialSettings}
+      resetDefaults={resetDefaults}
       progress={
         <PlayerProgressBar
           completed={data.progress.completed}

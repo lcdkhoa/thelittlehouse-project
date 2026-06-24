@@ -26,6 +26,26 @@ export const DEFAULT_COURSE_SETTINGS: CourseSettings = {
   hideWidgets: false,
 };
 
+/**
+ * The course-level default viewing settings, derived from the course owner's own
+ * saved settings. Learners inherit these (their "starting look") until they save a
+ * personal override. Only the *appearance* fields are inherited — the layout
+ * toggles (focusMode/hideWidgets) stay personal so a learner never opens a course
+ * with, say, the module rail hidden just because the author had it hidden.
+ */
+export function courseDefaultsFromOwner(owner: CourseSettings): CourseSettings {
+  return {
+    theme: owner.theme,
+    bgType: owner.bgType,
+    bgColor: owner.bgColor,
+    bgImage: owner.bgImage,
+    fontScale: owner.fontScale,
+    contentWidth: owner.contentWidth,
+    focusMode: DEFAULT_COURSE_SETTINGS.focusMode,
+    hideWidgets: DEFAULT_COURSE_SETTINGS.hideWidgets,
+  };
+}
+
 /** Reading-content max width (px) per `contentWidth` choice. */
 export const CONTENT_WIDTH_PX: Record<CourseSettings["contentWidth"], number> = {
   narrow: 640,

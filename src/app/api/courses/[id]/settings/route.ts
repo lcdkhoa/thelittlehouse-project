@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { normalizeCourseSettings } from "@/lib/course-settings";
+import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
 import { prisma } from "@/lib/prisma";
 import { courseSettingSchema } from "@/lib/validation";
 
@@ -33,14 +33,30 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
 
-    const course = await prisma.course.findUnique({ where: { id: courseId }, select: { id: true } });
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, ownerId: true },
+    });
     if (!course) return jsonError(404, "Course not found");
 
     const data = courseSettingSchema.parse(await req.json());
+
+    // Seed a new personal row from the course default (the owner's appearance) so
+    // a learner's first change keeps inheriting the author's look for the fields
+    // they didn't touch. An existing row is just patched. Owners seed from system
+    // defaults (they don't inherit from themselves).
+    const ownerRow =
+      course.ownerId && course.ownerId !== user.id
+        ? await prisma.courseSetting.findUnique({
+            where: { userId_courseId: { userId: course.ownerId, courseId } },
+          })
+        : null;
+    const seed = courseDefaultsFromOwner(normalizeCourseSettings(ownerRow));
+
     const saved = await prisma.courseSetting.upsert({
       where: { userId_courseId: { userId: user.id, courseId } },
       update: data,
-      create: { userId: user.id, courseId, ...data },
+      create: { userId: user.id, courseId, ...seed, ...data },
     });
     return jsonOk(normalizeCourseSettings(saved));
   } catch (error) {

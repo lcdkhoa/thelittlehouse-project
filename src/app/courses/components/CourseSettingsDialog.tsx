@@ -19,13 +19,9 @@ import { useRef, useState } from "react";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernDialog from "@/components/ModernDialog";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
-import { useTranslation } from "@/contexts/LocaleContext";
-import {
-  DEFAULT_COURSE_SETTINGS,
-  FONT_SCALE_MAX,
-  FONT_SCALE_MIN,
-  FONT_SCALE_STEP,
-} from "@/lib/course-settings";
+import { useLocale } from "@/contexts/LocaleContext";
+import { LOCALES } from "@/i18n/config";
+import { FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP } from "@/lib/course-settings";
 
 const SWATCHES = ["#FFF7ED", "#FEF2F2", "#F0FDF4", "#EFF6FF", "#FAF5FF", "#F8FAFC", "#1E293B"];
 
@@ -45,8 +41,8 @@ export default function CourseSettingsDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const { t } = useTranslation();
-  const { settings, update } = useCourseSettings();
+  const { t, locale, setLocale } = useLocale();
+  const { settings, update, resetDefaults } = useCourseSettings();
   const [picker, setPicker] = useState(false);
   const colorInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -58,7 +54,7 @@ export default function CourseSettingsDialog({
       title={t("courses.settings.title")}
       footer={
         <>
-          <Button color="inherit" onClick={() => update(DEFAULT_COURSE_SETTINGS)}>
+          <Button color="inherit" onClick={() => update(resetDefaults)}>
             {t("courses.settings.reset")}
           </Button>
           <Button variant="contained" onClick={onClose}>
@@ -68,6 +64,30 @@ export default function CourseSettingsDialog({
       }
     >
       <Stack spacing={2.5} sx={{ mt: 1 }}>
+        {/* Language — reuses the global locale (cookie-backed), so switching here
+            also changes the rest of the site. */}
+        <Box>
+          <SectionLabel>{t("courses.settings.language")}</SectionLabel>
+          <ToggleButtonGroup
+            exclusive
+            fullWidth
+            size="small"
+            value={locale}
+            onChange={(_, v) => {
+              if (v && v !== locale) setLocale(v);
+            }}
+            sx={{ mt: 0.5 }}
+          >
+            {LOCALES.map((l) => (
+              <ToggleButton key={l} value={l}>
+                {t(`courses.settings.lang.${l}`)}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+        </Box>
+
+        <Divider />
+
         {/* Theme */}
         <Box>
           <SectionLabel>{t("courses.settings.theme")}</SectionLabel>

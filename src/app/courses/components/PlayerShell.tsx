@@ -23,18 +23,20 @@ import CourseSettingsDialog from "./CourseSettingsDialog";
 export default function PlayerShell({
   courseId,
   initialSettings,
+  resetDefaults,
   progress,
   rail,
   pane,
 }: {
   courseId: string;
   initialSettings: CourseSettings;
+  resetDefaults: CourseSettings;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
 }) {
   return (
-    <CourseSettingsProvider courseId={courseId} initial={initialSettings}>
+    <CourseSettingsProvider courseId={courseId} initial={initialSettings} resetDefaults={resetDefaults}>
       <Chrome progress={progress} rail={rail} pane={pane} />
     </CourseSettingsProvider>
   );

@@ -103,6 +103,17 @@ export default function LessonPane({
     scrollRef.current?.scrollTo({ top: 0 });
   }, [lesson?.id]);
 
+  // "Last session" tracking: moving the resume pointer to whatever lesson the
+  // learner opens (not only on completion) so reopening the course lands here.
+  // Fire-and-forget; skipped in preview, for guests, and for locked modules.
+  useEffect(() => {
+    const id = lesson?.id;
+    if (!id || preview || !isAuthenticated || module?.lock.locked) return;
+    void fetch(`/api/lessons/${id}/resume`, { method: "POST" }).catch(() => {
+      /* best-effort — resume tracking must never block the player */
+    });
+  }, [lesson?.id, preview, isAuthenticated, module?.lock.locked]);
+
   // MIN_TIME (reading): satisfied after dwelling for `threshold` seconds.
   useEffect(() => {
     if (rule !== "MIN_TIME") return;

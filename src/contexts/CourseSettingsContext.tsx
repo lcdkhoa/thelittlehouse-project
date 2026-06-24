@@ -6,6 +6,8 @@ import type { CourseSettings } from "@/lib/course-settings";
 interface CourseSettingsCtx {
   settings: CourseSettings;
   update: (patch: Partial<CourseSettings>) => void;
+  /** The course default to restore on "Reset" (inherited from the author). */
+  resetDefaults: CourseSettings;
 }
 
 const Ctx = createContext<CourseSettingsCtx | null>(null);
@@ -18,10 +20,12 @@ const Ctx = createContext<CourseSettingsCtx | null>(null);
 export function CourseSettingsProvider({
   courseId,
   initial,
+  resetDefaults,
   children,
 }: {
   courseId: string;
   initial: CourseSettings;
+  resetDefaults: CourseSettings;
   children: React.ReactNode;
 }) {
   const [settings, setSettings] = useState<CourseSettings>(initial);
@@ -40,7 +44,9 @@ export function CourseSettingsProvider({
     [courseId],
   );
 
-  return <Ctx.Provider value={{ settings, update }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ settings, update, resetDefaults }}>{children}</Ctx.Provider>
+  );
 }
 
 export function useCourseSettings(): CourseSettingsCtx {

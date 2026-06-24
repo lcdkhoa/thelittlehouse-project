@@ -407,6 +407,8 @@ export const en: Messages = {
       title: "Course settings",
       done: "Done",
       reset: "Reset",
+      language: "Language",
+      lang: { vi: "Tiếng Việt", en: "English" },
       theme: "Theme",
       themeSystem: "System",
       themeLight: "Light",
