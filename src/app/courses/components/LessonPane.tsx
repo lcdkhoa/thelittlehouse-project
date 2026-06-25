@@ -226,7 +226,7 @@ export default function LessonPane({
             <Chip size="small" label={labelForType(lesson.type, t)} variant="outlined" />
             {lesson.optional ? <Chip size="small" label={t("courses.player.optional")} /> : null}
           </Stack>
-          <Typography variant="h2" sx={{ mb: 3 }}>
+          <Typography variant="h2" sx={{ mb: 3, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}>
             {lesson.title}
           </Typography>
 

@@ -346,7 +346,7 @@ export default function QuizRunner({
             return (
               <Paper key={q.id} variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
                 <Stack direction="row" sx={{ gap: 1, mb: 1 }}>
-                  <Typography variant="body1" sx={{ flex: 1, fontWeight: 600 }}>
+                  <Typography variant="body1" sx={{ flex: 1, fontWeight: 600, fontSize: { xs: "0.9375rem", sm: "1rem", md: "1.0625rem" } }}>
                     {qi + 1}. {q.prompt}
                   </Typography>
                   {r ? (
@@ -378,18 +378,18 @@ export default function QuizRunner({
                         return (
                           <Stack
                             key={o.id}
-                            direction="row"
+                            direction={{ xs: "column", sm: "row" }}
                             sx={{
                               justifyContent: "space-between",
-                              alignItems: "center",
-                              gap: 2,
+                              alignItems: { xs: "stretch", sm: "center" },
+                              gap: { xs: 1, sm: 2 },
                               py: 1,
                               borderBottom: "1px dashed",
                               borderColor: "divider",
                             }}
                           >
                             <Box sx={{ flex: 1 }}>
-                              <Typography variant="body2">{o.text}</Typography>
+                              <Typography variant="body2" sx={{ fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" } }}>{o.text}</Typography>
                               {r ? (
                                 <Typography
                                   variant="caption"
@@ -484,14 +484,13 @@ export default function QuizRunner({
                           }
                           label={o.text}
                           sx={{
-                            ...(isAnswerKey
-                              ? {
-                                  "& .MuiFormControlLabel-label": {
-                                    fontWeight: 700,
-                                    color: "success.main",
-                                  },
-                                }
-                              : {}),
+                            "& .MuiFormControlLabel-label": {
+                              fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
+                              ...(isAnswerKey && {
+                                fontWeight: 700,
+                                color: "success.main",
+                              }),
+                            },
                           }}
                         />
                       );
@@ -515,7 +514,7 @@ export default function QuizRunner({
 
       <Box>
         {result ? (
-          <Button variant="outlined" onClick={retake}>
+          <Button variant="outlined" onClick={retake} sx={{ width: { xs: "100%", sm: "auto" } }}>
             {t("courses.quiz.retake")}
           </Button>
         ) : (
@@ -523,6 +522,7 @@ export default function QuizRunner({
             variant="contained"
             onClick={() => submit()}
             disabled={submitting || !isAuthenticated || (isActive && !isStarted)}
+            sx={{ width: { xs: "100%", sm: "auto" } }}
           >
             {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
           </Button>

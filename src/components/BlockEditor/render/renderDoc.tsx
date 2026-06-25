@@ -86,15 +86,38 @@ function renderNode(node: PMNode, key: number): ReactNode {
   switch (node.type) {
     case "paragraph":
       return (
-        <Typography key={key} variant="body1" sx={{ mb: 2, textAlign: align }}>
+        <Typography
+          key={key}
+          variant="body1"
+          sx={{
+            mb: 2,
+            textAlign: align,
+            fontSize: { xs: "1rem", md: "1.0625rem" },
+          }}
+        >
           {renderChildren(node.content)}
         </Typography>
       );
     case "heading": {
       const level = typeof node.attrs?.level === "number" ? node.attrs.level : 1;
       const variant = level === 1 ? "h2" : level === 2 ? "h3" : "h4";
+      const fontSizeMap = {
+        h2: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" },
+        h3: { xs: "1.25rem", sm: "1.5rem", md: "1.75rem" },
+        h4: { xs: "1.125rem", sm: "1.2rem", md: "1.375rem" },
+      };
       return (
-        <Typography key={key} variant={variant} sx={{ mt: 3, mb: 1, textAlign: align }}>
+        <Typography
+          key={key}
+          variant={variant}
+          sx={{
+            mt: 3,
+            mb: 1,
+            textAlign: align,
+            fontSize: fontSizeMap[variant],
+            fontWeight: variant === "h2" ? 800 : 700,
+          }}
+        >
           {renderChildren(node.content)}
         </Typography>
       );
@@ -169,8 +192,27 @@ function renderNode(node: PMNode, key: number): ReactNode {
       )
         ? (alignRaw as ImageAlign)
         : "center";
+      const widthNum = num(node.attrs?.width, 100);
+      const widthPct = Math.min(Math.max(widthNum, 5), 100);
       return (
-        <Box key={key} component="figure" sx={{ ...imageFrameSx(align, num(node.attrs?.width, 100)) }}>
+        <Box
+          key={key}
+          component="figure"
+          sx={{
+            ...imageFrameSx(align, widthNum),
+            ...(align !== "center" && {
+              float: { xs: "none", sm: align },
+              width: { xs: "100%", sm: `${widthPct}%` },
+              marginRight: { xs: 0, sm: align === "left" ? "24px" : 0 },
+              marginLeft: { xs: 0, sm: align === "right" ? "24px" : 0 },
+              marginTop: { xs: "16px", sm: "8px" },
+              marginBottom: { xs: "16px", sm: "12px" },
+            }),
+            ...(align === "center" && {
+              width: { xs: "100%", sm: `${widthPct}%` },
+            }),
+          }}
+        >
           <ContentImage
             src={str(node.attrs?.src)}
             alt={str(node.attrs?.alt)}
@@ -204,6 +246,7 @@ function renderNode(node: PMNode, key: number): ReactNode {
                 borderColor: "divider",
                 p: 1,
                 textAlign: "left",
+                fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
               },
               "& th": { bgcolor: "action.hover", fontWeight: 700 },
             }}

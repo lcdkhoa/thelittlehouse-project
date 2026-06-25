@@ -69,7 +69,7 @@ export default function ModernDialog({
           display: "flex",
           alignItems: "center",
           gap: 1.25,
-          px: 3,
+          px: { xs: 2, sm: 3 },
           pt: 2.5,
           pb: 1.75,
           flexShrink: 0,
@@ -99,7 +99,7 @@ export default function ModernDialog({
       </Box>
 
       {/* ── Content ── */}
-      <Box sx={{ px: 3, py: 2.5, flex: 1, minHeight: 0, overflowY: "auto" }}>{children}</Box>
+      <Box sx={{ px: { xs: 2, sm: 3 }, py: 2.5, flex: 1, minHeight: 0, overflowY: "auto" }}>{children}</Box>
 
       {/* ── Footer ── */}
       {footer && (
@@ -109,7 +109,7 @@ export default function ModernDialog({
             alignItems: "center",
             justifyContent: "flex-end",
             gap: 1.25,
-            px: 3,
+            px: { xs: 2, sm: 3 },
             py: 2,
             flexShrink: 0,
             borderTop: `1px solid ${border}`,

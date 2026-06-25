@@ -76,7 +76,15 @@ export default function CourseSettingsDialog({
             onChange={(_, v) => {
               if (v && v !== locale) setLocale(v);
             }}
-            sx={{ mt: 0.5 }}
+            sx={{
+              mt: 0.5,
+              "& .MuiToggleButton-root": {
+                textTransform: "none",
+                fontSize: { xs: "0.8125rem", sm: "0.875rem" },
+                py: { xs: 0.75, sm: 1 },
+                px: { xs: 1, sm: 1.5 },
+              },
+            }}
           >
             {LOCALES.map((l) => (
               <ToggleButton key={l} value={l}>
@@ -99,7 +107,15 @@ export default function CourseSettingsDialog({
             onChange={(_, v) => {
               if (v) update({ theme: v === "system" ? null : (v as "light" | "dark") });
             }}
-            sx={{ mt: 0.5 }}
+            sx={{
+              mt: 0.5,
+              "& .MuiToggleButton-root": {
+                textTransform: "none",
+                fontSize: { xs: "0.8125rem", sm: "0.875rem" },
+                py: { xs: 0.75, sm: 1 },
+                px: { xs: 1, sm: 1.5 },
+              },
+            }}
           >
             <ToggleButton value="system">{t("courses.settings.themeSystem")}</ToggleButton>
             <ToggleButton value="light">{t("courses.settings.themeLight")}</ToggleButton>
@@ -125,7 +141,15 @@ export default function CourseSettingsDialog({
                 else setPicker(true);
               } else update({ bgType: "none" });
             }}
-            sx={{ mt: 0.5 }}
+            sx={{
+              mt: 0.5,
+              "& .MuiToggleButton-root": {
+                textTransform: "none",
+                fontSize: { xs: "0.8125rem", sm: "0.875rem" },
+                py: { xs: 0.75, sm: 1 },
+                px: { xs: 1, sm: 1.5 },
+              },
+            }}
           >
             <ToggleButton value="none">{t("courses.settings.bgNone")}</ToggleButton>
             <ToggleButton value="color">{t("courses.settings.bgColor")}</ToggleButton>
@@ -247,7 +271,15 @@ export default function CourseSettingsDialog({
             size="small"
             value={settings.contentWidth}
             onChange={(_, v) => v && update({ contentWidth: v })}
-            sx={{ mt: 0.5 }}
+            sx={{
+              mt: 0.5,
+              "& .MuiToggleButton-root": {
+                textTransform: "none",
+                fontSize: { xs: "0.8125rem", sm: "0.875rem" },
+                py: { xs: 0.75, sm: 1 },
+                px: { xs: 1, sm: 1.5 },
+              },
+            }}
           >
             <ToggleButton value="narrow">{t("courses.settings.widthNarrow")}</ToggleButton>
             <ToggleButton value="comfortable">{t("courses.settings.widthComfortable")}</ToggleButton>
@@ -255,7 +287,7 @@ export default function CourseSettingsDialog({
           </ToggleButtonGroup>
         </Box>
 
-        <Divider />
+        <Divider sx={{ display: { xs: "none", sm: "block" } }} />
 
         <FormControlLabel
           control={
@@ -265,6 +297,12 @@ export default function CourseSettingsDialog({
             />
           }
           label={t("courses.settings.focusMode")}
+          sx={{
+            display: { xs: "none", sm: "inline-flex" },
+            "& .MuiFormControlLabel-label": {
+              fontSize: { xs: "0.875rem", sm: "0.9375rem" },
+            },
+          }}
         />
         <FormControlLabel
           control={
@@ -274,6 +312,12 @@ export default function CourseSettingsDialog({
             />
           }
           label={t("courses.settings.hideWidgets")}
+          sx={{
+            display: { xs: "none", sm: "inline-flex" },
+            "& .MuiFormControlLabel-label": {
+              fontSize: { xs: "0.875rem", sm: "0.9375rem" },
+            },
+          }}
         />
       </Stack>
 
