@@ -16,7 +16,7 @@ import {
   Typography,
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
-import { memo, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -45,6 +45,215 @@ const emptyQuestion = (): Question => ({
     { text: "", isCorrect: false },
   ],
 });
+
+const QuestionEditorItem = memo(
+  ({
+    q,
+    qi,
+    totalQuestions,
+    videoMode,
+    updateQuestion,
+    deleteQuestion,
+    setOption,
+    t,
+  }: {
+    q: Question;
+    qi: number;
+    totalQuestions: number;
+    videoMode: boolean;
+    updateQuestion: (qi: number, patch: Partial<Question>) => void;
+    deleteQuestion: (qi: number) => void;
+    setOption: (qi: number, oi: number, patch: Partial<Option>) => void;
+    t: (key: string, params?: Record<string, string | number>) => string;
+  }) => {
+    return (
+      <Paper variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
+        <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
+          <Typography variant="caption" sx={{ flex: 1, color: "text.secondary" }}>
+            {t("teach.quiz.questionNumber", { number: qi + 1 })}
+          </Typography>
+          <IconButton
+            size="small"
+            color="error"
+            disabled={totalQuestions === 1}
+            onClick={() => deleteQuestion(qi)}
+          >
+            <DeleteOutlined fontSize="small" />
+          </IconButton>
+        </Stack>
+        <Stack spacing={1.5}>
+          <ModernTextField
+            label={t("teach.quiz.prompt")}
+            value={q.prompt}
+            onChange={(e) => updateQuestion(qi, { prompt: e.target.value })}
+            required
+            fullWidth
+            kind="textarea"
+            minRows={2}
+          />
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+            <ModernTextField
+              select
+              label={t("teach.quiz.questionType")}
+              value={q.type}
+              onChange={(e) => {
+                const newType = e.target.value;
+                const patch: Partial<Question> = { type: newType };
+                if (newType === "TRUE_FALSE") {
+                  patch.options = [
+                    { text: "", isCorrect: true },
+                    { text: "", isCorrect: false },
+                  ];
+                } else if (q.type === "TRUE_FALSE") {
+                  patch.options = [
+                    { text: "", isCorrect: true },
+                    { text: "", isCorrect: false },
+                  ];
+                }
+                updateQuestion(qi, patch);
+              }}
+              sx={{ minWidth: 180 }}
+            >
+              {QUESTION_TYPES.map((type) => (
+                <MenuItem key={type} value={type}>
+                  {t(`teach.quiz.types.${type}`)}
+                </MenuItem>
+              ))}
+            </ModernTextField>
+            <ModernTextField
+              label={t("teach.quiz.points")}
+              type="number"
+              value={q.points}
+              onChange={(e) => updateQuestion(qi, { points: Math.max(1, Number(e.target.value)) })}
+              sx={{ width: 120 }}
+            />
+            {videoMode ? (
+              <ModernTextField
+                label={t("teach.quiz.atSeconds")}
+                type="number"
+                value={q.atSeconds}
+                onChange={(e) => updateQuestion(qi, { atSeconds: e.target.value })}
+                placeholder={t("teach.quiz.atSecondsPlaceholder")}
+                sx={{ width: 160 }}
+              />
+            ) : null}
+          </Stack>
+
+          <Divider textAlign="left">
+            <Typography variant="caption">{t("teach.quiz.optionsLabel")}</Typography>
+          </Divider>
+          {q.type === "TRUE_FALSE" ? (
+            <Stack spacing={1.5} sx={{ py: 1 }}>
+              {q.options.map((o, oi) => (
+                <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
+                  <ModernTextField
+                    select
+                    value={o.isCorrect ? "true" : "false"}
+                    onChange={(e) => setOption(qi, oi, { isCorrect: e.target.value === "true" })}
+                    sx={{ minWidth: 100 }}
+                    size="small"
+                  >
+                    <MenuItem value="true">{t("teach.quiz.true")}</MenuItem>
+                    <MenuItem value="false">{t("teach.quiz.false")}</MenuItem>
+                  </ModernTextField>
+                  <ModernTextField
+                    value={o.text}
+                    onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                    placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                    required
+                    fullWidth
+                    size="small"
+                    kind="textarea"
+                    minRows={1}
+                  />
+                  <IconButton
+                    size="small"
+                    color="error"
+                    disabled={q.options.length <= 1}
+                    onClick={() =>
+                      updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
+                    }
+                  >
+                    <DeleteOutlined fontSize="small" />
+                  </IconButton>
+                </Stack>
+              ))}
+              <Box>
+                <Button
+                  size="small"
+                  startIcon={<Add />}
+                  onClick={() =>
+                    updateQuestion(qi, { options: [...q.options, { text: "", isCorrect: false }] })
+                  }
+                >
+                  {t("teach.quiz.addOption")}
+                </Button>
+              </Box>
+            </Stack>
+          ) : (
+            <>
+              {q.options.map((o, oi) => (
+                <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={o.isCorrect}
+                        onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
+                      />
+                    }
+                    label=""
+                    sx={{ m: 0 }}
+                  />
+                  <ModernTextField
+                    value={o.text}
+                    onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                    placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                    required
+                    fullWidth
+                    size="small"
+                    kind="textarea"
+                    minRows={1}
+                  />
+                  <IconButton
+                    size="small"
+                    color="error"
+                    disabled={q.options.length <= 2}
+                    onClick={() =>
+                      updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
+                    }
+                  >
+                    <DeleteOutlined fontSize="small" />
+                  </IconButton>
+                </Stack>
+              ))}
+              <Box>
+                <Button
+                  size="small"
+                  startIcon={<Add />}
+                  onClick={() =>
+                    updateQuestion(qi, { options: [...q.options, { text: "", isCorrect: false }] })
+                  }
+                >
+                  {t("teach.quiz.addOption")}
+                </Button>
+              </Box>
+            </>
+          )}
+
+          <ModernTextField
+            label={t("teach.quiz.explanation")}
+            value={q.explanation}
+            onChange={(e) => updateQuestion(qi, { explanation: e.target.value })}
+            fullWidth
+            kind="textarea"
+            minRows={1}
+          />
+        </Stack>
+      </Paper>
+    );
+  }
+);
+QuestionEditorItem.displayName = "QuestionEditorItem";
 
 // Memoized for the same reason as BlockEditor: avoid re-rendering the quiz
 // builder on every metadata keystroke in the parent lesson editor.
@@ -183,10 +392,15 @@ function QuizEditor({
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
-  const update = (qi: number, patch: Partial<Question>) =>
+  const updateQuestion = useCallback((qi: number, patch: Partial<Question>) => {
     setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
+  }, []);
 
-  const setOption = (qi: number, oi: number, patch: Partial<Option>) =>
+  const deleteQuestion = useCallback((qi: number) => {
+    setQuestions((qs) => qs.filter((_, i) => i !== qi));
+  }, []);
+
+  const setOption = useCallback((qi: number, oi: number, patch: Partial<Option>) => {
     setQuestions((qs) =>
       qs.map((q, i) => {
         if (i !== qi) return q;
@@ -200,6 +414,7 @@ function QuizEditor({
         return { ...q, options };
       }),
     );
+  }, []);
 
   const save = async () => {
     setSaving(true);
@@ -312,185 +527,17 @@ function QuizEditor({
           ) : null}
 
           {questions.map((q, qi) => (
-            <Paper key={qi} variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
-              <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
-                <Typography variant="caption" sx={{ flex: 1, color: "text.secondary" }}>
-                  {t("teach.quiz.questionNumber", { number: qi + 1 })}
-                </Typography>
-                <IconButton
-                  size="small"
-                  color="error"
-                  disabled={questions.length === 1}
-                  onClick={() => setQuestions((qs) => qs.filter((_, i) => i !== qi))}
-                >
-                  <DeleteOutlined fontSize="small" />
-                </IconButton>
-              </Stack>
-              <Stack spacing={1.5}>
-                <ModernTextField
-                  label={t("teach.quiz.prompt")}
-                  value={q.prompt}
-                  onChange={(e) => update(qi, { prompt: e.target.value })}
-                  required
-                  fullWidth
-                  kind="textarea"
-                  minRows={2}
-                />
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                  <ModernTextField
-                    select
-                    label={t("teach.quiz.questionType")}
-                    value={q.type}
-                    onChange={(e) => {
-                      const newType = e.target.value;
-                      const patch: Partial<Question> = { type: newType };
-                      if (newType === "TRUE_FALSE") {
-                        patch.options = [
-                          { text: "", isCorrect: true },
-                          { text: "", isCorrect: false },
-                        ];
-                      } else if (q.type === "TRUE_FALSE") {
-                        patch.options = [
-                          { text: "", isCorrect: true },
-                          { text: "", isCorrect: false },
-                        ];
-                      }
-                      update(qi, patch);
-                    }}
-                    sx={{ minWidth: 180 }}
-                  >
-                    {QUESTION_TYPES.map((type) => (
-                      <MenuItem key={type} value={type}>
-                        {t(`teach.quiz.types.${type}`)}
-                      </MenuItem>
-                    ))}
-                  </ModernTextField>
-                  <ModernTextField
-                    label={t("teach.quiz.points")}
-                    type="number"
-                    value={q.points}
-                    onChange={(e) => update(qi, { points: Math.max(1, Number(e.target.value)) })}
-                    sx={{ width: 120 }}
-                  />
-                  {videoMode ? (
-                    <ModernTextField
-                      label={t("teach.quiz.atSeconds")}
-                      type="number"
-                      value={q.atSeconds}
-                      onChange={(e) => update(qi, { atSeconds: e.target.value })}
-                      placeholder={t("teach.quiz.atSecondsPlaceholder")}
-                      sx={{ width: 160 }}
-                    />
-                  ) : null}
-                </Stack>
-
-                <Divider textAlign="left">
-                  <Typography variant="caption">{t("teach.quiz.optionsLabel")}</Typography>
-                </Divider>
-                {q.type === "TRUE_FALSE" ? (
-                  <Stack spacing={1.5} sx={{ py: 1 }}>
-                    {q.options.map((o, oi) => (
-                      <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
-                        <ModernTextField
-                          select
-                          value={o.isCorrect ? "true" : "false"}
-                          onChange={(e) => setOption(qi, oi, { isCorrect: e.target.value === "true" })}
-                          sx={{ minWidth: 100 }}
-                          size="small"
-                        >
-                          <MenuItem value="true">{t("teach.quiz.true")}</MenuItem>
-                          <MenuItem value="false">{t("teach.quiz.false")}</MenuItem>
-                        </ModernTextField>
-                        <ModernTextField
-                          value={o.text}
-                          onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                          placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                          required
-                          fullWidth
-                          size="small"
-                          kind="textarea"
-                          minRows={1}
-                        />
-                        <IconButton
-                          size="small"
-                          color="error"
-                          disabled={q.options.length <= 1}
-                          onClick={() => update(qi, { options: q.options.filter((_, j) => j !== oi) })}
-                        >
-                          <DeleteOutlined fontSize="small" />
-                        </IconButton>
-                      </Stack>
-                    ))}
-                    <Box>
-                      <Button
-                        size="small"
-                        startIcon={<Add />}
-                        onClick={() =>
-                          update(qi, { options: [...q.options, { text: "", isCorrect: false }] })
-                        }
-                      >
-                        {t("teach.quiz.addOption")}
-                      </Button>
-                    </Box>
-                  </Stack>
-                ) : (
-                  <>
-                    {q.options.map((o, oi) => (
-                      <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                        <FormControlLabel
-                          control={
-                            <Checkbox
-                              checked={o.isCorrect}
-                              onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
-                            />
-                          }
-                          label=""
-                          sx={{ m: 0 }}
-                        />
-                        <ModernTextField
-                          value={o.text}
-                          onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                          placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                          required
-                          fullWidth
-                          size="small"
-                          kind="textarea"
-                          minRows={1}
-                        />
-                        <IconButton
-                          size="small"
-                          color="error"
-                          disabled={q.options.length <= 2}
-                          onClick={() => update(qi, { options: q.options.filter((_, j) => j !== oi) })}
-                        >
-                          <DeleteOutlined fontSize="small" />
-                        </IconButton>
-                      </Stack>
-                    ))}
-                    <Box>
-                      <Button
-                        size="small"
-                        startIcon={<Add />}
-                        onClick={() =>
-                          update(qi, { options: [...q.options, { text: "", isCorrect: false }] })
-                        }
-                      >
-                        {t("teach.quiz.addOption")}
-                      </Button>
-                    </Box>
-                  </>
-                )}
-
-                <ModernTextField
-                  label={t("teach.quiz.explanation")}
-                  value={q.explanation}
-                  onChange={(e) => update(qi, { explanation: e.target.value })}
-                  fullWidth
-                  kind="textarea"
-                  minRows={1}
-                />
-              </Stack>
-            </Paper>
+            <QuestionEditorItem
+              key={qi}
+              q={q}
+              qi={qi}
+              totalQuestions={questions.length}
+              videoMode={videoMode}
+              updateQuestion={updateQuestion}
+              deleteQuestion={deleteQuestion}
+              setOption={setOption}
+              t={t}
+            />
           ))}
 
           <Box>
