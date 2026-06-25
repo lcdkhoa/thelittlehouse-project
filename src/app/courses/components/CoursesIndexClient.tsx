@@ -23,13 +23,70 @@ import {
 import { useTranslation } from "@/contexts/LocaleContext";
 import React from "react";
 
+interface ClientModule {
+  id: string;
+  lessons: {
+    id: string;
+  }[];
+}
+
+interface ClientCourseOwner {
+  name: string;
+  image: string | null;
+}
+
+interface ClientEnrollment {
+  id: string;
+  enrolledAt: string;
+  certUrl: string | null;
+  lastLessonId: string | null;
+}
+
+interface ClientCourse {
+  id: string;
+  slug: string;
+  title: string;
+  excerpt: string | null;
+  coverImage: string | null;
+  category: string | null;
+  tags: string[];
+  visibility: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+  owner: ClientCourseOwner | null;
+  modules: ClientModule[];
+  enrollments?: ClientEnrollment[];
+}
+
+interface ClientActiveCourse {
+  id: string;
+  title: string;
+  slug: string;
+  coverImage: string | null;
+  category: string | null;
+  excerpt: string | null;
+  modules: ClientModule[];
+}
+
+interface ClientActiveEnrollment {
+  id: string;
+  userId: string;
+  courseId: string;
+  enrolledAt: string;
+  updatedAt: string;
+  lastLessonId: string | null;
+  certUrl: string | null;
+  course: ClientActiveCourse;
+}
+
 interface CoursesIndexClientProps {
   dbUserName: string | null;
   query: string;
   categoryFilter: string;
   categories: string[];
-  courses: any[];
-  activeEnrollment: any;
+  courses: ClientCourse[];
+  activeEnrollment: ClientActiveEnrollment | null;
   activeProgress: {
     total: number;
     completed: number;
@@ -151,7 +208,8 @@ export default function CoursesIndexClient({
                       px: 2,
                       borderRadius: "10px",
                       border: "1px solid",
-                      borderColor: (theme) => (theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5"),
+                      borderColor: (theme) =>
+                        theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5",
                       backgroundColor: (theme) =>
                         theme.palette.mode === "dark"
                           ? "rgba(255, 255, 255, 0.02)"
@@ -175,7 +233,9 @@ export default function CoursesIndexClient({
                         color: "inherit",
                       }}
                     />
-                    {categoryFilter && <input type="hidden" name="category" value={categoryFilter} />}
+                    {categoryFilter && (
+                      <input type="hidden" name="category" value={categoryFilter} />
+                    )}
                   </Box>
                 </Box>
 
@@ -186,7 +246,8 @@ export default function CoursesIndexClient({
                     sx={{
                       borderRadius: "16px",
                       border: "1px solid",
-                      borderColor: (theme) => (theme.palette.mode === "dark" ? "#388ED1" : "#1E88E5"),
+                      borderColor: (theme) =>
+                        theme.palette.mode === "dark" ? "#388ED1" : "#1E88E5",
                       bgcolor: (theme) =>
                         theme.palette.mode === "dark" ? "rgba(35, 38, 59, 0.6)" : "#fff",
                     }}
@@ -212,7 +273,11 @@ export default function CoursesIndexClient({
                               total: activeProgress.total,
                             })}
                           </Typography>
-                          <Typography variant="caption" color="primary.main" sx={{ fontWeight: 700 }}>
+                          <Typography
+                            variant="caption"
+                            color="primary.main"
+                            sx={{ fontWeight: 700 }}
+                          >
                             {activeProgress.percent}%
                           </Typography>
                         </Stack>
@@ -282,7 +347,8 @@ export default function CoursesIndexClient({
                       px: 2,
                       borderRadius: "10px",
                       border: "1px solid",
-                      borderColor: (theme) => (theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5"),
+                      borderColor: (theme) =>
+                        theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5",
                       backgroundColor: (theme) =>
                         theme.palette.mode === "dark"
                           ? "rgba(255, 255, 255, 0.02)"
@@ -306,7 +372,9 @@ export default function CoursesIndexClient({
                         color: "inherit",
                       }}
                     />
-                    {categoryFilter && <input type="hidden" name="category" value={categoryFilter} />}
+                    {categoryFilter && (
+                      <input type="hidden" name="category" value={categoryFilter} />
+                    )}
                   </Box>
                 </Box>
               </Box>
@@ -369,347 +437,346 @@ export default function CoursesIndexClient({
         </Box>
       )}
 
-        {/* ─── Result Header / Meta info ─── */}
-        {hasFilters && (
-          <Stack
-            direction="row"
-            sx={{ mb: 3, justifyContent: "space-between", alignItems: "center" }}
-          >
-            <Typography variant="body2" color="text.secondary">
-              Tìm thấy <strong>{courses.length}</strong> khoá học.
-            </Typography>
-            <Link href="/courses" style={{ textDecoration: "none" }}>
-              <Button size="small" variant="text" color="error" sx={{ fontWeight: 600 }}>
-                {t("courses.index.clearFilters")}
-              </Button>
-            </Link>
-          </Stack>
-        )}
+      {/* ─── Result Header / Meta info ─── */}
+      {hasFilters && (
+        <Stack
+          direction="row"
+          sx={{ mb: 3, justifyContent: "space-between", alignItems: "center" }}
+        >
+          <Typography variant="body2" color="text.secondary">
+            Tìm thấy <strong>{courses.length}</strong> khoá học.
+          </Typography>
+          <Link href="/courses" style={{ textDecoration: "none" }}>
+            <Button size="small" variant="text" color="error" sx={{ fontWeight: 600 }}>
+              {t("courses.index.clearFilters")}
+            </Button>
+          </Link>
+        </Stack>
+      )}
 
-        {/* ─── Courses Grid ─── */}
-        {courses.length === 0 ? (
-          <Box
-            sx={{
-              py: 8,
-              textAlign: "center",
-              border: "1px dashed",
-              borderColor: (theme) => (theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5"),
-              borderRadius: "16px",
-              bgcolor: (theme) =>
-                theme.palette.mode === "dark" ? "rgba(255,255,255,0.01)" : "rgba(0,0,0,0.005)",
-            }}
-          >
-            <Typography variant="h5" sx={{ mb: 1, color: "text.secondary" }}>
-              {t("courses.index.noCoursesFound")}
-            </Typography>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-              Thử thay đổi từ khoá tìm kiếm hoặc bỏ chọn các danh mục đang chọn.
-            </Typography>
-            <Link href="/courses" style={{ textDecoration: "none" }}>
-              <Button variant="outlined" sx={{ borderRadius: "10px", textTransform: "none" }}>
-                {t("courses.index.clearFilters")}
-              </Button>
-            </Link>
-          </Box>
-        ) : (
-          <Box
-            sx={{
-              display: "grid",
-              gap: 3.5,
-              gridTemplateColumns: {
-                xs: "1fr",
-                sm: "1fr 1fr",
-                md: "1fr 1fr 1fr",
-                lg: "1fr 1fr 1fr 1fr",
-              },
-            }}
-          >
-            {courses.map((course) => {
-              const progress = getCourseProgress(course.modules);
-              const enrollment = course.enrollments?.[0];
+      {/* ─── Courses Grid ─── */}
+      {courses.length === 0 ? (
+        <Box
+          sx={{
+            py: 8,
+            textAlign: "center",
+            border: "1px dashed",
+            borderColor: (theme) => (theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5"),
+            borderRadius: "16px",
+            bgcolor: (theme) =>
+              theme.palette.mode === "dark" ? "rgba(255,255,255,0.01)" : "rgba(0,0,0,0.005)",
+          }}
+        >
+          <Typography variant="h5" sx={{ mb: 1, color: "text.secondary" }}>
+            {t("courses.index.noCoursesFound")}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+            Thử thay đổi từ khoá tìm kiếm hoặc bỏ chọn các danh mục đang chọn.
+          </Typography>
+          <Link href="/courses" style={{ textDecoration: "none" }}>
+            <Button variant="outlined" sx={{ borderRadius: "10px", textTransform: "none" }}>
+              {t("courses.index.clearFilters")}
+            </Button>
+          </Link>
+        </Box>
+      ) : (
+        <Box
+          sx={{
+            display: "grid",
+            gap: 3.5,
+            gridTemplateColumns: {
+              xs: "1fr",
+              sm: "1fr 1fr",
+              md: "1fr 1fr 1fr",
+              lg: "1fr 1fr 1fr 1fr",
+            },
+          }}
+        >
+          {courses.map((course) => {
+            const progress = getCourseProgress(course.modules);
+            const enrollment = course.enrollments?.[0];
 
-              const visChip =
-                course.visibility === "DRAFT"
-                  ? { color: "warning" as const, label: t("courses.visibility.draft") }
-                  : course.visibility === "PRIVATE"
-                    ? { color: "info" as const, label: t("courses.visibility.private") }
-                    : null;
+            const visChip =
+              course.visibility === "DRAFT"
+                ? { color: "warning" as const, label: t("courses.visibility.draft") }
+                : course.visibility === "PRIVATE"
+                  ? { color: "info" as const, label: t("courses.visibility.private") }
+                  : null;
 
-              return (
-                <Box key={course.id}>
-                  <Link
-                    href={`/courses/${course.slug}`}
-                    style={{
-                      textDecoration: "none",
-                      color: "inherit",
+            return (
+              <Box key={course.id}>
+                <Link
+                  href={`/courses/${course.slug}`}
+                  style={{
+                    textDecoration: "none",
+                    color: "inherit",
+                    height: "100%",
+                    display: "block",
+                  }}
+                >
+                  <Card
+                    elevation={1}
+                    sx={{
+                      borderRadius: "16px",
+                      overflow: "hidden",
                       height: "100%",
-                      display: "block",
+                      display: "flex",
+                      flexDirection: "column",
+                      border: "1px solid",
+                      borderColor: (theme) =>
+                        theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5",
+                      bgcolor: (theme) => (theme.palette.mode === "dark" ? "#181A2E" : "#ffffff"),
+                      transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                      "&:hover": {
+                        boxShadow: 8,
+                        transform: "translateY(-4px)",
+                        borderColor: "primary.main",
+                        "& .course-cover-image": {
+                          transform: "scale(1.05)",
+                        },
+                      },
                     }}
                   >
-                    <Card
-                      elevation={1}
-                      sx={{
-                        borderRadius: "16px",
-                        overflow: "hidden",
-                        height: "100%",
-                        display: "flex",
-                        flexDirection: "column",
-                        border: "1px solid",
-                        borderColor: (theme) =>
-                          theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5",
-                        bgcolor: (theme) => (theme.palette.mode === "dark" ? "#181A2E" : "#ffffff"),
-                        transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-                        "&:hover": {
-                          boxShadow: 8,
-                          transform: "translateY(-4px)",
-                          borderColor: "primary.main",
-                          "& .course-cover-image": {
-                            transform: "scale(1.05)",
-                          },
-                        },
-                      }}
-                    >
-                      {/* Cover image container */}
-                      <Box sx={{ overflow: "hidden", position: "relative", aspectRatio: "16/9" }}>
-                        {course.coverImage ? (
-                          <Box
-                            className="course-cover-image"
-                            sx={{
-                              width: "100%",
-                              height: "100%",
-                              backgroundImage: `url(${course.coverImage})`,
-                              backgroundSize: "cover",
-                              backgroundPosition: "center",
-                              transition: "transform 0.5s ease",
-                            }}
-                          />
-                        ) : (
-                          <Box
-                            className="course-cover-image"
-                            sx={{
-                              width: "100%",
-                              height: "100%",
-                              background: (theme) =>
-                                theme.palette.mode === "dark"
-                                  ? "linear-gradient(135deg, #181A2E 0%, #23215C 100%)"
-                                  : "linear-gradient(135deg, #EEF0FF 0%, #E0E3FF 100%)",
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "center",
-                              color: "primary.main",
-                              transition: "transform 0.5s ease",
-                            }}
-                          >
-                            <SchoolOutlined sx={{ fontSize: 44, opacity: 0.5 }} />
-                          </Box>
-                        )}
-
-                        {/* Overlaid Badges */}
-                        <Stack
-                          direction="row"
-                          spacing={1}
-                          sx={{ position: "absolute", top: 12, left: 12 }}
+                    {/* Cover image container */}
+                    <Box sx={{ overflow: "hidden", position: "relative", aspectRatio: "16/9" }}>
+                      {course.coverImage ? (
+                        <Box
+                          className="course-cover-image"
+                          sx={{
+                            width: "100%",
+                            height: "100%",
+                            backgroundImage: `url(${course.coverImage})`,
+                            backgroundSize: "cover",
+                            backgroundPosition: "center",
+                            transition: "transform 0.5s ease",
+                          }}
+                        />
+                      ) : (
+                        <Box
+                          className="course-cover-image"
+                          sx={{
+                            width: "100%",
+                            height: "100%",
+                            background: (theme) =>
+                              theme.palette.mode === "dark"
+                                ? "linear-gradient(135deg, #181A2E 0%, #23215C 100%)"
+                                : "linear-gradient(135deg, #EEF0FF 0%, #E0E3FF 100%)",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            color: "primary.main",
+                            transition: "transform 0.5s ease",
+                          }}
                         >
-                          {visChip && (
-                            <Chip
-                              size="small"
-                              color={visChip.color}
-                              label={visChip.label}
-                              sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
-                            />
-                          )}
-                        </Stack>
-                      </Box>
+                          <SchoolOutlined sx={{ fontSize: 44, opacity: 0.5 }} />
+                        </Box>
+                      )}
 
-                      <CardContent
-                        sx={{ p: 2.5, flexGrow: 1, display: "flex", flexDirection: "column" }}
+                      {/* Overlaid Badges */}
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        sx={{ position: "absolute", top: 12, left: 12 }}
                       >
-                        {/* Category Label */}
-                        {course.category && (
-                          <Typography
-                            variant="caption"
-                            color="primary.main"
-                            sx={{
-                              mb: 1,
-                              textTransform: "uppercase",
-                              fontSize: "0.75rem",
-                              display: "block",
-                              fontWeight: 600,
-                              letterSpacing: "0.02em",
-                            }}
-                          >
-                            {course.category}
-                          </Typography>
+                        {visChip && (
+                          <Chip
+                            size="small"
+                            color={visChip.color}
+                            label={visChip.label}
+                            sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
+                          />
                         )}
+                      </Stack>
+                    </Box>
 
-                        {/* Course Title */}
+                    <CardContent
+                      sx={{ p: 2.5, flexGrow: 1, display: "flex", flexDirection: "column" }}
+                    >
+                      {/* Category Label */}
+                      {course.category && (
                         <Typography
-                          variant="h5"
+                          variant="caption"
+                          color="primary.main"
                           sx={{
                             mb: 1,
-                            fontSize: "1.1rem",
-                            fontWeight: 700,
-                            lineHeight: 1.4,
-                            display: "-webkit-box",
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: "vertical",
-                            overflow: "hidden",
-                            height: "3.08rem", // strict line height for grid alignment
+                            textTransform: "uppercase",
+                            fontSize: "0.75rem",
+                            display: "block",
+                            fontWeight: 600,
+                            letterSpacing: "0.02em",
                           }}
                         >
-                          {course.title}
+                          {course.category}
                         </Typography>
+                      )}
 
-                        {/* Course Excerpt */}
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
+                      {/* Course Title */}
+                      <Typography
+                        variant="h5"
+                        sx={{
+                          mb: 1,
+                          fontSize: "1.1rem",
+                          fontWeight: 700,
+                          lineHeight: 1.4,
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
+                          overflow: "hidden",
+                          height: "3.08rem", // strict line height for grid alignment
+                        }}
+                      >
+                        {course.title}
+                      </Typography>
+
+                      {/* Course Excerpt */}
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{
+                          mb: 2.5,
+                          fontSize: "0.85rem",
+                          display: "-webkit-box",
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: "vertical",
+                          overflow: "hidden",
+                          height: "2.6rem", // strict line height for grid alignment
+                        }}
+                      >
+                        {course.excerpt}
+                      </Typography>
+
+                      <Box sx={{ mt: "auto" }}>
+                        {/* Modules/Lessons count & Instructor */}
+                        <Stack
+                          direction="row"
                           sx={{
-                            mb: 2.5,
-                            fontSize: "0.85rem",
-                            display: "-webkit-box",
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: "vertical",
-                            overflow: "hidden",
-                            height: "2.6rem", // strict line height for grid alignment
+                            mb: enrollment ? 2 : 0,
+                            pt: 1.5,
+                            borderTop: "1px solid",
+                            borderColor: (theme) =>
+                              theme.palette.mode === "dark"
+                                ? "rgba(255,255,255,0.06)"
+                                : "rgba(0,0,0,0.05)",
+                            alignItems: "center",
+                            justifyContent: "space-between",
                           }}
                         >
-                          {course.excerpt}
-                        </Typography>
+                          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                            <Stack
+                              direction="row"
+                              spacing={0.5}
+                              sx={{ alignItems: "center", color: "text.secondary" }}
+                            >
+                              <MenuBookOutlined sx={{ fontSize: 16 }} />
+                              <Typography variant="caption">
+                                {t("courses.index.modulesCount", { n: course.modules.length })}
+                              </Typography>
+                            </Stack>
+                            <Stack
+                              direction="row"
+                              spacing={0.5}
+                              sx={{ alignItems: "center", color: "text.secondary" }}
+                            >
+                              <BookOutlined sx={{ fontSize: 16 }} />
+                              <Typography variant="caption">
+                                {t("courses.index.lessonsCount", { n: progress.total })}
+                              </Typography>
+                            </Stack>
+                          </Stack>
 
-                        <Box sx={{ mt: "auto" }}>
-                          {/* Modules/Lessons count & Instructor */}
-                          <Stack
-                            direction="row"
+                          {course.owner && (
+                            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                              <Avatar
+                                src={course.owner.image || undefined}
+                                sx={{ width: 20, height: 20, fontSize: "0.6rem" }}
+                              >
+                                {course.owner.name[0]}
+                              </Avatar>
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                                sx={{
+                                  maxWidth: 80,
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {course.owner.name}
+                              </Typography>
+                            </Stack>
+                          )}
+                        </Stack>
+
+                        {/* Progress Bar (Enrolled States) */}
+                        {enrollment && (
+                          <Box
                             sx={{
-                              mb: enrollment ? 2 : 0,
                               pt: 1.5,
                               borderTop: "1px solid",
                               borderColor: (theme) =>
                                 theme.palette.mode === "dark"
                                   ? "rgba(255,255,255,0.06)"
                                   : "rgba(0,0,0,0.05)",
-                              alignItems: "center",
-                              justifyContent: "space-between",
                             }}
                           >
-                            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                            {enrollment.certUrl ? (
                               <Stack
                                 direction="row"
-                                spacing={0.5}
-                                sx={{ alignItems: "center", color: "text.secondary" }}
+                                spacing={0.75}
+                                sx={{ alignItems: "center", color: "success.main" }}
                               >
-                                <MenuBookOutlined sx={{ fontSize: 16 }} />
-                                <Typography variant="caption">
-                                  {t("courses.index.modulesCount", { n: course.modules.length })}
+                                <CheckCircle sx={{ fontSize: 16 }} />
+                                <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                                  {t("courses.index.completed")}
                                 </Typography>
                               </Stack>
-                              <Stack
-                                direction="row"
-                                spacing={0.5}
-                                sx={{ alignItems: "center", color: "text.secondary" }}
-                              >
-                                <BookOutlined sx={{ fontSize: 16 }} />
-                                <Typography variant="caption">
-                                  {t("courses.index.lessonsCount", { n: progress.total })}
-                                </Typography>
-                              </Stack>
-                            </Stack>
-
-                            {course.owner && (
-                              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                                <Avatar
-                                  src={course.owner.image || undefined}
-                                  sx={{ width: 20, height: 20, fontSize: "0.6rem" }}
-                                >
-                                  {course.owner.name[0]}
-                                </Avatar>
-                                <Typography
-                                  variant="caption"
-                                  color="text.secondary"
-                                  sx={{
-                                    maxWidth: 80,
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                    whiteSpace: "nowrap",
-                                  }}
-                                >
-                                  {course.owner.name}
-                                </Typography>
-                              </Stack>
-                            )}
-                          </Stack>
-
-                          {/* Progress Bar (Enrolled States) */}
-                          {enrollment && (
-                            <Box
-                              sx={{
-                                pt: 1.5,
-                                borderTop: "1px solid",
-                                borderColor: (theme) =>
-                                  theme.palette.mode === "dark"
-                                    ? "rgba(255,255,255,0.06)"
-                                    : "rgba(0,0,0,0.05)",
-                              }}
-                            >
-                              {enrollment.certUrl ? (
+                            ) : (
+                              <Stack sx={{ width: "100%" }}>
                                 <Stack
                                   direction="row"
-                                  spacing={0.75}
-                                  sx={{ alignItems: "center", color: "success.main" }}
+                                  sx={{ mb: 0.5, justifyContent: "space-between" }}
                                 >
-                                  <CheckCircle sx={{ fontSize: 16 }} />
-                                  <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                                    {t("courses.index.completed")}
+                                  <Typography
+                                    variant="caption"
+                                    color="primary.main"
+                                    sx={{ fontWeight: 600 }}
+                                  >
+                                    {t("courses.index.enrolled")}
+                                  </Typography>
+                                  <Typography
+                                    variant="caption"
+                                    color="primary.main"
+                                    sx={{ fontWeight: 700 }}
+                                  >
+                                    {progress.percent}%
                                   </Typography>
                                 </Stack>
-                              ) : (
-                                <Stack sx={{ width: "100%" }}>
-                                  <Stack
-                                    direction="row"
-                                    sx={{ mb: 0.5, justifyContent: "space-between" }}
-                                  >
-                                    <Typography
-                                      variant="caption"
-                                      color="primary.main"
-                                      sx={{ fontWeight: 600 }}
-                                    >
-                                      {t("courses.index.enrolled")}
-                                    </Typography>
-                                    <Typography
-                                      variant="caption"
-                                      color="primary.main"
-                                      sx={{ fontWeight: 700 }}
-                                    >
-                                      {progress.percent}%
-                                    </Typography>
-                                  </Stack>
-                                  <LinearProgress
-                                    variant="determinate"
-                                    value={progress.percent}
-                                    sx={{
-                                      height: 4,
-                                      borderRadius: 2,
-                                      bgcolor: (theme) =>
-                                        theme.palette.mode === "dark"
-                                          ? "rgba(255,255,255,0.08)"
-                                          : "rgba(0,0,0,0.05)",
-                                    }}
-                                  />
-                                </Stack>
-                              )}
-                            </Box>
-                          )}
-                        </Box>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                </Box>
-              );
-            })}
-          </Box>
-        )}
+                                <LinearProgress
+                                  variant="determinate"
+                                  value={progress.percent}
+                                  sx={{
+                                    height: 4,
+                                    borderRadius: 2,
+                                    bgcolor: (theme) =>
+                                      theme.palette.mode === "dark"
+                                        ? "rgba(255,255,255,0.08)"
+                                        : "rgba(0,0,0,0.05)",
+                                  }}
+                                />
+                              </Stack>
+                            )}
+                          </Box>
+                        )}
+                      </Box>
+                    </CardContent>
+                  </Card>
+                </Link>
+              </Box>
+            );
+          })}
+        </Box>
+      )}
     </Box>
   );
 }
-

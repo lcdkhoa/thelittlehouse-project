@@ -315,6 +315,8 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
                           required
                           fullWidth
                           size="small"
+                          kind="textarea"
+                          minRows={1}
                         />
                         <IconButton
                           size="small"
@@ -359,6 +361,8 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
                           required
                           fullWidth
                           size="small"
+                          kind="textarea"
+                          minRows={1}
                         />
                         <IconButton
                           size="small"
