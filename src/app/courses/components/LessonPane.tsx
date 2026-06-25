@@ -92,15 +92,21 @@ export default function LessonPane({
 
   // Whether the current video is gated by required in-video questions — drives a
   // single, accurate completion hint next to the mark-complete button.
-  const [videoRequiredQuiz, setVideoRequiredQuiz] = useState(false);
+  const [videoRequiredQuiz, setVideoRequiredQuiz] = useState(lesson?.hasRequiredQuiz ?? false);
   const handleRequiredQuizChange = useCallback((v: boolean) => setVideoRequiredQuiz(v), []);
+
+  const [prevLessonId, setPrevLessonId] = useState(lesson?.id);
+  if (lesson?.id !== prevLessonId) {
+    setPrevLessonId(lesson?.id);
+    setVideoRequiredQuiz(lesson?.hasRequiredQuiz ?? false);
+  }
 
   // Reset when the lesson changes; MANUAL has nothing to wait for. The quiz flag
   // resets too (the new video re-reports it once its questions load).
   useEffect(() => {
     setCriteriaMet(rule === "MANUAL");
-    setVideoRequiredQuiz(false);
-  }, [lesson?.id, rule]);
+    setVideoRequiredQuiz(lesson?.hasRequiredQuiz ?? false);
+  }, [lesson?.id, rule, lesson?.hasRequiredQuiz]);
 
   // Soft navigation (sidebar / prev / next) reuses this scroll container, so it
   // keeps the previous lesson's scrollTop. Reset to the top on every lesson change

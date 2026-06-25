@@ -29,6 +29,7 @@ export interface PlayerLesson {
   completionThreshold: number | null;
   completionEnforced: boolean;
   status: LessonStatus;
+  hasRequiredQuiz?: boolean;
 }
 
 /** A lesson group within a module. `id`/`title` null = the ungrouped lessons. */
@@ -90,7 +91,21 @@ export async function getCoursePlayerData(
       modules: {
         orderBy: { sortOrder: "asc" },
         include: {
-          lessons: { orderBy: { sortOrder: "asc" } },
+          lessons: {
+            orderBy: { sortOrder: "asc" },
+            include: {
+              quiz: {
+                select: {
+                  required: true,
+                  questions: {
+                    select: {
+                      id: true,
+                    },
+                  },
+                },
+              },
+            },
+          },
           sections: { orderBy: { sortOrder: "asc" } },
         },
       },
@@ -148,6 +163,11 @@ export async function getCoursePlayerData(
       tc.total += 1;
       if (status === "COMPLETED") tc.completed += 1;
       byTypeMap.set(l.type, tc);
+      const hasRequiredQuiz =
+        l.type === "VIDEO" &&
+        !!l.quiz &&
+        l.quiz.required &&
+        l.quiz.questions.length > 0;
       return {
         id: l.id,
         title: l.title,
@@ -161,6 +181,7 @@ export async function getCoursePlayerData(
         completionThreshold: l.completionThreshold,
         completionEnforced: l.completionEnforced,
         status,
+        hasRequiredQuiz,
       };
     });
 

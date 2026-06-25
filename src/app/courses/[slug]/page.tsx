@@ -130,6 +130,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
       }
       pane={
         <LessonPane
+          key={current?.lesson?.id}
           courseId={data.course.id}
           lesson={current?.lesson ?? null}
           module={current?.module ?? null}
