@@ -10,7 +10,7 @@ interface DeviceContextType {
 const DeviceContext = createContext<DeviceContextType | undefined>(undefined);
 
 export const DeviceProvider = ({ children }: { children: ReactNode }) => {
-  const isMobile = useMediaQuery("(max-width: 900px)");
+  const isMobile = useMediaQuery("(max-width: 900px)", { noSsr: true });
 
   return <DeviceContext.Provider value={{ isMobile }}>{children}</DeviceContext.Provider>;
 };
