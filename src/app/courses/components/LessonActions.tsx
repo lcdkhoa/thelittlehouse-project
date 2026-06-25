@@ -1,10 +1,10 @@
 "use client";
 
 import { CheckCircle, CheckCircleOutlined } from "@mui/icons-material";
-import { Button, Stack } from "@mui/material";
+import { Button, Stack, Box } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { AUTH } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 
@@ -49,6 +49,12 @@ export default function LessonActions({
   // re-renders the server tree. Tagging by lessonId means it auto-clears when the
   // learner navigates to another lesson — no flicker back to "mark complete".
   const [optimisticDoneId, setOptimisticDoneId] = useState<string | null>(null);
+  const [justCompleted, setJustCompleted] = useState(false);
+
+  useEffect(() => {
+    setJustCompleted(false);
+    setPreviewCompleted(false);
+  }, [lessonId]);
 
   if (!isAuthenticated) {
     return (
@@ -72,11 +78,13 @@ export default function LessonActions({
     // Preview: toggle the checkmark locally without touching the server.
     if (preview) {
       setPreviewCompleted(true);
+      setJustCompleted(true);
       return;
     }
     setPending("complete");
     // Optimistically flip now; keep it flipped through the async refresh.
     setOptimisticDoneId(lessonId);
+    setJustCompleted(true);
     try {
       const res = await fetch(`/api/lessons/${lessonId}/progress`, {
         method: "POST",
@@ -86,11 +94,13 @@ export default function LessonActions({
       if (!res.ok) {
         // Roll back the optimistic flip on a failed write.
         setOptimisticDoneId(null);
+        setJustCompleted(false);
         return;
       }
       router.refresh();
     } catch {
       setOptimisticDoneId(null);
+      setJustCompleted(false);
     } finally {
       setPending(null);
     }
@@ -121,17 +131,155 @@ export default function LessonActions({
     <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
       {enrollBtn}
       <Button
-        variant={isCompleted ? "outlined" : "contained"}
-        color={isCompleted ? "success" : "primary"}
-        startIcon={isCompleted ? <CheckCircle /> : <CheckCircleOutlined />}
         onClick={markComplete}
-        disabled={pending !== null || isCompleted || locked}
+        disabled={pending !== null || locked}
+        startIcon={
+          <Box
+            key={isCompleted ? "completed" : "pending"}
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              animation:
+                isCompleted && justCompleted
+                  ? "iconSuccess 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both"
+                  : "none",
+            }}
+          >
+            {isCompleted ? <CheckCircle /> : <CheckCircleOutlined />}
+          </Box>
+        }
+        sx={{
+          position: "relative",
+          overflow: "visible",
+          borderRadius: "24px",
+          textTransform: "none",
+          fontWeight: 600,
+          px: 3,
+          py: 1,
+          transition: "all 0.5s cubic-bezier(0.4, 0, 0.2, 1)",
+
+          // Keyframe definitions
+          "@keyframes iconSuccess": {
+            "0%": {
+              transform: "scale(0.5) rotate(-45deg)",
+              opacity: 0,
+            },
+            "50%": {
+              transform: "scale(1.2) rotate(10deg)",
+            },
+            "100%": {
+              transform: "scale(1) rotate(0)",
+              opacity: 1,
+            },
+          },
+          "@keyframes fadeInUp": {
+            "0%": {
+              opacity: 0,
+              transform: "translateY(4px)",
+            },
+            "100%": {
+              opacity: 1,
+              transform: "translateY(0)",
+            },
+          },
+
+          // Non-completed state
+          ...(!isCompleted && {
+            bgcolor: "primary.main",
+            color: "primary.contrastText",
+            border: "1px solid",
+            borderColor: "primary.main",
+            "&:hover": {
+              bgcolor: "primary.dark",
+              borderColor: "primary.dark",
+            },
+          }),
+
+          // Completed state
+          ...(isCompleted && {
+            bgcolor: "transparent",
+            color: "success.main",
+            border: "1px solid",
+            borderColor: "success.main",
+            pointerEvents: "none", // Prevent clicks on completed
+            boxShadow: "none",
+          }),
+
+          // Disabled/locked states
+          "&.Mui-disabled": {
+            bgcolor: "action.disabledBackground",
+            color: "action.disabled",
+            borderColor: "transparent",
+          },
+        }}
       >
-        {isCompleted
-          ? t("courses.actions.completed")
-          : pending === "complete"
-            ? t("courses.actions.saving")
-            : t("courses.actions.markComplete")}
+        <Box
+          component="span"
+          key={isCompleted ? "completed" : pending === "complete" ? "saving" : "markComplete"}
+          sx={{
+            display: "inline-block",
+            animation: justCompleted ? "fadeInUp 0.3s ease-out forwards" : "none",
+          }}
+        >
+          {isCompleted
+            ? t("courses.actions.completed")
+            : pending === "complete"
+              ? t("courses.actions.saving")
+              : t("courses.actions.markComplete")}
+        </Box>
+
+        {/* CSS Confetti/Particle explosion */}
+        {isCompleted && justCompleted && (
+          <Box
+            sx={{
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+              transform: "translate(-50%, -50%)",
+              pointerEvents: "none",
+              width: "100%",
+              height: "100%",
+            }}
+          >
+            {[...Array(12)].map((_, i) => {
+              const angle = (i * 360) / 12;
+              const distance = 60 + Math.random() * 40;
+              const delay = Math.random() * 0.1;
+              const size = 6 + Math.random() * 6;
+              const colors = ["#4caf50", "#2196f3", "#ffeb3b", "#ff9800", "#e91e63", "#9c27b0"];
+              const color = colors[i % colors.length];
+
+              return (
+                <Box
+                  key={i}
+                  sx={{
+                    position: "absolute",
+                    top: "50%",
+                    left: "50%",
+                    width: size,
+                    height: size,
+                    borderRadius: Math.random() > 0.5 ? "50%" : "3px",
+                    backgroundColor: color,
+                    animation: `explode 0.8s cubic-bezier(0.1, 0.8, 0.3, 1) ${delay}s both`,
+                    "@keyframes explode": {
+                      "0%": {
+                        transform: "translate(-50%, -50%) scale(0)",
+                        opacity: 1,
+                      },
+                      "80%": {
+                        opacity: 0.8,
+                      },
+                      "100%": {
+                        transform: `translate(calc(-50% + ${Math.cos((angle * Math.PI) / 180) * distance}px), calc(-50% + ${Math.sin((angle * Math.PI) / 180) * distance}px)) scale(0)`,
+                        opacity: 0,
+                      },
+                    },
+                  }}
+                />
+              );
+            })}
+          </Box>
+        )}
       </Button>
     </Stack>
   );
