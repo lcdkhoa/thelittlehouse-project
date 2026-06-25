@@ -369,6 +369,7 @@ export const vi = {
     },
     player: {
       backToCourses: "Tất cả khóa học",
+      lessonsMenu: "Nội dung khóa học",
       moduleNumber: "Mô-đun {n}",
       optionalPrefix: "(Tuỳ chọn)",
       optional: "Tuỳ chọn",

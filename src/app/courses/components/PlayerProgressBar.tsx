@@ -63,9 +63,9 @@ export default function PlayerProgressBar({
         sx={{
           display: "flex",
           alignItems: "center",
-          gap: 1.5,
+          gap: { xs: 1, md: 1.5 },
           width: "100%",
-          px: 2,
+          px: { xs: 1.5, md: 2 },
           py: 0.75,
           borderRadius: 999,
           border: "1px solid",
@@ -77,7 +77,16 @@ export default function PlayerProgressBar({
           "&:hover": { borderColor: "primary.main" },
         }}
       >
-        <Typography variant="caption" sx={{ whiteSpace: "nowrap", fontWeight: 700 }}>
+        <Typography
+          variant="caption"
+          sx={{
+            whiteSpace: "nowrap",
+            fontWeight: 700,
+            // Hidden on mobile so the bar + % + clock all fit the slim top bar;
+            // the full breakdown is one tap away in the popover.
+            display: { xs: "none", md: "block" },
+          }}
+        >
           {t("courses.player.progressCount", { completed, total })}
         </Typography>
         <LinearProgress

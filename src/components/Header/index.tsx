@@ -93,7 +93,14 @@ const Header = () => {
             </Box>
           </Link>
         </Tooltip>
-        <HeaderWeatherWidget />
+        {/* Smallest screens get the compact clock-only chip (the full weather chip
+            would crowd the utility cluster on the right); sm+ shows it in full. */}
+        <Box sx={{ display: { xs: "flex", sm: "none" }, alignItems: "center" }}>
+          <HeaderWeatherWidget clockOnly />
+        </Box>
+        <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center" }}>
+          <HeaderWeatherWidget />
+        </Box>
       </Box>
 
       {/* ── Right — language · theme · notifications · account ── */}

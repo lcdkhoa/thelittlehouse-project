@@ -1,12 +1,13 @@
 "use client";
 
-import { SettingsOutlined, TimerOutlined } from "@mui/icons-material";
-import { alpha, Box, IconButton, Tooltip, Typography } from "@mui/material";
+import { MenuOutlined, SettingsOutlined, TimerOutlined } from "@mui/icons-material";
+import { alpha, Box, Drawer, IconButton, Tooltip, Typography } from "@mui/material";
 import { ThemeProvider as MUIThemeProvider, type Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
 import HeaderWeatherWidget from "@/components/Header/components/HeaderWeatherWidget";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
+import { useDevice } from "@/contexts/DeviceContext";
 import { QuizTimerProvider, useQuizTimer } from "@/contexts/QuizTimerContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -62,8 +63,14 @@ function Chrome({
   const { theme: globalTheme } = useTheme();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
+  // Below `md` the rail can't sit beside the lesson (it would push content off
+  // screen), so it collapses into a slide-out drawer toggled from the top bar.
+  const { isMobile } = useDevice();
+  const [railOpen, setRailOpen] = useState(false);
   const { isActive, isStarted, remainingSeconds, durationMinutes } = useQuizTimer();
   const [notification, setNotification] = useState<string | null>(null);
+  // The rail (mobile drawer) is hidden in focus mode just like on desktop.
+  const showRail = !settings.focusMode;
 
   // Monitor remaining seconds to trigger milestone notifications (1/4, 2/4, 3/4)
   useEffect(() => {
@@ -103,6 +110,10 @@ function Chrome({
     remainingSeconds >= totalSeconds * 0.25 &&
     remainingSeconds < totalSeconds * 0.5;
 
+  // The quiz countdown chip is showing — on mobile it stands in for the wall
+  // clock, so we hide the clock chip to leave the slim bar room for both.
+  const timerActive = isActive && isStarted && remainingSeconds > 0;
+
   const getTimerColors = (theme: Theme) => {
     if (isRed) {
       return {
@@ -138,13 +149,15 @@ function Chrome({
           bgcolor: "background.default",
         }}
       >
-        {/* Top bar: clock/weather · progress (centered) · settings */}
+        {/* Top bar: clock/weather · progress (centered) · settings.
+            On mobile only the progress pill flexes — the menu/clock/timer/settings
+            stay at their content width so the pill can't overlap them. */}
         <Box
           sx={{
             display: "flex",
             alignItems: "center",
-            gap: 1.5,
-            px: { xs: 2, md: 3 },
+            gap: { xs: 1, md: 1.5 },
+            px: { xs: 1.5, md: 3 },
             py: 0.75,
             borderBottom: "1px solid",
             borderColor: "divider",
@@ -152,22 +165,54 @@ function Chrome({
             flexShrink: 0,
           }}
         >
-          <Box sx={{ flex: 1, display: "flex", minWidth: 0, alignItems: "center" }}>
-            {!settings.hideWidgets ? <HeaderWeatherWidget /> : null}
+          <Box
+            sx={{
+              flex: { xs: "0 0 auto", md: 1 },
+              display: "flex",
+              minWidth: 0,
+              alignItems: "center",
+              gap: 1,
+            }}
+          >
+            {isMobile && showRail ? (
+              <Tooltip title={t("courses.player.lessonsMenu")}>
+                <IconButton
+                  onClick={() => setRailOpen(true)}
+                  size="small"
+                  edge="start"
+                  aria-label={t("courses.player.lessonsMenu")}
+                >
+                  <MenuOutlined />
+                </IconButton>
+              </Tooltip>
+            ) : null}
+            {/* Mobile keeps a compact clock-only chip; desktop shows the full
+                weather/clock widget. While the quiz countdown is up, the mobile
+                clock is hidden (the countdown replaces it). */}
+            {!settings.hideWidgets && !(isMobile && timerActive) ? (
+              <HeaderWeatherWidget clockOnly={isMobile} />
+            ) : null}
           </Box>
-          <Box sx={{ flex: "0 1 560px", display: "flex", justifyContent: "center", minWidth: 0 }}>
+          <Box
+            sx={{
+              flex: { xs: 1, md: "0 1 560px" },
+              display: "flex",
+              justifyContent: "center",
+              minWidth: 0,
+            }}
+          >
             {progress}
           </Box>
           <Box
             sx={{
-              flex: 1,
+              flex: { xs: "0 0 auto", md: 1 },
               display: "flex",
               justifyContent: "flex-end",
               alignItems: "center",
-              gap: 1.5,
+              gap: { xs: 1, md: 1.5 },
             }}
           >
-            {isActive && isStarted && remainingSeconds > 0 && (
+            {timerActive && (
               <Box sx={{ position: "relative", display: "inline-flex" }}>
                 <Box
                   sx={(theme) => {
@@ -246,21 +291,48 @@ function Chrome({
           </Box>
         </Box>
 
-        {/* Content: rail (unless focus mode) + lesson pane */}
+        {/* Content: rail (desktop, unless focus mode) + lesson pane. On mobile the
+            rail moves into the drawer below, so the pane gets the full width. */}
         <Box
           sx={{
             flex: 1,
             minHeight: 0,
             display: "flex",
-            flexDirection: { xs: "column", md: "row" },
+            flexDirection: "row",
           }}
         >
           {/* Keyed so React doesn't treat these prop-passed nodes as an unkeyed
               list; Fragment is layout-transparent so flex sizing is unaffected. */}
-          {!settings.focusMode ? <Fragment key="rail">{rail}</Fragment> : null}
+          {showRail && !isMobile ? <Fragment key="rail">{rail}</Fragment> : null}
           <Fragment key="pane">{pane}</Fragment>
         </Box>
       </Box>
+
+      {/* Mobile: the module tree as a slide-out drawer. Tapping a lesson link
+          inside it navigates (soft nav) and closes the drawer via delegation. */}
+      {showRail ? (
+        <Drawer
+          open={isMobile && railOpen}
+          onClose={() => setRailOpen(false)}
+          slotProps={{ paper: { sx: { width: 320, maxWidth: "86vw" } } }}
+        >
+          <Box
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("a")) setRailOpen(false);
+            }}
+            sx={{
+              height: "100%",
+              display: "flex",
+              flexDirection: "column",
+              // Make the rail (the <nav> root) the scroll container so a long
+              // module list scrolls inside the drawer instead of overflowing it.
+              "& > nav": { flex: 1, minHeight: 0 },
+            }}
+          >
+            {rail}
+          </Box>
+        </Drawer>
+      ) : null}
 
       <CourseSettingsDialog open={open} onClose={() => setOpen(false)} />
     </MUIThemeProvider>

@@ -367,6 +367,7 @@ export const en: Messages = {
     },
     player: {
       backToCourses: "All courses",
+      lessonsMenu: "Course content",
       moduleNumber: "Module {n}",
       optionalPrefix: "(Optional)",
       optional: "Optional",
