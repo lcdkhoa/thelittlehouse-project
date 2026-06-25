@@ -136,6 +136,7 @@ export default function VideoLessonPlayer({
   const [activeQ, setActiveQ] = useState<Question | null>(null);
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [quizPassed, setQuizPassed] = useState(false);
 
   // Mirror state into refs so the long-lived poll/SDK callbacks read fresh values.
   const questionsRef = useRef(questions);
@@ -145,6 +146,8 @@ export default function VideoLessonPlayer({
   const resultRef = useRef(result);
   const answersRef = useRef(answers);
   const watchedFired = useRef(false);
+  const quizPassedRef = useRef(quizPassed);
+
   useEffect(() => {
     questionsRef.current = questions;
   }, [questions]);
@@ -163,6 +166,9 @@ export default function VideoLessonPlayer({
   useEffect(() => {
     answersRef.current = answers;
   }, [answers]);
+  useEffect(() => {
+    quizPassedRef.current = quizPassed;
+  }, [quizPassed]);
 
   // Fetch in-video questions (works for any source — the timestamps drive pauses).
   useEffect(() => {
@@ -177,6 +183,25 @@ export default function VideoLessonPlayer({
           );
           setQuestions(qs);
           setRequired(json.data.required ?? true);
+
+          const userProgress = json.data.userProgress;
+          const passingScore = json.data.passingScore ?? 70;
+          if (userProgress && userProgress.score >= passingScore) {
+            setQuizPassed(true);
+            quizPassedRef.current = true;
+
+            // Mark all questions as answered so they don't get paused on checkpoints again
+            const passedQIds = new Set<string>(qs.map((q) => q.id));
+            setAnswered(passedQIds);
+            answeredRef.current = passedQIds;
+
+            // Also show the passed result box
+            setResult({
+              score: userProgress.score,
+              passed: true,
+              passingScore,
+            });
+          }
         }
       } catch {
         /* no questions → plain watch tracking */
@@ -213,7 +238,11 @@ export default function VideoLessonPlayer({
       if (res.ok && json.success) {
         setResult(json.data);
         if (json.data.passed) {
-          onWatchedEnough();
+          setQuizPassed(true);
+          quizPassedRef.current = true;
+          if (watchedFired.current) {
+            onWatchedEnough();
+          }
           if (!preview) router.refresh();
         }
       }
@@ -246,18 +275,20 @@ export default function VideoLessonPlayer({
         }
       }
 
-      // Watch-to-end completes the lesson unless required questions gate it.
+      // Watch-to-end completes the lesson when watch threshold is met,
+      // but if a quiz is required, it must also be passed.
       // Seeking counts because we read `time`. The small tolerance matters for a
       // 100% threshold: YouTube/Vimeo's sampled currentTime rarely equals the
       // exact duration, so an exact `>=` would never trip (see also handleEnded).
       if (
-        !gated &&
         !watchedFired.current &&
         duration > 0 &&
         (time / duration) * 100 >= watchThresholdPct - WATCH_THRESHOLD_TOLERANCE_PCT
       ) {
         watchedFired.current = true;
-        onWatchedEnough();
+        if (!gated || quizPassedRef.current) {
+          onWatchedEnough();
+        }
       }
     },
     [watchThresholdPct, onWatchedEnough],
@@ -266,11 +297,13 @@ export default function VideoLessonPlayer({
   const handleEnded = useCallback(() => {
     // Reaching the end satisfies a watch-to-end threshold (esp. 100%, which the
     // sampled currentTime may never quite reach, or which is missed when the
-    // poll stops on pause/ended) — unless required questions gate completion.
+    // poll stops on pause/ended) — but if a quiz is required, it must also be passed.
     const gated = questionsRef.current.length > 0 && requiredRef.current;
-    if (!gated && !watchedFired.current) {
+    if (!watchedFired.current) {
       watchedFired.current = true;
-      onWatchedEnough();
+      if (!gated || quizPassedRef.current) {
+        onWatchedEnough();
+      }
     }
     // Only required questions gate completion (and thus need grading at the end).
     if (!requiredRef.current || questionsRef.current.length === 0 || resultRef.current) return;
@@ -453,6 +486,8 @@ export default function VideoLessonPlayer({
     answersRef.current = {};
     setAnswered(new Set());
     answeredRef.current = new Set();
+    setQuizPassed(false);
+    quizPassedRef.current = false;
     controllerRef.current?.play();
   };
 

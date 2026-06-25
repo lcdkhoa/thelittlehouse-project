@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import type { ProgressStatus } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
@@ -28,7 +29,10 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
-      include: { questions: { include: { options: true } } },
+      include: {
+        lesson: { select: { type: true } },
+        questions: { include: { options: true } },
+      },
     });
     if (!quiz) return jsonError(404, "Quiz not found");
 
@@ -54,8 +58,17 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const score = totalPoints > 0 ? Math.round((earned / totalPoints) * 100) : 0;
     const passed = score >= quiz.passingScore;
-    const completedAt = passed ? new Date() : null;
-    const status = passed ? "COMPLETED" : "IN_PROGRESS";
+
+    let status: ProgressStatus = passed ? "COMPLETED" : "IN_PROGRESS";
+    if (quiz.lesson.type === "VIDEO") {
+      const existingProgress = await prisma.lessonProgress.findUnique({
+        where: { userId_lessonId: { userId: user.id, lessonId: id } },
+        select: { status: true },
+      });
+      status = (existingProgress?.status === "COMPLETED" ? "COMPLETED" : "IN_PROGRESS") as ProgressStatus;
+    }
+
+    const completedAt = status === "COMPLETED" ? new Date() : null;
 
     // Preview (owner/admin testing via the "Xem trước" button): grade and return
     // feedback, but do not persist progress/enrollment. Non-owners can't preview.
@@ -77,8 +90,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       }),
     ]);
 
-    // Trigger certificate generation if the quiz passed and course is now complete.
-    if (passed) {
+    // Trigger certificate generation if the lesson is now complete.
+    if (status === "COMPLETED") {
       await checkAndIssueCert(user.id, gate.courseId);
     }
 
