@@ -74,34 +74,41 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await requirePermission(req, "update", "quiz", { ownerId: ctx.ownerId });
     const data = quizSchema.parse(await req.json());
 
-    await prisma.$transaction(async (tx) => {
-      const quiz = await tx.quiz.upsert({
-        where: { lessonId: id },
-        update: { passingScore: data.passingScore, required: data.required },
-        create: { lessonId: id, passingScore: data.passingScore, required: data.required },
-      });
-      await tx.question.deleteMany({ where: { quizId: quiz.id } });
-      for (const [qi, q] of data.questions.entries()) {
-        await tx.question.create({
-          data: {
-            quizId: quiz.id,
-            prompt: q.prompt,
-            type: q.type,
-            explanation: q.explanation,
-            points: q.points,
-            sortOrder: qi,
-            atSeconds: q.atSeconds ?? null,
-            options: {
-              create: q.options.map((o, oi) => ({
-                text: o.text,
-                isCorrect: o.isCorrect,
-                sortOrder: oi,
-              })),
-            },
-          },
+    await prisma.$transaction(
+      async (tx) => {
+        const quiz = await tx.quiz.upsert({
+          where: { lessonId: id },
+          update: { passingScore: data.passingScore, required: data.required },
+          create: { lessonId: id, passingScore: data.passingScore, required: data.required },
         });
-      }
-    });
+        await tx.question.deleteMany({ where: { quizId: quiz.id } });
+        // Create all questions concurrently (vs. sequential for-loop) to avoid
+        // exceeding the interactive transaction timeout on high-latency envs (Vercel → DB).
+        await Promise.all(
+          data.questions.map((q, qi) =>
+            tx.question.create({
+              data: {
+                quizId: quiz.id,
+                prompt: q.prompt,
+                type: q.type,
+                explanation: q.explanation,
+                points: q.points,
+                sortOrder: qi,
+                atSeconds: q.atSeconds ?? null,
+                options: {
+                  create: q.options.map((o, oi) => ({
+                    text: o.text,
+                    isCorrect: o.isCorrect,
+                    sortOrder: oi,
+                  })),
+                },
+              },
+            }),
+          ),
+        );
+      },
+      { timeout: 15000 }, // raise from default 5 s → 15 s for large quizzes
+    );
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "PUT /api/lessons/[id]/quiz");
