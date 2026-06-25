@@ -18,7 +18,13 @@ import Toolbar from "./Toolbar";
 // Memoized: the parent lesson editor re-renders on every metadata keystroke,
 // and re-rendering the Tiptap editor on each keystroke causes visible typing
 // lag. `lessonId` is stable, so memo skips those re-renders entirely.
-function BlockEditor({ lessonId }: { lessonId: string }) {
+function BlockEditor({
+  lessonId,
+  onDirtyChange,
+}: {
+  lessonId: string;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
@@ -26,6 +32,10 @@ function BlockEditor({ lessonId }: { lessonId: string }) {
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const editor = useEditor({
     extensions: buildExtensions(t("editor.block.placeholder")),

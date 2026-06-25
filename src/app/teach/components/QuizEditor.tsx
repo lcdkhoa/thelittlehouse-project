@@ -48,7 +48,15 @@ const emptyQuestion = (): Question => ({
 
 // Memoized for the same reason as BlockEditor: avoid re-rendering the quiz
 // builder on every metadata keystroke in the parent lesson editor.
-function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMode?: boolean }) {
+function QuizEditor({
+  lessonId,
+  videoMode = false,
+  onDirtyChange,
+}: {
+  lessonId: string;
+  videoMode?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
@@ -63,6 +71,14 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
   // teacher who doesn't want questions sees an uncluttered, opt-in builder.
   const [enabled, setEnabled] = useState(!videoMode);
 
+  const [initialData, setInitialData] = useState<{
+    passingScore: number;
+    required: boolean;
+    enabled: boolean;
+    questions: Question[];
+  } | null>(null);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -70,12 +86,17 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
         const res = await fetch(`/api/lessons/${lessonId}/quiz`);
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.loadError"));
-        if (active && json.data) {
-          setPassingScore(json.data.passingScore ?? 70);
-          setRequired(json.data.required ?? true);
-          if (videoMode) setEnabled((json.data.questions?.length ?? 0) > 0);
-          setQuestions(
-            json.data.questions.map(
+        if (active) {
+          let loadedScore = 70;
+          let loadedRequired = true;
+          let loadedEnabled = !videoMode;
+          let loadedQuestions = [emptyQuestion()];
+
+          if (json.data) {
+            loadedScore = json.data.passingScore ?? 70;
+            loadedRequired = json.data.required ?? true;
+            if (videoMode) loadedEnabled = (json.data.questions?.length ?? 0) > 0;
+            loadedQuestions = json.data.questions.map(
               (q: {
                 prompt: string;
                 type: string;
@@ -91,8 +112,23 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
                 atSeconds: q.atSeconds != null ? String(q.atSeconds) : "",
                 options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
               }),
-            ),
-          );
+            );
+
+            if (loadedQuestions.length === 0) {
+              loadedQuestions = [emptyQuestion()];
+            }
+          }
+
+          setPassingScore(loadedScore);
+          setRequired(loadedRequired);
+          if (videoMode) setEnabled(loadedEnabled);
+          setQuestions(loadedQuestions);
+          setInitialData({
+            passingScore: loadedScore,
+            required: loadedRequired,
+            enabled: loadedEnabled,
+            questions: loadedQuestions,
+          });
         }
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : t("teach.quiz.loadErrorShort"));
@@ -106,6 +142,46 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
     // `t` is only used in error fallbacks; refetch on lessonId only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonId]);
+
+  const isDirty = () => {
+    if (!initialData) return false;
+
+    if (videoMode) {
+      const currentEnabled = enabled;
+      const initialEnabled = initialData.enabled;
+      if (!currentEnabled && !initialEnabled) return false;
+      if (currentEnabled !== initialEnabled) return true;
+    }
+
+    if (required !== initialData.required) return true;
+    if (required && passingScore !== initialData.passingScore) return true;
+
+    if (questions.length !== initialData.questions.length) return true;
+
+    for (let i = 0; i < questions.length; i++) {
+      const q1 = questions[i];
+      const q2 = initialData.questions[i];
+      if (q1.prompt !== q2.prompt) return true;
+      if (q1.type !== q2.type) return true;
+      if (q1.points !== q2.points) return true;
+      if (q1.explanation !== q2.explanation) return true;
+      if (videoMode && q1.atSeconds !== q2.atSeconds) return true;
+
+      if (q1.options.length !== q2.options.length) return true;
+      for (let j = 0; j < q1.options.length; j++) {
+        if (q1.options[j].text !== q2.options[j].text) return true;
+        if (q1.options[j].isCorrect !== q2.options[j].isCorrect) return true;
+      }
+    }
+
+    return false;
+  };
+
+  const dirty = isDirty();
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const update = (qi: number, patch: Partial<Question>) =>
     setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
@@ -135,6 +211,13 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.saveError"));
         snackbar.success(t("teach.quiz.removed"));
+        setInitialData({
+          passingScore,
+          required,
+          enabled: false,
+          questions,
+        });
+        setSavedAt(new Date().toLocaleTimeString());
         return;
       }
       const res = await fetch(`/api/lessons/${lessonId}/quiz`, {
@@ -156,6 +239,16 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.saveError"));
       snackbar.success(t("teach.quiz.saved"));
+      setInitialData({
+        passingScore,
+        required,
+        enabled: videoMode ? enabled : true,
+        questions: questions.map((q) => ({
+          ...q,
+          options: q.options.map((o) => ({ ...o })),
+        })),
+      });
+      setSavedAt(new Date().toLocaleTimeString());
     } catch (e) {
       setError(e instanceof Error ? e.message : t("teach.quiz.saveErrorShort"));
     } finally {
@@ -411,10 +504,26 @@ function QuizEditor({ lessonId, videoMode = false }: { lessonId: string; videoMo
         </>
       ) : null}
 
-      <Stack direction="row" spacing={1.5}>
-        <Button variant="contained" onClick={save} disabled={saving}>
+      <Stack
+        direction="row"
+        sx={{
+          alignItems: "center",
+          gap: 2,
+          pt: 2,
+          borderTop: "1px solid",
+          borderColor: "divider",
+        }}
+      >
+        <Button variant="contained" onClick={save} disabled={saving || loading || !dirty}>
           {saving ? t("common.saving") : t("teach.quiz.save")}
         </Button>
+        <Typography variant="caption" color="text.secondary">
+          {dirty
+            ? t("editor.block.unsaved")
+            : savedAt
+              ? t("editor.block.savedAt", { time: savedAt })
+              : t("editor.block.synced")}
+        </Typography>
       </Stack>
     </Stack>
   );

@@ -1,23 +1,26 @@
 "use client";
 
-import { Close, OpenInNew, TuneOutlined } from "@mui/icons-material";
+import { Close, KeyboardArrowUp, OpenInNew, TuneOutlined } from "@mui/icons-material";
 import {
   Box,
   Button,
   Chip,
   Divider,
   Drawer,
+  Fab,
   FormControlLabel,
   IconButton,
   MenuItem,
   Stack,
   Switch,
+  Tooltip,
   Typography,
+  Zoom,
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
@@ -79,11 +82,66 @@ export default function LessonEditor({
   // drawer) so the content editor gets the full working area.
   const [infoOpen, setInfoOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [contentDirty, setContentDirty] = useState(false);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+
+  const handleDirtyChange = useCallback((isDirty: boolean) => {
+    setContentDirty(isDirty);
+  }, []);
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (contentDirty) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [contentDirty]);
 
   useEffect(() => {
     const label = title.trim() || t("teach.lesson.editTitle");
     document.title = `${label} | ${SITE_NAME}`;
   }, [title, t]);
+
+  const [showScrollTop, setShowScrollTop] = useState(false);
+  const scrollContainerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const handleScroll = (e: Event) => {
+      const target = e.target;
+      if (target) {
+        const isDoc =
+          target === document || target === document.documentElement || target === document.body;
+        const scrollTop = isDoc ? window.scrollY : (target as HTMLElement).scrollTop;
+        if (scrollTop > 400) {
+          setShowScrollTop(true);
+          if (target instanceof HTMLElement && target.scrollTop > 0) {
+            scrollContainerRef.current = target;
+          }
+        } else {
+          setShowScrollTop(false);
+        }
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, true);
+    return () => {
+      window.removeEventListener("scroll", handleScroll, true);
+    };
+  }, []);
+
+  const scrollToTop = () => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    document.documentElement.scrollTo({ top: 0, behavior: "smooth" });
+    document.body.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const deleteLesson = async () => {
     setBusy(true);
@@ -154,7 +212,16 @@ export default function LessonEditor({
           gap: 1,
         }}
       >
-        <Button component={Link} href={`/teach/courses/${lesson.courseId}`} size="small">
+        <Button
+          size="small"
+          onClick={() => {
+            if (contentDirty) {
+              setLeaveDialogOpen(true);
+            } else {
+              router.push(`/teach/courses/${lesson.courseId}`);
+            }
+          }}
+        >
           ← {lesson.moduleTitle}
         </Button>
         <Stack direction="row" spacing={1}>
@@ -416,19 +483,45 @@ export default function LessonEditor({
         </Typography>
       </ModernDialog>
 
+      <ModernDialog
+        open={leaveDialogOpen}
+        onClose={() => setLeaveDialogOpen(false)}
+        maxWidth="xs"
+        title={t("teach.confirmLeave.title")}
+        footer={
+          <>
+            <Button onClick={() => setLeaveDialogOpen(false)}>
+              {t("teach.confirmLeave.stay")}
+            </Button>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={() => {
+                setLeaveDialogOpen(false);
+                router.push(`/teach/courses/${lesson.courseId}`);
+              }}
+            >
+              {t("teach.confirmLeave.leave")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">{t("teach.confirmLeave.message")}</Typography>
+      </ModernDialog>
+
       {type === "READING" ? (
         <>
           <Typography variant="h5" sx={{ mb: 1.5 }}>
             {t("teach.lesson.readingContent")}
           </Typography>
-          <BlockEditor lessonId={lesson.id} />
+          <BlockEditor lessonId={lesson.id} onDirtyChange={handleDirtyChange} />
         </>
       ) : type === "QUIZ" ? (
         <>
           <Typography variant="h5" sx={{ mb: 1.5 }}>
             {t("teach.lesson.quizContent")}
           </Typography>
-          <QuizEditor lessonId={lesson.id} />
+          <QuizEditor lessonId={lesson.id} onDirtyChange={handleDirtyChange} />
         </>
       ) : type === "VIDEO" ? (
         <>
@@ -438,11 +531,35 @@ export default function LessonEditor({
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
             {t("teach.lesson.videoQuestionsHint")}
           </Typography>
-          <QuizEditor lessonId={lesson.id} videoMode />
+          <QuizEditor lessonId={lesson.id} videoMode onDirtyChange={handleDirtyChange} />
         </>
       ) : type === "DISCUSSION" ? (
         <ModernAlert severity="info">{t("teach.lesson.discussionInfo")}</ModernAlert>
       ) : null}
+
+      <Zoom in={showScrollTop}>
+        <Tooltip title={t("common.scrollToTop")} placement="left">
+          <Fab
+            size="small"
+            onClick={scrollToTop}
+            aria-label="scroll back to top"
+            sx={{
+              position: "fixed",
+              bottom: { xs: 24, md: 32 },
+              right: { xs: 24, md: 32 },
+              zIndex: 1000,
+              boxShadow: 3,
+              bgcolor: "background.paper",
+              color: "text.primary",
+              "&:hover": {
+                bgcolor: "action.hover",
+              },
+            }}
+          >
+            <KeyboardArrowUp />
+          </Fab>
+        </Tooltip>
+      </Zoom>
     </Box>
   );
 }

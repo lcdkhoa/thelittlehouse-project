@@ -6,10 +6,23 @@ import {
   EmojiEvents as EmojiEventsIcon,
   EventBusyOutlined,
   FileDownload as FileDownloadIcon,
+  KeyboardArrowUp,
   LockOutlined,
   ScheduleOutlined,
 } from "@mui/icons-material";
-import { alpha, Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import {
+  alpha,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Fab,
+  Paper,
+  Stack,
+  Tooltip,
+  Typography,
+  Zoom,
+} from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -135,11 +148,25 @@ export default function LessonPane({
     return () => clearTimeout(id);
   }, [rule, lesson?.id, lesson?.completionThreshold]);
 
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
   // SCROLL_END (reading): satisfied when the content is scrolled to the bottom.
   const handleScroll = () => {
-    if (rule !== "SCROLL_END") return;
     const el = scrollRef.current;
+    if (el) {
+      if (el.scrollTop > 400) {
+        setShowScrollTop(true);
+      } else {
+        setShowScrollTop(false);
+      }
+    }
+
+    if (rule !== "SCROLL_END") return;
     if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 32) setCriteriaMet(true);
+  };
+
+  const scrollToTop = () => {
+    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
   const isCourseCompleted =
     !preview &&
@@ -226,7 +253,10 @@ export default function LessonPane({
             <Chip size="small" label={labelForType(lesson.type, t)} variant="outlined" />
             {lesson.optional ? <Chip size="small" label={t("courses.player.optional")} /> : null}
           </Stack>
-          <Typography variant="h2" sx={{ mb: 3, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}>
+          <Typography
+            variant="h2"
+            sx={{ mb: 3, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}
+          >
             {lesson.title}
           </Typography>
 
@@ -263,10 +293,16 @@ export default function LessonPane({
                   <EmojiEventsIcon sx={{ fontSize: 20 }} />
                 </Box>
                 <Box sx={{ flex: 1 }}>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "success.main", mb: 0.25 }}>
+                  <Typography
+                    variant="subtitle2"
+                    sx={{ fontWeight: 700, color: "success.main", mb: 0.25 }}
+                  >
                     {t("courses.player.congratsTitle")}
                   </Typography>
-                  <Typography variant="body2" sx={{ color: "text.secondary", fontSize: "0.8125rem", lineHeight: 1.4 }}>
+                  <Typography
+                    variant="body2"
+                    sx={{ color: "text.secondary", fontSize: "0.8125rem", lineHeight: 1.4 }}
+                  >
                     {t("courses.player.congratsBody")}
                   </Typography>
                 </Box>
@@ -389,6 +425,29 @@ export default function LessonPane({
           </Button>
         </Stack>
       </Box>
+      <Zoom in={showScrollTop}>
+        <Tooltip title={t("common.scrollToTop")} placement="left">
+          <Fab
+            size="small"
+            onClick={scrollToTop}
+            aria-label="scroll back to top"
+            sx={{
+              position: "fixed",
+              bottom: { xs: 80, md: 90 },
+              right: { xs: 16, md: 24 },
+              zIndex: 1000,
+              boxShadow: 3,
+              bgcolor: "background.paper",
+              color: "text.primary",
+              "&:hover": {
+                bgcolor: "action.hover",
+              },
+            }}
+          >
+            <KeyboardArrowUp />
+          </Fab>
+        </Tooltip>
+      </Zoom>
     </Box>
   );
 }

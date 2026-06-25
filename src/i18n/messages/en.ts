@@ -19,6 +19,7 @@ export const en: Messages = {
     close: "Close",
     back: "Back",
     backToHome: "Back to home",
+    scrollToTop: "Scroll to top",
     next: "Next",
     previous: "Previous",
     loading: "Loading…",
@@ -712,6 +713,12 @@ export const en: Messages = {
     },
     confirmDelete: {
       title: "Confirm deletion",
+    },
+    confirmLeave: {
+      title: "Unsaved changes",
+      message: "You have unsaved changes. If you leave, these changes will be lost.",
+      stay: "Stay",
+      leave: "Leave",
     },
   },
   editor: {

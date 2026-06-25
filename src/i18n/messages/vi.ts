@@ -18,6 +18,7 @@ export const vi = {
     close: "Đóng",
     back: "Quay lại",
     backToHome: "Quay lại trang chủ",
+    scrollToTop: "Lên đầu trang",
     next: "Tiếp",
     previous: "Trước",
     loading: "Đang tải…",
@@ -708,6 +709,12 @@ export const vi = {
     },
     confirmDelete: {
       title: "Xác nhận xoá",
+    },
+    confirmLeave: {
+      title: "Thay đổi chưa lưu",
+      message: "Bạn có thay đổi chưa lưu. Nếu rời đi, các thay đổi này sẽ bị mất.",
+      stay: "Ở lại",
+      leave: "Rời đi",
     },
   },
   editor: {
