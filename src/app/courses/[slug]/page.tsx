@@ -57,7 +57,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
 
   let index = -1;
   if (requestedLessonId) index = flat.findIndex((f) => f.lesson.id === requestedLessonId);
-  if (index < 0 && data.resumeLessonId)
+  const isCourse100Percent = data.progress.total > 0 && data.progress.completed >= data.progress.total;
+  if (index < 0 && data.resumeLessonId && !isCourse100Percent)
     index = flat.findIndex((f) => f.lesson.id === data.resumeLessonId);
   if (index < 0 && flat.length > 0) index = 0;
 
@@ -114,6 +115,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
           completed={data.progress.completed}
           total={data.progress.total}
           byType={data.progress.byType}
+          courseId={data.course.id}
+          preview={preview}
         />
       }
       rail={
@@ -138,6 +141,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
           preview={preview}
           prevHref={prevHref}
           nextHref={nextHref}
+          progressCompleted={data.progress.completed}
+          progressTotal={data.progress.total}
         />
       }
     />

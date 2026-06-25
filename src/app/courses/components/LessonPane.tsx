@@ -3,11 +3,13 @@
 import {
   ArrowBack,
   ArrowForward,
+  EmojiEvents as EmojiEventsIcon,
   EventBusyOutlined,
+  FileDownload as FileDownloadIcon,
   LockOutlined,
   ScheduleOutlined,
 } from "@mui/icons-material";
-import { alpha, Box, Button, Chip, Paper, Stack, Typography } from "@mui/material";
+import { alpha, Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -40,6 +42,8 @@ export default function LessonPane({
   preview,
   prevHref,
   nextHref,
+  progressCompleted,
+  progressTotal,
 }: {
   courseId: string;
   lesson: PlayerLesson | null;
@@ -52,9 +56,12 @@ export default function LessonPane({
   preview: boolean;
   prevHref: string | null;
   nextHref: string | null;
+  progressCompleted?: number;
+  progressTotal?: number;
 }) {
   const { t } = useTranslation();
   const { settings } = useCourseSettings();
+  const [downloadingCert, setDownloadingCert] = useState(false);
 
   // Per-course viewing prefs → background, reading width + font scale.
   const contentMaxWidth = CONTENT_WIDTH_PX[settings.contentWidth];
@@ -128,7 +135,27 @@ export default function LessonPane({
     const el = scrollRef.current;
     if (el && el.scrollTop + el.clientHeight >= el.scrollHeight - 32) setCriteriaMet(true);
   };
+  const isCourseCompleted =
+    !preview &&
+    progressCompleted !== undefined &&
+    progressTotal !== undefined &&
+    progressCompleted === progressTotal &&
+    progressTotal > 0;
 
+  const handleDownloadCert = async () => {
+    setDownloadingCert(true);
+    try {
+      const res = await fetch(`/api/account/certs/${courseId}`);
+      const json = await res.json();
+      if (json.data?.url) {
+        window.open(json.data.url, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      // Silent
+    } finally {
+      setDownloadingCert(false);
+    }
+  };
   if (!lesson || !module) {
     return (
       <Box sx={{ flex: 1, p: { xs: 3, md: 6 } }}>
@@ -196,6 +223,76 @@ export default function LessonPane({
           <Typography variant="h2" sx={{ mb: 3 }}>
             {lesson.title}
           </Typography>
+
+          {isCourseCompleted && (
+            <Paper
+              elevation={0}
+              sx={{
+                p: 2,
+                mb: 3,
+                borderRadius: "12px",
+                border: "1px solid",
+                borderColor: "success.light",
+                bgcolor: "success.50",
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                alignItems: { xs: "stretch", sm: "center" },
+                gap: 2,
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flex: 1 }}>
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: 36,
+                    height: 36,
+                    borderRadius: "50%",
+                    bgcolor: "success.main",
+                    color: "common.white",
+                    flexShrink: 0,
+                  }}
+                >
+                  <EmojiEventsIcon sx={{ fontSize: 20 }} />
+                </Box>
+                <Box sx={{ flex: 1 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "success.main", mb: 0.25 }}>
+                    {t("courses.player.congratsTitle")}
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: "text.secondary", fontSize: "0.8125rem", lineHeight: 1.4 }}>
+                    {t("courses.player.congratsBody")}
+                  </Typography>
+                </Box>
+              </Box>
+              <Button
+                variant="contained"
+                color="success"
+                size="small"
+                startIcon={
+                  downloadingCert ? (
+                    <CircularProgress size={14} color="inherit" />
+                  ) : (
+                    <FileDownloadIcon />
+                  )
+                }
+                disabled={downloadingCert}
+                onClick={handleDownloadCert}
+                sx={{
+                  borderRadius: "8px",
+                  textTransform: "none",
+                  flexShrink: 0,
+                  py: 0.75,
+                  px: 2.5,
+                  fontSize: "0.875rem",
+                  fontWeight: 600,
+                  alignSelf: { xs: "stretch", sm: "center" },
+                }}
+              >
+                {t("courses.player.downloadCert")}
+              </Button>
+            </Paper>
+          )}
 
           {module.lock.locked ? (
             <LockedView module={module} t={t} />

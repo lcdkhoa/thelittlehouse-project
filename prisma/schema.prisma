@@ -376,15 +376,18 @@ model QuestionOption {
 }
 
 model Enrollment {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   courseId     String
-  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course        Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
   // Resume pointer — last lesson the learner opened.
   lastLessonId String?
-  enrolledAt   DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  // Completion certificate: R2 URL (null = not yet earned).
+  certUrl      String?
+  certIssuedAt DateTime?
+  enrolledAt   DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
 
   @@unique([userId, courseId])
   @@index([courseId])

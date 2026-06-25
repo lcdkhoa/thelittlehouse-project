@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
+import { checkAndIssueCert } from "@/lib/cert-service";
 import { prisma } from "@/lib/prisma";
 import { quizSubmitSchema } from "@/lib/validation";
 
@@ -75,6 +76,11 @@ export async function POST(req: NextRequest, { params }: Params) {
         create: { userId: user.id, courseId: gate.courseId, lastLessonId: id },
       }),
     ]);
+
+    // Trigger certificate generation if the quiz passed and course is now complete.
+    if (passed) {
+      await checkAndIssueCert(user.id, gate.courseId);
+    }
 
     return jsonOk({ score, passed, passingScore: quiz.passingScore, earned, totalPoints, results });
   } catch (error) {

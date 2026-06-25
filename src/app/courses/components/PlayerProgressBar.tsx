@@ -3,12 +3,22 @@
 import {
   CheckCircle,
   ExpandMore,
+  FileDownload as FileDownloadIcon,
   ForumOutlined,
   MenuBookOutlined,
   PlayCircleOutlined,
   QuizOutlined,
 } from "@mui/icons-material";
-import { Box, Divider, LinearProgress, Popover, Stack, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  CircularProgress,
+  Divider,
+  LinearProgress,
+  Popover,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 
@@ -43,15 +53,36 @@ export default function PlayerProgressBar({
   completed,
   total,
   byType,
+  courseId,
+  preview,
 }: {
   completed: number;
   total: number;
   byType: TypeProgress[];
+  courseId?: string;
+  preview?: boolean;
 }) {
   const { t } = useTranslation();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [downloading, setDownloading] = useState(false);
   const open = Boolean(anchor);
   const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+  async function handleDownload() {
+    if (!courseId) return;
+    setDownloading(true);
+    try {
+      const res = await fetch(`/api/account/certs/${courseId}`);
+      const json = await res.json();
+      if (json.data?.url) {
+        window.open(json.data.url, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      // Silent
+    } finally {
+      setDownloading(false);
+    }
+  }
 
   return (
     <>
@@ -133,6 +164,28 @@ export default function PlayerProgressBar({
         <Typography variant="caption" color="text.secondary">
           {t("courses.player.progressCount", { completed, total })}
         </Typography>
+        {pct === 100 && courseId && !preview && (
+          <Box sx={{ mt: 1.5 }}>
+            <Button
+              id={`player-cert-download-${courseId}`}
+              variant="contained"
+              color="success"
+              fullWidth
+              startIcon={
+                downloading ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : (
+                  <FileDownloadIcon />
+                )
+              }
+              disabled={downloading}
+              onClick={handleDownload}
+              sx={{ borderRadius: "10px", textTransform: "none", py: 1, fontWeight: 700 }}
+            >
+              {t("courses.player.downloadCert")}
+            </Button>
+          </Box>
+        )}
         <Divider sx={{ my: 1.5 }} />
 
         <Stack spacing={1.5}>

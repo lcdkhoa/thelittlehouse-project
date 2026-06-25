@@ -148,6 +148,7 @@ export const en: Messages = {
       payment: "Payment",
       communication: "Communication Preferences",
       notes: "Notes & Highlights",
+      certificates: "Certificates",
     },
     role: {
       label: "Role",
@@ -199,21 +200,34 @@ export const en: Messages = {
     },
     payment: {
       title: "Payment methods",
-      description: "You don't have any payment methods saved yet. Payment and billing features are coming soon.",
+      description:
+        "You don't have any payment methods saved yet. Payment and billing features are coming soon.",
       addMethod: "Add payment method",
     },
     communication: {
       title: "Communication Preferences",
       description: "Choose what we may send to your inbox.",
       courseTitle: "Course communications",
-      courseDescription: "Toggle and customize alerts for relevant announcements, reminders, or discussion forums activity for courses you're enrolled in.",
+      courseDescription:
+        "Toggle and customize alerts for relevant announcements, reminders, or discussion forums activity for courses you're enrolled in.",
       selectedCount: "{count} of {count} selected",
-      noCourses: "You are not enrolled in any courses yet. Enroll in a course to manage communications here.",
+      noCourses:
+        "You are not enrolled in any courses yet. Enroll in a course to manage communications here.",
     },
     notes: {
       title: "Notes and highlights",
-      description: "Your highlighting and note-taking activity can be used in combination with that of other learners in the course to determine the most highlighted phrases. No personal information is displayed to other learners.",
+      description:
+        "Your highlighting and note-taking activity can be used in combination with that of other learners in the course to determine the most highlighted phrases. No personal information is displayed to other learners.",
       empty: "No notes or highlights yet. Start taking notes while learning to review them here.",
+    },
+    certificates: {
+      emptyTitle: "No certificates yet",
+      emptyBody: "Complete 100% of a course to earn your graduation certificate.",
+      earnedTitle: "Earned certificates",
+      inProgressTitle: "Courses in progress",
+      inProgress: "In progress",
+      download: "Download certificate",
+      issuedOn: "Issued on",
     },
   },
   header: {
@@ -382,6 +396,10 @@ export const en: Messages = {
       progressCount: "{completed}/{total} learning items",
       progressTitle: "Your progress",
       previewBanner: "Preview mode — your learning activity won't be saved.",
+      congratsTitle: "Congratulations on completing the course!",
+      congratsBody:
+        "You have completed all the lessons. Your certificate of completion is ready to download.",
+      downloadCert: "Download certificate",
       type: {
         video: "Video",
         quiz: "Quiz",
@@ -416,7 +434,8 @@ export const en: Messages = {
       timeExpiredSoon: "Ending soon!",
       timeExpired: "Time expired! Your quiz is being automatically submitted.",
       timeLimitTitle: "Time Limit: {minutes} minutes",
-      quizTimeLimit: "This quiz has a time limit of {minutes} minutes. Once you click 'Start Quiz', the countdown will begin and the questions will be displayed. When time expires, your answers will be automatically submitted.",
+      quizTimeLimit:
+        "This quiz has a time limit of {minutes} minutes. Once you click 'Start Quiz', the countdown will begin and the questions will be displayed. When time expires, your answers will be automatically submitted.",
       milestoneElapsed: "Elapsed {fraction} of the quiz time",
       selectPlaceholder: "Select...",
       unansweredError: "Please answer all questions.",

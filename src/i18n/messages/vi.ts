@@ -146,6 +146,7 @@ export const vi = {
       payment: "Thanh toán",
       communication: "Tùy chọn thông báo",
       notes: "Ghi chú & Nổi bật",
+      certificates: "Chứng chỉ",
     },
     role: {
       label: "Vai trò",
@@ -216,6 +217,15 @@ export const vi = {
       description:
         "Hoạt động tô sáng và ghi chú của bạn có thể được kết hợp với những người học khác trong khóa học để xác định các cụm từ được làm nổi bật nhiều nhất. Không có thông tin cá nhân nào được hiển thị cho người khác.",
       empty: "Chưa có ghi chú hoặc nổi bật nào. Bắt đầu ghi chú trong bài học để xem lại tại đây.",
+    },
+    certificates: {
+      emptyTitle: "Chưa có chứng chỉ",
+      emptyBody: "Hoàn thành 100% khóa học để nhận chứng chỉ tốt nghiệp.",
+      earnedTitle: "Chứng chỉ đã nhận",
+      inProgressTitle: "Khóa học đang học",
+      inProgress: "Chưa hoàn thành",
+      download: "Tải chứng chỉ",
+      issuedOn: "Cấp ngày",
     },
   },
   header: {
@@ -384,6 +394,10 @@ export const vi = {
       progressCount: "{completed}/{total} mục học",
       progressTitle: "Tiến độ của bạn",
       previewBanner: "Chế độ xem trước — hoạt động học tập của bạn sẽ không được lưu.",
+      congratsTitle: "Chúc mừng bạn đã hoàn thành khóa học!",
+      congratsBody:
+        "Bạn đã hoàn thành tất cả các bài học. Chứng nhận của bạn đã sẵn sàng để tải xuống.",
+      downloadCert: "Tải chứng nhận",
       type: {
         video: "Video",
         quiz: "Trắc nghiệm",

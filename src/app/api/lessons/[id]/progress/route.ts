@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
+import { checkAndIssueCert } from "@/lib/cert-service";
 import { prisma } from "@/lib/prisma";
 import { lessonProgressSchema } from "@/lib/validation";
 
@@ -41,6 +42,11 @@ export async function POST(req: NextRequest, { params }: Params) {
         select: { id: true },
       }),
     ]);
+
+    // Trigger certificate generation if the course is now 100% complete.
+    if (status === "COMPLETED") {
+      await checkAndIssueCert(user.id, gate.courseId);
+    }
 
     return jsonOk(progress);
   } catch (error) {
