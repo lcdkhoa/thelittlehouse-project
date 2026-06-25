@@ -14,11 +14,13 @@ import {
   Radio,
   Stack,
   Typography,
+  Fade,
+  Collapse,
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import { useRouter } from "nextjs-toploader/app";
-import { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useQuizTimer } from "@/contexts/QuizTimerContext";
 
@@ -73,6 +75,11 @@ export default function QuizRunner({
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
+  const answersRef = useRef(answers);
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -80,7 +87,7 @@ export default function QuizRunner({
   const {
     isActive,
     isStarted,
-    remainingSeconds,
+    isExpired,
     initTimer,
     startTimer,
     stopTimer,
@@ -121,31 +128,44 @@ export default function QuizRunner({
     load();
   }, [load]);
 
-  const select = (q: Question, optionId: string) => {
-    setAnswers((prev) => {
-      const current = prev[q.id] ?? [];
-      let updated;
-      if (q.type === "MULTIPLE_CHOICE") {
-        updated = {
-          ...prev,
-          [q.id]: current.includes(optionId)
-            ? current.filter((x) => x !== optionId)
-            : [...current, optionId],
-        };
-      } else {
-        updated = { ...prev, [q.id]: [optionId] };
-      }
+  const select = useCallback(
+    (q: Question, optionId: string, trueFalseVal?: "true" | "false" | "") => {
+      setAnswers((prev) => {
+        const current = prev[q.id] ?? [];
+        let updated;
+        if (q.type === "TRUE_FALSE") {
+          const filtered = current.filter(
+            (x) => x !== optionId && x !== optionId + ":false",
+          );
+          if (trueFalseVal === "true") {
+            filtered.push(optionId);
+          } else if (trueFalseVal === "false") {
+            filtered.push(optionId + ":false");
+          }
+          updated = { ...prev, [q.id]: filtered };
+        } else if (q.type === "MULTIPLE_CHOICE") {
+          updated = {
+            ...prev,
+            [q.id]: current.includes(optionId)
+              ? current.filter((x) => x !== optionId)
+              : [...current, optionId],
+          };
+        } else {
+          updated = { ...prev, [q.id]: [optionId] };
+        }
 
-      if (isActive) {
-        localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
-      }
+        if (isActive) {
+          localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
+        }
 
-      return updated;
-    });
-  };
+        return updated;
+      });
+    },
+    [isActive, lessonId],
+  );
 
   const submit = useCallback(
-    async (currentAnswers = answers, force = false) => {
+    async (currentAnswers = answersRef.current, force = false) => {
       // Skip client-side validation when timer auto-submits (force=true)
       if (!force && quiz) {
         for (const q of quiz.questions) {
@@ -195,7 +215,7 @@ export default function QuizRunner({
         setSubmitting(false);
       }
     },
-    [lessonId, preview, answers, t, router, stopTimer, quiz],
+    [lessonId, preview, t, router, stopTimer, quiz],
   );
 
   const submitRef = useRef(submit);
@@ -265,16 +285,18 @@ export default function QuizRunner({
         <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
       ) : null}
 
-      {result ? (
-        <ModernAlert severity={result.passed ? "success" : "warning"}>
-          {t("courses.quiz.yourScore")} <b>{result.score}%</b> —{" "}
-          {result.passed
-            ? t("courses.quiz.passed")
-            : t("courses.quiz.failed", { score: result.passingScore })}
-        </ModernAlert>
-      ) : null}
+      <Collapse in={!!result} timeout={400}>
+        {result && (
+          <ModernAlert severity={result.passed ? "success" : "warning"}>
+            {t("courses.quiz.yourScore")} <b>{result.score}%</b> —{" "}
+            {result.passed
+              ? t("courses.quiz.passed")
+              : t("courses.quiz.failed", { score: result.passingScore })}
+          </ModernAlert>
+        )}
+      </Collapse>
 
-      {isActive && isStarted && remainingSeconds <= 0 && !result && (
+      {isActive && isStarted && isExpired && !result && (
         <ModernAlert severity="warning">{t("courses.quiz.timeExpired")}</ModernAlert>
       )}
 
@@ -342,171 +364,19 @@ export default function QuizRunner({
         >
           {quiz.questions.map((q, qi) => {
             const r = resultFor(q.id);
-            const selected = answers[q.id] ?? [];
+            const selected = answers[q.id] ?? EMPTY_ANSWERS;
             return (
-              <Paper key={q.id} variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
-                <Stack direction="row" sx={{ gap: 1, mb: 1 }}>
-                  <Typography variant="body1" sx={{ flex: 1, fontWeight: 600, fontSize: { xs: "0.9375rem", sm: "1rem", md: "1.0625rem" } }}>
-                    {qi + 1}. {q.prompt}
-                  </Typography>
-                  {r ? (
-                    <Chip
-                      size="small"
-                      color={r.correct ? "success" : "error"}
-                      icon={r.correct ? <CheckCircle /> : <Cancel />}
-                      label={r.correct ? t("courses.quiz.correct") : t("courses.quiz.incorrect")}
-                    />
-                  ) : null}
-                </Stack>
-                <Stack>
-                  {q.type === "TRUE_FALSE" ? (
-                    <Stack spacing={2} sx={{ mt: 1 }}>
-                      {q.options.map((o) => {
-                        const isAnswerKeyTrue = r?.correctOptionIds.includes(o.id);
-                        let currentValue = "";
-                        if (selected.includes(o.id)) {
-                          currentValue = "true";
-                        } else if (selected.includes(o.id + ":false")) {
-                          currentValue = "false";
-                        }
-
-                        const isSubCorrect = r ? (
-                          (currentValue === "true" && isAnswerKeyTrue) ||
-                          (currentValue === "false" && !isAnswerKeyTrue)
-                        ) : null;
-
-                        return (
-                          <Stack
-                            key={o.id}
-                            direction={{ xs: "column", sm: "row" }}
-                            sx={{
-                              justifyContent: "space-between",
-                              alignItems: { xs: "stretch", sm: "center" },
-                              gap: { xs: 1, sm: 2 },
-                              py: 1,
-                              borderBottom: "1px dashed",
-                              borderColor: "divider",
-                            }}
-                          >
-                            <Box sx={{ flex: 1 }}>
-                              <Typography variant="body2" sx={{ fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" } }}>{o.text}</Typography>
-                              {r ? (
-                                <Typography
-                                  variant="caption"
-                                  sx={{
-                                    fontWeight: 600,
-                                    color: isSubCorrect ? "success.main" : "error.main",
-                                    display: "block",
-                                    mt: 0.5,
-                                  }}
-                                >
-                                  {isSubCorrect
-                                    ? "✓"
-                                    : `✗ (Đáp án đúng: ${isAnswerKeyTrue ? t("courses.quiz.true") : t("courses.quiz.false")})`}
-                                </Typography>
-                              ) : null}
-                            </Box>
-                            <ModernTextField
-                              select
-                              value={currentValue}
-                              disabled={!!result || !isAuthenticated}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setAnswers((prev) => {
-                                  const cur = prev[q.id] ?? [];
-                                  const filtered = cur.filter(
-                                    (x) => x !== o.id && x !== o.id + ":false"
-                                  );
-                                  if (val === "true") {
-                                    filtered.push(o.id);
-                                  } else if (val === "false") {
-                                    filtered.push(o.id + ":false");
-                                  }
-                                  const updated = { ...prev, [q.id]: filtered };
-                                  if (isActive) {
-                                    localStorage.setItem(
-                                      `quiz_answers_${lessonId}`,
-                                      JSON.stringify(updated)
-                                    );
-                                  }
-                                  return updated;
-                                });
-                              }}
-                              sx={{ minWidth: 120 }}
-                              size="small"
-                              slotProps={{
-                                select: {
-                                  displayEmpty: true,
-                                  renderValue: (val) => {
-                                    if (!val) {
-                                      return (
-                                        <span style={{ opacity: 0.5 }}>
-                                          {t("courses.quiz.selectPlaceholder")}
-                                        </span>
-                                      );
-                                    }
-                                    return val === "true"
-                                      ? t("courses.quiz.true")
-                                      : t("courses.quiz.false");
-                                  },
-                                },
-                              }}
-                            >
-                              <MenuItem value="">{t("courses.quiz.selectPlaceholder")}</MenuItem>
-                              <MenuItem value="true">{t("courses.quiz.true")}</MenuItem>
-                              <MenuItem value="false">{t("courses.quiz.false")}</MenuItem>
-                            </ModernTextField>
-                          </Stack>
-                        );
-                      })}
-                    </Stack>
-                  ) : (
-                    q.options.map((o) => {
-                      const checked = selected.includes(o.id);
-                      const isAnswerKey = r?.correctOptionIds.includes(o.id);
-                      return (
-                        <FormControlLabel
-                          key={o.id}
-                          control={
-                            q.type === "MULTIPLE_CHOICE" ? (
-                              <Checkbox
-                                checked={checked}
-                                disabled={!!result || !isAuthenticated}
-                                onChange={() => select(q, o.id)}
-                              />
-                            ) : (
-                              <Radio
-                                checked={checked}
-                                disabled={!!result || !isAuthenticated}
-                                onChange={() => select(q, o.id)}
-                              />
-                            )
-                          }
-                          label={o.text}
-                          sx={{
-                            "& .MuiFormControlLabel-label": {
-                              fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
-                              ...(isAnswerKey && {
-                                fontWeight: 700,
-                                color: "success.main",
-                              }),
-                            },
-                          }}
-                        />
-                      );
-                    })
-                  )}
-                </Stack>
-                {r?.explanation ? (
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ mt: 1, fontStyle: "italic" }}
-                  >
-                    {r.explanation}
-                  </Typography>
-                ) : null}
-              </Paper>
+              <QuizQuestionItem
+                key={q.id}
+                q={q}
+                qi={qi}
+                selected={selected}
+                r={r}
+                disabled={!!result || !isAuthenticated || submitting}
+                select={select}
+                t={t}
+                result={result}
+              />
             );
           })}
         </Stack>
@@ -531,3 +401,192 @@ export default function QuizRunner({
     </Stack>
   );
 }
+
+const EMPTY_ANSWERS: string[] = [];
+
+// QuizQuestionItem memoized component
+const QuizQuestionItem = React.memo(function QuizQuestionItem({
+  q,
+  qi,
+  selected,
+  r,
+  disabled,
+  select,
+  t,
+  result,
+}: {
+  q: Question;
+  qi: number;
+  selected: string[];
+  r: QResult | undefined;
+  disabled: boolean;
+  select: (q: Question, optionId: string, trueFalseVal?: "true" | "false" | "") => void;
+  t: (key: string, values?: Record<string, string | number>) => string;
+  result: SubmitResult | null;
+}) {
+  return (
+    <Paper variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
+      <Stack direction="row" sx={{ gap: 1, mb: 1, alignItems: "center" }}>
+        <Typography
+          variant="body1"
+          sx={{
+            flex: 1,
+            fontWeight: 600,
+            fontSize: { xs: "0.9375rem", sm: "1rem", md: "1.0625rem" },
+          }}
+        >
+          {qi + 1}. {q.prompt}
+        </Typography>
+        {r ? (
+          <Fade in={!!result} timeout={500}>
+            <Chip
+              size="small"
+              color={r.correct ? "success" : "error"}
+              icon={r.correct ? <CheckCircle /> : <Cancel />}
+              label={r.correct ? t("courses.quiz.correct") : t("courses.quiz.incorrect")}
+            />
+          </Fade>
+        ) : null}
+      </Stack>
+      <Stack>
+        {q.type === "TRUE_FALSE" ? (
+          <Stack spacing={2} sx={{ mt: 1 }}>
+            {q.options.map((o) => {
+              const isAnswerKeyTrue = r?.correctOptionIds.includes(o.id);
+              let currentValue = "";
+              if (selected.includes(o.id)) {
+                currentValue = "true";
+              } else if (selected.includes(o.id + ":false")) {
+                currentValue = "false";
+              }
+
+              const isSubCorrect = r
+                ? (currentValue === "true" && isAnswerKeyTrue) ||
+                  (currentValue === "false" && !isAnswerKeyTrue)
+                : null;
+
+              return (
+                <Stack
+                  key={o.id}
+                  direction={{ xs: "column", sm: "row" }}
+                  sx={{
+                    justifyContent: "space-between",
+                    alignItems: { xs: "stretch", sm: "center" },
+                    gap: { xs: 1, sm: 2 },
+                    py: 1,
+                    borderBottom: "1px dashed",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Box sx={{ flex: 1 }}>
+                    <Typography
+                      variant="body2"
+                      sx={{ fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" } }}
+                    >
+                      {o.text}
+                    </Typography>
+                    {r ? (
+                      <Fade in={!!result} timeout={500}>
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            fontWeight: 600,
+                            color: isSubCorrect ? "success.main" : "error.main",
+                            display: "block",
+                            mt: 0.5,
+                          }}
+                        >
+                          {isSubCorrect
+                            ? "✓"
+                            : `✗ (Đáp án đúng: ${isAnswerKeyTrue ? t("courses.quiz.true") : t("courses.quiz.false")})`}
+                        </Typography>
+                      </Fade>
+                    ) : null}
+                  </Box>
+                  <ModernTextField
+                    select
+                    value={currentValue}
+                    disabled={disabled}
+                    onChange={(e) => {
+                      const val = e.target.value as "true" | "false" | "";
+                      select(q, o.id, val);
+                    }}
+                    sx={{ minWidth: 120 }}
+                    size="small"
+                    slotProps={{
+                      select: {
+                        displayEmpty: true,
+                        renderValue: (val) => {
+                          if (!val) {
+                            return (
+                              <span style={{ opacity: 0.5 }}>
+                                {t("courses.quiz.selectPlaceholder")}
+                              </span>
+                            );
+                          }
+                          return val === "true"
+                            ? t("courses.quiz.true")
+                            : t("courses.quiz.false");
+                        },
+                      },
+                    }}
+                  >
+                    <MenuItem value="">{t("courses.quiz.selectPlaceholder")}</MenuItem>
+                    <MenuItem value="true">{t("courses.quiz.true")}</MenuItem>
+                    <MenuItem value="false">{t("courses.quiz.false")}</MenuItem>
+                  </ModernTextField>
+                </Stack>
+              );
+            })}
+          </Stack>
+        ) : (
+          q.options.map((o) => {
+            const checked = selected.includes(o.id);
+            const isAnswerKey = r?.correctOptionIds.includes(o.id);
+            return (
+              <FormControlLabel
+                key={o.id}
+                control={
+                  q.type === "MULTIPLE_CHOICE" ? (
+                    <Checkbox
+                      checked={checked}
+                      disabled={disabled}
+                      onChange={() => select(q, o.id)}
+                    />
+                  ) : (
+                    <Radio
+                      checked={checked}
+                      disabled={disabled}
+                      onChange={() => select(q, o.id)}
+                    />
+                  )
+                }
+                label={o.text}
+                sx={{
+                  "& .MuiFormControlLabel-label": {
+                    fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
+                    ...(isAnswerKey && {
+                      fontWeight: 700,
+                      color: "success.main",
+                    }),
+                  },
+                }}
+              />
+            );
+          })
+        )}
+      </Stack>
+      <Collapse in={!!result} timeout={500}>
+        {r?.explanation ? (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mt: 1, fontStyle: "italic" }}
+          >
+            {r.explanation}
+          </Typography>
+        ) : null}
+      </Collapse>
+    </Paper>
+  );
+});

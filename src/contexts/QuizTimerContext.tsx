@@ -5,7 +5,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, useCallb
 export interface QuizTimerContextType {
   isActive: boolean;
   isStarted: boolean;
-  remainingSeconds: number;
+  isExpired: boolean;
   durationMinutes: number | null;
   lessonId: string | null;
   initTimer: (lessonId: string, durationMinutes: number, isCompleted: boolean) => void;
@@ -16,11 +16,13 @@ export interface QuizTimerContextType {
 }
 
 const QuizTimerContext = createContext<QuizTimerContextType | undefined>(undefined);
+const QuizTimerSecondsContext = createContext<number | undefined>(undefined);
 
 export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
   const [isActive, setIsActive] = useState(false);
   const [isStarted, setIsStarted] = useState(false);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [isExpired, setIsExpired] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState<number | null>(null);
   const [lessonId, setLessonId] = useState<string | null>(null);
   const submitFnRef = useRef<((answers?: Record<string, string[]>, force?: boolean) => Promise<void>) | null>(null);
@@ -29,11 +31,13 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
     setLessonId(id);
     setDurationMinutes(duration);
     submitFnRef.current = null; // Reset submit ref on init
+    setIsExpired(false);
 
     if (isCompleted || duration === 0) {
       setIsActive(false);
       setIsStarted(true);
       setRemainingSeconds(0);
+      setIsExpired(true);
       return;
     }
 
@@ -47,20 +51,24 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
       if (elapsed < total) {
         setIsStarted(true);
         setRemainingSeconds(total - elapsed);
+        setIsExpired(false);
       } else {
         setIsStarted(true);
         setRemainingSeconds(0);
+        setIsExpired(true);
         // Time expired while away — auto-submit will fire via registerSubmit
       }
     } else {
       setIsStarted(false);
       setRemainingSeconds(duration * 60);
+      setIsExpired(false);
     }
   }, []);
 
   const startTimer = useCallback(() => {
     if (!lessonId || !durationMinutes) return;
     setIsStarted(true);
+    setIsExpired(false);
     const now = Date.now();
     localStorage.setItem(`quiz_start_${lessonId}`, now.toString());
     setRemainingSeconds(durationMinutes * 60);
@@ -74,6 +82,7 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
     setIsActive(false);
     setIsStarted(false);
     setRemainingSeconds(0);
+    setIsExpired(false);
   }, [lessonId]);
 
   const registerSubmit = useCallback(
@@ -82,7 +91,7 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
       // Only auto-trigger when the timer is genuinely active (has a real time limit)
       // AND has already expired (e.g. student came back after time ran out).
       // isActive=false means no time limit or already completed — do NOT auto-submit.
-      if (isActive && isStarted && remainingSeconds <= 0 && submitFnRef.current) {
+      if (isActive && isStarted && isExpired && submitFnRef.current) {
         setTimeout(() => {
           if (!submitFnRef.current) return;
           let savedAnswers: Record<string, string[]> | undefined = undefined;
@@ -101,12 +110,12 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
         }, 0);
       }
     },
-    [isActive, isStarted, remainingSeconds, lessonId],
+    [isActive, isStarted, isExpired, lessonId],
   );
 
   // Trigger auto-submit when timer reaches 0
   useEffect(() => {
-    if (isActive && isStarted && remainingSeconds <= 0) {
+    if (isActive && isStarted && isExpired) {
       if (submitFnRef.current) {
         let savedAnswers: Record<string, string[]> | undefined = undefined;
         if (lessonId) {
@@ -123,25 +132,36 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
         void submitFnRef.current(savedAnswers, true);
       }
     }
-  }, [isActive, isStarted, remainingSeconds, lessonId]);
+  }, [isActive, isStarted, isExpired, lessonId]);
 
   // Countdown timer logic
   useEffect(() => {
-    if (!isActive || !isStarted || remainingSeconds <= 0) return;
+    if (!isActive || !isStarted || remainingSeconds <= 0) {
+      if (isActive && isStarted && remainingSeconds <= 0 && !isExpired) {
+        setIsExpired(true);
+      }
+      return;
+    }
 
     const id = setTimeout(() => {
-      setRemainingSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+      setRemainingSeconds((prev) => {
+        const next = prev <= 1 ? 0 : prev - 1;
+        if (next === 0) {
+          setIsExpired(true);
+        }
+        return next;
+      });
     }, 1000);
 
     return () => clearTimeout(id);
-  }, [isActive, isStarted, remainingSeconds]);
+  }, [isActive, isStarted, remainingSeconds, isExpired]);
 
   return (
     <QuizTimerContext.Provider
       value={{
         isActive,
         isStarted,
-        remainingSeconds,
+        isExpired,
         durationMinutes,
         lessonId,
         initTimer,
@@ -150,7 +170,9 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
         registerSubmit,
       }}
     >
-      {children}
+      <QuizTimerSecondsContext.Provider value={remainingSeconds}>
+        {children}
+      </QuizTimerSecondsContext.Provider>
     </QuizTimerContext.Provider>
   );
 }
@@ -159,6 +181,14 @@ export function useQuizTimer() {
   const context = useContext(QuizTimerContext);
   if (context === undefined) {
     throw new Error("useQuizTimer must be used within a QuizTimerProvider");
+  }
+  return context;
+}
+
+export function useQuizTimerSeconds() {
+  const context = useContext(QuizTimerSecondsContext);
+  if (context === undefined) {
+    throw new Error("useQuizTimerSeconds must be used within a QuizTimerProvider");
   }
   return context;
 }

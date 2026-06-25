@@ -8,7 +8,7 @@ import { Fragment, useState, useEffect } from "react";
 import HeaderWeatherWidget from "@/components/Header/components/HeaderWeatherWidget";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useDevice } from "@/contexts/DeviceContext";
-import { QuizTimerProvider, useQuizTimer } from "@/contexts/QuizTimerContext";
+import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { CourseSettings } from "@/lib/course-settings";
@@ -67,7 +67,8 @@ function Chrome({
   // screen), so it collapses into a slide-out drawer toggled from the top bar.
   const { isMobile } = useDevice();
   const [railOpen, setRailOpen] = useState(false);
-  const { isActive, isStarted, remainingSeconds, durationMinutes } = useQuizTimer();
+  const { isActive, isStarted, durationMinutes } = useQuizTimer();
+  const remainingSeconds = useQuizTimerSeconds();
   const [notification, setNotification] = useState<string | null>(null);
   // The rail (mobile drawer) is hidden in focus mode just like on desktop.
   const showRail = !settings.focusMode;
