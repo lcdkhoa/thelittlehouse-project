@@ -109,7 +109,7 @@ export default function CourseCommunicationsSection() {
   return (
     <Paper
       elevation={1}
-      sx={{ p: 3, mt: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+      sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
     >
       <Typography variant="h6" sx={{ mb: 0.5 }}>
         {t("account.communication.courseTitle")}

@@ -84,16 +84,16 @@ export default function CertificatesSection() {
   if (courses.length === 0) {
     return (
       <Paper
-        elevation={0}
+        elevation={1}
         sx={{
-          p: 5,
+          p: 3,
           borderRadius: "16px",
           border: "1px solid",
           borderColor: "divider",
           textAlign: "center",
         }}
       >
-        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 3 }}>
+        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 2 }}>
           <SchoolOutlinedIcon sx={{ fontSize: 52, color: "text.secondary", mb: 2 }} />
           <Typography variant="h6" sx={{ mb: 1, fontWeight: 700 }}>
             {t("account.certificates.emptyTitle")}

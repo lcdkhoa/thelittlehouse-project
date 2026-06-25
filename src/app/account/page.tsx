@@ -110,8 +110,7 @@ function AccountPageInner() {
           value={activeTab}
           onChange={handleTabChange}
           variant="scrollable"
-          scrollButtons="auto"
-          allowScrollButtonsMobile
+          scrollButtons={false}
           aria-label="account settings tabs"
           sx={{
             "& .MuiTabs-indicator": {
@@ -122,22 +121,49 @@ function AccountPageInner() {
             "& .MuiTab-root": {
               textTransform: "none",
               fontWeight: 500,
-              fontSize: "1rem",
+              fontSize: { xs: "0.8rem", sm: "0.875rem", md: "0.95rem" },
               minWidth: "auto",
-              px: { xs: 1.5, sm: 2.5 },
+              px: { xs: "8px", sm: "12px", md: "16px" },
               color: "text.secondary",
+              position: "relative",
+              transition: "color 0.2s ease-in-out",
+              "&:hover": {
+                backgroundColor: "transparent",
+                color: "text.primary",
+                "&::after": {
+                  opacity: 0.25,
+                },
+              },
+              "&.Mui-focusVisible": {
+                backgroundColor: "transparent",
+              },
+              "&::after": {
+                content: '""',
+                position: "absolute",
+                bottom: 0,
+                left: 0,
+                right: 0,
+                height: 3,
+                backgroundColor: "primary.main",
+                borderRadius: "3px 3px 0 0",
+                opacity: 0,
+                transition: "opacity 0.2s ease-in-out",
+              },
               "&.Mui-selected": {
                 color: "text.primary",
                 fontWeight: 700,
+                "&::after": {
+                  display: "none",
+                },
               },
             },
           }}
         >
-          <Tab label={t("account.tabs.account")} id="account-tab-0" aria-controls="account-tabpanel-0" />
-          <Tab label={t("account.tabs.payment")} id="account-tab-1" aria-controls="account-tabpanel-1" />
-          <Tab label={t("account.tabs.communication")} id="account-tab-2" aria-controls="account-tabpanel-2" />
-          <Tab label={t("account.tabs.notes")} id="account-tab-3" aria-controls="account-tabpanel-3" />
-          <Tab label={t("account.tabs.certificates")} id="account-tab-4" aria-controls="account-tabpanel-4" />
+          <Tab disableRipple label={t("account.tabs.account")} id="account-tab-0" aria-controls="account-tabpanel-0" />
+          <Tab disableRipple label={t("account.tabs.payment")} id="account-tab-1" aria-controls="account-tabpanel-1" />
+          <Tab disableRipple label={t("account.tabs.communication")} id="account-tab-2" aria-controls="account-tabpanel-2" />
+          <Tab disableRipple label={t("account.tabs.notes")} id="account-tab-3" aria-controls="account-tabpanel-3" />
+          <Tab disableRipple label={t("account.tabs.certificates")} id="account-tab-4" aria-controls="account-tabpanel-4" />
         </Tabs>
       </Box>
 

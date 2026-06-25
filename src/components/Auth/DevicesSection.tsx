@@ -61,10 +61,13 @@ export default function DevicesSection() {
   const currentToken = current?.session?.token;
 
   return (
-    <Box sx={{ mt: 4 }}>
+    <Paper
+      elevation={1}
+      sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+    >
       <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1.5 }}>
-        <DevicesOutlined />
-        <Typography variant="h5">{t("auth.devices.title")}</Typography>
+        <DevicesOutlined sx={{ color: "text.primary" }} />
+        <Typography variant="h6" sx={{ fontWeight: 700 }}>{t("auth.devices.title")}</Typography>
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {t("auth.devices.description")}
@@ -121,11 +124,11 @@ export default function DevicesSection() {
       )}
 
       {error ? (
-        <ModernAlert severity="error" sx={{ mt: 1 }}>
+        <ModernAlert severity="error" sx={{ mt: 2 }}>
           {error}
         </ModernAlert>
       ) : null}
-    </Box>
+    </Paper>
   );
 }
 

@@ -22,7 +22,7 @@ export default function AppearanceSection() {
   return (
     <Paper
       elevation={1}
-      sx={{ p: 3, mt: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+      sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
     >
       <Box
         sx={{

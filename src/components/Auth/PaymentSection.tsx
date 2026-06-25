@@ -14,14 +14,14 @@ export default function PaymentSection() {
     <Paper
       elevation={1}
       sx={{
-        p: 4,
+        p: 3,
         borderRadius: "16px",
         border: "1px solid",
         borderColor: "divider",
         textAlign: "center",
       }}
     >
-      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 4 }}>
+      <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 2 }}>
         <CreditCardOutlinedIcon sx={{ fontSize: 56, color: "text.secondary", mb: 2 }} />
         <Typography variant="h6" sx={{ mb: 1, fontWeight: 700 }}>
           {t("account.payment.title")}
