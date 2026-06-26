@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, DeleteOutlined } from "@mui/icons-material";
+import { Add, DeleteOutlined, UploadFileOutlined } from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -16,7 +16,9 @@ import {
   Typography,
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
-import { memo, useCallback, useEffect, useState } from "react";
+import ModernDialog from "@/components/ModernDialog";
+import ModernHelpTooltip from "@/components/ModernHelpTooltip";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -288,6 +290,16 @@ function QuizEditor({
   } | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
+  // ─── .docx import ───────────────────────────────────────────────────────────
+  // Teachers can seed the builder from a Word test. The server parses the file
+  // and returns a reviewable draft; nothing is saved until the teacher hits Save.
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [warnings, setWarnings] = useState<{ code: string; params?: Record<string, string | number> }[]>(
+    [],
+  );
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -416,6 +428,62 @@ function QuizEditor({
     );
   }, []);
 
+  // True when the builder holds real content (not just the blank default), so we
+  // only confirm before clobbering work the teacher has actually entered.
+  const hasContent = questions.some(
+    (q) => q.prompt.trim() !== "" || q.options.some((o) => o.text.trim() !== ""),
+  );
+
+  const doImport = useCallback(
+    async (file: File) => {
+      setImporting(true);
+      setError(null);
+      setWarnings([]);
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        const res = await fetch(`/api/lessons/${lessonId}/quiz/import-docx`, {
+          method: "POST",
+          body,
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.import.error"));
+
+        const imported: Question[] = json.data.questions.map(
+          (q: {
+            prompt: string;
+            type: string;
+            points: number;
+            explanation: string;
+            options: Option[];
+          }) => ({
+            prompt: q.prompt,
+            type: q.type,
+            points: q.points,
+            explanation: q.explanation ?? "",
+            atSeconds: "",
+            options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
+          }),
+        );
+
+        setQuestions(imported.length > 0 ? imported : [emptyQuestion()]);
+        setWarnings(json.data.warnings ?? []);
+        snackbar.success(t("teach.quiz.import.success", { count: imported.length }));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : t("teach.quiz.import.error"));
+      } finally {
+        setImporting(false);
+      }
+    },
+    [lessonId, snackbar, t],
+  );
+
+  const onFilePicked = (file: File | null) => {
+    if (!file) return;
+    if (hasContent) setPendingFile(file);
+    else void doImport(file);
+  };
+
   const save = async () => {
     setSaving(true);
     setError(null);
@@ -481,7 +549,7 @@ function QuizEditor({
 
   return (
     <Stack spacing={2}>
-      <LoadingOverlay open={saving} />
+      <LoadingOverlay open={saving || importing} />
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
 
       {/* Master switch: opt in/out of in-video questions to declutter the UI. */}
@@ -501,6 +569,50 @@ function QuizEditor({
 
       {enabled ? (
         <>
+          {/* Import-from-.docx toolbar: seed the builder from a Word test. */}
+          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+            <Button
+              variant="outlined"
+              startIcon={<UploadFileOutlined />}
+              disabled={importing}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {importing ? t("teach.quiz.import.importing") : t("teach.quiz.import.button")}
+            </Button>
+            <ModernHelpTooltip
+              title={t("teach.quiz.import.hint")}
+              html
+              ariaLabel={t("teach.quiz.import.button")}
+            />
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              hidden
+              onChange={(e) => {
+                onFilePicked(e.target.files?.[0] ?? null);
+                e.target.value = ""; // allow re-selecting the same file
+              }}
+            />
+          </Stack>
+
+          {warnings.length > 0 ? (
+            <ModernAlert severity="warning" onClose={() => setWarnings([])}>
+              <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
+                {t("teach.quiz.import.warningsTitle", { count: warnings.length })}
+              </Typography>
+              <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+                {warnings.map((w, i) => (
+                  <li key={i}>
+                    <Typography variant="body2">
+                      {t(`teach.quiz.import.warn.${w.code}`, w.params)}
+                    </Typography>
+                  </li>
+                ))}
+              </Box>
+            </ModernAlert>
+          ) : null}
+
           {videoMode ? (
             <Box>
               <FormControlLabel
@@ -572,6 +684,35 @@ function QuizEditor({
               : t("editor.block.synced")}
         </Typography>
       </Stack>
+
+      {/* Confirm before replacing existing questions with the imported set. */}
+      <ModernDialog
+        open={pendingFile !== null}
+        onClose={() => setPendingFile(null)}
+        title={t("teach.quiz.import.dialogTitle")}
+        footer={
+          <>
+            <Button onClick={() => setPendingFile(null)}>
+              {t("teach.quiz.import.cancel")}
+            </Button>
+            <Button
+              variant="contained"
+              color="warning"
+              onClick={() => {
+                const f = pendingFile;
+                setPendingFile(null);
+                if (f) void doImport(f);
+              }}
+            >
+              {t("teach.quiz.import.confirm")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">
+          {t("teach.quiz.import.dialogBody", { count: questions.length })}
+        </Typography>
+      </ModernDialog>
     </Stack>
   );
 }

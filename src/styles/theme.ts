@@ -1,4 +1,4 @@
-import { createTheme, type Shadows, type ThemeOptions } from "@mui/material/styles";
+import { alpha, createTheme, type Shadows, type ThemeOptions } from "@mui/material/styles";
 
 import { color, tokens } from "./color";
 
@@ -235,6 +235,37 @@ const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => ({
     MuiPaper: {
       styleOverrides: {
         rounded: { borderRadius: tokens.radius.md },
+      },
+    },
+    // Unified tooltip surface across the app. Light: a near-black indigo-ink
+    // panel with white text (classic tooltip). Dark: a lighter elevated panel
+    // with a hairline border so it separates from the dark page instead of
+    // blending in. Supports rich HTML bodies (links/bold) — see ModernHelpTooltip.
+    MuiTooltip: {
+      styleOverrides: {
+        tooltip: {
+          backgroundColor: mode === "light" ? tokens.neutral[900] : tokens.neutral[800],
+          color: mode === "light" ? color.white : color.dark.text.primary,
+          border: mode === "dark" ? `1px solid ${alpha(color.white, 0.14)}` : "none",
+          borderRadius: tokens.radius.sm,
+          fontSize: "0.78rem",
+          fontWeight: 500,
+          lineHeight: 1.5,
+          paddingInline: 10,
+          paddingBlock: 7,
+          maxWidth: 300,
+          boxShadow: buildShadows(mode)[3],
+          "& a": {
+            color: mode === "light" ? color.light.info.light : color.dark.info.light,
+            textDecoration: "underline",
+            fontWeight: 600,
+          },
+          "& a:hover": { textDecoration: "none" },
+          "& b, & strong": { fontWeight: 700 },
+        },
+        arrow: {
+          color: mode === "light" ? tokens.neutral[900] : tokens.neutral[800],
+        },
       },
     },
   },

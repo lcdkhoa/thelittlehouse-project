@@ -706,6 +706,30 @@ export const vi = {
       },
       true: "Đúng",
       false: "Sai",
+      import: {
+        button: "Nhập từ tệp .docx",
+        importing: "Đang đọc tệp…",
+        hint: 'Tải lên tệp Word (.docx) chứa trắc nghiệm đã soạn có định dạng câu hỏi theo mẫu, để hệ thống nhập nhanh câu hỏi. Nếu chưa có tệp, vui lòng xem hướng dẫn chi tiết <a href="/teach/help/quiz-import" target="_blank" rel="noopener noreferrer">tại đây</a>.',
+        dialogTitle: "Thay thế câu hỏi?",
+        dialogBody:
+          "Việc nhập sẽ thay thế toàn bộ {count} câu hỏi hiện tại bằng câu hỏi trong tệp. Chưa có gì được lưu cho đến khi bạn bấm Lưu.",
+        confirm: "Thay thế",
+        cancel: "Huỷ",
+        success: "Đã nhập {count} câu hỏi. Hãy kiểm tra lại và lưu.",
+        error: "Không thể nhập tệp.",
+        warningsTitle: "Đã nhập kèm {count} lưu ý:",
+        warn: {
+          noQuestions: "Không tìm thấy câu hỏi nào trong tài liệu.",
+          countMismatch:
+            "Tìm thấy {questions} câu hỏi nhưng có {answers} mục đáp án — vui lòng kiểm tra lại.",
+          ambiguousAnswer: "Câu {number}: đáp án không rõ ràng — đã lấy lựa chọn đầu tiên.",
+          conflict:
+            "Câu {number}: đánh dấu trực tiếp và bảng đáp án không khớp — đã dùng đánh dấu trực tiếp.",
+          answerOutOfRange: "Câu {number}: chữ cái đáp án không khớp lựa chọn nào.",
+          noAnswer: "Câu {number}: không phát hiện đáp án đúng — hãy đặt thủ công.",
+          tooFewOptions: "Câu {number}: tìm thấy ít hơn 2 lựa chọn.",
+        },
+      },
     },
     confirmDelete: {
       title: "Xác nhận xoá",

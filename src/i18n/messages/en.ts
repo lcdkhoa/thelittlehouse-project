@@ -710,6 +710,30 @@ export const en: Messages = {
       },
       true: "True",
       false: "False",
+      import: {
+        button: "Import from .docx",
+        importing: "Reading file…",
+        hint: 'Upload a Word file (.docx) of quiz questions following the template so the system can import them quickly. Don\'t have a file yet? See the detailed guide <a href="/teach/help/quiz-import" target="_blank" rel="noopener noreferrer">here</a>.',
+        dialogTitle: "Replace questions?",
+        dialogBody:
+          "Importing will replace all {count} current question(s) with the ones from the file. Nothing is saved until you click Save.",
+        confirm: "Replace",
+        cancel: "Cancel",
+        success: "Imported {count} question(s). Review and save.",
+        error: "Could not import the file.",
+        warningsTitle: "Imported with {count} note(s):",
+        warn: {
+          noQuestions: "No questions were found in the document.",
+          countMismatch:
+            "Found {questions} question(s) but {answers} answer-key entries — please verify.",
+          ambiguousAnswer: "Question {number}: the answer is ambiguous — kept the first option.",
+          conflict:
+            "Question {number}: the inline mark and the answer key disagree — used the inline mark.",
+          answerOutOfRange: "Question {number}: an answer letter has no matching option.",
+          noAnswer: "Question {number}: no correct answer detected — set it manually.",
+          tooFewOptions: "Question {number}: fewer than 2 options were found.",
+        },
+      },
     },
     confirmDelete: {
       title: "Confirm deletion",
