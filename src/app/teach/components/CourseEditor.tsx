@@ -10,6 +10,7 @@ import {
   Close,
   DeleteOutlined,
   DragIndicator,
+  EditNoteOutlined,
   EditOutlined,
   FactCheckOutlined,
   FolderOutlined,
@@ -18,7 +19,10 @@ import {
   LockOutlined,
   MenuBookOutlined,
   OpenInNew,
+  OpenWithRounded,
+  PublicOutlined,
   PublishOutlined,
+  RestartAltOutlined,
   RocketLaunchOutlined,
   ScheduleOutlined,
   SettingsOutlined,
@@ -33,8 +37,8 @@ import {
   Drawer,
   FormControlLabel,
   IconButton,
+  InputAdornment,
   LinearProgress,
-  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -65,11 +69,18 @@ import { CSS } from "@dnd-kit/utilities";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -216,6 +227,7 @@ export default function CourseEditor({
     excerpt: course.excerpt,
     description: course.description ?? "",
     coverImage: course.coverImage ?? "",
+    coverPosition: course.coverPosition ?? "50% 50%",
     category: course.category ?? "",
     tags: course.tags.join(", "),
     visibility: course.visibility,
@@ -228,7 +240,8 @@ export default function CourseEditor({
         slug: meta.slug,
         excerpt: meta.excerpt,
         description: meta.description || undefined,
-        coverImage: meta.coverImage || undefined,
+        coverImage: meta.coverImage || null,
+        coverPosition: meta.coverImage ? meta.coverPosition : null,
         category: meta.category || undefined,
         tags: meta.tags
           .split(",")
@@ -388,18 +401,24 @@ export default function CourseEditor({
         {t("teach.dashboard.title")}
       </Button>
       <Stack
-        direction="row"
+        direction={{ xs: "column", sm: "row" }}
         sx={{
-          alignItems: "flex-start",
+          alignItems: { xs: "stretch", sm: "center" },
           justifyContent: "space-between",
           gap: 2,
           mb: 3,
-          flexWrap: "wrap",
         }}
       >
-        <Box sx={{ minWidth: 0 }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
           <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
-            <Typography variant="h3" sx={{ wordBreak: "break-word" }}>
+            <Typography
+              variant="h3"
+              sx={{
+                fontSize: "clamp(1.35rem, 1.05rem + 1.8vw, 2.1rem)",
+                lineHeight: 1.2,
+                wordBreak: "break-word",
+              }}
+            >
               {course.title}
             </Typography>
             {visibilityChip}
@@ -407,12 +426,16 @@ export default function CourseEditor({
           <Typography
             variant="body2"
             color="text.secondary"
-            sx={{ mt: 0.5, fontFamily: "var(--font-mono)" }}
+            sx={{ mt: 0.5, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}
           >
             /courses/{course.slug}
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ flexShrink: 0, flexWrap: { xs: "wrap", sm: "nowrap" } }}
+        >
           <Button
             size="small"
             variant="outlined"
@@ -534,8 +557,8 @@ export default function CourseEditor({
         slotProps={{
           paper: {
             sx: {
-              width: { xs: "100%", sm: "40vw" },
-              minWidth: { sm: 360 },
+              width: { xs: "100%", sm: 520 },
+              maxWidth: "100%",
               p: 3,
               display: "flex",
               flexDirection: "column",
@@ -553,113 +576,136 @@ export default function CourseEditor({
           </IconButton>
         </Stack>
         <Stack
-          spacing={2}
+          spacing={3.5}
           sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", pt: 1, px: 0.5, pr: 1.5 }}
         >
-          <ModernTextField
-            label={t("teach.fields.title")}
-            value={meta.title}
-            onChange={(e) => setMeta({ ...meta, title: e.target.value })}
-            required
-            fullWidth
-          />
-          <ModernTextField
-            label={t("teach.fields.slug")}
-            value={meta.slug}
-            onChange={(e) => setMeta({ ...meta, slug: e.target.value })}
-            required
-            fullWidth
-          />
-          <ModernTextField
-            label={t("teach.fields.excerpt")}
-            value={meta.excerpt}
-            onChange={(e) => setMeta({ ...meta, excerpt: e.target.value })}
-            required
-            fullWidth
-            kind="textarea"
-            rows={3}
-            sx={{ "& textarea": { resize: "vertical" } }}
-          />
-          <ModernTextField
-            label={t("teach.fields.description")}
-            value={meta.description}
-            onChange={(e) => setMeta({ ...meta, description: e.target.value })}
-            fullWidth
-            kind="textarea"
-            rows={4}
-            sx={{ "& textarea": { resize: "vertical" } }}
-          />
-
-          {/* Cover image — picker dialog instead of a raw URL field */}
-          <Box>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ mb: 0.75, display: "block" }}
-            >
-              {t("teach.course.coverImage")}
-            </Typography>
-            {meta.coverImage ? (
-              <Box
-                component="img"
-                src={meta.coverImage}
-                alt="cover"
-                sx={{
-                  width: "100%",
-                  maxHeight: 160,
-                  objectFit: "cover",
-                  borderRadius: 2,
-                  border: "1px solid",
-                  borderColor: "divider",
-                  mb: 1,
-                  display: "block",
+          {/* Basics */}
+          <DrawerSection title={t("teach.course.sectionBasic")}>
+            <Box>
+              <FieldLabel
+                label={t("teach.fields.title")}
+                required
+                hint={t("teach.fields.tips.title")}
+              />
+              <ModernTextField
+                value={meta.title}
+                onChange={(e) => setMeta({ ...meta, title: e.target.value })}
+                required
+                fullWidth
+              />
+            </Box>
+            <Box>
+              <FieldLabel
+                label={t("teach.fields.slugLabel")}
+                required
+                hint={t("teach.fields.tips.slug")}
+              />
+              <ModernTextField
+                value={meta.slug}
+                onChange={(e) => setMeta({ ...meta, slug: e.target.value })}
+                required
+                fullWidth
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <Typography
+                          variant="body2"
+                          color="text.disabled"
+                          sx={{ fontFamily: "var(--font-mono)" }}
+                        >
+                          /courses/
+                        </Typography>
+                      </InputAdornment>
+                    ),
+                  },
                 }}
               />
+            </Box>
+            <Box>
+              <FieldLabel
+                label={t("teach.fields.excerpt")}
+                required
+                hint={t("teach.fields.tips.excerpt")}
+              />
+              <ModernTextField
+                value={meta.excerpt}
+                onChange={(e) => setMeta({ ...meta, excerpt: e.target.value })}
+                required
+                fullWidth
+                kind="textarea"
+                rows={3}
+              />
+            </Box>
+          </DrawerSection>
+
+          {/* Detailed description */}
+          <DrawerSection title={t("teach.course.sectionDetail")}>
+            <Box>
+              <FieldLabel
+                label={t("teach.fields.description")}
+                hint={t("teach.fields.tips.description")}
+              />
+              <ModernTextField
+                value={meta.description}
+                onChange={(e) => setMeta({ ...meta, description: e.target.value })}
+                fullWidth
+                kind="textarea"
+                rows={5}
+              />
+            </Box>
+          </DrawerSection>
+
+          {/* Cover image — preview matches the course card (16:9), drag to reposition */}
+          <DrawerSection title={t("teach.course.sectionCover")}>
+            <CoverReposition
+              url={meta.coverImage}
+              position={meta.coverPosition}
+              onPosition={(p) => setMeta((m) => ({ ...m, coverPosition: p }))}
+              onChange={() => setCoverPicker(true)}
+              onRemove={() => setMeta((m) => ({ ...m, coverImage: "", coverPosition: "50% 50%" }))}
+            />
+          </DrawerSection>
+
+          {/* Classification — stacked full-width (tags can be many/long) */}
+          <DrawerSection title={t("teach.course.sectionTaxonomy")}>
+            <Box>
+              <FieldLabel
+                label={t("teach.fields.category")}
+                hint={t("teach.fields.tips.category")}
+              />
+              <ModernTextField
+                value={meta.category}
+                onChange={(e) => setMeta({ ...meta, category: e.target.value })}
+                fullWidth
+              />
+            </Box>
+            <Box>
+              <FieldLabel label={t("teach.fields.tags")} hint={t("teach.fields.tips.tags")} />
+              <ModernTextField
+                value={meta.tags}
+                onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
+                fullWidth
+              />
+            </Box>
+          </DrawerSection>
+
+          {/* Visibility */}
+          <DrawerSection title={t("teach.course.sectionVisibility")}>
+            <FieldLabel
+              label={t("teach.visibility.choose")}
+              hint={t("teach.fields.tips.visibility")}
+            />
+            <VisibilitySelector
+              value={meta.visibility}
+              onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
+            />
+            {meta.visibility === "PRIVATE" ? (
+              <Box sx={{ mt: 2 }}>
+                <InvitesManager courseId={course.id} />
+              </Box>
             ) : null}
-            <Stack direction="row" spacing={1}>
-              <Button
-                variant="outlined"
-                startIcon={<ImageOutlined />}
-                onClick={() => setCoverPicker(true)}
-              >
-                {meta.coverImage ? t("teach.course.changeCover") : t("teach.course.chooseCover")}
-              </Button>
-              {meta.coverImage ? (
-                <Button color="error" onClick={() => setMeta((m) => ({ ...m, coverImage: "" }))}>
-                  {t("common.delete")}
-                </Button>
-              ) : null}
-            </Stack>
-          </Box>
-
-          <ModernTextField
-            label={t("teach.fields.category")}
-            value={meta.category}
-            onChange={(e) => setMeta({ ...meta, category: e.target.value })}
-            fullWidth
-          />
-          <ModernTextField
-            label={t("teach.fields.tags")}
-            value={meta.tags}
-            onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
-            fullWidth
-          />
-          <ModernTextField
-            select
-            label={t("teach.visibility.label")}
-            value={meta.visibility}
-            onChange={(e) =>
-              setMeta({ ...meta, visibility: e.target.value as typeof meta.visibility })
-            }
-            fullWidth
-            helperText={t(`teach.visibility.help.${meta.visibility.toLowerCase()}`)}
-          >
-            <MenuItem value="DRAFT">{t("teach.visibility.draft")}</MenuItem>
-            <MenuItem value="PRIVATE">{t("teach.visibility.private")}</MenuItem>
-            <MenuItem value="PUBLIC">{t("teach.visibility.public")}</MenuItem>
-          </ModernTextField>
-
-          {meta.visibility === "PRIVATE" ? <InvitesManager courseId={course.id} /> : null}
+          </DrawerSection>
         </Stack>
         <Stack
           direction="row"
@@ -700,26 +746,25 @@ export default function CourseEditor({
       >
         <Box sx={{ minWidth: 0, pr: { md: 3 } }}>
           {/* ── Modules ── */}
-          <Stack
-            direction="row"
-            sx={{ alignItems: "baseline", justifyContent: "space-between", gap: 2 }}
-          >
-            <Typography variant="h5">{t("teach.builder.heading")}</Typography>
-            {course.modules.length > 0 ? (
+          <Typography variant="h5">{t("teach.builder.heading")}</Typography>
+          {course.modules.length > 0 ? (
+            <Stack
+              direction="row"
+              sx={{ alignItems: "center", justifyContent: "space-between", gap: 2, mb: 2 }}
+            >
+              <Typography variant="body2" color="text.secondary">
+                {t("teach.builder.hint")}
+              </Typography>
               <Button
                 startIcon={<Add />}
+                sx={{ flexShrink: 0 }}
                 onClick={() =>
                   setModuleDialog({ mode: "create", data: { sortOrder: course.modules.length } })
                 }
               >
                 {t("teach.module.add")}
               </Button>
-            ) : null}
-          </Stack>
-          {course.modules.length > 0 ? (
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-              {t("teach.builder.hint")}
-            </Typography>
+            </Stack>
           ) : null}
 
           {course.modules.length === 0 ? (
@@ -1661,6 +1706,304 @@ function BuilderAside({ course }: { course: SafeCourseDetail }) {
           ))}
         </Stack>
       </Box>
+    </Box>
+  );
+}
+
+/** Field label row with an optional info tooltip — used across the info drawer. */
+function FieldLabel({
+  label,
+  required,
+  hint,
+}: {
+  label: string;
+  required?: boolean;
+  hint?: string;
+}) {
+  return (
+    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 0.75 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+        {label}
+        {required ? (
+          <Box component="span" sx={{ color: "error.main", ml: 0.25 }}>
+            *
+          </Box>
+        ) : null}
+      </Typography>
+      {hint ? <ModernHelpTooltip title={hint} variant="info" bare ariaLabel={label} /> : null}
+    </Stack>
+  );
+}
+
+/** A titled group of fields in the info drawer (breaks the long form into parts). */
+function DrawerSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Box>
+      <Typography
+        variant="overline"
+        color="text.secondary"
+        sx={{ letterSpacing: ".1em", fontWeight: 700, display: "block", mb: 1.5 }}
+      >
+        {title}
+      </Typography>
+      <Stack spacing={2}>{children}</Stack>
+    </Box>
+  );
+}
+
+type VisibilityKey = "DRAFT" | "PRIVATE" | "PUBLIC";
+const VISIBILITY_META: Record<
+  VisibilityKey,
+  { icon: (p: SvgIconProps) => ReactNode; palette: "warning" | "primary" | "success" }
+> = {
+  DRAFT: { icon: (p) => <EditNoteOutlined {...p} />, palette: "warning" },
+  PRIVATE: { icon: (p) => <LockOutlined {...p} />, palette: "primary" },
+  PUBLIC: { icon: (p) => <PublicOutlined {...p} />, palette: "success" },
+};
+
+/** Visibility chooser as three explanatory cards (clearer than a dropdown). */
+function VisibilitySelector({
+  value,
+  onChange,
+}: {
+  value: VisibilityKey;
+  onChange: (v: VisibilityKey) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Stack spacing={1.25}>
+      {(["DRAFT", "PRIVATE", "PUBLIC"] as const).map((v) => {
+        const active = value === v;
+        const m = VISIBILITY_META[v];
+        return (
+          <Box
+            key={v}
+            role="radio"
+            aria-checked={active}
+            tabIndex={0}
+            onClick={() => onChange(v)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onChange(v);
+              }
+            }}
+            sx={(theme) => ({
+              display: "flex",
+              gap: 1.5,
+              alignItems: "flex-start",
+              p: 1.5,
+              cursor: "pointer",
+              borderRadius: `${tokens.radius.md}px`,
+              border: "1.5px solid",
+              borderColor: active ? `${m.palette}.main` : "divider",
+              bgcolor: active
+                ? alpha(theme.palette[m.palette].main, theme.palette.mode === "dark" ? 0.16 : 0.08)
+                : "transparent",
+              boxShadow: active
+                ? `0 0 0 3px ${alpha(theme.palette[m.palette].main, 0.16)}`
+                : "none",
+              transition: "all .14s",
+              "&:hover": { borderColor: `${m.palette}.main` },
+              "&:focus-visible": {
+                outline: "2px solid",
+                outlineColor: `${m.palette}.main`,
+                outlineOffset: 2,
+              },
+            })}
+          >
+            <Box
+              sx={(theme) => ({
+                width: 38,
+                height: 38,
+                borderRadius: `${tokens.radius.sm}px`,
+                display: "grid",
+                placeItems: "center",
+                flexShrink: 0,
+                bgcolor: alpha(
+                  theme.palette[m.palette].main,
+                  theme.palette.mode === "dark" ? 0.24 : 0.12,
+                ),
+                color: theme.palette[m.palette].main,
+              })}
+            >
+              {m.icon({ sx: { fontSize: 21 } })}
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 650 }}>
+                  {t(`teach.visibility.${v.toLowerCase()}`)}
+                </Typography>
+                {active ? (
+                  <CheckRounded sx={{ fontSize: 18, ml: "auto", color: `${m.palette}.main` }} />
+                ) : null}
+              </Stack>
+              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                {t(`teach.visibility.help.${v.toLowerCase()}`)}
+              </Typography>
+            </Box>
+          </Box>
+        );
+      })}
+    </Stack>
+  );
+}
+
+/** Parse a "x% y%" position string into numeric percentages (default centre). */
+function parsePosition(p: string): { x: number; y: number } {
+  const m = /(-?\d+(?:\.\d+)?)%\s+(-?\d+(?:\.\d+)?)%/.exec(p || "");
+  return m ? { x: Number(m[1]), y: Number(m[2]) } : { x: 50, y: 50 };
+}
+
+/**
+ * Cover image control: shows the cover in the SAME 16:9 frame as the course
+ * card, and lets the teacher drag the image to choose which part is visible
+ * (like repositioning a Facebook cover). The chosen focal point is saved as a
+ * background-position and applied identically on the public card.
+ */
+function CoverReposition({
+  url,
+  position,
+  onPosition,
+  onChange,
+  onRemove,
+}: {
+  url: string;
+  position: string;
+  onPosition: (p: string) => void;
+  onChange: () => void;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+  const frameRef = useRef<HTMLDivElement>(null);
+  const drag = useRef<null | {
+    sx: number;
+    sy: number;
+    px: number;
+    py: number;
+    w: number;
+    h: number;
+  }>(null);
+  const pos = parsePosition(position);
+
+  if (!url) {
+    return (
+      <Box
+        sx={{
+          aspectRatio: "16 / 9",
+          borderRadius: `${tokens.radius.md}px`,
+          border: "1px dashed",
+          borderColor: "divider",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 1.5,
+          textAlign: "center",
+          p: 2,
+        }}
+      >
+        <Typography variant="caption" color="text.secondary">
+          {t("teach.course.coverEmpty")}
+        </Typography>
+        <Button variant="outlined" startIcon={<ImageOutlined />} onClick={onChange}>
+          {t("teach.course.addCover")}
+        </Button>
+      </Box>
+    );
+  }
+
+  const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const el = frameRef.current;
+    if (!el) return;
+    el.setPointerCapture(e.pointerId);
+    const r = el.getBoundingClientRect();
+    drag.current = { sx: e.clientX, sy: e.clientY, px: pos.x, py: pos.y, w: r.width, h: r.height };
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const nx = Math.min(100, Math.max(0, d.px - ((e.clientX - d.sx) / d.w) * 100));
+    const ny = Math.min(100, Math.max(0, d.py - ((e.clientY - d.sy) / d.h) * 100));
+    onPosition(`${Math.round(nx)}% ${Math.round(ny)}%`);
+  };
+  const onPointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    drag.current = null;
+    try {
+      frameRef.current?.releasePointerCapture(e.pointerId);
+    } catch {
+      /* capture may already be released */
+    }
+  };
+
+  return (
+    <Box>
+      <Box
+        ref={frameRef}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        sx={{
+          position: "relative",
+          aspectRatio: "16 / 9",
+          borderRadius: `${tokens.radius.md}px`,
+          overflow: "hidden",
+          border: "1px solid",
+          borderColor: "divider",
+          cursor: "grab",
+          touchAction: "none",
+          userSelect: "none",
+          backgroundImage: `url(${url})`,
+          backgroundSize: "cover",
+          backgroundPosition: `${pos.x}% ${pos.y}%`,
+          "&:active": { cursor: "grabbing" },
+          "&:hover .cover-drag-hint": { opacity: 1 },
+        }}
+      >
+        <Box
+          className="cover-drag-hint"
+          sx={{
+            position: "absolute",
+            inset: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 0.75,
+            color: "#fff",
+            bgcolor: "rgba(15,16,32,0.32)",
+            opacity: 0,
+            transition: "opacity .18s",
+            pointerEvents: "none",
+            fontSize: 13,
+            fontWeight: 600,
+          }}
+        >
+          <OpenWithRounded sx={{ fontSize: 18 }} />
+          {t("teach.course.coverReposition")}
+        </Box>
+      </Box>
+      <Stack direction="row" spacing={1} sx={{ mt: 1.25, flexWrap: "wrap", alignItems: "center" }}>
+        <Button size="small" variant="outlined" startIcon={<ImageOutlined />} onClick={onChange}>
+          {t("teach.course.changeCover")}
+        </Button>
+        <Button
+          size="small"
+          startIcon={<RestartAltOutlined />}
+          sx={{ color: "text.secondary" }}
+          onClick={() => onPosition("50% 50%")}
+        >
+          {t("teach.course.resetPosition")}
+        </Button>
+        <Button
+          size="small"
+          color="error"
+          startIcon={<DeleteOutlined />}
+          sx={{ ml: "auto" }}
+          onClick={onRemove}
+        >
+          {t("common.delete")}
+        </Button>
+      </Stack>
     </Box>
   );
 }

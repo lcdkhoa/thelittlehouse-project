@@ -42,6 +42,7 @@ export const COURSE_CARD_SELECT = {
   title: true,
   excerpt: true,
   coverImage: true,
+  coverPosition: true,
   category: true,
   tags: true,
   visibility: true,

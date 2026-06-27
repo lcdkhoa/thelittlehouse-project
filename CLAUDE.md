@@ -98,6 +98,7 @@ Content routes follow a consistent contract using shared helpers in `src/lib/`:
 
 ## Conventions
 
+- **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.)
 - Path alias `@/*` → `src/*`.
 - Server-only modules import `"server-only"` at the top (`auth.ts`, `get-learning-post.ts`) — don't import these into client components.
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style; run `npm run format` before committing. Keep `npm run lint` and `npm run build` green before finishing a change.

@@ -39,6 +39,9 @@ module gating. Stay consistent with the design — do not improvise architecture
   Destructive migrations are hand-authored (see CLAUDE.md). The live schema is `littlehouse`
   (CLAUDE.md's "mayguy" is stale).
 - Server-only modules import `"server-only"`. Path alias `@/*` → `src/*`.
+- **Reuse shared components — don't duplicate.** Before adding a new component under `src/components/`,
+  search it for one with the same/similar role (e.g. the `Modern*` primitives). Use it if it fits; if it's
+  almost-right, **extend it (add a prop) and ask the user first** — never fork a near-duplicate.
 - MUI 9: use `sx` (no system props), `Drawer` → `slotProps.paper`, `Outlined` icons.
 - Keep `npm run lint` and `npm run build` green before finishing.
 

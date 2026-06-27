@@ -50,6 +50,11 @@ interface ModernHelpTooltipProps {
   variant?: ModernHelpTooltipVariant;
   /** Button (and icon) size. Defaults to "small". */
   size?: "small" | "medium";
+  /**
+   * Bare affordance: drop the tinted round background and shrink the icon, for
+   * subtle inline hints next to field labels. Defaults to false (round button).
+   */
+  bare?: boolean;
   /** Tooltip placement. Defaults to "top". */
   placement?: TooltipProps["placement"];
   /** Accessible label for the button. Defaults to "More information". */
@@ -71,6 +76,7 @@ export default function ModernHelpTooltip({
   html = false,
   variant = "help",
   size = "small",
+  bare = false,
   placement = "top",
   ariaLabel = "More information",
   sx,
@@ -80,7 +86,7 @@ export default function ModernHelpTooltip({
   const palette = theme.palette[VARIANT_PALETTE[variant]];
   const Icon = VARIANT_ICON[variant];
   const dim = size === "small" ? 24 : 32;
-  const iconSize = size === "small" ? 16 : 20;
+  const iconSize = bare ? 14 : size === "small" ? 16 : 20;
 
   // Surface styling (background, links, bold) is themed globally via the
   // MuiTooltip override in theme.ts — keep this component focused on the icon
@@ -105,14 +111,17 @@ export default function ModernHelpTooltip({
         aria-label={ariaLabel}
         sx={[
           {
-            width: dim,
-            height: dim,
+            width: bare ? "auto" : dim,
+            height: bare ? "auto" : dim,
+            p: bare ? 0.25 : undefined,
             color: palette.main,
             // Pure informational affordance — keep the default arrow cursor, not
             // the pointer/hand, so it doesn't read as a clickable action.
             cursor: "default",
-            backgroundColor: alpha(palette.main, isDark ? 0.16 : 0.1),
-            "&:hover": { backgroundColor: alpha(palette.main, isDark ? 0.26 : 0.18) },
+            backgroundColor: bare ? "transparent" : alpha(palette.main, isDark ? 0.16 : 0.1),
+            "&:hover": {
+              backgroundColor: bare ? "transparent" : alpha(palette.main, isDark ? 0.26 : 0.18),
+            },
           },
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}

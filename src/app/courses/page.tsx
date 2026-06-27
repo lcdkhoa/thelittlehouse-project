@@ -58,9 +58,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
     select: { category: true },
     distinct: ["category"],
   });
-  const categories = distinctCategories
-    .map((c) => c.category)
-    .filter((c): c is string => !!c);
+  const categories = distinctCategories.map((c) => c.category).filter((c): c is string => !!c);
 
   // 2. Fetch completed lesson IDs for this user
   const progressRows = user
@@ -86,6 +84,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
       title: true,
       excerpt: true,
       coverImage: true,
+      coverPosition: true,
       category: true,
       tags: true,
       visibility: true,
@@ -120,7 +119,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
               lastLessonId: true,
             },
           }
-         : false,
+        : false,
     },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
@@ -142,6 +141,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
               title: true,
               slug: true,
               coverImage: true,
+              coverPosition: true,
               category: true,
               excerpt: true,
               modules: {
@@ -179,7 +179,9 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
 
   // Serialize date objects safely
   const serializedCourses = JSON.parse(JSON.stringify(courses));
-  const serializedActiveEnrollment = activeEnrollment ? JSON.parse(JSON.stringify(activeEnrollment)) : null;
+  const serializedActiveEnrollment = activeEnrollment
+    ? JSON.parse(JSON.stringify(activeEnrollment))
+    : null;
 
   return (
     <CoursesIndexClient

@@ -164,6 +164,9 @@ model Course {
   excerpt     String
   description String?
   coverImage  String?
+  // Focal point for the cover image as a CSS background/object-position
+  // ("x% y%"), set via the editor's drag-to-reposition control. null = center.
+  coverPosition String?
   category    String?
   tags        String[]     @default([])
   visibility  Visibility   @default(DRAFT)

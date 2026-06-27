@@ -48,6 +48,7 @@ interface ClientCourse {
   title: string;
   excerpt: string | null;
   coverImage: string | null;
+  coverPosition: string | null;
   category: string | null;
   tags: string[];
   visibility: string;
@@ -64,6 +65,7 @@ interface ClientActiveCourse {
   title: string;
   slug: string;
   coverImage: string | null;
+  coverPosition: string | null;
   category: string | null;
   excerpt: string | null;
   modules: ClientModule[];
@@ -547,7 +549,7 @@ export default function CoursesIndexClient({
                             height: "100%",
                             backgroundImage: `url(${course.coverImage})`,
                             backgroundSize: "cover",
-                            backgroundPosition: "center",
+                            backgroundPosition: course.coverPosition ?? "center",
                             transition: "transform 0.5s ease",
                           }}
                         />
