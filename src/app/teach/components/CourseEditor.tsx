@@ -2,14 +2,28 @@
 
 import {
   Add,
-  ArrowDownward,
-  ArrowUpward,
+  ArrowBackRounded,
+  AutoStoriesOutlined,
+  ChatBubbleOutlineOutlined,
+  CheckCircleRounded,
+  CheckRounded,
   Close,
   DeleteOutlined,
+  DragIndicator,
   EditOutlined,
+  FactCheckOutlined,
+  FolderOutlined,
   ImageOutlined,
+  KeyboardArrowDownRounded,
+  LockOutlined,
+  MenuBookOutlined,
   OpenInNew,
-  TuneOutlined,
+  PublishOutlined,
+  RocketLaunchOutlined,
+  ScheduleOutlined,
+  SettingsOutlined,
+  SmartDisplayOutlined,
+  ViewModuleOutlined,
 } from "@mui/icons-material";
 import {
   Box,
@@ -19,17 +33,39 @@ import {
   Drawer,
   FormControlLabel,
   IconButton,
+  LinearProgress,
   MenuItem,
   Paper,
   Stack,
   Switch,
   Tooltip,
   Typography,
+  alpha,
+  type SvgIconProps,
 } from "@mui/material";
+import {
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  closestCenter,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DraggableAttributes,
+  type DraggableSyntheticListeners,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  arrayMove,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
@@ -39,6 +75,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { LESSON_TYPES } from "@/lib/validation";
 import type { SafeCourseDetail } from "@/utils/get-course";
+import type { LessonReadiness } from "@/utils/get-course-readiness";
 
 async function api(path: string, method: string, body?: unknown) {
   const res = await fetch(path, {
@@ -62,13 +99,101 @@ const toLocalInput = (d: Date | string | null): string => {
 type Module = SafeCourseDetail["modules"][number];
 type Lesson = Module["lessons"][number];
 type Section = Module["sections"][number];
+type LessonType = (typeof LESSON_TYPES)[number];
+type PaletteKey = "primary" | "secondary" | "success" | "error";
 
-export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
+// Each lesson type carries a fixed icon + palette colour so it reads the same
+// in the outline, the type picker and (eventually) the player. See design doc.
+const LESSON_TYPE_META: Record<
+  LessonType,
+  { icon: (p: SvgIconProps) => ReactNode; palette: PaletteKey }
+> = {
+  READING: { icon: (p) => <AutoStoriesOutlined {...p} />, palette: "primary" },
+  VIDEO: { icon: (p) => <SmartDisplayOutlined {...p} />, palette: "error" },
+  QUIZ: { icon: (p) => <FactCheckOutlined {...p} />, palette: "secondary" },
+  DISCUSSION: { icon: (p) => <ChatBubbleOutlineOutlined {...p} />, palette: "success" },
+};
+
+/** Soft-tinted square holding a lesson type's icon. */
+function LessonTypeIcon({ type, size = 32 }: { type: LessonType; size?: number }) {
+  const meta = LESSON_TYPE_META[type];
+  return (
+    <Box
+      sx={(theme) => ({
+        width: size,
+        height: size,
+        borderRadius: `${tokens.radius.sm}px`,
+        display: "grid",
+        placeItems: "center",
+        flexShrink: 0,
+        bgcolor: alpha(
+          theme.palette[meta.palette].main,
+          theme.palette.mode === "dark" ? 0.24 : 0.12,
+        ),
+        color: theme.palette[meta.palette].main,
+      })}
+    >
+      {meta.icon({ sx: { fontSize: Math.round(size * 0.55) } })}
+    </Box>
+  );
+}
+
+/** Drag handle wired to a dnd-kit sortable; shared by every reorderable row. */
+function DragHandle({
+  attributes,
+  listeners,
+  label,
+}: {
+  attributes: DraggableAttributes;
+  listeners: DraggableSyntheticListeners;
+  label: string;
+}) {
+  return (
+    <Tooltip title={label}>
+      <Box
+        component="span"
+        {...attributes}
+        {...listeners}
+        aria-label={label}
+        sx={{
+          display: "grid",
+          placeItems: "center",
+          cursor: "grab",
+          color: "text.disabled",
+          touchAction: "none",
+          borderRadius: `${tokens.radius.xs}px`,
+          "&:hover": { color: "text.secondary" },
+          "&:active": { cursor: "grabbing" },
+          "&:focus-visible": {
+            outline: "2px solid",
+            outlineColor: "primary.main",
+            outlineOffset: 1,
+          },
+        }}
+      >
+        <DragIndicator fontSize="small" />
+      </Box>
+    </Tooltip>
+  );
+}
+
+export default function CourseEditor({
+  course,
+  readiness,
+}: {
+  course: SafeCourseDetail;
+  readiness: LessonReadiness | null;
+}) {
   const router = useRouter();
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
 
   const run = async (fn: () => Promise<void>, successMsg?: string) => {
     setBusy(true);
@@ -135,106 +260,186 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
     onConfirm: () => void;
   }>(null);
 
-  const reorder = (
+  // Reorder via drag: drop the moved item into its new slot, then persist by
+  // reassigning each changed item the sortOrder value of its new position.
+  // The group keeps its own set of sortOrder "slots", so groups never collide.
+  const persistReorder = (
     list: { id: string; sortOrder: number }[],
-    index: number,
-    dir: -1 | 1,
+    oldIndex: number,
+    newIndex: number,
     patch: (id: string, sortOrder: number) => Promise<void>,
   ) => {
-    const target = index + dir;
-    if (target < 0 || target >= list.length) return;
-    const a = list[index];
-    const b = list[target];
+    if (oldIndex === newIndex || oldIndex < 0 || newIndex < 0) return;
+    const reordered = arrayMove(list, oldIndex, newIndex);
+    const slots = list
+      .map((i) => i.sortOrder)
+      .slice()
+      .sort((a, b) => a - b);
+    const updates = reordered
+      .map((item, idx) => ({ id: item.id, sortOrder: slots[idx], prev: item.sortOrder }))
+      .filter((u) => u.sortOrder !== u.prev);
+    if (updates.length === 0) return;
     run(async () => {
-      await Promise.all([patch(a.id, b.sortOrder), patch(b.id, a.sortOrder)]);
+      await Promise.all(updates.map((u) => patch(u.id, u.sortOrder)));
     });
   };
+
+  const onDragEnd =
+    (
+      list: { id: string; sortOrder: number }[],
+      patch: (id: string, sortOrder: number) => Promise<void>,
+    ) =>
+    ({ active, over }: DragEndEvent) => {
+      if (!over || active.id === over.id) return;
+      const ids = list.map((i) => i.id);
+      persistReorder(list, ids.indexOf(String(active.id)), ids.indexOf(String(over.id)), patch);
+    };
 
   // Lessons grouped within a module: ungrouped (sectionId null) + per section.
   const ungroupedLessons = (mod: Module) => mod.lessons.filter((l) => l.sectionId == null);
   const sectionLessons = (mod: Module, sectionId: string) =>
     mod.lessons.filter((l) => l.sectionId === sectionId);
 
-  // One lesson row. `list` is its sibling list (ungrouped or a section's lessons)
-  // so reorder swaps within that group only.
-  const lessonRow = (list: Lesson[], lesson: Lesson, li: number) => (
-    <Stack key={lesson.id} direction="row" sx={{ alignItems: "center", gap: 1, py: 0.5 }}>
-      <Chip size="small" label={lesson.type} variant="outlined" sx={{ minWidth: 92 }} />
-      <Typography variant="body2" sx={{ flex: 1 }}>
-        {lesson.title}
-      </Typography>
-      <IconButton
-        size="small"
-        disabled={busy || li === 0}
-        onClick={() =>
-          reorder(list, li, -1, (id, sortOrder) => api(`/api/lessons/${id}`, "PATCH", { sortOrder }))
-        }
-      >
-        <ArrowUpward fontSize="small" />
-      </IconButton>
-      <IconButton
-        size="small"
-        disabled={busy || li === list.length - 1}
-        onClick={() =>
-          reorder(list, li, 1, (id, sortOrder) => api(`/api/lessons/${id}`, "PATCH", { sortOrder }))
-        }
-      >
-        <ArrowDownward fontSize="small" />
-      </IconButton>
-      <IconButton size="small" component={Link} href={`/teach/lessons/${lesson.id}`}>
-        <EditOutlined fontSize="small" />
-      </IconButton>
-      <IconButton
-        size="small"
-        color="error"
-        onClick={() =>
-          setConfirmState({
-            message: t("teach.lesson.deleteConfirm", { title: lesson.title }),
-            onConfirm: () =>
-              run(() => api(`/api/lessons/${lesson.id}`, "DELETE"), t("teach.lesson.deleted")),
-          })
-        }
-      >
-        <DeleteOutlined fontSize="small" />
-      </IconButton>
-    </Stack>
+  // ── Course-level summary stats ──
+  const lessonCount = course.modules.reduce((n, m) => n + m.lessons.length, 0);
+  const gatedCount = course.modules.filter(
+    (m) => m.hasPassword || m.availableFrom || m.availableUntil,
+  ).length;
+  const totalMinutes = course.modules.reduce(
+    (n, m) => n + m.lessons.reduce((s, l) => s + (l.estimatedMinutes ?? 0), 0),
+    0,
+  );
+  const readyCount = readiness ? Object.values(readiness).filter(Boolean).length : 0;
+  const completionPct = lessonCount ? Math.round((readyCount / lessonCount) * 100) : 0;
+
+  const isDraft = course.visibility === "DRAFT";
+  const publish = () =>
+    run(async () => {
+      await api(`/api/courses/${course.id}`, "PATCH", { visibility: "PUBLIC" });
+    }, t("teach.course.metaSaved"));
+
+  const lessonMeta = (lesson: Lesson) => {
+    const label = t(`teach.lessonType.${lesson.type.toLowerCase()}.label`);
+    return lesson.estimatedMinutes
+      ? `${label} · ${t("teach.builder.minutes", { count: lesson.estimatedMinutes })}`
+      : label;
+  };
+
+  // One lesson row, sortable within its sibling group.
+  const lessonRow = (list: Lesson[], lesson: Lesson) => (
+    <SortableLessonRow
+      key={lesson.id}
+      lesson={lesson}
+      meta={lessonMeta(lesson)}
+      busy={busy}
+      incomplete={readiness ? readiness[lesson.id] === false : false}
+      incompleteLabel={t("teach.lesson.noContent")}
+      dragLabel={t("teach.common.moveUp")}
+      editLabel={t("teach.module.edit")}
+      deleteLabel={t("teach.lesson.deleteButton")}
+      onDelete={() =>
+        setConfirmState({
+          message: t("teach.lesson.deleteConfirm", { title: lesson.title }),
+          onConfirm: () =>
+            run(() => api(`/api/lessons/${lesson.id}`, "DELETE"), t("teach.lesson.deleted")),
+        })
+      }
+    />
+  );
+
+  const lessonIds = (list: Lesson[]) => list.map((l) => l.id);
+
+  const visibilityChip = (
+    <Chip
+      size="small"
+      label={t(`teach.visibility.${course.visibility.toLowerCase()}`)}
+      color={
+        course.visibility === "PUBLIC"
+          ? "success"
+          : course.visibility === "PRIVATE"
+            ? "info"
+            : "warning"
+      }
+      sx={{ fontWeight: 600, height: 24 }}
+    />
   );
 
   return (
-    <Box sx={{ maxWidth: tokens.layout.content, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
+    <Box
+      sx={{
+        maxWidth: tokens.layout.wide,
+        mx: "auto",
+        px: { xs: 2, md: 3 },
+        py: { xs: 3, md: 5 },
+      }}
+    >
       {/* Blocking spinner for every API call (save, create, delete, reorder)
           — all of them flow through run() which toggles `busy`. */}
       <LoadingOverlay open={busy} />
+
+      {/* ── Top bar: context + actions ── */}
+      <Button
+        component={Link}
+        href="/teach"
+        size="small"
+        startIcon={<ArrowBackRounded />}
+        sx={{ color: "text.secondary", mb: 1.5 }}
+      >
+        {t("teach.dashboard.title")}
+      </Button>
       <Stack
         direction="row"
         sx={{
-          alignItems: "center",
+          alignItems: "flex-start",
           justifyContent: "space-between",
+          gap: 2,
           mb: 3,
           flexWrap: "wrap",
-          gap: 1,
         }}
       >
-        <Button component={Link} href="/teach" size="small">
-          ← {t("teach.dashboard.title")}
-        </Button>
-        <Stack direction="row" spacing={1}>
+        <Box sx={{ minWidth: 0 }}>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
+            <Typography variant="h3" sx={{ wordBreak: "break-word" }}>
+              {course.title}
+            </Typography>
+            {visibilityChip}
+          </Stack>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mt: 0.5, fontFamily: "var(--font-mono)" }}
+          >
+            /courses/{course.slug}
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
           <Button
             size="small"
             variant="outlined"
-            startIcon={<TuneOutlined />}
+            startIcon={<SettingsOutlined />}
             onClick={() => setInfoOpen(true)}
           >
-            {t("teach.course.info")}
+            {t("teach.course.settings")}
           </Button>
           <Button
             component={Link}
             href={`/courses/${course.slug}?preview=1`}
             target="_blank"
             size="small"
+            variant="outlined"
             endIcon={<OpenInNew />}
           >
             {t("teach.common.preview")}
+          </Button>
+          <Button
+            size="small"
+            variant="contained"
+            color={isDraft ? "primary" : "success"}
+            startIcon={isDraft ? <PublishOutlined /> : <CheckCircleRounded />}
+            disabled={busy || !isDraft}
+            onClick={isDraft ? publish : undefined}
+          >
+            {isDraft ? t("teach.course.publish") : t("teach.course.published")}
           </Button>
         </Stack>
       </Stack>
@@ -245,18 +450,81 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
         </ModernAlert>
       ) : null}
 
-      {/* Show the course title as context now that info is in the drawer. */}
-      <Typography variant="h3" sx={{ mb: 0.5 }}>
-        {course.title}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        /{course.slug}
-        {course.visibility === "DRAFT"
-          ? ` · ${t("teach.visibility.draft")}`
-          : course.visibility === "PRIVATE"
-            ? ` · ${t("teach.visibility.private")}`
-            : ""}
-      </Typography>
+      {/* ── Summary strip ── */}
+      {course.modules.length > 0 ? (
+        <Paper
+          variant="outlined"
+          sx={{
+            borderRadius: `${tokens.radius.md}px`,
+            p: { xs: 2, sm: 2.5 },
+            mb: 3,
+            display: "flex",
+            flexWrap: "wrap",
+            gap: { xs: 2.5, sm: 4 },
+          }}
+        >
+          <SummaryStat
+            icon={<ViewModuleOutlined />}
+            palette="primary"
+            value={course.modules.length}
+            label={t("teach.course.summaryModules")}
+          />
+          <SummaryStat
+            icon={<MenuBookOutlined />}
+            palette="success"
+            value={lessonCount}
+            label={t("teach.course.summaryLessons")}
+          />
+          {gatedCount > 0 ? (
+            <SummaryStat
+              icon={<LockOutlined />}
+              palette="warning"
+              value={gatedCount}
+              label={t("teach.course.summaryLocked")}
+            />
+          ) : null}
+          {totalMinutes > 0 ? (
+            <SummaryStat
+              icon={<ScheduleOutlined />}
+              palette="info"
+              value={t("teach.builder.minutes", { count: totalMinutes })}
+              label={t("teach.course.summaryDuration")}
+            />
+          ) : null}
+          {readiness && lessonCount > 0 ? (
+            <Box
+              sx={{
+                flex: { xs: "1 1 100%", md: "1 1 240px" },
+                minWidth: 200,
+                ml: { md: "auto" },
+                alignSelf: "center",
+              }}
+            >
+              <Stack
+                direction="row"
+                sx={{ justifyContent: "space-between", alignItems: "baseline", mb: 0.75 }}
+              >
+                <Typography variant="caption" color="text.secondary">
+                  {t("teach.course.completeness")}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color={completionPct === 100 ? "success.main" : "text.secondary"}
+                  sx={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}
+                >
+                  {t("teach.course.completenessDetail", { ready: readyCount, total: lessonCount })}
+                </Typography>
+              </Stack>
+              <LinearProgress
+                variant="determinate"
+                value={completionPct}
+                color={completionPct === 100 ? "success" : "primary"}
+                sx={{ height: 8, borderRadius: `${tokens.radius.pill}px` }}
+              />
+            </Box>
+          ) : null}
+        </Paper>
+      ) : null}
 
       {/* ── Course metadata drawer (right) ── */}
       <Drawer
@@ -421,206 +689,270 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
         onSelect={(img) => setMeta((m) => ({ ...m, coverImage: img.url }))}
       />
 
-      {/* ── Modules ── */}
-      <Stack
-        direction="row"
-        sx={{ alignItems: "center", justifyContent: "space-between", mb: 1.5 }}
+      {/* ── Builder: content (left) + reference aside (right) ── */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) 296px" },
+          gap: { xs: 3, md: 0 },
+          alignItems: "stretch",
+        }}
       >
-        <Typography variant="h5">{t("teach.course.content")}</Typography>
-        <Button
-          startIcon={<Add />}
-          onClick={() =>
-            setModuleDialog({
-              mode: "create",
-              data: { sortOrder: course.modules.length },
-            })
-          }
-        >
-          {t("teach.module.add")}
-        </Button>
-      </Stack>
+        <Box sx={{ minWidth: 0, pr: { md: 3 } }}>
+          {/* ── Modules ── */}
+          <Stack
+            direction="row"
+            sx={{ alignItems: "baseline", justifyContent: "space-between", gap: 2 }}
+          >
+            <Typography variant="h5">{t("teach.builder.heading")}</Typography>
+            {course.modules.length > 0 ? (
+              <Button
+                startIcon={<Add />}
+                onClick={() =>
+                  setModuleDialog({ mode: "create", data: { sortOrder: course.modules.length } })
+                }
+              >
+                {t("teach.module.add")}
+              </Button>
+            ) : null}
+          </Stack>
+          {course.modules.length > 0 ? (
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              {t("teach.builder.hint")}
+            </Typography>
+          ) : null}
 
-      <Stack spacing={2}>
-        {course.modules.map((mod, mi) => (
-          <Paper key={mod.id} variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
-            <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
-              <Typography variant="h6" sx={{ flex: 1 }}>
-                {mod.title}
-              </Typography>
-              {mod.hasPassword ? (
-                <Chip size="small" color="warning" label={t("teach.module.passwordChip")} />
-              ) : null}
-              {mod.availableFrom || mod.availableUntil ? (
-                <Chip size="small" color="info" label={t("teach.module.scheduleChip")} />
-              ) : null}
-              <Tooltip title={t("teach.common.moveUp")}>
-                <span>
-                  <IconButton
-                    size="small"
-                    disabled={busy || mi === 0}
-                    onClick={() =>
-                      reorder(course.modules, mi, -1, (id, sortOrder) =>
-                        api(`/api/modules/${id}`, "PATCH", { sortOrder }),
-                      )
-                    }
-                  >
-                    <ArrowUpward fontSize="small" />
-                  </IconButton>
-                </span>
-              </Tooltip>
-              <Tooltip title={t("teach.common.moveDown")}>
-                <span>
-                  <IconButton
-                    size="small"
-                    disabled={busy || mi === course.modules.length - 1}
-                    onClick={() =>
-                      reorder(course.modules, mi, 1, (id, sortOrder) =>
-                        api(`/api/modules/${id}`, "PATCH", { sortOrder }),
-                      )
-                    }
-                  >
-                    <ArrowDownward fontSize="small" />
-                  </IconButton>
-                </span>
-              </Tooltip>
-              <Tooltip title={t("teach.module.edit")}>
-                <IconButton
-                  size="small"
-                  onClick={() => setModuleDialog({ mode: "edit", data: mod })}
-                >
-                  <EditOutlined fontSize="small" />
-                </IconButton>
-              </Tooltip>
-              <Tooltip title={t("teach.module.delete")}>
-                <IconButton
-                  size="small"
-                  color="error"
-                  onClick={() =>
-                    setConfirmState({
-                      message: t("teach.module.deleteConfirm", { title: mod.title }),
-                      onConfirm: () =>
-                        run(() => api(`/api/modules/${mod.id}`, "DELETE"), t("teach.module.deleted")),
-                    })
-                  }
-                >
-                  <DeleteOutlined fontSize="small" />
-                </IconButton>
-              </Tooltip>
-            </Stack>
-
-            <Divider sx={{ my: 1.5 }} />
-
-            <Stack spacing={0.5}>
-              {/* Ungrouped lessons (render directly under the module). */}
-              {ungroupedLessons(mod).map((lesson, li) =>
-                lessonRow(ungroupedLessons(mod), lesson, li),
+          {course.modules.length === 0 ? (
+            <OnboardingEmpty
+              onAdd={() => setModuleDialog({ mode: "create", data: { sortOrder: 0 } })}
+            />
+          ) : (
+            <DndContext
+              id={`dnd-modules-${course.id}`}
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={onDragEnd(course.modules, (id, sortOrder) =>
+                api(`/api/modules/${id}`, "PATCH", { sortOrder }),
               )}
-              <Box>
-                <Button
-                  size="small"
-                  startIcon={<Add />}
-                  onClick={() => setLessonDialog({ moduleId: mod.id, sectionId: null })}
-                >
-                  {t("teach.lesson.add")}
-                </Button>
-              </Box>
-
-              {/* Sub-modules (lesson groups). */}
-              {mod.sections.map((section: Section, si: number) => (
-                <Box
-                  key={section.id}
-                  sx={{ mt: 1, pl: 1.5, borderLeft: "2px solid", borderColor: "divider" }}
-                >
-                  <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                    <Typography variant="subtitle2" sx={{ flex: 1 }}>
-                      {section.title}
-                    </Typography>
-                    <IconButton
-                      size="small"
-                      disabled={busy || si === 0}
-                      onClick={() =>
-                        reorder(mod.sections, si, -1, (id, sortOrder) =>
-                          api(`/api/sections/${id}`, "PATCH", { sortOrder }),
-                        )
+            >
+              <SortableContext
+                items={course.modules.map((m) => m.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <Stack spacing={2}>
+                  {course.modules.map((mod, mi) => (
+                    <SortableModuleCard
+                      key={mod.id}
+                      id={mod.id}
+                      index={mi}
+                      locked={mod.hasPassword || !!mod.availableFrom || !!mod.availableUntil}
+                      busy={busy}
+                      dragLabel={t("teach.common.moveUp")}
+                      title={mod.title}
+                      subline={[
+                        t("teach.builder.lessonsCount", { count: mod.lessons.length }),
+                        mod.sections.length
+                          ? t("teach.builder.sectionsCount", { count: mod.sections.length })
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      chips={
+                        <>
+                          {mod.hasPassword ? (
+                            <Chip
+                              size="small"
+                              color="warning"
+                              variant="outlined"
+                              icon={<LockOutlined sx={{ fontSize: 14 }} />}
+                              label={t("teach.module.passwordChip")}
+                              sx={{ height: 22 }}
+                            />
+                          ) : null}
+                          {mod.availableFrom || mod.availableUntil ? (
+                            <Chip
+                              size="small"
+                              color="info"
+                              variant="outlined"
+                              icon={<ScheduleOutlined sx={{ fontSize: 14 }} />}
+                              label={t("teach.module.scheduleChip")}
+                              sx={{ height: 22 }}
+                            />
+                          ) : null}
+                        </>
                       }
-                    >
-                      <ArrowUpward fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      disabled={busy || si === mod.sections.length - 1}
-                      onClick={() =>
-                        reorder(mod.sections, si, 1, (id, sortOrder) =>
-                          api(`/api/sections/${id}`, "PATCH", { sortOrder }),
-                        )
-                      }
-                    >
-                      <ArrowDownward fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      onClick={() =>
-                        setSectionDialog({
-                          moduleId: mod.id,
-                          mode: "edit",
-                          data: { id: section.id, title: section.title },
-                        })
-                      }
-                    >
-                      <EditOutlined fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      color="error"
-                      onClick={() =>
+                      onEdit={() => setModuleDialog({ mode: "edit", data: mod })}
+                      editLabel={t("teach.module.edit")}
+                      deleteLabel={t("teach.module.delete")}
+                      onDelete={() =>
                         setConfirmState({
-                          message: t("teach.section.deleteConfirm", { title: section.title }),
+                          message: t("teach.module.deleteConfirm", { title: mod.title }),
                           onConfirm: () =>
                             run(
-                              () => api(`/api/sections/${section.id}`, "DELETE"),
-                              t("teach.section.deleted"),
+                              () => api(`/api/modules/${mod.id}`, "DELETE"),
+                              t("teach.module.deleted"),
                             ),
                         })
                       }
                     >
-                      <DeleteOutlined fontSize="small" />
-                    </IconButton>
-                  </Stack>
-                  <Stack spacing={0.5} sx={{ mt: 0.5 }}>
-                    {sectionLessons(mod, section.id).map((lesson, li) =>
-                      lessonRow(sectionLessons(mod, section.id), lesson, li),
-                    )}
-                  </Stack>
-                  <Box>
-                    <Button
-                      size="small"
-                      startIcon={<Add />}
-                      onClick={() => setLessonDialog({ moduleId: mod.id, sectionId: section.id })}
-                    >
-                      {t("teach.lesson.add")}
-                    </Button>
-                  </Box>
-                </Box>
-              ))}
+                      {/* Ungrouped lessons (render directly under the module). */}
+                      <DndContext
+                        id={`dnd-ungrouped-${mod.id}`}
+                        sensors={sensors}
+                        collisionDetection={closestCenter}
+                        onDragEnd={onDragEnd(ungroupedLessons(mod), (id, sortOrder) =>
+                          api(`/api/lessons/${id}`, "PATCH", { sortOrder }),
+                        )}
+                      >
+                        <SortableContext
+                          items={lessonIds(ungroupedLessons(mod))}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          <Stack spacing={0.25}>
+                            {ungroupedLessons(mod).map((lesson) =>
+                              lessonRow(ungroupedLessons(mod), lesson),
+                            )}
+                          </Stack>
+                        </SortableContext>
+                      </DndContext>
 
-              <Box sx={{ mt: 1 }}>
-                <Button
-                  size="small"
-                  startIcon={<Add />}
-                  onClick={() => setSectionDialog({ moduleId: mod.id, mode: "create" })}
-                >
-                  {t("teach.section.add")}
-                </Button>
-              </Box>
-            </Stack>
-          </Paper>
-        ))}
-        {course.modules.length === 0 ? (
-          <Typography variant="body2" color="text.secondary">
-            {t("teach.module.empty")}
-          </Typography>
-        ) : null}
-      </Stack>
+                      {/* Sub-modules (lesson groups). */}
+                      <DndContext
+                        id={`dnd-sections-${mod.id}`}
+                        sensors={sensors}
+                        collisionDetection={closestCenter}
+                        onDragEnd={onDragEnd(mod.sections, (id, sortOrder) =>
+                          api(`/api/sections/${id}`, "PATCH", { sortOrder }),
+                        )}
+                      >
+                        <SortableContext
+                          items={mod.sections.map((s) => s.id)}
+                          strategy={verticalListSortingStrategy}
+                        >
+                          {mod.sections.map((section: Section) => (
+                            <SortableSection
+                              key={section.id}
+                              id={section.id}
+                              busy={busy}
+                              dragLabel={t("teach.common.moveUp")}
+                              title={section.title}
+                              count={t("teach.builder.lessonsCount", {
+                                count: sectionLessons(mod, section.id).length,
+                              })}
+                              editLabel={t("teach.section.edit")}
+                              deleteLabel={t("teach.section.deleteConfirm", {
+                                title: section.title,
+                              })}
+                              onEdit={() =>
+                                setSectionDialog({
+                                  moduleId: mod.id,
+                                  mode: "edit",
+                                  data: { id: section.id, title: section.title },
+                                })
+                              }
+                              onDelete={() =>
+                                setConfirmState({
+                                  message: t("teach.section.deleteConfirm", {
+                                    title: section.title,
+                                  }),
+                                  onConfirm: () =>
+                                    run(
+                                      () => api(`/api/sections/${section.id}`, "DELETE"),
+                                      t("teach.section.deleted"),
+                                    ),
+                                })
+                              }
+                            >
+                              <DndContext
+                                id={`dnd-section-lessons-${section.id}`}
+                                sensors={sensors}
+                                collisionDetection={closestCenter}
+                                onDragEnd={onDragEnd(
+                                  sectionLessons(mod, section.id),
+                                  (id, sortOrder) =>
+                                    api(`/api/lessons/${id}`, "PATCH", { sortOrder }),
+                                )}
+                              >
+                                <SortableContext
+                                  items={lessonIds(sectionLessons(mod, section.id))}
+                                  strategy={verticalListSortingStrategy}
+                                >
+                                  <Stack spacing={0.25}>
+                                    {sectionLessons(mod, section.id).map((lesson) =>
+                                      lessonRow(sectionLessons(mod, section.id), lesson),
+                                    )}
+                                  </Stack>
+                                </SortableContext>
+                              </DndContext>
+                              <Button
+                                size="small"
+                                startIcon={<Add />}
+                                sx={{ mt: 0.5, color: "text.secondary" }}
+                                onClick={() =>
+                                  setLessonDialog({ moduleId: mod.id, sectionId: section.id })
+                                }
+                              >
+                                {t("teach.lesson.addToSection")}
+                              </Button>
+                            </SortableSection>
+                          ))}
+                        </SortableContext>
+                      </DndContext>
+
+                      {/* Module-level add actions */}
+                      <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: "wrap" }}>
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          startIcon={<Add />}
+                          onClick={() => setLessonDialog({ moduleId: mod.id, sectionId: null })}
+                        >
+                          {t("teach.lesson.add")}
+                        </Button>
+                        <Button
+                          size="small"
+                          startIcon={<FolderOutlined />}
+                          sx={{ color: "text.secondary" }}
+                          onClick={() => setSectionDialog({ moduleId: mod.id, mode: "create" })}
+                        >
+                          {t("teach.section.add")}
+                        </Button>
+                      </Stack>
+                    </SortableModuleCard>
+                  ))}
+                </Stack>
+              </SortableContext>
+            </DndContext>
+          )}
+
+          {/* Add-module footer button (when modules exist) */}
+          {course.modules.length > 0 ? (
+            <Button
+              fullWidth
+              startIcon={<Add />}
+              onClick={() =>
+                setModuleDialog({ mode: "create", data: { sortOrder: course.modules.length } })
+              }
+              sx={{
+                mt: 2,
+                py: 1.5,
+                border: "1px dashed",
+                borderColor: "divider",
+                borderRadius: `${tokens.radius.md}px`,
+                color: "primary.main",
+                "&:hover": {
+                  borderColor: "primary.main",
+                  bgcolor: "action.hover",
+                  borderStyle: "solid",
+                },
+              }}
+            >
+              {t("teach.module.add")}
+            </Button>
+          ) : null}
+        </Box>
+        <BuilderAside course={course} />
+      </Box>
 
       {moduleDialog ? (
         <ModuleDialog
@@ -636,9 +968,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
                 else await api(`/api/modules/${moduleDialog.data.id}`, "PATCH", body);
                 setModuleDialog(null);
               },
-              moduleDialog.mode === "create"
-                ? t("teach.module.added")
-                : t("teach.module.updated"),
+              moduleDialog.mode === "create" ? t("teach.module.added") : t("teach.module.updated"),
             )
           }
         />
@@ -646,15 +976,14 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
 
       {lessonDialog ? (
         <LessonDialog
-          sortOrder={
-            course.modules.find((m) => m.id === lessonDialog.moduleId)?.lessons.length ?? 0
-          }
           busy={busy}
           onClose={() => setLessonDialog(null)}
           onSubmit={(body) =>
             run(async () => {
+              const mod = course.modules.find((m) => m.id === lessonDialog.moduleId);
               await api(`/api/modules/${lessonDialog.moduleId}/lessons`, "POST", {
                 ...body,
+                sortOrder: mod?.lessons.length ?? 0,
                 sectionId: lessonDialog.sectionId,
               });
               setLessonDialog(null);
@@ -715,6 +1044,623 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
       >
         <Typography variant="body2">{confirmState?.message}</Typography>
       </ModernDialog>
+    </Box>
+  );
+}
+
+/** One stat in the course summary strip. */
+function SummaryStat({
+  icon,
+  value,
+  label,
+  palette,
+}: {
+  icon: ReactNode;
+  value: ReactNode;
+  label: string;
+  palette: "primary" | "secondary" | "success" | "error" | "warning" | "info";
+}) {
+  return (
+    <Stack direction="row" sx={{ alignItems: "center", gap: 1.25 }}>
+      <Box
+        sx={(theme) => ({
+          width: 38,
+          height: 38,
+          borderRadius: `${tokens.radius.sm}px`,
+          display: "grid",
+          placeItems: "center",
+          bgcolor: alpha(theme.palette[palette].main, theme.palette.mode === "dark" ? 0.24 : 0.12),
+          color: theme.palette[palette].main,
+          "& svg": { fontSize: 20 },
+        })}
+      >
+        {icon}
+      </Box>
+      <Box>
+        <Typography variant="h6" sx={{ lineHeight: 1.1 }}>
+          {value}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {label}
+        </Typography>
+      </Box>
+    </Stack>
+  );
+}
+
+/** Module card — sortable, with number badge, accent stripe and gating chips. */
+function SortableModuleCard({
+  id,
+  index,
+  locked,
+  busy,
+  dragLabel,
+  title,
+  subline,
+  chips,
+  onEdit,
+  editLabel,
+  onDelete,
+  deleteLabel,
+  children,
+}: {
+  id: string;
+  index: number;
+  locked: boolean;
+  busy: boolean;
+  dragLabel: string;
+  title: string;
+  subline: string;
+  chips: ReactNode;
+  onEdit: () => void;
+  editLabel: string;
+  onDelete: () => void;
+  deleteLabel: string;
+  children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    disabled: busy,
+  });
+  const accent: PaletteKey = locked ? "secondary" : "primary";
+
+  return (
+    <Paper
+      ref={setNodeRef}
+      variant="outlined"
+      sx={{
+        position: "relative",
+        borderRadius: `${tokens.radius.md}px`,
+        overflow: "hidden",
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.6 : 1,
+        boxShadow: isDragging ? 8 : "none",
+        "&::before": {
+          content: '""',
+          position: "absolute",
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 4,
+          bgcolor: `${accent}.main`,
+        },
+        "&:hover .mod-actions": { opacity: 1 },
+      }}
+    >
+      <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, p: 2, pl: 2.25 }}>
+        <DragHandle attributes={attributes} listeners={listeners} label={dragLabel} />
+        <Box
+          sx={{
+            flexShrink: 0,
+            width: 34,
+            height: 34,
+            borderRadius: `${tokens.radius.sm}px`,
+            display: "grid",
+            placeItems: "center",
+            color: "#fff",
+            fontFamily: "var(--font-display)",
+            fontWeight: 700,
+            background: (theme) =>
+              `linear-gradient(135deg, ${theme.palette[accent].light}, ${theme.palette[accent].dark})`,
+          }}
+        >
+          {index + 1}
+        </Box>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+            <Typography variant="h6" sx={{ fontSize: 16 }}>
+              {title}
+            </Typography>
+            {chips}
+          </Stack>
+          <Typography variant="caption" color="text.secondary">
+            {subline}
+          </Typography>
+        </Box>
+        <Stack
+          direction="row"
+          spacing={0.25}
+          className="mod-actions"
+          sx={{ opacity: { xs: 1, md: 0.45 }, transition: "opacity .15s" }}
+        >
+          <Tooltip title={editLabel}>
+            <IconButton size="small" onClick={onEdit}>
+              <EditOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={deleteLabel}>
+            <IconButton size="small" color="error" onClick={onDelete}>
+              <DeleteOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Stack>
+      </Stack>
+      <Divider />
+      <Box sx={{ p: 2, pt: 1.5 }}>{children}</Box>
+    </Paper>
+  );
+}
+
+/** A single lesson row — sortable, with coloured type icon + hover actions. */
+function SortableLessonRow({
+  lesson,
+  meta,
+  busy,
+  incomplete,
+  incompleteLabel,
+  dragLabel,
+  editLabel,
+  deleteLabel,
+  onDelete,
+}: {
+  lesson: Lesson;
+  meta: string;
+  busy: boolean;
+  incomplete: boolean;
+  incompleteLabel: string;
+  dragLabel: string;
+  editLabel: string;
+  deleteLabel: string;
+  onDelete: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: lesson.id,
+    disabled: busy,
+  });
+
+  return (
+    <Stack
+      ref={setNodeRef}
+      direction="row"
+      sx={{
+        alignItems: "center",
+        gap: 1,
+        px: 1,
+        py: 0.75,
+        borderRadius: `${tokens.radius.sm}px`,
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.6 : 1,
+        bgcolor: isDragging ? "action.hover" : "transparent",
+        "&:hover": { bgcolor: "action.hover" },
+        "&:hover .lesson-actions": { opacity: 1 },
+      }}
+    >
+      <DragHandle attributes={attributes} listeners={listeners} label={dragLabel} />
+      <LessonTypeIcon type={lesson.type} />
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
+          {lesson.title}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {meta}
+        </Typography>
+      </Box>
+      {incomplete ? (
+        <Chip
+          size="small"
+          color="warning"
+          variant="outlined"
+          label={incompleteLabel}
+          sx={{ height: 22, fontSize: 11, flexShrink: 0 }}
+        />
+      ) : null}
+      <Stack
+        direction="row"
+        spacing={0.25}
+        className="lesson-actions"
+        sx={{ opacity: { xs: 1, md: 0 }, transition: "opacity .15s" }}
+      >
+        <Tooltip title={editLabel}>
+          <IconButton size="small" component={Link} href={`/teach/lessons/${lesson.id}`}>
+            <EditOutlined fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title={deleteLabel}>
+          <IconButton size="small" color="error" onClick={onDelete}>
+            <DeleteOutlined fontSize="small" />
+          </IconButton>
+        </Tooltip>
+      </Stack>
+    </Stack>
+  );
+}
+
+/** A sub-module (lesson group) — sortable, indented, with its own lessons. */
+function SortableSection({
+  id,
+  title,
+  count,
+  busy,
+  dragLabel,
+  onEdit,
+  editLabel,
+  onDelete,
+  deleteLabel,
+  children,
+}: {
+  id: string;
+  title: string;
+  count: string;
+  busy: boolean;
+  dragLabel: string;
+  onEdit: () => void;
+  editLabel: string;
+  onDelete: () => void;
+  deleteLabel: string;
+  children: ReactNode;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    disabled: busy,
+  });
+
+  return (
+    <Box
+      ref={setNodeRef}
+      sx={{
+        mt: 1,
+        p: 1.25,
+        borderRadius: `${tokens.radius.sm}px`,
+        bgcolor: "action.hover",
+        border: "1px solid",
+        borderColor: "divider",
+        transform: CSS.Transform.toString(transform),
+        transition,
+        opacity: isDragging ? 0.6 : 1,
+        "&:hover .section-actions": { opacity: 1 },
+      }}
+    >
+      <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, pb: 0.5 }}>
+        <DragHandle attributes={attributes} listeners={listeners} label={dragLabel} />
+        <FolderOutlined sx={{ fontSize: 17, color: "text.secondary" }} />
+        <Typography variant="subtitle2" sx={{ flex: 1, minWidth: 0, fontWeight: 600 }} noWrap>
+          {title}
+        </Typography>
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ fontFamily: "var(--font-mono)" }}
+        >
+          {count}
+        </Typography>
+        <Stack
+          direction="row"
+          spacing={0.25}
+          className="section-actions"
+          sx={{ opacity: { xs: 1, md: 0.45 }, transition: "opacity .15s" }}
+        >
+          <Tooltip title={editLabel}>
+            <IconButton size="small" onClick={onEdit}>
+              <EditOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={deleteLabel}>
+            <IconButton size="small" color="error" onClick={onDelete}>
+              <DeleteOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        </Stack>
+      </Stack>
+      <Box sx={{ pl: 1 }}>{children}</Box>
+    </Box>
+  );
+}
+
+/** Onboarding empty-state shown when a course has no modules yet. */
+function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
+  const { t } = useTranslation();
+  const steps = [
+    t("teach.onboarding.step1"),
+    t("teach.onboarding.step2"),
+    t("teach.onboarding.step3"),
+    t("teach.onboarding.step4"),
+  ];
+  return (
+    <Paper
+      variant="outlined"
+      sx={{
+        mt: 2,
+        p: { xs: 3, sm: 5 },
+        borderRadius: `${tokens.radius.md}px`,
+        borderStyle: "dashed",
+        textAlign: "center",
+      }}
+    >
+      <Box
+        sx={{
+          width: 56,
+          height: 56,
+          mx: "auto",
+          mb: 2,
+          borderRadius: `${tokens.radius.md}px`,
+          display: "grid",
+          placeItems: "center",
+          color: "#fff",
+          background: (theme) =>
+            `linear-gradient(135deg, ${theme.palette.primary.light}, ${theme.palette.primary.dark})`,
+          "& svg": { fontSize: 28 },
+        }}
+      >
+        <MenuBookOutlined />
+      </Box>
+      <Typography variant="h5">{t("teach.onboarding.title")}</Typography>
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        sx={{ mt: 1, mb: 3, maxWidth: 460, mx: "auto" }}
+      >
+        {t("teach.onboarding.body")}
+      </Typography>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ justifyContent: "center", flexWrap: "wrap", gap: 1, mb: 3 }}
+      >
+        {steps.map((label, i) => (
+          <Chip
+            key={i}
+            label={label}
+            variant="outlined"
+            icon={
+              <Box
+                component="span"
+                sx={{
+                  width: 18,
+                  height: 18,
+                  borderRadius: "50%",
+                  bgcolor: "primary.main",
+                  color: "#fff",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  display: "grid",
+                  placeItems: "center",
+                }}
+              >
+                {i + 1}
+              </Box>
+            }
+            sx={{ "& .MuiChip-icon": { ml: 0.75 } }}
+          />
+        ))}
+      </Stack>
+      <Button variant="contained" size="large" startIcon={<RocketLaunchOutlined />} onClick={onAdd}>
+        {t("teach.onboarding.cta")}
+      </Button>
+    </Paper>
+  );
+}
+
+/**
+ * Live outline of THIS course — titles only, nested by the real hierarchy
+ * (Course → Chapter → Section → Lesson), so the teacher sees their structure at
+ * a glance. Colour-coded dots mirror the level scheme; lessons use their type
+ * colour. Mirrors the canvas order (ungrouped lessons before sections).
+ */
+function CourseOutline({ course }: { course: SafeCourseDetail }) {
+  const { t } = useTranslation();
+  type Row = { key: string; depth: number; label: string; dot: string; bold?: boolean };
+  const rows: Row[] = [
+    { key: course.id, depth: 0, label: course.title, dot: "text.primary", bold: true },
+  ];
+  for (const mod of course.modules) {
+    rows.push({ key: `m-${mod.id}`, depth: 1, label: mod.title, dot: "primary.main" });
+    for (const l of mod.lessons.filter((x) => x.sectionId == null))
+      rows.push({
+        key: l.id,
+        depth: 2,
+        label: l.title,
+        dot: `${LESSON_TYPE_META[l.type].palette}.main`,
+      });
+    for (const sec of mod.sections) {
+      rows.push({ key: `s-${sec.id}`, depth: 2, label: sec.title, dot: "text.disabled" });
+      for (const l of mod.lessons.filter((x) => x.sectionId === sec.id))
+        rows.push({
+          key: l.id,
+          depth: 3,
+          label: l.title,
+          dot: `${LESSON_TYPE_META[l.type].palette}.main`,
+        });
+    }
+  }
+
+  // Track overflow so we can fade the top/bottom edges as a "more content" hint.
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [over, setOver] = useState({ top: false, bottom: false });
+  const updateOverflow = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    setOver({
+      top: el.scrollTop > 4,
+      bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 4,
+    });
+  };
+  useEffect(() => {
+    updateOverflow();
+    window.addEventListener("resize", updateOverflow);
+    return () => window.removeEventListener("resize", updateOverflow);
+    // Recompute when the outline content changes (rows length is a good proxy).
+  }, [rows.length]);
+
+  return (
+    <Paper variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px`, p: 2 }}>
+      <Typography variant="subtitle2" sx={{ fontWeight: 650, mb: 1 }}>
+        {t("teach.builder.outlineTitle")}
+      </Typography>
+      {course.modules.length === 0 ? (
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ display: "block", lineHeight: 1.5 }}
+        >
+          {t("teach.builder.outlineEmpty")}
+        </Typography>
+      ) : (
+        <Box sx={{ position: "relative" }}>
+          <Box
+            ref={scrollRef}
+            onScroll={updateOverflow}
+            sx={(theme) => ({
+              maxHeight: "360px",
+              overflowY: "auto",
+              pr: 0.5,
+              // Scrollbar hidden by default, revealed on hover.
+              scrollbarWidth: "thin",
+              scrollbarColor: "transparent transparent",
+              "&:hover": { scrollbarColor: `${theme.palette.divider} transparent` },
+              "&::-webkit-scrollbar": { width: 6 },
+              "&::-webkit-scrollbar-track": { background: "transparent" },
+              "&::-webkit-scrollbar-thumb": {
+                backgroundColor: "transparent",
+                borderRadius: 8,
+                transition: "background-color .2s",
+              },
+              "&:hover::-webkit-scrollbar-thumb": { backgroundColor: theme.palette.divider },
+            })}
+          >
+            {rows.map((r) => (
+              <Stack
+                key={r.key}
+                direction="row"
+                sx={{ alignItems: "center", gap: 1, py: 0.4, pl: r.depth * 1.75 }}
+              >
+                <Box
+                  sx={{
+                    width: r.bold ? 9 : 7,
+                    height: r.bold ? 9 : 7,
+                    borderRadius: "2px",
+                    bgcolor: r.dot,
+                    flexShrink: 0,
+                  }}
+                />
+                <Typography
+                  variant="body2"
+                  noWrap
+                  title={r.label}
+                  sx={{
+                    fontSize: r.depth === 0 ? 13.5 : 12.5,
+                    fontWeight: r.bold ? 650 : r.depth === 1 ? 600 : 400,
+                    color: r.depth >= 2 ? "text.secondary" : "text.primary",
+                  }}
+                >
+                  {r.label}
+                </Typography>
+              </Stack>
+            ))}
+          </Box>
+
+          {/* Top fade — appears once scrolled down. */}
+          <Box
+            sx={(theme) => ({
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              height: 28,
+              pointerEvents: "none",
+              opacity: over.top ? 1 : 0,
+              transition: "opacity .2s",
+              background: `linear-gradient(to bottom, ${theme.palette.background.paper}, transparent)`,
+            })}
+          />
+          {/* Bottom fade + chevron — signals there's more below. */}
+          <Box
+            sx={(theme) => ({
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: 32,
+              pointerEvents: "none",
+              display: "flex",
+              alignItems: "flex-end",
+              justifyContent: "center",
+              opacity: over.bottom ? 1 : 0,
+              transition: "opacity .2s",
+              background: `linear-gradient(to top, ${theme.palette.background.paper}, transparent)`,
+            })}
+          >
+            <KeyboardArrowDownRounded sx={{ fontSize: 18, color: "text.secondary", mb: 0.25 }} />
+          </Box>
+        </Box>
+      )}
+    </Paper>
+  );
+}
+
+/**
+ * Sticky reference rail: a lesson-type legend plus a live outline of the course
+ * so teachers understand the tool and see their own structure at a glance.
+ */
+function BuilderAside({ course }: { course: SafeCourseDetail }) {
+  const { t } = useTranslation();
+  return (
+    <Box
+      component="aside"
+      sx={{
+        position: { md: "sticky" },
+        top: { md: 24 },
+        alignSelf: "start",
+        // Push the rail down so its top lines up with the first module card
+        // (past the "Course content" heading + hint, which only show when there
+        // are modules). Keeps the two columns visually balanced.
+        mt: { md: course.modules.length > 0 ? "76px" : 0 },
+        display: "flex",
+        flexDirection: "column",
+        gap: 2.5,
+      }}
+    >
+      <CourseOutline course={course} />
+
+      <Box>
+        <Typography
+          variant="overline"
+          color="text.secondary"
+          sx={{ letterSpacing: ".12em", display: "block", mb: 1.25 }}
+        >
+          {t("teach.builder.legendTitle")}
+        </Typography>
+        <Stack spacing={1.5}>
+          {LESSON_TYPES.map((lt) => (
+            <Stack key={lt} direction="row" spacing={1.25} sx={{ alignItems: "flex-start" }}>
+              <LessonTypeIcon type={lt} size={30} />
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {t(`teach.lessonType.${lt.toLowerCase()}.label`)}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: "block", lineHeight: 1.45 }}
+                >
+                  {t(`teach.lessonType.${lt.toLowerCase()}.desc`)}
+                </Typography>
+              </Box>
+            </Stack>
+          ))}
+        </Stack>
+      </Box>
     </Box>
   );
 }
@@ -838,25 +1784,23 @@ function ModuleDialog({
 }
 
 function LessonDialog({
-  sortOrder,
   busy,
   onClose,
   onSubmit,
 }: {
-  sortOrder: number;
   busy: boolean;
   onClose: () => void;
   onSubmit: (body: Record<string, unknown>) => void;
 }) {
   const { t } = useTranslation();
   const [title, setTitle] = useState("");
-  const [type, setType] = useState<(typeof LESSON_TYPES)[number]>("READING");
+  const [type, setType] = useState<LessonType>("READING");
 
   return (
     <ModernDialog
       open
       onClose={onClose}
-      maxWidth="xs"
+      maxWidth="sm"
       title={t("teach.lesson.add")}
       footer={
         <>
@@ -865,7 +1809,7 @@ function LessonDialog({
           </Button>
           <Button
             variant="contained"
-            onClick={() => onSubmit({ title, type, sortOrder })}
+            onClick={() => onSubmit({ title, type })}
             disabled={busy || !title.trim()}
           >
             {t("teach.lesson.addSubmit")}
@@ -873,7 +1817,7 @@ function LessonDialog({
         </>
       }
     >
-      <Stack spacing={2} sx={{ mt: 1 }}>
+      <Stack spacing={2.5} sx={{ mt: 1 }}>
         <ModernTextField
           label={t("teach.fields.title")}
           value={title}
@@ -882,19 +1826,82 @@ function LessonDialog({
           fullWidth
           autoFocus
         />
-        <ModernTextField
-          select
-          label={t("teach.fields.lessonType")}
-          value={type}
-          onChange={(e) => setType(e.target.value as typeof type)}
-          fullWidth
-        >
-          {LESSON_TYPES.map((t) => (
-            <MenuItem key={t} value={t}>
-              {t}
-            </MenuItem>
-          ))}
-        </ModernTextField>
+        <Box>
+          <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+            {t("teach.lesson.chooseType")}
+          </Typography>
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1.5 }}>
+            {t("teach.lesson.typeHint")}
+          </Typography>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" },
+              gap: 1.25,
+            }}
+          >
+            {LESSON_TYPES.map((lt) => {
+              const active = type === lt;
+              const palette = LESSON_TYPE_META[lt].palette;
+              return (
+                <Box
+                  key={lt}
+                  role="radio"
+                  aria-checked={active}
+                  tabIndex={0}
+                  onClick={() => setType(lt)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      setType(lt);
+                    }
+                  }}
+                  sx={(theme) => ({
+                    display: "flex",
+                    gap: 1.5,
+                    alignItems: "flex-start",
+                    p: 1.5,
+                    cursor: "pointer",
+                    borderRadius: `${tokens.radius.md}px`,
+                    border: "1.5px solid",
+                    borderColor: active ? `${palette}.main` : "divider",
+                    bgcolor: active
+                      ? alpha(
+                          theme.palette[palette].main,
+                          theme.palette.mode === "dark" ? 0.16 : 0.08,
+                        )
+                      : "transparent",
+                    boxShadow: active
+                      ? `0 0 0 3px ${alpha(theme.palette[palette].main, 0.16)}`
+                      : "none",
+                    transition: "all .14s",
+                    "&:hover": { borderColor: `${palette}.main` },
+                    "&:focus-visible": {
+                      outline: "2px solid",
+                      outlineColor: `${palette}.main`,
+                      outlineOffset: 2,
+                    },
+                  })}
+                >
+                  <LessonTypeIcon type={lt} size={40} />
+                  <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 650 }}>
+                        {t(`teach.lessonType.${lt.toLowerCase()}.label`)}
+                      </Typography>
+                      {active ? (
+                        <CheckRounded sx={{ fontSize: 18, ml: "auto", color: `${palette}.main` }} />
+                      ) : null}
+                    </Stack>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                      {t(`teach.lessonType.${lt.toLowerCase()}.desc`)}
+                    </Typography>
+                  </Box>
+                </Box>
+              );
+            })}
+          </Box>
+        </Box>
       </Stack>
     </ModernDialog>
   );

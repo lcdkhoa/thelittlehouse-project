@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { getCourseDetailById } from "@/utils/get-course";
+import { getCourseReadiness } from "@/utils/get-course-readiness";
 import CourseEditor from "../../components/CourseEditor";
 
 export const runtime = "nodejs";
@@ -33,5 +34,7 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
   const allowed = user && (user.role === "admin" || user.id === course.ownerId);
   if (!allowed) notFound();
 
-  return <CourseEditor course={course} />;
+  const readiness = await getCourseReadiness(course);
+
+  return <CourseEditor course={course} readiness={readiness} />;
 }

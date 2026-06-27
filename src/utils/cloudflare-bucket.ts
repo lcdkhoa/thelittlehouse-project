@@ -1,5 +1,10 @@
 import { createHash } from "crypto";
-import { DeleteObjectCommand, GetObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 
 /**
  * Cloudflare R2 access helpers (S3-compatible API).
@@ -100,6 +105,24 @@ export function buildObjectKey(folder: string, fileName: string): string {
  */
 export async function deleteObject(key: string): Promise<void> {
   await getR2Client().send(new DeleteObjectCommand({ Bucket: getR2Bucket(), Key: key }));
+}
+
+/**
+ * Checks whether an object exists in the R2 bucket via a HEAD request (no body
+ * download). Returns false on NoSuchKey / NotFound / 404, throws on other errors.
+ */
+export async function objectExists(key: string): Promise<boolean> {
+  try {
+    await getR2Client().send(new HeadObjectCommand({ Bucket: getR2Bucket(), Key: key }));
+    return true;
+  } catch (error) {
+    if (error instanceof Error) {
+      const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+        ?.httpStatusCode;
+      if (error.name === "NoSuchKey" || error.name === "NotFound" || status === 404) return false;
+    }
+    throw error;
+  }
 }
 
 /**
