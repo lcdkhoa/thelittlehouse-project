@@ -2,11 +2,12 @@
 
 import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { memo, useEffect, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { countWords } from "@/lib/reading-time";
 import { buildExtensions } from "./extensions";
 import Toolbar from "./Toolbar";
 
@@ -21,9 +22,12 @@ import Toolbar from "./Toolbar";
 function BlockEditor({
   lessonId,
   onDirtyChange,
+  onStats,
 }: {
   lessonId: string;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Reports content stats (word + image count) on load and on every edit. */
+  onStats?: (stats: { words: number; images: number }) => void;
 }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
@@ -32,6 +36,11 @@ function BlockEditor({
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+  // Autosave plumbing: `ready` gates out the initial setContent update, the
+  // timer debounces edits, and `saveRef` always points at the latest save().
+  const ready = useRef(false);
+  const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveRef = useRef<(silent?: boolean) => void>(() => {});
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -41,12 +50,12 @@ function BlockEditor({
     extensions: buildExtensions(t("editor.block.placeholder")),
     content: "",
     immediatelyRender: false, // required for Next SSR
-    onUpdate: () => setDirty(true),
   });
 
   useEffect(() => {
     if (!editor) return;
     let active = true;
+    ready.current = false;
     (async () => {
       try {
         const res = await fetch(`/api/lessons/${lessonId}/content`);
@@ -59,6 +68,8 @@ function BlockEditor({
         if (active) {
           setLoading(false);
           setDirty(false);
+          // Only after the initial content is in place do edits count as real.
+          ready.current = true;
         }
       }
     })();
@@ -67,7 +78,25 @@ function BlockEditor({
     };
   }, [editor, lessonId, t]);
 
-  const save = async () => {
+  // Report word + image count on load and on every edit so the parent can show
+  // stats and estimate reading time. `loading` re-runs this once content loads.
+  useEffect(() => {
+    if (!editor || !onStats) return;
+    const report = () => {
+      let images = 0;
+      editor.state.doc.descendants((node) => {
+        if (node.type.name === "image") images += 1;
+      });
+      onStats({ words: countWords(editor.getText()), images });
+    };
+    report();
+    editor.on("update", report);
+    return () => {
+      editor.off("update", report);
+    };
+  }, [editor, loading, onStats]);
+
+  const save = async (silent = false) => {
     if (!editor) return;
     setSaving(true);
     setError(null);
@@ -81,13 +110,31 @@ function BlockEditor({
       if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.block.saveError"));
       setDirty(false);
       setSavedAt(new Date().toLocaleTimeString());
-      snackbar.success(t("editor.block.saveSuccess"));
+      if (!silent) snackbar.success(t("editor.block.saveSuccess"));
     } catch (e) {
       setError(e instanceof Error ? e.message : t("editor.block.saveErrorGeneric"));
     } finally {
       setSaving(false);
     }
   };
+  saveRef.current = save;
+
+  // Debounced autosave: each edit (after the initial load) resets a 2s timer;
+  // when it fires we save silently. Manual save stays available for "save now".
+  useEffect(() => {
+    if (!editor) return;
+    const onUpdate = () => {
+      setDirty(true);
+      if (!ready.current) return;
+      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+      autosaveTimer.current = setTimeout(() => saveRef.current(true), 2000);
+    };
+    editor.on("update", onUpdate);
+    return () => {
+      editor.off("update", onUpdate);
+      if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
+    };
+  }, [editor]);
 
   return (
     <Box
@@ -185,7 +232,11 @@ function BlockEditor({
           borderBottomRightRadius: "inherit",
         }}
       >
-        <Button variant="contained" onClick={save} disabled={saving || loading || !dirty}>
+        <Button
+          variant="contained"
+          onClick={() => save(false)}
+          disabled={saving || loading || !dirty}
+        >
           {saving ? t("editor.block.saving") : t("editor.block.saveButton")}
         </Button>
         <Typography variant="caption" color="text.secondary">

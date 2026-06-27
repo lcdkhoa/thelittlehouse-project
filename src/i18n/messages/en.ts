@@ -721,6 +721,25 @@ export const en: Messages = {
       typeHint: "You can change the content later — the type sets the editing tools.",
       noContent: "No content yet",
       sectionBasic: "Basics",
+      stats: {
+        words: "Words",
+        readingTime: "Reading time",
+        images: "Images",
+        duration: "Length",
+        source: "Source",
+        videoQuestions: "In-video questions",
+        questions: "Questions",
+        passingScore: "Passing score",
+      },
+      provider: { youtube: "YouTube", vimeo: "Vimeo", direct: "Uploaded" },
+      autoDuration: "Auto from content",
+      autoDurationHint:
+        "Keeps the duration in sync with the estimated reading time (~200 words/min). Turn off to set it manually.",
+      autoDurationVideo: "Auto from video length",
+      autoDurationVideoHint:
+        "Sets the duration to the video's real length (YouTube/Vimeo/uploaded). Turn off to set it manually.",
+      longWarning:
+        "This lesson is long (~{count} min). Consider splitting it into shorter lessons.",
       tips: {
         type: "What kind of lesson this is. Changing it switches the editor on the left.",
         minutes: "Rough time to finish — shown to learners and summed for the course length.",
@@ -758,6 +777,8 @@ export const en: Messages = {
         rule: "How it's completed",
         quizNote:
           "Completes when the learner reaches the passing score (set in the questions below).",
+        quizScoreHint: "Learners complete the quiz when they reach this score.",
+        optionalNote: "This lesson is optional, so it has no completion requirement.",
         thresholdPercent: "Percent to watch (%)",
         thresholdSeconds: "Minimum seconds",
         enforced: "Required (must meet to complete)",

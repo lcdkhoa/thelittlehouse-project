@@ -253,7 +253,7 @@ const QuestionEditorItem = memo(
         </Stack>
       </Paper>
     );
-  }
+  },
 );
 QuestionEditorItem.displayName = "QuestionEditorItem";
 
@@ -263,17 +263,38 @@ function QuizEditor({
   lessonId,
   videoMode = false,
   onDirtyChange,
+  onStats,
+  passingScore: passingScoreProp,
+  onPassingScoreChange,
 }: {
   lessonId: string;
   videoMode?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Reports quiz stats (active question count, passing score) to the parent. */
+  onStats?: (stats: { questions: number; passingScore: number }) => void;
+  /**
+   * Controlled passing score. When `onPassingScoreChange` is provided the score
+   * is owned by the parent (the lesson editor moves it into the completion
+   * criteria) and the inline passing-score input is hidden here.
+   */
+  passingScore?: number;
+  onPassingScoreChange?: (v: number) => void;
 }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [passingScore, setPassingScore] = useState(70);
+  // Passing score: internal by default, or controlled by the parent (QUIZ
+  // lessons surface it in the completion-criteria section of the info drawer).
+  const [internalScore, setInternalScore] = useState(70);
+  const controlled = onPassingScoreChange != null;
+  const passingScore = controlled ? (passingScoreProp ?? 70) : internalScore;
+  const setPassingScore = (v: number) => {
+    const clamped = Math.max(0, Math.min(100, v));
+    if (onPassingScoreChange) onPassingScoreChange(clamped);
+    else setInternalScore(clamped);
+  };
   const [required, setRequired] = useState(true);
   const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
   // Master switch (video lessons only): whether this video uses in-video
@@ -295,9 +316,9 @@ function QuizEditor({
   // and returns a reviewable draft; nothing is saved until the teacher hits Save.
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [importing, setImporting] = useState(false);
-  const [warnings, setWarnings] = useState<{ code: string; params?: Record<string, string | number> }[]>(
-    [],
-  );
+  const [warnings, setWarnings] = useState<
+    { code: string; params?: Record<string, string | number> }[]
+  >([]);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
 
   useEffect(() => {
@@ -403,6 +424,14 @@ function QuizEditor({
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+
+  // Report stats once content has loaded so the parent can show a stats bar.
+  // In video mode the quiz only counts when it's enabled.
+  useEffect(() => {
+    if (loading || !onStats) return;
+    const active = videoMode ? enabled : true;
+    onStats({ questions: active ? questions.length : 0, passingScore });
+  }, [loading, onStats, videoMode, enabled, questions, passingScore]);
 
   const updateQuestion = useCallback((qi: number, patch: Partial<Question>) => {
     setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
@@ -627,13 +656,15 @@ function QuizEditor({
             </Box>
           ) : null}
 
-          {/* Passing score only matters when the questions gate completion. */}
-          {required ? (
+          {/* Passing score only matters when the questions gate completion.
+              For QUIZ lessons it's controlled by the parent (shown in the
+              completion criteria), so the inline input is hidden. */}
+          {required && !controlled ? (
             <ModernTextField
               label={t("teach.quiz.passingScore")}
               type="number"
               value={passingScore}
-              onChange={(e) => setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))}
+              onChange={(e) => setPassingScore(Number(e.target.value))}
               sx={{ width: 160 }}
             />
           ) : null}
@@ -692,9 +723,7 @@ function QuizEditor({
         title={t("teach.quiz.import.dialogTitle")}
         footer={
           <>
-            <Button onClick={() => setPendingFile(null)}>
-              {t("teach.quiz.import.cancel")}
-            </Button>
+            <Button onClick={() => setPendingFile(null)}>{t("teach.quiz.import.cancel")}</Button>
             <Button
               variant="contained"
               color="warning"

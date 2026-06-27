@@ -79,6 +79,7 @@ import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
+import StatStrip, { Stat } from "@/components/StatStrip";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -473,31 +474,21 @@ export default function CourseEditor({
 
       {/* ── Summary strip ── */}
       {course.modules.length > 0 ? (
-        <Paper
-          variant="outlined"
-          sx={{
-            borderRadius: `${tokens.radius.md}px`,
-            p: { xs: 2, sm: 2.5 },
-            mb: 3,
-            display: "flex",
-            flexWrap: "wrap",
-            gap: { xs: 2.5, sm: 4 },
-          }}
-        >
-          <SummaryStat
+        <StatStrip>
+          <Stat
             icon={<ViewModuleOutlined />}
             palette="primary"
             value={course.modules.length}
             label={t("teach.course.summaryModules")}
           />
-          <SummaryStat
+          <Stat
             icon={<MenuBookOutlined />}
             palette="success"
             value={lessonCount}
             label={t("teach.course.summaryLessons")}
           />
           {gatedCount > 0 ? (
-            <SummaryStat
+            <Stat
               icon={<LockOutlined />}
               palette="warning"
               value={gatedCount}
@@ -505,7 +496,7 @@ export default function CourseEditor({
             />
           ) : null}
           {totalMinutes > 0 ? (
-            <SummaryStat
+            <Stat
               icon={<ScheduleOutlined />}
               palette="info"
               value={t("teach.builder.minutes", { count: totalMinutes })}
@@ -544,7 +535,7 @@ export default function CourseEditor({
               />
             </Box>
           ) : null}
-        </Paper>
+        </StatStrip>
       ) : null}
 
       {/* ── Course details drawer (shared shell) ── */}
@@ -1055,45 +1046,6 @@ export default function CourseEditor({
 }
 
 /** One stat in the course summary strip. */
-function SummaryStat({
-  icon,
-  value,
-  label,
-  palette,
-}: {
-  icon: ReactNode;
-  value: ReactNode;
-  label: string;
-  palette: "primary" | "secondary" | "success" | "error" | "warning" | "info";
-}) {
-  return (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 1.25 }}>
-      <Box
-        sx={(theme) => ({
-          width: 38,
-          height: 38,
-          borderRadius: `${tokens.radius.sm}px`,
-          display: "grid",
-          placeItems: "center",
-          bgcolor: alpha(theme.palette[palette].main, theme.palette.mode === "dark" ? 0.24 : 0.12),
-          color: theme.palette[palette].main,
-          "& svg": { fontSize: 20 },
-        })}
-      >
-        {icon}
-      </Box>
-      <Box>
-        <Typography variant="h6" sx={{ lineHeight: 1.1 }}>
-          {value}
-        </Typography>
-        <Typography variant="caption" color="text.secondary">
-          {label}
-        </Typography>
-      </Box>
-    </Stack>
-  );
-}
-
 /** Module card — sortable, with number badge, accent stripe and gating chips. */
 function SortableModuleCard({
   id,

@@ -1,11 +1,18 @@
 "use client";
 
 import {
+  ArrowBackRounded,
+  AutoFixHighOutlined,
   DeleteOutlined,
+  EmojiEventsOutlined,
+  FactCheckOutlined,
+  ImageOutlined,
   KeyboardArrowUp,
   OpenInNew,
   PlayCircleOutlined,
+  ScheduleOutlined,
   SmartDisplayOutlined,
+  SubjectOutlined,
   TuneOutlined,
 } from "@mui/icons-material";
 import {
@@ -31,6 +38,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
+import StatStrip, { Stat } from "@/components/StatStrip";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -42,6 +50,7 @@ import {
   rulesForType,
   thresholdUnit,
 } from "@/lib/lesson-completion";
+import { estimateReadingMinutes } from "@/lib/reading-time";
 import { LESSON_TYPES } from "@/lib/validation";
 import QuizEditor from "./QuizEditor";
 
@@ -91,14 +100,104 @@ export default function LessonEditor({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [contentDirty, setContentDirty] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  // Live stats reported by the content editors → drive the per-type stats bar
+  // and the duration estimate.
+  const [wordCount, setWordCount] = useState(0);
+  const [imageCount, setImageCount] = useState(0);
+  const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
+  const [videoProvider, setVideoProvider] = useState<"youtube" | "vimeo" | "direct" | null>(null);
+  const [quizStats, setQuizStats] = useState<{ questions: number; passingScore: number }>({
+    questions: 0,
+    passingScore: 70,
+  });
+  // Quiz passing score, lifted here so it lives in the completion-criteria
+  // section. QuizEditor seeds it on load and persists it on save.
+  const [passingScore, setPassingScore] = useState(70);
+
+  const readingMinutes = estimateReadingMinutes(wordCount);
+  const videoMinutes = videoSeconds != null ? Math.max(1, Math.round(videoSeconds / 60)) : 0;
+  // Minutes the auto-duration toggle would apply, by type (reading time / video
+  // length). QUIZ is teacher-timed and DISCUSSION is open-ended → no auto.
+  const autoMinutes = type === "READING" ? readingMinutes : type === "VIDEO" ? videoMinutes : 0;
+  const canAutoDuration = type === "READING" || type === "VIDEO";
+  // Auto-fill the duration. On for new reading/video lessons; off (manual) when
+  // a duration already exists. Locks to manual once toggled off.
+  const [autoDuration, setAutoDuration] = useState(
+    (lesson.type === "READING" || lesson.type === "VIDEO") && lesson.estimatedMinutes == null,
+  );
 
   const handleDirtyChange = useCallback((isDirty: boolean) => {
     setContentDirty(isDirty);
   }, []);
 
+  const handleStats = useCallback((s: { words: number; images: number }) => {
+    setWordCount(s.words);
+    setImageCount(s.images);
+  }, []);
+
+  const handleQuizStats = useCallback((s: { questions: number; passingScore: number }) => {
+    setQuizStats(s);
+  }, []);
+
+  // Keep the duration in sync with the estimate while auto mode is on.
+  useEffect(() => {
+    if (autoDuration && canAutoDuration && autoMinutes > 0) {
+      setMinutes(String(autoMinutes));
+    }
+  }, [autoDuration, canAutoDuration, autoMinutes]);
+
+  // Detect the real video length when the URL changes: YouTube/Vimeo via the
+  // server route, uploaded files via the browser reading file metadata.
+  useEffect(() => {
+    if (type !== "VIDEO" || !videoUrl) {
+      setVideoSeconds(null);
+      setVideoProvider(null);
+      return;
+    }
+    const provider = youTubeId(videoUrl)
+      ? "youtube"
+      : /vimeo\.com\/\d+/.test(videoUrl)
+        ? "vimeo"
+        : "direct";
+    setVideoProvider(provider);
+    setVideoSeconds(null);
+    let cancelled = false;
+    if (provider === "direct") {
+      const v = document.createElement("video");
+      v.preload = "metadata";
+      v.onloadedmetadata = () => {
+        if (!cancelled) setVideoSeconds(Number.isFinite(v.duration) ? v.duration : null);
+      };
+      v.onerror = () => {
+        if (!cancelled) setVideoSeconds(null);
+      };
+      v.src = videoUrl;
+      return () => {
+        cancelled = true;
+        v.removeAttribute("src");
+      };
+    }
+    (async () => {
+      try {
+        const res = await fetch(`/api/media/video-duration?url=${encodeURIComponent(videoUrl)}`);
+        const json = await res.json();
+        if (!cancelled) {
+          setVideoSeconds(typeof json?.data?.seconds === "number" ? json.data.seconds : null);
+        }
+      } catch {
+        if (!cancelled) setVideoSeconds(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [type, videoUrl]);
+
+  // Latest unsaved state (content OR metadata), read by the unload guard.
+  const dirtyRef = useRef(false);
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (contentDirty) {
+      if (dirtyRef.current) {
         e.preventDefault();
         e.returnValue = "";
       }
@@ -107,7 +206,7 @@ export default function LessonEditor({
     return () => {
       window.removeEventListener("beforeunload", handleBeforeUnload);
     };
-  }, [contentDirty]);
+  }, []);
 
   useEffect(() => {
     const label = title.trim() || t("teach.lesson.editTitle");
@@ -174,6 +273,26 @@ export default function LessonEditor({
     : availableRules[0];
   const unit = thresholdUnit(rule);
 
+  // Has any drawer field diverged from the saved lesson? Compared against the
+  // exact values saveMeta would persist, so it clears right after a save.
+  const savedVideoUrl = type === "VIDEO" ? videoUrl || null : null;
+  const savedMinutes = minutes ? Number(minutes) : null;
+  const savedThreshold =
+    ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null;
+  const metaDirty =
+    title !== lesson.title ||
+    type !== lesson.type ||
+    optional !== lesson.optional ||
+    savedMinutes !== lesson.estimatedMinutes ||
+    savedVideoUrl !== lesson.videoUrl ||
+    (sectionId || null) !== lesson.sectionId ||
+    rule !== lesson.completionRule ||
+    savedThreshold !== lesson.completionThreshold ||
+    completionEnforced !== lesson.completionEnforced;
+  // Either the content editor or the metadata has unsaved changes.
+  const dirty = contentDirty || metaDirty;
+  dirtyRef.current = dirty;
+
   const saveMeta = async () => {
     setBusy(true);
     setError(null);
@@ -207,31 +326,63 @@ export default function LessonEditor({
   };
 
   return (
-    <Box sx={{ maxWidth: tokens.layout.content, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
+    <Box
+      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
+    >
       <LoadingOverlay open={busy} />
-      <Stack
-        direction="row"
-        sx={{
-          alignItems: "center",
-          justifyContent: "space-between",
-          mb: 2,
-          flexWrap: "wrap",
-          gap: 1,
+
+      {/* ── Top bar (mirrors the course editor) ── */}
+      <Button
+        size="small"
+        startIcon={<ArrowBackRounded />}
+        sx={{ color: "text.secondary", mb: 1.5 }}
+        onClick={() => {
+          if (dirty) {
+            setLeaveDialogOpen(true);
+          } else {
+            router.push(`/teach/courses/${lesson.courseId}`);
+          }
         }}
       >
-        <Button
-          size="small"
-          onClick={() => {
-            if (contentDirty) {
-              setLeaveDialogOpen(true);
-            } else {
-              router.push(`/teach/courses/${lesson.courseId}`);
-            }
-          }}
+        {lesson.moduleTitle}
+      </Button>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        sx={{
+          alignItems: { xs: "stretch", sm: "center" },
+          justifyContent: "space-between",
+          gap: 2,
+          mb: 3,
+        }}
+      >
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
+            <Typography
+              variant="h3"
+              sx={{
+                fontSize: "clamp(1.35rem, 1.05rem + 1.8vw, 2.1rem)",
+                lineHeight: 1.2,
+                wordBreak: "break-word",
+              }}
+            >
+              {title || t("teach.lesson.editTitle")}
+            </Typography>
+            <Chip
+              size="small"
+              label={t(`teach.lessonType.${type.toLowerCase()}.label`)}
+              variant="outlined"
+              sx={{ fontWeight: 600, height: 24 }}
+            />
+          </Stack>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            {lesson.moduleTitle}
+          </Typography>
+        </Box>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ flexShrink: 0, flexWrap: { xs: "wrap", sm: "nowrap" } }}
         >
-          ← {lesson.moduleTitle}
-        </Button>
-        <Stack direction="row" spacing={1}>
           <Button
             size="small"
             variant="outlined"
@@ -245,6 +396,7 @@ export default function LessonEditor({
             href={`/courses/${lesson.courseSlug}?lesson=${lesson.id}&preview=1`}
             target="_blank"
             size="small"
+            variant="contained"
             endIcon={<OpenInNew />}
           >
             {t("teach.common.preview")}
@@ -252,14 +404,76 @@ export default function LessonEditor({
         </Stack>
       </Stack>
 
-      {/* Title shown as context now that the fields live in the drawer. */}
-      <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, mb: 0.5, flexWrap: "wrap" }}>
-        <Typography variant="h3">{title || t("teach.lesson.editTitle")}</Typography>
-        <Chip size="small" label={type} variant="outlined" />
-      </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        {lesson.moduleTitle}
-      </Typography>
+      {/* ── Stats strip (per lesson type) ── */}
+      {type === "READING" ? (
+        <>
+          <StatStrip>
+            <Stat
+              icon={<SubjectOutlined />}
+              palette="primary"
+              value={wordCount.toLocaleString()}
+              label={t("teach.lesson.stats.words")}
+            />
+            <Stat
+              icon={<ScheduleOutlined />}
+              palette="info"
+              value={
+                readingMinutes > 0 ? t("teach.builder.minutes", { count: readingMinutes }) : "—"
+              }
+              label={t("teach.lesson.stats.readingTime")}
+            />
+            <Stat
+              icon={<ImageOutlined />}
+              palette="success"
+              value={imageCount}
+              label={t("teach.lesson.stats.images")}
+            />
+          </StatStrip>
+          {readingMinutes >= 30 ? (
+            <ModernAlert severity="warning" sx={{ mb: 3 }}>
+              {t("teach.lesson.longWarning", { count: readingMinutes })}
+            </ModernAlert>
+          ) : null}
+        </>
+      ) : type === "VIDEO" ? (
+        <StatStrip>
+          <Stat
+            icon={<ScheduleOutlined />}
+            palette="info"
+            value={videoSeconds != null ? formatDuration(videoSeconds) : "—"}
+            label={t("teach.lesson.stats.duration")}
+          />
+          <Stat
+            icon={<SmartDisplayOutlined />}
+            palette="error"
+            value={videoProvider ? t(`teach.lesson.provider.${videoProvider}`) : "—"}
+            label={t("teach.lesson.stats.source")}
+          />
+          {quizStats.questions > 0 ? (
+            <Stat
+              icon={<FactCheckOutlined />}
+              palette="secondary"
+              value={quizStats.questions}
+              label={t("teach.lesson.stats.videoQuestions")}
+            />
+          ) : null}
+        </StatStrip>
+      ) : type === "QUIZ" ? (
+        <StatStrip>
+          <Stat
+            icon={<FactCheckOutlined />}
+            palette="secondary"
+            value={quizStats.questions}
+            label={t("teach.lesson.stats.questions")}
+          />
+          <Stat
+            icon={<EmojiEventsOutlined />}
+            palette="success"
+            value={`${passingScore}%`}
+            label={t("teach.lesson.stats.passingScore")}
+          />
+        </StatStrip>
+      ) : null}
 
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
@@ -314,18 +528,52 @@ export default function LessonEditor({
               ))}
             </ModernTextField>
           </Box>
-          <Box>
-            <FieldLabel
-              label={t("teach.lesson.estimatedMinutes")}
-              hint={t("teach.lesson.tips.minutes")}
-            />
-            <ModernTextField
-              type="number"
-              value={minutes}
-              onChange={(e) => setMinutes(e.target.value)}
-              fullWidth
-            />
-          </Box>
+          {/* Discussions are open-ended → no duration. */}
+          {type !== "DISCUSSION" ? (
+            <Box>
+              <FieldLabel
+                label={t("teach.lesson.estimatedMinutes")}
+                hint={t("teach.lesson.tips.minutes")}
+              />
+              <ModernTextField
+                type="number"
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+                fullWidth
+                disabled={autoDuration && canAutoDuration}
+              />
+              {canAutoDuration ? (
+                <FormControlLabel
+                  sx={{ mt: 0.5 }}
+                  control={
+                    <Switch
+                      size="small"
+                      checked={autoDuration}
+                      onChange={(e) => setAutoDuration(e.target.checked)}
+                    />
+                  }
+                  label={
+                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                      <AutoFixHighOutlined sx={{ fontSize: 16, color: "text.secondary" }} />
+                      {type === "VIDEO"
+                        ? t("teach.lesson.autoDurationVideo")
+                        : t("teach.lesson.autoDuration")}
+                      <ModernHelpTooltip
+                        title={
+                          type === "VIDEO"
+                            ? t("teach.lesson.autoDurationVideoHint")
+                            : t("teach.lesson.autoDurationHint")
+                        }
+                        variant="info"
+                        bare
+                        ariaLabel={t("teach.lesson.autoDuration")}
+                      />
+                    </Stack>
+                  }
+                />
+              ) : null}
+            </Box>
+          ) : null}
           {sections.length > 0 ? (
             <Box>
               <FieldLabel label={t("teach.lesson.section")} hint={t("teach.lesson.tips.section")} />
@@ -377,12 +625,29 @@ export default function LessonEditor({
           </DrawerSection>
         ) : null}
 
-        {/* Completion criteria */}
+        {/* Completion criteria — disabled for optional lessons. */}
         <DrawerSection title={t("teach.lesson.completion.title")}>
-          {type === "QUIZ" ? (
+          {optional ? (
             <Typography variant="body2" color="text.secondary">
-              {t("teach.lesson.completion.quizNote")}
+              {t("teach.lesson.completion.optionalNote")}
             </Typography>
+          ) : null}
+          {type === "QUIZ" ? (
+            <Box>
+              <FieldLabel
+                label={t("teach.quiz.passingScore")}
+                hint={t("teach.lesson.completion.quizScoreHint")}
+              />
+              <ModernTextField
+                type="number"
+                value={passingScore}
+                onChange={(e) =>
+                  setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))
+                }
+                disabled={optional}
+                sx={{ width: 160 }}
+              />
+            </Box>
           ) : (
             <>
               <Box>
@@ -395,6 +660,7 @@ export default function LessonEditor({
                   value={rule}
                   onChange={(e) => setCompletionRule(e.target.value)}
                   fullWidth
+                  disabled={optional}
                 >
                   {availableRules.map((r) => (
                     <MenuItem key={r} value={r}>
@@ -418,10 +684,12 @@ export default function LessonEditor({
                     onChange={(e) => setCompletionThreshold(e.target.value)}
                     placeholder={String(effectiveThreshold(rule, null))}
                     fullWidth
+                    disabled={optional}
                   />
                 </Box>
               ) : null}
               <FormControlLabel
+                disabled={optional}
                 control={
                   <Switch
                     checked={completionEnforced}
@@ -442,11 +710,6 @@ export default function LessonEditor({
                   </Stack>
                 }
               />
-              {type === "VIDEO" ? (
-                <Typography variant="caption" color="text.secondary">
-                  {t("teach.lesson.completion.videoQuizHint")}
-                </Typography>
-              ) : null}
             </>
           )}
         </DrawerSection>
@@ -512,14 +775,24 @@ export default function LessonEditor({
           <Typography variant="h5" sx={{ mb: 1.5 }}>
             {t("teach.lesson.readingContent")}
           </Typography>
-          <BlockEditor lessonId={lesson.id} onDirtyChange={handleDirtyChange} />
+          <BlockEditor
+            lessonId={lesson.id}
+            onDirtyChange={handleDirtyChange}
+            onStats={handleStats}
+          />
         </>
       ) : type === "QUIZ" ? (
         <>
           <Typography variant="h5" sx={{ mb: 1.5 }}>
             {t("teach.lesson.quizContent")}
           </Typography>
-          <QuizEditor lessonId={lesson.id} onDirtyChange={handleDirtyChange} />
+          <QuizEditor
+            lessonId={lesson.id}
+            onDirtyChange={handleDirtyChange}
+            onStats={handleQuizStats}
+            passingScore={passingScore}
+            onPassingScoreChange={setPassingScore}
+          />
         </>
       ) : type === "VIDEO" ? (
         <>
@@ -529,7 +802,12 @@ export default function LessonEditor({
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
             {t("teach.lesson.videoQuestionsHint")}
           </Typography>
-          <QuizEditor lessonId={lesson.id} videoMode onDirtyChange={handleDirtyChange} />
+          <QuizEditor
+            lessonId={lesson.id}
+            videoMode
+            onDirtyChange={handleDirtyChange}
+            onStats={handleQuizStats}
+          />
         </>
       ) : type === "DISCUSSION" ? (
         <ModernAlert severity="info">{t("teach.lesson.discussionInfo")}</ModernAlert>
@@ -560,6 +838,13 @@ export default function LessonEditor({
       </Zoom>
     </Box>
   );
+}
+
+/** Format a duration in seconds as "m:ss". */
+function formatDuration(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = Math.round(seconds % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 /** Extract a YouTube video id from common URL shapes (watch/youtu.be/embed/shorts). */

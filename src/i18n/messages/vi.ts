@@ -717,6 +717,24 @@ export const vi = {
       typeHint: "Bạn có thể đổi nội dung sau — loại quyết định công cụ soạn thảo.",
       noContent: "Chưa có nội dung",
       sectionBasic: "Thông tin cơ bản",
+      stats: {
+        words: "Số từ",
+        readingTime: "Thời gian đọc",
+        images: "Hình ảnh",
+        duration: "Thời lượng",
+        source: "Nguồn",
+        videoQuestions: "Câu hỏi trong video",
+        questions: "Số câu hỏi",
+        passingScore: "Điểm đạt",
+      },
+      provider: { youtube: "YouTube", vimeo: "Vimeo", direct: "Tải lên" },
+      autoDuration: "Tự động theo nội dung",
+      autoDurationHint:
+        "Giữ thời lượng đồng bộ với thời gian đọc ước tính (~200 từ/phút). Tắt để tự nhập tay.",
+      autoDurationVideo: "Tự động theo độ dài video",
+      autoDurationVideoHint:
+        "Đặt thời lượng bằng độ dài thật của video (YouTube/Vimeo/tải lên). Tắt để tự nhập tay.",
+      longWarning: "Bài này khá dài (~{count} phút). Cân nhắc tách thành các bài ngắn hơn.",
       tips: {
         type: "Loại bài học. Đổi loại sẽ chuyển trình soạn ở bên trái.",
         minutes:
@@ -754,6 +772,8 @@ export const vi = {
         title: "Điều kiện hoàn thành",
         rule: "Cách tính hoàn thành",
         quizNote: "Hoàn thành khi học viên đạt điểm qua (cấu hình ở phần câu hỏi bên dưới).",
+        quizScoreHint: "Học viên hoàn thành bài khi đạt tới mức điểm này.",
+        optionalNote: "Bài học này là tuỳ chọn nên không có yêu cầu hoàn thành.",
         thresholdPercent: "Phần trăm cần xem (%)",
         thresholdSeconds: "Số giây tối thiểu",
         enforced: "Bắt buộc (phải đạt mới hoàn thành)",
