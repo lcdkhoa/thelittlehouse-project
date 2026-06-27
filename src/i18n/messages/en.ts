@@ -19,6 +19,7 @@ export const en: Messages = {
     close: "Close",
     back: "Back",
     backToHome: "Back to home",
+    home: "Home",
     scrollToTop: "Scroll to top",
     next: "Next",
     previous: "Previous",
@@ -537,6 +538,8 @@ export const en: Messages = {
     },
   },
   teach: {
+    title: "Teaching",
+    nav: { courses: "Courses", students: "Students" },
     common: {
       genericError: "Something went wrong.",
       requestFailed: "Request failed.",

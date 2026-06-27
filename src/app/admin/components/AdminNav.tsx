@@ -1,41 +1,21 @@
 "use client";
 
-import { Box, Button, Container, Stack } from "@mui/material";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import SectionNav from "@/components/SectionNav";
 import { useTranslation } from "@/contexts/LocaleContext";
 
-/** Top nav for the admin console (Users / Courses), with active-link styling. */
+/** Admin console sub-nav (Users / Courses / Notifications). Thin wrapper that
+ *  binds the shared SectionNav to the admin area + its i18n labels. */
 export default function AdminNav() {
-  const pathname = usePathname();
   const { t } = useTranslation();
 
-  const items = [
-    { href: "/admin/users", label: t("admin.nav.users") },
-    { href: "/admin/courses", label: t("admin.nav.courses") },
-    { href: "/admin/notifications", label: t("admin.nav.notifications") },
-  ];
-
   return (
-    <Box sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
-      <Container maxWidth="lg" sx={{ py: 1 }}>
-        <Stack direction="row" spacing={1}>
-          {items.map((it) => {
-            const active = pathname === it.href || pathname.startsWith(`${it.href}/`);
-            return (
-              <Button
-                key={it.href}
-                component={Link}
-                href={it.href}
-                size="small"
-                variant={active ? "contained" : "text"}
-              >
-                {it.label}
-              </Button>
-            );
-          })}
-        </Stack>
-      </Container>
-    </Box>
+    <SectionNav
+      scope={t("admin.title")}
+      items={[
+        { href: "/admin/users", label: t("admin.nav.users") },
+        { href: "/admin/courses", label: t("admin.nav.courses") },
+        { href: "/admin/notifications", label: t("admin.nav.notifications") },
+      ]}
+    />
   );
 }

@@ -171,6 +171,22 @@ Dùng `elevation` thấp (1–3) cho card/chip, 6–8 cho popover/menu, 12+ cho 
 - Bài học giới hạn ở `reading` (720px) để giữ độ dài dòng dễ đọc; ảnh/quote có thể "tràn" rộng hơn để tạo nhịp.
 - Header là **overlay trong suốt** (`position: fixed`, không nền/viền/blur riêng) nổi trên nội dung — page background liền mạch edge-to-edge, không tạo "vùng surface" thứ hai. Logo bên trái, cụm control (`UtilityControls`: weather/clock · ngôn ngữ · theme · noti · account) bên phải. Shell chừa `padding-top = HEADER_HEIGHT (64px)` để nội dung bắt đầu dưới header và cuộn xuyên qua. Cụm control là **một component dùng chung** — Landing & course player compose lại (bật/tắt từng item) thay vì code lại. Ẩn ở `/` (Landing) và `/courses/<slug>` (player tự dựng chrome riêng).
 
+### 7.1 Page-shell chuẩn — **bắt buộc cho mọi page quản lý**
+
+> Áp dụng cho `/admin`, `/teach`, `/account` và **mọi khu quản lý thêm về sau**. Không tự dựng `maxWidth`/`Container`/header rời rạc — dùng đúng 3 component dùng chung dưới đây. (Quyết định: Decision Log D-83/D-84 ở north star.)
+
+**Cấu trúc một khu quản lý (xếp từ trên xuống):**
+
+1. **Global Header** (overlay trong suốt, đã có — §7).
+2. **Area SectionNav** — `src/components/SectionNav` đặt trong `layout.tsx` của khu, **không phải breadcrumb**. Một wrapper mỏng bind nhãn i18n (mẫu: `AdminNav` / `TeachNav` / `AccountNav`). Thanh full-bleed trong suốt + divider dưới, inner căn `wide`; mục active = pill indigo (contained); active theo **longest-prefix** của URL. Mỗi mục là **một route thật** (vd `/account/payment`), không phải tab-state. Scope = tên khu (mono, in hoa).
+3. **`PageContainer tier`** — `src/components/PageContainer`. Ba tier đọc thẳng từ `tokens.layout`: `reading 720` (form/đọc một cột) · `content 1080` (detail/editor) · `wide 1280` (list/bảng/dashboard). Gutter cố định `px {16,24}` + `py 40`. **Mặc định khu quản lý dùng `wide`** để cả 3 khu đồng bộ chiều rộng.
+4. **`PageHeader`** — `src/components/PageHeader`. Anatomy: (eyebrow mono tuỳ chọn) → **title luôn `h3`** → subtitle (`body2`, `text.secondary`) bên trái · action chính bên phải. **Không dùng breadcrumb cho khu quản lý** (SectionNav lo điều hướng); breadcrumb chỉ còn cho trang detail sâu nếu thật sự cần.
+5. **Content** — stack dọc, `gap 24`.
+
+**Quy ước URL:** mỗi mục nav = một route con. Nếu refactor từ tab-state sang route, **giữ link cũ sống** bằng redirect (vd `/account?tab=certificates` → `/account/certificates`).
+
+**Ngoại lệ có chủ đích:** Landing (`/`) full-bleed tự dựng chrome; course player (`/courses/<slug>`) tự dựng chrome riêng.
+
 ---
 
 ## 8. Motion

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
-import { Container, Typography } from "@mui/material";
 import { notFound } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
 import CourseProgressPanel, { type Learner, type LessonLite } from "./CourseProgressPanel";
 
 export const runtime = "nodejs";
@@ -112,17 +113,17 @@ export default async function AdminCourseProgressPage({ params }: Params) {
   const learners = [...learnerMap.values()].sort((a, b) => b.completed - a.completed);
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Typography variant="overline" color="text.secondary">
-        {t("admin.progress.eyebrow")}
-      </Typography>
-      <Typography variant="h3" sx={{ mb: 0.5 }}>
-        {course.title}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        {t("admin.progress.subtitle")}
-      </Typography>
+    <PageContainer tier="wide">
+      <PageHeader
+        breadcrumbs={[
+          { label: t("admin.nav.courses"), href: "/admin/courses" },
+          { label: course.title },
+        ]}
+        eyebrow={t("admin.progress.eyebrow")}
+        title={course.title}
+        subtitle={t("admin.progress.subtitle")}
+      />
       <CourseProgressPanel courseId={course.id} lessons={lessons} learners={learners} />
-    </Container>
+    </PageContainer>
   );
 }

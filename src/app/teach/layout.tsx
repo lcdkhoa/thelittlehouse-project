@@ -1,9 +1,16 @@
 import AuthGuard from "@/components/AuthGuard";
+import TeachNav from "./components/TeachNav";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Teacher area guard: only teacher/admin may author courses. */
+/** Teacher area guard: only teacher/admin may author courses. Renders the area
+ *  sub-nav above the page (mirrors the admin console layout). */
 export default function TeachLayout({ children }: { children: React.ReactNode }) {
-  return <AuthGuard roles={["teacher", "admin"]}>{children}</AuthGuard>;
+  return (
+    <AuthGuard roles={["teacher", "admin"]}>
+      <TeachNav />
+      {children}
+    </AuthGuard>
+  );
 }

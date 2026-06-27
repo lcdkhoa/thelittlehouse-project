@@ -28,6 +28,7 @@ import ModernDialog from "@/components/ModernDialog";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { tokens } from "@/styles/color";
 import { SITE_NAME } from "@/configs/constants";
 import {
   effectiveThreshold,
@@ -200,7 +201,7 @@ export default function LessonEditor({
   };
 
   return (
-    <Box sx={{ maxWidth: 960, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
+    <Box sx={{ maxWidth: tokens.layout.content, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
       <LoadingOverlay open={busy} />
       <Stack
         direction="row"

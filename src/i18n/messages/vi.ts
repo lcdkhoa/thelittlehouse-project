@@ -18,6 +18,7 @@ export const vi = {
     close: "Đóng",
     back: "Quay lại",
     backToHome: "Quay lại trang chủ",
+    home: "Trang chủ",
     scrollToTop: "Lên đầu trang",
     next: "Tiếp",
     previous: "Trước",
@@ -535,6 +536,8 @@ export const vi = {
     },
   },
   teach: {
+    title: "Giảng dạy",
+    nav: { courses: "Khoá học", students: "Học viên" },
     common: {
       genericError: "Có lỗi xảy ra.",
       requestFailed: "Yêu cầu thất bại.",

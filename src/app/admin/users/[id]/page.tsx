@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { Container } from "@mui/material";
 import { auth } from "@/lib/auth-server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import PageContainer from "@/components/PageContainer";
 import UserActionsPanel from "./UserActionsPanel";
 
 export const runtime = "nodejs";
@@ -64,7 +64,7 @@ export default async function AdminUserDetailPage({ params }: Params) {
   });
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
+    <PageContainer tier="content">
       <UserActionsPanel
         user={{
           id: user.id,
@@ -86,6 +86,6 @@ export default async function AdminUserDetailPage({ params }: Params) {
         }))}
         isSelf={me?.id === user.id}
       />
-    </Container>
+    </PageContainer>
   );
 }

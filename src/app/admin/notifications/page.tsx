@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { Container, Typography } from "@mui/material";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
 import BroadcastForm from "./BroadcastForm";
 import BroadcastList from "./BroadcastList";
 
@@ -32,13 +33,11 @@ export default async function AdminNotificationsPage() {
   });
 
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Typography variant="h3" sx={{ mb: 0.5 }}>
-        {t("admin.notifications.title")}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        {t("admin.notifications.subtitle")}
-      </Typography>
+    <PageContainer tier="reading">
+      <PageHeader
+        title={t("admin.notifications.title")}
+        subtitle={t("admin.notifications.subtitle")}
+      />
       <BroadcastForm />
       <BroadcastList
         items={recent.map((n) => ({
@@ -49,6 +48,6 @@ export default async function AdminNotificationsPage() {
           expiresAt: n.expiresAt ? n.expiresAt.toISOString() : null,
         }))}
       />
-    </Container>
+    </PageContainer>
   );
 }

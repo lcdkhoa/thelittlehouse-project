@@ -36,6 +36,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { tokens } from "@/styles/color";
 import { LESSON_TYPES } from "@/lib/validation";
 import type { SafeCourseDetail } from "@/utils/get-course";
 
@@ -200,7 +201,7 @@ export default function CourseEditor({ course }: { course: SafeCourseDetail }) {
   );
 
   return (
-    <Box sx={{ maxWidth: 920, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
+    <Box sx={{ maxWidth: tokens.layout.content, mx: "auto", px: { xs: 2, md: 3 }, py: 5 }}>
       {/* Blocking spinner for every API call (save, create, delete, reorder)
           — all of them flow through run() which toggles `busy`. */}
       <LoadingOverlay open={busy} />

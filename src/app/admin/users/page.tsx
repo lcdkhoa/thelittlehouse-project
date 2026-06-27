@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
-import { Container, Typography } from "@mui/material";
 import { prisma } from "@/lib/prisma";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
+import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
 import UsersToolbar from "./UsersToolbar";
 import UsersTable from "./UsersTable";
 
@@ -51,13 +52,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   ]);
 
   return (
-    <Container maxWidth="lg" sx={{ py: 4 }}>
-      <Typography variant="h3" sx={{ mb: 0.5 }}>
-        {t("admin.users.title")}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        {t("admin.users.subtitle")}
-      </Typography>
+    <PageContainer tier="wide">
+      <PageHeader title={t("admin.users.title")} subtitle={t("admin.users.subtitle")} />
 
       <UsersToolbar initialQuery={q} initialRole={role} initialStatus={status} />
       <UsersTable
@@ -69,6 +65,6 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         role={role}
         status={status}
       />
-    </Container>
+    </PageContainer>
   );
 }
