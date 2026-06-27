@@ -7,12 +7,6 @@ import type { EmailMessage } from "./types";
  */
 
 const BRAND = "Little House";
-// Lumen tokens (inlined — email clients can't read our theme).
-const INK = "#1B1D33";
-const MUTED = "#5A6184";
-const INDIGO = "#4F46E5";
-const SURFACE = "#F7F8FC";
-const BORDER = "#E2E5F1";
 
 function layout(opts: {
   heading: string;
@@ -20,75 +14,207 @@ function layout(opts: {
   cta?: { label: string; url: string };
   outro: string;
   footnote: string;
+  fallbackLabel?: string;
 }): string {
-  const { heading, intro, cta, outro, footnote } = opts;
+  const { heading, intro, cta, outro, footnote, fallbackLabel } = opts;
   return `<!doctype html>
-<html><body style="margin:0;padding:0;background:${SURFACE};">
-  <div style="max-width:520px;margin:0 auto;padding:40px 24px;font-family:'Segoe UI',Helvetica,Arial,sans-serif;color:${INK};">
-    <div style="background:#fff;border:1px solid ${BORDER};border-radius:20px;padding:32px;">
-      <div style="font-weight:800;font-size:20px;color:${INDIGO};margin-bottom:24px;">${BRAND}</div>
-      <h1 style="font-size:22px;font-weight:800;margin:0 0 16px;line-height:1.3;">${heading}</h1>
-      <p style="font-size:15px;line-height:1.7;color:${MUTED};margin:0 0 24px;">${intro}</p>
-      ${
-        cta
-          ? `<a href="${cta.url}" style="display:inline-block;background:${INDIGO};color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 24px;border-radius:10px;">${cta.label}</a>
-      <p style="font-size:13px;line-height:1.6;color:${MUTED};margin:20px 0 0;word-break:break-all;">${cta.url}</p>`
-          : ""
-      }
-      <p style="font-size:13px;line-height:1.6;color:${MUTED};margin:24px 0 0;">${outro}</p>
-    </div>
-    <p style="font-size:12px;color:${MUTED};text-align:center;margin:20px 0 0;">${footnote}</p>
-  </div>
-</body></html>`;
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>${heading}</title>
+</head>
+<body style="margin: 0; padding: 0; width: 100%; background-color: #F9FAFB; -webkit-font-smoothing: antialiased; -text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #F9FAFB; width: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+    <tr>
+      <td align="center" style="padding: 40px 16px;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 540px; background-color: #ffffff; border: 1px solid #E5E7EB; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03); overflow: hidden;">
+          <!-- Top Accent Bar -->
+          <tr>
+            <td height="4" style="background-color: #4F46E5; line-height: 4px; font-size: 4px;">&nbsp;</td>
+          </tr>
+          <!-- Main Content Body -->
+          <tr>
+            <td style="padding: 40px 32px 32px 32px;">
+              <!-- Header / Logo -->
+              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 32px;">
+                <tr>
+                  <td>
+                    <span style="font-size: 20px; font-weight: 800; color: #4F46E5; letter-spacing: -0.5px;">${BRAND}</span>
+                  </td>
+                </tr>
+              </table>
+              
+              <!-- Heading -->
+              <h1 style="font-size: 22px; font-weight: 700; color: #111827; margin: 0 0 16px 0; line-height: 1.3; letter-spacing: -0.2px;">${heading}</h1>
+              
+              <!-- Intro text -->
+              <p style="font-size: 15px; line-height: 1.6; color: #4B5563; margin: 0 0 24px 0;">${intro}</p>
+              
+              <!-- CTA Button Section -->
+              ${
+                cta
+                  ? `
+              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin: 28px 0;">
+                <tr>
+                  <td align="center">
+                    <table border="0" cellspacing="0" cellpadding="0">
+                      <tr>
+                        <td align="center" bgcolor="#4F46E5" style="border-radius: 8px;">
+                          <a href="${cta.url}" target="_blank" style="display: inline-block; padding: 14px 32px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; border-radius: 8px; border: 1px solid #4F46E5;">
+                            ${cta.label}
+                          </a>
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+              
+              <!-- Fallback Link Details -->
+              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 28px; background-color: #F9FAFB; border: 1px solid #F3F4F6; border-radius: 10px; table-layout: fixed; width: 100%;">
+                <tr>
+                  <td style="padding: 16px; font-size: 12px; line-height: 1.5; color: #6B7280; word-break: break-all;">
+                    <div style="margin-bottom: 6px; font-weight: 500; color: #374151;">${fallbackLabel || "If the button above does not work, copy and paste this URL into your browser:"}</div>
+                    <a href="${cta.url}" target="_blank" style="color: #4F46E5; text-decoration: underline; word-wrap: break-word; word-break: break-all;">${cta.url}</a>
+                  </td>
+                </tr>
+              </table>
+              `
+                  : ""
+              }
+              
+              <!-- Outro text -->
+              <p style="font-size: 13px; line-height: 1.6; color: #6B7280; margin: 24px 0 0 0; border-top: 1px solid #F3F4F6; padding-top: 24px;">${outro}</p>
+            </td>
+          </tr>
+        </table>
+        
+        <!-- Footnote / Footer -->
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 540px; margin-top: 24px;">
+          <tr>
+            <td align="center" style="font-size: 12px; color: #9CA3AF;">
+              ${footnote}
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
 }
 
-export function verificationEmail(to: string, url: string): EmailMessage {
+const TRANSLATIONS = {
+  vi: {
+    verification: {
+      subject: `${BRAND} — Xác minh email`,
+      heading: "Xác minh email của bạn",
+      intro: "Cảm ơn bạn đã đăng ký tài khoản tại Little House. Vui lòng bấm vào nút dưới đây để xác minh địa chỉ email và kích hoạt tài khoản của bạn.",
+      ctaLabel: "Xác minh email",
+      outro: "💡 Liên kết xác minh này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, bạn có thể bỏ qua email này một cách an toàn.",
+      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+      text: (url: string) => `Xác minh email của bạn:\n${url}\n\nLiên kết này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, hãy bỏ qua email này.`,
+    },
+    magicLink: {
+      subject: `${BRAND} — Liên kết đăng nhập`,
+      heading: "Đăng nhập nhanh",
+      intro: "Chào mừng bạn quay trở lại! Vui lòng bấm vào nút bên dưới để đăng nhập vào tài khoản của bạn ngay lập tức mà không cần mật khẩu.",
+      ctaLabel: "Đăng nhập",
+      outro: "💡 Liên kết đăng nhập này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.",
+      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+      text: (url: string) => `Liên kết đăng nhập của bạn:\n${url}\n\nLiên kết này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.`,
+    },
+    resetPassword: {
+      subject: `${BRAND} — Đặt lại mật khẩu`,
+      heading: "Đặt lại mật khẩu của bạn",
+      intro: "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng bấm vào nút bên dưới để tiến hành chọn mật khẩu mới.",
+      ctaLabel: "Đặt lại mật khẩu",
+      outro: "⚠️ Nếu bạn không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này một cách an toàn. Mật khẩu của bạn sẽ không thay đổi.",
+      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+      text: (url: string) => `Đặt lại mật khẩu của bạn:\n${url}\n\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi.`,
+    },
+  },
+  en: {
+    verification: {
+      subject: `${BRAND} — Verify your email`,
+      heading: "Verify your email address",
+      intro: "Thank you for signing up for Little House. Please click the button below to verify your email address and activate your account.",
+      ctaLabel: "Verify email",
+      outro: "💡 This verification link will expire soon. If you didn't create an account, you can safely ignore this email.",
+      fallbackLabel: "If the button above doesn't work, you can copy and paste this link into your browser:",
+      text: (url: string) => `Verify your email address:\n${url}\n\nThis verification link will expire soon. If you didn't create an account, please ignore this email.`,
+    },
+    magicLink: {
+      subject: `${BRAND} — Your sign-in link`,
+      heading: "Quick Sign-In",
+      intro: "Welcome back! Please click the button below to sign in to your account instantly. No password is required.",
+      ctaLabel: "Sign in",
+      outro: "💡 This sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.",
+      fallbackLabel: "If the button above doesn't work, you can copy and paste this link into your browser:",
+      text: (url: string) => `Your sign-in link:\n${url}\n\nThis sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.`,
+    },
+    resetPassword: {
+      subject: `${BRAND} — Reset your password`,
+      heading: "Reset your password",
+      intro: "We received a request to reset the password for your account. Click the button below to set a new password.",
+      ctaLabel: "Reset password",
+      outro: "⚠️ If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.",
+      fallbackLabel: "If the button above doesn't work, you can copy and paste this link into your browser:",
+      text: (url: string) => `Reset your password:\n${url}\n\nIf you did not request a password reset, please ignore this email. Your password will remain unchanged.`,
+    },
+  },
+};
+
+export function verificationEmail(to: string, url: string, locale: "vi" | "en" = "vi"): EmailMessage {
+  const content = TRANSLATIONS[locale].verification;
   return {
     to,
-    subject: `${BRAND} — Xác minh email / Verify your email`,
+    subject: content.subject,
     html: layout({
-      heading: "Xác minh email của bạn · Verify your email",
-      intro:
-        "Cảm ơn bạn đã đăng ký. Nhấn nút bên dưới để xác minh địa chỉ email và kích hoạt tài khoản.<br/><br/>Thanks for signing up. Click the button below to verify your email and activate your account.",
-      cta: { label: "Xác minh email · Verify", url },
-      outro:
-        "Liên kết hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, hãy bỏ qua email này. · This link expires soon. If you didn't sign up, ignore this email.",
+      heading: content.heading,
+      intro: content.intro,
+      cta: { label: content.ctaLabel, url },
+      outro: content.outro,
       footnote: `© ${BRAND}`,
+      fallbackLabel: content.fallbackLabel,
     }),
-    text: `Xác minh email / Verify your email:\n${url}\n\nNếu bạn không tạo tài khoản, hãy bỏ qua email này. / If you didn't sign up, ignore this email.`,
+    text: content.text(url),
   };
 }
 
-export function magicLinkEmail(to: string, url: string): EmailMessage {
+export function magicLinkEmail(to: string, url: string, locale: "vi" | "en" = "vi"): EmailMessage {
+  const content = TRANSLATIONS[locale].magicLink;
   return {
     to,
-    subject: `${BRAND} — Liên kết đăng nhập / Your sign-in link`,
+    subject: content.subject,
     html: layout({
-      heading: "Đăng nhập · Sign in",
-      intro:
-        "Nhấn nút bên dưới để đăng nhập. Không cần mật khẩu.<br/><br/>Click the button below to sign in. No password needed.",
-      cta: { label: "Đăng nhập · Sign in", url },
-      outro:
-        "Liên kết chỉ dùng một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu, hãy bỏ qua. · One-time link, expires soon. If you didn't request it, ignore this email.",
+      heading: content.heading,
+      intro: content.intro,
+      cta: { label: content.ctaLabel, url },
+      outro: content.outro,
       footnote: `© ${BRAND}`,
+      fallbackLabel: content.fallbackLabel,
     }),
-    text: `Liên kết đăng nhập / Sign-in link:\n${url}\n\nNếu bạn không yêu cầu, hãy bỏ qua. / If you didn't request this, ignore this email.`,
+    text: content.text(url),
   };
 }
 
-export function resetPasswordEmail(to: string, url: string): EmailMessage {
+export function resetPasswordEmail(to: string, url: string, locale: "vi" | "en" = "vi"): EmailMessage {
+  const content = TRANSLATIONS[locale].resetPassword;
   return {
     to,
-    subject: `${BRAND} — Đặt lại mật khẩu / Reset your password`,
+    subject: content.subject,
     html: layout({
-      heading: "Đặt lại mật khẩu · Reset password",
-      intro:
-        "Nhấn nút bên dưới để chọn mật khẩu mới.<br/><br/>Click the button below to choose a new password.",
-      cta: { label: "Đặt lại mật khẩu · Reset", url },
-      outro:
-        "Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. · If you didn't request a reset, ignore this email.",
+      heading: content.heading,
+      intro: content.intro,
+      cta: { label: content.ctaLabel, url },
+      outro: content.outro,
       footnote: `© ${BRAND}`,
+      fallbackLabel: content.fallbackLabel,
     }),
-    text: `Đặt lại mật khẩu / Reset password:\n${url}\n\nNếu bạn không yêu cầu, hãy bỏ qua. / If you didn't request this, ignore this email.`,
+    text: content.text(url),
   };
 }

@@ -8,6 +8,7 @@ import { deviceLimitForTier } from "./device-limit";
 import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
 import { magicLinkEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
+import { getLocale } from "../i18n/server";
 
 /**
  * Better Auth server instance — the source of truth for sessions, accounts and
@@ -152,7 +153,8 @@ export const auth = betterAuth({
     enabled: true,
     requireEmailVerification: true,
     sendResetPassword: async ({ user, url }) => {
-      await sendEmail(resetPasswordEmail(user.email, url));
+      const locale = await getLocale();
+      await sendEmail(resetPasswordEmail(user.email, url, locale));
     },
   },
 
@@ -160,7 +162,8 @@ export const auth = betterAuth({
     sendOnSignUp: true,
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
-      await sendEmail(verificationEmail(user.email, url));
+      const locale = await getLocale();
+      await sendEmail(verificationEmail(user.email, url, locale));
     },
   },
 
@@ -186,7 +189,8 @@ export const auth = betterAuth({
   plugins: [
     magicLink({
       sendMagicLink: async ({ email, url }) => {
-        await sendEmail(magicLinkEmail(email, url));
+        const locale = await getLocale();
+        await sendEmail(magicLinkEmail(email, url, locale));
       },
     }),
     // Roles: admin > teacher > student. New accounts default to student; the
