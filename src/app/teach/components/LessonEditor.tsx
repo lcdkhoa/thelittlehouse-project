@@ -1,15 +1,19 @@
 "use client";
 
-import { Close, KeyboardArrowUp, OpenInNew, TuneOutlined } from "@mui/icons-material";
+import {
+  DeleteOutlined,
+  KeyboardArrowUp,
+  OpenInNew,
+  PlayCircleOutlined,
+  SmartDisplayOutlined,
+  TuneOutlined,
+} from "@mui/icons-material";
 import {
   Box,
   Button,
   Chip,
-  Divider,
-  Drawer,
   Fab,
   FormControlLabel,
-  IconButton,
   MenuItem,
   Stack,
   Switch,
@@ -25,6 +29,8 @@ import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
+import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -261,151 +267,159 @@ export default function LessonEditor({
         </ModernAlert>
       ) : null}
 
-      {/* ── Lesson metadata drawer (right) ── */}
-      <Drawer
-        anchor="right"
+      {/* ── Lesson details drawer (shared shell) ── */}
+      <ModernFormDrawer
         open={infoOpen}
         onClose={() => setInfoOpen(false)}
-        slotProps={{
-          paper: {
-            sx: {
-              width: { xs: "100%", sm: "40vw" },
-              minWidth: { sm: 360 },
-              p: 3,
-              display: "flex",
-              flexDirection: "column",
-            },
-          },
-        }}
+        title={t("teach.lesson.details")}
+        footer={
+          <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
+            <Button color="error" onClick={() => setConfirmDelete(true)} disabled={busy}>
+              {t("teach.lesson.deleteButton")}
+            </Button>
+            <Stack direction="row" spacing={1.5}>
+              <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
+                {t("common.close")}
+              </Button>
+              <Button variant="contained" onClick={saveMeta} disabled={busy}>
+                {t("teach.lesson.saveMeta")}
+              </Button>
+            </Stack>
+          </Stack>
+        }
       >
-        <Stack
-          direction="row"
-          sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexShrink: 0 }}
-        >
-          <Typography variant="h5">{t("teach.lesson.details")}</Typography>
-          <IconButton onClick={() => setInfoOpen(false)}>
-            <Close />
-          </IconButton>
-        </Stack>
-        <Stack
-          spacing={2}
-          sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", pt: 1, px: 0.5, pr: 1.5 }}
-        >
-          <ModernTextField
-            label={t("teach.fields.title")}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            required
-            fullWidth
-          />
-          <ModernTextField
-            select
-            label={t("teach.fields.lessonType")}
-            value={type}
-            onChange={(e) => setType(e.target.value)}
-            fullWidth
-          >
-            {LESSON_TYPES.map((lt) => (
-              <MenuItem key={lt} value={lt}>
-                {lt}
-              </MenuItem>
-            ))}
-          </ModernTextField>
-          <ModernTextField
-            label={t("teach.lesson.estimatedMinutes")}
-            type="number"
-            value={minutes}
-            onChange={(e) => setMinutes(e.target.value)}
-            fullWidth
-          />
-          <FormControlLabel
-            control={<Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />}
-            label={t("teach.lesson.optional")}
-          />
-          {sections.length > 0 ? (
+        {/* Basics */}
+        <DrawerSection title={t("teach.lesson.sectionBasic")}>
+          <Box>
+            <FieldLabel label={t("teach.fields.title")} required />
+            <ModernTextField
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              required
+              fullWidth
+            />
+          </Box>
+          <Box>
+            <FieldLabel label={t("teach.fields.lessonType")} hint={t("teach.lesson.tips.type")} />
             <ModernTextField
               select
-              label={t("teach.lesson.section")}
-              value={sectionId}
-              onChange={(e) => setSectionId(e.target.value)}
+              value={type}
+              onChange={(e) => setType(e.target.value)}
               fullWidth
             >
-              <MenuItem value="">{t("teach.lesson.noSection")}</MenuItem>
-              {sections.map((s) => (
-                <MenuItem key={s.id} value={s.id}>
-                  {s.title}
+              {LESSON_TYPES.map((lt) => (
+                <MenuItem key={lt} value={lt}>
+                  {t(`teach.lessonType.${lt.toLowerCase()}.label`)}
                 </MenuItem>
               ))}
             </ModernTextField>
-          ) : null}
-          {type === "VIDEO" ? (
+          </Box>
+          <Box>
+            <FieldLabel
+              label={t("teach.lesson.estimatedMinutes")}
+              hint={t("teach.lesson.tips.minutes")}
+            />
+            <ModernTextField
+              type="number"
+              value={minutes}
+              onChange={(e) => setMinutes(e.target.value)}
+              fullWidth
+            />
+          </Box>
+          {sections.length > 0 ? (
             <Box>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ mb: 0.75, display: "block" }}
+              <FieldLabel label={t("teach.lesson.section")} hint={t("teach.lesson.tips.section")} />
+              <ModernTextField
+                select
+                value={sectionId}
+                onChange={(e) => setSectionId(e.target.value)}
+                fullWidth
               >
-                {t("teach.lesson.video")}
-              </Typography>
-              {videoUrl ? (
-                <Typography variant="body2" sx={{ mb: 1, wordBreak: "break-all" }}>
-                  {videoUrl}
-                </Typography>
-              ) : null}
-              <Stack direction="row" spacing={1}>
-                <Button variant="outlined" onClick={() => setVideoDialog(true)}>
-                  {videoUrl ? t("teach.lesson.changeVideo") : t("teach.lesson.chooseVideo")}
-                </Button>
-                {videoUrl ? (
-                  <Button color="error" onClick={() => setVideoUrl("")}>
-                    {t("common.delete")}
-                  </Button>
-                ) : null}
-              </Stack>
-              <VideoUrlDialog
-                open={videoDialog}
-                onClose={() => setVideoDialog(false)}
-                initialUrl={videoUrl}
-                onSelect={(v) => setVideoUrl(v.url)}
-              />
+                <MenuItem value="">{t("teach.lesson.noSection")}</MenuItem>
+                {sections.map((s) => (
+                  <MenuItem key={s.id} value={s.id}>
+                    {s.title}
+                  </MenuItem>
+                ))}
+              </ModernTextField>
             </Box>
           ) : null}
+          <FormControlLabel
+            control={<Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />}
+            label={
+              <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                {t("teach.lesson.optional")}
+                <ModernHelpTooltip
+                  title={t("teach.lesson.tips.optional")}
+                  variant="info"
+                  bare
+                  ariaLabel={t("teach.lesson.optional")}
+                />
+              </Stack>
+            }
+          />
+        </DrawerSection>
 
-          {/* ── Completion criteria ── */}
-          <Divider sx={{ pt: 0.5 }} />
-          <Typography variant="subtitle2">{t("teach.lesson.completion.title")}</Typography>
+        {/* Video — preview uses the thumbnail / first frame */}
+        {type === "VIDEO" ? (
+          <DrawerSection title={t("teach.lesson.video")}>
+            <VideoPreview
+              url={videoUrl}
+              onChange={() => setVideoDialog(true)}
+              onRemove={() => setVideoUrl("")}
+            />
+            <VideoUrlDialog
+              open={videoDialog}
+              onClose={() => setVideoDialog(false)}
+              initialUrl={videoUrl}
+              onSelect={(v) => setVideoUrl(v.url)}
+            />
+          </DrawerSection>
+        ) : null}
+
+        {/* Completion criteria */}
+        <DrawerSection title={t("teach.lesson.completion.title")}>
           {type === "QUIZ" ? (
             <Typography variant="body2" color="text.secondary">
               {t("teach.lesson.completion.quizNote")}
             </Typography>
           ) : (
             <>
-              <ModernTextField
-                select
-                label={t("teach.lesson.completion.rule")}
-                value={rule}
-                onChange={(e) => setCompletionRule(e.target.value)}
-                fullWidth
-              >
-                {availableRules.map((r) => (
-                  <MenuItem key={r} value={r}>
-                    {t(`teach.lesson.completion.rules.${r}`)}
-                  </MenuItem>
-                ))}
-              </ModernTextField>
-              {ruleHasThreshold(rule) ? (
-                <ModernTextField
-                  label={
-                    unit === "percent"
-                      ? t("teach.lesson.completion.thresholdPercent")
-                      : t("teach.lesson.completion.thresholdSeconds")
-                  }
-                  type="number"
-                  value={completionThreshold}
-                  onChange={(e) => setCompletionThreshold(e.target.value)}
-                  placeholder={String(effectiveThreshold(rule, null))}
-                  fullWidth
+              <Box>
+                <FieldLabel
+                  label={t("teach.lesson.completion.rule")}
+                  hint={t("teach.lesson.tips.completionRule")}
                 />
+                <ModernTextField
+                  select
+                  value={rule}
+                  onChange={(e) => setCompletionRule(e.target.value)}
+                  fullWidth
+                >
+                  {availableRules.map((r) => (
+                    <MenuItem key={r} value={r}>
+                      {t(`teach.lesson.completion.rules.${r}`)}
+                    </MenuItem>
+                  ))}
+                </ModernTextField>
+              </Box>
+              {ruleHasThreshold(rule) ? (
+                <Box>
+                  <FieldLabel
+                    label={
+                      unit === "percent"
+                        ? t("teach.lesson.completion.thresholdPercent")
+                        : t("teach.lesson.completion.thresholdSeconds")
+                    }
+                  />
+                  <ModernTextField
+                    type="number"
+                    value={completionThreshold}
+                    onChange={(e) => setCompletionThreshold(e.target.value)}
+                    placeholder={String(effectiveThreshold(rule, null))}
+                    fullWidth
+                  />
+                </Box>
               ) : null}
               <FormControlLabel
                 control={
@@ -415,9 +429,17 @@ export default function LessonEditor({
                   />
                 }
                 label={
-                  completionEnforced
-                    ? t("teach.lesson.completion.enforced")
-                    : t("teach.lesson.completion.soft")
+                  <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                    {completionEnforced
+                      ? t("teach.lesson.completion.enforced")
+                      : t("teach.lesson.completion.soft")}
+                    <ModernHelpTooltip
+                      title={t("teach.lesson.tips.completionEnforced")}
+                      variant="info"
+                      bare
+                      ariaLabel={t("teach.lesson.completion.enforced")}
+                    />
+                  </Stack>
                 }
               />
               {type === "VIDEO" ? (
@@ -427,33 +449,8 @@ export default function LessonEditor({
               ) : null}
             </>
           )}
-        </Stack>
-        <Stack
-          direction="row"
-          spacing={1.5}
-          sx={{
-            justifyContent: "space-between",
-            alignItems: "center",
-            pt: 2,
-            mt: 1,
-            borderTop: "1px solid",
-            borderColor: "divider",
-            flexShrink: 0,
-          }}
-        >
-          <Button color="error" onClick={() => setConfirmDelete(true)} disabled={busy}>
-            {t("teach.lesson.deleteButton")}
-          </Button>
-          <Stack direction="row" spacing={1.5}>
-            <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
-              {t("common.close")}
-            </Button>
-            <Button variant="contained" onClick={saveMeta} disabled={busy}>
-              {t("teach.lesson.saveMeta")}
-            </Button>
-          </Stack>
-        </Stack>
-      </Drawer>
+        </DrawerSection>
+      </ModernFormDrawer>
 
       <ModernDialog
         open={confirmDelete}
@@ -561,6 +558,148 @@ export default function LessonEditor({
           </Fab>
         </Tooltip>
       </Zoom>
+    </Box>
+  );
+}
+
+/** Extract a YouTube video id from common URL shapes (watch/youtu.be/embed/shorts). */
+function youTubeId(url: string): string | null {
+  const patterns = [
+    /youtube\.com\/watch\?v=([^&?/\s]+)/,
+    /youtu\.be\/([^&?/\s]+)/,
+    /youtube\.com\/embed\/([^&?/\s]+)/,
+    /youtube\.com\/shorts\/([^&?/\s]+)/,
+  ];
+  for (const p of patterns) {
+    const m = url.match(p);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+/**
+ * Video cover preview in a 16:9 frame: a YouTube thumbnail, the first frame of
+ * an uploaded file, or a labelled placeholder for Vimeo (no static thumbnail).
+ */
+function VideoPreview({
+  url,
+  onChange,
+  onRemove,
+}: {
+  url: string;
+  onChange: () => void;
+  onRemove: () => void;
+}) {
+  const { t } = useTranslation();
+
+  if (!url) {
+    return (
+      <Box
+        sx={{
+          aspectRatio: "16 / 9",
+          borderRadius: `${tokens.radius.md}px`,
+          border: "1px dashed",
+          borderColor: "divider",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: 1.5,
+          p: 2,
+        }}
+      >
+        <Button variant="outlined" startIcon={<SmartDisplayOutlined />} onClick={onChange}>
+          {t("teach.lesson.chooseVideo")}
+        </Button>
+      </Box>
+    );
+  }
+
+  const yt = youTubeId(url);
+  const isVimeo = /vimeo\.com\/\d+/.test(url);
+
+  return (
+    <Box>
+      <Box
+        sx={{
+          position: "relative",
+          aspectRatio: "16 / 9",
+          borderRadius: `${tokens.radius.md}px`,
+          overflow: "hidden",
+          border: "1px solid",
+          borderColor: "divider",
+          bgcolor: "#000",
+        }}
+      >
+        {yt ? (
+          <Box
+            component="img"
+            src={`https://img.youtube.com/vi/${yt}/hqdefault.jpg`}
+            alt=""
+            sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+          />
+        ) : isVimeo ? (
+          <Box
+            sx={{
+              width: "100%",
+              height: "100%",
+              display: "grid",
+              placeItems: "center",
+              background: "linear-gradient(135deg, #181A2E 0%, #23215C 100%)",
+              color: "#fff",
+              fontWeight: 700,
+              letterSpacing: ".05em",
+            }}
+          >
+            Vimeo
+          </Box>
+        ) : (
+          <Box
+            component="video"
+            src={url}
+            preload="metadata"
+            muted
+            sx={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+          />
+        )}
+        <Box
+          sx={{
+            position: "absolute",
+            inset: 0,
+            display: "grid",
+            placeItems: "center",
+            pointerEvents: "none",
+          }}
+        >
+          <PlayCircleOutlined sx={{ fontSize: 46, color: "rgba(255,255,255,0.9)" }} />
+        </Box>
+      </Box>
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ display: "block", mt: 1, wordBreak: "break-all" }}
+      >
+        {url}
+      </Typography>
+      <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<SmartDisplayOutlined />}
+          onClick={onChange}
+        >
+          {t("teach.lesson.changeVideo")}
+        </Button>
+        <Button
+          size="small"
+          color="error"
+          startIcon={<DeleteOutlined />}
+          sx={{ ml: "auto" }}
+          onClick={onRemove}
+        >
+          {t("common.delete")}
+        </Button>
+      </Stack>
     </Box>
   );
 }

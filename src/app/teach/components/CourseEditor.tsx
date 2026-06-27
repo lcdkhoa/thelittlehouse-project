@@ -7,7 +7,6 @@ import {
   ChatBubbleOutlineOutlined,
   CheckCircleRounded,
   CheckRounded,
-  Close,
   DeleteOutlined,
   DragIndicator,
   EditNoteOutlined,
@@ -34,7 +33,6 @@ import {
   Button,
   Chip,
   Divider,
-  Drawer,
   FormControlLabel,
   IconButton,
   InputAdornment,
@@ -80,7 +78,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
-import ModernHelpTooltip from "@/components/ModernHelpTooltip";
+import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -549,184 +547,147 @@ export default function CourseEditor({
         </Paper>
       ) : null}
 
-      {/* ── Course metadata drawer (right) ── */}
-      <Drawer
-        anchor="right"
+      {/* ── Course details drawer (shared shell) ── */}
+      <ModernFormDrawer
         open={infoOpen}
         onClose={() => setInfoOpen(false)}
-        slotProps={{
-          paper: {
-            sx: {
-              width: { xs: "100%", sm: 520 },
-              maxWidth: "100%",
-              p: 3,
-              display: "flex",
-              flexDirection: "column",
-            },
-          },
-        }}
+        title={t("teach.course.info")}
+        footer={
+          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
+              {t("common.close")}
+            </Button>
+            <Button variant="contained" onClick={saveMeta} disabled={busy}>
+              {t("teach.course.saveInfo")}
+            </Button>
+          </Stack>
+        }
       >
-        <Stack
-          direction="row"
-          sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexShrink: 0 }}
-        >
-          <Typography variant="h5">{t("teach.course.info")}</Typography>
-          <IconButton onClick={() => setInfoOpen(false)}>
-            <Close />
-          </IconButton>
-        </Stack>
-        <Stack
-          spacing={3.5}
-          sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", pt: 1, px: 0.5, pr: 1.5 }}
-        >
-          {/* Basics */}
-          <DrawerSection title={t("teach.course.sectionBasic")}>
-            <Box>
-              <FieldLabel
-                label={t("teach.fields.title")}
-                required
-                hint={t("teach.fields.tips.title")}
-              />
-              <ModernTextField
-                value={meta.title}
-                onChange={(e) => setMeta({ ...meta, title: e.target.value })}
-                required
-                fullWidth
-              />
-            </Box>
-            <Box>
-              <FieldLabel
-                label={t("teach.fields.slugLabel")}
-                required
-                hint={t("teach.fields.tips.slug")}
-              />
-              <ModernTextField
-                value={meta.slug}
-                onChange={(e) => setMeta({ ...meta, slug: e.target.value })}
-                required
-                fullWidth
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <Typography
-                          variant="body2"
-                          color="text.disabled"
-                          sx={{ fontFamily: "var(--font-mono)" }}
-                        >
-                          /courses/
-                        </Typography>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
-            </Box>
-            <Box>
-              <FieldLabel
-                label={t("teach.fields.excerpt")}
-                required
-                hint={t("teach.fields.tips.excerpt")}
-              />
-              <ModernTextField
-                value={meta.excerpt}
-                onChange={(e) => setMeta({ ...meta, excerpt: e.target.value })}
-                required
-                fullWidth
-                kind="textarea"
-                rows={3}
-              />
-            </Box>
-          </DrawerSection>
-
-          {/* Detailed description */}
-          <DrawerSection title={t("teach.course.sectionDetail")}>
-            <Box>
-              <FieldLabel
-                label={t("teach.fields.description")}
-                hint={t("teach.fields.tips.description")}
-              />
-              <ModernTextField
-                value={meta.description}
-                onChange={(e) => setMeta({ ...meta, description: e.target.value })}
-                fullWidth
-                kind="textarea"
-                rows={5}
-              />
-            </Box>
-          </DrawerSection>
-
-          {/* Cover image — preview matches the course card (16:9), drag to reposition */}
-          <DrawerSection title={t("teach.course.sectionCover")}>
-            <CoverReposition
-              url={meta.coverImage}
-              position={meta.coverPosition}
-              onPosition={(p) => setMeta((m) => ({ ...m, coverPosition: p }))}
-              onChange={() => setCoverPicker(true)}
-              onRemove={() => setMeta((m) => ({ ...m, coverImage: "", coverPosition: "50% 50%" }))}
-            />
-          </DrawerSection>
-
-          {/* Classification — stacked full-width (tags can be many/long) */}
-          <DrawerSection title={t("teach.course.sectionTaxonomy")}>
-            <Box>
-              <FieldLabel
-                label={t("teach.fields.category")}
-                hint={t("teach.fields.tips.category")}
-              />
-              <ModernTextField
-                value={meta.category}
-                onChange={(e) => setMeta({ ...meta, category: e.target.value })}
-                fullWidth
-              />
-            </Box>
-            <Box>
-              <FieldLabel label={t("teach.fields.tags")} hint={t("teach.fields.tips.tags")} />
-              <ModernTextField
-                value={meta.tags}
-                onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
-                fullWidth
-              />
-            </Box>
-          </DrawerSection>
-
-          {/* Visibility */}
-          <DrawerSection title={t("teach.course.sectionVisibility")}>
+        {/* Basics */}
+        <DrawerSection title={t("teach.course.sectionBasic")}>
+          <Box>
             <FieldLabel
-              label={t("teach.visibility.choose")}
-              hint={t("teach.fields.tips.visibility")}
+              label={t("teach.fields.title")}
+              required
+              hint={t("teach.fields.tips.title")}
             />
-            <VisibilitySelector
-              value={meta.visibility}
-              onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
+            <ModernTextField
+              value={meta.title}
+              onChange={(e) => setMeta({ ...meta, title: e.target.value })}
+              required
+              fullWidth
             />
-            {meta.visibility === "PRIVATE" ? (
-              <Box sx={{ mt: 2 }}>
-                <InvitesManager courseId={course.id} />
-              </Box>
-            ) : null}
-          </DrawerSection>
-        </Stack>
-        <Stack
-          direction="row"
-          spacing={1.5}
-          sx={{
-            justifyContent: "flex-end",
-            pt: 2,
-            mt: 1,
-            borderTop: "1px solid",
-            borderColor: "divider",
-            flexShrink: 0,
-          }}
-        >
-          <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
-            {t("common.close")}
-          </Button>
-          <Button variant="contained" onClick={saveMeta} disabled={busy}>
-            {t("teach.course.saveInfo")}
-          </Button>
-        </Stack>
-      </Drawer>
+          </Box>
+          <Box>
+            <FieldLabel
+              label={t("teach.fields.slugLabel")}
+              required
+              hint={t("teach.fields.tips.slug")}
+            />
+            <ModernTextField
+              value={meta.slug}
+              onChange={(e) => setMeta({ ...meta, slug: e.target.value })}
+              required
+              fullWidth
+              slotProps={{
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <Typography
+                        variant="body2"
+                        color="text.disabled"
+                        sx={{ fontFamily: "var(--font-mono)" }}
+                      >
+                        /courses/
+                      </Typography>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+          </Box>
+          <Box>
+            <FieldLabel
+              label={t("teach.fields.excerpt")}
+              required
+              hint={t("teach.fields.tips.excerpt")}
+            />
+            <ModernTextField
+              value={meta.excerpt}
+              onChange={(e) => setMeta({ ...meta, excerpt: e.target.value })}
+              required
+              fullWidth
+              kind="textarea"
+              rows={3}
+            />
+          </Box>
+        </DrawerSection>
+
+        {/* Detailed description */}
+        <DrawerSection title={t("teach.course.sectionDetail")}>
+          <Box>
+            <FieldLabel
+              label={t("teach.fields.description")}
+              hint={t("teach.fields.tips.description")}
+            />
+            <ModernTextField
+              value={meta.description}
+              onChange={(e) => setMeta({ ...meta, description: e.target.value })}
+              fullWidth
+              kind="textarea"
+              rows={5}
+            />
+          </Box>
+        </DrawerSection>
+
+        {/* Cover image — preview matches the course card (16:9), drag to reposition */}
+        <DrawerSection title={t("teach.course.sectionCover")}>
+          <CoverReposition
+            url={meta.coverImage}
+            position={meta.coverPosition}
+            onPosition={(p) => setMeta((m) => ({ ...m, coverPosition: p }))}
+            onChange={() => setCoverPicker(true)}
+            onRemove={() => setMeta((m) => ({ ...m, coverImage: "", coverPosition: "50% 50%" }))}
+          />
+        </DrawerSection>
+
+        {/* Classification — stacked full-width (tags can be many/long) */}
+        <DrawerSection title={t("teach.course.sectionTaxonomy")}>
+          <Box>
+            <FieldLabel label={t("teach.fields.category")} hint={t("teach.fields.tips.category")} />
+            <ModernTextField
+              value={meta.category}
+              onChange={(e) => setMeta({ ...meta, category: e.target.value })}
+              fullWidth
+            />
+          </Box>
+          <Box>
+            <FieldLabel label={t("teach.fields.tags")} hint={t("teach.fields.tips.tags")} />
+            <ModernTextField
+              value={meta.tags}
+              onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
+              fullWidth
+            />
+          </Box>
+        </DrawerSection>
+
+        {/* Visibility */}
+        <DrawerSection title={t("teach.course.sectionVisibility")}>
+          <FieldLabel
+            label={t("teach.visibility.choose")}
+            hint={t("teach.fields.tips.visibility")}
+          />
+          <VisibilitySelector
+            value={meta.visibility}
+            onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
+          />
+          {meta.visibility === "PRIVATE" ? (
+            <Box sx={{ mt: 2 }}>
+              <InvitesManager courseId={course.id} />
+            </Box>
+          ) : null}
+        </DrawerSection>
+      </ModernFormDrawer>
 
       <ImagePickerDialog
         open={coverPicker}
@@ -1706,47 +1667,6 @@ function BuilderAside({ course }: { course: SafeCourseDetail }) {
           ))}
         </Stack>
       </Box>
-    </Box>
-  );
-}
-
-/** Field label row with an optional info tooltip — used across the info drawer. */
-function FieldLabel({
-  label,
-  required,
-  hint,
-}: {
-  label: string;
-  required?: boolean;
-  hint?: string;
-}) {
-  return (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 0.75 }}>
-      <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-        {label}
-        {required ? (
-          <Box component="span" sx={{ color: "error.main", ml: 0.25 }}>
-            *
-          </Box>
-        ) : null}
-      </Typography>
-      {hint ? <ModernHelpTooltip title={hint} variant="info" bare ariaLabel={label} /> : null}
-    </Stack>
-  );
-}
-
-/** A titled group of fields in the info drawer (breaks the long form into parts). */
-function DrawerSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <Box>
-      <Typography
-        variant="overline"
-        color="text.secondary"
-        sx={{ letterSpacing: ".1em", fontWeight: 700, display: "block", mb: 1.5 }}
-      >
-        {title}
-      </Typography>
-      <Stack spacing={2}>{children}</Stack>
     </Box>
   );
 }

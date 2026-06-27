@@ -716,6 +716,17 @@ export const vi = {
       chooseType: "Chọn loại bài học",
       typeHint: "Bạn có thể đổi nội dung sau — loại quyết định công cụ soạn thảo.",
       noContent: "Chưa có nội dung",
+      sectionBasic: "Thông tin cơ bản",
+      tips: {
+        type: "Loại bài học. Đổi loại sẽ chuyển trình soạn ở bên trái.",
+        minutes:
+          "Thời gian hoàn thành ước tính — hiển thị cho học viên và cộng vào tổng thời lượng.",
+        optional: "Bài tuỳ chọn không chặn việc hoàn thành khoá học.",
+        section: "Gom bài học này vào một phần trong chương.",
+        video: "Dán link YouTube/Vimeo hoặc tải tệp lên. Video tỉ lệ 16:9 hợp nhất.",
+        completionRule: "Cách hệ thống xác định học viên đã hoàn thành bài.",
+        completionEnforced: "Nếu bắt buộc, học viên phải đạt điều kiện mới đánh dấu hoàn thành.",
+      },
       deleteConfirm: "Xoá bài học “{title}”?",
       deleteButton: "Xoá bài học",
       deleted: "Đã xoá bài học",
