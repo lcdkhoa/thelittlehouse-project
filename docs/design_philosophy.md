@@ -187,6 +187,20 @@ Dùng `elevation` thấp (1–3) cho card/chip, 6–8 cho popover/menu, 12+ cho 
 
 **Ngoại lệ có chủ đích:** Landing (`/`) full-bleed tự dựng chrome; course player (`/courses/<slug>`) tự dựng chrome riêng.
 
+### 7.2 Tìm kiếm & phân trang — **luôn server-side, URL-driven**
+
+> Bắt buộc cho **mọi page có danh sách/bảng**. **Không** `.filter()`/`.slice()` toàn bộ dataset ở client. Reference: `/admin/users` + `/teach/students`. (Quyết định: Decision Log D-87.)
+
+Một list page chuẩn gồm 3 mảnh:
+
+1. **Server page** đọc `searchParams` (`q`, các filter, `page`), dựng Prisma `where`, query với **`skip`/`take` + một `count`**, rồi truyền **dữ liệu đã serialize** + `page`/`total`/`pageSize` xuống view. Page hit DB giữ `runtime = "nodejs"` + `dynamic = "force-dynamic"`.
+2. **Client toolbar** (vd `UsersToolbar`/`StudentsToolbar`) chứa ô tìm kiếm + select filter; mọi thay đổi **đẩy URL** bằng `router.push("/path?…")`. Đổi search/filter thì **bỏ `page`** (tự về trang 1). Search text thường commit khi Enter / clear.
+3. **`<ModernPagination>`** (`src/components/ModernPagination`) — pager dùng chung, **href-driven**: mỗi trang là một `<Link>` (props serializable, render được thẳng từ Server Component), tự **giữ lại các query param khác** (search, filter); trang 1 bỏ param cho URL gọn. Caption "x–y / z" qua `common.pageInfo`. Mặc định page size do page quyết định (vd roster giáo viên = 5).
+
+**Vì sao:** scale với dataset lớn (DB lo lọc/cắt trang, không ship cả bảng xuống client), URL chia sẻ/bookmark được, SSR đúng, và đồng nhất một pattern cho mọi khu.
+
+**Ngoại lệ:** danh sách **nhỏ, có trần tự nhiên** và không phân trang (vd lưới category ở `/courses`) có thể lọc bằng form GET server-side mà không cần `ModernPagination` — nhưng vẫn **không lọc ở client**.
+
 ---
 
 ## 8. Motion

@@ -19,6 +19,7 @@ export const vi = {
     back: "Quay lại",
     backToHome: "Quay lại trang chủ",
     home: "Trang chủ",
+    pageInfo: "{from}–{to} / {total}",
     scrollToTop: "Lên đầu trang",
     next: "Tiếp",
     previous: "Trước",
@@ -538,6 +539,19 @@ export const vi = {
   teach: {
     title: "Giảng dạy",
     nav: { courses: "Khoá học", students: "Học viên" },
+    students: {
+      title: "Học viên",
+      subtitle: "Theo dõi học viên đang theo học các khoá của bạn.",
+      searchPlaceholder: "Tìm theo tên hoặc email",
+      filterCourse: "Khoá học",
+      allCourses: "Tất cả khoá của tôi",
+      colStudent: "Học viên",
+      colCourse: "Khoá học",
+      colCurrent: "Đang học",
+      colProgress: "Tiến độ",
+      notStarted: "Chưa bắt đầu",
+      empty: "Chưa có học viên nào theo học khoá của bạn.",
+    },
     common: {
       genericError: "Có lỗi xảy ra.",
       requestFailed: "Yêu cầu thất bại.",

@@ -20,6 +20,7 @@ export const en: Messages = {
     back: "Back",
     backToHome: "Back to home",
     home: "Home",
+    pageInfo: "{from}–{to} / {total}",
     scrollToTop: "Scroll to top",
     next: "Next",
     previous: "Previous",
@@ -540,6 +541,19 @@ export const en: Messages = {
   teach: {
     title: "Teaching",
     nav: { courses: "Courses", students: "Students" },
+    students: {
+      title: "Students",
+      subtitle: "Track learners progressing through your courses.",
+      searchPlaceholder: "Search by name or email",
+      filterCourse: "Course",
+      allCourses: "All my courses",
+      colStudent: "Student",
+      colCourse: "Course",
+      colCurrent: "Current lesson",
+      colProgress: "Progress",
+      notStarted: "Not started",
+      empty: "No students are taking your courses yet.",
+    },
     common: {
       genericError: "Something went wrong.",
       requestFailed: "Request failed.",

@@ -2,9 +2,7 @@
 
 import {
   Box,
-  Button,
   Chip,
-  Stack,
   Table,
   TableBody,
   TableCell,
@@ -12,8 +10,8 @@ import {
   TableRow,
   Typography,
 } from "@mui/material";
-import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
+import ModernPagination from "@/components/ModernPagination";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface Row {
@@ -62,20 +60,11 @@ export default function UsersTable({
         ? t("admin.roles.teacher")
         : t("admin.roles.student");
 
-  const pageHref = (p: number) => {
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (role) params.set("role", role);
-    if (status) params.set("status", status);
-    if (p > 1) params.set("page", String(p));
-    const qs = params.toString();
-    return qs ? `/admin/users?${qs}` : "/admin/users";
+  const pageParams: Record<string, string> = {
+    ...(q ? { q } : {}),
+    ...(role ? { role } : {}),
+    ...(status ? { status } : {}),
   };
-
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const to = Math.min(page * pageSize, total);
-  const hasPrev = page > 1;
-  const hasNext = page * pageSize < total;
 
   return (
     <>
@@ -125,31 +114,15 @@ export default function UsersTable({
         </Table>
       </Box>
 
-      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mt: 2 }}>
-        <Typography variant="caption" color="text.secondary">
-          {t("admin.users.pageInfo", { from, to, total })}
-        </Typography>
-        <Stack direction="row" spacing={1}>
-          <Button
-            component={Link}
-            href={pageHref(page - 1)}
-            size="small"
-            disabled={!hasPrev}
-            tabIndex={hasPrev ? 0 : -1}
-          >
-            {t("admin.users.prev")}
-          </Button>
-          <Button
-            component={Link}
-            href={pageHref(page + 1)}
-            size="small"
-            disabled={!hasNext}
-            tabIndex={hasNext ? 0 : -1}
-          >
-            {t("admin.users.next")}
-          </Button>
-        </Stack>
-      </Stack>
+      <Box sx={{ mt: 2 }}>
+        <ModernPagination
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          basePath="/admin/users"
+          params={pageParams}
+        />
+      </Box>
     </>
   );
 }
