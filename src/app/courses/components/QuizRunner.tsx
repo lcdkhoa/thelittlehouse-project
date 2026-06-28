@@ -59,11 +59,16 @@ interface Quiz {
 interface QResult {
   questionId: string;
   correct: boolean;
+  earned?: number;
+  points?: number;
   correctOptionIds: string[];
   correctBlanks?: string[][];
   correctPairs?: { left: string; right: string }[];
   explanation: string | null;
 }
+
+/** Trim a points value to at most 2 decimals (matching partial credit). */
+const fmtPoints = (n: number) => Math.round(n * 100) / 100;
 
 /** Normalize the API `data` (learner-stripped or owner-preview shape) for rendering. */
 function normalizeData(data: QuestionData | null | undefined) {
@@ -455,6 +460,70 @@ export default function QuizRunner({
 
 const EMPTY_ANSWERS: string[] = [];
 
+/** An inline fill-in blank: a small "(n)" marker + an underline text input that
+ *  grows with its content. Colours green/red once results are in. */
+function InlineBlank({
+  n,
+  value,
+  disabled,
+  state,
+  onChange,
+}: {
+  n: number;
+  value: string;
+  disabled: boolean;
+  state?: "correct" | "wrong";
+  onChange: (v: string) => void;
+}) {
+  const borderColor =
+    state === "correct" ? "success.main" : state === "wrong" ? "error.main" : "primary.main";
+  return (
+    <Box
+      component="span"
+      sx={{
+        display: "inline-flex",
+        alignItems: "baseline",
+        gap: 0.25,
+        mx: 0.5,
+        whiteSpace: "nowrap",
+      }}
+    >
+      <Box
+        component="span"
+        sx={{ fontSize: "0.62em", fontWeight: 700, color: "primary.main", lineHeight: 1 }}
+      >
+        ({n})
+      </Box>
+      <Box
+        component="input"
+        type="text"
+        value={value}
+        disabled={disabled}
+        aria-label={`blank ${n}`}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
+        sx={{
+          font: "inherit",
+          fontWeight: 400,
+          textAlign: "center",
+          // Short underline by default; grows modestly with the typed answer.
+          width: `${Math.min(20, Math.max(4, value.length + 1))}ch`,
+          border: "none",
+          borderBottom: "2px solid",
+          borderColor,
+          bgcolor: "transparent",
+          outline: "none",
+          color: "text.primary",
+          WebkitTextFillColor: "currentColor",
+          px: 0.5,
+          // Lift the underline closer to the text baseline.
+          transform: "translateY(-3px)",
+          "&:focus": { borderColor: "primary.dark" },
+        }}
+      />
+    </Box>
+  );
+}
+
 // QuizQuestionItem memoized component
 const QuizQuestionItem = React.memo(function QuizQuestionItem({
   q,
@@ -478,19 +547,66 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   result: SubmitResult | null;
 }) {
   const { blankCount, lefts, rights } = normalizeData(q.data);
+  // Fill-in-the-blank: when the prompt contains <n> markers, render the sentence
+  // inline with the blanks in place (e.g. "… <1> …" → "… ⁽¹⁾____ …").
+  const hasInlineBlanks = q.type === "FILL_BLANK" && /<\d+>/.test(q.prompt);
+  const fillParts = () =>
+    q.prompt.split(/(<\d+>)/g).map((part, idx) => {
+      const m = part.match(/^<(\d+)>$/);
+      if (!m) return <span key={idx}>{part}</span>;
+      const n = Number(m[1]);
+      const bi = n - 1;
+      const val = selected[bi] ?? "";
+      const accepted = r?.correctBlanks?.[bi];
+      const state: "correct" | "wrong" | undefined = accepted
+        ? accepted.some((a) => a.trim().toLowerCase() === val.trim().toLowerCase())
+          ? "correct"
+          : "wrong"
+        : undefined;
+      return (
+        <InlineBlank
+          key={idx}
+          n={n}
+          value={val}
+          disabled={disabled}
+          state={state}
+          onChange={(v) => setIndexed(q, bi, v)}
+        />
+      );
+    });
+
   return (
     <Paper variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
       <Stack direction="row" sx={{ gap: 1, mb: 1, alignItems: "center" }}>
         <Typography
+          component="div"
           variant="body1"
           sx={{
             flex: 1,
             fontWeight: 600,
             fontSize: { xs: "0.9375rem", sm: "1rem", md: "1.0625rem" },
+            ...(hasInlineBlanks ? { lineHeight: 2 } : {}),
           }}
         >
-          {qi + 1}. {q.prompt}
+          {qi + 1}. {hasInlineBlanks ? fillParts() : q.prompt}
         </Typography>
+        {/* Points badge (Coursera-style): max points, or earned/total after grading. */}
+        <Box
+          sx={{
+            flexShrink: 0,
+            px: 1,
+            py: 0.25,
+            borderRadius: 1,
+            bgcolor: "action.hover",
+            color: "text.secondary",
+            fontSize: "0.72rem",
+            fontWeight: 600,
+            whiteSpace: "nowrap",
+          }}
+        >
+          {r ? `${fmtPoints(r.earned ?? 0)}/${r.points ?? q.points}` : q.points}{" "}
+          {t("courses.quiz.points")}
+        </Box>
         {r ? (
           <Fade in={!!result} timeout={500}>
             <Chip
@@ -505,32 +621,24 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
       <Stack>
         {q.type === "FILL_BLANK" ? (
           <Stack spacing={1.5} sx={{ mt: 1 }}>
-            {Array.from({ length: blankCount }).map((_, bi) => (
-              <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                <Typography variant="body2" sx={{ minWidth: 88, color: "text.secondary" }}>
-                  {t("courses.quiz.blankLabel", { number: bi + 1 })}
-                </Typography>
-                <ModernTextField
-                  value={selected[bi] ?? ""}
-                  disabled={disabled}
-                  onChange={(e) => setIndexed(q, bi, e.target.value)}
-                  placeholder={t("courses.quiz.fillPlaceholder")}
-                  size="small"
-                  fullWidth
-                />
-              </Stack>
-            ))}
-            {r?.correctBlanks ? (
-              <Fade in={!!result} timeout={500}>
-                <Typography
-                  variant="caption"
-                  sx={{ fontWeight: 600, color: r.correct ? "success.main" : "error.main" }}
-                >
-                  {t("courses.quiz.correctAnswerLabel")}:{" "}
-                  {r.correctBlanks.map((a) => a.join(" / ")).join(" • ")}
-                </Typography>
-              </Fade>
-            ) : null}
+            {/* Fallback (no <n> markers): stacked, numbered inputs below. */}
+            {!hasInlineBlanks
+              ? Array.from({ length: blankCount }).map((_, bi) => (
+                  <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                    <Typography variant="body2" sx={{ minWidth: 88, color: "text.secondary" }}>
+                      {t("courses.quiz.blankLabel", { number: bi + 1 })}
+                    </Typography>
+                    <ModernTextField
+                      value={selected[bi] ?? ""}
+                      disabled={disabled}
+                      onChange={(e) => setIndexed(q, bi, e.target.value)}
+                      placeholder={t("courses.quiz.fillPlaceholder")}
+                      size="small"
+                      fullWidth
+                    />
+                  </Stack>
+                ))
+              : null}
           </Stack>
         ) : q.type === "MATCHING" ? (
           <Stack spacing={1.5} sx={{ mt: 1 }}>
@@ -542,17 +650,6 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               onSet={(li, val) => setIndexed(q, li, val)}
               correctPairs={r?.correctPairs}
             />
-            {r?.correctPairs ? (
-              <Fade in={!!result} timeout={500}>
-                <Typography
-                  variant="caption"
-                  sx={{ fontWeight: 600, color: r.correct ? "success.main" : "error.main" }}
-                >
-                  {t("courses.quiz.correctAnswerLabel")}:{" "}
-                  {r.correctPairs.map((p) => `${p.left} → ${p.right}`).join(" • ")}
-                </Typography>
-              </Fade>
-            ) : null}
           </Stack>
         ) : q.type === "TRUE_FALSE" ? (
           <Stack spacing={2} sx={{ mt: 1 }}>
@@ -597,13 +694,18 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                           sx={{
                             fontWeight: 600,
                             color: isSubCorrect ? "success.main" : "error.main",
-                            display: "block",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 0.25,
                             mt: 0.5,
                           }}
                         >
-                          {isSubCorrect
-                            ? "✓"
-                            : `✗ (Đáp án đúng: ${isAnswerKeyTrue ? t("courses.quiz.true") : t("courses.quiz.false")})`}
+                          {isSubCorrect ? (
+                            <CheckCircle sx={{ fontSize: 15 }} />
+                          ) : (
+                            <Cancel sx={{ fontSize: 15 }} />
+                          )}
+                          {isSubCorrect ? t("courses.quiz.accurate") : t("courses.quiz.inaccurate")}
                         </Typography>
                       </Fade>
                     ) : null}
@@ -645,32 +747,48 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
         ) : (
           q.options.map((o) => {
             const checked = selected.includes(o.id);
-            const isAnswerKey = r?.correctOptionIds.includes(o.id);
+            // After grading, mark the learner's OWN picks right/wrong — without
+            // revealing the answer key (un-picked options stay neutral).
+            const pickState =
+              r && checked ? (r.correctOptionIds.includes(o.id) ? "correct" : "wrong") : undefined;
             return (
-              <FormControlLabel
-                key={o.id}
-                control={
-                  q.type === "MULTIPLE_CHOICE" ? (
-                    <Checkbox
-                      checked={checked}
-                      disabled={disabled}
-                      onChange={() => select(q, o.id)}
-                    />
-                  ) : (
-                    <Radio checked={checked} disabled={disabled} onChange={() => select(q, o.id)} />
-                  )
-                }
-                label={o.text}
-                sx={{
-                  "& .MuiFormControlLabel-label": {
-                    fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
-                    ...(isAnswerKey && {
-                      fontWeight: 700,
-                      color: "success.main",
-                    }),
-                  },
-                }}
-              />
+              <Stack key={o.id} direction="row" sx={{ alignItems: "center" }}>
+                <FormControlLabel
+                  sx={{ flex: 1, mr: 0 }}
+                  control={
+                    q.type === "MULTIPLE_CHOICE" ? (
+                      <Checkbox
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() => select(q, o.id)}
+                      />
+                    ) : (
+                      <Radio
+                        checked={checked}
+                        disabled={disabled}
+                        onChange={() => select(q, o.id)}
+                      />
+                    )
+                  }
+                  label={o.text}
+                  slotProps={{
+                    typography: {
+                      sx: {
+                        fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
+                        ...(pickState && {
+                          fontWeight: 600,
+                          color: pickState === "correct" ? "success.main" : "error.main",
+                        }),
+                      },
+                    },
+                  }}
+                />
+                {pickState === "correct" ? (
+                  <CheckCircle sx={{ fontSize: 18, color: "success.main" }} />
+                ) : pickState === "wrong" ? (
+                  <Cancel sx={{ fontSize: 18, color: "error.main" }} />
+                ) : null}
+              </Stack>
             );
           })
         )}

@@ -55,10 +55,13 @@ export async function POST(req: NextRequest, { params }: Params) {
         const correct =
           blanks.length > 0 &&
           blanks.every((b, i) => b.accept.some((x) => norm(x) === norm(given[i] ?? "")));
-        if (correct) earned += q.points;
+        const got = correct ? q.points : 0;
+        earned += got;
         return {
           questionId: q.id,
           correct,
+          earned: got,
+          points: q.points,
           correctOptionIds: [] as string[],
           correctBlanks: blanks.map((b) => b.accept),
           explanation: q.explanation,
@@ -71,12 +74,19 @@ export async function POST(req: NextRequest, { params }: Params) {
         const pairs = data.pairs ?? [];
         const correctCount = pairs.filter((p, i) => norm(given[i] ?? "") === norm(p.right)).length;
         const allCorrect = pairs.length > 0 && correctCount === pairs.length;
-        if (data.matchPartial)
-          earned += pairs.length ? (q.points * correctCount) / pairs.length : 0;
-        else if (allCorrect) earned += q.points;
+        const got = data.matchPartial
+          ? pairs.length
+            ? (q.points * correctCount) / pairs.length
+            : 0
+          : allCorrect
+            ? q.points
+            : 0;
+        earned += got;
         return {
           questionId: q.id,
           correct: allCorrect,
+          earned: got,
+          points: q.points,
           correctOptionIds: [] as string[],
           correctPairs: pairs,
           explanation: q.explanation,
@@ -91,10 +101,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       const selected = [...given].sort();
       const correct =
         correctIds.length === selected.length && correctIds.every((cid, i) => cid === selected[i]);
-      if (correct) earned += q.points;
+      const got = correct ? q.points : 0;
+      earned += got;
       return {
         questionId: q.id,
         correct,
+        earned: got,
+        points: q.points,
         correctOptionIds: correctIds,
         explanation: q.explanation,
       };

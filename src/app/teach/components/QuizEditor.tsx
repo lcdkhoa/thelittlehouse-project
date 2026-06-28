@@ -19,6 +19,7 @@ import {
 import ModernTextField from "@/components/ModernTextField";
 import ModernDialog from "@/components/ModernDialog";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
+import SaveStatus from "@/components/SaveStatus";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
@@ -297,6 +298,24 @@ const QuestionEditorItem = memo(
 );
 QuestionEditorItem.displayName = "QuestionEditorItem";
 
+/** Markers (<1>, <2>…) found in a fill-blank prompt. */
+function blankMarkers(prompt: string): number[] {
+  return [...prompt.matchAll(/<(\d+)>/g)].map((m) => Number(m[1]));
+}
+
+/**
+ * A fill-blank question is valid when its prompt contains exactly the markers
+ * <1>..<n> (n = number of blanks), each once — no duplicates, gaps, or mismatch.
+ */
+function fillBlankValid(q: Question): boolean {
+  if (q.type !== "FILL_BLANK") return true;
+  const nums = blankMarkers(q.prompt);
+  const n = q.blanks.length;
+  if (nums.length !== n) return false;
+  const sorted = [...nums].sort((a, b) => a - b);
+  return sorted.every((v, i) => v === i + 1);
+}
+
 /** Fill-in-the-blank editor: one row per blank, accepted answers joined by "|". */
 function FillBlankFields({
   q,
@@ -309,6 +328,9 @@ function FillBlankFields({
   updateQuestion: (qi: number, patch: Partial<Question>) => void;
   t: TFn;
 }) {
+  // The prompt must contain markers <1>..<n> (n = number of blanks), each once.
+  const invalid = !fillBlankValid(q);
+  const markerCount = blankMarkers(q.prompt).length;
   return (
     <Box>
       <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
@@ -320,10 +342,18 @@ function FillBlankFields({
           ariaLabel={t("teach.quiz.blanksLabel")}
         />
       </Stack>
+      {invalid ? (
+        <ModernAlert severity="warning" sx={{ mb: 1.5 }}>
+          {t("teach.quiz.blankMismatch", { markers: markerCount, blanks: q.blanks.length })}
+        </ModernAlert>
+      ) : null}
       <Stack spacing={1.5}>
         {q.blanks.map((b, bi) => (
           <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-            <Typography variant="body2" sx={{ minWidth: 72, color: "text.secondary" }}>
+            <Typography
+              variant="body2"
+              sx={{ flexShrink: 0, whiteSpace: "nowrap", color: "text.secondary" }}
+            >
               {t("teach.quiz.blankLabel", { number: bi + 1 })}
             </Typography>
             <ModernTextField
@@ -655,6 +685,8 @@ function QuizEditor({
   };
 
   const dirty = isDirty();
+  // Block saving while any fill-blank question has mismatched <n> markers.
+  const fillInvalid = questions.some((q) => q.type === "FILL_BLANK" && !fillBlankValid(q));
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -965,16 +997,20 @@ function QuizEditor({
           borderColor: "divider",
         }}
       >
-        <Button variant="contained" onClick={save} disabled={saving || loading || !dirty}>
+        <Button
+          variant="contained"
+          onClick={save}
+          disabled={saving || loading || !dirty || fillInvalid}
+        >
           {saving ? t("common.saving") : t("teach.quiz.save")}
         </Button>
-        <Typography variant="caption" color="text.secondary">
-          {dirty
-            ? t("editor.block.unsaved")
-            : savedAt
-              ? t("editor.block.savedAt", { time: savedAt })
-              : t("editor.block.synced")}
-        </Typography>
+        {fillInvalid ? (
+          <Typography variant="caption" sx={{ color: "warning.dark", fontWeight: 600 }}>
+            {t("teach.quiz.fixBlanks")}
+          </Typography>
+        ) : (
+          <SaveStatus dirty={dirty} savedAt={savedAt} />
+        )}
       </Stack>
 
       {/* Confirm before replacing existing questions with the imported set. */}

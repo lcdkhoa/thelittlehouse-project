@@ -76,6 +76,22 @@ export default function MatchingField({
     return { x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top };
   };
 
+  // Distinct hue per pair (golden-angle spacing) so many connections stay easy
+  // to tell apart. After grading, correct = green / wrong = red overrides this.
+  const colorFor = (i: number) => `hsl(${Math.round((i * 137.508) % 360)}, 68%, 52%)`;
+  const pairCorrect = (i: number) => {
+    const expect = correctPairs?.find((p) => p.left === lefts[i])?.right;
+    return !!expect && norm(expect) === norm(value[i] ?? "");
+  };
+  // Colour for left dot i (and its line): null when unconnected.
+  const leftColor = (i: number): string | null => {
+    if (!value[i]) return null;
+    if (correctPairs) return pairCorrect(i) ? theme.palette.success.main : theme.palette.error.main;
+    return colorFor(i);
+  };
+  const dotColor = (d: DotId): string | null =>
+    d.col === "L" ? leftColor(d.index) : leftColor(value.findIndex((v) => v === rights[d.index]));
+
   // Recompute committed connection lines (left dot i → right dot for value[i]).
   const recompute = useCallback(() => {
     if (!containerRef.current) return;
@@ -88,14 +104,12 @@ export default function MatchingField({
       if (j < 0 || !ld || !rd) return;
       const a = center(ld);
       const b = center(rd);
-      let color = theme.palette.primary.main;
-      if (correctPairs) {
-        const expect = correctPairs.find((p) => p.left === lefts[i])?.right;
-        color =
-          expect && norm(expect) === norm(rv)
-            ? theme.palette.success.main
-            : theme.palette.error.main;
-      }
+      const expect = correctPairs?.find((p) => p.left === lefts[i])?.right;
+      const color = correctPairs
+        ? !!expect && norm(expect) === norm(rv)
+          ? theme.palette.success.main
+          : theme.palette.error.main
+        : `hsl(${Math.round((i * 137.508) % 360)}, 68%, 52%)`;
       next.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, key: `${i}-${j}`, color });
     });
     setLines(next);
@@ -205,7 +219,8 @@ export default function MatchingField({
 
   const dotSx = (d: DotId) => {
     const active = pending?.col === d.col && pending.index === d.index;
-    const connected = isConnected(d);
+    // Pending dot = primary highlight; otherwise the connection's colour.
+    const c = active ? theme.palette.primary.main : dotColor(d);
     return {
       position: "absolute" as const,
       top: "50%",
@@ -215,12 +230,8 @@ export default function MatchingField({
       height: 16,
       borderRadius: "50%",
       border: "2px solid",
-      borderColor: active || connected ? "primary.main" : "divider",
-      bgcolor: active
-        ? "primary.main"
-        : connected
-          ? alpha(theme.palette.primary.main, 0.35)
-          : "background.paper",
+      borderColor: c ?? theme.palette.divider,
+      bgcolor: active ? c : c ? alpha(c, 0.35) : theme.palette.background.paper,
       cursor: disabled ? "default" : "pointer",
       touchAction: "none",
       zIndex: 4,

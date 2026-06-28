@@ -1,10 +1,11 @@
 "use client";
 
-import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Stack } from "@mui/material";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { memo, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import SaveStatus from "@/components/SaveStatus";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { countWords } from "@/lib/reading-time";
@@ -239,13 +240,7 @@ function BlockEditor({
         >
           {saving ? t("editor.block.saving") : t("editor.block.saveButton")}
         </Button>
-        <Typography variant="caption" color="text.secondary">
-          {dirty
-            ? t("editor.block.unsaved")
-            : savedAt
-              ? t("editor.block.savedAt", { time: savedAt })
-              : t("editor.block.synced")}
-        </Typography>
+        <SaveStatus dirty={dirty} savedAt={savedAt} />
       </Stack>
     </Box>
   );

@@ -460,6 +460,9 @@ export const en: Messages = {
       blankLabel: "Blank {number}",
       matchSelect: "Select...",
       correctAnswerLabel: "Correct answer",
+      accurate: "Correct",
+      inaccurate: "Incorrect",
+      points: "pts",
       true: "True",
       false: "False",
     },
@@ -822,7 +825,10 @@ export const en: Messages = {
       blankLabel: "Blank {number}",
       blankAcceptPlaceholder: "Accepted answers, separated by |",
       blankHint:
-        "List the accepted answers for each blank, separated by |. Matching is case-insensitive and ignores extra spaces.",
+        "In the question, mark each blank with <1>, <2>… List that blank's accepted answers here, separated by |. Matching is case-insensitive and ignores extra spaces.",
+      blankMismatch:
+        "The question has {markers} blank marker(s) (<n>) but {blanks} answer row(s). Use <1>, <2>… matching the number of blanks, each once.",
+      fixBlanks: "Fix the blank markers before saving",
       addBlank: "Add blank",
       pairsLabel: "Matching pairs",
       pairsHint: "Learners match each left item to its right item. Right items are shuffled.",

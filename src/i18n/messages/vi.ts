@@ -458,6 +458,9 @@ export const vi = {
       blankLabel: "Chỗ trống {number}",
       matchSelect: "Chọn...",
       correctAnswerLabel: "Đáp án đúng",
+      accurate: "Chính xác",
+      inaccurate: "Không chính xác",
+      points: "điểm",
       true: "Đúng",
       false: "Sai",
     },
@@ -817,7 +820,10 @@ export const vi = {
       blankLabel: "Chỗ trống {number}",
       blankAcceptPlaceholder: "Các đáp án chấp nhận, phân tách bằng |",
       blankHint:
-        "Liệt kê các đáp án đúng cho mỗi chỗ trống, phân tách bằng dấu |. Không phân biệt hoa/thường và bỏ qua khoảng trắng thừa.",
+        "Trong câu hỏi, đánh dấu mỗi chỗ trống bằng <1>, <2>… Liệt kê đáp án chấp nhận của chỗ trống đó ở đây, phân tách bằng |. Không phân biệt hoa/thường và bỏ qua khoảng trắng thừa.",
+      blankMismatch:
+        "Câu hỏi có {markers} ký hiệu chỗ trống (<n>) nhưng có {blanks} ô đáp án. Hãy dùng <1>, <2>… khớp số ô đáp án, mỗi số một lần.",
+      fixBlanks: "Sửa ký hiệu chỗ trống trước khi lưu",
       addBlank: "Thêm chỗ trống",
       pairsLabel: "Các cặp nối",
       pairsHint: "Học viên nối mỗi mục cột trái với mục cột phải. Cột phải sẽ được xáo trộn.",

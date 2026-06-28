@@ -192,12 +192,25 @@ const quizQuestionSchema = z
   })
   .superRefine((q, ctx) => {
     if (q.type === "FILL_BLANK") {
-      if (!q.data?.blanks || q.data.blanks.length < 1)
+      if (!q.data?.blanks || q.data.blanks.length < 1) {
         ctx.addIssue({
           code: "custom",
           message: "at least 1 blank required",
           path: ["data", "blanks"],
         });
+      } else {
+        // The prompt must mark each blank with <1>..<n>, each exactly once.
+        const nums = [...q.prompt.matchAll(/<(\d+)>/g)].map((m) => Number(m[1]));
+        const n = q.data.blanks.length;
+        const sorted = [...nums].sort((a, b) => a - b);
+        const ok = nums.length === n && sorted.every((v, i) => v === i + 1);
+        if (!ok)
+          ctx.addIssue({
+            code: "custom",
+            message: "prompt must contain markers <1>..<n> matching the blanks, each once",
+            path: ["prompt"],
+          });
+      }
     } else if (q.type === "MATCHING") {
       if (!q.data?.pairs || q.data.pairs.length < 2)
         ctx.addIssue({
