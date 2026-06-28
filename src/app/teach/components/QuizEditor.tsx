@@ -11,6 +11,7 @@ import {
   IconButton,
   MenuItem,
   Paper,
+  Radio,
   Stack,
   Switch,
   Typography,
@@ -26,6 +27,10 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { QUESTION_TYPES } from "@/lib/validation";
 
 type Option = { text: string; isCorrect: boolean };
+// FILL_BLANK: one blank per entry; `accept` holds accepted answers joined by "|".
+type Blank = { accept: string };
+type Pair = { left: string; right: string };
+type TFn = (key: string, params?: Record<string, string | number>) => string;
 type Question = {
   prompt: string;
   type: string;
@@ -34,6 +39,9 @@ type Question = {
   // In-video checkpoint timestamp (seconds). "" = end-of-lesson question.
   atSeconds: string;
   options: Option[];
+  blanks: Blank[];
+  pairs: Pair[];
+  matchPartial: boolean;
 };
 
 const emptyQuestion = (): Question => ({
@@ -46,6 +54,12 @@ const emptyQuestion = (): Question => ({
     { text: "", isCorrect: true },
     { text: "", isCorrect: false },
   ],
+  blanks: [{ accept: "" }],
+  pairs: [
+    { left: "", right: "" },
+    { left: "", right: "" },
+  ],
+  matchPartial: true,
 });
 
 const QuestionEditorItem = memo(
@@ -141,104 +155,130 @@ const QuestionEditorItem = memo(
             ) : null}
           </Stack>
 
-          <Divider textAlign="left">
-            <Typography variant="caption">{t("teach.quiz.optionsLabel")}</Typography>
-          </Divider>
-          {q.type === "TRUE_FALSE" ? (
-            <Stack spacing={1.5} sx={{ py: 1 }}>
-              {q.options.map((o, oi) => (
-                <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
-                  <ModernTextField
-                    select
-                    value={o.isCorrect ? "true" : "false"}
-                    onChange={(e) => setOption(qi, oi, { isCorrect: e.target.value === "true" })}
-                    sx={{ minWidth: 100 }}
-                    size="small"
-                  >
-                    <MenuItem value="true">{t("teach.quiz.true")}</MenuItem>
-                    <MenuItem value="false">{t("teach.quiz.false")}</MenuItem>
-                  </ModernTextField>
-                  <ModernTextField
-                    value={o.text}
-                    onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                    placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                    required
-                    fullWidth
-                    size="small"
-                    kind="textarea"
-                    minRows={1}
-                  />
-                  <IconButton
-                    size="small"
-                    color="error"
-                    disabled={q.options.length <= 1}
-                    onClick={() =>
-                      updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
-                    }
-                  >
-                    <DeleteOutlined fontSize="small" />
-                  </IconButton>
-                </Stack>
-              ))}
-              <Box>
-                <Button
-                  size="small"
-                  startIcon={<Add />}
-                  onClick={() =>
-                    updateQuestion(qi, { options: [...q.options, { text: "", isCorrect: false }] })
-                  }
-                >
-                  {t("teach.quiz.addOption")}
-                </Button>
-              </Box>
-            </Stack>
+          {q.type === "FILL_BLANK" ? (
+            <FillBlankFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} />
+          ) : q.type === "MATCHING" ? (
+            <MatchingFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} />
           ) : (
             <>
-              {q.options.map((o, oi) => (
-                <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                  <FormControlLabel
-                    control={
-                      <Checkbox
-                        checked={o.isCorrect}
-                        onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
+              <Divider textAlign="left">
+                <Typography variant="caption">
+                  {q.type === "MULTIPLE_CHOICE"
+                    ? t("teach.quiz.optionsLabelMulti")
+                    : t("teach.quiz.optionsLabelSingle")}
+                </Typography>
+              </Divider>
+              {q.type === "TRUE_FALSE" ? (
+                <Stack spacing={1.5} sx={{ py: 1 }}>
+                  {q.options.map((o, oi) => (
+                    <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
+                      <ModernTextField
+                        select
+                        value={o.isCorrect ? "true" : "false"}
+                        onChange={(e) =>
+                          setOption(qi, oi, { isCorrect: e.target.value === "true" })
+                        }
+                        sx={{ minWidth: 100 }}
+                        size="small"
+                      >
+                        <MenuItem value="true">{t("teach.quiz.true")}</MenuItem>
+                        <MenuItem value="false">{t("teach.quiz.false")}</MenuItem>
+                      </ModernTextField>
+                      <ModernTextField
+                        value={o.text}
+                        onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                        placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                        required
+                        fullWidth
+                        size="small"
+                        kind="textarea"
+                        minRows={1}
                       />
-                    }
-                    label=""
-                    sx={{ m: 0 }}
-                  />
-                  <ModernTextField
-                    value={o.text}
-                    onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                    placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                    required
-                    fullWidth
-                    size="small"
-                    kind="textarea"
-                    minRows={1}
-                  />
-                  <IconButton
-                    size="small"
-                    color="error"
-                    disabled={q.options.length <= 2}
-                    onClick={() =>
-                      updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
-                    }
-                  >
-                    <DeleteOutlined fontSize="small" />
-                  </IconButton>
+                      <IconButton
+                        size="small"
+                        color="error"
+                        disabled={q.options.length <= 1}
+                        onClick={() =>
+                          updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
+                        }
+                      >
+                        <DeleteOutlined fontSize="small" />
+                      </IconButton>
+                    </Stack>
+                  ))}
+                  <Box>
+                    <Button
+                      size="small"
+                      startIcon={<Add />}
+                      onClick={() =>
+                        updateQuestion(qi, {
+                          options: [...q.options, { text: "", isCorrect: false }],
+                        })
+                      }
+                    >
+                      {t("teach.quiz.addOption")}
+                    </Button>
+                  </Box>
                 </Stack>
-              ))}
-              <Box>
-                <Button
-                  size="small"
-                  startIcon={<Add />}
-                  onClick={() =>
-                    updateQuestion(qi, { options: [...q.options, { text: "", isCorrect: false }] })
-                  }
-                >
-                  {t("teach.quiz.addOption")}
-                </Button>
-              </Box>
+              ) : (
+                <>
+                  {q.options.map((o, oi) => (
+                    <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                      <FormControlLabel
+                        control={
+                          // Single-choice = exactly one answer → radio; multiple = checkbox.
+                          q.type === "MULTIPLE_CHOICE" ? (
+                            <Checkbox
+                              checked={o.isCorrect}
+                              onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
+                            />
+                          ) : (
+                            <Radio
+                              checked={o.isCorrect}
+                              onChange={() => setOption(qi, oi, { isCorrect: true })}
+                            />
+                          )
+                        }
+                        label=""
+                        sx={{ m: 0 }}
+                      />
+                      <ModernTextField
+                        value={o.text}
+                        onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                        placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                        required
+                        fullWidth
+                        size="small"
+                        kind="textarea"
+                        minRows={1}
+                      />
+                      <IconButton
+                        size="small"
+                        color="error"
+                        disabled={q.options.length <= 2}
+                        onClick={() =>
+                          updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
+                        }
+                      >
+                        <DeleteOutlined fontSize="small" />
+                      </IconButton>
+                    </Stack>
+                  ))}
+                  <Box>
+                    <Button
+                      size="small"
+                      startIcon={<Add />}
+                      onClick={() =>
+                        updateQuestion(qi, {
+                          options: [...q.options, { text: "", isCorrect: false }],
+                        })
+                      }
+                    >
+                      {t("teach.quiz.addOption")}
+                    </Button>
+                  </Box>
+                </>
+              )}
             </>
           )}
 
@@ -256,6 +296,170 @@ const QuestionEditorItem = memo(
   },
 );
 QuestionEditorItem.displayName = "QuestionEditorItem";
+
+/** Fill-in-the-blank editor: one row per blank, accepted answers joined by "|". */
+function FillBlankFields({
+  q,
+  qi,
+  updateQuestion,
+  t,
+}: {
+  q: Question;
+  qi: number;
+  updateQuestion: (qi: number, patch: Partial<Question>) => void;
+  t: TFn;
+}) {
+  return (
+    <Box>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
+        <Typography variant="caption">{t("teach.quiz.blanksLabel")}</Typography>
+        <ModernHelpTooltip
+          title={t("teach.quiz.blankHint")}
+          variant="info"
+          bare
+          ariaLabel={t("teach.quiz.blanksLabel")}
+        />
+      </Stack>
+      <Stack spacing={1.5}>
+        {q.blanks.map((b, bi) => (
+          <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+            <Typography variant="body2" sx={{ minWidth: 72, color: "text.secondary" }}>
+              {t("teach.quiz.blankLabel", { number: bi + 1 })}
+            </Typography>
+            <ModernTextField
+              value={b.accept}
+              onChange={(e) =>
+                updateQuestion(qi, {
+                  blanks: q.blanks.map((x, j) => (j === bi ? { accept: e.target.value } : x)),
+                })
+              }
+              placeholder={t("teach.quiz.blankAcceptPlaceholder")}
+              required
+              fullWidth
+              size="small"
+            />
+            <IconButton
+              size="small"
+              color="error"
+              disabled={q.blanks.length <= 1}
+              onClick={() => updateQuestion(qi, { blanks: q.blanks.filter((_, j) => j !== bi) })}
+            >
+              <DeleteOutlined fontSize="small" />
+            </IconButton>
+          </Stack>
+        ))}
+        <Box>
+          <Button
+            size="small"
+            startIcon={<Add />}
+            onClick={() => updateQuestion(qi, { blanks: [...q.blanks, { accept: "" }] })}
+          >
+            {t("teach.quiz.addBlank")}
+          </Button>
+        </Box>
+      </Stack>
+    </Box>
+  );
+}
+
+/** Matching editor: left↔right pairs + per-pair (partial) vs all-or-nothing grading. */
+function MatchingFields({
+  q,
+  qi,
+  updateQuestion,
+  t,
+}: {
+  q: Question;
+  qi: number;
+  updateQuestion: (qi: number, patch: Partial<Question>) => void;
+  t: TFn;
+}) {
+  return (
+    <Box>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
+        <Typography variant="caption">{t("teach.quiz.pairsLabel")}</Typography>
+        <ModernHelpTooltip
+          title={t("teach.quiz.pairsHint")}
+          variant="info"
+          bare
+          ariaLabel={t("teach.quiz.pairsLabel")}
+        />
+      </Stack>
+      <Stack spacing={1.5}>
+        {q.pairs.map((p, pi) => (
+          <Stack
+            key={pi}
+            direction={{ xs: "column", sm: "row" }}
+            sx={{ alignItems: { sm: "center" }, gap: 1 }}
+          >
+            <ModernTextField
+              value={p.left}
+              onChange={(e) =>
+                updateQuestion(qi, {
+                  pairs: q.pairs.map((x, j) => (j === pi ? { ...x, left: e.target.value } : x)),
+                })
+              }
+              placeholder={t("teach.quiz.pairLeft")}
+              required
+              fullWidth
+              size="small"
+            />
+            <Typography sx={{ color: "text.disabled", px: 0.5 }}>↔</Typography>
+            <ModernTextField
+              value={p.right}
+              onChange={(e) =>
+                updateQuestion(qi, {
+                  pairs: q.pairs.map((x, j) => (j === pi ? { ...x, right: e.target.value } : x)),
+                })
+              }
+              placeholder={t("teach.quiz.pairRight")}
+              required
+              fullWidth
+              size="small"
+            />
+            <IconButton
+              size="small"
+              color="error"
+              disabled={q.pairs.length <= 2}
+              onClick={() => updateQuestion(qi, { pairs: q.pairs.filter((_, j) => j !== pi) })}
+            >
+              <DeleteOutlined fontSize="small" />
+            </IconButton>
+          </Stack>
+        ))}
+        <Box>
+          <Button
+            size="small"
+            startIcon={<Add />}
+            onClick={() => updateQuestion(qi, { pairs: [...q.pairs, { left: "", right: "" }] })}
+          >
+            {t("teach.quiz.addPair")}
+          </Button>
+        </Box>
+        <FormControlLabel
+          control={
+            <Switch
+              size="small"
+              checked={q.matchPartial}
+              onChange={(e) => updateQuestion(qi, { matchPartial: e.target.checked })}
+            />
+          }
+          label={
+            <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+              {t("teach.quiz.matchPartial")}
+              <ModernHelpTooltip
+                title={t("teach.quiz.matchPartialHint")}
+                variant="info"
+                bare
+                ariaLabel={t("teach.quiz.matchPartial")}
+              />
+            </Stack>
+          }
+        />
+      </Stack>
+    </Box>
+  );
+}
 
 // Memoized for the same reason as BlockEditor: avoid re-rendering the quiz
 // builder on every metadata keystroke in the parent lesson editor.
@@ -346,6 +550,11 @@ function QuizEditor({
                 explanation: string | null;
                 atSeconds: number | null;
                 options: Option[];
+                data: {
+                  blanks?: { accept: string[] }[];
+                  pairs?: { left: string; right: string }[];
+                  matchPartial?: boolean;
+                } | null;
               }) => ({
                 prompt: q.prompt,
                 type: q.type,
@@ -353,6 +562,17 @@ function QuizEditor({
                 explanation: q.explanation ?? "",
                 atSeconds: q.atSeconds != null ? String(q.atSeconds) : "",
                 options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
+                blanks: q.data?.blanks?.length
+                  ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
+                  : [{ accept: "" }],
+                pairs:
+                  q.data?.pairs && q.data.pairs.length >= 2
+                    ? q.data.pairs.map((p) => ({ left: p.left, right: p.right }))
+                    : [
+                        { left: "", right: "" },
+                        { left: "", right: "" },
+                      ],
+                matchPartial: q.data?.matchPartial ?? true,
               }),
             );
 
@@ -413,6 +633,21 @@ function QuizEditor({
       for (let j = 0; j < q1.options.length; j++) {
         if (q1.options[j].text !== q2.options[j].text) return true;
         if (q1.options[j].isCorrect !== q2.options[j].isCorrect) return true;
+      }
+
+      if (q1.type === "FILL_BLANK") {
+        if (q1.blanks.length !== q2.blanks.length) return true;
+        for (let j = 0; j < q1.blanks.length; j++) {
+          if (q1.blanks[j].accept !== q2.blanks[j].accept) return true;
+        }
+      }
+      if (q1.type === "MATCHING") {
+        if (q1.matchPartial !== q2.matchPartial) return true;
+        if (q1.pairs.length !== q2.pairs.length) return true;
+        for (let j = 0; j < q1.pairs.length; j++) {
+          if (q1.pairs[j].left !== q2.pairs[j].left) return true;
+          if (q1.pairs[j].right !== q2.pairs[j].right) return true;
+        }
       }
     }
 
@@ -492,6 +727,12 @@ function QuizEditor({
             explanation: q.explanation ?? "",
             atSeconds: "",
             options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
+            blanks: [{ accept: "" }],
+            pairs: [
+              { left: "", right: "" },
+              { left: "", right: "" },
+            ],
+            matchPartial: true,
           }),
         );
 
@@ -544,7 +785,27 @@ function QuizEditor({
             points: q.points,
             explanation: q.explanation || undefined,
             atSeconds: videoMode && q.atSeconds !== "" ? Number(q.atSeconds) : null,
-            options: q.options,
+            options: q.type === "FILL_BLANK" || q.type === "MATCHING" ? [] : q.options,
+            data:
+              q.type === "FILL_BLANK"
+                ? {
+                    blanks: q.blanks
+                      .map((b) => ({
+                        accept: b.accept
+                          .split("|")
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      }))
+                      .filter((b) => b.accept.length > 0),
+                  }
+                : q.type === "MATCHING"
+                  ? {
+                      pairs: q.pairs
+                        .filter((p) => p.left.trim() && p.right.trim())
+                        .map((p) => ({ left: p.left.trim(), right: p.right.trim() })),
+                      matchPartial: q.matchPartial,
+                    }
+                  : undefined,
           })),
         }),
       });

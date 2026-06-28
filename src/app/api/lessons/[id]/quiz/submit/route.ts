@@ -38,13 +38,57 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     let totalPoints = 0;
     let earned = 0;
+    const norm = (s: string) => s.trim().toLowerCase();
     const results = quiz.questions.map((q) => {
       totalPoints += q.points;
+      const given = answers[q.id] ?? [];
+      const data = (q.data ?? {}) as {
+        blanks?: { accept: string[] }[];
+        pairs?: { left: string; right: string }[];
+        matchPartial?: boolean;
+      };
+
+      // Fill-in-the-blank: every blank must match one of its accepted answers
+      // (case-insensitive, trimmed). All-or-nothing for the question's points.
+      if (q.type === "FILL_BLANK") {
+        const blanks = data.blanks ?? [];
+        const correct =
+          blanks.length > 0 &&
+          blanks.every((b, i) => b.accept.some((x) => norm(x) === norm(given[i] ?? "")));
+        if (correct) earned += q.points;
+        return {
+          questionId: q.id,
+          correct,
+          correctOptionIds: [] as string[],
+          correctBlanks: blanks.map((b) => b.accept),
+          explanation: q.explanation,
+        };
+      }
+
+      // Matching: answer[i] is the chosen right for left/pair i. Teacher picks
+      // partial (per-pair credit) or all-or-nothing.
+      if (q.type === "MATCHING") {
+        const pairs = data.pairs ?? [];
+        const correctCount = pairs.filter((p, i) => norm(given[i] ?? "") === norm(p.right)).length;
+        const allCorrect = pairs.length > 0 && correctCount === pairs.length;
+        if (data.matchPartial)
+          earned += pairs.length ? (q.points * correctCount) / pairs.length : 0;
+        else if (allCorrect) earned += q.points;
+        return {
+          questionId: q.id,
+          correct: allCorrect,
+          correctOptionIds: [] as string[],
+          correctPairs: pairs,
+          explanation: q.explanation,
+        };
+      }
+
+      // Choice types: selected option ids must equal the correct set.
       const correctIds = q.options
         .filter((o) => o.isCorrect)
         .map((o) => o.id)
         .sort();
-      const selected = [...(answers[q.id] ?? [])].sort();
+      const selected = [...given].sort();
       const correct =
         correctIds.length === selected.length && correctIds.every((cid, i) => cid === selected[i]);
       if (correct) earned += q.points;
@@ -65,7 +109,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         where: { userId_lessonId: { userId: user.id, lessonId: id } },
         select: { status: true },
       });
-      status = (existingProgress?.status === "COMPLETED" ? "COMPLETED" : "IN_PROGRESS") as ProgressStatus;
+      status = (
+        existingProgress?.status === "COMPLETED" ? "COMPLETED" : "IN_PROGRESS"
+      ) as ProgressStatus;
     }
 
     const completedAt = status === "COMPLETED" ? new Date() : null;
@@ -74,7 +120,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     // feedback, but do not persist progress/enrollment. Non-owners can't preview.
     const preview = req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin;
     if (preview) {
-      return jsonOk({ score, passed, passingScore: quiz.passingScore, earned, totalPoints, results });
+      return jsonOk({
+        score,
+        passed,
+        passingScore: quiz.passingScore,
+        earned,
+        totalPoints,
+        results,
+      });
     }
 
     await prisma.$transaction([

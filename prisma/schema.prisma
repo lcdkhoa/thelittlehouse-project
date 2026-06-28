@@ -134,6 +134,8 @@ enum QuestionType {
   SINGLE_CHOICE
   MULTIPLE_CHOICE
   TRUE_FALSE
+  FILL_BLANK
+  MATCHING
 
   @@schema("littlehouse")
 }
@@ -356,6 +358,10 @@ model Question {
   // In-video quiz checkpoint: the video timestamp (seconds) at which this
   // question pops up. null = a normal end-of-lesson quiz question.
   atSeconds   Int?
+  // Type-specific payload (FILL_BLANK: { blanks: [{ accept: string[] }] };
+  // MATCHING: { pairs: [{ left, right }], matchPartial: boolean }). null for
+  // choice types, which use `options` instead.
+  data        Json?
   options     QuestionOption[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt

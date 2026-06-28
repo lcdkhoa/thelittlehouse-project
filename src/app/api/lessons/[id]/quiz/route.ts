@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
@@ -52,15 +53,46 @@ export async function GET(req: NextRequest, { params }: Params) {
     // Strip the answer key for learners.
     return jsonOk({
       ...responseData,
-      questions: quiz.questions.map((q) => ({
-        ...q,
-        explanation: null,
-        options: q.options.map(({ isCorrect: _omit, ...o }) => o),
-      })),
+      questions: quiz.questions.map((q) => {
+        const base = {
+          ...q,
+          explanation: null,
+          options: q.options.map(({ isCorrect: _omit, ...o }) => o),
+        };
+        // Strip the answer key from `data` per type so learners can't read it.
+        const d = (q.data ?? {}) as {
+          blanks?: { accept: string[] }[];
+          pairs?: { left: string; right: string }[];
+        };
+        if (q.type === "FILL_BLANK") {
+          return { ...base, data: { blankCount: d.blanks?.length ?? 0 } };
+        }
+        if (q.type === "MATCHING") {
+          const pairs = d.pairs ?? [];
+          return {
+            ...base,
+            data: {
+              lefts: pairs.map((p) => p.left),
+              rights: shuffle(pairs.map((p) => p.right)),
+            },
+          };
+        }
+        return { ...base, data: null };
+      }),
     });
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]/quiz");
   }
+}
+
+/** Fisher–Yates shuffle (used to randomise matching answer options). */
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }
 
 // ─── PUT /api/lessons/[id]/quiz ───────────────────────────────────────────────
@@ -95,6 +127,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
                 points: q.points,
                 sortOrder: qi,
                 atSeconds: q.atSeconds ?? null,
+                data: q.data ? (q.data as Prisma.InputJsonValue) : Prisma.JsonNull,
                 options: {
                   create: q.options.map((o, oi) => ({
                     text: o.text,

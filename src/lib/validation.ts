@@ -76,7 +76,13 @@ export const courseInviteSchema = z.object({
 // z.enum rather than z.nativeEnum avoids depending on Prisma's runtime enum
 // object, which isn't reliably available in the bundled server runtime.
 export const LESSON_TYPES = ["READING", "VIDEO", "QUIZ", "DISCUSSION"] as const;
-export const QUESTION_TYPES = ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"] as const;
+export const QUESTION_TYPES = [
+  "SINGLE_CHOICE",
+  "MULTIPLE_CHOICE",
+  "TRUE_FALSE",
+  "FILL_BLANK",
+  "MATCHING",
+] as const;
 // How a lesson is marked complete. See `src/lib/lesson-completion.ts` for which
 // rules apply to which lesson type + per-rule defaults.
 export const COMPLETION_RULES = [
@@ -157,27 +163,58 @@ export const courseSettingSchema = z.object({
 // ─── Quiz ─────────────────────────────────────────────────────────────────────
 // A quiz is saved whole (replace-all): the questions + options for a lesson are
 // validated together and written in one transaction.
+// Type-specific payload for the non-choice question types.
+//   FILL_BLANK → blanks: one entry per blank, each with its accepted answers.
+//   MATCHING   → pairs: left/right items; matchPartial = per-pair partial credit.
+const questionDataSchema = z
+  .object({
+    blanks: z.array(z.object({ accept: z.array(z.string().trim().min(1)).min(1) })).optional(),
+    pairs: z
+      .array(z.object({ left: z.string().trim().min(1), right: z.string().trim().min(1) }))
+      .optional(),
+    matchPartial: z.boolean().optional(),
+  })
+  .optional();
+
+const quizQuestionSchema = z
+  .object({
+    prompt: z.string().trim().min(1, "prompt is required"),
+    type: z.enum(QUESTION_TYPES).default("SINGLE_CHOICE"),
+    explanation: z.string().trim().min(1).optional(),
+    points: z.number().int().positive().default(1),
+    // In-video checkpoint timestamp (seconds). null/omitted = end-of-lesson question.
+    atSeconds: z.number().int().min(0).nullable().optional(),
+    // Choice types use options; FILL_BLANK/MATCHING leave it empty and use `data`.
+    options: z
+      .array(z.object({ text: z.string().trim().min(1), isCorrect: z.boolean().default(false) }))
+      .default([]),
+    data: questionDataSchema,
+  })
+  .superRefine((q, ctx) => {
+    if (q.type === "FILL_BLANK") {
+      if (!q.data?.blanks || q.data.blanks.length < 1)
+        ctx.addIssue({
+          code: "custom",
+          message: "at least 1 blank required",
+          path: ["data", "blanks"],
+        });
+    } else if (q.type === "MATCHING") {
+      if (!q.data?.pairs || q.data.pairs.length < 2)
+        ctx.addIssue({
+          code: "custom",
+          message: "at least 2 pairs required",
+          path: ["data", "pairs"],
+        });
+    } else if (q.options.length < 2) {
+      ctx.addIssue({ code: "custom", message: "at least 2 options required", path: ["options"] });
+    }
+  });
+
 export const quizSchema = z.object({
   passingScore: z.number().int().min(0).max(100).default(70),
   // false = questions are engagement-only (don't gate completion). See Quiz.required.
   required: z.boolean().default(true),
-  questions: z
-    .array(
-      z.object({
-        prompt: z.string().trim().min(1, "prompt is required"),
-        type: z.enum(QUESTION_TYPES).default("SINGLE_CHOICE"),
-        explanation: z.string().trim().min(1).optional(),
-        points: z.number().int().positive().default(1),
-        // In-video checkpoint timestamp (seconds). null/omitted = end-of-lesson question.
-        atSeconds: z.number().int().min(0).nullable().optional(),
-        options: z
-          .array(
-            z.object({ text: z.string().trim().min(1), isCorrect: z.boolean().default(false) }),
-          )
-          .min(2, "at least 2 options required"),
-      }),
-    )
-    .min(1, "at least 1 question required"),
+  questions: z.array(quizQuestionSchema).min(1, "at least 1 question required"),
 });
 
 // Student submission: map of questionId → selected optionId(s).

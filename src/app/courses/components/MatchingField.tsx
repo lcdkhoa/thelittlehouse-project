@@ -1,0 +1,331 @@
+"use client";
+
+import { Box, Typography, alpha, useTheme } from "@mui/material";
+import {
+  Fragment,
+  type PointerEvent as ReactPointerEvent,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+
+/**
+ * Matching question UI: two equal-width columns of cards. Each card has a
+ * connector dot on its inner edge; the learner links a left card to a right card
+ * by dragging dot→dot or tapping one dot then the opposite one. Links are
+ * one-to-one (a right can only serve one left); same-column links are rejected.
+ * Connections are drawn as SVG lines and stay aligned on resize. Touch-friendly.
+ *
+ * Answer model: `value[i]` = the right TEXT linked to left item i ("" = none).
+ */
+type Side = "L" | "R";
+type DotId = { col: Side; index: number };
+
+/** Fisher–Yates shuffle (returns a new array). */
+function shuffleArr<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export default function MatchingField({
+  lefts,
+  rights: rightsProp,
+  value,
+  disabled = false,
+  onSet,
+  correctPairs,
+}: {
+  lefts: string[];
+  rights: string[];
+  value: string[];
+  disabled?: boolean;
+  onSet: (leftIndex: number, rightValue: string) => void;
+  correctPairs?: { left: string; right: string }[];
+}) {
+  const theme = useTheme();
+  // Shuffle the right column once on mount so its order differs from the authored
+  // order (and from the left column). Stable across re-renders — answers are keyed
+  // by right TEXT, so reordering display never affects grading.
+  const [rights] = useState(() => shuffleArr(rightsProp));
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const leftDots = useRef<(HTMLElement | null)[]>([]);
+  const rightDots = useRef<(HTMLElement | null)[]>([]);
+  const dragging = useRef(false);
+  const dragStart = useRef<DotId | null>(null);
+  const downPos = useRef<{ x: number; y: number } | null>(null);
+
+  const [lines, setLines] = useState<
+    { x1: number; y1: number; x2: number; y2: number; key: string; color: string }[]
+  >([]);
+  const [pending, setPending] = useState<DotId | null>(null);
+  const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
+  const [dragFrom, setDragFrom] = useState<{ x: number; y: number } | null>(null);
+
+  const norm = (s: string) => s.trim().toLowerCase();
+  const rightUsedBy = (rv: string) => value.findIndex((v) => v === rv);
+
+  const center = (el: HTMLElement) => {
+    const c = containerRef.current!.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - c.left, y: r.top + r.height / 2 - c.top };
+  };
+
+  // Recompute committed connection lines (left dot i → right dot for value[i]).
+  const recompute = useCallback(() => {
+    if (!containerRef.current) return;
+    const next: typeof lines = [];
+    value.forEach((rv, i) => {
+      if (!rv) return;
+      const j = rights.indexOf(rv);
+      const ld = leftDots.current[i];
+      const rd = rightDots.current[j];
+      if (j < 0 || !ld || !rd) return;
+      const a = center(ld);
+      const b = center(rd);
+      let color = theme.palette.primary.main;
+      if (correctPairs) {
+        const expect = correctPairs.find((p) => p.left === lefts[i])?.right;
+        color =
+          expect && norm(expect) === norm(rv)
+            ? theme.palette.success.main
+            : theme.palette.error.main;
+      }
+      next.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, key: `${i}-${j}`, color });
+    });
+    setLines(next);
+  }, [value, rights, lefts, correctPairs, theme]);
+
+  useLayoutEffect(() => {
+    recompute();
+  }, [recompute]);
+
+  useEffect(() => {
+    const ro = new ResizeObserver(() => recompute());
+    if (containerRef.current) ro.observe(containerRef.current);
+    window.addEventListener("resize", recompute);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", recompute);
+    };
+  }, [recompute]);
+
+  // One-to-one connect: clear any other left already using this right, then set.
+  const connect = (leftIndex: number, rightValue: string) => {
+    if (disabled) return;
+    const used = rightUsedBy(rightValue);
+    if (used >= 0 && used !== leftIndex) onSet(used, "");
+    onSet(leftIndex, rightValue);
+  };
+
+  const isConnected = (d: DotId) =>
+    d.col === "L"
+      ? value[d.index] !== "" && value[d.index] != null
+      : rightUsedBy(rights[d.index]) >= 0;
+
+  const disconnect = (d: DotId) => {
+    if (d.col === "L") onSet(d.index, "");
+    else {
+      const k = rightUsedBy(rights[d.index]);
+      if (k >= 0) onSet(k, "");
+    }
+  };
+
+  const onDotDown = (col: Side, index: number) => (e: ReactPointerEvent) => {
+    if (disabled) return;
+    e.preventDefault();
+    dragging.current = true;
+    dragStart.current = { col, index };
+    downPos.current = { x: e.clientX, y: e.clientY };
+    const el = (col === "L" ? leftDots.current[index] : rightDots.current[index]) ?? null;
+    if (el) {
+      const c = center(el);
+      setDragFrom(c);
+      setPointer(c);
+    }
+  };
+
+  const onPointerMove = (e: ReactPointerEvent) => {
+    if (!dragging.current || !containerRef.current) return;
+    const c = containerRef.current.getBoundingClientRect();
+    setPointer({ x: e.clientX - c.left, y: e.clientY - c.top });
+  };
+
+  const onPointerUp = (e: ReactPointerEvent) => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    setPointer(null);
+    setDragFrom(null);
+    const start = dragStart.current;
+    dragStart.current = null;
+    if (!start) return;
+
+    const moved =
+      !!downPos.current &&
+      (Math.abs(e.clientX - downPos.current.x) > 6 || Math.abs(e.clientY - downPos.current.y) > 6);
+
+    const targetEl = (
+      document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null
+    )?.closest("[data-dot]");
+    const attr = targetEl?.getAttribute("data-dot");
+    const target = attr ? ({ col: attr[0] as Side, index: Number(attr.slice(2)) } as DotId) : null;
+
+    // Drag landed on an opposite-column dot → connect.
+    if (target && target.col !== start.col) {
+      const li = start.col === "L" ? start.index : target.index;
+      const ri = start.col === "R" ? start.index : target.index;
+      connect(li, rights[ri]);
+      setPending(null);
+      return;
+    }
+
+    // Tap (no real drag) on the start dot → resolve via tap-to-connect.
+    if (!moved && (!target || (target.col === start.col && target.index === start.index))) {
+      if (pending && pending.col !== start.col) {
+        const li = start.col === "L" ? start.index : pending.index;
+        const ri = start.col === "R" ? start.index : pending.index;
+        connect(li, rights[ri]);
+        setPending(null);
+      } else if (isConnected(start)) {
+        disconnect(start);
+        setPending(null);
+      } else {
+        setPending(start);
+      }
+      return;
+    }
+
+    setPending(null);
+  };
+
+  const dotSx = (d: DotId) => {
+    const active = pending?.col === d.col && pending.index === d.index;
+    const connected = isConnected(d);
+    return {
+      position: "absolute" as const,
+      top: "50%",
+      [d.col === "L" ? "right" : "left"]: -7,
+      transform: "translateY(-50%)",
+      width: 16,
+      height: 16,
+      borderRadius: "50%",
+      border: "2px solid",
+      borderColor: active || connected ? "primary.main" : "divider",
+      bgcolor: active
+        ? "primary.main"
+        : connected
+          ? alpha(theme.palette.primary.main, 0.35)
+          : "background.paper",
+      cursor: disabled ? "default" : "pointer",
+      touchAction: "none",
+      zIndex: 4,
+      boxShadow: active ? `0 0 0 4px ${alpha(theme.palette.primary.main, 0.18)}` : "none",
+      transition: "all .12s",
+      "&:hover": disabled ? {} : { borderColor: "primary.main" },
+    };
+  };
+
+  const card = (col: Side, index: number, text: string) => (
+    <Box
+      sx={{
+        position: "relative",
+        height: "100%",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: "12px",
+        bgcolor: "background.paper",
+        p: 1.5,
+        pr: col === "L" ? 3 : 1.5,
+        pl: col === "R" ? 3 : 1.5,
+        display: "flex",
+        alignItems: "center",
+        zIndex: 1,
+      }}
+    >
+      <Typography
+        variant="body2"
+        sx={{ fontSize: { xs: "0.85rem", sm: "0.95rem" }, lineHeight: 1.5 }}
+      >
+        {text}
+      </Typography>
+      <Box
+        data-dot={`${col}-${index}`}
+        ref={(el: HTMLElement | null) => {
+          if (col === "L") leftDots.current[index] = el;
+          else rightDots.current[index] = el;
+        }}
+        onPointerDown={onDotDown(col, index)}
+        sx={dotSx({ col, index })}
+      />
+    </Box>
+  );
+
+  return (
+    <Box
+      ref={containerRef}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      sx={{ position: "relative", mt: 1, touchAction: dragging.current ? "none" : "auto" }}
+    >
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "1fr 1fr",
+          columnGap: { xs: 5, sm: 8 },
+          rowGap: 1.5,
+          alignItems: "stretch",
+        }}
+      >
+        {lefts.map((left, i) => (
+          <Fragment key={i}>
+            {card("L", i, left)}
+            {card("R", i, rights[i] ?? "")}
+          </Fragment>
+        ))}
+      </Box>
+
+      <Box
+        component="svg"
+        sx={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          pointerEvents: "none",
+          overflow: "visible",
+          zIndex: 3,
+        }}
+      >
+        {lines.map((l) => (
+          <line
+            key={l.key}
+            x1={l.x1}
+            y1={l.y1}
+            x2={l.x2}
+            y2={l.y2}
+            stroke={l.color}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+          />
+        ))}
+        {dragFrom && pointer ? (
+          <line
+            x1={dragFrom.x}
+            y1={dragFrom.y}
+            x2={pointer.x}
+            y2={pointer.y}
+            stroke={theme.palette.primary.main}
+            strokeWidth={2.5}
+            strokeDasharray="5 5"
+            strokeLinecap="round"
+          />
+        ) : null}
+      </Box>
+    </Box>
+  );
+}

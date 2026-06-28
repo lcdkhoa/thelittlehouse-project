@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
+import MatchingField from "./MatchingField";
 import { useRouter } from "nextjs-toploader/app";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -28,12 +29,23 @@ interface Option {
   id: string;
   text: string;
 }
+// Type-specific payload sent by the API. For learners the answer key is stripped
+// (FILL_BLANK → blankCount; MATCHING → lefts + shuffled rights). Owner preview may
+// receive the authoring shape (blanks/pairs) instead — handled by normalize below.
+interface QuestionData {
+  blankCount?: number;
+  lefts?: string[];
+  rights?: string[];
+  blanks?: { accept: string[] }[];
+  pairs?: { left: string; right: string }[];
+}
 interface Question {
   id: string;
   prompt: string;
   type: string;
   points: number;
   options: Option[];
+  data?: QuestionData | null;
 }
 interface Quiz {
   passingScore: number;
@@ -48,7 +60,17 @@ interface QResult {
   questionId: string;
   correct: boolean;
   correctOptionIds: string[];
+  correctBlanks?: string[][];
+  correctPairs?: { left: string; right: string }[];
   explanation: string | null;
+}
+
+/** Normalize the API `data` (learner-stripped or owner-preview shape) for rendering. */
+function normalizeData(data: QuestionData | null | undefined) {
+  const blankCount = data?.blankCount ?? data?.blanks?.length ?? 0;
+  const lefts = data?.lefts ?? data?.pairs?.map((p) => p.left) ?? [];
+  const rights = data?.rights ?? data?.pairs?.map((p) => p.right) ?? [];
+  return { blankCount, lefts, rights };
 }
 interface SubmitResult {
   score: number;
@@ -84,15 +106,8 @@ export default function QuizRunner({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const {
-    isActive,
-    isStarted,
-    isExpired,
-    initTimer,
-    startTimer,
-    stopTimer,
-    registerSubmit,
-  } = useQuizTimer();
+  const { isActive, isStarted, isExpired, initTimer, startTimer, stopTimer, registerSubmit } =
+    useQuizTimer();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -134,9 +149,7 @@ export default function QuizRunner({
         const current = prev[q.id] ?? [];
         let updated;
         if (q.type === "TRUE_FALSE") {
-          const filtered = current.filter(
-            (x) => x !== optionId && x !== optionId + ":false",
-          );
+          const filtered = current.filter((x) => x !== optionId && x !== optionId + ":false");
           if (trueFalseVal === "true") {
             filtered.push(optionId);
           } else if (trueFalseVal === "false") {
@@ -164,6 +177,24 @@ export default function QuizRunner({
     [isActive, lessonId],
   );
 
+  // Indexed answers for FILL_BLANK (per blank) and MATCHING (per left item):
+  // answers[q.id][index] = the typed text / chosen right.
+  const setIndexed = useCallback(
+    (q: Question, index: number, value: string) => {
+      setAnswers((prev) => {
+        const current = [...(prev[q.id] ?? [])];
+        while (current.length <= index) current.push("");
+        current[index] = value;
+        const updated = { ...prev, [q.id]: current };
+        if (isActive) {
+          localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
+        }
+        return updated;
+      });
+    },
+    [isActive, lessonId],
+  );
+
   const submit = useCallback(
     async (currentAnswers = answersRef.current, force = false) => {
       // Skip client-side validation when timer auto-submits (force=true)
@@ -176,6 +207,22 @@ export default function QuizRunner({
             );
             if (!allAnswered) {
               setError(t("courses.quiz.unansweredTrueFalseError"));
+              return;
+            }
+          } else if (q.type === "FILL_BLANK") {
+            const { blankCount } = normalizeData(q.data);
+            const filled = Array.from({ length: blankCount }).every(
+              (_, i) => (selected[i] ?? "").trim() !== "",
+            );
+            if (!filled) {
+              setError(t("courses.quiz.unansweredError"));
+              return;
+            }
+          } else if (q.type === "MATCHING") {
+            const { lefts } = normalizeData(q.data);
+            const allMatched = lefts.every((_, i) => (selected[i] ?? "") !== "");
+            if (!allMatched) {
+              setError(t("courses.quiz.unansweredError"));
               return;
             }
           } else {
@@ -305,7 +352,10 @@ export default function QuizRunner({
           position: "relative",
           ...(isActive && !isStarted
             ? {
-                maxHeight: { xs: "400px", sm: "450px", md: "500px" },
+                // Fixed height so the "start" overlay (title + text + button)
+                // always fits, even when the quiz behind it is short.
+                minHeight: { xs: "440px", sm: "470px", md: "500px" },
+                maxHeight: { xs: "440px", sm: "470px", md: "500px" },
                 overflow: "hidden",
                 borderRadius: "14px",
               }
@@ -374,6 +424,7 @@ export default function QuizRunner({
                 r={r}
                 disabled={!!result || !isAuthenticated || submitting}
                 select={select}
+                setIndexed={setIndexed}
                 t={t}
                 result={result}
               />
@@ -412,6 +463,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   r,
   disabled,
   select,
+  setIndexed,
   t,
   result,
 }: {
@@ -421,9 +473,11 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   r: QResult | undefined;
   disabled: boolean;
   select: (q: Question, optionId: string, trueFalseVal?: "true" | "false" | "") => void;
+  setIndexed: (q: Question, index: number, value: string) => void;
   t: (key: string, values?: Record<string, string | number>) => string;
   result: SubmitResult | null;
 }) {
+  const { blankCount, lefts, rights } = normalizeData(q.data);
   return (
     <Paper variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
       <Stack direction="row" sx={{ gap: 1, mb: 1, alignItems: "center" }}>
@@ -449,7 +503,58 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
         ) : null}
       </Stack>
       <Stack>
-        {q.type === "TRUE_FALSE" ? (
+        {q.type === "FILL_BLANK" ? (
+          <Stack spacing={1.5} sx={{ mt: 1 }}>
+            {Array.from({ length: blankCount }).map((_, bi) => (
+              <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                <Typography variant="body2" sx={{ minWidth: 88, color: "text.secondary" }}>
+                  {t("courses.quiz.blankLabel", { number: bi + 1 })}
+                </Typography>
+                <ModernTextField
+                  value={selected[bi] ?? ""}
+                  disabled={disabled}
+                  onChange={(e) => setIndexed(q, bi, e.target.value)}
+                  placeholder={t("courses.quiz.fillPlaceholder")}
+                  size="small"
+                  fullWidth
+                />
+              </Stack>
+            ))}
+            {r?.correctBlanks ? (
+              <Fade in={!!result} timeout={500}>
+                <Typography
+                  variant="caption"
+                  sx={{ fontWeight: 600, color: r.correct ? "success.main" : "error.main" }}
+                >
+                  {t("courses.quiz.correctAnswerLabel")}:{" "}
+                  {r.correctBlanks.map((a) => a.join(" / ")).join(" • ")}
+                </Typography>
+              </Fade>
+            ) : null}
+          </Stack>
+        ) : q.type === "MATCHING" ? (
+          <Stack spacing={1.5} sx={{ mt: 1 }}>
+            <MatchingField
+              lefts={lefts}
+              rights={rights}
+              value={selected}
+              disabled={disabled}
+              onSet={(li, val) => setIndexed(q, li, val)}
+              correctPairs={r?.correctPairs}
+            />
+            {r?.correctPairs ? (
+              <Fade in={!!result} timeout={500}>
+                <Typography
+                  variant="caption"
+                  sx={{ fontWeight: 600, color: r.correct ? "success.main" : "error.main" }}
+                >
+                  {t("courses.quiz.correctAnswerLabel")}:{" "}
+                  {r.correctPairs.map((p) => `${p.left} → ${p.right}`).join(" • ")}
+                </Typography>
+              </Fade>
+            ) : null}
+          </Stack>
+        ) : q.type === "TRUE_FALSE" ? (
           <Stack spacing={2} sx={{ mt: 1 }}>
             {q.options.map((o) => {
               const isAnswerKeyTrue = r?.correctOptionIds.includes(o.id);
@@ -524,9 +629,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                               </span>
                             );
                           }
-                          return val === "true"
-                            ? t("courses.quiz.true")
-                            : t("courses.quiz.false");
+                          return val === "true" ? t("courses.quiz.true") : t("courses.quiz.false");
                         },
                       },
                     }}
@@ -554,11 +657,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                       onChange={() => select(q, o.id)}
                     />
                   ) : (
-                    <Radio
-                      checked={checked}
-                      disabled={disabled}
-                      onChange={() => select(q, o.id)}
-                    />
+                    <Radio checked={checked} disabled={disabled} onChange={() => select(q, o.id)} />
                   )
                 }
                 label={o.text}
@@ -578,11 +677,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
       </Stack>
       <Collapse in={!!result} timeout={500}>
         {r?.explanation ? (
-          <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ mt: 1, fontStyle: "italic" }}
-          >
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1, fontStyle: "italic" }}>
             {r.explanation}
           </Typography>
         ) : null}
