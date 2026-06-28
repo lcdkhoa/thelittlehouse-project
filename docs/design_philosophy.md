@@ -229,8 +229,39 @@ Luôn tôn trọng `prefers-reduced-motion`. Ưu tiên **một** chuyển độn
 
 ---
 
-## 10. Checklist khi thêm UI mới
+## 10. Shared primitives & patterns (reuse-first)
 
+> **Quy tắc số 1:** trước khi tạo component chung mới dưới `src/components/`, **tìm xem đã có chưa**.
+> Nếu gần đúng → **mở rộng (thêm prop) và hỏi user**, không fork bản gần-trùng (xem CLAUDE.md).
+
+**Primitive dùng chung — luôn ưu tiên:**
+
+| Primitive                                                  | Dùng cho                                                                    |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `ModernFormDrawer` (+ `DrawerSection`, `FieldLabel`)       | Drawer form bên phải (thông tin khoá học, bài học): header · body cuộn · footer |
+| `FieldLabel`                                               | Nhãn field trong drawer: tên + `*` bắt buộc + tooltip; dùng **trên** input (không dùng floating label) |
+| `ModernHelpTooltip`                                        | **Tooltip duy nhất** (variant help/info/warning/error; `bare` cho hint cạnh nhãn; `html` cho nội dung giàu). Không tạo tooltip mới |
+| `StatStrip` (+ `Stat`)                                     | Thanh thống kê/tóm tắt (course editor, lesson editor)                       |
+| `SaveStatus`                                               | Chỉ báo trạng thái lưu: chấm cam "chưa lưu" / check xanh "đã đồng bộ/đã lưu" |
+| `ModernDialog`, `ModernAlert`, `ModernTextField`          | Dialog / alert / input chuẩn                                                |
+| `QUESTION_TYPE_META` + `QuestionTypeIcon` (`components/quiz/`) | Bản sắc màu + icon theo loại câu hỏi (dùng chung editor card & thống kê)     |
+
+**Pattern bắt buộc bám theo:**
+
+- **Bản sắc màu theo "loại" (typed entity):** mọi thực thể có phân loại (loại bài học, loại câu hỏi) định nghĩa **một** map `*_META = { palette, icon }` dùng chung mọi nơi (card, thống kê, breakdown). Render = **viền màu trái 4px** (`&::before`) + **ô icon tô nền nhạt** (`alpha(main, .12/.24)`) + **nhãn in màu**.
+  - Loại bài học: READING=primary · VIDEO=error · QUIZ=secondary · DISCUSSION=success.
+  - Loại câu hỏi: SINGLE=primary · MULTIPLE=info · TRUE_FALSE=secondary · FILL_BLANK=success · MATCHING=error.
+- **Thanh thống kê:** `StatStrip` chứa các `Stat` (ô icon nền nhạt + số + nhãn). Phần mở rộng (progress, phân bố) là child `flexBasis: "100%"`.
+- **Breakdown = thanh phân đoạn + chú giải chấm màu**, KHÔNG phải dãy chip có khung. Dải tỉ lệ theo số lượng + legend `● nhãn số`.
+- **Form drawer:** chia `DrawerSection` theo nhóm; field nào cũng có `FieldLabel` (+ tooltip) phía trên; footer ghim nút Lưu/Đóng.
+- **Trạng thái lưu:** luôn hiện `SaveStatus`; **chặn lưu** khi input không hợp lệ kèm thông báo inline rõ ràng.
+- **Card có header:** badge số/icon + tiêu đề màu; hành động phụ (sửa/xoá) ẩn, hiện khi hover; sắp xếp bằng kéo–thả (dnd-kit) cho danh sách.
+
+---
+
+## 11. Checklist khi thêm UI mới
+
+- [ ] **Tìm primitive sẵn có** (mục 10) trước khi tự dựng; không tạo component chung trùng.
 - [ ] Màu lấy từ `theme.palette.*` / `tokens`, **không** hex rời.
 - [ ] Chữ dùng `variant` có sẵn; nội dung đọc dùng `body1` (17px).
 - [ ] Spacing theo nhịp 4/8/12/16/24/48.

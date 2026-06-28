@@ -737,6 +737,7 @@ export const en: Messages = {
         videoQuestions: "In-video questions",
         questions: "Questions",
         passingScore: "Passing score",
+        timeLimit: "Time limit",
       },
       provider: { youtube: "YouTube", vimeo: "Vimeo", direct: "Uploaded" },
       autoDuration: "Auto from content",

@@ -39,6 +39,7 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import StatStrip, { Stat } from "@/components/StatStrip";
+import { QUESTION_TYPE_META } from "@/components/quiz/questionTypeMeta";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -51,7 +52,7 @@ import {
   thresholdUnit,
 } from "@/lib/lesson-completion";
 import { estimateReadingMinutes } from "@/lib/reading-time";
-import { LESSON_TYPES } from "@/lib/validation";
+import { LESSON_TYPES, QUESTION_TYPES } from "@/lib/validation";
 import QuizEditor from "./QuizEditor";
 
 interface LessonData {
@@ -106,9 +107,14 @@ export default function LessonEditor({
   const [imageCount, setImageCount] = useState(0);
   const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
   const [videoProvider, setVideoProvider] = useState<"youtube" | "vimeo" | "direct" | null>(null);
-  const [quizStats, setQuizStats] = useState<{ questions: number; passingScore: number }>({
+  const [quizStats, setQuizStats] = useState<{
+    questions: number;
+    passingScore: number;
+    byType: Record<string, number>;
+  }>({
     questions: 0,
     passingScore: 70,
+    byType: {},
   });
   // Quiz passing score, lifted here so it lives in the completion-criteria
   // section. QuizEditor seeds it on load and persists it on save.
@@ -135,9 +141,12 @@ export default function LessonEditor({
     setImageCount(s.images);
   }, []);
 
-  const handleQuizStats = useCallback((s: { questions: number; passingScore: number }) => {
-    setQuizStats(s);
-  }, []);
+  const handleQuizStats = useCallback(
+    (s: { questions: number; passingScore: number; byType: Record<string, number> }) => {
+      setQuizStats(s);
+    },
+    [],
+  );
 
   // Keep the duration in sync with the estimate while auto mode is on.
   useEffect(() => {
@@ -472,6 +481,16 @@ export default function LessonEditor({
             value={`${passingScore}%`}
             label={t("teach.lesson.stats.passingScore")}
           />
+          {Number(minutes) > 0 ? (
+            <Stat
+              icon={<ScheduleOutlined />}
+              palette="info"
+              value={t("teach.builder.minutes", { count: Number(minutes) })}
+              label={t("teach.lesson.stats.timeLimit")}
+            />
+          ) : null}
+          {/* Per-type distribution bar + legend */}
+          <QuizBreakdown byType={quizStats.byType} />
         </StatStrip>
       ) : null}
 
@@ -860,6 +879,59 @@ function youTubeId(url: string): string | null {
     if (m) return m[1];
   }
   return null;
+}
+
+/**
+ * Quiz question-type breakdown: a segmented distribution bar (each type a
+ * proportional colour band) + a colour-keyed legend with counts. Reads as an
+ * at-a-glance stat instead of a row of bordered chips.
+ */
+function QuizBreakdown({ byType }: { byType: Record<string, number> }) {
+  const { t } = useTranslation();
+  const present = QUESTION_TYPES.filter((qt) => byType[qt]);
+  const total = present.reduce((s, qt) => s + byType[qt], 0);
+  if (total === 0) return null;
+  return (
+    <Box sx={{ flexBasis: "100%", mt: 0.5 }}>
+      <Box
+        sx={{
+          display: "flex",
+          height: 8,
+          borderRadius: `${tokens.radius.pill}px`,
+          overflow: "hidden",
+          bgcolor: "action.hover",
+          gap: "2px",
+        }}
+      >
+        {present.map((qt) => (
+          <Box
+            key={qt}
+            sx={{ flexGrow: byType[qt], bgcolor: `${QUESTION_TYPE_META[qt].palette}.main` }}
+          />
+        ))}
+      </Box>
+      <Stack direction="row" sx={{ flexWrap: "wrap", columnGap: 2.5, rowGap: 0.75, mt: 1.25 }}>
+        {present.map((qt) => (
+          <Stack key={qt} direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
+            <Box
+              sx={{
+                width: 9,
+                height: 9,
+                borderRadius: "50%",
+                bgcolor: `${QUESTION_TYPE_META[qt].palette}.main`,
+              }}
+            />
+            <Typography variant="caption" color="text.secondary">
+              {t(`teach.quiz.types.${qt}`)}
+            </Typography>
+            <Typography variant="caption" sx={{ fontWeight: 700 }}>
+              {byType[qt]}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+    </Box>
+  );
 }
 
 /**

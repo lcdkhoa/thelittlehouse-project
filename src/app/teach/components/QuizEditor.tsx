@@ -20,6 +20,7 @@ import ModernTextField from "@/components/ModernTextField";
 import ModernDialog from "@/components/ModernDialog";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import SaveStatus from "@/components/SaveStatus";
+import { QUESTION_TYPE_META, QuestionTypeIcon } from "@/components/quiz/questionTypeMeta";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
@@ -83,12 +84,42 @@ const QuestionEditorItem = memo(
     setOption: (qi: number, oi: number, patch: Partial<Option>) => void;
     t: (key: string, params?: Record<string, string | number>) => string;
   }) => {
+    const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
     return (
-      <Paper variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
-        <Stack direction="row" sx={{ alignItems: "center", mb: 1 }}>
-          <Typography variant="caption" sx={{ flex: 1, color: "text.secondary" }}>
-            {t("teach.quiz.questionNumber", { number: qi + 1 })}
-          </Typography>
+      <Paper
+        variant="outlined"
+        sx={{
+          p: 2,
+          pl: 2.25,
+          borderRadius: "14px",
+          position: "relative",
+          overflow: "hidden",
+          // Coloured accent stripe + icon give each question type its own identity.
+          "&::before": {
+            content: '""',
+            position: "absolute",
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: 4,
+            bgcolor: `${meta.palette}.main`,
+          },
+        }}
+      >
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, mb: 1.5 }}>
+          <QuestionTypeIcon type={q.type} size={34} />
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: "block", lineHeight: 1.2 }}
+            >
+              {t("teach.quiz.questionNumber", { number: qi + 1 })}
+            </Typography>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700, color: `${meta.palette}.main` }}>
+              {t(`teach.quiz.types.${q.type}`)}
+            </Typography>
+          </Box>
           <IconButton
             size="small"
             color="error"
@@ -504,8 +535,12 @@ function QuizEditor({
   lessonId: string;
   videoMode?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
-  /** Reports quiz stats (active question count, passing score) to the parent. */
-  onStats?: (stats: { questions: number; passingScore: number }) => void;
+  /** Reports quiz stats (active count, passing score, per-type breakdown). */
+  onStats?: (stats: {
+    questions: number;
+    passingScore: number;
+    byType: Record<string, number>;
+  }) => void;
   /**
    * Controlled passing score. When `onPassingScoreChange` is provided the score
    * is owned by the parent (the lesson editor moves it into the completion
@@ -697,7 +732,10 @@ function QuizEditor({
   useEffect(() => {
     if (loading || !onStats) return;
     const active = videoMode ? enabled : true;
-    onStats({ questions: active ? questions.length : 0, passingScore });
+    const list = active ? questions : [];
+    const byType: Record<string, number> = {};
+    for (const q of list) byType[q.type] = (byType[q.type] ?? 0) + 1;
+    onStats({ questions: list.length, passingScore, byType });
   }, [loading, onStats, videoMode, enabled, questions, passingScore]);
 
   const updateQuestion = useCallback((qi: number, patch: Partial<Question>) => {

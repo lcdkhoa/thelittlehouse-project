@@ -733,6 +733,7 @@ export const vi = {
         videoQuestions: "Câu hỏi trong video",
         questions: "Số câu hỏi",
         passingScore: "Điểm đạt",
+        timeLimit: "Thời gian làm bài",
       },
       provider: { youtube: "YouTube", vimeo: "Vimeo", direct: "Tải lên" },
       autoDuration: "Tự động theo nội dung",
