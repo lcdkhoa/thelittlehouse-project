@@ -3,6 +3,7 @@
 import {
   Add,
   ArrowBackRounded,
+  ArrowForwardRounded,
   AutoStoriesOutlined,
   ChatBubbleOutlineOutlined,
   CheckCircleRounded,
@@ -17,6 +18,7 @@ import {
   KeyboardArrowDownRounded,
   LockOutlined,
   MenuBookOutlined,
+  AutoStories,
   OpenInNew,
   OpenWithRounded,
   PublicOutlined,
@@ -68,6 +70,7 @@ import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import {
+  Fragment,
   useEffect,
   useRef,
   useState,
@@ -1361,7 +1364,7 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
           "& svg": { fontSize: 28 },
         }}
       >
-        <MenuBookOutlined />
+        <AutoStories />
       </Box>
       <Typography variant="h5">{t("teach.onboarding.title")}</Typography>
       <Typography
@@ -1374,34 +1377,68 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
       <Stack
         direction="row"
         spacing={1}
-        sx={{ justifyContent: "center", flexWrap: "wrap", gap: 1, mb: 3 }}
+        sx={{
+          justifyContent: "center",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: 1,
+          mb: 3,
+        }}
       >
-        {steps.map((label, i) => (
-          <Chip
-            key={i}
-            label={label}
-            variant="outlined"
-            icon={
-              <Box
-                component="span"
+        {steps.map((label, i) => {
+          const colorKey = ["primary", "info", "secondary", "success"][i] as
+            | "primary"
+            | "info"
+            | "secondary"
+            | "success";
+          return (
+            <Fragment key={i}>
+              <Chip
+                label={`${label}`}
+                variant="outlined"
+                color={colorKey}
+                icon={
+                  <Box
+                    component="span"
+                    sx={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: "50%",
+                      bgcolor: `${colorKey}.main`,
+                      color: `${colorKey}.contrastText`,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    {i + 1}
+                  </Box>
+                }
                 sx={{
-                  width: 18,
-                  height: 18,
-                  borderRadius: "50%",
-                  bgcolor: "primary.main",
-                  color: "#fff",
-                  fontSize: 11,
-                  fontWeight: 700,
-                  display: "grid",
-                  placeItems: "center",
+                  "& .MuiChip-icon": { ml: 0.75 },
+                  fontWeight: 600,
+                  bgcolor: (theme) => alpha(theme.palette[colorKey].main, 0.04),
+                  borderColor: (theme) => alpha(theme.palette[colorKey].main, 0.25),
+                  "&:hover": {
+                    bgcolor: (theme) => alpha(theme.palette[colorKey].main, 0.08),
+                    borderColor: (theme) => theme.palette[colorKey].main,
+                  },
                 }}
-              >
-                {i + 1}
-              </Box>
-            }
-            sx={{ "& .MuiChip-icon": { ml: 0.75 } }}
-          />
-        ))}
+              />
+              {i < steps.length - 1 && (
+                <ArrowForwardRounded
+                  sx={{
+                    fontSize: 16,
+                    color: "text.secondary",
+                    opacity: 0.5,
+                    mx: 0.25,
+                  }}
+                />
+              )}
+            </Fragment>
+          );
+        })}
       </Stack>
       <Button variant="contained" size="large" startIcon={<RocketLaunchOutlined />} onClick={onAdd}>
         {t("teach.onboarding.cta")}
@@ -1939,6 +1976,7 @@ function ModuleDialog({
           required
           fullWidth
           autoFocus
+          autoComplete="off"
         />
         <ModernTextField
           label={t("teach.fields.summary")}
@@ -1947,6 +1985,7 @@ function ModuleDialog({
           fullWidth
           kind="textarea"
           minRows={2}
+          autoComplete="off"
         />
         <Divider textAlign="left">
           <Typography variant="caption">{t("teach.module.accessSection")}</Typography>
@@ -1958,6 +1997,7 @@ function ModuleDialog({
           onChange={(e) => setPassword(e.target.value)}
           fullWidth
           disabled={clearPassword}
+          autoComplete="new-password"
           helperText={
             d.hasPassword
               ? t("teach.module.passwordHelperExisting")
