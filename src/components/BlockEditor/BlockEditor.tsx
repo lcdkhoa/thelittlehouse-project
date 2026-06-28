@@ -8,6 +8,7 @@ import ModernAlert from "@/components/ModernAlert";
 import SaveStatus from "@/components/SaveStatus";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { AUTOSAVE_DEFAULT_INTERVAL, clampInterval } from "@/lib/autosave-pref";
 import { countWords } from "@/lib/reading-time";
 import { buildExtensions } from "./extensions";
 import Toolbar from "./Toolbar";
@@ -24,11 +25,16 @@ function BlockEditor({
   lessonId,
   onDirtyChange,
   onStats,
+  autosaveEnabled = true,
+  autosaveIntervalSec = AUTOSAVE_DEFAULT_INTERVAL,
 }: {
   lessonId: string;
   onDirtyChange?: (dirty: boolean) => void;
   /** Reports content stats (word + image count) on load and on every edit. */
   onStats?: (stats: { words: number; images: number }) => void;
+  /** Per-user autosave preference (see D-90). Off → manual save only. */
+  autosaveEnabled?: boolean;
+  autosaveIntervalSec?: number;
 }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
@@ -42,6 +48,12 @@ function BlockEditor({
   const ready = useRef(false);
   const autosaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveRef = useRef<(silent?: boolean) => void>(() => {});
+  // Latest autosave preference, read inside the (editor-only) update handler so
+  // it isn't re-bound on every settings change.
+  const enabledRef = useRef(autosaveEnabled);
+  enabledRef.current = autosaveEnabled;
+  const intervalRef = useRef(autosaveIntervalSec);
+  intervalRef.current = autosaveIntervalSec;
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -99,7 +111,8 @@ function BlockEditor({
 
   const save = async (silent = false) => {
     if (!editor) return;
-    setSaving(true);
+    // Silent autosave stays unobtrusive: no blocking overlay, no success toast.
+    if (!silent) setSaving(true);
     setError(null);
     try {
       const res = await fetch(`/api/lessons/${lessonId}/content`, {
@@ -115,20 +128,25 @@ function BlockEditor({
     } catch (e) {
       setError(e instanceof Error ? e.message : t("editor.block.saveErrorGeneric"));
     } finally {
-      setSaving(false);
+      if (!silent) setSaving(false);
     }
   };
   saveRef.current = save;
 
-  // Debounced autosave: each edit (after the initial load) resets a 2s timer;
-  // when it fires we save silently. Manual save stays available for "save now".
+  // Debounced autosave: each edit (after the initial load) resets a timer sized
+  // by the per-user interval; when it fires we save silently. Disabled when the
+  // teacher turns autosave off — the manual save button stays available.
   useEffect(() => {
     if (!editor) return;
     const onUpdate = () => {
       setDirty(true);
       if (!ready.current) return;
+      if (!enabledRef.current) return;
       if (autosaveTimer.current) clearTimeout(autosaveTimer.current);
-      autosaveTimer.current = setTimeout(() => saveRef.current(true), 2000);
+      autosaveTimer.current = setTimeout(
+        () => saveRef.current(true),
+        clampInterval(intervalRef.current) * 1000,
+      );
     };
     editor.on("update", onUpdate);
     return () => {

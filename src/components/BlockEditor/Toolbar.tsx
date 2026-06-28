@@ -16,6 +16,8 @@ import {
   LightbulbOutlined,
   Redo,
   StrikethroughS,
+  Subscript as SubscriptIcon,
+  Superscript as SuperscriptIcon,
   TableChartOutlined,
   Undo,
   VideocamOutlined,
@@ -26,6 +28,9 @@ import { useEffect, useReducer, useState } from "react";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
+import ColorMenu from "./richText/ColorMenu";
+import MathButton from "./richText/MathButton";
+import SymbolPicker from "./richText/SymbolPicker";
 
 /** MUI toolbar for the block editor. Reflects active marks/nodes reactively. */
 export default function Toolbar({ editor }: { editor: Editor | null }) {
@@ -157,6 +162,26 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       >
         <Code fontSize="small" />
       </Btn>
+      <Btn
+        title={t("editor.toolbar.subscript")}
+        active={editor.isActive("subscript")}
+        onClick={() => editor.chain().focus().toggleSubscript().run()}
+      >
+        <SubscriptIcon fontSize="small" />
+      </Btn>
+      <Btn
+        title={t("editor.toolbar.superscript")}
+        active={editor.isActive("superscript")}
+        onClick={() => editor.chain().focus().toggleSuperscript().run()}
+      >
+        <SuperscriptIcon fontSize="small" />
+      </Btn>
+      <Sep />
+
+      <ColorMenu editor={editor} kind="text" />
+      <ColorMenu editor={editor} kind="highlight" />
+      <SymbolPicker editor={editor} />
+      <MathButton editor={editor} />
       <Sep />
 
       <Btn

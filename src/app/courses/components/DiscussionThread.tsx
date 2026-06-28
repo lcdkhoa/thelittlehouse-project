@@ -1,6 +1,6 @@
 "use client";
 
-import { DeleteOutlined, Reply, Send } from "@mui/icons-material";
+import { Close, DeleteOutlined, ImageOutlined, Reply, Send } from "@mui/icons-material";
 import {
   Avatar,
   Box,
@@ -9,11 +9,12 @@ import {
   CircularProgress,
   IconButton,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import { format } from "date-fns";
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
@@ -23,6 +24,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 interface Message {
   id: string;
   body: string;
+  imageUrl: string | null;
   parentId: string | null;
   createdAt: string;
   userId: string | null;
@@ -44,39 +46,109 @@ const Composer = memo(function Composer({
 }: {
   placeholder: string;
   busy: boolean;
-  onSubmit: (text: string) => Promise<boolean>;
+  onSubmit: (text: string, imageUrl: string | null) => Promise<boolean>;
   minRows?: number;
   size?: "small" | "medium";
 }) {
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
   const [value, setValue] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const pickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // allow re-selecting the same file
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/discussion/upload-image", { method: "POST", body: fd });
+      const json = await res.json();
+      if (!res.ok || !json.success)
+        throw new Error(json.error ?? t("courses.discussion.imageUploadError"));
+      setImageUrl(json.data.url);
+    } catch (err) {
+      snackbar.error(err instanceof Error ? err.message : t("courses.discussion.imageUploadError"));
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const submit = async () => {
-    if (!value.trim()) return;
-    const ok = await onSubmit(value);
-    if (ok) setValue("");
+    if (!value.trim() && !imageUrl) return;
+    const ok = await onSubmit(value, imageUrl);
+    if (ok) {
+      setValue("");
+      setImageUrl(null);
+    }
   };
 
   return (
-    <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start", width: "100%" }}>
-      <ModernTextField
-        fullWidth
-        size={size}
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        kind="textarea"
-        minRows={minRows}
-      />
-      <Button
-        variant="contained"
-        startIcon={<Send />}
-        disabled={busy || !value.trim()}
-        onClick={submit}
-        sx={{ mt: 0.5 }}
-      >
-        {t("courses.discussion.send")}
-      </Button>
+    <Stack spacing={1} sx={{ width: "100%" }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start", width: "100%" }}>
+        <ModernTextField
+          fullWidth
+          size={size}
+          placeholder={placeholder}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          kind="textarea"
+          minRows={minRows}
+        />
+        <Tooltip title={t("courses.discussion.attachImage")}>
+          <span>
+            <IconButton
+              onClick={() => fileRef.current?.click()}
+              disabled={busy || uploading || !!imageUrl}
+              sx={{ mt: 0.5 }}
+            >
+              {uploading ? <CircularProgress size={20} /> : <ImageOutlined />}
+            </IconButton>
+          </span>
+        </Tooltip>
+        <Button
+          variant="contained"
+          startIcon={<Send />}
+          disabled={busy || uploading || (!value.trim() && !imageUrl)}
+          onClick={submit}
+          sx={{ mt: 0.5 }}
+        >
+          {t("courses.discussion.send")}
+        </Button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          hidden
+          onChange={pickImage}
+        />
+      </Stack>
+      {imageUrl ? (
+        <Box sx={{ position: "relative", width: "fit-content" }}>
+          <Box
+            component="img"
+            src={imageUrl}
+            alt=""
+            sx={{ maxHeight: 120, maxWidth: 220, borderRadius: 1, display: "block" }}
+          />
+          <IconButton
+            size="small"
+            onClick={() => setImageUrl(null)}
+            sx={{
+              position: "absolute",
+              top: 2,
+              right: 2,
+              bgcolor: "background.paper",
+              "&:hover": { bgcolor: "background.paper" },
+            }}
+          >
+            <Close fontSize="small" />
+          </IconButton>
+        </Box>
+      ) : null}
     </Stack>
   );
 });
@@ -96,6 +168,7 @@ const MessageItem = memo(function MessageItem({
   onToggleReply,
   onDelete,
   onReplySubmit,
+  onOpenImage,
 }: {
   m: Message;
   isReply?: boolean;
@@ -105,7 +178,8 @@ const MessageItem = memo(function MessageItem({
   busy: boolean;
   onToggleReply: (id: string) => void;
   onDelete: (id: string) => void;
-  onReplySubmit: (parentId: string, text: string) => Promise<boolean>;
+  onReplySubmit: (parentId: string, text: string, imageUrl: string | null) => Promise<boolean>;
+  onOpenImage: (url: string) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -138,9 +212,29 @@ const MessageItem = memo(function MessageItem({
             {format(new Date(m.createdAt), "HH:mm dd/MM/yyyy")}
           </Typography>
         </Stack>
-        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", mt: 0.25 }}>
-          {m.body}
-        </Typography>
+        {m.body ? (
+          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", mt: 0.25 }}>
+            {m.body}
+          </Typography>
+        ) : null}
+        {m.imageUrl ? (
+          <Box
+            component="img"
+            src={m.imageUrl}
+            alt=""
+            onClick={() => m.imageUrl && onOpenImage(m.imageUrl)}
+            sx={{
+              mt: 0.75,
+              maxHeight: 220,
+              maxWidth: "100%",
+              borderRadius: 1.5,
+              border: "1px solid",
+              borderColor: "divider",
+              cursor: "zoom-in",
+              display: "block",
+            }}
+          />
+        ) : null}
         <Stack direction="row" sx={{ gap: 0.5, mt: 0.25 }}>
           {!isReply && isAuthenticated ? (
             <Button
@@ -163,7 +257,7 @@ const MessageItem = memo(function MessageItem({
               size="small"
               placeholder={t("courses.discussion.replyPlaceholder")}
               busy={busy}
-              onSubmit={(text) => onReplySubmit(m.id, text)}
+              onSubmit={(text, img) => onReplySubmit(m.id, text, img)}
             />
           </Box>
         ) : null}
@@ -193,6 +287,7 @@ export default function DiscussionThread({
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
+  const [lightbox, setLightbox] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -214,13 +309,14 @@ export default function DiscussionThread({
 
   // Returns true on success so the Composer can clear itself.
   const post = useCallback(
-    async (text: string, parentId: string | null): Promise<boolean> => {
-      if (!text.trim()) return false;
+    async (text: string, parentId: string | null, imageUrl: string | null): Promise<boolean> => {
+      if (!text.trim() && !imageUrl) return false;
       // Preview: append the message to local state only — never persisted.
       if (preview) {
         const local: Message = {
           id: `preview-${crypto.randomUUID()}`,
           body: text,
+          imageUrl,
           parentId,
           createdAt: new Date().toISOString(),
           userId: currentUserId,
@@ -237,7 +333,11 @@ export default function DiscussionThread({
         const res = await fetch(`/api/lessons/${lessonId}/discussion`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ body: text, parentId: parentId ?? undefined }),
+          body: JSON.stringify({
+            body: text,
+            imageUrl: imageUrl ?? undefined,
+            parentId: parentId ?? undefined,
+          }),
         });
         const json = await res.json();
         if (!res.ok || !json.success)
@@ -282,10 +382,14 @@ export default function DiscussionThread({
   );
   const handleDelete = useCallback((id: string) => setPendingDelete(id), []);
   const handleReplySubmit = useCallback(
-    (parentId: string, text: string) => post(text, parentId),
+    (parentId: string, text: string, imageUrl: string | null) => post(text, parentId, imageUrl),
     [post],
   );
-  const handlePost = useCallback((text: string) => post(text, null), [post]);
+  const handlePost = useCallback(
+    (text: string, imageUrl: string | null) => post(text, null, imageUrl),
+    [post],
+  );
+  const handleOpenImage = useCallback((url: string) => setLightbox(url), []);
 
   if (loading) {
     return (
@@ -297,8 +401,7 @@ export default function DiscussionThread({
 
   const topLevel = messages.filter((m) => !m.parentId);
   const repliesOf = (id: string) => messages.filter((m) => m.parentId === id);
-  const canDelete = (m: Message) =>
-    isAuthenticated && (m.userId === currentUserId || canModerate);
+  const canDelete = (m: Message) => isAuthenticated && (m.userId === currentUserId || canModerate);
 
   return (
     <Stack spacing={2}>
@@ -335,6 +438,7 @@ export default function DiscussionThread({
                 onToggleReply={handleToggleReply}
                 onDelete={handleDelete}
                 onReplySubmit={handleReplySubmit}
+                onOpenImage={handleOpenImage}
               />
               {repliesOf(m.id).map((r) => (
                 <MessageItem
@@ -348,6 +452,7 @@ export default function DiscussionThread({
                   onToggleReply={handleToggleReply}
                   onDelete={handleDelete}
                   onReplySubmit={handleReplySubmit}
+                  onOpenImage={handleOpenImage}
                 />
               ))}
             </Box>
@@ -378,6 +483,22 @@ export default function DiscussionThread({
         }
       >
         <Typography variant="body2">{t("courses.discussion.deleteConfirm")}</Typography>
+      </ModernDialog>
+
+      <ModernDialog
+        open={lightbox !== null}
+        onClose={() => setLightbox(null)}
+        maxWidth="md"
+        title={t("courses.discussion.imageTitle")}
+      >
+        {lightbox ? (
+          <Box
+            component="img"
+            src={lightbox}
+            alt=""
+            sx={{ width: "100%", height: "auto", borderRadius: 1, display: "block" }}
+          />
+        ) : null}
       </ModernDialog>
     </Stack>
   );

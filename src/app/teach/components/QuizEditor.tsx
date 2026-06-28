@@ -16,6 +16,8 @@ import {
   Switch,
   Typography,
 } from "@mui/material";
+import MathText, { hasMath } from "@/components/BlockEditor/render/MathText";
+import { AUTOSAVE_DEFAULT_INTERVAL, clampInterval } from "@/lib/autosave-pref";
 import ModernTextField from "@/components/ModernTextField";
 import ModernDialog from "@/components/ModernDialog";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
@@ -33,6 +35,26 @@ type Option = { text: string; isCorrect: boolean };
 type Blank = { accept: string };
 type Pair = { left: string; right: string };
 type TFn = (key: string, params?: Record<string, string | number>) => string;
+
+/** Live KaTeX preview shown under a quiz field when it contains `$…$` math. */
+function MathPreview({ text }: { text: string }) {
+  if (!hasMath(text)) return null;
+  return (
+    <Box
+      sx={{
+        mt: 0.5,
+        px: 1,
+        py: 0.5,
+        borderRadius: 1,
+        bgcolor: "action.hover",
+        fontSize: 14,
+        lineHeight: 1.6,
+      }}
+    >
+      <MathText text={text} />
+    </Box>
+  );
+}
 type Question = {
   prompt: string;
   type: string;
@@ -130,15 +152,24 @@ const QuestionEditorItem = memo(
           </IconButton>
         </Stack>
         <Stack spacing={1.5}>
-          <ModernTextField
-            label={t("teach.quiz.prompt")}
-            value={q.prompt}
-            onChange={(e) => updateQuestion(qi, { prompt: e.target.value })}
-            required
-            fullWidth
-            kind="textarea"
-            minRows={2}
-          />
+          <Box>
+            <ModernTextField
+              label={t("teach.quiz.prompt")}
+              value={q.prompt}
+              onChange={(e) => updateQuestion(qi, { prompt: e.target.value })}
+              required
+              fullWidth
+              kind="textarea"
+              minRows={2}
+            />
+            <Typography
+              variant="caption"
+              sx={{ color: "text.secondary", mt: 0.5, display: "block" }}
+            >
+              {t("teach.quiz.mathHint")}
+            </Typography>
+            <MathPreview text={q.prompt} />
+          </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
             <ModernTextField
               select
@@ -531,10 +562,15 @@ function QuizEditor({
   onStats,
   passingScore: passingScoreProp,
   onPassingScoreChange,
+  autosaveEnabled = true,
+  autosaveIntervalSec = AUTOSAVE_DEFAULT_INTERVAL,
 }: {
   lessonId: string;
   videoMode?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Per-user autosave preference (see D-90). Off → manual save only. */
+  autosaveEnabled?: boolean;
+  autosaveIntervalSec?: number;
   /** Reports quiz stats (active count, passing score, per-type breakdown). */
   onStats?: (stats: {
     questions: number;
@@ -829,8 +865,9 @@ function QuizEditor({
     else void doImport(file);
   };
 
-  const save = async () => {
-    setSaving(true);
+  const save = async (silent = false) => {
+    // Silent autosave stays unobtrusive: no blocking overlay, no success toast.
+    if (!silent) setSaving(true);
     setError(null);
     try {
       // Video quiz turned off → remove any existing quiz (idempotent).
@@ -838,7 +875,7 @@ function QuizEditor({
         const res = await fetch(`/api/lessons/${lessonId}/quiz`, { method: "DELETE" });
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.saveError"));
-        snackbar.success(t("teach.quiz.removed"));
+        if (!silent) snackbar.success(t("teach.quiz.removed"));
         setInitialData({
           passingScore,
           required,
@@ -886,7 +923,7 @@ function QuizEditor({
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.quiz.saveError"));
-      snackbar.success(t("teach.quiz.saved"));
+      if (!silent) snackbar.success(t("teach.quiz.saved"));
       setInitialData({
         passingScore,
         required,
@@ -900,9 +937,21 @@ function QuizEditor({
     } catch (e) {
       setError(e instanceof Error ? e.message : t("teach.quiz.saveErrorShort"));
     } finally {
-      setSaving(false);
+      if (!silent) setSaving(false);
     }
   };
+
+  // Silent autosave (see D-90): once the quiz becomes dirty (and valid, not
+  // mid-save), schedule a save `interval` later that persists the latest state
+  // (saveRef always points at the current save). Cleared/re-armed when dirtiness
+  // or the preference changes. The manual save button stays available too.
+  const saveRef = useRef<(silent?: boolean) => void>(() => {});
+  saveRef.current = save;
+  useEffect(() => {
+    if (!autosaveEnabled || !dirty || fillInvalid || saving || loading) return;
+    const id = setTimeout(() => saveRef.current(true), clampInterval(autosaveIntervalSec) * 1000);
+    return () => clearTimeout(id);
+  }, [autosaveEnabled, autosaveIntervalSec, dirty, fillInvalid, saving, loading]);
 
   if (loading) {
     return (
@@ -1042,7 +1091,7 @@ function QuizEditor({
       >
         <Button
           variant="contained"
-          onClick={save}
+          onClick={() => save()}
           disabled={saving || loading || !dirty || fillInvalid}
         >
           {saving ? t("common.saving") : t("teach.quiz.save")}

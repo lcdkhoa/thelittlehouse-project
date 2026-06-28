@@ -15,6 +15,7 @@ const AUTHOR_SELECT = { select: { id: true, name: true, image: true, role: true 
 function shape(m: {
   id: string;
   body: string;
+  imageUrl: string | null;
   parentId: string | null;
   createdAt: Date;
   userId: string | null;
@@ -23,6 +24,7 @@ function shape(m: {
   return {
     id: m.id,
     body: m.body,
+    imageUrl: m.imageUrl,
     parentId: m.parentId,
     createdAt: m.createdAt,
     userId: m.userId,
@@ -63,7 +65,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const { body, parentId } = discussionMessageSchema.parse(await req.json());
+    const { body, imageUrl, parentId } = discussionMessageSchema.parse(await req.json());
     // A reply must point at a top-level message in the same lesson.
     if (parentId) {
       const parent = await prisma.discussionMessage.findUnique({
@@ -75,7 +77,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     const message = await prisma.discussionMessage.create({
-      data: { lessonId: id, userId: user.id, body, parentId: parentId ?? null },
+      data: {
+        lessonId: id,
+        userId: user.id,
+        body,
+        imageUrl: imageUrl ?? null,
+        parentId: parentId ?? null,
+      },
       include: { user: AUTHOR_SELECT },
     });
     return jsonOk(shape(message), 201);

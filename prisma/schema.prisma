@@ -430,6 +430,8 @@ model DiscussionMessage {
   userId    String?
   user      User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   body      String
+  // Optional single chat-light image attachment (Cloudinary URL). See D-89/A5.
+  imageUrl  String?
   parentId  String?
   parent    DiscussionMessage?  @relation("MessageReplies", fields: [parentId], references: [id], onDelete: Cascade)
   replies   DiscussionMessage[] @relation("MessageReplies")

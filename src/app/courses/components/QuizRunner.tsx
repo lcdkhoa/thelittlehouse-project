@@ -19,6 +19,7 @@ import {
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
+import MathText from "@/components/BlockEditor/render/MathText";
 import MatchingField from "./MatchingField";
 import { useRouter } from "nextjs-toploader/app";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -553,7 +554,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   const fillParts = () =>
     q.prompt.split(/(<\d+>)/g).map((part, idx) => {
       const m = part.match(/^<(\d+)>$/);
-      if (!m) return <span key={idx}>{part}</span>;
+      if (!m) return <MathText key={idx} text={part} />;
       const n = Number(m[1]);
       const bi = n - 1;
       const val = selected[bi] ?? "";
@@ -588,7 +589,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             ...(hasInlineBlanks ? { lineHeight: 2 } : {}),
           }}
         >
-          {qi + 1}. {hasInlineBlanks ? fillParts() : q.prompt}
+          {qi + 1}. {hasInlineBlanks ? fillParts() : <MathText text={q.prompt} />}
         </Typography>
         {/* Points badge (Coursera-style): max points, or earned/total after grading. */}
         <Box
@@ -685,7 +686,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                       variant="body2"
                       sx={{ fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" } }}
                     >
-                      {o.text}
+                      <MathText text={o.text} />
                     </Typography>
                     {r ? (
                       <Fade in={!!result} timeout={500}>
@@ -770,7 +771,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                       />
                     )
                   }
-                  label={o.text}
+                  label={<MathText text={o.text} />}
                   slotProps={{
                     typography: {
                       sx: {
@@ -796,7 +797,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
       <Collapse in={!!result} timeout={500}>
         {r?.explanation ? (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1, fontStyle: "italic" }}>
-            {r.explanation}
+            <MathText text={r.explanation} />
           </Typography>
         ) : null}
       </Collapse>

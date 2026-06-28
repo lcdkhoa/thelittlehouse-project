@@ -1,5 +1,6 @@
 import { alpha, createTheme, type Shadows, type ThemeOptions } from "@mui/material/styles";
 
+import { richColorVars } from "@/components/BlockEditor/richText/palette";
 import { color, tokens } from "./color";
 
 interface TypographyVariant extends Record<string, string | number | undefined> {
@@ -194,6 +195,11 @@ const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => ({
   components: {
     MuiCssBaseline: {
       styleOverrides: {
+        // Editor rich-text color palette as theme-flipping CSS vars. Stored
+        // lesson bodies reference `var(--rc-*)`, so they render with correct
+        // contrast in both modes without the server renderer knowing the theme.
+        // See docs/editor-rich-content.md (decision A1).
+        ":root": richColorVars(mode),
         body: {
           // Smooth font rendering for the webfonts.
           WebkitFontSmoothing: "antialiased",

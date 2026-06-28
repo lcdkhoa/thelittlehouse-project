@@ -46,6 +46,16 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { SITE_NAME } from "@/configs/constants";
 import {
+  AUTOSAVE_DEFAULT_ENABLED,
+  AUTOSAVE_DEFAULT_INTERVAL,
+  AUTOSAVE_MAX_INTERVAL,
+  AUTOSAVE_MIN_INTERVAL,
+  type AutosavePref,
+  clampInterval,
+  readAutosavePref,
+  writeAutosavePref,
+} from "@/lib/autosave-pref";
+import {
   effectiveThreshold,
   ruleHasThreshold,
   rulesForType,
@@ -119,6 +129,24 @@ export default function LessonEditor({
   // Quiz passing score, lifted here so it lives in the completion-criteria
   // section. QuizEditor seeds it on load and persists it on save.
   const [passingScore, setPassingScore] = useState(70);
+
+  // Autosave preference (per-user, localStorage — see D-90). Controlled here and
+  // passed to the content editors. Start with SSR-safe defaults, then hydrate
+  // from localStorage after mount (hydration convention), and persist on change.
+  const [autosave, setAutosave] = useState<AutosavePref>(() => ({
+    enabled: AUTOSAVE_DEFAULT_ENABLED,
+    intervalSec: AUTOSAVE_DEFAULT_INTERVAL,
+  }));
+  useEffect(() => {
+    setAutosave(readAutosavePref());
+  }, []);
+  const updateAutosave = useCallback((patch: Partial<AutosavePref>) => {
+    setAutosave((prev) => {
+      const next = { ...prev, ...patch };
+      writeAutosavePref(next);
+      return next;
+    });
+  }, []);
 
   const readingMinutes = estimateReadingMinutes(wordCount);
   const videoMinutes = videoSeconds != null ? Math.max(1, Math.round(videoSeconds / 60)) : 0;
@@ -627,6 +655,57 @@ export default function LessonEditor({
           />
         </DrawerSection>
 
+        {/* Autosave — per-user preference; applies to every lesson with an editor.
+            Hidden for DISCUSSION (no teacher content editor). */}
+        {type !== "DISCUSSION" ? (
+          <DrawerSection title={t("teach.lesson.autosave.title")}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={autosave.enabled}
+                  onChange={(e) => updateAutosave({ enabled: e.target.checked })}
+                />
+              }
+              label={
+                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                  {t("teach.lesson.autosave.toggle")}
+                  <ModernHelpTooltip
+                    title={t("teach.lesson.autosave.toggleHint")}
+                    variant="info"
+                    bare
+                    ariaLabel={t("teach.lesson.autosave.toggle")}
+                  />
+                </Stack>
+              }
+            />
+            {autosave.enabled ? (
+              <Box>
+                <FieldLabel label={t("teach.lesson.autosave.interval")} />
+                <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                  <ModernTextField
+                    type="number"
+                    value={autosave.intervalSec}
+                    onChange={(e) =>
+                      updateAutosave({ intervalSec: clampInterval(Number(e.target.value)) })
+                    }
+                    slotProps={{
+                      htmlInput: { min: AUTOSAVE_MIN_INTERVAL, max: AUTOSAVE_MAX_INTERVAL },
+                    }}
+                    sx={{ width: 120 }}
+                  />
+                  <Typography variant="body2" color="text.secondary">
+                    {t("teach.lesson.autosave.intervalUnit")}
+                  </Typography>
+                </Stack>
+              </Box>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                {t("teach.lesson.autosave.off")}
+              </Typography>
+            )}
+          </DrawerSection>
+        ) : null}
+
         {/* Video — preview uses the thumbnail / first frame */}
         {type === "VIDEO" ? (
           <DrawerSection title={t("teach.lesson.video")}>
@@ -798,6 +877,8 @@ export default function LessonEditor({
             lessonId={lesson.id}
             onDirtyChange={handleDirtyChange}
             onStats={handleStats}
+            autosaveEnabled={autosave.enabled}
+            autosaveIntervalSec={autosave.intervalSec}
           />
         </>
       ) : type === "QUIZ" ? (
@@ -811,6 +892,8 @@ export default function LessonEditor({
             onStats={handleQuizStats}
             passingScore={passingScore}
             onPassingScoreChange={setPassingScore}
+            autosaveEnabled={autosave.enabled}
+            autosaveIntervalSec={autosave.intervalSec}
           />
         </>
       ) : type === "VIDEO" ? (
@@ -826,6 +909,8 @@ export default function LessonEditor({
             videoMode
             onDirtyChange={handleDirtyChange}
             onStats={handleQuizStats}
+            autosaveEnabled={autosave.enabled}
+            autosaveIntervalSec={autosave.intervalSec}
           />
         </>
       ) : type === "DISCUSSION" ? (

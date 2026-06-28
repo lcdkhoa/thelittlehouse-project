@@ -236,10 +236,17 @@ export const quizSubmitSchema = z.object({
 });
 
 // ─── Discussion ───────────────────────────────────────────────────────────────
-export const discussionMessageSchema = z.object({
-  body: z.string().trim().min(1, "message is required").max(5000),
-  parentId: z.string().min(1).optional(),
-});
+export const discussionMessageSchema = z
+  .object({
+    // Body or image (or both); a message may be image-only. See D-89/A5.
+    body: z.string().trim().max(5000).optional().default(""),
+    imageUrl: z.string().url().max(2048).optional(),
+    parentId: z.string().min(1).optional(),
+  })
+  .refine((v) => v.body.trim().length > 0 || !!v.imageUrl, {
+    message: "message or image is required",
+    path: ["body"],
+  });
 
 // ─── Notifications (Phase 8) ──────────────────────────────────────────────────
 // Broadcast types an admin may create (mirrors the Prisma NotificationType enum,

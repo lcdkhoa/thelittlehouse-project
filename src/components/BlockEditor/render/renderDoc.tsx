@@ -4,6 +4,8 @@ import Callout, { type CalloutType } from "@/components/content/Callout";
 import ContentImage from "@/components/content/ContentImage";
 import { imageFrameSx, type ImageAlign } from "@/components/content/imageFrame";
 import VideoEmbed from "@/components/content/VideoEmbed";
+import { ALLOWED_COLOR_VALUES } from "../richText/palette";
+import { MathView } from "./renderLatex";
 
 /**
  * Standalone renderer: ProseMirror JSON (produced by the Tiptap editor) → React,
@@ -48,6 +50,32 @@ function renderText(node: PMNode, key: number): ReactNode {
       case "underline":
         el = <u>{el}</u>;
         break;
+      case "subscript":
+        el = <sub>{el}</sub>;
+        break;
+      case "superscript":
+        el = <sup>{el}</sup>;
+        break;
+      case "textStyle": {
+        // Only honour colors from the curated palette (reject crafted styles).
+        const c = str(mark.attrs?.color);
+        if (ALLOWED_COLOR_VALUES.has(c)) el = <span style={{ color: c }}>{el}</span>;
+        break;
+      }
+      case "highlight": {
+        const c = str(mark.attrs?.color);
+        if (ALLOWED_COLOR_VALUES.has(c)) {
+          el = (
+            <Box
+              component="mark"
+              sx={{ bgcolor: c, color: "inherit", borderRadius: 0.5, px: 0.25 }}
+            >
+              {el}
+            </Box>
+          );
+        }
+        break;
+      }
       case "code":
         el = (
           <Box
@@ -178,6 +206,10 @@ function renderNode(node: PMNode, key: number): ReactNode {
       return <Divider key={key} sx={{ my: 3 }} />;
     case "hardBreak":
       return <br key={key} />;
+    case "mathInline":
+      return <MathView key={key} latex={str(node.attrs?.latex)} />;
+    case "mathBlock":
+      return <MathView key={key} latex={str(node.attrs?.latex)} display />;
     case "callout":
       return (
         <Callout key={key} type={str(node.attrs?.type, "info") as CalloutType}>

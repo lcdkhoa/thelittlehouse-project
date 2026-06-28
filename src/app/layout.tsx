@@ -7,6 +7,9 @@ import { getLocale } from "@/i18n/server";
 import { rootMetadata } from "@/lib/page-metadata";
 import Providers from "./Providers";
 import "@/styles/css/index.css";
+// KaTeX stylesheet for rendered math (player + editor preview). Small (~23KB);
+// the heavier woff2 fonts load on demand only when math glyphs appear.
+import "katex/dist/katex.min.css";
 
 export const metadata = rootMetadata;
 
