@@ -854,7 +854,7 @@ export const vi = {
       import: {
         button: "Nhập từ tệp .docx",
         importing: "Đang đọc tệp…",
-        hint: 'Tải lên tệp Word (.docx) chứa trắc nghiệm đã soạn có định dạng câu hỏi theo mẫu, để hệ thống nhập nhanh câu hỏi. Nếu chưa có tệp, vui lòng xem hướng dẫn chi tiết <a href="/teach/help/quiz-import" target="_blank" rel="noopener noreferrer">tại đây</a>.',
+        hint: 'Tải lên tệp Word (.docx) theo mẫu: gồm phần <b>CÂU HỎI</b> (với <b>TRẮC NGHIỆM KHÁCH QUAN</b> / <b>CÂU HỎI ĐIỀN KHUYẾT</b> / <b>CÂU HỎI ĐÚNG SAI</b>) và phần <b>ĐÁP ÁN</b>. Nếu chưa có tệp, vui lòng xem hướng dẫn chi tiết <a href="/teach/help/quiz-import" target="_blank" rel="noopener noreferrer">tại đây</a>.',
         dialogTitle: "Thay thế câu hỏi?",
         dialogBody:
           "Việc nhập sẽ thay thế toàn bộ {count} câu hỏi hiện tại bằng câu hỏi trong tệp. Chưa có gì được lưu cho đến khi bạn bấm Lưu.",
@@ -873,6 +873,13 @@ export const vi = {
           answerOutOfRange: "Câu {number}: chữ cái đáp án không khớp lựa chọn nào.",
           noAnswer: "Câu {number}: không phát hiện đáp án đúng — hãy đặt thủ công.",
           tooFewOptions: "Câu {number}: tìm thấy ít hơn 2 lựa chọn.",
+          missingFillAnswer:
+            "Câu {number}: không tìm thấy đáp án điền khuyết trong phần đáp án — hãy đặt thủ công.",
+          blankCountMismatch:
+            "Câu {number}: có {markers} chỗ trống trong đề nhưng {blanks} đáp án — vui lòng kiểm tra lại.",
+          missingTfAnswer: "Câu {number}: không tìm thấy đáp án Đúng/Sai — hãy đặt thủ công.",
+          tfCountMismatch:
+            "Câu {number}: có {statements} mệnh đề nhưng {answers} đáp án — vui lòng kiểm tra lại.",
         },
       },
     },

@@ -859,7 +859,7 @@ export const en: Messages = {
       import: {
         button: "Import from .docx",
         importing: "Reading file…",
-        hint: 'Upload a Word file (.docx) of quiz questions following the template so the system can import them quickly. Don\'t have a file yet? See the detailed guide <a href="/teach/help/quiz-import" target="_blank" rel="noopener noreferrer">here</a>.',
+        hint: 'Upload a Word file (.docx) following the template: a <b>CÂU HỎI</b> section (with <b>TRẮC NGHIỆM KHÁCH QUAN</b> / <b>CÂU HỎI ĐIỀN KHUYẾT</b> / <b>CÂU HỎI ĐÚNG SAI</b>) and an <b>ĐÁP ÁN</b> section. Don\'t have a file yet? See the detailed guide <a href="/teach/help/quiz-import" target="_blank" rel="noopener noreferrer">here</a>.',
         dialogTitle: "Replace questions?",
         dialogBody:
           "Importing will replace all {count} current question(s) with the ones from the file. Nothing is saved until you click Save.",
@@ -878,6 +878,14 @@ export const en: Messages = {
           answerOutOfRange: "Question {number}: an answer letter has no matching option.",
           noAnswer: "Question {number}: no correct answer detected — set it manually.",
           tooFewOptions: "Question {number}: fewer than 2 options were found.",
+          missingFillAnswer:
+            "Question {number}: no fill-in answer was found in the answer key — set it manually.",
+          blankCountMismatch:
+            "Question {number}: {markers} blank marker(s) in the prompt but {blanks} answer(s) — please verify.",
+          missingTfAnswer:
+            "Question {number}: no true/false answers were found — set them manually.",
+          tfCountMismatch:
+            "Question {number}: {statements} statement(s) but {answers} answer(s) — please verify.",
         },
       },
     },

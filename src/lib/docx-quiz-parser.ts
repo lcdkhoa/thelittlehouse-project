@@ -7,45 +7,46 @@ import { QUESTION_TYPES } from "@/lib/validation";
 /**
  * docx → quiz parser.
  *
- * Teachers author multiple-choice quizzes in Word and import them into the quiz
- * builder instead of retyping. The expected template (see docs / the import
- * dialog hint) is intentionally close to how teachers already write tests:
+ * Teachers author tests in Word and import them into the quiz builder instead of
+ * retyping. The template is split into two top-level regions — the questions and
+ * the answer key — each further divided into the three supported question kinds:
  *
- *   Câu 1: <question prompt>            ← "Câu N:" / "Question N:" / "Q N." …
- *   A. <option>                         ← letter + "." or ")"
- *   B. <option>
- *   C. <option>
- *   D. <option>
- *   Giải thích: <optional explanation>  ← "Giải thích:" / "Explanation:"
+ *   CÂU HỎI:
+ *     TRẮC NGHIỆM KHÁCH QUAN:        ← choice questions (single OR multiple)
+ *       Câu 1: <prompt>
+ *       A. <option>   B. <option>   C. …   D. …
+ *       …
+ *     CÂU HỎI ĐIỀN KHUYẾT:           ← fill-in-the-blank
+ *       Câu 17: … <1> … <2> …        ← blanks marked <n> (or (n) — see below)
+ *       …
+ *     CÂU HỎI ĐÚNG SAI:              ← true/false (one question, many statements)
+ *       Câu 21: <shared stem>
+ *       A. <statement>  B. <statement>  C. <statement>
  *
- *   … more questions …
+ *   ĐÁP ÁN:
+ *     TRẮC NGHIỆM KHÁCH QUAN:        ← a "Câu N → letter(s)" table
+ *     CÂU HỎI ĐIỀN KHUYẾT:
+ *       Câu 17: <b1a>/<b1b>, <b2a>   ← "," separates blanks, "/" separates the
+ *                                       accepted answers for a single blank
+ *     CÂU HỎI ĐÚNG SAI:
+ *       Câu 21: Đúng, Sai, Đúng      ← one Đúng/Sai per statement, in order
  *
- *   ĐÁP ÁN / Answer key                 ← a table mapping "Câu N → letter(s)"
- *   ┌──────┬────────┐
- *   │ Câu  │ Đáp án │
- *   │ Câu 1│ B      │
- *   │ Câu 2│ C, D   │  ← multiple correct → MULTIPLE_CHOICE
- *   └──────┴────────┘
- *
- * The correct answer can be marked **two ways** (inline takes precedence over the
- * table per-question; a disagreement is surfaced as a warning):
- *   1. Inline   — the correct option is **bold** or prefixed with `*` / `✓`.
- *   2. Answer key table — the "ĐÁP ÁN" table at the end.
- *
- * Question type is inferred: 1 correct → SINGLE_CHOICE, >1 → MULTIPLE_CHOICE,
- * options literally "Đúng"/"Sai"/"True"/"False" → TRUE_FALSE.
+ * Type is decided by the section the question lives in. For TRẮC NGHIỆM, single
+ * vs. multiple choice is then inferred from the answer key (1 correct → SINGLE,
+ * >1 → MULTIPLE). Fill-blank blanks may be marked `<n>` or `(n)`; the parser
+ * normalises `(n)` → `<n>` when that is what makes the markers line up with the
+ * answer. A true/false question keeps all its statements as one question: each
+ * statement becomes an option whose `isCorrect` means "this statement is true"
+ * (the editor/player/grader already model multi-statement T/F this way).
  *
  * SECURITY: this never trusts the file's structure. mammoth parses the .docx zip
  * with its own SAX reader (no external-entity / XXE resolution), and the byte/size
  * gate lives in the route. The parser only ever returns plain strings + booleans;
  * it writes nothing. Output is reviewed by the teacher before any DB write.
- *
- * Future types (fill-in-blank, matching) are NOT produced here — they don't yet
- * exist in QUESTION_TYPES / the schema. The template + structure leave room for
- * them; wire them in when those types land system-wide.
  */
 
 export type ParsedOption = { text: string; isCorrect: boolean };
+export type ParsedBlank = { accept: string[] };
 
 export type ParsedQuestion = {
   prompt: string;
@@ -53,6 +54,9 @@ export type ParsedQuestion = {
   points: number;
   explanation: string;
   options: ParsedOption[];
+  // FILL_BLANK payload (mirrors the editor / Question.data shape). Omitted for
+  // choice + true/false questions, which use `options`.
+  data?: { blanks?: ParsedBlank[] };
 };
 
 /**
@@ -76,11 +80,22 @@ const EXPLANATION_RE = /^\s*(?:giải thích|giai thich|explanation|hướng d�
 const POINTS_RE = /[([]\s*(\d+)\s*(?:điểm|diem|point|pts?|đ)\b[^)\]]*[)\]]/i;
 // Inline correctness prefix on an option line.
 const MARKER_PREFIX_RE = /^\s*[*✓✔]/;
-// Heading that begins the answer-key region.
-const ANSWER_HEADING_RE = /đáp\s*án|answer\s*key/i;
+
+// ─── Region / section headings ──────────────────────────────────────────────
+// Anchored so they only match a standalone heading line, never a question prompt
+// that happens to contain the words.
+const REGION_QUESTIONS_RE = /^câu\s*hỏi\s*[:.]?$/i; // "CÂU HỎI:"
+const REGION_ANSWERS_RE = /^đáp\s*án\s*[:.]?$/i; // "ĐÁP ÁN:"
+const SEC_MC_RE = /^(?:câu\s*hỏi\s*)?trắc\s*nghiệm(?:\s*khách\s*quan)?\s*[:.]?$/i;
+const SEC_FILL_RE = /^(?:câu\s*hỏi\s*)?điền\s*khuyết\s*[:.]?$/i;
+const SEC_TF_RE = /^(?:câu\s*hỏi\s*)?đúng\s*sai\s*[:.]?$/i;
+// An answer-key prose line: "Câu 17: …" / "Câu 21 …".
+const ANSWER_LINE_RE = /^\s*câu\s*(\d+)\s*[:.)-]?\s*(.*)$/i;
 
 const TRUE_WORDS = new Set(["đúng", "dung", "true", "t", "yes", "có", "co"]);
 const FALSE_WORDS = new Set(["sai", "false", "f", "no", "không", "khong"]);
+
+type Section = "mc" | "fill" | "tf";
 
 function letterToIndex(letter: string): number {
   return letter.trim().toUpperCase().charCodeAt(0) - 65; // 'A' → 0
@@ -194,20 +209,65 @@ function parseAnswerKey(tables: string[][][]): Map<number, RawAnswer> {
   return map;
 }
 
+/**
+ * Parse a fill-blank answer string into one entry per blank, each holding its
+ * accepted answers. "," separates blanks; "/" separates accepted variants of a
+ * single blank — e.g. "Cộng sinh, Con người / loài người" → [["Cộng sinh"],
+ * ["Con người", "loài người"]].
+ */
+function parseFillAnswer(raw: string): string[][] {
+  return raw
+    .split(",")
+    .map((blank) =>
+      blank
+        .split("/")
+        .map((s) => normalize(s))
+        .filter(Boolean),
+    )
+    .filter((accepts) => accepts.length > 0);
+}
+
+/**
+ * Parse a true/false answer string into one boolean per statement, in order.
+ * "Đúng, Sai, Đúng" → [true, false, true]. Unknown tokens become null.
+ */
+function parseTfAnswer(raw: string): (boolean | null)[] {
+  return raw
+    .split(",")
+    .map((s) => normalize(s).toLowerCase())
+    .filter((s) => s.length > 0)
+    .map((w) => (TRUE_WORDS.has(w) ? true : FALSE_WORDS.has(w) ? false : null));
+}
+
 type DraftQuestion = {
   number: number;
+  section: Section;
   prompt: string;
   points: number;
   explanation: string;
   options: { letter: number; text: string; bold: boolean; prefixMarked: boolean }[];
 };
 
-function isTrueFalseOptions(opts: DraftQuestion["options"]): boolean {
-  if (opts.length !== 2) return false;
-  const texts = opts.map((o) => o.text.toLowerCase());
-  const hasTrue = texts.some((t) => TRUE_WORDS.has(t));
-  const hasFalse = texts.some((t) => FALSE_WORDS.has(t));
-  return hasTrue && hasFalse;
+/**
+ * Ensure a fill-blank prompt marks each blank with `<1>..<n>`. Teachers may type
+ * `(n)` instead; we rewrite `(n)` → `<n>` only when the literal `<n>` markers
+ * don't already match the expected blank count, so a real "(2)" in prose isn't
+ * mistaken for a blank when the prompt is already well-formed.
+ */
+function normalizeBlankMarkers(prompt: string, blankCount: number): string {
+  const angle = [...prompt.matchAll(/<(\d+)>/g)].map((m) => Number(m[1]));
+  const ok =
+    angle.length === blankCount &&
+    [...angle].sort((a, b) => a - b).every((v, i) => v === i + 1);
+  if (ok) return prompt;
+  return prompt.replace(/\((\d+)\)/g, "<$1>");
+}
+
+/** Whether a prompt's `<n>` markers are exactly <1>..<n>, each once. */
+function blankMarkersValid(prompt: string, blankCount: number): boolean {
+  const nums = [...prompt.matchAll(/<(\d+)>/g)].map((m) => Number(m[1]));
+  if (nums.length !== blankCount) return false;
+  return [...nums].sort((a, b) => a - b).every((v, i) => v === i + 1);
 }
 
 /**
@@ -219,21 +279,61 @@ export async function parseDocxQuiz(buffer: Buffer): Promise<ParsedQuiz> {
   const { value: html } = await mammoth.convertToHtml({ buffer });
   const root = parseHtml(html);
   const { lines, tables } = extractBlocks(root);
-  const answerKey = parseAnswerKey(tables);
+
+  // Choice answers always come from the "Câu N → letter(s)" table(s).
+  const mcAnswerKey = parseAnswerKey(tables);
+  // Fill-blank + true/false answers are prose, keyed by question number.
+  const fillAnswers = new Map<number, string[][]>();
+  const tfAnswers = new Map<number, (boolean | null)[]>();
 
   const drafts: DraftQuestion[] = [];
   let current: DraftQuestion | null = null;
-  let inAnswerRegion = false;
+
+  // Region (questions vs. answers) + the active question kind within it.
+  let region: "questions" | "answers" = "questions";
+  let section: Section = "mc";
 
   for (const line of lines) {
-    // Once we reach the "ĐÁP ÁN" heading, stop collecting questions/options so a
-    // prose answer key can't be misread as new questions.
-    if (ANSWER_HEADING_RE.test(line.text) && !QUESTION_RE.test(line.text)) {
-      inAnswerRegion = true;
+    // ── Region / section headings ────────────────────────────────────────────
+    if (REGION_ANSWERS_RE.test(line.text)) {
+      region = "answers";
+      current = null;
       continue;
     }
-    if (inAnswerRegion) continue;
+    if (REGION_QUESTIONS_RE.test(line.text)) {
+      region = "questions";
+      current = null;
+      continue;
+    }
+    if (SEC_MC_RE.test(line.text)) {
+      section = "mc";
+      current = null;
+      continue;
+    }
+    if (SEC_FILL_RE.test(line.text)) {
+      section = "fill";
+      current = null;
+      continue;
+    }
+    if (SEC_TF_RE.test(line.text)) {
+      section = "tf";
+      current = null;
+      continue;
+    }
 
+    // ── Answer region: collect prose answers (the MC table is read separately) ─
+    if (region === "answers") {
+      if (section === "mc") continue;
+      const am = line.text.match(ANSWER_LINE_RE);
+      if (!am) continue;
+      const number = Number(am[1]);
+      const rest = am[2] ?? "";
+      if (section === "fill") fillAnswers.set(number, parseFillAnswer(rest));
+      else if (section === "tf") tfAnswers.set(number, parseTfAnswer(rest));
+      continue;
+    }
+
+    // ── Question region ────────────────────────────────────────────────────────
     const qm = line.text.match(QUESTION_RE);
     if (qm) {
       let prompt = normalize(qm[2]);
@@ -243,7 +343,7 @@ export async function parseDocxQuiz(buffer: Buffer): Promise<ParsedQuiz> {
         points = Math.max(1, Number(pm[1]));
         prompt = normalize(prompt.replace(POINTS_RE, ""));
       }
-      current = { number: Number(qm[1]), prompt, points, explanation: "", options: [] };
+      current = { number: Number(qm[1]), section, prompt, points, explanation: "", options: [] };
       drafts.push(current);
       continue;
     }
@@ -256,15 +356,19 @@ export async function parseDocxQuiz(buffer: Buffer): Promise<ParsedQuiz> {
       continue;
     }
 
-    const om = line.text.match(OPTION_RE);
-    if (om) {
-      current.options.push({
-        letter: letterToIndex(om[1]),
-        text: normalize(om[2]),
-        bold: line.bold,
-        prefixMarked: MARKER_PREFIX_RE.test(line.text),
-      });
-      continue;
+    // Fill-blank questions have no lettered options — every continuation line
+    // (e.g. the quoted sentence carrying the <n> blanks) extends the prompt.
+    if (current.section !== "fill") {
+      const om = line.text.match(OPTION_RE);
+      if (om) {
+        current.options.push({
+          letter: letterToIndex(om[1]),
+          text: normalize(om[2]),
+          bold: line.bold,
+          prefixMarked: MARKER_PREFIX_RE.test(line.text),
+        });
+        continue;
+      }
     }
 
     // Wrapped continuation text: extend the prompt (before options) or the last
@@ -281,79 +385,92 @@ export async function parseDocxQuiz(buffer: Buffer): Promise<ParsedQuiz> {
   if (drafts.length === 0) {
     return { questions: [], warnings: [{ code: "noQuestions" }] };
   }
-  if (answerKey.size > 0 && answerKey.size !== drafts.length) {
-    warnings.push({
-      code: "countMismatch",
-      params: { questions: drafts.length, answers: answerKey.size },
-    });
-  }
 
   const questions: ParsedQuestion[] = drafts.map((d) => {
     const n = d.number;
-    const inlineCorrect = new Set(
-      d.options.filter((o) => o.bold || o.prefixMarked).map((o) => o.letter),
-    );
-    const table = answerKey.get(n);
 
-    // Resolve the correct option indices: inline wins; else fall back to table.
-    let correct = new Set<number>();
-    let trueFalseAns: boolean | null = null;
-    if (inlineCorrect.size > 0) {
-      correct = inlineCorrect;
-      if (table) {
-        const tableSet = new Set(table.letters);
-        const disagree =
-          table.trueFalse != null ||
-          tableSet.size !== correct.size ||
-          [...tableSet].some((l) => !correct.has(l));
-        if (disagree) warnings.push({ code: "conflict", params: { number: n } });
+    // ── Fill-in-the-blank ─────────────────────────────────────────────────────
+    if (d.section === "fill") {
+      const answer = fillAnswers.get(n);
+      const blanks: ParsedBlank[] = (answer ?? []).map((accept) => ({ accept }));
+      if (!answer || blanks.length === 0) {
+        warnings.push({ code: "missingFillAnswer", params: { number: n } });
       }
-    } else if (table) {
+      const prompt = normalizeBlankMarkers(d.prompt, blanks.length);
+      if (blanks.length > 0 && !blankMarkersValid(prompt, blanks.length)) {
+        warnings.push({
+          code: "blankCountMismatch",
+          params: {
+            number: n,
+            markers: [...prompt.matchAll(/<\d+>/g)].length,
+            blanks: blanks.length,
+          },
+        });
+      }
+      return {
+        prompt,
+        type: "FILL_BLANK",
+        points: d.points,
+        explanation: d.explanation,
+        options: [],
+        data: { blanks: blanks.length > 0 ? blanks : [{ accept: [""] }] },
+      };
+    }
+
+    // ── True/false (one question, one option per statement) ────────────────────
+    if (d.section === "tf") {
+      const answer = tfAnswers.get(n);
+      const ordered = [...d.options].sort((a, b) => a.letter - b.letter);
+      if (!answer) warnings.push({ code: "missingTfAnswer", params: { number: n } });
+      else if (answer.length !== ordered.length) {
+        warnings.push({
+          code: "tfCountMismatch",
+          params: { number: n, statements: ordered.length, answers: answer.length },
+        });
+      }
+      const options: ParsedOption[] = ordered.map((o, i) => ({
+        text: o.text,
+        isCorrect: answer?.[i] === true,
+      }));
+      if (options.length < 2) warnings.push({ code: "tooFewOptions", params: { number: n } });
+      return {
+        prompt: d.prompt,
+        type: "TRUE_FALSE",
+        points: d.points,
+        explanation: d.explanation,
+        options,
+      };
+    }
+
+    // ── Choice (single / multiple) ──────────────────────────────────────────────
+    // The answer key is authoritative — it alone decides which options are correct
+    // and therefore whether this is single- or multiple-choice. (In this template
+    // the bold styling on options is decorative and can disagree with the key.)
+    // Inline bold / "*" / "✓" marks are used only as a fallback when a question
+    // has no answer-key entry at all.
+    const table = mcAnswerKey.get(n);
+    const correct = new Set<number>();
+    if (table) {
       if (table.ambiguous) warnings.push({ code: "ambiguousAnswer", params: { number: n } });
-      if (table.trueFalse != null) {
-        trueFalseAns = table.trueFalse;
-      } else {
-        for (const idx of table.letters) {
-          if (idx >= 0 && idx < d.options.length) correct.add(idx);
-          else warnings.push({ code: "answerOutOfRange", params: { number: n } });
-        }
+      for (const idx of table.letters) {
+        if (idx >= 0 && idx < d.options.length) correct.add(idx);
+        else warnings.push({ code: "answerOutOfRange", params: { number: n } });
       }
-    }
-
-    // Map options, applying the resolved correctness.
-    const tf = isTrueFalseOptions(d.options) || trueFalseAns != null;
-    let options: ParsedOption[];
-
-    if (tf && d.options.length >= 2) {
-      options = d.options.map((o) => {
-        const isTrueOpt = TRUE_WORDS.has(o.text.toLowerCase());
-        const isCorrect =
-          trueFalseAns != null ? isTrueOpt === trueFalseAns : correct.has(o.letter);
-        return { text: o.text, isCorrect };
-      });
-    } else if (tf && d.options.length === 0 && trueFalseAns != null) {
-      // Bare statement + "Đúng/Sai" answer, no listed options → synthesize them.
-      options = [
-        { text: "Đúng", isCorrect: trueFalseAns === true },
-        { text: "Sai", isCorrect: trueFalseAns === false },
-      ];
     } else {
-      options = d.options.map((o) => ({ text: o.text, isCorrect: correct.has(o.letter) }));
+      for (const o of d.options) if (o.bold || o.prefixMarked) correct.add(o.letter);
     }
 
+    const options: ParsedOption[] = d.options.map((o) => ({
+      text: o.text,
+      isCorrect: correct.has(o.letter),
+    }));
     const correctCount = options.filter((o) => o.isCorrect).length;
     if (options.length < 2) warnings.push({ code: "tooFewOptions", params: { number: n } });
     if (correctCount === 0) warnings.push({ code: "noAnswer", params: { number: n } });
 
-    const type: ParsedQuestion["type"] = tf
-      ? "TRUE_FALSE"
-      : correctCount > 1
-        ? "MULTIPLE_CHOICE"
-        : "SINGLE_CHOICE";
-
     return {
       prompt: d.prompt,
-      type,
+      type: correctCount > 1 ? "MULTIPLE_CHOICE" : "SINGLE_CHOICE",
       points: d.points,
       explanation: d.explanation,
       options: options.length > 0 ? options : [{ text: "", isCorrect: false }],

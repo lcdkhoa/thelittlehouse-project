@@ -790,6 +790,7 @@ function QuizEditor({
             points: number;
             explanation: string;
             options: Option[];
+            data?: { blanks?: { accept: string[] }[] } | null;
           }) => ({
             prompt: q.prompt,
             type: q.type,
@@ -797,7 +798,11 @@ function QuizEditor({
             explanation: q.explanation ?? "",
             atSeconds: "",
             options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
-            blanks: [{ accept: "" }],
+            // FILL_BLANK carries its blanks in `data`; map them into the editor's
+            // "|"-joined accepted-answers rows (matching the load() mapping).
+            blanks: q.data?.blanks?.length
+              ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
+              : [{ accept: "" }],
             pairs: [
               { left: "", right: "" },
               { left: "", right: "" },
