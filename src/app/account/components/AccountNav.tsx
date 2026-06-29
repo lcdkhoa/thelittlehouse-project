@@ -16,7 +16,6 @@ export default function AccountNav() {
         { href: "/account/payment", label: t("account.tabs.payment") },
         { href: "/account/communications", label: t("account.tabs.communication") },
         { href: "/account/notes", label: t("account.tabs.notes") },
-        { href: "/account/certificates", label: t("account.tabs.certificates") },
       ]}
     />
   );

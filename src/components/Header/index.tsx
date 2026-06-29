@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HOME, SITE_NAME } from "@/configs/constants";
 import HeaderWeatherWidget from "./components/HeadeClockWidget";
+import HeaderMyLearningLink from "./components/HeaderMyLearningLink";
 import UtilityControls from "./components/UtilityControls";
 import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
 import HeaderSearchBar from "./components/HeaderSearchBar";
@@ -137,6 +138,7 @@ const Header = () => {
         <Box sx={{ display: "flex", alignItems: "center" }}>
           <HeaderWeatherWidget />
         </Box>
+        {!isLoginPage && <HeaderMyLearningLink />}
       </Box>
 
       {/* ── Middle — search bar ── */}

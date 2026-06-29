@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { courseListWhere } from "@/utils/get-course";
+import { computeCourseProgress } from "@/utils/course-progress";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { Prisma } from "@prisma/client";
 import CoursesIndexClient from "./components/CoursesIndexClient";
@@ -164,19 +165,9 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
       })
     : null;
 
-  // Helpers to calculate progress on server
-  const getCourseProgress = (courseModules: { lessons: { id: string }[] }[]) => {
-    const lessons = courseModules.flatMap((m) => m.lessons);
-    const total = lessons.length;
-    if (total === 0) return { total: 0, completed: 0, percent: 0 };
-    const completed = lessons.filter((l) => completedLessonIdsSet.has(l.id)).length;
-    const percent = Math.round((completed / total) * 100);
-    return { total, completed, percent };
-  };
-
   // Calculate active enrollment progress if exists
   const activeProgress = activeEnrollment
-    ? getCourseProgress(activeEnrollment.course.modules)
+    ? computeCourseProgress(activeEnrollment.course.modules, completedLessonIdsSet)
     : null;
 
   // Serialize date objects safely

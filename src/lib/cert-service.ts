@@ -99,7 +99,7 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
       userId,
       title: "🎓 Chứng chỉ của bạn đã sẵn sàng!",
       body: `Chúc mừng! Bạn đã hoàn thành khóa học "${courseTitle}". Nhấn vào đây để tải chứng chỉ.`,
-      ctaUrl: `/account/certificates`,
+      ctaUrl: `/my-learning/certificates`,
       icon: "EmojiEvents",
       data: { courseId },
     });

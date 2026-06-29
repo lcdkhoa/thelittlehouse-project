@@ -32,14 +32,15 @@ interface EnrolledCourse {
 }
 
 /**
- * Account page → Certificates tab.
+ * Certificates list (reused by the My Learning → Certificates tab).
  *
  * Shows every course the user is enrolled in. Courses with an issued certificate
  * display a "Download" button that fetches a 1-hour presigned R2 URL and opens
  * it in a new tab. Courses still in progress are listed with a "Chưa hoàn thành"
- * chip so the learner can see what's left to do.
+ * chip so the learner can see what's left to do — pass `earnedOnly` to hide that
+ * section (e.g. when the In Progress list already lives elsewhere on the page).
  */
-export default function CertificatesSection() {
+export default function CertificatesSection({ earnedOnly = false }: { earnedOnly?: boolean } = {}) {
   const { t } = useTranslation();
   const [courses, setCourses] = useState<EnrolledCourse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -81,7 +82,7 @@ export default function CertificatesSection() {
     );
   }
 
-  if (courses.length === 0) {
+  if (earnedOnly ? earned.length === 0 : courses.length === 0) {
     return (
       <Paper
         elevation={1}
@@ -192,7 +193,7 @@ export default function CertificatesSection() {
       )}
 
       {/* Courses still in progress */}
-      {inProgress.length > 0 && (
+      {!earnedOnly && inProgress.length > 0 && (
         <Paper
           elevation={0}
           sx={{ borderRadius: "16px", border: "1px solid", borderColor: "divider", overflow: "hidden" }}

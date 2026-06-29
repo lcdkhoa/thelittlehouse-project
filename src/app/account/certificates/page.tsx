@@ -1,22 +1,9 @@
-import type { Metadata } from "next";
-import CertificatesSection from "@/components/Auth/CertificatesSection";
-import PageContainer from "@/components/PageContainer";
-import PageHeader from "@/components/PageHeader";
-import { getT } from "@/i18n/server";
-import { pageTitleFromKey } from "@/lib/page-metadata";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
-  return pageTitleFromKey("account.tabs.certificates");
-}
-
-export default async function AccountCertificatesPage() {
-  const t = await getT();
-  return (
-    <PageContainer tier="wide">
-      <PageHeader title={t("account.tabs.certificates")} />
-      <CertificatesSection />
-    </PageContainer>
-  );
+/** Certificates moved to the My Learning hub. Redirect old links / notification
+ *  CTAs (e.g. the "certificate ready" notification) to the new location. */
+export default function LegacyCertificatesRedirect() {
+  redirect("/my-learning/certificates");
 }

@@ -33,7 +33,7 @@ export default async function AdminNotificationsPage() {
   });
 
   return (
-    <PageContainer tier="reading">
+    <PageContainer tier="wide">
       <PageHeader
         title={t("admin.notifications.title")}
         subtitle={t("admin.notifications.subtitle")}

@@ -4,6 +4,8 @@ import {
   AccountCircleOutlined,
   AdminPanelSettingsOutlined,
   Login,
+  MenuBookOutlined,
+  NotificationsNoneOutlined,
   SchoolOutlined,
 } from "@mui/icons-material";
 import { Avatar, Button, IconButton, ListItemIcon, Menu, MenuItem, Tooltip } from "@mui/material";
@@ -89,6 +91,28 @@ export default function HeaderAuth() {
             {t("header.manageTeaching")}
           </MenuItem>
         ) : null}
+        <MenuItem
+          onClick={() => {
+            close();
+            router.push("/my-learning");
+          }}
+        >
+          <ListItemIcon>
+            <MenuBookOutlined fontSize="small" />
+          </ListItemIcon>
+          {t("header.myLearning")}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            close();
+            router.push("/notification");
+          }}
+        >
+          <ListItemIcon>
+            <NotificationsNoneOutlined fontSize="small" />
+          </ListItemIcon>
+          {t("notifications.title")}
+        </MenuItem>
         <MenuItem
           onClick={() => {
             close();

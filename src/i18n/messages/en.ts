@@ -151,7 +151,6 @@ export const en: Messages = {
       payment: "Payment",
       communication: "Communication Preferences",
       notes: "Notes & Highlights",
-      certificates: "Certificates",
     },
     role: {
       label: "Role",
@@ -166,6 +165,7 @@ export const en: Messages = {
     },
     profile: {
       title: "Profile",
+      subtitle: "Manage your personal information and account details.",
       username: "Username",
       usernamePlaceholder: "Username…",
       phone: "Phone number",
@@ -203,12 +203,14 @@ export const en: Messages = {
     },
     payment: {
       title: "Payment methods",
+      subtitle: "Manage your saved payment methods and billing.",
       description:
         "You don't have any payment methods saved yet. Payment and billing features are coming soon.",
       addMethod: "Add payment method",
     },
     communication: {
       title: "Communication Preferences",
+      subtitle: "Control which emails and course alerts you receive.",
       description: "Choose what we may send to your inbox.",
       courseTitle: "Course communications",
       courseDescription:
@@ -219,6 +221,7 @@ export const en: Messages = {
     },
     notes: {
       title: "Notes and highlights",
+      subtitle: "Review the highlights and notes you've saved while learning.",
       description:
         "Your highlighting and note-taking activity can be used in combination with that of other learners in the course to determine the most highlighted phrases. No personal information is displayed to other learners.",
       empty: "No notes or highlights yet. Start taking notes while learning to review them here.",
@@ -239,13 +242,33 @@ export const en: Messages = {
     manageTeaching: "Manage teaching",
     admin: "Admin",
     account: "Account",
+    myLearning: "My Learning",
     language: "Language",
+  },
+  myLearning: {
+    title: "My Learning",
+    subtitle: "Pick up where you left off and track your progress.",
+    completedSubtitle: "Courses you've finished. Revisit the material any time.",
+    certificatesSubtitle: "Download the certificates you've earned by completing courses.",
+    continueLearning: "Continue learning",
+    resume: "Resume",
+    review: "Review",
+    tabs: {
+      inProgress: "In Progress",
+      completed: "Completed",
+      certificates: "Certificates",
+    },
+    emptyInProgress: "You have no courses in progress. Explore the catalog to get started.",
+    emptyCompleted: "No completed courses yet. Keep going!",
   },
   notifications: {
     title: "Notifications",
+    subtitle: "Updates, reminders, and announcements from your courses.",
     empty: "You're all caught up.",
     markAllRead: "Mark all as read",
     viewAll: "View all",
+    loadMore: "Load more",
+    dismiss: "Dismiss",
     justNow: "just now",
   },
   admin: {

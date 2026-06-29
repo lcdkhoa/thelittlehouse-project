@@ -8,27 +8,19 @@ import {
   CircularProgress,
   Divider,
   IconButton,
-  ListItemButton,
   Menu,
   Tooltip,
   Typography,
 } from "@mui/material";
-import { formatDistanceToNow } from "date-fns";
+import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useState } from "react";
+import NotificationListItem, {
+  type NotificationItem as InboxItem,
+} from "@/components/Notifications/NotificationListItem";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { getSupabaseBrowser } from "@/lib/supabase-browser";
-
-interface InboxItem {
-  id: string;
-  type: string;
-  title: string;
-  body: string;
-  ctaUrl: string | null;
-  publishAt: string;
-  read: boolean;
-}
 
 // Realtime (Supabase) pushes inbox changes instantly. Polling stays as a slower
 // safety net (covers a dropped socket / Realtime not configured).
@@ -242,53 +234,28 @@ export default function HeaderNotificationBell() {
         ) : (
           <Box sx={{ maxHeight: 420, overflowY: "auto" }}>
             {items.map((item) => (
-              <ListItemButton
-                key={item.id}
-                onClick={() => openItem(item)}
-                sx={{
-                  alignItems: "flex-start",
-                  gap: 1,
-                  py: 1.25,
-                  backgroundColor: item.read ? "transparent" : "action.hover",
-                }}
-              >
-                <Box
-                  sx={{
-                    mt: 0.75,
-                    width: 8,
-                    height: 8,
-                    borderRadius: "50%",
-                    flexShrink: 0,
-                    backgroundColor: item.read ? "transparent" : "primary.main",
-                  }}
-                />
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography
-                    variant="body2"
-                    sx={{ fontWeight: item.read ? 400 : 600, lineHeight: 1.35 }}
-                  >
-                    {item.title}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical",
-                      overflow: "hidden",
-                    }}
-                  >
-                    {item.body}
-                  </Typography>
-                  <Typography variant="caption" color="text.disabled">
-                    {formatDistanceToNow(new Date(item.publishAt), { addSuffix: true })}
-                  </Typography>
-                </Box>
-              </ListItemButton>
+              <NotificationListItem key={item.id} item={item} onClick={() => openItem(item)} />
             ))}
           </Box>
         )}
+
+        {items.length > 0 ? (
+          <>
+            <Divider />
+            <Box sx={{ p: 1 }}>
+              <Button
+                component={Link}
+                href="/notification"
+                fullWidth
+                size="small"
+                onClick={close}
+                sx={{ textTransform: "none" }}
+              >
+                {t("notifications.viewAll")}
+              </Button>
+            </Box>
+          </>
+        ) : null}
       </Menu>
     </>
   );

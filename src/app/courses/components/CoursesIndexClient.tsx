@@ -22,6 +22,7 @@ import {
   AccessTimeOutlined,
 } from "@mui/icons-material";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { computeCourseProgress } from "@/utils/course-progress";
 import React from "react";
 
 interface ClientModule {
@@ -115,14 +116,8 @@ export default function CoursesIndexClient({
     [completedLessonIds],
   );
 
-  const getCourseProgress = (courseModules: { lessons: { id: string }[] }[]) => {
-    const lessons = courseModules.flatMap((m) => m.lessons);
-    const total = lessons.length;
-    if (total === 0) return { total: 0, completed: 0, percent: 0 };
-    const completed = lessons.filter((l) => completedLessonIdsSet.has(l.id)).length;
-    const percent = Math.round((completed / total) * 100);
-    return { total, completed, percent };
-  };
+  const getCourseProgress = (courseModules: { lessons: { id: string }[] }[]) =>
+    computeCourseProgress(courseModules, completedLessonIdsSet);
 
   const buildCategoryLink = (cat: string) => {
     const params = new URLSearchParams();

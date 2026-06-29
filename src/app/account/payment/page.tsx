@@ -15,7 +15,7 @@ export default async function AccountPaymentPage() {
   const t = await getT();
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("account.tabs.payment")} />
+      <PageHeader title={t("account.tabs.payment")} subtitle={t("account.payment.subtitle")} />
       <PaymentSection />
     </PageContainer>
   );

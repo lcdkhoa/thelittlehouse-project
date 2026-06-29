@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
+import { getT } from "@/i18n/server";
+import { pageTitleFromKey } from "@/lib/page-metadata";
+import CourseList from "./components/CourseList";
+import ResumeHero from "./components/ResumeHero";
+import { getMyLearning } from "./data";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageTitleFromKey("myLearning.tabs.inProgress");
+}
+
+/** My Learning → In Progress (the area index): enrolled courses not yet
+ *  completed, plus a "continue learning" hero for the most recent one. */
+export default async function MyLearningInProgressPage() {
+  const t = await getT();
+  const { completedLessonIds, enrollments } = await getMyLearning();
+  const inProgress = enrollments.filter((e) => !e.certUrl);
+  // Enrollments come ordered by updatedAt desc, so the first is the resume target.
+  const resume = inProgress[0] ?? null;
+
+  return (
+    <PageContainer tier="wide">
+      <PageHeader title={t("myLearning.tabs.inProgress")} subtitle={t("myLearning.subtitle")} />
+      <ResumeHero enrollment={resume} completedLessonIds={completedLessonIds} />
+      <CourseList
+        enrollments={inProgress}
+        completedLessonIds={completedLessonIds}
+        emptyText={t("myLearning.emptyInProgress")}
+        ctaLabel={t("myLearning.resume")}
+      />
+    </PageContainer>
+  );
+}

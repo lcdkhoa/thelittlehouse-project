@@ -17,7 +17,10 @@ export default async function AccountCommunicationsPage() {
   const t = await getT();
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("account.tabs.communication")} />
+      <PageHeader
+        title={t("account.tabs.communication")}
+        subtitle={t("account.communication.subtitle")}
+      />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
         <NotificationPreferencesSection />
         <CourseCommunicationsSection />

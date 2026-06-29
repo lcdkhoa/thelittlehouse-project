@@ -2,6 +2,7 @@
 
 import { Box, Stack, Typography, type SxProps, type Theme } from "@mui/material";
 import Link from "next/link";
+import ModernAlert from "@/components/ModernAlert";
 
 // ─── PageHeader — one header anatomy for every page ──────────────────────────
 // Client Component: it passes next/link `Link` as MUI `component={Link}` in the
@@ -118,14 +119,17 @@ export default function PageHeader({
           <Typography variant="h3" component="h1">
             {title}
           </Typography>
-          {subtitle ? (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              {subtitle}
-            </Typography>
-          ) : null}
         </Box>
         {action ? <Box sx={{ flexShrink: 0 }}>{action}</Box> : null}
       </Stack>
+
+      {/* Page description rendered as an inline info banner (ModernAlert) for a
+          consistent treatment across every screen. */}
+      {subtitle ? (
+        <ModernAlert severity="info" sx={{ mt: 2 }}>
+          {subtitle}
+        </ModernAlert>
+      ) : null}
     </Box>
   );
 }

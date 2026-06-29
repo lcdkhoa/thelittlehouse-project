@@ -23,7 +23,10 @@ const TAB_REDIRECT: Record<string, string> = {
   communication: "/account/communications",
   communications: "/account/communications",
   notes: "/account/notes",
-  certificates: "/account/certificates",
+  // Certificates & notifications were consolidated into /my-learning and the
+  // top-level /notification inbox; keep old deep-links working.
+  certificates: "/my-learning/certificates",
+  notifications: "/notification",
 };
 
 export default async function AccountProfilePage({
@@ -37,7 +40,7 @@ export default async function AccountProfilePage({
   const t = await getT();
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("account.profile.title")} />
+      <PageHeader title={t("account.profile.title")} subtitle={t("account.profile.subtitle")} />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
         <ProfileSection />
         <AppearanceSection />

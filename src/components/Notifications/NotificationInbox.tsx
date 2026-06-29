@@ -1,0 +1,181 @@
+"use client";
+
+import { DoneAll } from "@mui/icons-material";
+import {
+  Box,
+  Button,
+  CircularProgress,
+  Divider,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { useRouter } from "nextjs-toploader/app";
+import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "@/contexts/LocaleContext";
+import NotificationListItem, { type NotificationItem } from "./NotificationListItem";
+
+const PAGE_SIZE = 20;
+
+/**
+ * Full notification inbox for `/notification`. Reads the same
+ * `/api/notifications` endpoint as the header bell, but paginates the full
+ * history via the cursor ("load more") and supports per-item dismiss. The bell
+ * stays the quick-glance surface; this is the durable list.
+ */
+export default function NotificationInbox() {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const [items, setItems] = useState<NotificationItem[]>([]);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [unread, setUnread] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const fetchPage = useCallback(async (cur: string | null) => {
+    const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
+    if (cur) params.set("cursor", cur);
+    const res = await fetch(`/api/notifications?${params.toString()}`, { cache: "no-store" });
+    if (!res.ok) throw new Error("fetch failed");
+    const json = await res.json();
+    if (!json?.success) throw new Error("fetch failed");
+    return json.data as {
+      items: NotificationItem[];
+      unreadCount: number;
+      nextCursor: string | null;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    fetchPage(null)
+      .then((data) => {
+        if (!active) return;
+        setItems(data.items);
+        setUnread(data.unreadCount);
+        setCursor(data.nextCursor);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [fetchPage]);
+
+  const loadMore = async () => {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const data = await fetchPage(cursor);
+      setItems((prev) => [...prev, ...data.items]);
+      setCursor(data.nextCursor);
+    } catch {
+      // keep current list; the button stays available to retry
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const openItem = (item: NotificationItem) => {
+    if (!item.read) {
+      setItems((prev) => prev.map((n) => (n.id === item.id ? { ...n, read: true } : n)));
+      setUnread((u) => Math.max(0, u - 1));
+      fetch(`/api/notifications/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "read" }),
+      }).catch(() => {});
+    }
+    if (item.ctaUrl) router.push(item.ctaUrl);
+  };
+
+  const dismissItem = (item: NotificationItem) => {
+    setItems((prev) => prev.filter((n) => n.id !== item.id));
+    if (!item.read) setUnread((u) => Math.max(0, u - 1));
+    fetch(`/api/notifications/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "dismiss" }),
+    }).catch(() => {});
+  };
+
+  const markAllRead = () => {
+    setItems((prev) => prev.map((n) => ({ ...n, read: true })));
+    setUnread(0);
+    fetch("/api/notifications/read-all", { method: "POST" }).catch(() => {});
+  };
+
+  return (
+    <Paper
+      elevation={1}
+      sx={{ borderRadius: "16px", border: "1px solid", borderColor: "divider", overflow: "hidden" }}
+    >
+      <Box
+        sx={{
+          px: 3,
+          py: 2,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 2,
+        }}
+      >
+        <Typography variant="h6">{t("notifications.title")}</Typography>
+        {unread > 0 ? (
+          <Button
+            size="small"
+            startIcon={<DoneAll sx={{ fontSize: 16 }} />}
+            onClick={markAllRead}
+            sx={{ textTransform: "none" }}
+          >
+            {t("notifications.markAllRead")}
+          </Button>
+        ) : null}
+      </Box>
+      <Divider />
+
+      {loading ? (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+          <CircularProgress size={24} />
+        </Box>
+      ) : items.length === 0 ? (
+        <Box sx={{ px: 3, py: 6, textAlign: "center" }}>
+          <Typography variant="body2" color="text.secondary">
+            {t("notifications.empty")}
+          </Typography>
+        </Box>
+      ) : (
+        <>
+          <Stack divider={<Divider />}>
+            {items.map((item) => (
+              <NotificationListItem
+                key={item.id}
+                item={item}
+                clampBody={false}
+                onClick={() => openItem(item)}
+                onDismiss={() => dismissItem(item)}
+              />
+            ))}
+          </Stack>
+          {cursor ? (
+            <>
+              <Divider />
+              <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
+                <Button onClick={loadMore} disabled={loadingMore} sx={{ textTransform: "none" }}>
+                  {loadingMore ? (
+                    <CircularProgress size={18} />
+                  ) : (
+                    t("notifications.loadMore")
+                  )}
+                </Button>
+              </Box>
+            </>
+          ) : null}
+        </>
+      )}
+    </Paper>
+  );
+}

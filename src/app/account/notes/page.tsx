@@ -15,7 +15,7 @@ export default async function AccountNotesPage() {
   const t = await getT();
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("account.tabs.notes")} />
+      <PageHeader title={t("account.tabs.notes")} subtitle={t("account.notes.subtitle")} />
       <NotesSection />
     </PageContainer>
   );

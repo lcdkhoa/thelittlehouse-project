@@ -149,7 +149,6 @@ export const vi = {
       payment: "Thanh toán",
       communication: "Tùy chọn thông báo",
       notes: "Ghi chú & Nổi bật",
-      certificates: "Chứng chỉ",
     },
     role: {
       label: "Vai trò",
@@ -164,6 +163,7 @@ export const vi = {
     },
     profile: {
       title: "Hồ sơ",
+      subtitle: "Quản lý thông tin cá nhân và chi tiết tài khoản của bạn.",
       username: "Tên người dùng",
       usernamePlaceholder: "Tên người dùng…",
       phone: "Số điện thoại",
@@ -201,12 +201,14 @@ export const vi = {
     },
     payment: {
       title: "Phương thức thanh toán",
+      subtitle: "Quản lý các phương thức thanh toán và hóa đơn của bạn.",
       description:
         "Bạn chưa liên kết phương thức thanh toán nào. Tính năng thanh toán và quản lý hóa đơn sẽ sớm được ra mắt.",
       addMethod: "Thêm phương thức",
     },
     communication: {
       title: "Tùy chọn thông báo",
+      subtitle: "Kiểm soát các email và thông báo khóa học bạn nhận được.",
       description: "Quản lý cách chúng tôi liên lạc và gửi thông báo cho bạn.",
       courseTitle: "Thông báo khóa học",
       courseDescription:
@@ -217,6 +219,7 @@ export const vi = {
     },
     notes: {
       title: "Ghi chú và Nổi bật",
+      subtitle: "Xem lại các đoạn tô sáng và ghi chú bạn đã lưu khi học.",
       description:
         "Hoạt động tô sáng và ghi chú của bạn có thể được kết hợp với những người học khác trong khóa học để xác định các cụm từ được làm nổi bật nhiều nhất. Không có thông tin cá nhân nào được hiển thị cho người khác.",
       empty: "Chưa có ghi chú hoặc nổi bật nào. Bắt đầu ghi chú trong bài học để xem lại tại đây.",
@@ -237,13 +240,33 @@ export const vi = {
     manageTeaching: "Quản lý giảng dạy",
     admin: "Quản trị",
     account: "Tài khoản",
+    myLearning: "Học tập của tôi",
     language: "Ngôn ngữ",
+  },
+  myLearning: {
+    title: "Học tập của tôi",
+    subtitle: "Tiếp tục từ nơi bạn đã dừng và theo dõi tiến độ học tập.",
+    completedSubtitle: "Các khóa học bạn đã hoàn thành. Xem lại nội dung bất cứ lúc nào.",
+    certificatesSubtitle: "Tải về các chứng chỉ bạn đã đạt được khi hoàn thành khóa học.",
+    continueLearning: "Tiếp tục học",
+    resume: "Tiếp tục",
+    review: "Xem lại",
+    tabs: {
+      inProgress: "Đang học",
+      completed: "Đã hoàn thành",
+      certificates: "Chứng chỉ",
+    },
+    emptyInProgress: "Bạn chưa có khóa học nào đang học. Khám phá danh mục để bắt đầu.",
+    emptyCompleted: "Chưa có khóa học nào hoàn thành. Cố lên nhé!",
   },
   notifications: {
     title: "Thông báo",
+    subtitle: "Cập nhật, lời nhắc và thông báo từ các khóa học của bạn.",
     empty: "Bạn đã xem hết thông báo.",
     markAllRead: "Đánh dấu đã đọc tất cả",
     viewAll: "Xem tất cả",
+    loadMore: "Xem thêm",
+    dismiss: "Bỏ qua",
     justNow: "vừa xong",
   },
   admin: {
