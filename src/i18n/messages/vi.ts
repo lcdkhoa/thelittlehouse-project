@@ -1017,6 +1017,15 @@ export const vi = {
       leave: "Rời khỏi trang",
     },
   },
+  pricing: {
+    title: "Bảng giá",
+    subtitle: "Chọn gói phù hợp với bạn.",
+    free: "Miễn phí",
+    perMonth: "/ tháng",
+    currentPlan: "Gói của bạn",
+    choose: "Nâng cấp",
+    current: "Đang dùng",
+  },
   subscription: {
     locked: "Tính năng nâng cao",
     needPlan: "Cần {plan}",

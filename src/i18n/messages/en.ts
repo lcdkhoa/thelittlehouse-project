@@ -973,6 +973,15 @@ export const en: Messages = {
       leave: "Leave",
     },
   },
+  pricing: {
+    title: "Pricing",
+    subtitle: "Choose the plan that fits you.",
+    free: "Free",
+    perMonth: "/ month",
+    currentPlan: "Your plan",
+    choose: "Upgrade",
+    current: "Current",
+  },
   subscription: {
     locked: "Premium feature",
     needPlan: "Requires {plan}",

@@ -1,0 +1,50 @@
+import type { Metadata } from "next";
+import { getT } from "@/i18n/server";
+import { getCurrentUser } from "@/lib/auth";
+import { pageTitleFromKey } from "@/lib/page-metadata";
+import { prisma } from "@/lib/prisma";
+import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
+import PricingTable from "./PricingTable";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageTitleFromKey("pricing.title");
+}
+
+// Public pricing/comparison page. Reads the same catalog the admin edits and
+// renders an Azota-style matrix. Marks the signed-in user's current plan.
+export default async function PricingPage() {
+  const t = await getT();
+  const user = await getCurrentUser();
+  const [plans, features] = await Promise.all([
+    prisma.plan.findMany({ where: { isActive: true }, orderBy: { order: "asc" }, include: { features: true } }),
+    prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
+  ]);
+
+  // (planId,featureId) → enabled
+  const enabled = new Set<string>();
+  for (const p of plans) for (const pf of p.features) if (pf.enabled) enabled.add(`${p.id}:${pf.featureId}`);
+
+  return (
+    <PageContainer tier="wide">
+      <PageHeader title={t("pricing.title")} subtitle={t("pricing.subtitle")} />
+      <PricingTable
+        currentPlanKey={user?.tier ?? "free"}
+        plans={plans.map((p) => ({
+          id: p.id,
+          key: p.key,
+          name: p.name,
+          rank: p.rank,
+          priceAmount: p.priceAmount,
+          badge: p.badge,
+          description: p.description,
+        }))}
+        features={features.map((f) => ({ id: f.id, key: f.key, name: f.name, category: f.category }))}
+        enabledCells={[...enabled]}
+      />
+    </PageContainer>
+  );
+}
