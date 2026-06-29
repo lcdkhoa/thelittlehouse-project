@@ -5,7 +5,7 @@ import { alpha, Box, Drawer, IconButton, Tooltip, Typography } from "@mui/materi
 import { ThemeProvider as MUIThemeProvider, type Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
-import HeaderWeatherWidget from "@/components/Header/components/HeaderWeatherWidget";
+import HeaderWeatherWidget from "@/components/Header/components/HeadeClockWidget";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useDevice } from "@/contexts/DeviceContext";
 import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
@@ -191,7 +191,7 @@ function Chrome({
                 weather/clock widget. While the quiz countdown is up, the mobile
                 clock is hidden (the countdown replaces it). */}
             {!settings.hideWidgets && !(isMobile && timerActive) ? (
-              <HeaderWeatherWidget clockOnly={isMobile} />
+              <HeaderWeatherWidget />
             ) : null}
           </Box>
           <Box

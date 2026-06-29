@@ -14,7 +14,7 @@ import HeaderAuth from "./HeaderAuth";
 import HeaderLanguageToggle from "./HeaderLanguageToggle";
 import HeaderNotificationBell from "./HeaderNotificationBell";
 import HeaderThemeToggle from "./HeaderThemeToggle";
-import HeaderWeatherWidget from "./HeaderWeatherWidget";
+import HeaderWeatherWidget from "./HeadeClockWidget";
 
 interface UtilityControlsProps {
   /** Show the weather + clock chip. */

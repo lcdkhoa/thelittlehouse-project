@@ -543,7 +543,7 @@ export const vi = {
       widthComfortable: "Vừa",
       widthWide: "Rộng",
       focusMode: "Chế độ tập trung (ẩn danh sách module)",
-      hideWidgets: "Ẩn đồng hồ / thời tiết",
+      hideWidgets: "Ẩn đồng hồ",
     },
   },
   teach: {

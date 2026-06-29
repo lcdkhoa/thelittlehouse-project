@@ -1,31 +1,7 @@
-// ─── Landing content + weather→clip mapping ──────────────────────────────────
-// The signed-out root page. The mascot is a looping video; the visitor's real
-// weather (src/hooks/useWeather) only picks which clip plays. Copy lives here so
-// EN/VI stay in sync. The only controls are sign-in and language.
-
 import type { Locale } from "@/contexts/LocaleContext";
-import type { WeatherCondition } from "@/hooks/useWeather";
 
-/** Fallback clip — also used while weather is loading or a specific clip 404s. */
+/** Default mascot loop clip. */
 export const DEFAULT_CLIP = "/clips/hi.webm";
-
-/** Weather conditions we ship a dedicated clip for (file: hi-<condition>.mp4). */
-export const WEATHER_CLIPS: readonly WeatherCondition[] = [
-  "clear",
-  "partly_cloudy",
-  "cloudy",
-  "rainy",
-  "thunderstorm",
-  "snowy",
-  "foggy",
-  "windy",
-];
-
-/** Resolve the clip URL for a weather condition (null → default). */
-export function clipFor(condition: WeatherCondition | null | undefined): string {
-  if (!condition) return DEFAULT_CLIP;
-  return `/clips/hi-${condition}.webm`;
-}
 
 // ── Copy ──────────────────────────────────────────────────────────────────────
 

@@ -16,10 +16,9 @@ import ActionButton from "@/components/Buttons/ActionButton";
 import UtilityControls from "@/components/Header/components/UtilityControls";
 import { AUTH } from "@/configs/constants";
 import { useLocale } from "@/contexts/LocaleContext";
-import { useWeather } from "@/hooks/useWeather";
 import MascotVideo from "./MascotVideo";
 import WeatherScene from "./WeatherScene";
-import { clipFor, greetingFor, LANDING_COPY } from "./content";
+import { DEFAULT_CLIP, greetingFor, LANDING_COPY } from "./content";
 
 function pad(n: number): string {
   return n < 10 ? `0${n}` : `${n}`;
@@ -29,7 +28,6 @@ export default function Landing() {
   const muiTheme = useTheme();
   const dark = muiTheme.palette.mode === "dark";
   const { locale } = useLocale();
-  const { weather } = useWeather();
 
   // Live clock — null until mounted to avoid an SSR hydration mismatch.
   const [now, setNow] = useState<Date | null>(null);
@@ -41,9 +39,9 @@ export default function Landing() {
 
   const copy = LANDING_COPY[locale];
   const hour = now ? now.getHours() : 12;
+  const isDay = hour >= 5 && hour < 18;
 
-  // Weather only selects the clip; the default plays until it resolves.
-  const clip = clipFor(weather?.condition);
+  const clip = DEFAULT_CLIP;
 
   const greeting = now ? greetingFor(hour, locale) : copy.welcome;
   const time = now ? `${pad(now.getHours())}:${pad(now.getMinutes())}` : "";
@@ -59,8 +57,8 @@ export default function Landing() {
         bgcolor: "background.default",
       }}
     >
-      {/* Weather-reactive background (behind everything) */}
-      <WeatherScene condition={weather?.condition} isDay={weather?.isDay ?? true} dark={dark} />
+      {/* Time-reactive background (behind everything) */}
+      <WeatherScene isDay={isDay} dark={dark} />
 
       {/* Foreground */}
       <Box

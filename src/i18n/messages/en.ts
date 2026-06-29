@@ -545,7 +545,7 @@ export const en: Messages = {
       widthComfortable: "Comfortable",
       widthWide: "Wide",
       focusMode: "Focus mode (hide module list)",
-      hideWidgets: "Hide clock / weather",
+      hideWidgets: "Hide clock",
     },
   },
   teach: {

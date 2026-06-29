@@ -6,7 +6,7 @@ import { Box, Tooltip, useTheme } from "@mui/material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HOME, SITE_NAME } from "@/configs/constants";
-import HeaderWeatherWidget from "./components/HeaderWeatherWidget";
+import HeaderWeatherWidget from "./components/HeadeClockWidget";
 import UtilityControls from "./components/UtilityControls";
 import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
 import HeaderSearchBar from "./components/HeaderSearchBar";
@@ -31,6 +31,7 @@ const Header = () => {
   const isDark = theme.palette.mode === "dark";
   const brand = theme.palette.primary.main;
   const border = isDark ? "#30363D" : "#DDE4F5";
+  const isLoginPage = pathname === "/login" || pathname === "/signup";
 
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -133,25 +134,22 @@ const Header = () => {
             </Box>
           </Link>
         </Tooltip>
-        {/* Smallest screens get the compact clock-only chip (the full weather chip
-            would crowd the utility cluster on the right); sm+ shows it in full. */}
-        <Box sx={{ display: { xs: "flex", sm: "none" }, alignItems: "center" }}>
-          <HeaderWeatherWidget clockOnly />
-        </Box>
-        <Box sx={{ display: { xs: "none", sm: "flex" }, alignItems: "center" }}>
+        <Box sx={{ display: "flex", alignItems: "center" }}>
           <HeaderWeatherWidget />
         </Box>
       </Box>
 
       {/* ── Middle — search bar ── */}
-      <Box sx={{ pointerEvents: "auto" }}>
-        <Suspense fallback={null}>
-          <HeaderSearchBar />
-        </Suspense>
-      </Box>
+      {!isLoginPage && (
+        <Box sx={{ pointerEvents: "auto" }}>
+          <Suspense fallback={null}>
+            <HeaderSearchBar />
+          </Suspense>
+        </Box>
+      )}
 
       {/* ── Right — language · theme · notifications · account ── */}
-      <UtilityControls weather={false} sx={{ pointerEvents: "auto" }} />
+      <UtilityControls weather={false} account={!isLoginPage} sx={{ pointerEvents: "auto" }} />
     </Box>
   );
 };
