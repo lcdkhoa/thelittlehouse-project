@@ -20,11 +20,11 @@ export default function PlansManager({
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [cells, setCells] = useState<Set<string>>(new Set(enabledCells));
-  const [saving, setSaving] = useState<string | null>(null);
+  const [saving, setSaving] = useState<Set<string>>(new Set());
 
   async function toggle(planId: string, featureId: string, next: boolean) {
     const cellKey = `${planId}:${featureId}`;
-    setSaving(cellKey);
+    setSaving((prev) => new Set(prev).add(cellKey));
     // Optimistic update.
     setCells((prev) => {
       const copy = new Set(prev);
@@ -50,7 +50,11 @@ export default function PlansManager({
       });
       snackbar.error(t("admin.plans.saveFailed"));
     } finally {
-      setSaving(null);
+      setSaving((prev) => {
+        const copy = new Set(prev);
+        copy.delete(cellKey);
+        return copy;
+      });
     }
   }
 
@@ -77,7 +81,7 @@ export default function PlansManager({
                 <TableCell>
                   <Typography variant="body2">{f.name}</Typography>
                   {f.category && (
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" sx={{ color: "text.secondary" }}>
                       {f.category}
                     </Typography>
                   )}
@@ -88,7 +92,7 @@ export default function PlansManager({
                     <TableCell key={p.id} align="center">
                       <Checkbox
                         checked={cells.has(cellKey)}
-                        disabled={saving === cellKey}
+                        disabled={saving.has(cellKey)}
                         onChange={(e) => toggle(p.id, f.id, e.target.checked)}
                       />
                     </TableCell>
