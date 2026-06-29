@@ -105,6 +105,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
             orderBy: { sortOrder: "asc" },
             select: {
               id: true,
+              estimatedMinutes: true,
             },
           },
         },
@@ -152,6 +153,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
                     orderBy: { sortOrder: "asc" },
                     select: {
                       id: true,
+                      estimatedMinutes: true,
                     },
                   },
                 },

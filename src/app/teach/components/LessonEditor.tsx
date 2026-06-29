@@ -9,7 +9,6 @@ import {
   ImageOutlined,
   KeyboardArrowUp,
   OpenInNew,
-  PlayCircleOutlined,
   ScheduleOutlined,
   SmartDisplayOutlined,
   SubjectOutlined,
@@ -27,6 +26,7 @@ import {
   Tooltip,
   Typography,
   Zoom,
+  Badge,
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
@@ -130,6 +130,33 @@ export default function LessonEditor({
   // section. QuizEditor seeds it on load and persists it on save.
   const [passingScore, setPassingScore] = useState(70);
 
+  const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
+  const [initialPassingScore, setInitialPassingScore] = useState<number | null>(null);
+
+  const dirtyFieldSx = {
+    "& .MuiOutlinedInput-notchedOutline": {
+      borderColor: "warning.main",
+      borderWidth: "1.5px",
+    },
+    "& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline": {
+      borderColor: "warning.main",
+    },
+    "& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline": {
+      borderColor: "warning.main",
+      borderWidth: "1.5px",
+    },
+  };
+
+  const dirtySwitchSx = {
+    border: "1.5px solid",
+    borderColor: "warning.main",
+    borderRadius: `${tokens.radius.sm}px`,
+    px: 1.5,
+    py: 0.5,
+    display: "inline-flex",
+    width: "100%",
+  };
+
   // Autosave preference (per-user, localStorage — see D-90). Controlled here and
   // passed to the content editors. Start with SSR-safe defaults, then hydrate
   // from localStorage after mount (hydration convention), and persist on change.
@@ -172,8 +199,12 @@ export default function LessonEditor({
   const handleQuizStats = useCallback(
     (s: { questions: number; passingScore: number; byType: Record<string, number> }) => {
       setQuizStats(s);
+      if (initialPassingScore === null) {
+        setInitialPassingScore(s.passingScore);
+        setPassingScore(s.passingScore);
+      }
     },
-    [],
+    [initialPassingScore],
   );
 
   // Keep the duration in sync with the estimate while auto mode is on.
@@ -309,23 +340,54 @@ export default function LessonEditor({
     ? completionRule
     : availableRules[0];
   const unit = thresholdUnit(rule);
+  const getChangedFields = () => {
+    const changes: string[] = [];
+    if (title !== lesson.title) changes.push("title");
+    if (type !== lesson.type) changes.push("type");
+    if (optional !== lesson.optional) changes.push("optional");
 
-  // Has any drawer field diverged from the saved lesson? Compared against the
-  // exact values saveMeta would persist, so it clears right after a save.
-  const savedVideoUrl = type === "VIDEO" ? videoUrl || null : null;
-  const savedMinutes = minutes ? Number(minutes) : null;
-  const savedThreshold =
-    ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null;
-  const metaDirty =
-    title !== lesson.title ||
-    type !== lesson.type ||
-    optional !== lesson.optional ||
-    savedMinutes !== lesson.estimatedMinutes ||
-    savedVideoUrl !== lesson.videoUrl ||
-    (sectionId || null) !== lesson.sectionId ||
-    rule !== lesson.completionRule ||
-    savedThreshold !== lesson.completionThreshold ||
-    completionEnforced !== lesson.completionEnforced;
+    if (type !== "DISCUSSION") {
+      const initialAutoDuration =
+        (lesson.type === "READING" || lesson.type === "VIDEO") && lesson.estimatedMinutes == null;
+      if (autoDuration !== initialAutoDuration) {
+        changes.push("autoDuration");
+      } else if (!autoDuration) {
+        const savedMinutes = minutes ? Number(minutes) : null;
+        if (savedMinutes !== lesson.estimatedMinutes) changes.push("estimatedMinutes");
+      }
+    }
+
+    if (sections.length > 0) {
+      if ((sectionId || null) !== lesson.sectionId) changes.push("sectionId");
+    }
+
+    if (type === "VIDEO") {
+      const savedVideoUrl = videoUrl || null;
+      if (savedVideoUrl !== lesson.videoUrl) changes.push("videoUrl");
+    }
+
+    if (!optional) {
+      if (type === "QUIZ") {
+        if (initialPassingScore !== null && passingScore !== initialPassingScore) {
+          changes.push("passingScore");
+        }
+      } else {
+        if (rule !== lesson.completionRule) changes.push("completionRule");
+        if (ruleHasThreshold(rule)) {
+          const savedThreshold = completionThreshold ? Number(completionThreshold) : null;
+          if (savedThreshold !== lesson.completionThreshold) changes.push("completionThreshold");
+        }
+        if (completionEnforced !== lesson.completionEnforced) changes.push("completionEnforced");
+      }
+    }
+
+    return changes;
+  };
+
+  const changedFields = getChangedFields();
+  const changedCount = changedFields.length;
+  const metaDirty = changedCount > 0;
+
   // Either the content editor or the metadata has unsaved changes.
   const dirty = contentDirty || metaDirty;
   dirtyRef.current = dirty;
@@ -362,6 +424,38 @@ export default function LessonEditor({
     }
   };
 
+  const handleVideoChange = async (newUrl: string) => {
+    setVideoUrl(newUrl);
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/lessons/${lesson.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          type,
+          optional,
+          estimatedMinutes: minutes ? Number(minutes) : null,
+          videoUrl: newUrl || null,
+          sectionId: sectionId || null,
+          completionRule: rule,
+          completionThreshold:
+            ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
+          completionEnforced,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
+      snackbar.success(t("teach.lesson.saved"));
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Box
       sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
@@ -375,6 +469,7 @@ export default function LessonEditor({
         sx={{ color: "text.secondary", mb: 1.5 }}
         onClick={() => {
           if (dirty) {
+            setHasAttemptedLeave(true);
             setLeaveDialogOpen(true);
           } else {
             router.push(`/teach/courses/${lesson.courseId}`);
@@ -423,7 +518,24 @@ export default function LessonEditor({
           <Button
             size="small"
             variant="outlined"
-            startIcon={<TuneOutlined />}
+            startIcon={
+              <Badge
+                badgeContent={hasAttemptedLeave && changedCount > 0 ? changedCount : 0}
+                color="warning"
+                sx={{
+                  "& .MuiBadge-badge": {
+                    backgroundColor: "#f57c00",
+                    color: "#fff",
+                    fontSize: 10,
+                    height: 16,
+                    minWidth: 16,
+                    padding: "0 4px",
+                  },
+                }}
+              >
+                <TuneOutlined />
+              </Badge>
+            }
             onClick={() => setInfoOpen(true)}
           >
             {t("teach.lesson.details")}
@@ -542,7 +654,7 @@ export default function LessonEditor({
               <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
                 {t("common.close")}
               </Button>
-              <Button variant="contained" onClick={saveMeta} disabled={busy}>
+              <Button variant="contained" onClick={saveMeta} disabled={busy || !metaDirty}>
                 {t("teach.lesson.saveMeta")}
               </Button>
             </Stack>
@@ -558,6 +670,7 @@ export default function LessonEditor({
               onChange={(e) => setTitle(e.target.value)}
               required
               fullWidth
+              sx={title !== lesson.title ? dirtyFieldSx : undefined}
             />
           </Box>
           <Box>
@@ -567,6 +680,7 @@ export default function LessonEditor({
               value={type}
               onChange={(e) => setType(e.target.value)}
               fullWidth
+              sx={type !== lesson.type ? dirtyFieldSx : undefined}
             >
               {LESSON_TYPES.map((lt) => (
                 <MenuItem key={lt} value={lt}>
@@ -588,36 +702,51 @@ export default function LessonEditor({
                 onChange={(e) => setMinutes(e.target.value)}
                 fullWidth
                 disabled={autoDuration && canAutoDuration}
+                sx={
+                  !autoDuration && (minutes ? Number(minutes) : null) !== lesson.estimatedMinutes
+                    ? dirtyFieldSx
+                    : undefined
+                }
               />
               {canAutoDuration ? (
-                <FormControlLabel
-                  sx={{ mt: 0.5 }}
-                  control={
-                    <Switch
-                      size="small"
-                      checked={autoDuration}
-                      onChange={(e) => setAutoDuration(e.target.checked)}
-                    />
+                <Box
+                  sx={
+                    autoDuration !==
+                    ((lesson.type === "READING" || lesson.type === "VIDEO") &&
+                      lesson.estimatedMinutes == null)
+                      ? dirtySwitchSx
+                      : undefined
                   }
-                  label={
-                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                      <AutoFixHighOutlined sx={{ fontSize: 16, color: "text.secondary" }} />
-                      {type === "VIDEO"
-                        ? t("teach.lesson.autoDurationVideo")
-                        : t("teach.lesson.autoDuration")}
-                      <ModernHelpTooltip
-                        title={
-                          type === "VIDEO"
-                            ? t("teach.lesson.autoDurationVideoHint")
-                            : t("teach.lesson.autoDurationHint")
-                        }
-                        variant="info"
-                        bare
-                        ariaLabel={t("teach.lesson.autoDuration")}
+                >
+                  <FormControlLabel
+                    sx={{ mt: 0.5 }}
+                    control={
+                      <Switch
+                        size="small"
+                        checked={autoDuration}
+                        onChange={(e) => setAutoDuration(e.target.checked)}
                       />
-                    </Stack>
-                  }
-                />
+                    }
+                    label={
+                      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                        <AutoFixHighOutlined sx={{ fontSize: 16, color: "text.secondary" }} />
+                        {type === "VIDEO"
+                          ? t("teach.lesson.autoDurationVideo")
+                          : t("teach.lesson.autoDuration")}
+                        <ModernHelpTooltip
+                          title={
+                            type === "VIDEO"
+                              ? t("teach.lesson.autoDurationVideoHint")
+                              : t("teach.lesson.autoDurationHint")
+                          }
+                          variant="info"
+                          bare
+                          ariaLabel={t("teach.lesson.autoDuration")}
+                        />
+                      </Stack>
+                    }
+                  />
+                </Box>
               ) : null}
             </Box>
           ) : null}
@@ -629,6 +758,7 @@ export default function LessonEditor({
                 value={sectionId}
                 onChange={(e) => setSectionId(e.target.value)}
                 fullWidth
+                sx={(sectionId || null) !== lesson.sectionId ? dirtyFieldSx : undefined}
               >
                 <MenuItem value="">{t("teach.lesson.noSection")}</MenuItem>
                 {sections.map((s) => (
@@ -639,20 +769,24 @@ export default function LessonEditor({
               </ModernTextField>
             </Box>
           ) : null}
-          <FormControlLabel
-            control={<Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />}
-            label={
-              <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                {t("teach.lesson.optional")}
-                <ModernHelpTooltip
-                  title={t("teach.lesson.tips.optional")}
-                  variant="info"
-                  bare
-                  ariaLabel={t("teach.lesson.optional")}
-                />
-              </Stack>
-            }
-          />
+          <Box sx={optional !== lesson.optional ? dirtySwitchSx : undefined}>
+            <FormControlLabel
+              control={
+                <Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />
+              }
+              label={
+                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                  {t("teach.lesson.optional")}
+                  <ModernHelpTooltip
+                    title={t("teach.lesson.tips.optional")}
+                    variant="info"
+                    bare
+                    ariaLabel={t("teach.lesson.optional")}
+                  />
+                </Stack>
+              }
+            />
+          </Box>
         </DrawerSection>
 
         {/* Autosave — per-user preference; applies to every lesson with an editor.
@@ -706,23 +840,6 @@ export default function LessonEditor({
           </DrawerSection>
         ) : null}
 
-        {/* Video — preview uses the thumbnail / first frame */}
-        {type === "VIDEO" ? (
-          <DrawerSection title={t("teach.lesson.video")}>
-            <VideoPreview
-              url={videoUrl}
-              onChange={() => setVideoDialog(true)}
-              onRemove={() => setVideoUrl("")}
-            />
-            <VideoUrlDialog
-              open={videoDialog}
-              onClose={() => setVideoDialog(false)}
-              initialUrl={videoUrl}
-              onSelect={(v) => setVideoUrl(v.url)}
-            />
-          </DrawerSection>
-        ) : null}
-
         {/* Completion criteria — disabled for optional lessons. */}
         <DrawerSection title={t("teach.lesson.completion.title")}>
           {optional ? (
@@ -743,7 +860,12 @@ export default function LessonEditor({
                   setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))
                 }
                 disabled={optional}
-                sx={{ width: 160 }}
+                sx={{
+                  width: 160,
+                  ...(initialPassingScore !== null && passingScore !== initialPassingScore
+                    ? dirtyFieldSx
+                    : {}),
+                }}
               />
             </Box>
           ) : (
@@ -759,6 +881,7 @@ export default function LessonEditor({
                   onChange={(e) => setCompletionRule(e.target.value)}
                   fullWidth
                   disabled={optional}
+                  sx={rule !== lesson.completionRule ? dirtyFieldSx : undefined}
                 >
                   {availableRules.map((r) => (
                     <MenuItem key={r} value={r}>
@@ -783,31 +906,41 @@ export default function LessonEditor({
                     placeholder={String(effectiveThreshold(rule, null))}
                     fullWidth
                     disabled={optional}
+                    sx={
+                      (completionThreshold ? Number(completionThreshold) : null) !==
+                      lesson.completionThreshold
+                        ? dirtyFieldSx
+                        : undefined
+                    }
                   />
                 </Box>
               ) : null}
-              <FormControlLabel
-                disabled={optional}
-                control={
-                  <Switch
-                    checked={completionEnforced}
-                    onChange={(e) => setCompletionEnforced(e.target.checked)}
-                  />
-                }
-                label={
-                  <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                    {completionEnforced
-                      ? t("teach.lesson.completion.enforced")
-                      : t("teach.lesson.completion.soft")}
-                    <ModernHelpTooltip
-                      title={t("teach.lesson.tips.completionEnforced")}
-                      variant="info"
-                      bare
-                      ariaLabel={t("teach.lesson.completion.enforced")}
+              <Box
+                sx={completionEnforced !== lesson.completionEnforced ? dirtySwitchSx : undefined}
+              >
+                <FormControlLabel
+                  disabled={optional}
+                  control={
+                    <Switch
+                      checked={completionEnforced}
+                      onChange={(e) => setCompletionEnforced(e.target.checked)}
                     />
-                  </Stack>
-                }
-              />
+                  }
+                  label={
+                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                      {completionEnforced
+                        ? t("teach.lesson.completion.enforced")
+                        : t("teach.lesson.completion.soft")}
+                      <ModernHelpTooltip
+                        title={t("teach.lesson.tips.completionEnforced")}
+                        variant="info"
+                        bare
+                        ariaLabel={t("teach.lesson.completion.enforced")}
+                      />
+                    </Stack>
+                  }
+                />
+              </Box>
             </>
           )}
         </DrawerSection>
@@ -898,12 +1031,34 @@ export default function LessonEditor({
         </>
       ) : type === "VIDEO" ? (
         <>
-          <Typography variant="h5" sx={{ mb: 0.5 }}>
-            {t("teach.lesson.videoQuestions")}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            {t("teach.lesson.videoQuestionsHint")}
-          </Typography>
+          <Box sx={{ mb: 4, maxWidth: 640 }}>
+            <Typography variant="h5" sx={{ mb: 1.5 }}>
+              {t("teach.lesson.video")}
+            </Typography>
+            <VideoPreview
+              url={videoUrl}
+              onChange={() => setVideoDialog(true)}
+              onRemove={() => handleVideoChange("")}
+            />
+          </Box>
+
+          <VideoUrlDialog
+            open={videoDialog}
+            onClose={() => setVideoDialog(false)}
+            initialUrl={videoUrl}
+            onSelect={(v) => handleVideoChange(v.url)}
+          />
+
+          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1.5 }}>
+            <Typography variant="h5">
+              {t("teach.lesson.videoQuestions")}
+            </Typography>
+            <ModernHelpTooltip
+              title={t("teach.lesson.videoQuestionsHint")}
+              variant="help"
+              ariaLabel={t("teach.lesson.videoQuestions")}
+            />
+          </Stack>
           <QuizEditor
             lessonId={lesson.id}
             videoMode
@@ -1058,7 +1213,8 @@ function VideoPreview({
   }
 
   const yt = youTubeId(url);
-  const isVimeo = /vimeo\.com\/\d+/.test(url);
+  const vimeoMatch = url.match(/vimeo\.com\/(\d+)/);
+  const isVimeo = !!vimeoMatch;
 
   return (
     <Box>
@@ -1075,46 +1231,38 @@ function VideoPreview({
       >
         {yt ? (
           <Box
-            component="img"
-            src={`https://img.youtube.com/vi/${yt}/hqdefault.jpg`}
-            alt=""
-            sx={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+            component="iframe"
+            src={`https://www.youtube-nocookie.com/embed/${yt}?rel=0&modestbranding=1`}
+            title="YouTube"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none" }}
           />
         ) : isVimeo ? (
           <Box
-            sx={{
-              width: "100%",
-              height: "100%",
-              display: "grid",
-              placeItems: "center",
-              background: "linear-gradient(135deg, #181A2E 0%, #23215C 100%)",
-              color: "#fff",
-              fontWeight: 700,
-              letterSpacing: ".05em",
-            }}
-          >
-            Vimeo
-          </Box>
+            component="iframe"
+            src={`https://player.vimeo.com/video/${vimeoMatch[1]}?dnt=1`}
+            title="Vimeo"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+            sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: "none" }}
+          />
         ) : (
           <Box
             component="video"
             src={url}
             preload="metadata"
-            muted
-            sx={{ width: "100%", height: "100%", objectFit: "contain", display: "block" }}
+            controls
+            sx={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "contain",
+              display: "block",
+            }}
           />
         )}
-        <Box
-          sx={{
-            position: "absolute",
-            inset: 0,
-            display: "grid",
-            placeItems: "center",
-            pointerEvents: "none",
-          }}
-        >
-          <PlayCircleOutlined sx={{ fontSize: 46, color: "rgba(255,255,255,0.9)" }} />
-        </Box>
       </Box>
       <Typography
         variant="caption"

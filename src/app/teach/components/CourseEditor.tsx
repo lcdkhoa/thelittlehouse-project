@@ -45,6 +45,7 @@ import {
   Tooltip,
   Typography,
   alpha,
+  Badge,
   type SvgIconProps,
 } from "@mui/material";
 import {
@@ -235,6 +236,52 @@ export default function CourseEditor({
     visibility: course.visibility,
   });
 
+  const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
+  const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+
+  const getChangedFields = () => {
+    const changes: string[] = [];
+    if (meta.title !== course.title) changes.push("title");
+    if (meta.slug !== course.slug) changes.push("slug");
+    if (meta.excerpt !== course.excerpt) changes.push("excerpt");
+    if (meta.description !== (course.description ?? "")) changes.push("description");
+    if (
+      meta.coverImage !== (course.coverImage ?? "") ||
+      meta.coverPosition !== (course.coverPosition ?? "50% 50%")
+    ) {
+      changes.push("coverImage");
+    }
+    if (meta.category !== (course.category ?? "")) changes.push("category");
+    if (meta.tags !== course.tags.join(", ")) changes.push("tags");
+    if (meta.visibility !== course.visibility) changes.push("visibility");
+    return changes;
+  };
+
+  const changedFields = getChangedFields();
+  const changedCount = changedFields.length;
+  const metaDirty = changedCount > 0;
+
+  const dirtyFieldSx = {
+    "& .MuiOutlinedInput-notchedOutline": {
+      borderColor: "warning.main",
+      borderWidth: "1.5px",
+    },
+    "& .MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline": {
+      borderColor: "warning.main",
+    },
+    "& .MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline": {
+      borderColor: "warning.main",
+      borderWidth: "1.5px",
+    },
+  };
+
+  const dirtyContainerSx = {
+    border: "1.5px solid",
+    borderColor: "warning.main",
+    borderRadius: `${tokens.radius.md}px`,
+    p: 1.5,
+  };
+
   const saveMeta = () =>
     run(async () => {
       await api(`/api/courses/${course.id}`, "PATCH", {
@@ -394,11 +441,17 @@ export default function CourseEditor({
 
       {/* ── Top bar: context + actions ── */}
       <Button
-        component={Link}
-        href="/teach"
         size="small"
         startIcon={<ArrowBackRounded />}
         sx={{ color: "text.secondary", mb: 1.5 }}
+        onClick={() => {
+          if (metaDirty) {
+            setHasAttemptedLeave(true);
+            setLeaveDialogOpen(true);
+          } else {
+            router.push("/teach");
+          }
+        }}
       >
         {t("teach.dashboard.title")}
       </Button>
@@ -441,7 +494,24 @@ export default function CourseEditor({
           <Button
             size="small"
             variant="outlined"
-            startIcon={<SettingsOutlined />}
+            startIcon={
+              <Badge
+                badgeContent={hasAttemptedLeave && changedCount > 0 ? changedCount : 0}
+                color="warning"
+                sx={{
+                  "& .MuiBadge-badge": {
+                    backgroundColor: "#f57c00",
+                    color: "#fff",
+                    fontSize: 10,
+                    height: 16,
+                    minWidth: 16,
+                    padding: "0 4px",
+                  },
+                }}
+              >
+                <SettingsOutlined />
+              </Badge>
+            }
             onClick={() => setInfoOpen(true)}
           >
             {t("teach.course.settings")}
@@ -551,7 +621,7 @@ export default function CourseEditor({
             <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
               {t("common.close")}
             </Button>
-            <Button variant="contained" onClick={saveMeta} disabled={busy}>
+            <Button variant="contained" onClick={saveMeta} disabled={busy || !metaDirty}>
               {t("teach.course.saveInfo")}
             </Button>
           </Stack>
@@ -570,6 +640,7 @@ export default function CourseEditor({
               onChange={(e) => setMeta({ ...meta, title: e.target.value })}
               required
               fullWidth
+              sx={meta.title !== course.title ? dirtyFieldSx : undefined}
             />
           </Box>
           <Box>
@@ -583,6 +654,7 @@ export default function CourseEditor({
               onChange={(e) => setMeta({ ...meta, slug: e.target.value })}
               required
               fullWidth
+              sx={meta.slug !== course.slug ? dirtyFieldSx : undefined}
               slotProps={{
                 input: {
                   startAdornment: (
@@ -613,6 +685,7 @@ export default function CourseEditor({
               fullWidth
               kind="textarea"
               rows={3}
+              sx={meta.excerpt !== course.excerpt ? dirtyFieldSx : undefined}
             />
           </Box>
         </DrawerSection>
@@ -630,19 +703,29 @@ export default function CourseEditor({
               fullWidth
               kind="textarea"
               rows={5}
+              sx={meta.description !== (course.description ?? "") ? dirtyFieldSx : undefined}
             />
           </Box>
         </DrawerSection>
 
         {/* Cover image — preview matches the course card (16:9), drag to reposition */}
         <DrawerSection title={t("teach.course.sectionCover")}>
-          <CoverReposition
-            url={meta.coverImage}
-            position={meta.coverPosition}
-            onPosition={(p) => setMeta((m) => ({ ...m, coverPosition: p }))}
-            onChange={() => setCoverPicker(true)}
-            onRemove={() => setMeta((m) => ({ ...m, coverImage: "", coverPosition: "50% 50%" }))}
-          />
+          <Box
+            sx={
+              meta.coverImage !== (course.coverImage ?? "") ||
+              meta.coverPosition !== (course.coverPosition ?? "50% 50%")
+                ? dirtyContainerSx
+                : undefined
+            }
+          >
+            <CoverReposition
+              url={meta.coverImage}
+              position={meta.coverPosition}
+              onPosition={(p) => setMeta((m) => ({ ...m, coverPosition: p }))}
+              onChange={() => setCoverPicker(true)}
+              onRemove={() => setMeta((m) => ({ ...m, coverImage: "", coverPosition: "50% 50%" }))}
+            />
+          </Box>
         </DrawerSection>
 
         {/* Classification — stacked full-width (tags can be many/long) */}
@@ -653,6 +736,7 @@ export default function CourseEditor({
               value={meta.category}
               onChange={(e) => setMeta({ ...meta, category: e.target.value })}
               fullWidth
+              sx={meta.category !== (course.category ?? "") ? dirtyFieldSx : undefined}
             />
           </Box>
           <Box>
@@ -661,6 +745,7 @@ export default function CourseEditor({
               value={meta.tags}
               onChange={(e) => setMeta({ ...meta, tags: e.target.value })}
               fullWidth
+              sx={meta.tags !== course.tags.join(", ") ? dirtyFieldSx : undefined}
             />
           </Box>
         </DrawerSection>
@@ -671,10 +756,12 @@ export default function CourseEditor({
             label={t("teach.visibility.choose")}
             hint={t("teach.fields.tips.visibility")}
           />
-          <VisibilitySelector
-            value={meta.visibility}
-            onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
-          />
+          <Box sx={meta.visibility !== course.visibility ? dirtyContainerSx : undefined}>
+            <VisibilitySelector
+              value={meta.visibility}
+              onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
+            />
+          </Box>
           {meta.visibility === "PRIVATE" ? (
             <Box sx={{ mt: 2 }}>
               <InvitesManager courseId={course.id} />
@@ -689,6 +776,32 @@ export default function CourseEditor({
         confirmLabel={t("teach.course.chooseCover")}
         onSelect={(img) => setMeta((m) => ({ ...m, coverImage: img.url }))}
       />
+
+      <ModernDialog
+        open={leaveDialogOpen}
+        onClose={() => setLeaveDialogOpen(false)}
+        maxWidth="xs"
+        title={t("teach.confirmLeave.title")}
+        footer={
+          <>
+            <Button onClick={() => setLeaveDialogOpen(false)}>
+              {t("teach.confirmLeave.stay")}
+            </Button>
+            <Button
+              variant="contained"
+              color="error"
+              onClick={() => {
+                setLeaveDialogOpen(false);
+                router.push("/teach");
+              }}
+            >
+              {t("teach.confirmLeave.leave")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">{t("teach.confirmLeave.message")}</Typography>
+      </ModernDialog>
 
       {/* ── Builder: content (left) + reference aside (right) ── */}
       <Box

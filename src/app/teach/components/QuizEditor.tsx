@@ -1255,16 +1255,17 @@ function QuizEditor({
 
       {/* Master switch: opt in/out of in-video questions to declutter the UI. */}
       {videoMode ? (
-        <Box>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
           <FormControlLabel
             control={<Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />}
             label={t("teach.quiz.useQuiz")}
+            sx={{ mr: 0 }}
           />
-          {!enabled ? (
-            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-              {t("teach.quiz.useQuizHintOff")}
-            </Typography>
-          ) : null}
+          <ModernHelpTooltip
+            title={t("teach.quiz.useQuizHintOff")}
+            variant="help"
+            ariaLabel={t("teach.quiz.useQuiz")}
+          />
         </Box>
       ) : null}
 
@@ -1315,16 +1316,19 @@ function QuizEditor({
           ) : null}
 
           {videoMode ? (
-            <Box>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
               <FormControlLabel
                 control={
                   <Switch checked={required} onChange={(e) => setRequired(e.target.checked)} />
                 }
                 label={t("teach.quiz.requiredToPass")}
+                sx={{ mr: 0 }}
               />
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                {required ? t("teach.quiz.requiredHint") : t("teach.quiz.optionalHint")}
-              </Typography>
+              <ModernHelpTooltip
+                title={required ? t("teach.quiz.requiredHint") : t("teach.quiz.optionalHint")}
+                variant="help"
+                ariaLabel={t("teach.quiz.requiredToPass")}
+              />
             </Box>
           ) : null}
 

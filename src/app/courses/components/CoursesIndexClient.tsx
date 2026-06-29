@@ -19,6 +19,7 @@ import {
   ArrowForward,
   Search,
   BookOutlined,
+  AccessTimeOutlined,
 } from "@mui/icons-material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import React from "react";
@@ -27,6 +28,7 @@ interface ClientModule {
   id: string;
   lessons: {
     id: string;
+    estimatedMinutes?: number | null;
   }[];
 }
 
@@ -497,6 +499,12 @@ export default function CoursesIndexClient({
           {courses.map((course) => {
             const progress = getCourseProgress(course.modules);
             const enrollment = course.enrollments?.[0];
+            const totalMinutes = course.modules.reduce(
+              (total, m) =>
+                total +
+                m.lessons.reduce((sum, l) => sum + (l.estimatedMinutes || 0), 0),
+              0
+            );
 
             const visChip =
               course.visibility === "DRAFT"
@@ -580,6 +588,14 @@ export default function CoursesIndexClient({
                         spacing={1}
                         sx={{ position: "absolute", top: 12, left: 12 }}
                       >
+                        {course.category && (
+                          <Chip
+                            size="small"
+                            color="primary"
+                            label={course.category}
+                            sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
+                          />
+                        )}
                         {visChip && (
                           <Chip
                             size="small"
@@ -594,23 +610,6 @@ export default function CoursesIndexClient({
                     <CardContent
                       sx={{ p: 2.5, flexGrow: 1, display: "flex", flexDirection: "column" }}
                     >
-                      {/* Category Label */}
-                      {course.category && (
-                        <Typography
-                          variant="caption"
-                          color="primary.main"
-                          sx={{
-                            mb: 1,
-                            textTransform: "uppercase",
-                            fontSize: "0.75rem",
-                            display: "block",
-                            fontWeight: 600,
-                            letterSpacing: "0.02em",
-                          }}
-                        >
-                          {course.category}
-                        </Typography>
-                      )}
 
                       {/* Course Title */}
                       <Typography
@@ -686,28 +685,16 @@ export default function CoursesIndexClient({
                             </Stack>
                           </Stack>
 
-                          {course.owner && (
-                            <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                              <Avatar
-                                src={course.owner.image || undefined}
-                                sx={{ width: 20, height: 20, fontSize: "0.6rem" }}
-                              >
-                                {course.owner.name[0]}
-                              </Avatar>
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                                sx={{
-                                  maxWidth: 80,
-                                  overflow: "hidden",
-                                  textOverflow: "ellipsis",
-                                  whiteSpace: "nowrap",
-                                }}
-                              >
-                                {course.owner.name}
-                              </Typography>
-                            </Stack>
-                          )}
+                          <Stack
+                            direction="row"
+                            spacing={0.5}
+                            sx={{ alignItems: "center", color: "text.secondary" }}
+                          >
+                            <AccessTimeOutlined sx={{ fontSize: 16 }} />
+                            <Typography variant="caption">
+                              {t("courses.player.minutes", { n: totalMinutes })}
+                            </Typography>
+                          </Stack>
                         </Stack>
 
                         {/* Progress Bar (Enrolled States) */}

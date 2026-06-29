@@ -98,7 +98,7 @@ function BlockEditor({
     const report = () => {
       let images = 0;
       editor.state.doc.descendants((node) => {
-        if (node.type.name === "image") images += 1;
+        if (node.type.name === "contentImage") images += 1;
       });
       onStats({ words: countWords(editor.getText()), images });
     };
