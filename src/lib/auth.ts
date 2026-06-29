@@ -19,6 +19,8 @@ export interface AuthUser {
   id: string;
   email: string;
   role: Role;
+  /** Subscription tier (Plan.key). Defaults to "free". */
+  tier: string;
 }
 
 export interface AuthContext {
@@ -78,6 +80,7 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
       id: session.user.id,
       email: session.user.email,
       role: normalizeRole((session.user as { role?: string }).role),
+      tier: (session.user as { tier?: string }).tier ?? "free",
     },
   };
 }
@@ -153,5 +156,6 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     id: session.user.id,
     email: session.user.email,
     role: normalizeRole((session.user as { role?: string }).role),
+    tier: (session.user as { tier?: string }).tier ?? "free",
   };
 }

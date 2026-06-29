@@ -3,6 +3,7 @@ import { APIError } from "better-auth/api";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuthError } from "./auth";
+import { FeatureError } from "./entitlements-core";
 import { RateLimitError } from "./rate-limit";
 
 /**
@@ -29,6 +30,19 @@ export function jsonError(status: number, error: string, details?: unknown) {
  *  - everything else        → 500 (logged, message hidden)
  */
 export function handleApiError(error: unknown, context: string) {
+  if (error instanceof FeatureError) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: error.message,
+        code: "FEATURE_LOCKED",
+        feature: error.feature,
+        requiredPlan: error.requiredPlan,
+      },
+      { status: 403 },
+    );
+  }
+
   if (error instanceof AuthError) {
     return jsonError(error.status, error.message);
   }
