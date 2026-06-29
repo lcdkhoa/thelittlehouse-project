@@ -15,7 +15,7 @@ import {
  * Server entitlement layer. Loads the plan/feature/matrix catalog from the DB
  * (TTL-cached per serverless instance), then resolves a user's unlocked feature
  * keys via the pure core. `requireFeature` is the API chokepoint parallel to
- * requirePermission. See docs/superpowers/specs/2026-06-29-...-design.md.
+ * requirePermission. See docs/superpowers/specs/2026-06-29-subscription-feature-gating-design.md.
  */
 
 const TTL_MS = 60_000;

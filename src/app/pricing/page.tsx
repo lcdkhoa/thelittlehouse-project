@@ -16,8 +16,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // Public pricing/comparison page. Reads the same catalog the admin edits and
 // renders an Azota-style matrix. Marks the signed-in user's current plan.
-export default async function PricingPage() {
+export default async function PricingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ highlight?: string; feature?: string }>;
+}) {
   const t = await getT();
+  const { highlight } = await searchParams;
   const user = await getCurrentUser();
   const [plans, features] = await Promise.all([
     prisma.plan.findMany({ where: { isActive: true }, orderBy: { order: "asc" }, include: { features: true } }),
@@ -33,6 +38,7 @@ export default async function PricingPage() {
       <PageHeader title={t("pricing.title")} subtitle={t("pricing.subtitle")} />
       <PricingTable
         currentPlanKey={user?.tier ?? "free"}
+        highlightKey={highlight ?? null}
         plans={plans.map((p) => ({
           id: p.id,
           key: p.key,

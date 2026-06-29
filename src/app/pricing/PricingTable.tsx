@@ -14,22 +14,26 @@ interface FeatureRow { id: string; key: string; name: string; category: string |
 
 export default function PricingTable({
   currentPlanKey,
+  highlightKey,
   plans,
   features,
   enabledCells,
 }: {
   currentPlanKey: string;
+  highlightKey: string | null;
   plans: PlanCol[];
   features: FeatureRow[];
   enabledCells: string[];
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const router = useRouter();
   const cells = new Set(enabledCells);
 
+  const bcp47 = locale === "en" ? "en-US" : "vi-VN";
+
   function priceLabel(p: PlanCol) {
     if (p.priceAmount == null || p.priceAmount === 0) return t("pricing.free");
-    return `${p.priceAmount.toLocaleString("vi-VN")}₫ ${t("pricing.perMonth")}`;
+    return `${p.priceAmount.toLocaleString(bcp47)}₫ ${t("pricing.perMonth")}`;
   }
 
   return (
@@ -40,7 +44,21 @@ export default function PricingTable({
             <TableRow>
               <TableCell />
               {plans.map((p) => (
-                <TableCell key={p.id} align="center">
+                <TableCell
+                  key={p.id}
+                  align="center"
+                  sx={
+                    p.key === highlightKey
+                      ? (theme) => ({
+                          border: `2px solid ${theme.palette.primary.main}`,
+                          borderBottom: 0,
+                          borderRadius: "6px 6px 0 0",
+                          bgcolor: "primary.50",
+                          ...theme.applyStyles("dark", { bgcolor: "primary.900" }),
+                        })
+                      : undefined
+                  }
+                >
                   <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
                     {p.name}
                   </Typography>
