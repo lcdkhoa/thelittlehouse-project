@@ -318,7 +318,7 @@ export const adminUpdateUserSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
     email: z.string().trim().toLowerCase().email(),
-    tier: z.enum(["free", "premium"]),
+    tier: z.enum(["free", "premium", "ultra"]),
   })
   .partial();
 
@@ -335,4 +335,37 @@ export const adminBanSchema = z.object({
 export const adminResetProgressSchema = z.object({
   userId: z.string().min(1).optional(),
   lessonId: z.string().min(1).optional(),
+});
+
+// ─── Subscription plans & features (admin console) ────────────────────────────
+const planKeyRe = /^[a-z0-9_]+$/;
+
+export const planCreateSchema = z.object({
+  key: z.string().trim().regex(planKeyRe, "key: lowercase letters, digits, underscore"),
+  name: z.string().trim().min(1, "name is required"),
+  rank: z.number().int().min(0),
+  description: z.string().trim().min(1).nullable().optional(),
+  priceAmount: z.number().int().min(0).nullable().optional(),
+  badge: z.string().trim().min(1).nullable().optional(),
+  order: z.number().int().optional(),
+  isActive: z.boolean().optional(),
+});
+export const planUpdateSchema = planCreateSchema.partial();
+
+export const featureCreateSchema = z.object({
+  key: z.string().trim().regex(planKeyRe, "key: lowercase letters, digits, underscore"),
+  name: z.string().trim().min(1, "name is required"),
+  description: z.string().trim().min(1).nullable().optional(),
+  icon: z.string().trim().min(1).nullable().optional(),
+  category: z.string().trim().min(1).nullable().optional(),
+  order: z.number().int().optional(),
+  enabled: z.boolean().optional(),
+});
+export const featureUpdateSchema = featureCreateSchema.partial();
+
+// Toggle one matrix cell (planId + featureId from the body).
+export const planFeatureSetSchema = z.object({
+  planId: z.string().min(1),
+  featureId: z.string().min(1),
+  enabled: z.boolean(),
 });
