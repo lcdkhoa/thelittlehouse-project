@@ -64,6 +64,58 @@ model User {
   @@schema("littlehouse")
 }
 
+// ─── Subscription plans & feature catalog (D-XX) ──────────────────────────────
+// Tier is independent of role: role = what your job allows, tier = which features
+// are unlocked. Plans are hierarchical (rank), but the PlanFeature matrix is
+// explicit. user.tier (String) equals a Plan.key. See docs/superpowers/specs/
+// 2026-06-29-subscription-feature-gating-design.md.
+
+model Plan {
+  id          String        @id @default(cuid())
+  key         String        @unique          // "free" | "premium" | "ultra"
+  name        String
+  rank        Int                            // 0/1/2 — picks cheapest plan that unlocks a feature
+  description String?
+  priceAmount Int?                           // VNĐ; null = free
+  badge       String?
+  order       Int           @default(0)
+  isActive    Boolean       @default(true)
+  features    PlanFeature[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  @@map("plans")
+  @@schema("littlehouse")
+}
+
+model Feature {
+  id          String        @id @default(cuid())
+  key         String        @unique          // stable, referenced by code (FEATURES const)
+  name        String
+  description String?
+  icon        String?
+  category    String?
+  order       Int           @default(0)
+  enabled     Boolean       @default(true)   // global soft-disable (locks for ALL plans)
+  plans       PlanFeature[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  @@map("features")
+  @@schema("littlehouse")
+}
+
+model PlanFeature {
+  id        String  @id @default(cuid())
+  planId    String
+  featureId String
+  enabled   Boolean @default(true)
+  plan      Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  feature   Feature @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  @@unique([planId, featureId])
+  @@index([featureId])
+  @@map("plan_features")
+  @@schema("littlehouse")
+}
+
 model Account {
   id                    String    @id @default(cuid())
   accountId             String
