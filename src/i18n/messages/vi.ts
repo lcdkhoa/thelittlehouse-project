@@ -277,7 +277,7 @@ export const vi = {
   },
   admin: {
     title: "Quản trị",
-    nav: { users: "Người dùng", courses: "Khóa học", notifications: "Thông báo" },
+    nav: { users: "Người dùng", courses: "Khóa học", notifications: "Thông báo", plans: "Gói & tính năng" },
     notifications: {
       title: "Gửi thông báo rộng rãi",
       subtitle: "Gửi một chiến dịch hoặc thông báo đến toàn bộ người dùng.",
@@ -398,6 +398,14 @@ export const vi = {
     impersonating: {
       banner: "Bạn đang duyệt web với tư cách của {email}.",
       stop: "Dừng đăng nhập với tư cách họ",
+    },
+    plans: {
+      title: "Gói & tính năng",
+      subtitle: "Quản lý gói đăng ký và tính năng nào thuộc gói nào.",
+      matrix: "Ma trận tính năng",
+      feature: "Tính năng",
+      saved: "Đã lưu",
+      saveFailed: "Lưu thất bại",
     },
   },
   courses: {

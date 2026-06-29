@@ -273,7 +273,7 @@ export const en: Messages = {
   },
   admin: {
     title: "Admin",
-    nav: { users: "Users", courses: "Courses", notifications: "Notifications" },
+    nav: { users: "Users", courses: "Courses", notifications: "Notifications", plans: "Plans & features" },
     notifications: {
       title: "Broadcasts",
       subtitle: "Send a campaign or announcement to all users.",
@@ -392,6 +392,14 @@ export const en: Messages = {
     impersonating: {
       banner: "You are impersonating {email}.",
       stop: "Stop impersonating",
+    },
+    plans: {
+      title: "Plans & features",
+      subtitle: "Manage subscription plans and which features each plan unlocks.",
+      matrix: "Feature matrix",
+      feature: "Feature",
+      saved: "Saved",
+      saveFailed: "Save failed",
     },
   },
   courses: {
