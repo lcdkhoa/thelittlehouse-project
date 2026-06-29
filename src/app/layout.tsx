@@ -4,6 +4,8 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import NextTopLoader from "nextjs-toploader";
 import Analytic from "@/components/Analytic";
 import { getLocale } from "@/i18n/server";
+import { getCurrentUser } from "@/lib/auth";
+import { getEntitlementSnapshot } from "@/lib/entitlements";
 import { rootMetadata } from "@/lib/page-metadata";
 import Providers from "./Providers";
 import "@/styles/css/index.css";
@@ -40,6 +42,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Locale is resolved server-side from the cookie (default vi) so the document
   // language and the initial render are correct without a flash.
   const locale = await getLocale();
+  const user = await getCurrentUser();
+  const entitlements = await getEntitlementSnapshot(user);
 
   return (
     <html lang={locale} className={fontVariables}>
@@ -48,7 +52,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <NextTopLoader showSpinner={false} />
-        <Providers initialLocale={locale}>{children}</Providers>
+        <Providers initialLocale={locale} entitlements={entitlements}>{children}</Providers>
         <SpeedInsights />
         <Suspense fallback={null}>
           <Analytic />
