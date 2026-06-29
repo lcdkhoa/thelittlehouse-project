@@ -1017,6 +1017,14 @@ export const vi = {
       leave: "Rời khỏi trang",
     },
   },
+  upgrade: {
+    title: "Nâng cấp gói",
+    comingSoon: "Cổng thanh toán sắp ra mắt.",
+    contact: "Vui lòng liên hệ quản trị viên để nâng cấp gói {plan}.",
+    contactGeneric: "Vui lòng liên hệ quản trị viên để nâng cấp.",
+    backToPricing: "Xem lại bảng giá",
+    currentPlan: "Gói hiện tại: {plan}",
+  },
   pricing: {
     title: "Bảng giá",
     subtitle: "Chọn gói phù hợp với bạn.",

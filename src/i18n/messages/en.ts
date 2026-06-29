@@ -973,6 +973,14 @@ export const en: Messages = {
       leave: "Leave",
     },
   },
+  upgrade: {
+    title: "Upgrade plan",
+    comingSoon: "Checkout is coming soon.",
+    contact: "Please contact an administrator to upgrade to {plan}.",
+    contactGeneric: "Please contact an administrator to upgrade.",
+    backToPricing: "Back to pricing",
+    currentPlan: "Current plan: {plan}",
+  },
   pricing: {
     title: "Pricing",
     subtitle: "Choose the plan that fits you.",
