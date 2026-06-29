@@ -2,6 +2,26 @@ html {
   scrollbar-gutter: stable;
 }
 
+/* MathLive: Word-style input — no on-screen virtual keyboard. Hide the in-field
+   toggle (⌨) and the global keyboard container so only the floating structure
+   toolbar + physical typing are used. See docs/editor-rich-content.md (D B1). */
+math-field::part(virtual-keyboard-toggle),
+math-field::part(menu-toggle) {
+  display: none !important;
+}
+
+math-field {
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.ML__keyboard {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-width: 320px;

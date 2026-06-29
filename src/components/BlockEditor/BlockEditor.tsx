@@ -179,7 +179,10 @@ function BlockEditor({
           minHeight: 320,
           px: { xs: 2, md: 4 },
           py: 3,
-          "& .ProseMirror": { outline: "none", minHeight: 280 },
+          // `flow-root` makes the content a block-formatting context so a tall
+          // left/right-floated image (ImageNode) is contained instead of
+          // spilling past the editor box. See ImageNode / imageFrameSx (floats).
+          "& .ProseMirror": { outline: "none", minHeight: 280, display: "flow-root" },
           "& .ProseMirror p.is-editor-empty:first-of-type::before": {
             content: "attr(data-placeholder)",
             color: "text.disabled",

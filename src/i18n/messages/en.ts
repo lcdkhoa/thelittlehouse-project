@@ -949,8 +949,21 @@ export const en: Messages = {
     },
     math: {
       placeholder: "Type an equation…",
-      inline: "Inline formula",
-      block: "Block formula",
+    },
+    mathStructures: {
+      fraction: "Fraction",
+      script: "Script",
+      radical: "Radical",
+      integral: "Integral",
+      largeOp: "Large operator",
+      bracket: "Bracket",
+      function: "Function",
+      accent: "Accent",
+      limitLog: "Limit and log",
+      operator: "Operator",
+      matrix: "Matrix",
+      symbol: "Symbol",
+      greek: "Greek",
     },
     block: {
       placeholder: "Start writing the lesson content…",

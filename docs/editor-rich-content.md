@@ -141,6 +141,15 @@ decision-log update (§7 here + D-89 umbrella in the north star).
 - [x] mhchem available (`\ce{2H2 + O2 -> 2H2O}`).
 - [x] MathLive dynamically imported (editor-only); player path uses KaTeX only.
 - [x] i18n (`editor.toolbar.math`, `editor.math.*`).
+- [x] **Input UX = Word-style structure menu, not the virtual keyboard (D B1).** The MathLive
+      on-screen virtual keyboard + corner menu are disabled (`mathVirtualKeyboardPolicy="manual"`,
+      `menuItems=[]`). A floating **structure toolbar** (`richText/MathStructureToolbar.tsx`, catalog
+      in `richText/mathStructures.ts`) appears above a `<math-field>` while it is focused: categories
+      (Fraction, Script, Radical, Integral, Large Operator, Bracket, Function, Accent, Limit/Log,
+      Operator, Matrix) + Symbol/Greek tabs. Each item inserts a LaTeX template via
+      `field.insert(latex, { selectionMode: "placeholder" })`; `#?` tokens become editable
+      placeholders (Tab between them — native MathLive). Gallery icons are rendered with KaTeX
+      (`#?` → `\square`), so previews look like Word's empty boxes. Physical typing still works.
 
 > **Delta vs original spec:** KaTeX CSS is imported **globally** in the root layout (≈23KB; the
 > heavier woff2 fonts still load on demand only when math glyphs appear) rather than lazily per
@@ -182,6 +191,7 @@ Append-only. Umbrella entry in the north star is **D-89**; granular decisions he
 | A3  | 2026-06-28 | **Chemistry = KaTeX mhchem (`\ce{}`) only for now; structural drawing (Ketcher) deferred to Phase E.**                                                                   | Formulas/equations cover the near-term ask; structure editor is a separate large effort (user: not urgent). |
 | A4  | 2026-06-28 | **Quiz keeps plain-string fields; math via inline `$…$` LaTeX rendered at display, not a block editor.**                                                                 | Preserves the quiz data model + grader; matches Moodle/Canvas convention. User agreed.                      |
 | A5  | 2026-06-28 | **Discussion gets a single lightweight image attach (chat-style), no rich text/math.**                                                                                   | Discussion is for Q&A, not data sharing (user constraint). Minimal schema change (`imageUrl`).              |
+| B1  | 2026-06-29 | **Math input UX = Word-style floating structure menu; MathLive's on-screen virtual keyboard is disabled.** Refines A2 (keeps MathLive as the field + LaTeX interchange + KaTeX render — only the input affordance changes). Floating toolbar inserts LaTeX templates with `#?` placeholders; physical typing still works. | User: the virtual keyboard is cumbersome; Word's point-and-click structures are clearer. No storage/render change — MathLive still emits LaTeX. |
 
 ## 8. Phase E — DEFERRED (TODO, do not start without sign-off)
 

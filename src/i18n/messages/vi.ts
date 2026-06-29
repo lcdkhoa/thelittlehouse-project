@@ -944,8 +944,21 @@ export const vi = {
     },
     math: {
       placeholder: "Nhập công thức…",
-      inline: "Công thức trong dòng",
-      block: "Công thức khối",
+    },
+    mathStructures: {
+      fraction: "Phân số",
+      script: "Mũ & chỉ số",
+      radical: "Căn",
+      integral: "Tích phân",
+      largeOp: "Toán tử lớn",
+      bracket: "Ngoặc",
+      function: "Hàm",
+      accent: "Dấu",
+      limitLog: "Giới hạn & log",
+      operator: "Toán tử",
+      matrix: "Ma trận",
+      symbol: "Ký hiệu",
+      greek: "Hy Lạp",
     },
     block: {
       placeholder: "Bắt đầu viết nội dung bài học…",

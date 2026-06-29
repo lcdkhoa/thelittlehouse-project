@@ -531,7 +531,9 @@ function LessonBody({
   if (isEmptyDoc(content)) {
     return <EmptyNote text={t("courses.player.readingComingSoon")} />;
   }
-  return <Box sx={{ maxWidth: 720 }}>{renderDoc(content)}</Box>;
+  // `flow-root` contains tall left/right-floated images (ImageNode/imageFrameSx)
+  // so they don't spill past the reading body — mirrors the editor container.
+  return <Box sx={{ maxWidth: 720, display: "flow-root" }}>{renderDoc(content)}</Box>;
 }
 
 function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
