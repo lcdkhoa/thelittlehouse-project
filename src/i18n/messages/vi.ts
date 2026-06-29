@@ -1017,6 +1017,15 @@ export const vi = {
       leave: "Rời khỏi trang",
     },
   },
+  subscription: {
+    locked: "Tính năng nâng cao",
+    needPlan: "Cần {plan}",
+    upgradeTitle: "Nâng cấp để mở khóa",
+    upgradeBody: "Tính năng này thuộc {plan}. Nâng cấp gói để sử dụng.",
+    upgradeBodyGeneric: "Tính năng này cần gói cao hơn gói hiện tại của bạn.",
+    viewPlans: "Xem các gói",
+    cancel: "Để sau",
+  },
   editor: {
     toolbar: {
       undo: "Hoàn tác hành động (Tổ hợp phím Ctrl+Z)",

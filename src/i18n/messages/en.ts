@@ -973,6 +973,15 @@ export const en: Messages = {
       leave: "Leave",
     },
   },
+  subscription: {
+    locked: "Premium feature",
+    needPlan: "Requires {plan}",
+    upgradeTitle: "Upgrade to unlock",
+    upgradeBody: "This feature is part of {plan}. Upgrade your plan to use it.",
+    upgradeBodyGeneric: "This feature requires a higher plan than your current one.",
+    viewPlans: "View plans",
+    cancel: "Maybe later",
+  },
   editor: {
     toolbar: {
       undo: "Undo (Ctrl+Z)",
