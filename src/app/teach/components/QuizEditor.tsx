@@ -1213,6 +1213,33 @@ function QuizEditor({
     return () => clearTimeout(id);
   }, [autosaveEnabled, autosaveIntervalSec, dirty, fillInvalid, saving, loading]);
 
+  // Ctrl+S key binding to save quiz
+  const saveStateRef = useRef({ saving, loading, dirty, fillInvalid });
+  useEffect(() => {
+    saveStateRef.current = { saving, loading, dirty, fillInvalid };
+  }, [saving, loading, dirty, fillInvalid]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        const {
+          saving: curSaving,
+          loading: curLoading,
+          dirty: curDirty,
+          fillInvalid: curFillInvalid,
+        } = saveStateRef.current;
+        if (!curSaving && !curLoading && curDirty && !curFillInvalid) {
+          void saveRef.current(false);
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   if (loading) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
@@ -1350,13 +1377,17 @@ function QuizEditor({
           borderColor: "divider",
         }}
       >
-        <Button
-          variant="contained"
-          onClick={() => save()}
-          disabled={saving || loading || !dirty || fillInvalid}
-        >
-          {saving ? t("common.saving") : t("teach.quiz.save")}
-        </Button>
+        <Tooltip title={t("teach.quiz.saveTooltip")} arrow>
+          <span style={{ display: "inline-flex" }}>
+            <Button
+              variant="contained"
+              onClick={() => save()}
+              disabled={saving || loading || !dirty || fillInvalid}
+            >
+              {saving ? t("common.saving") : t("teach.quiz.save")}
+            </Button>
+          </span>
+        </Tooltip>
         {fillInvalid ? (
           <Typography variant="caption" sx={{ color: "warning.dark", fontWeight: 600 }}>
             {t("teach.quiz.fixBlanks")}

@@ -120,17 +120,18 @@ export default function Toolbar({ editor }: { editor: Editor | null }) {
       <Sep />
 
       {([1, 2, 3] as const).map((level) => (
-        <ToggleButton
-          key={level}
-          value={`h${level}`}
-          size="small"
-          selected={editor.isActive("heading", { level })}
-          onMouseDown={(e) => e.preventDefault()}
-          onChange={() => editor.chain().focus().toggleHeading({ level }).run()}
-          sx={{ border: 0, px: 1, py: 0.25, fontSize: 13, fontWeight: 700 }}
-        >
-          H{level}
-        </ToggleButton>
+        <Tooltip key={level} title={t(`editor.toolbar.heading${level}`)}>
+          <ToggleButton
+            value={`h${level}`}
+            size="small"
+            selected={editor.isActive("heading", { level })}
+            onMouseDown={(e) => e.preventDefault()}
+            onChange={() => editor.chain().focus().toggleHeading({ level }).run()}
+            sx={{ border: 0, px: 1, py: 0.25, fontSize: 13, fontWeight: 700 }}
+          >
+            H{level}
+          </ToggleButton>
+        </Tooltip>
       ))}
       <Sep />
 

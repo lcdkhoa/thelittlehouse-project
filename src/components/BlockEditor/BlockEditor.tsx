@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Button, CircularProgress, Stack } from "@mui/material";
+import { Box, Button, CircularProgress, Stack, Tooltip } from "@mui/material";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { memo, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
@@ -155,6 +155,28 @@ function BlockEditor({
     };
   }, [editor]);
 
+  // Ctrl+S key binding to save content
+  const saveStateRef = useRef({ saving, loading, dirty });
+  useEffect(() => {
+    saveStateRef.current = { saving, loading, dirty };
+  }, [saving, loading, dirty]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        const { saving: curSaving, loading: curLoading, dirty: curDirty } = saveStateRef.current;
+        if (!curSaving && !curLoading && curDirty) {
+          void saveRef.current(false);
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   return (
     <Box
       sx={{
@@ -254,13 +276,17 @@ function BlockEditor({
           borderBottomRightRadius: "inherit",
         }}
       >
-        <Button
-          variant="contained"
-          onClick={() => save(false)}
-          disabled={saving || loading || !dirty}
-        >
-          {saving ? t("editor.block.saving") : t("editor.block.saveButton")}
-        </Button>
+        <Tooltip title={t("editor.block.saveTooltip")} arrow>
+          <span style={{ display: "inline-flex" }}>
+            <Button
+              variant="contained"
+              onClick={() => save(false)}
+              disabled={saving || loading || !dirty}
+            >
+              {saving ? t("editor.block.saving") : t("editor.block.saveButton")}
+            </Button>
+          </span>
+        </Tooltip>
         <SaveStatus dirty={dirty} savedAt={savedAt} />
       </Stack>
     </Box>
