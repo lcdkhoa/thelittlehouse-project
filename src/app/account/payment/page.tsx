@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Button, Paper, Typography } from "@mui/material";
 import PaymentSection from "@/components/Auth/PaymentSection";
 import PageContainer from "@/components/PageContainer";
@@ -30,7 +29,7 @@ export default async function AccountPaymentPage() {
         <Typography sx={{ mb: 2 }}>
           {t("upgrade.currentPlan", { plan: plan?.name ?? user?.tier ?? "free" })}
         </Typography>
-        <Button component={Link} href="/pricing" variant="contained">
+        <Button href="/pricing" variant="contained">
           {t("pricing.title")}
         </Button>
       </Paper>

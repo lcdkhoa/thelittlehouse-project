@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Button, Paper, Typography } from "@mui/material";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
@@ -34,7 +33,7 @@ export default async function UpgradePage({
         <Typography sx={{ mb: 2 }}>
           {plan ? t("upgrade.contact", { plan: plan.name }) : t("upgrade.contactGeneric")}
         </Typography>
-        <Button component={Link} href="/pricing" variant="outlined">
+        <Button href="/pricing" variant="outlined">
           {t("upgrade.backToPricing")}
         </Button>
       </Paper>
