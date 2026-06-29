@@ -78,8 +78,7 @@ export default function MathStructureToolbar({ onInsert }: { onInsert: (latex: s
       sx={{
         display: "flex",
         flexDirection: "column",
-        width: "max-content",
-        maxWidth: "min(640px, 92vw)",
+        width: "100%",
         borderRadius: 2,
         border: 1,
         borderColor: "divider",
@@ -92,6 +91,7 @@ export default function MathStructureToolbar({ onInsert }: { onInsert: (latex: s
         sx={{
           display: "flex",
           alignItems: "center",
+          justifyContent: "space-around",
           gap: 0.5,
           px: 1,
           height: 72,
@@ -113,7 +113,7 @@ export default function MathStructureToolbar({ onInsert }: { onInsert: (latex: s
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => setOpenKey(active ? null : cat.key)}
                 sx={{
-                  flex: "0 0 auto",
+                  flex: "1 1 auto",
                   minWidth: 50,
                   height: 60,
                   px: 1,
@@ -161,35 +161,35 @@ export default function MathStructureToolbar({ onInsert }: { onInsert: (latex: s
               overflowY: "auto",
             }}
           >
-             {current.items.map((it, i) => (
-                <Box
-                  key={`${current.key}-${i}`}
-                  role="button"
-                  tabIndex={-1}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => {
-                    onInsert(it.latex);
-                    setOpenKey(null);
-                  }}
-                  sx={{
-                    minWidth: 0,
-                    minHeight: 52,
-                    py: 1,
-                    px: 0.75,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    borderRadius: 1,
-                    cursor: "pointer",
-                    border: 1,
-                    borderColor: "divider",
-                    bgcolor: "background.default",
-                    transition: "background-color 120ms, border-color 120ms",
-                    "&:hover": { bgcolor: "action.hover", borderColor: "primary.main" },
-                  }}
-                >
-                  <KatexIcon latex={it.latex} size={cols >= 6 ? 16 : 18} />
-                </Box>
+            {current.items.map((it, i) => (
+              <Box
+                key={`${current.key}-${i}`}
+                role="button"
+                tabIndex={-1}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onInsert(it.latex);
+                  setOpenKey(null);
+                }}
+                sx={{
+                  minWidth: 0,
+                  minHeight: 52,
+                  py: 1,
+                  px: 0.75,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: 1,
+                  cursor: "pointer",
+                  border: 1,
+                  borderColor: "divider",
+                  bgcolor: "background.default",
+                  transition: "background-color 120ms, border-color 120ms",
+                  "&:hover": { bgcolor: "action.hover", borderColor: "primary.main" },
+                }}
+              >
+                <KatexIcon latex={it.latex} size={cols >= 6 ? 16 : 18} />
+              </Box>
             ))}
           </Box>
         </Box>

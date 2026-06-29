@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, DeleteOutlined, UploadFileOutlined } from "@mui/icons-material";
+import { Add, CalculateOutlined, DeleteOutlined, UploadFileOutlined } from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -9,14 +9,17 @@ import {
   Divider,
   FormControlLabel,
   IconButton,
+  InputAdornment,
   MenuItem,
   Paper,
   Radio,
   Stack,
   Switch,
+  Tooltip,
   Typography,
 } from "@mui/material";
 import MathText, { hasMath } from "@/components/BlockEditor/render/MathText";
+import MathInputDialog from "@/components/quiz/MathInputDialog";
 import { AUTOSAVE_DEFAULT_INTERVAL, clampInterval } from "@/lib/autosave-pref";
 import ModernTextField from "@/components/ModernTextField";
 import ModernDialog from "@/components/ModernDialog";
@@ -38,20 +41,40 @@ type TFn = (key: string, params?: Record<string, string | number>) => string;
 
 /** Live KaTeX preview shown under a quiz field when it contains `$…$` math. */
 function MathPreview({ text }: { text: string }) {
+  const { t } = useTranslation();
   if (!hasMath(text)) return null;
   return (
     <Box
       sx={{
-        mt: 0.5,
-        px: 1,
-        py: 0.5,
-        borderRadius: 1,
-        bgcolor: "action.hover",
-        fontSize: 14,
-        lineHeight: 1.6,
+        mt: 1,
+        p: 1.5,
+        borderRadius: 1.5,
+        border: "1px dashed",
+        borderColor: "divider",
+        bgcolor: "background.paper",
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        gap: 0.75,
       }}
     >
-      <MathText text={text} />
+      <Typography
+        variant="caption"
+        sx={{
+          fontFamily: "monospace",
+          fontSize: "10px",
+          fontWeight: 700,
+          letterSpacing: "0.06em",
+          color: "primary.main",
+          textTransform: "uppercase",
+          userSelect: "none",
+        }}
+      >
+        {t("teach.quiz.mathPreview")}
+      </Typography>
+      <Box sx={{ color: "text.primary" }}>
+        <MathText text={text} />
+      </Box>
     </Box>
   );
 }
@@ -96,6 +119,7 @@ const QuestionEditorItem = memo(
     deleteQuestion,
     setOption,
     t,
+    onOpenMathEditor,
   }: {
     q: Question;
     qi: number;
@@ -105,8 +129,16 @@ const QuestionEditorItem = memo(
     deleteQuestion: (qi: number) => void;
     setOption: (qi: number, oi: number, patch: Partial<Option>) => void;
     t: (key: string, params?: Record<string, string | number>) => string;
+    onOpenMathEditor: (
+      currentValue: string,
+      onConfirm: (newValue: string) => void,
+      inputElement: HTMLTextAreaElement | HTMLInputElement | null
+    ) => void;
   }) => {
     const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
+    const promptRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+    const explanationRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+    const optionRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
     return (
       <Paper
         variant="outlined"
@@ -154,6 +186,7 @@ const QuestionEditorItem = memo(
         <Stack spacing={1.5}>
           <Box>
             <ModernTextField
+              inputRef={promptRef}
               label={t("teach.quiz.prompt")}
               value={q.prompt}
               onChange={(e) => updateQuestion(qi, { prompt: e.target.value })}
@@ -161,6 +194,29 @@ const QuestionEditorItem = memo(
               fullWidth
               kind="textarea"
               minRows={2}
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.5 }}>
+                      <Tooltip title={t("teach.quiz.insertFormula")} arrow>
+                        <IconButton
+                          size="small"
+                          onClick={() =>
+                            onOpenMathEditor(
+                              q.prompt,
+                              (val) => updateQuestion(qi, { prompt: val }),
+                              promptRef.current
+                            )
+                          }
+                          sx={{ color: "text.secondary" }}
+                        >
+                          <CalculateOutlined fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </InputAdornment>
+                  ),
+                },
+              }}
             />
             <MathPreview text={q.prompt} />
           </Box>
@@ -215,7 +271,13 @@ const QuestionEditorItem = memo(
           {q.type === "FILL_BLANK" ? (
             <FillBlankFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} />
           ) : q.type === "MATCHING" ? (
-            <MatchingFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} />
+            <MatchingFields
+              q={q}
+              qi={qi}
+              updateQuestion={updateQuestion}
+              t={t}
+              onOpenMathEditor={onOpenMathEditor}
+            />
           ) : (
             <>
               <Divider textAlign="left">
@@ -241,16 +303,45 @@ const QuestionEditorItem = memo(
                         <MenuItem value="true">{t("teach.quiz.true")}</MenuItem>
                         <MenuItem value="false">{t("teach.quiz.false")}</MenuItem>
                       </ModernTextField>
-                      <ModernTextField
-                        value={o.text}
-                        onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                        placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                        required
-                        fullWidth
-                        size="small"
-                        kind="textarea"
-                        minRows={1}
-                      />
+                      <Box sx={{ flex: 1 }}>
+                        <ModernTextField
+                          inputRef={(el) => {
+                            optionRefs.current[oi] = el;
+                          }}
+                          value={o.text}
+                          onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                          placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                          required
+                          fullWidth
+                          size="small"
+                          kind="textarea"
+                          minRows={1}
+                          slotProps={{
+                            input: {
+                              endAdornment: (
+                                <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.25 }}>
+                                  <Tooltip title={t("teach.quiz.insertFormula")} arrow>
+                                    <IconButton
+                                      size="small"
+                                      onClick={() =>
+                                        onOpenMathEditor(
+                                          o.text,
+                                          (val) => setOption(qi, oi, { text: val }),
+                                          optionRefs.current[oi]
+                                        )
+                                      }
+                                      sx={{ color: "text.secondary" }}
+                                    >
+                                      <CalculateOutlined fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                </InputAdornment>
+                              ),
+                            },
+                          }}
+                        />
+                        <MathPreview text={o.text} />
+                      </Box>
                       <IconButton
                         size="small"
                         color="error"
@@ -299,16 +390,45 @@ const QuestionEditorItem = memo(
                         label=""
                         sx={{ m: 0 }}
                       />
-                      <ModernTextField
-                        value={o.text}
-                        onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                        placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                        required
-                        fullWidth
-                        size="small"
-                        kind="textarea"
-                        minRows={1}
-                      />
+                      <Box sx={{ flex: 1 }}>
+                        <ModernTextField
+                          inputRef={(el) => {
+                            optionRefs.current[oi] = el;
+                          }}
+                          value={o.text}
+                          onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                          placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                          required
+                          fullWidth
+                          size="small"
+                          kind="textarea"
+                          minRows={1}
+                          slotProps={{
+                            input: {
+                              endAdornment: (
+                                <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.25 }}>
+                                  <Tooltip title={t("teach.quiz.insertFormula")} arrow>
+                                    <IconButton
+                                      size="small"
+                                      onClick={() =>
+                                        onOpenMathEditor(
+                                          o.text,
+                                          (val) => setOption(qi, oi, { text: val }),
+                                          optionRefs.current[oi]
+                                        )
+                                      }
+                                      sx={{ color: "text.secondary" }}
+                                    >
+                                      <CalculateOutlined fontSize="small" />
+                                    </IconButton>
+                                  </Tooltip>
+                                </InputAdornment>
+                              ),
+                            },
+                          }}
+                        />
+                        <MathPreview text={o.text} />
+                      </Box>
                       <IconButton
                         size="small"
                         color="error"
@@ -339,14 +459,41 @@ const QuestionEditorItem = memo(
             </>
           )}
 
-          <ModernTextField
-            label={t("teach.quiz.explanation")}
-            value={q.explanation}
-            onChange={(e) => updateQuestion(qi, { explanation: e.target.value })}
-            fullWidth
-            kind="textarea"
-            minRows={1}
-          />
+          <Box>
+            <ModernTextField
+              inputRef={explanationRef}
+              label={t("teach.quiz.explanation")}
+              value={q.explanation}
+              onChange={(e) => updateQuestion(qi, { explanation: e.target.value })}
+              fullWidth
+              kind="textarea"
+              minRows={1}
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.5 }}>
+                      <Tooltip title={t("teach.quiz.insertFormula")} arrow>
+                        <IconButton
+                          size="small"
+                          onClick={() =>
+                            onOpenMathEditor(
+                              q.explanation,
+                              (val) => updateQuestion(qi, { explanation: val }),
+                              explanationRef.current
+                            )
+                          }
+                          sx={{ color: "text.secondary" }}
+                        >
+                          <CalculateOutlined fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+            <MathPreview text={q.explanation} />
+          </Box>
         </Stack>
       </Paper>
     );
@@ -454,12 +601,20 @@ function MatchingFields({
   qi,
   updateQuestion,
   t,
+  onOpenMathEditor,
 }: {
   q: Question;
   qi: number;
   updateQuestion: (qi: number, patch: Partial<Question>) => void;
   t: TFn;
+  onOpenMathEditor: (
+    currentValue: string,
+    onConfirm: (newValue: string) => void,
+    inputElement: HTMLTextAreaElement | HTMLInputElement | null
+  ) => void;
 }) {
+  const pairLeftRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
+  const pairRightRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
   return (
     <Box>
       <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
@@ -478,31 +633,95 @@ function MatchingFields({
             direction={{ xs: "column", sm: "row" }}
             sx={{ alignItems: { sm: "center" }, gap: 1 }}
           >
-            <ModernTextField
-              value={p.left}
-              onChange={(e) =>
-                updateQuestion(qi, {
-                  pairs: q.pairs.map((x, j) => (j === pi ? { ...x, left: e.target.value } : x)),
-                })
-              }
-              placeholder={t("teach.quiz.pairLeft")}
-              required
-              fullWidth
-              size="small"
-            />
+            <Box sx={{ flex: 1 }}>
+              <ModernTextField
+                inputRef={(el) => {
+                  pairLeftRefs.current[pi] = el;
+                }}
+                value={p.left}
+                onChange={(e) =>
+                  updateQuestion(qi, {
+                    pairs: q.pairs.map((x, j) => (j === pi ? { ...x, left: e.target.value } : x)),
+                  })
+                }
+                placeholder={t("teach.quiz.pairLeft")}
+                required
+                fullWidth
+                size="small"
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <Tooltip title={t("teach.quiz.insertFormula")} arrow>
+                          <IconButton
+                            size="small"
+                            onClick={() =>
+                              onOpenMathEditor(
+                                p.left,
+                                (val) =>
+                                  updateQuestion(qi, {
+                                    pairs: q.pairs.map((x, j) => (j === pi ? { ...x, left: val } : x)),
+                                  }),
+                                pairLeftRefs.current[pi]
+                              )
+                            }
+                            sx={{ color: "text.secondary" }}
+                          >
+                            <CalculateOutlined fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+              <MathPreview text={p.left} />
+            </Box>
             <Typography sx={{ color: "text.disabled", px: 0.5 }}>↔</Typography>
-            <ModernTextField
-              value={p.right}
-              onChange={(e) =>
-                updateQuestion(qi, {
-                  pairs: q.pairs.map((x, j) => (j === pi ? { ...x, right: e.target.value } : x)),
-                })
-              }
-              placeholder={t("teach.quiz.pairRight")}
-              required
-              fullWidth
-              size="small"
-            />
+            <Box sx={{ flex: 1 }}>
+              <ModernTextField
+                inputRef={(el) => {
+                  pairRightRefs.current[pi] = el;
+                }}
+                value={p.right}
+                onChange={(e) =>
+                  updateQuestion(qi, {
+                    pairs: q.pairs.map((x, j) => (j === pi ? { ...x, right: e.target.value } : x)),
+                  })
+                }
+                placeholder={t("teach.quiz.pairRight")}
+                required
+                fullWidth
+                size="small"
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <Tooltip title={t("teach.quiz.insertFormula")} arrow>
+                          <IconButton
+                            size="small"
+                            onClick={() =>
+                              onOpenMathEditor(
+                                p.right,
+                                (val) =>
+                                  updateQuestion(qi, {
+                                    pairs: q.pairs.map((x, j) => (j === pi ? { ...x, right: val } : x)),
+                                  }),
+                                pairRightRefs.current[pi]
+                              )
+                            }
+                            sx={{ color: "text.secondary" }}
+                          >
+                            <CalculateOutlined fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+              />
+              <MathPreview text={p.right} />
+            </Box>
             <IconButton
               size="small"
               color="error"
@@ -609,6 +828,53 @@ function QuizEditor({
     questions: Question[];
   } | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
+
+  // visual math input dialog state
+  const [mathTarget, setMathTarget] = useState<{
+    value: string;
+    onConfirm: (newValue: string) => void;
+    inputElement: HTMLTextAreaElement | HTMLInputElement | null;
+  } | null>(null);
+
+  const handleOpenMathEditor = useCallback(
+    (
+      currentValue: string,
+      onConfirm: (newValue: string) => void,
+      inputElement: HTMLTextAreaElement | HTMLInputElement | null
+    ) => {
+      setMathTarget({ value: currentValue, onConfirm, inputElement });
+    },
+    []
+  );
+
+  const handleConfirmMath = useCallback(
+    (latex: string, isBlock: boolean) => {
+      if (!mathTarget) return;
+      const formatted = isBlock ? `$$${latex}$$` : `$${latex}$`;
+      const input = mathTarget.inputElement;
+      let newValue = mathTarget.value;
+      let newCursorPos = formatted.length;
+
+      if (input) {
+        const start = input.selectionStart ?? 0;
+        const end = input.selectionEnd ?? 0;
+        newValue = mathTarget.value.substring(0, start) + formatted + mathTarget.value.substring(end);
+        newCursorPos = start + formatted.length;
+      } else {
+        newValue = mathTarget.value + formatted;
+      }
+
+      mathTarget.onConfirm(newValue);
+
+      if (input) {
+        setTimeout(() => {
+          input.focus();
+          input.setSelectionRange(newCursorPos, newCursorPos);
+        }, 50);
+      }
+    },
+    [mathTarget]
+  );
 
   // ─── .docx import ───────────────────────────────────────────────────────────
   // Teachers can seed the builder from a Word test. The server parses the file
@@ -1059,6 +1325,7 @@ function QuizEditor({
               deleteQuestion={deleteQuestion}
               setOption={setOption}
               t={t}
+              onOpenMathEditor={handleOpenMathEditor}
             />
           ))}
 
@@ -1125,6 +1392,14 @@ function QuizEditor({
           {t("teach.quiz.import.dialogBody", { count: questions.length })}
         </Typography>
       </ModernDialog>
+
+      <MathInputDialog
+        open={mathTarget !== null}
+        onClose={() => setMathTarget(null)}
+        onConfirm={handleConfirmMath}
+        initialLatex=""
+        initialIsBlock={false}
+      />
     </Stack>
   );
 }

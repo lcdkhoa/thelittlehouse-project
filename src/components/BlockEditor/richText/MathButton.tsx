@@ -1,6 +1,6 @@
 "use client";
 
-import { Calculate } from "@mui/icons-material";
+import { CalculateOutlined } from "@mui/icons-material";
 import { IconButton, Tooltip } from "@mui/material";
 import type { Editor } from "@tiptap/react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -37,7 +37,7 @@ export default function MathButton({ editor }: { editor: Editor }) {
             },
           }}
         >
-          <Calculate fontSize="small" />
+          <CalculateOutlined fontSize="small" />
         </IconButton>
       </span>
     </Tooltip>
