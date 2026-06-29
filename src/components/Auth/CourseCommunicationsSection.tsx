@@ -22,7 +22,6 @@ interface CourseRow {
   title: string;
   slug: string;
   coverImage?: string | null;
-  category?: string | null;
   ownerName?: string; // fallback owner
 }
 
@@ -126,7 +125,7 @@ export default function CourseCommunicationsSection() {
         <Stack divider={<Divider sx={{ my: 1.5 }} />} spacing={1.5}>
           {courses.map((course) => {
             const val = selections[course.id] || "all";
-            const owner = course.ownerName || course.category || "Instructor";
+            const owner = course.ownerName || "Instructor";
             return (
               <Box
                 key={course.id}

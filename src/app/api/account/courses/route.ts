@@ -25,7 +25,6 @@ export async function GET(req: NextRequest) {
             title: true,
             slug: true,
             coverImage: true,
-            category: true,
             excerpt: true,
           },
         },

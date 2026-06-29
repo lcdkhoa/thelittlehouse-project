@@ -159,6 +159,44 @@ enum Visibility {
   @@schema("littlehouse")
 }
 
+// Course level / target audience (cấp học). Orthogonal to `Category` (subject) —
+// VN education separates môn/lĩnh vực from cấp học. See Decision Log D-96.
+//   TIEU_HOC     — Tiểu học (primary)
+//   THCS         — Trung học cơ sở (lower secondary)
+//   THPT         — Trung học phổ thông (upper secondary)
+//   DAI_HOC      — Đại học / Cao đẳng (tertiary)
+//   NGUOI_DI_LAM — Người đi làm (professional)
+//   MOI_CAP      — Mọi cấp / mọi đối tượng (all levels, default)
+enum CourseLevel {
+  TIEU_HOC
+  THCS
+  THPT
+  DAI_HOC
+  NGUOI_DI_LAM
+  MOI_CAP
+
+  @@schema("littlehouse")
+}
+
+// Controlled vocabulary for course subject classification (lĩnh vực/môn), replacing
+// the old free-text `Course.category`. Seeded from a GDPT-2018-aligned set; admin CRUD
+// is deferred (see Decision Log D-96). `name`/`groupName` are LocalizedString JSON
+// ({ en, vi }); `group` groups categories for grouped rendering in the editor + filters.
+model Category {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      Json
+  group     String
+  groupName Json
+  icon      String?
+  sortOrder Int      @default(0)
+  courses   Course[]
+
+  @@index([group])
+  @@map("categories")
+  @@schema("littlehouse")
+}
+
 model Course {
   id          String       @id @default(cuid())
   slug        String       @unique
@@ -169,7 +207,12 @@ model Course {
   // Focal point for the cover image as a CSS background/object-position
   // ("x% y%"), set via the editor's drag-to-reposition control. null = center.
   coverPosition String?
-  category    String?
+  // Subject classification (lĩnh vực). FK to the controlled `Category` table; null = uncategorized.
+  // Replaces the old free-text `category` string (see Decision Log D-96).
+  categoryId  String?
+  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  // Level / target audience (cấp học) — orthogonal axis to `category`.
+  level       CourseLevel  @default(MOI_CAP)
   tags        String[]     @default([])
   visibility  Visibility   @default(DRAFT)
   sortOrder   Int          @default(0)
@@ -183,6 +226,7 @@ model Course {
   updatedAt   DateTime     @updatedAt
 
   @@index([ownerId])
+  @@index([categoryId])
   @@map("courses")
   @@schema("littlehouse")
 }

@@ -39,6 +39,8 @@ import {
   IconButton,
   InputAdornment,
   LinearProgress,
+  ListSubheader,
+  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -73,6 +75,7 @@ import { useRouter } from "nextjs-toploader/app";
 import {
   Fragment,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -85,9 +88,10 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { useTranslation } from "@/contexts/LocaleContext";
+import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
-import { LESSON_TYPES } from "@/lib/validation";
+import { LESSON_TYPES, COURSE_LEVELS } from "@/lib/validation";
+import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import type { SafeCourseDetail } from "@/utils/get-course";
 import type { LessonReadiness } from "@/utils/get-course-readiness";
 
@@ -191,16 +195,28 @@ function DragHandle({
   );
 }
 
+/** A subject-category option for the picker (grouped via `group`/`groupName`). */
+type CategoryOption = {
+  id: string;
+  slug: string;
+  name: LocalizedString;
+  group: string;
+  groupName: LocalizedString;
+};
+
 export default function CourseEditor({
   course,
   readiness,
+  categories,
 }: {
   course: SafeCourseDetail;
   readiness: LessonReadiness | null;
+  categories: CategoryOption[];
 }) {
   const router = useRouter();
   const snackbar = useSnackbar();
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -231,13 +247,25 @@ export default function CourseEditor({
     description: course.description ?? "",
     coverImage: course.coverImage ?? "",
     coverPosition: course.coverPosition ?? "50% 50%",
-    category: course.category ?? "",
+    categoryId: course.categoryId ?? "",
+    level: course.level,
     tags: course.tags.join(", "),
     visibility: course.visibility,
   });
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+
+  // Group the subject categories for the picker (already ordered group → sortOrder).
+  const categoryGroups = useMemo(() => {
+    const groups: { group: string; groupName: LocalizedString; items: CategoryOption[] }[] = [];
+    for (const cat of categories) {
+      const last = groups[groups.length - 1];
+      if (last && last.group === cat.group) last.items.push(cat);
+      else groups.push({ group: cat.group, groupName: cat.groupName, items: [cat] });
+    }
+    return groups;
+  }, [categories]);
 
   const getChangedFields = () => {
     const changes: string[] = [];
@@ -251,7 +279,8 @@ export default function CourseEditor({
     ) {
       changes.push("coverImage");
     }
-    if (meta.category !== (course.category ?? "")) changes.push("category");
+    if (meta.categoryId !== (course.categoryId ?? "")) changes.push("category");
+    if (meta.level !== course.level) changes.push("level");
     if (meta.tags !== course.tags.join(", ")) changes.push("tags");
     if (meta.visibility !== course.visibility) changes.push("visibility");
     return changes;
@@ -291,7 +320,8 @@ export default function CourseEditor({
         description: meta.description || undefined,
         coverImage: meta.coverImage || null,
         coverPosition: meta.coverImage ? meta.coverPosition : null,
-        category: meta.category || undefined,
+        categoryId: meta.categoryId || null,
+        level: meta.level,
         tags: meta.tags
           .split(",")
           .map((t) => t.trim())
@@ -733,11 +763,39 @@ export default function CourseEditor({
           <Box>
             <FieldLabel label={t("teach.fields.category")} hint={t("teach.fields.tips.category")} />
             <ModernTextField
-              value={meta.category}
-              onChange={(e) => setMeta({ ...meta, category: e.target.value })}
+              select
               fullWidth
-              sx={meta.category !== (course.category ?? "") ? dirtyFieldSx : undefined}
-            />
+              value={meta.categoryId}
+              onChange={(e) => setMeta({ ...meta, categoryId: e.target.value })}
+              slotProps={{ select: { displayEmpty: true } }}
+              sx={meta.categoryId !== (course.categoryId ?? "") ? dirtyFieldSx : undefined}
+            >
+              <MenuItem value="">{t("teach.fields.categoryNone")}</MenuItem>
+              {categoryGroups.flatMap((g) => [
+                <ListSubheader key={g.group}>{resolveLocale(g.groupName, locale)}</ListSubheader>,
+                ...g.items.map((c) => (
+                  <MenuItem key={c.id} value={c.id}>
+                    {resolveLocale(c.name, locale)}
+                  </MenuItem>
+                )),
+              ])}
+            </ModernTextField>
+          </Box>
+          <Box>
+            <FieldLabel label={t("teach.fields.level")} hint={t("teach.fields.tips.level")} />
+            <ModernTextField
+              select
+              fullWidth
+              value={meta.level}
+              onChange={(e) => setMeta({ ...meta, level: e.target.value as typeof meta.level })}
+              sx={meta.level !== course.level ? dirtyFieldSx : undefined}
+            >
+              {COURSE_LEVELS.map((lvl) => (
+                <MenuItem key={lvl} value={lvl}>
+                  {t(`courses.index.levels.${lvl}`)}
+                </MenuItem>
+              ))}
+            </ModernTextField>
           </Box>
           <Box>
             <FieldLabel label={t("teach.fields.tags")} hint={t("teach.fields.tips.tags")} />

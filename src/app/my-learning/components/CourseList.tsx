@@ -94,7 +94,7 @@ export default function CourseList({
                     color="text.secondary"
                     sx={{ display: "block", mb: 0.25 }}
                   >
-                    {e.course.owner?.name || e.course.category || t("courses.index.title")}
+                    {e.course.owner?.name || t("courses.index.title")}
                   </Typography>
                   <Typography variant="h6" sx={{ fontSize: "1rem", fontWeight: 700, mb: 1 }}>
                     {e.course.title}

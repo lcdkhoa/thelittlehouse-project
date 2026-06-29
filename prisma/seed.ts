@@ -7,6 +7,7 @@ loadEnv();
 
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
+import { SEED_CATEGORIES } from "./seed-content/categories";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -35,8 +36,35 @@ async function seedAdmin() {
   console.log(`✓ Promoted to admin: ${email}`);
 }
 
+/**
+ * Upsert the controlled course-category vocabulary (see Decision Log D-96). Keyed
+ * by `slug` so re-seeding is idempotent and name/group/order edits propagate.
+ */
+async function seedCategories() {
+  for (const c of SEED_CATEGORIES) {
+    await prisma.category.upsert({
+      where: { slug: c.slug },
+      create: {
+        slug: c.slug,
+        name: c.name,
+        group: c.group,
+        groupName: c.groupName,
+        sortOrder: c.sortOrder,
+      },
+      update: {
+        name: c.name,
+        group: c.group,
+        groupName: c.groupName,
+        sortOrder: c.sortOrder,
+      },
+    });
+  }
+  console.log(`✓ Seeded ${SEED_CATEGORIES.length} course categories`);
+}
+
 async function main() {
   await seedAdmin();
+  await seedCategories();
 }
 
 main()

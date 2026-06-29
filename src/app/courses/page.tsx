@@ -10,7 +10,7 @@ import CoursesIndexClient from "./components/CoursesIndexClient";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ q?: string; category?: string }>;
+type SearchParams = Promise<{ q?: string; category?: string; level?: string }>;
 
 export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("courses.index.title");
@@ -28,6 +28,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
   const sp = await searchParams;
   const query = sp.q || "";
   const categoryFilter = sp.category || "";
+  const levelFilter = sp.level || "";
 
   const baseWhere = courseListWhere(user);
   const andConditions: Prisma.CourseWhereInput[] = [baseWhere];
@@ -38,28 +39,39 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
         { title: { contains: query, mode: "insensitive" } },
         { excerpt: { contains: query, mode: "insensitive" } },
         { description: { contains: query, mode: "insensitive" } },
-        { category: { contains: query, mode: "insensitive" } },
       ],
     });
   }
 
   if (categoryFilter && categoryFilter !== "all") {
-    andConditions.push({
-      category: categoryFilter,
-    });
+    // The chip carries a category slug; filter via the relation.
+    andConditions.push({ category: { slug: categoryFilter } });
+  }
+
+  if (levelFilter && levelFilter !== "all") {
+    andConditions.push({ level: levelFilter as Prisma.EnumCourseLevelFilter["equals"] });
   }
 
   const whereClause: Prisma.CourseWhereInput = {
     AND: andConditions,
   };
 
-  // 1. Fetch unique categories for filter chips
-  const distinctCategories = await prisma.course.findMany({
+  // 1. Build filter facets from the courses a viewer may see.
+  //    Categories: only those actually in use, returned grouped (group → sortOrder)
+  //    so the client can render group-labelled chip rows. Levels: distinct in use.
+  const usedFacets = await prisma.course.findMany({
     where: baseWhere,
-    select: { category: true },
-    distinct: ["category"],
+    select: { categoryId: true, level: true },
   });
-  const categories = distinctCategories.map((c) => c.category).filter((c): c is string => !!c);
+  const usedCategoryIds = [
+    ...new Set(usedFacets.map((c) => c.categoryId).filter((id): id is string => !!id)),
+  ];
+  const categories = await prisma.category.findMany({
+    where: { id: { in: usedCategoryIds } },
+    select: { slug: true, name: true, group: true, groupName: true },
+    orderBy: [{ group: "asc" }, { sortOrder: "asc" }],
+  });
+  const levels = [...new Set(usedFacets.map((c) => c.level))];
 
   // 2. Fetch completed lesson IDs for this user
   const progressRows = user
@@ -86,7 +98,8 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
       excerpt: true,
       coverImage: true,
       coverPosition: true,
-      category: true,
+      category: { select: { slug: true, name: true } },
+      level: true,
       tags: true,
       visibility: true,
       sortOrder: true,
@@ -144,7 +157,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
               slug: true,
               coverImage: true,
               coverPosition: true,
-              category: true,
+              category: { select: { slug: true, name: true } },
               excerpt: true,
               modules: {
                 orderBy: { sortOrder: "asc" },
@@ -170,8 +183,10 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
     ? computeCourseProgress(activeEnrollment.course.modules, completedLessonIdsSet)
     : null;
 
-  // Serialize date objects safely
+  // Serialize date objects safely (and widen Prisma's Json `name`/`groupName` to
+  // the client's LocalizedString shape — the seed guarantees the { en, vi } form).
   const serializedCourses = JSON.parse(JSON.stringify(courses));
+  const serializedCategories = JSON.parse(JSON.stringify(categories));
   const serializedActiveEnrollment = activeEnrollment
     ? JSON.parse(JSON.stringify(activeEnrollment))
     : null;
@@ -181,7 +196,9 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
       dbUserName={dbUser?.name ?? null}
       query={query}
       categoryFilter={categoryFilter}
-      categories={categories}
+      levelFilter={levelFilter}
+      categories={serializedCategories}
+      levels={levels}
       courses={serializedCourses}
       activeEnrollment={serializedActiveEnrollment}
       activeProgress={activeProgress}

@@ -33,7 +33,6 @@ export async function getMyLearning(): Promise<{
             slug: true,
             title: true,
             coverImage: true,
-            category: true,
             owner: { select: { name: true } },
             modules: {
               orderBy: { sortOrder: "asc" },
@@ -65,7 +64,6 @@ export interface SerializedEnrollment {
     slug: string;
     title: string;
     coverImage: string | null;
-    category: string | null;
     owner: { name: string } | null;
     modules: { id: string; lessons: { id: string }[] }[];
   };

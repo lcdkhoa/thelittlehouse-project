@@ -24,7 +24,6 @@ interface EnrolledCourse {
   title: string;
   slug: string;
   coverImage: string | null;
-  category: string | null;
   excerpt: string;
   certUrl: string | null;
   certIssuedAt: string | null;

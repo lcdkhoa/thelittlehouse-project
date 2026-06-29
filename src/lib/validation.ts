@@ -49,6 +49,16 @@ const slug = z
 // Course visibility (mirrors the Prisma Visibility enum; z.enum per D-15).
 export const VISIBILITY = ["DRAFT", "PRIVATE", "PUBLIC"] as const;
 
+// Course level / target audience (mirrors the Prisma CourseLevel enum). See D-96.
+export const COURSE_LEVELS = [
+  "TIEU_HOC",
+  "THCS",
+  "THPT",
+  "DAI_HOC",
+  "NGUOI_DI_LAM",
+  "MOI_CAP",
+] as const;
+
 const courseCreateShape = {
   slug,
   title: z.string().trim().min(1, "title is required"),
@@ -56,7 +66,10 @@ const courseCreateShape = {
   description: z.string().trim().min(1).optional(),
   coverImage: z.string().trim().min(1).nullable().optional(),
   coverPosition: z.string().trim().min(1).nullable().optional(),
-  category: z.string().trim().min(1).optional(),
+  // Subject classification (lĩnh vực) — FK to a Category; null clears it. See D-96.
+  categoryId: z.string().trim().min(1).nullable().optional(),
+  // Level / target audience (cấp học) — orthogonal axis to categoryId.
+  level: z.enum(COURSE_LEVELS).default("MOI_CAP"),
   tags,
   visibility: z.enum(VISIBILITY).default("DRAFT"),
   sortOrder: z.number().int().optional(),

@@ -59,7 +59,6 @@ export interface CoursePlayerData {
     excerpt: string;
     description: string | null;
     coverImage: string | null;
-    category: string | null;
     tags: string[];
     visibility: Visibility;
     ownerId: string | null;
@@ -217,7 +216,6 @@ export async function getCoursePlayerData(
       excerpt: course.excerpt,
       description: course.description,
       coverImage: course.coverImage,
-      category: course.category,
       tags: course.tags,
       visibility: course.visibility,
       ownerId: course.ownerId,

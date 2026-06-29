@@ -10,6 +10,7 @@ import {
   LinearProgress,
   Stack,
   Typography,
+  type Theme,
 } from "@mui/material";
 import Link from "next/link";
 import {
@@ -21,8 +22,10 @@ import {
   BookOutlined,
   AccessTimeOutlined,
 } from "@mui/icons-material";
-import { useTranslation } from "@/contexts/LocaleContext";
+import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
+import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
+import { COURSE_LEVELS } from "@/lib/validation";
 import React from "react";
 
 interface ClientModule {
@@ -45,6 +48,20 @@ interface ClientEnrollment {
   lastLessonId: string | null;
 }
 
+/** A course's resolved subject category (relation), or null if uncategorized. */
+interface ClientCourseCategory {
+  slug: string;
+  name: LocalizedString;
+}
+
+/** A category facet for the filter chips (carries its group for grouped rendering). */
+interface ClientCategory {
+  slug: string;
+  name: LocalizedString;
+  group: string;
+  groupName: LocalizedString;
+}
+
 interface ClientCourse {
   id: string;
   slug: string;
@@ -52,7 +69,8 @@ interface ClientCourse {
   excerpt: string | null;
   coverImage: string | null;
   coverPosition: string | null;
-  category: string | null;
+  category: ClientCourseCategory | null;
+  level: string;
   tags: string[];
   visibility: string;
   sortOrder: number;
@@ -69,7 +87,7 @@ interface ClientActiveCourse {
   slug: string;
   coverImage: string | null;
   coverPosition: string | null;
-  category: string | null;
+  category: ClientCourseCategory | null;
   excerpt: string | null;
   modules: ClientModule[];
 }
@@ -89,7 +107,9 @@ interface CoursesIndexClientProps {
   dbUserName: string | null;
   query: string;
   categoryFilter: string;
-  categories: string[];
+  levelFilter: string;
+  categories: ClientCategory[];
+  levels: string[];
   courses: ClientCourse[];
   activeEnrollment: ClientActiveEnrollment | null;
   activeProgress: {
@@ -104,13 +124,16 @@ export default function CoursesIndexClient({
   dbUserName,
   query,
   categoryFilter,
+  levelFilter,
   categories,
+  levels,
   courses,
   activeEnrollment,
   activeProgress,
   completedLessonIds,
 }: CoursesIndexClientProps) {
   const { t } = useTranslation();
+  const { locale } = useLocale();
   const completedLessonIdsSet = React.useMemo(
     () => new Set(completedLessonIds),
     [completedLessonIds],
@@ -119,14 +142,48 @@ export default function CoursesIndexClient({
   const getCourseProgress = (courseModules: { lessons: { id: string }[] }[]) =>
     computeCourseProgress(courseModules, completedLessonIdsSet);
 
-  const buildCategoryLink = (cat: string) => {
+  // Build a /courses link preserving the other active filters; pass "all" to clear an axis.
+  const buildFilterLink = (patch: { category?: string; level?: string }) => {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
-    if (cat !== "all") params.set("category", cat);
+    const cat = patch.category ?? categoryFilter;
+    const lvl = patch.level ?? levelFilter;
+    if (cat && cat !== "all") params.set("category", cat);
+    if (lvl && lvl !== "all") params.set("level", lvl);
     return `/courses?${params.toString()}`;
   };
 
-  const hasFilters = !!(query || categoryFilter);
+  const levelLabel = (lvl: string) => t(`courses.index.levels.${lvl}`);
+
+  // Group the in-use categories by their group for grouped chip rows (the query
+  // already ordered them group → sortOrder, so groups stay contiguous).
+  const categoryGroups = React.useMemo(() => {
+    const groups: { group: string; groupName: LocalizedString; items: ClientCategory[] }[] = [];
+    for (const cat of categories) {
+      const last = groups[groups.length - 1];
+      if (last && last.group === cat.group) last.items.push(cat);
+      else groups.push({ group: cat.group, groupName: cat.groupName, items: [cat] });
+    }
+    return groups;
+  }, [categories]);
+
+  // Only worth showing a level row when learners can actually narrow by it.
+  const levelOptions = React.useMemo(
+    () => COURSE_LEVELS.filter((l) => levels.includes(l)),
+    [levels],
+  );
+
+  const hasFilters = !!(query || categoryFilter || levelFilter);
+
+  const chipSx = (active: boolean) => ({
+    borderRadius: "20px",
+    px: 1,
+    py: 2,
+    fontWeight: 600,
+    border: "1px solid",
+    borderColor: (theme: Theme) =>
+      active ? "primary.main" : theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5",
+  });
 
   return (
     <Box
@@ -235,6 +292,7 @@ export default function CoursesIndexClient({
                     {categoryFilter && (
                       <input type="hidden" name="category" value={categoryFilter} />
                     )}
+                    {levelFilter && <input type="hidden" name="level" value={levelFilter} />}
                   </Box>
                 </Box>
 
@@ -257,7 +315,8 @@ export default function CoursesIndexClient({
                           <SchoolOutlined sx={{ fontSize: 18 }} />
                         </Avatar>
                         <Typography variant="h6" sx={{ fontSize: "0.95rem" }}>
-                          {activeEnrollment.course.category || t("courses.index.title")}
+                          {resolveLocale(activeEnrollment.course.category?.name, locale) ||
+                            t("courses.index.title")}
                         </Typography>
                       </Stack>
                       <Typography variant="h4" sx={{ mb: 2, fontSize: "1.25rem", fontWeight: 700 }}>
@@ -374,6 +433,7 @@ export default function CoursesIndexClient({
                     {categoryFilter && (
                       <input type="hidden" name="category" value={categoryFilter} />
                     )}
+                    {levelFilter && <input type="hidden" name="level" value={levelFilter} />}
                   </Box>
                 </Box>
               </Box>
@@ -382,58 +442,96 @@ export default function CoursesIndexClient({
         </Box>
       </Box>
 
-      {categories.length > 0 && (
-        <Box sx={{ mb: 4 }}>
-          <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
-            <Link href={buildCategoryLink("all")} style={{ textDecoration: "none" }}>
-              <Chip
-                label={t("courses.index.allCategories")}
-                clickable
-                color={!categoryFilter || categoryFilter === "all" ? "primary" : "default"}
-                variant={!categoryFilter || categoryFilter === "all" ? "filled" : "outlined"}
-                sx={{
-                  borderRadius: "20px",
-                  px: 1,
-                  py: 2,
-                  fontWeight: 600,
-                  border: "1px solid",
-                  borderColor: (theme) =>
-                    !categoryFilter || categoryFilter === "all"
-                      ? "primary.main"
-                      : theme.palette.mode === "dark"
-                        ? "#30363D"
-                        : "#DDE4F5",
-                }}
-              />
-            </Link>
-            {categories.map((cat) => {
-              const active = categoryFilter === cat;
-              return (
-                <Link key={cat} href={buildCategoryLink(cat)} style={{ textDecoration: "none" }}>
-                  <Chip
-                    label={cat}
-                    clickable
-                    color={active ? "primary" : "default"}
-                    variant={active ? "filled" : "outlined"}
-                    sx={{
-                      borderRadius: "20px",
-                      px: 1,
-                      py: 2,
-                      fontWeight: 600,
-                      border: "1px solid",
-                      borderColor: (theme) =>
-                        active
-                          ? "primary.main"
-                          : theme.palette.mode === "dark"
-                            ? "#30363D"
-                            : "#DDE4F5",
-                    }}
-                  />
-                </Link>
-              );
-            })}
-          </Stack>
-        </Box>
+      {(categories.length > 0 || levelOptions.length > 1) && (
+        <Stack sx={{ mb: 4, gap: 2 }}>
+          {/* Subject (lĩnh vực) — grouped chip rows, each group prefixed by its label */}
+          {categories.length > 0 && (
+            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
+              <Link href={buildFilterLink({ category: "all" })} style={{ textDecoration: "none" }}>
+                <Chip
+                  label={t("courses.index.allCategories")}
+                  clickable
+                  color={!categoryFilter || categoryFilter === "all" ? "primary" : "default"}
+                  variant={!categoryFilter || categoryFilter === "all" ? "filled" : "outlined"}
+                  sx={chipSx(!categoryFilter || categoryFilter === "all")}
+                />
+              </Link>
+              {categoryGroups.map((g) => (
+                <Stack
+                  key={g.group}
+                  direction="row"
+                  sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}
+                >
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ fontWeight: 700, ml: 0.5 }}
+                  >
+                    {resolveLocale(g.groupName, locale)}:
+                  </Typography>
+                  {g.items.map((cat) => {
+                    const active = categoryFilter === cat.slug;
+                    return (
+                      <Link
+                        key={cat.slug}
+                        href={buildFilterLink({ category: cat.slug })}
+                        style={{ textDecoration: "none" }}
+                      >
+                        <Chip
+                          label={resolveLocale(cat.name, locale)}
+                          clickable
+                          color={active ? "primary" : "default"}
+                          variant={active ? "filled" : "outlined"}
+                          sx={chipSx(active)}
+                        />
+                      </Link>
+                    );
+                  })}
+                </Stack>
+              ))}
+            </Stack>
+          )}
+
+          {/* Level (cấp học) — only shown when there is something to narrow by */}
+          {levelOptions.length > 1 && (
+            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ fontWeight: 700, ml: 0.5 }}
+              >
+                {t("courses.index.levelLabel")}:
+              </Typography>
+              <Link href={buildFilterLink({ level: "all" })} style={{ textDecoration: "none" }}>
+                <Chip
+                  label={t("courses.index.allLevels")}
+                  clickable
+                  color={!levelFilter || levelFilter === "all" ? "primary" : "default"}
+                  variant={!levelFilter || levelFilter === "all" ? "filled" : "outlined"}
+                  sx={chipSx(!levelFilter || levelFilter === "all")}
+                />
+              </Link>
+              {levelOptions.map((lvl) => {
+                const active = levelFilter === lvl;
+                return (
+                  <Link
+                    key={lvl}
+                    href={buildFilterLink({ level: lvl })}
+                    style={{ textDecoration: "none" }}
+                  >
+                    <Chip
+                      label={levelLabel(lvl)}
+                      clickable
+                      color={active ? "primary" : "default"}
+                      variant={active ? "filled" : "outlined"}
+                      sx={chipSx(active)}
+                    />
+                  </Link>
+                );
+              })}
+            </Stack>
+          )}
+        </Stack>
       )}
 
       {/* ─── Result Header / Meta info ─── */}
@@ -587,7 +685,7 @@ export default function CoursesIndexClient({
                           <Chip
                             size="small"
                             color="primary"
-                            label={course.category}
+                            label={resolveLocale(course.category.name, locale)}
                             sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
                           />
                         )}
