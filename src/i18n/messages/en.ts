@@ -827,7 +827,6 @@ export const en: Messages = {
       passingScore: "Passing score (%)",
       questionNumber: "Question {number}",
       prompt: "Question",
-      mathHint: "Tip: wrap LaTeX in $…$ for inline math, $$…$$ for a block formula (e.g. $x^2+1$).",
       questionType: "Type",
       points: "Points",
       optionsLabel: "Options (check the correct answers)",

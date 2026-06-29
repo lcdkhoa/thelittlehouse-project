@@ -822,8 +822,6 @@ export const vi = {
       passingScore: "Điểm đạt (%)",
       questionNumber: "Câu {number}",
       prompt: "Câu hỏi",
-      mathHint:
-        "Mẹo: đặt LaTeX trong $…$ cho công thức trong dòng, $$…$$ cho công thức khối (vd $x^2+1$).",
       questionType: "Loại",
       points: "Điểm",
       optionsLabel: "Lựa chọn (tích đáp án đúng)",

@@ -162,12 +162,6 @@ const QuestionEditorItem = memo(
               kind="textarea"
               minRows={2}
             />
-            <Typography
-              variant="caption"
-              sx={{ color: "text.secondary", mt: 0.5, display: "block" }}
-            >
-              {t("teach.quiz.mathHint")}
-            </Typography>
             <MathPreview text={q.prompt} />
           </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
