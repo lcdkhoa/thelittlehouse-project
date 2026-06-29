@@ -1,3 +1,5 @@
+"use client";
+
 /**
  * Client fetch wrapper. On a 403 FEATURE_LOCKED response it dispatches a
  * "feature-locked" event that EntitlementProvider listens for, so the upgrade
