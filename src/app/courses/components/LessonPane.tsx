@@ -398,10 +398,12 @@ export default function LessonPane({
           direction="row"
           sx={{
             justifyContent: "space-between",
+            alignItems: "center",
+            gap: 1,
             maxWidth: contentMaxWidth,
             mx: "auto",
-            px: { xs: 3, md: 6 },
-            py: 2,
+            px: { xs: 2, md: 6 },
+            py: { xs: 1.5, md: 2 },
           }}
         >
           <Button
@@ -409,7 +411,13 @@ export default function LessonPane({
             href={prevHref ?? "#"}
             disabled={!prevHref}
             startIcon={<ArrowBack />}
-            sx={{ visibility: prevHref ? "visible" : "hidden" }}
+            sx={{
+              visibility: prevHref ? "visible" : "hidden",
+              flexShrink: 0,
+              whiteSpace: "nowrap",
+              fontSize: { xs: "0.8125rem", md: "0.875rem" },
+              px: { xs: 1.25, md: 2 },
+            }}
           >
             {t("courses.player.prevItem")}
           </Button>
@@ -419,7 +427,13 @@ export default function LessonPane({
             disabled={!nextHref}
             endIcon={<ArrowForward />}
             variant="contained"
-            sx={{ visibility: nextHref ? "visible" : "hidden" }}
+            sx={{
+              visibility: nextHref ? "visible" : "hidden",
+              flexShrink: 0,
+              whiteSpace: "nowrap",
+              fontSize: { xs: "0.8125rem", md: "0.875rem" },
+              px: { xs: 1.5, md: 2 },
+            }}
           >
             {t("courses.player.nextItem")}
           </Button>

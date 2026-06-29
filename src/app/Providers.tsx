@@ -35,7 +35,7 @@ export default function Providers({
                 <LocaleProvider initialLocale={initialLocale}>
                   <Grid
                     key="main-container"
-                    sx={{ height: "100vh", display: "flex", flexDirection: "column" }}
+                    sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
                   >
                     <Header />
                     <ClientWrapper>
