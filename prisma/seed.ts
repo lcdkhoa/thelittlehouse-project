@@ -8,6 +8,7 @@ loadEnv();
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { SEED_CATEGORIES } from "./seed-content/categories";
+import { SEED_FEATURES, SEED_MATRIX, SEED_PLANS } from "./seed-content/plans";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -62,9 +63,39 @@ async function seedCategories() {
   console.log(`✓ Seeded ${SEED_CATEGORIES.length} course categories`);
 }
 
+/** Upsert the subscription catalog (plans, features, and the enable matrix). */
+async function seedPlans() {
+  for (const p of SEED_PLANS) {
+    await prisma.plan.upsert({ where: { key: p.key }, create: p, update: p });
+  }
+  for (const f of SEED_FEATURES) {
+    await prisma.feature.upsert({ where: { key: f.key }, create: f, update: f });
+  }
+  const plans = await prisma.plan.findMany({ select: { id: true, key: true } });
+  const features = await prisma.feature.findMany({ select: { id: true, key: true } });
+  const planId = new Map(plans.map((p) => [p.key, p.id]));
+  const featureId = new Map(features.map((f) => [f.key, f.id]));
+
+  for (const [pKey, fKeys] of Object.entries(SEED_MATRIX)) {
+    const pid = planId.get(pKey);
+    if (!pid) continue;
+    for (const fKey of fKeys) {
+      const fid = featureId.get(fKey);
+      if (!fid) continue;
+      await prisma.planFeature.upsert({
+        where: { planId_featureId: { planId: pid, featureId: fid } },
+        create: { planId: pid, featureId: fid, enabled: true },
+        update: { enabled: true },
+      });
+    }
+  }
+  console.log(`✓ Seeded ${SEED_PLANS.length} plans, ${SEED_FEATURES.length} features`);
+}
+
 async function main() {
   await seedAdmin();
   await seedCategories();
+  await seedPlans();
 }
 
 main()
