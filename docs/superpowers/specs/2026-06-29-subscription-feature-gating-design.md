@@ -17,7 +17,8 @@ upgrade prompt that links to the matching plan on a public pricing page.
 
 **Out of scope (deferred):** Real payment gateway / billing (VNPay/Stripe), webhooks,
 automatic tier upgrade after payment, multiple price variants per plan (12-month /
-1-month / per-device). Upgrade CTAs are static for now (link to `/pricing`, contact admin).
+1-month / per-device). Upgrade CTAs route to a placeholder upgrade page for now; the
+real checkout flow is built later.
 
 ---
 
@@ -143,9 +144,10 @@ Run `npm run db:generate` after schema edit.
   row per feature, ✓/– from `PlanFeature.enabled`. The user's current plan is marked
   "Gói của bạn".
 - All `UpgradeModal` CTAs route here, optionally with `?highlight=<planKey>&feature=<key>`.
-- "Nâng cấp" button: **no payment yet** → static CTA (contact admin / mark intent).
-- `/account/payment`: shows the user's current plan + a link to `/pricing` (replaces the
-  current placeholder content).
+- "Nâng cấp" button → routes to a **placeholder upgrade/payment page** (real checkout
+  built later). For now: a simple "coming soon / contact admin" screen.
+- `/account/payment`: shows the user's current plan + a link to `/pricing` (stays a
+  placeholder for the future checkout flow).
 
 ---
 
@@ -163,10 +165,50 @@ Run `npm run db:generate` after schema edit.
 
 ## 8. Seed — `prisma/seed.ts`
 
-Seed 3 plans (`free`/`premium`/`ultra`, ranks 0/1/2) + an initial feature set + default
-matrix. Initial features (admin-editable later): download Docx, download Excel results,
-ad-free, unlimited attempts/courses, student-account management, certificates,
-analytics, device-count limit. **Final seed list to be confirmed at spec review.**
+Seed 3 plans (`free`/`premium`/`ultra`, ranks 0/1/2) + a reference feature set + the
+default tick matrix. **This list is reference-only** — tailored to a Coursera-style
+course platform (not Azota), illustrative so the admin UI has realistic data. Add/edit/
+remove freely later via the admin matrix.
+
+> The `PlanFeature` matrix is **boolean** (✓ = has / – = doesn't). Purely *quantitative*
+> limits (e.g. max number of courses, device count) are NOT expressed as matrix cells —
+> device limits already live in `src/lib/device-limit.ts` keyed by tier
+> (`free: 2, premium: 5, ultra: 10` suggested). Where a quantity matters, model it as a
+> discrete boolean feature instead (e.g. `unlimited_courses`).
+
+**Reference plans**
+
+| key | name | rank | priceAmount | badge |
+|-----|------|------|-------------|-------|
+| `free` | Gói Miễn phí | 0 | `null` | – |
+| `premium` | Gói Premium | 1 | 99 000 | Phổ biến |
+| `ultra` | Gói Ultra | 2 | 199 000 | Tốt nhất |
+
+**Reference feature matrix** (key · category · free / premium / ultra)
+
+| key | category | feature (vi) | free | premium | ultra |
+|-----|----------|--------------|:----:|:-------:|:-----:|
+| `ad_free` | Học tập | Học không quảng cáo | – | ✓ | ✓ |
+| `offline_download` | Học tập | Tải tài liệu học offline | – | ✓ | ✓ |
+| `certificates` | Học tập | Nhận chứng chỉ hoàn thành | – | ✓ | ✓ |
+| `unlimited_attempts` | Học tập | Làm quiz không giới hạn lượt | – | ✓ | ✓ |
+| `discussions` | Học tập | Thảo luận trong bài học | ✓ | ✓ | ✓ |
+| `priority_support` | Hỗ trợ | Hỗ trợ ưu tiên | – | – | ✓ |
+| `create_course` | Giảng dạy | Tạo khóa học | ✓ | ✓ | ✓ |
+| `unlimited_courses` | Giảng dạy | Tạo khóa học không giới hạn | – | – | ✓ |
+| `video_lessons` | Giảng dạy | Bài giảng video | – | ✓ | ✓ |
+| `rich_editor_math` | Giảng dạy | Soạn nội dung nâng cao: công thức toán / ký hiệu / màu sắc (D-89) | – | ✓ | ✓ |
+| `advanced_quiz` | Giảng dạy | Quiz nâng cao (nhiều dạng câu hỏi) | – | ✓ | ✓ |
+| `module_gating` | Giảng dạy | Khóa module theo mật khẩu / lịch | – | ✓ | ✓ |
+| `bulk_student_mgmt` | Giảng dạy | Tạo & quản lý tài khoản học viên hàng loạt | – | ✓ | ✓ |
+| `analytics_basic` | Phân tích | Thống kê tiến độ cơ bản | ✓ | ✓ | ✓ |
+| `analytics_advanced` | Phân tích | Phân tích năng lực học viên nâng cao | – | – | ✓ |
+| `export_excel` | Xuất dữ liệu | Xuất kết quả học viên ra Excel / CSV | – | ✓ | ✓ |
+| `export_docx_pdf` | Xuất dữ liệu | Xuất nội dung khóa học ra Docx / PDF | – | – | ✓ |
+| `remove_branding` | Thương hiệu | Gỡ thương hiệu Littlehouse / tùy biến giao diện | – | – | ✓ |
+
+Every `Feature.key` above is also added to the `FEATURES` const in
+`src/configs/features.ts` for type-safe references in code.
 
 ---
 
