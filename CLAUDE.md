@@ -58,10 +58,14 @@ Copy `.env.sample` → `.env.local` (the docs in `.env.sample` are written in Vi
 
 Content is split across two stores, and this split is central:
 
-- **PostgreSQL (via Prisma)** holds only card _metadata_ — title, excerpt, slug, tags, `sortOrder`, etc. See `prisma/schema.prisma`. The schema now has just two models, `User` and `Learning`. Tables live in a dedicated `mayguy` Postgres schema (the database is shared with another app), mapped via `@@schema("mayguy")` and `@@map(...)`.
+- **PostgreSQL (via Prisma)** holds metadata for all platform entities. See `prisma/schema.prisma`. The schema has the following models: `User`, `Plan`, `Feature`, `PlanFeature` (subscription/entitlements), `Account`, `Session`, `Verification` (auth), `Category`, `Course`, `CourseInvite`, `Module`, `Section`, `Lesson`, `Quiz`, `Question`, `QuestionOption`, `Enrollment`, `LessonProgress`, `DiscussionMessage`, `ModuleUnlock`, `CourseSetting` (course platform), `AdminAuditLog`, `Notification`, `NotificationReceipt`, `NotificationPreference`, `DeviceLoginRequest` (ops). Tables live in the dedicated `littlehouse` Postgres schema (the database is shared with another app), mapped via `@@schema("littlehouse")` and `@@map(...)`.
 - **Cloudflare R2** (S3-compatible, via `src/utils/cloudflare-bucket.ts`) holds the actual MDX bodies at `learning/<id>.mdx`. The DB row is the source of truth for _which_ notes exist; R2 is the source of truth for _content_.
 
 The fetch flow (`src/utils/get-learning-post.ts`): look up the DB row by slug → read `learning/<id>.mdx` from R2 → `gray-matter` parses frontmatter + body. Slugs are stored with the route prefix (`/learning/<slug>`); the helper strips/re-adds it.
+
+### Subscription / entitlements
+
+Tier is **independent of role**: role = what your job allows; tier = which features a plan unlocks. Three hierarchical plans (`free` → `premium` → `ultra`) are stored in `Plan`/`Feature`/`PlanFeature` (DB-driven, 60s TTL cache). Server enforcement: `requireFeature(featureKey, tier)` in `src/lib/entitlements.ts` (backed by `src/lib/entitlements-core.ts`). Client enforcement: `<FeatureGate>` (`src/components/FeatureGate/`) and `useFeature()` from `EntitlementProvider`. Feature keys are typed constants in `src/configs/features.ts` (`FEATURES`). `admin` role bypasses tier checks. Public pricing page at `/pricing`. Billing is deferred. See `docs/superpowers/specs/2026-06-29-subscription-feature-gating-design.md` for the full design.
 
 ### Bilingual content
 
