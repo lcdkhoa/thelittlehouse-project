@@ -34,8 +34,27 @@ export default async function AdminPlansPage() {
     <PageContainer tier="wide">
       <PageHeader title={t("admin.plans.title")} subtitle={t("admin.plans.subtitle")} />
       <PlansManager
-        plans={plans.map((p) => ({ id: p.id, key: p.key, name: p.name, rank: p.rank }))}
-        features={features.map((f) => ({ id: f.id, key: f.key, name: f.name, category: f.category }))}
+        plans={plans.map((p) => ({
+          id: p.id,
+          key: p.key,
+          name: p.name,
+          rank: p.rank,
+          description: p.description,
+          priceAmount: p.priceAmount,
+          badge: p.badge,
+          order: p.order,
+          isActive: p.isActive,
+        }))}
+        features={features.map((f) => ({
+          id: f.id,
+          key: f.key,
+          name: f.name,
+          description: f.description,
+          icon: f.icon,
+          category: f.category,
+          order: f.order,
+          enabled: f.enabled,
+        }))}
         enabledCells={[...enabled]}
       />
     </PageContainer>

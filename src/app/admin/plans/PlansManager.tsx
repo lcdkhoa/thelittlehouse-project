@@ -4,17 +4,16 @@ import { useState } from "react";
 import { Box, Checkbox, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-
-interface PlanRow { id: string; key: string; name: string; rank: number }
-interface FeatureRow { id: string; key: string; name: string; category: string | null }
+import type { PlanData } from "./PlanFormDialog";
+import type { FeatureData } from "./FeatureFormDialog";
 
 export default function PlansManager({
   plans,
   features,
   enabledCells,
 }: {
-  plans: PlanRow[];
-  features: FeatureRow[];
+  plans: PlanData[];
+  features: FeatureData[];
   enabledCells: string[];
 }) {
   const { t } = useTranslation();
