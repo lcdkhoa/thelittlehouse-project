@@ -157,7 +157,7 @@ Each phase: keep `npm run lint` + `npm run build` green; update this doc's Decis
 - **Design:** Lumen tokens only — `theme.palette.*` / `theme.typography.*` / `tokens` from `@/styles/color`. Never hardcode.
 - **MUI 9:** no system props on Box/Grid/Stack/Typography/Link — use `sx`; `Drawer` uses `slotProps.paper`; `Outlined` icons.
 - **Hydration:** client components reading browser state render a default until `mounted`.
-- **Prisma:** tables live in the `littlehouse` Postgres schema (`@@schema("littlehouse")` — note: CLAUDE.md says `mayguy`, the live schema is `littlehouse`; CLAUDE.md is stale here). After schema edits run `db:generate` + a migration; destructive migrations are hand-authored (see CLAUDE.md Migrations note).
+- **Prisma:** tables live in the `littlehouse` Postgres schema (`@@schema("littlehouse")`). After schema edits run `db:generate` + a migration; destructive migrations are hand-authored (see CLAUDE.md Migrations note).
 - **Path alias:** `@/*` → `src/*`.
 - **Page metadata (browser tab title):** root `layout.tsx` exports `rootMetadata` from `src/lib/page-metadata.ts` — template `{title} | The Little House`, default `SITE_TITLE`. Server pages set `generateMetadata()`; client-only routes (auth) set it in a route `layout.tsx`. Use **`pageTitleFromKey("dotted.i18n.key")`** for static labels and **`pageTitleFromLabel(name, fallbackKey?)`** for DB-backed names (course/lesson/user). Locale comes from the cookie via `getT()` (same as the rest of the UI). Teach `LessonEditor` also syncs `document.title` on rename so the tab updates without reload.
 
