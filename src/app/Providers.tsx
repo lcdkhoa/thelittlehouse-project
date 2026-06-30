@@ -37,8 +37,8 @@ export default function Providers({
           <SnackbarProvider>
             <DeviceProvider>
               <AuthProvider>
-                <EntitlementProvider snapshot={entitlements}>
-                  <LocaleProvider initialLocale={initialLocale}>
+                <LocaleProvider initialLocale={initialLocale}>
+                  <EntitlementProvider snapshot={entitlements}>
                     <Grid
                       key="main-container"
                       sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
@@ -49,8 +49,8 @@ export default function Providers({
                         {children}
                       </ClientWrapper>
                     </Grid>
-                  </LocaleProvider>
-                </EntitlementProvider>
+                  </EntitlementProvider>
+                </LocaleProvider>
               </AuthProvider>
             </DeviceProvider>
           </SnackbarProvider>
