@@ -527,6 +527,7 @@ export const vi = {
       retake: "Làm lại bài",
       submitting: "Đang nộp bài…",
       submit: "Nộp bài",
+      maxAttempts: "Gói của bạn cho tối đa {n} lần làm bài",
       start: "Bắt đầu làm bài",
       timeRemaining: "Thời gian còn lại: {time}",
       timeExpiredSoon: "Sắp hết giờ rồi!",

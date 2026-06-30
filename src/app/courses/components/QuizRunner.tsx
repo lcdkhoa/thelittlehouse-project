@@ -25,6 +25,9 @@ import { useRouter } from "nextjs-toploader/app";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useQuizTimer } from "@/contexts/QuizTimerContext";
+import { useLimit } from "@/contexts/EntitlementContext";
+import { FEATURES } from "@/configs/features";
+import { apiFetch } from "@/lib/api-fetch";
 
 interface Option {
   id: string;
@@ -100,6 +103,7 @@ export default function QuizRunner({
 }) {
   const router = useRouter();
   const { t } = useTranslation();
+  const maxAttempts = useLimit(FEATURES.QUIZ_RETRIES);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
@@ -250,7 +254,8 @@ export default function QuizRunner({
         }
 
         // Preview: grade on the server but don't persist (no progress recorded).
-        const res = await fetch(
+        // apiFetch so a 403 FEATURE_LOCKED (retry limit reached) opens the modal.
+        const res = await apiFetch(
           `/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`,
           {
             method: "POST",
@@ -445,14 +450,21 @@ export default function QuizRunner({
             {t("courses.quiz.retake")}
           </Button>
         ) : (
-          <Button
-            variant="contained"
-            onClick={() => submit()}
-            disabled={submitting || !isAuthenticated || (isActive && !isStarted)}
-            sx={{ width: { xs: "100%", sm: "auto" } }}
-          >
-            {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
-          </Button>
+          <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
+            <Button
+              variant="contained"
+              onClick={() => submit()}
+              disabled={submitting || !isAuthenticated || (isActive && !isStarted)}
+              sx={{ width: { xs: "100%", sm: "auto" } }}
+            >
+              {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
+            </Button>
+            {!preview && maxAttempts > 0 && maxAttempts < 999 && (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {t("courses.quiz.maxAttempts", { n: maxAttempts })}
+              </Typography>
+            )}
+          </Stack>
         )}
       </Box>
     </Stack>

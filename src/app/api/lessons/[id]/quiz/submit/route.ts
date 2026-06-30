@@ -4,6 +4,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
+import { requireWithin } from "@/lib/entitlements";
+import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { quizSubmitSchema } from "@/lib/validation";
 
@@ -143,6 +145,15 @@ export async function POST(req: NextRequest, { params }: Params) {
       });
     }
 
+    // Quiz lessons (not VIDEO checkpoint questions) are capped per plan: a free
+    // learner gets N submissions, premium more. Gate by the count of prior
+    // recorded attempts; over the limit → FEATURE_LOCKED (upgrade modal).
+    const isQuiz = quiz.lesson.type === "QUIZ";
+    if (isQuiz) {
+      const used = await prisma.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
+      await requireWithin(req, FEATURES.QUIZ_RETRIES, used);
+    }
+
     await prisma.$transaction([
       prisma.lessonProgress.upsert({
         where: { userId_lessonId: { userId: user.id, lessonId: id } },
@@ -154,6 +165,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         update: { lastLessonId: id },
         create: { userId: user.id, courseId: gate.courseId, lastLessonId: id },
       }),
+      ...(isQuiz
+        ? [prisma.quizAttempt.create({ data: { userId: user.id, lessonId: id, score, passed } })]
+        : []),
     ]);
 
     // Trigger certificate generation if the lesson is now complete.

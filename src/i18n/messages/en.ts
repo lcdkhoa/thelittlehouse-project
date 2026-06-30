@@ -521,6 +521,7 @@ export const en: Messages = {
       retake: "Retake",
       submitting: "Submitting…",
       submit: "Submit",
+      maxAttempts: "Your plan allows up to {n} attempts",
       start: "Start Quiz",
       timeRemaining: "Time remaining: {time}",
       timeExpiredSoon: "Ending soon!",
