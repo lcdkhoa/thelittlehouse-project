@@ -6,6 +6,7 @@ import { Redis } from "@upstash/redis";
 import { prisma } from "./prisma";
 import { getLimitForTier } from "./entitlements";
 import { FEATURES } from "@/configs/features";
+import { effectiveTier } from "./subscription-core";
 import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
 import { magicLinkEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
@@ -65,6 +66,7 @@ export const auth = betterAuth({
       gender: { type: "string", required: false, defaultValue: null },
       role: { type: "string", required: false, defaultValue: "student" },
       tier: { type: "string", required: false, defaultValue: "free" },
+      tierExpiresAt: { type: "date", required: false, defaultValue: null },
     },
   },
 
@@ -133,9 +135,10 @@ export const auth = betterAuth({
 
           const user = await prisma.user.findUnique({
             where: { id: session.userId },
-            select: { tier: true },
+            select: { tier: true, tierExpiresAt: true },
           });
-          const limit = await getLimitForTier(user?.tier, FEATURES.DEVICE_LIMIT);
+          const tier = user ? effectiveTier(user.tier, user.tierExpiresAt, new Date()) : "free";
+          const limit = await getLimitForTier(tier, FEATURES.DEVICE_LIMIT);
 
           const sessions = await ia.listSessions(session.userId);
           if (sessions.length > limit) {

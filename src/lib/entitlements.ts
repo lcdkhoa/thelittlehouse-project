@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext, type AuthUser } from "@/lib/auth";
 import { registryDefault } from "@/configs/features";
+import { effectiveTier } from "./subscription-core";
 import {
   buildSnapshot,
   FeatureError,
@@ -83,7 +84,8 @@ export function invalidateEntitlements(): void {
 }
 
 function userFrom(user: AuthUser | null): User {
-  return { planKey: user?.tier ?? "free", isAdmin: user?.role === "admin" };
+  const tier = user ? effectiveTier(user.tier, user.tierExpiresAt, new Date()) : "free";
+  return { planKey: tier, isAdmin: user?.role === "admin" };
 }
 
 /** Build the serializable snapshot the client provider consumes. */

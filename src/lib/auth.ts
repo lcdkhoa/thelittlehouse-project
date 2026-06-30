@@ -21,6 +21,7 @@ export interface AuthUser {
   role: Role;
   /** Subscription tier (Plan.key). Defaults to "free". */
   tier: string;
+  tierExpiresAt: Date | null;
 }
 
 export interface AuthContext {
@@ -75,12 +76,14 @@ function normalizeRole(role: string | null | undefined): Role {
 export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
   const session = await auth.api.getSession({ headers: req.headers });
   if (!session?.user) return { user: null };
+  const rawExpires = (session.user as { tierExpiresAt?: string | Date | null }).tierExpiresAt;
   return {
     user: {
       id: session.user.id,
       email: session.user.email,
       role: normalizeRole((session.user as { role?: string }).role),
       tier: (session.user as { tier?: string }).tier ?? "free",
+      tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
     },
   };
 }
@@ -152,10 +155,12 @@ export async function requireAdmin(req: NextRequest): Promise<AuthUser> {
 export async function getCurrentUser(): Promise<AuthUser | null> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return null;
+  const rawExpires = (session.user as { tierExpiresAt?: string | Date | null }).tierExpiresAt;
   return {
     id: session.user.id,
     email: session.user.email,
     role: normalizeRole((session.user as { role?: string }).role),
     tier: (session.user as { tier?: string }).tier ?? "free",
+    tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
   };
 }
