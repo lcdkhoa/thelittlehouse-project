@@ -33,6 +33,11 @@ export default async function UpgradePage({
     redirect("/pricing");
   }
 
+const user = await getCurrentUser();
+  if (!user) {
+    redirect(`/login?next=${encodeURIComponent(`/upgrade?plan=${planKey}`)}`);
+  }
+
   const targetPlan = await prisma.plan.findUnique({
     where: { key: planKey, isActive: true },
     include: { prices: { where: { isActive: true } } },
@@ -125,7 +130,8 @@ export default async function UpgradePage({
         planName={targetPlan.name}
         amount={targetMonthlyPrice}
         prorationPreview={prorationPreview}
-        currentExpiresAt={user.tierExpiresAt?.toISOString() ?? null}
+<<<<<<< HEAD
+        currentExpiresAt={user.tierExpiresAt ? user.tierExpiresAt.toISOString() : null}
       />
     </PageContainer>
   );
