@@ -11,7 +11,7 @@ const origLoad = Module._load.bind(Module);
 Module._load = (...args: unknown[]) =>
   args[0] === "server-only" ? {} : origLoad(...args);
 
-const SECRET = "TESTSECRET";
+const SECRET = process.env.VNPAY_HASH_SECRET || "TESTSECRET";
 let passed = 0;
 function check(n: string, f: () => void) { f(); passed++; console.log("✓", n); }
 

@@ -16,10 +16,10 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",
-    "test:subscription": "tsx scripts/test-subscription-core.ts",
-    "test:apply": "tsx scripts/test-apply-subscription.ts",
-    "test:vnpay": "tsx scripts/test-vnpay-signing.ts",
-    "test:momo": "tsx scripts/test-momo-signing.ts",
+    "test:subscription": "tsx --env-file=.env.test scripts/test-subscription-core.ts",
+    "test:apply": "tsx --env-file=.env.test scripts/test-apply-subscription.ts",
+    "test:vnpay": "tsx --env-file=.env.test scripts/test-vnpay-signing.ts",
+    "test:momo": "tsx --env-file=.env.test scripts/test-momo-signing.ts",
     "test:payments": "npm run test:subscription && npm run test:vnpay && npm run test:momo"
   },
   "dependencies": {

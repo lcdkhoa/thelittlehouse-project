@@ -11,8 +11,8 @@ const origLoad = Module._load.bind(Module);
 Module._load = (...args: unknown[]) =>
   args[0] === "server-only" ? {} : origLoad(...args);
 
-const ACCESS = "ACCESSKEY";
-const SECRET = "SECRETKEY";
+const ACCESS = process.env.MOMO_ACCESS_KEY || "ACCESSKEY";
+const SECRET = process.env.MOMO_SECRET_KEY || "SECRETKEY";
 let passed = 0;
 function check(n: string, f: () => void) { f(); passed++; console.log("✓", n); }
 
