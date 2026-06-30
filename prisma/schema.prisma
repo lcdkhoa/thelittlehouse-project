@@ -96,6 +96,9 @@ model Feature {
   category    String?
   order       Int           @default(0)
   enabled     Boolean       @default(true)   // global soft-disable (locks for ALL plans)
+  valueType   String        @default("boolean") // "boolean" | "number" | "enum"
+  enumOptions String[]      @default([])      // enum only: admin-editable allowed values
+  unit        String?                          // number only: display unit on /pricing
   plans       PlanFeature[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
@@ -108,6 +111,7 @@ model PlanFeature {
   planId    String
   featureId String
   enabled   Boolean @default(true)
+  value     String?                            // number/enum per-plan value; null for boolean
   plan      Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
   feature   Feature @relation(fields: [featureId], references: [id], onDelete: Cascade)
   @@unique([planId, featureId])
