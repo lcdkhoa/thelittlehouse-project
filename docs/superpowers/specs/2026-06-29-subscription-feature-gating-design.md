@@ -186,29 +186,19 @@ remove freely later via the admin matrix.
 
 **Reference feature matrix** (key · category · free / premium / ultra)
 
+> **Trimmed (D-98, 2026-06-30):** the seed and the `FEATURES` const were reduced to the
+> single feature **actually gated in code** (`rich_editor_math`, used by the math toolbar
+> button). The larger illustrative catalog that originally lived here was removed — extra
+> catalog/display-only features are added at runtime via the admin matrix (`/admin/plans`),
+> not in the seed or `features.ts`. See the original list in git history if needed.
+
 | key | category | feature (vi) | free | premium | ultra |
 |-----|----------|--------------|:----:|:-------:|:-----:|
-| `ad_free` | Học tập | Học không quảng cáo | – | ✓ | ✓ |
-| `offline_download` | Học tập | Tải tài liệu học offline | – | ✓ | ✓ |
-| `certificates` | Học tập | Nhận chứng chỉ hoàn thành | – | ✓ | ✓ |
-| `unlimited_attempts` | Học tập | Làm quiz không giới hạn lượt | – | ✓ | ✓ |
-| `discussions` | Học tập | Thảo luận trong bài học | ✓ | ✓ | ✓ |
-| `priority_support` | Hỗ trợ | Hỗ trợ ưu tiên | – | – | ✓ |
-| `create_course` | Giảng dạy | Tạo khóa học | ✓ | ✓ | ✓ |
-| `unlimited_courses` | Giảng dạy | Tạo khóa học không giới hạn | – | – | ✓ |
-| `video_lessons` | Giảng dạy | Bài giảng video | – | ✓ | ✓ |
 | `rich_editor_math` | Giảng dạy | Soạn nội dung nâng cao: công thức toán / ký hiệu / màu sắc (D-89) | – | ✓ | ✓ |
-| `advanced_quiz` | Giảng dạy | Quiz nâng cao (nhiều dạng câu hỏi) | – | ✓ | ✓ |
-| `module_gating` | Giảng dạy | Khóa module theo mật khẩu / lịch | – | ✓ | ✓ |
-| `bulk_student_mgmt` | Giảng dạy | Tạo & quản lý tài khoản học viên hàng loạt | – | ✓ | ✓ |
-| `analytics_basic` | Phân tích | Thống kê tiến độ cơ bản | ✓ | ✓ | ✓ |
-| `analytics_advanced` | Phân tích | Phân tích năng lực học viên nâng cao | – | – | ✓ |
-| `export_excel` | Xuất dữ liệu | Xuất kết quả học viên ra Excel / CSV | – | ✓ | ✓ |
-| `export_docx_pdf` | Xuất dữ liệu | Xuất nội dung khóa học ra Docx / PDF | – | – | ✓ |
-| `remove_branding` | Thương hiệu | Gỡ thương hiệu Littlehouse / tùy biến giao diện | – | – | ✓ |
 
-Every `Feature.key` above is also added to the `FEATURES` const in
-`src/configs/features.ts` for type-safe references in code.
+Every `Feature.key` **gated in code** is also added to the `FEATURES` const in
+`src/configs/features.ts` for type-safe references. Display-only catalog features (no code
+branch) live only in the DB and do not need a `FEATURES` entry.
 
 ---
 

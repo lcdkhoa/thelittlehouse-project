@@ -5,6 +5,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import RemoveIcon from "@mui/icons-material/Remove";
 import { Box, Button, Chip, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { tokens } from "@/styles/color";
 
 interface PlanCol {
   id: string; key: string; name: string; rank: number;
@@ -52,7 +53,7 @@ export default function PricingTable({
                       ? (theme) => ({
                           border: `2px solid ${theme.palette.primary.main}`,
                           borderBottom: 0,
-                          borderRadius: "6px 6px 0 0",
+                          borderRadius: `${tokens.radius.xs}px ${tokens.radius.xs}px 0 0`,
                           bgcolor: "primary.50",
                           ...theme.applyStyles("dark", { bgcolor: "primary.900" }),
                         })
