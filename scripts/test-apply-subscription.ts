@@ -36,6 +36,14 @@ async function main() {
   assert.equal(events, 1, "one event");
   console.log("✓ applySubscriptionForOrder grants premium + writes one event");
 
+  // Re-applying the SAME order must throw ORDER_ALREADY_APPLIED (appliedAt is set).
+  await assert.rejects(
+    () => prisma.$transaction((tx) => applySubscriptionForOrder(order.id, tx)),
+    /ORDER_ALREADY_APPLIED/,
+    "re-apply throws ORDER_ALREADY_APPLIED",
+  );
+  console.log("✓ re-applying same order throws ORDER_ALREADY_APPLIED");
+
   // cleanup
   await prisma.subscriptionEvent.deleteMany({ where: { userId: user.id } });
   await prisma.order.deleteMany({ where: { userId: user.id } });

@@ -75,4 +75,9 @@ check("downgrade ultra→premium: cheaper ⇒ more days", () => {
   assert.equal(r.expiresAt.getTime(), addDays(NOW, 20).getTime());
 });
 
+check("computeGrant throws on unknown interval", () => {
+  assert.throws(() => computeGrant({ now: NOW, currentTier: "free", currentExpiresAt: null, currentMonthly: null,
+    purchasedTier: "premium", purchasedMonthly: MONTHLY.premium, interval: "WEEK", ranks: RANKS }), /Unknown interval/);
+});
+
 console.log(`\n${passed} checks passed`);

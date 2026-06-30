@@ -33,6 +33,8 @@ export async function getPlanContext(db: Db = prisma): Promise<{
  */
 export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): Promise<void> {
   const order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+  if (order.status !== "PAID") throw new Error("ORDER_NOT_PAID");
+  if (order.appliedAt) throw new Error("ORDER_ALREADY_APPLIED");
   const user = await tx.user.findUniqueOrThrow({
     where: { id: order.userId },
     select: { id: true, tier: true, tierExpiresAt: true },

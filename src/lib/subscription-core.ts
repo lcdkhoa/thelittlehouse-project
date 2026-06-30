@@ -74,6 +74,7 @@ function isActive(input: GrantInput): boolean {
 /** Compute the (tier, expiresAt) a paid order grants. */
 export function computeGrant(input: GrantInput): GrantResult {
   const purchasedDays = TERM_DAYS[input.interval];
+  if (!purchasedDays) throw new Error(`Unknown interval: ${input.interval}`);
 
   if (!isActive(input)) {
     return { tier: input.purchasedTier, expiresAt: addDays(input.now, purchasedDays), eventType: "GRANT" };
