@@ -2,6 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
+import { requireFeature } from "@/lib/entitlements";
+import { FEATURES } from "@/configs/features";
 import { parseDocxQuiz } from "@/lib/docx-quiz-parser";
 
 export const runtime = "nodejs";
@@ -26,6 +28,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!ctx) return jsonError(404, "Lesson not found");
 
     await requirePermission(req, "update", "quiz", { ownerId: ctx.ownerId });
+    await requireFeature(req, FEATURES.QUIZ_IMPORT_DOCX);
 
     const form = await req.formData();
     const file = form.get("file");
