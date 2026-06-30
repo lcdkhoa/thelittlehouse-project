@@ -6,6 +6,9 @@ import type { Editor } from "@tiptap/react";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { SYMBOL_GROUP_ORDER, SYMBOL_GROUPS, type SymbolGroupKey } from "./symbols";
+import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { FEATURES } from "@/configs/features";
+import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 
 /**
  * Popover that inserts a Unicode symbol as plain text (Phase A). Grouped into
@@ -15,6 +18,23 @@ export default function SymbolPicker({ editor }: { editor: Editor }) {
   const { t } = useTranslation();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
   const [group, setGroup] = useState<SymbolGroupKey>("math");
+
+  const { allowed } = useFeature(FEATURES.RICH_EDITOR_MATH);
+  const { openUpgrade } = useEntitlements();
+  const handleClick = (ch: string) => {
+    if (!allowed) {
+      openUpgrade(FEATURES.RICH_EDITOR_MATH);
+      return;
+    }
+    insert(ch);
+  };
+  const handleOpenPopover = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!allowed) {
+      openUpgrade(FEATURES.RICH_EDITOR_MATH);
+      return;
+    }
+    setAnchor(e.currentTarget);
+  };
 
   const insert = (ch: string) => {
     editor.chain().focus().insertContent(ch).run();
@@ -27,10 +47,10 @@ export default function SymbolPicker({ editor }: { editor: Editor }) {
           <IconButton
             size="small"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={(e) => setAnchor(e.currentTarget)}
+            onClick={handleOpenPopover}
             sx={{ color: "text.secondary" }}
           >
-            <Functions fontSize="small" />
+            <ModernPremiumFeature allowed={allowed} icon={<Functions />} />
           </IconButton>
         </span>
       </Tooltip>
@@ -67,7 +87,7 @@ export default function SymbolPicker({ editor }: { editor: Editor }) {
               role="button"
               tabIndex={0}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => insert(ch)}
+              onClick={() => handleClick(ch)}
               sx={{
                 height: 30,
                 display: "flex",

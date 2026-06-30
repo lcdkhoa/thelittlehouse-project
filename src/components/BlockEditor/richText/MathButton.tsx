@@ -1,11 +1,12 @@
 "use client";
 
-import { CalculateOutlined, LockOutlined } from "@mui/icons-material";
-import { Badge, IconButton, Tooltip } from "@mui/material";
+import { CalculateOutlined } from "@mui/icons-material";
+import { IconButton, Tooltip } from "@mui/material";
 import type { Editor } from "@tiptap/react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 
 /**
  * Toolbar entry for inserting math. Offers inline vs block (display) formula;
@@ -15,9 +16,7 @@ export default function MathButton({ editor }: { editor: Editor }) {
   const { t } = useTranslation();
   const active = editor.isActive("mathInline");
 
-  // ① Gói hiện tại của user CÓ tính năng này không?
   const { allowed } = useFeature(FEATURES.RICH_EDITOR_MATH);
-  // ② Hàm mở popup nâng cấp (đã có sẵn toàn app)
   const { openUpgrade } = useEntitlements();
   const handleClick = () => {
     if (!allowed) {
@@ -51,13 +50,7 @@ export default function MathButton({ editor }: { editor: Editor }) {
             },
           }}
         >
-          {allowed ? (
-            <CalculateOutlined />
-          ) : (
-            <Badge badgeContent={<LockOutlined sx={{ fontSize: 10 }} />}>
-              <CalculateOutlined />
-            </Badge>
-          )}
+          <ModernPremiumFeature allowed={allowed} icon={<CalculateOutlined />} />
         </IconButton>
       </span>
     </Tooltip>
