@@ -43,6 +43,8 @@ model User {
   // Subscription tier — drives the active-device limit (free=2, premium=5).
   // Set manually for now (no billing yet). See src/lib/device-limit.ts.
   tier          String?   @default("free")
+  tierExpiresAt     DateTime?   // when the paid tier expires; null = free / never
+  expiryReminderFor DateTime?   // expiry date a 7-day reminder was already sent for (dedupe)
   banned        Boolean?  @default(false)
   banReason     String?
   banExpires    DateTime?
@@ -58,6 +60,8 @@ model User {
   notifications  Notification[]          @relation("NotificationRecipient")
   notificationReceipts NotificationReceipt[]
   notificationPreference NotificationPreference?
+  orders            Order[]
+  subscriptionEvents SubscriptionEvent[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -82,6 +86,7 @@ model Plan {
   order       Int           @default(0)
   isActive    Boolean       @default(true)
   features    PlanFeature[]
+  prices      PlanPrice[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   @@map("plans")
@@ -118,6 +123,65 @@ model PlanFeature {
   @@unique([planId, featureId])
   @@index([featureId])
   @@map("plan_features")
+  @@schema("littlehouse")
+}
+
+// Source of truth for purchasable prices, per plan per interval. Free plan has no rows.
+// Checkout amount and the canonical daily-rate are read from here (see payment spec §3,§6).
+model PlanPrice {
+  id        String   @id @default(cuid())
+  planId    String
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  interval  String                          // "MONTH" | "YEAR"
+  amount    Int                             // VND
+  currency  String   @default("VND")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([planId, interval])
+  @@map("plan_prices")
+  @@schema("littlehouse")
+}
+
+// One purchase attempt. State machine: PENDING → PAID | FAILED | EXPIRED | CANCELED.
+model Order {
+  id            String    @id @default(cuid())
+  orderCode     String    @unique           // our ref → vnp_TxnRef / momo orderId
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planKey       String
+  interval      String                       // "MONTH" | "YEAR"
+  amount        Int                           // VND, server-computed snapshot
+  currency      String    @default("VND")
+  provider      String                        // "MOMO" | "VNPAY"
+  status        String    @default("PENDING")
+  gatewayTxnRef String?
+  rawPayload    Json?
+  paidAt        DateTime?
+  appliedAt     DateTime?                      // set when tier granted — guards double-apply
+  expiresAt     DateTime                       // payment-link TTL (~15 min)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  @@index([userId])
+  @@index([status])
+  @@map("orders")
+  @@schema("littlehouse")
+}
+
+// Audit log of every tier/expiry change — including downgrades (which have no Order).
+model SubscriptionEvent {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String                         // GRANT | RENEW | UPGRADE | DOWNGRADE | EXPIRE | ADMIN
+  fromTier      String?
+  toTier        String?
+  fromExpiresAt DateTime?
+  toExpiresAt   DateTime?
+  orderId       String?
+  createdAt     DateTime @default(now())
+  @@index([userId])
+  @@map("subscription_events")
   @@schema("littlehouse")
 }
 
