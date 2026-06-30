@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!price) {
-      return jsonError(400, "Invalid plan or pricing option");
+      return jsonError(400, "INVALID_PLAN");
     }
 
     // Check tier rank transitions (upgrade/renew only)
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
     const targetRank = ranks[planKey] ?? 0;
 
     if (targetRank < currentRank) {
-      return jsonError(400, "Invalid plan transition: downgrade must be done via the account page");
+      return jsonError(400, "INVALID_TRANSITION");
     }
 
     // Create unique orderCode and order in DB

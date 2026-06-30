@@ -23,10 +23,10 @@ export async function POST(req: NextRequest) {
     } catch (err: unknown) {
       if (err instanceof Error) {
         if (err.message === "DOWNGRADE_NO_ACTIVE_PLAN") {
-          return jsonError(400, "You do not have an active subscription to downgrade");
+          return jsonError(400, "DOWNGRADE_NO_ACTIVE_PLAN");
         }
         if (err.message === "DOWNGRADE_NOT_LOWER") {
-          return jsonError(400, "Target plan must be of a lower tier than your current plan");
+          return jsonError(400, "DOWNGRADE_NOT_LOWER");
         }
       }
       throw err;
