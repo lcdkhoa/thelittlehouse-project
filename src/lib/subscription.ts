@@ -116,21 +116,30 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
     where: { tier: { not: "free" }, tierExpiresAt: { lt: now } },
     select: { id: true, tier: true, tierExpiresAt: true },
   });
+  let expiredCount = 0;
   for (const u of due) {
-    await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: u.id },
-        data: { tier: "free", tierExpiresAt: null, expiryReminderFor: null },
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.user.update({
+          where: { id: u.id },
+          data: { tier: "free", tierExpiresAt: null, expiryReminderFor: null },
+        });
+        await tx.subscriptionEvent.create({
+          data: {
+            userId: u.id,
+            type: "EXPIRE",
+            fromTier: u.tier ?? "free",
+            toTier: "free",
+            fromExpiresAt: u.tierExpiresAt,
+            toExpiresAt: null,
+          },
+        });
       });
-      await tx.subscriptionEvent.create({
-        data: {
-          userId: u.id, type: "EXPIRE",
-          fromTier: u.tier ?? "free", toTier: "free",
-          fromExpiresAt: u.tierExpiresAt, toExpiresAt: null,
-        },
-      });
-    });
+      expiredCount++;
+    } catch (err) {
+      console.error(`[subscription] Failed to expire subscription for user ${u.id}:`, err);
+    }
   }
-  if (due.length) invalidateEntitlements();
-  return due.length;
+  if (expiredCount > 0) invalidateEntitlements();
+  return expiredCount;
 }
