@@ -22,11 +22,13 @@ export default async function AdminPlansPage() {
     prisma.feature.findMany({ orderBy: { order: "asc" } }),
   ]);
 
-  // Build the set of enabled (planId, featureId) cells for the client grid.
+  // Build the enabled cell set + per-cell values for the client grid.
   const enabled = new Set<string>();
+  const cellValues: Record<string, string> = {};
   for (const p of plans) {
     for (const pf of p.features) {
       if (pf.enabled) enabled.add(`${p.id}:${pf.featureId}`);
+      if (pf.value != null) cellValues[`${p.id}:${pf.featureId}`] = pf.value;
     }
   }
 
@@ -54,8 +56,12 @@ export default async function AdminPlansPage() {
           category: f.category,
           order: f.order,
           enabled: f.enabled,
+          valueType: f.valueType as "boolean" | "number" | "enum",
+          enumOptions: f.enumOptions,
+          unit: f.unit,
         }))}
         enabledCells={[...enabled]}
+        cellValues={cellValues}
       />
     </PageContainer>
   );

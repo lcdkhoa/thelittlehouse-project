@@ -8,6 +8,7 @@ import {
   DialogContent,
   DialogTitle,
   FormControlLabel,
+  MenuItem,
   Stack,
   Switch,
   TextField,
@@ -24,9 +25,15 @@ export interface FeatureData {
   category: string | null;
   order: number;
   enabled: boolean;
+  valueType: "boolean" | "number" | "enum";
+  enumOptions: string[];
+  unit: string | null;
 }
 
-const EMPTY = { key: "", name: "", description: "", icon: "", category: "", order: 0, enabled: true };
+const EMPTY = {
+  key: "", name: "", description: "", icon: "", category: "", order: 0, enabled: true,
+  valueType: "boolean" as "boolean" | "number" | "enum", enumOptions: [] as string[], unit: "",
+};
 
 /** Create (initial=null) or edit (initial=row) a Feature. key is read-only on edit. */
 export default function FeatureFormDialog({
@@ -58,6 +65,9 @@ export default function FeatureFormDialog({
             category: initial.category ?? "",
             order: initial.order,
             enabled: initial.enabled,
+            valueType: initial.valueType,
+            enumOptions: initial.enumOptions,
+            unit: initial.unit ?? "",
           }
         : EMPTY,
     );
@@ -73,6 +83,9 @@ export default function FeatureFormDialog({
         category: form.category.trim() || null,
         order: Number(form.order) || 0,
         enabled: form.enabled,
+        valueType: form.valueType,
+        enumOptions: form.valueType === "enum" ? form.enumOptions : [],
+        unit: form.valueType === "number" ? form.unit.trim() || null : null,
       };
       if (!isEdit) payload.key = form.key.trim();
       const res = await fetch(
@@ -134,6 +147,40 @@ export default function FeatureFormDialog({
             onChange={(e) => setForm({ ...form, category: e.target.value })}
             fullWidth
           />
+          <TextField
+            select
+            label={t("admin.plans.fType")}
+            value={form.valueType}
+            onChange={(e) =>
+              setForm({ ...form, valueType: e.target.value as "boolean" | "number" | "enum" })
+            }
+            fullWidth
+          >
+            <MenuItem value="boolean">{t("admin.plans.fTypeBoolean")}</MenuItem>
+            <MenuItem value="number">{t("admin.plans.fTypeNumber")}</MenuItem>
+            <MenuItem value="enum">{t("admin.plans.fTypeEnum")}</MenuItem>
+          </TextField>
+          {form.valueType === "number" && (
+            <TextField
+              label={t("admin.plans.fUnit")}
+              value={form.unit}
+              onChange={(e) => setForm({ ...form, unit: e.target.value })}
+              fullWidth
+            />
+          )}
+          {form.valueType === "enum" && (
+            <TextField
+              label={t("admin.plans.fEnumOptions")}
+              value={form.enumOptions.join(", ")}
+              onChange={(e) =>
+                setForm({
+                  ...form,
+                  enumOptions: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
+                })
+              }
+              fullWidth
+            />
+          )}
           <TextField
             label={t("admin.plans.fOrder")}
             type="number"

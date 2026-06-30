@@ -13,6 +13,7 @@ import {
   List,
   ListItem,
   ListItemText,
+  MenuItem,
   Paper,
   Stack,
   Table,
@@ -20,6 +21,7 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TextField,
   Typography,
 } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -32,15 +34,18 @@ export default function PlansManager({
   plans,
   features,
   enabledCells,
+  cellValues,
 }: {
   plans: PlanData[];
   features: FeatureData[];
   enabledCells: string[];
+  cellValues: Record<string, string>;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const router = useRouter();
   const [cells, setCells] = useState<Set<string>>(new Set(enabledCells));
+  const [values, setValues] = useState<Record<string, string>>(cellValues);
   const [saving, setSaving] = useState<Set<string>>(new Set());
 
   const [featureDialog, setFeatureDialog] = useState<{ open: boolean; initial: FeatureData | null }>({ open: false, initial: null });
@@ -97,6 +102,36 @@ export default function PlansManager({
         else copy.add(cellKey);
         return copy;
       });
+      snackbar.error(t("admin.plans.saveFailed"));
+    } finally {
+      setSaving((prev) => {
+        const copy = new Set(prev);
+        copy.delete(cellKey);
+        return copy;
+      });
+    }
+  }
+
+  // Update a number/enum cell's value locally (no network) — smooth typing.
+  function setLocalValue(cellKey: string, value: string) {
+    setValues((prev) => ({ ...prev, [cellKey]: value }));
+  }
+
+  // Persist a number/enum cell value. Empty value clears the override (inherit default).
+  async function setValue(planId: string, featureId: string, value: string) {
+    const cellKey = `${planId}:${featureId}`;
+    const trimmed = value.trim();
+    setSaving((prev) => new Set(prev).add(cellKey));
+    try {
+      const res = await fetch("/api/admin/plan-features", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId, featureId, enabled: trimmed !== "", value: trimmed || null }),
+      });
+      if (!res.ok) throw new Error("save failed");
+      setLocalValue(cellKey, trimmed);
+      snackbar.success(t("admin.plans.saved"));
+    } catch {
       snackbar.error(t("admin.plans.saveFailed"));
     } finally {
       setSaving((prev) => {
@@ -205,11 +240,42 @@ export default function PlansManager({
                     const cellKey = `${p.id}:${f.id}`;
                     return (
                       <TableCell key={p.id} align="center">
-                        <Checkbox
-                          checked={cells.has(cellKey)}
-                          disabled={saving.has(cellKey)}
-                          onChange={(e) => toggle(p.id, f.id, e.target.checked)}
-                        />
+                        {f.valueType === "boolean" && (
+                          <Checkbox
+                            checked={cells.has(cellKey)}
+                            disabled={saving.has(cellKey)}
+                            onChange={(e) => toggle(p.id, f.id, e.target.checked)}
+                          />
+                        )}
+                        {f.valueType === "number" && (
+                          <TextField
+                            type="number"
+                            size="small"
+                            sx={{ width: 80 }}
+                            value={values[cellKey] ?? ""}
+                            disabled={saving.has(cellKey)}
+                            placeholder={t("admin.plans.inherit")}
+                            onChange={(e) => setLocalValue(cellKey, e.target.value)}
+                            onBlur={(e) => setValue(p.id, f.id, e.target.value)}
+                          />
+                        )}
+                        {f.valueType === "enum" && (
+                          <TextField
+                            select
+                            size="small"
+                            sx={{ minWidth: 100 }}
+                            value={values[cellKey] ?? ""}
+                            disabled={saving.has(cellKey)}
+                            onChange={(e) => setValue(p.id, f.id, e.target.value)}
+                          >
+                            <MenuItem value="">{t("admin.plans.inherit")}</MenuItem>
+                            {f.enumOptions.map((o) => (
+                              <MenuItem key={o} value={o}>
+                                {o}
+                              </MenuItem>
+                            ))}
+                          </TextField>
+                        )}
                       </TableCell>
                     );
                   })}
