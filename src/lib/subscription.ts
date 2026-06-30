@@ -1,0 +1,134 @@
+import "server-only";
+import { prisma } from "@/lib/prisma";
+import { invalidateEntitlements } from "@/lib/entitlements";
+import {
+  computeDowngrade, computeGrant, effectiveTier, TERM_DAYS,
+} from "@/lib/subscription-core";
+
+type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
+type Db = typeof prisma | PrismaTx;
+
+/** Plan ranks + MONTH prices (VND) keyed by plan key. Free monthly = 0. */
+export async function getPlanContext(db: Db = prisma): Promise<{
+  ranks: Record<string, number>;
+  monthly: Record<string, number>;
+}> {
+  const plans = await db.plan.findMany({
+    select: { key: true, rank: true, prices: { where: { interval: "MONTH" }, select: { amount: true } } },
+  });
+  const ranks: Record<string, number> = {};
+  const monthly: Record<string, number> = {};
+  for (const p of plans) {
+    ranks[p.key] = p.rank;
+    monthly[p.key] = p.prices[0]?.amount ?? 0;
+  }
+  return { ranks, monthly };
+}
+
+/**
+ * Grant the tier for a PAID order. MUST be called only after the caller has
+ * atomically claimed the PENDING→PAID transition (Phase 2 IPN route), inside the
+ * same transaction. Idempotency is the caller's responsibility; this function
+ * computes + writes once.
+ */
+export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): Promise<void> {
+  const order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
+  const user = await tx.user.findUniqueOrThrow({
+    where: { id: order.userId },
+    select: { id: true, tier: true, tierExpiresAt: true },
+  });
+  const { ranks, monthly } = await getPlanContext(tx);
+  const now = new Date();
+
+  const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
+  const result = computeGrant({
+    now,
+    currentTier: curTier,
+    currentExpiresAt: curTier === "free" ? null : user.tierExpiresAt,
+    currentMonthly: curTier === "free" ? null : (monthly[curTier] ?? 0),
+    purchasedTier: order.planKey,
+    purchasedMonthly: monthly[order.planKey] ?? 0,
+    interval: order.interval,
+    ranks,
+  });
+
+  await tx.user.update({
+    where: { id: user.id },
+    data: { tier: result.tier, tierExpiresAt: result.expiresAt, expiryReminderFor: null },
+  });
+  await tx.order.update({ where: { id: order.id }, data: { appliedAt: now } });
+  await tx.subscriptionEvent.create({
+    data: {
+      userId: user.id, type: result.eventType,
+      fromTier: user.tier ?? "free", toTier: result.tier,
+      fromExpiresAt: user.tierExpiresAt, toExpiresAt: result.expiresAt,
+      orderId: order.id,
+    },
+  });
+  invalidateEntitlements();
+}
+
+/** Immediate downgrade by converting leftover value to days of a cheaper plan. No payment. */
+export async function downgradeByCredit(
+  userId: string,
+  targetPlanKey: string,
+): Promise<{ tier: string; expiresAt: Date }> {
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, tier: true, tierExpiresAt: true },
+    });
+    const { ranks, monthly } = await getPlanContext(tx);
+    const now = new Date();
+    const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
+
+    if (curTier === "free") throw new Error("DOWNGRADE_NO_ACTIVE_PLAN");
+    if ((ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0)) throw new Error("DOWNGRADE_NOT_LOWER");
+
+    const result = computeDowngrade({
+      now, currentExpiresAt: user.tierExpiresAt,
+      currentMonthly: monthly[curTier] ?? 0,
+      targetMonthly: monthly[targetPlanKey] ?? 0,
+      targetTier: targetPlanKey,
+    });
+
+    await tx.user.update({
+      where: { id: user.id },
+      data: { tier: result.tier, tierExpiresAt: result.expiresAt, expiryReminderFor: null },
+    });
+    await tx.subscriptionEvent.create({
+      data: {
+        userId: user.id, type: "DOWNGRADE",
+        fromTier: user.tier ?? "free", toTier: result.tier,
+        fromExpiresAt: user.tierExpiresAt, toExpiresAt: result.expiresAt,
+      },
+    });
+    invalidateEntitlements();
+    return result;
+  });
+}
+
+/** Flip expired paid users to free. Returns how many were expired. */
+export async function expireDueSubscriptions(now: Date = new Date()): Promise<number> {
+  const due = await prisma.user.findMany({
+    where: { tier: { not: "free" }, tierExpiresAt: { lt: now } },
+    select: { id: true, tier: true, tierExpiresAt: true },
+  });
+  for (const u of due) {
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: u.id },
+        data: { tier: "free", tierExpiresAt: null, expiryReminderFor: null },
+      });
+      await tx.subscriptionEvent.create({
+        data: {
+          userId: u.id, type: "EXPIRE",
+          fromTier: u.tier ?? "free", toTier: "free",
+          fromExpiresAt: u.tierExpiresAt, toExpiresAt: null,
+        },
+      });
+    });
+  }
+  if (due.length) invalidateEntitlements();
+  return due.length;
+}
