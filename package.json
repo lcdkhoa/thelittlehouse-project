@@ -17,7 +17,8 @@
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset",
     "test:subscription": "tsx scripts/test-subscription-core.ts",
-    "test:apply": "tsx scripts/test-apply-subscription.ts"
+    "test:apply": "tsx scripts/test-apply-subscription.ts",
+    "test:vnpay": "tsx scripts/test-vnpay-signing.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1073.0",
