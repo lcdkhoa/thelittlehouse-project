@@ -170,6 +170,12 @@ default tick matrix. **This list is reference-only** — tailored to a Coursera-
 course platform (not Azota), illustrative so the admin UI has realistic data. Add/edit/
 remove freely later via the admin matrix.
 
+> **Superseded (2026-06-30):** quantitative limits ARE now supported — features are typed
+> (`boolean | number | enum`) with per-plan values in `PlanFeature.value`. The device limit
+> moved from `src/lib/device-limit.ts` into the catalog as the numeric `device_limit` feature.
+> See `docs/superpowers/specs/2026-06-30-centralized-feature-management-design.md`. The note
+> below describes the original boolean-only model.
+>
 > The `PlanFeature` matrix is **boolean** (✓ = has / – = doesn't). Purely *quantitative*
 > limits (e.g. max number of courses, device count) are NOT expressed as matrix cells —
 > device limits already live in `src/lib/device-limit.ts` keyed by tier
