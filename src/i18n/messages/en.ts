@@ -400,6 +400,7 @@ export const en: Messages = {
       feature: "Feature",
       saved: "Saved",
       saveFailed: "Save failed",
+      rankLabel: "Rank {rank}",
       // CRUD UI
       features: "Features",
       plans: "Plans",
@@ -1016,6 +1017,7 @@ export const en: Messages = {
     currentPlan: "Your plan",
     choose: "Upgrade",
     current: "Current",
+    currencySymbol: "₫",
   },
   subscription: {
     locked: "Premium feature",

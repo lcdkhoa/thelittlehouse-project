@@ -135,7 +135,7 @@ export default function PlansManager({
                 </>
               }
             >
-              <ListItemText primary={`${p.name} (${p.key})`} secondary={`rank ${p.rank}`} />
+              <ListItemText primary={`${p.name} (${p.key})`} secondary={t("admin.plans.rankLabel", { rank: p.rank })} />
             </ListItem>
           ))}
         </List>

@@ -33,7 +33,7 @@ export default function PricingTable({
 
   function priceLabel(p: PlanCol) {
     if (p.priceAmount == null || p.priceAmount === 0) return t("pricing.free");
-    return `${p.priceAmount.toLocaleString(bcp47)}₫ ${t("pricing.perMonth")}`;
+    return `${p.priceAmount.toLocaleString(bcp47)}${t("pricing.currencySymbol")} ${t("pricing.perMonth")}`;
   }
 
   return (

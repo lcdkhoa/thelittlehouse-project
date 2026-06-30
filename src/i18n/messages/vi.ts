@@ -406,6 +406,7 @@ export const vi = {
       feature: "Tính năng",
       saved: "Đã lưu",
       saveFailed: "Lưu thất bại",
+      rankLabel: "Cấp {rank}",
       // CRUD UI
       features: "Tính năng",
       plans: "Gói",
@@ -1060,6 +1061,7 @@ export const vi = {
     currentPlan: "Gói của bạn",
     choose: "Nâng cấp",
     current: "Đang dùng",
+    currencySymbol: "₫",
   },
   subscription: {
     locked: "Tính năng nâng cao",
