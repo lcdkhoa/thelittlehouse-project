@@ -44,6 +44,12 @@ export const en: Messages = {
     network: "Network error. Please try again.",
     conflict: "This already exists.",
     validation: "Invalid data.",
+    subscription: {
+      noActivePlan: "You do not have an active subscription to downgrade.",
+      notLower: "Target plan must be of a lower tier than your current plan.",
+      invalidPlan: "Invalid plan or pricing option.",
+      downgradeFailed: "Downgrade failed.",
+    },
   },
   auth: {
     login: {
@@ -270,6 +276,10 @@ export const en: Messages = {
     loadMore: "Load more",
     dismiss: "Dismiss",
     justNow: "just now",
+    expiry: {
+      title: "Subscription expiring soon",
+      body: "Your {tier} plan will expire on {date}. Renew now to keep learning!",
+    },
   },
   admin: {
     title: "Admin",
@@ -1038,6 +1048,25 @@ export const en: Messages = {
     viewPlans: "View plans",
     cancel: "Maybe later",
   },
+  payment: {
+    result: {
+      successTitle: "Payment Successful",
+      successBody: "Thank you! Your transaction has been processed and your account has been upgraded.",
+      pendingTitle: "Payment Pending",
+      pendingBody: "We are verifying your payment. Please wait a moment or check back later.",
+      failureTitle: "Payment Failed",
+      failureBody: "An error occurred during payment. Please try again or contact support.",
+      backToAccount: "Back to Account",
+      viewPlans: "View plans",
+      orderCode: "Order Code",
+      amount: "Amount",
+      provider: "Payment Provider",
+      plan: "Subscription Plan",
+      status: "Status",
+      verifying: "Verifying payment…",
+    },
+  },
+
   editor: {
     toolbar: {
       undo: "Undo (Ctrl+Z)",

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { expireDueSubscriptions } from "@/lib/subscription";
+import { en } from "@/i18n/messages/en";
+import { vi } from "@/i18n/messages/vi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -52,6 +54,18 @@ export async function GET(req: NextRequest) {
         });
         const tierName = (u.tier ?? "free").toUpperCase();
 
+        const titleVi = vi.notifications.expiry.title.replace("{tier}", tierName);
+        const titleEn = en.notifications.expiry.title.replace("{tier}", tierName);
+        const bodyVi = vi.notifications.expiry.body
+          .replace("{tier}", tierName)
+          .replace("{date}", expiryDateStr);
+        const bodyEn = en.notifications.expiry.body
+          .replace("{tier}", tierName)
+          .replace("{date}", expiryDateStr);
+
+        const title = `${titleVi} / ${titleEn}`;
+        const body = `${bodyVi} / ${bodyEn}`;
+
         await prisma.$transaction(async (tx) => {
           // Create transactional notification
           await tx.notification.create({
@@ -59,8 +73,8 @@ export async function GET(req: NextRequest) {
               type: "TRANSACTIONAL",
               audience: "USER",
               userId: u.id,
-              title: `Gói ${tierName} sắp hết hạn / Subscription expiring soon`,
-              body: `Gói ${tierName} của bạn sẽ hết hạn vào ngày ${expiryDateStr}. Gia hạn ngay để tiếp tục học! / Your ${tierName} plan will expire on ${expiryDateStr}. Renew now to keep learning!`,
+              title,
+              body,
               ctaUrl: "/pricing",
             },
           });

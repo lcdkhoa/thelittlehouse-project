@@ -43,6 +43,12 @@ export const vi = {
     network: "Lỗi kết nối mạng. Vui lòng thử lại.",
     conflict: "Nội dung này đã tồn tại.",
     validation: "Dữ liệu không hợp lệ.",
+    subscription: {
+      noActivePlan: "Bạn không có gói đăng ký hoạt động để hạ cấp.",
+      notLower: "Gói mục tiêu phải ở bậc thấp hơn gói hiện tại của bạn.",
+      invalidPlan: "Gói hoặc lựa chọn thanh toán không hợp lệ.",
+      downgradeFailed: "Hạ cấp gói thất bại.",
+    },
   },
   auth: {
     login: {
@@ -274,6 +280,10 @@ export const vi = {
     loadMore: "Tải thêm",
     dismiss: "Bỏ qua",
     justNow: "vừa xong",
+    expiry: {
+      title: "Gói {tier} sắp hết hạn",
+      body: "Gói {tier} của bạn sẽ hết hạn vào ngày {date}. Gia hạn ngay để tiếp tục học!",
+    },
   },
   admin: {
     title: "Quản trị",
@@ -1082,6 +1092,25 @@ export const vi = {
     viewPlans: "Xem các gói",
     cancel: "Để sau",
   },
+  payment: {
+    result: {
+      successTitle: "Thanh toán thành công",
+      successBody: "Cảm ơn bạn! Giao dịch của bạn đã được xử lý và tài khoản đã được nâng cấp.",
+      pendingTitle: "Đang chờ xử lý",
+      pendingBody: "Hệ thống đang xác nhận thanh toán của bạn. Vui lòng chờ trong giây lát hoặc quay lại sau.",
+      failureTitle: "Thanh toán thất bại",
+      failureBody: "Có lỗi xảy ra trong quá trình thanh toán. Vui lòng thử lại hoặc liên hệ hỗ trợ.",
+      backToAccount: "Quay lại Tài khoản",
+      viewPlans: "Xem các gói",
+      orderCode: "Mã đơn hàng",
+      amount: "Số tiền",
+      provider: "Phương thức thanh toán",
+      plan: "Gói đăng ký",
+      status: "Trạng thái",
+      verifying: "Đang xác minh thanh toán…",
+    },
+  },
+
   editor: {
     toolbar: {
       undo: "Hoàn tác hành động (Tổ hợp phím Ctrl+Z)",
