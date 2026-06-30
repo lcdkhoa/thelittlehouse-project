@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
-import { Button, Paper, Typography } from "@mui/material";
+import { redirect } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import UpgradeForm from "./UpgradeForm";
+import { getPlanContext } from "@/lib/subscription";
+import { effectiveTier, computeGrant, computeDowngrade } from "@/lib/subscription-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,8 +17,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("upgrade.title");
 }
 
-// Placeholder checkout. Real billing (payment gateway, webhook, auto-upgrade)
-// lands later — for now this explains how to upgrade and links back to pricing.
 export default async function UpgradePage({
   searchParams,
 }: {
@@ -22,21 +24,109 @@ export default async function UpgradePage({
 }) {
   const t = await getT();
   const { plan: planKey } = await searchParams;
-  const plan = planKey
-    ? await prisma.plan.findUnique({ where: { key: planKey }, select: { name: true } })
-    : null;
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect(`/login?returnTo=/upgrade?plan=${planKey ?? ""}`);
+  }
+
+  if (!planKey) {
+    redirect("/pricing");
+  }
+
+  const targetPlan = await prisma.plan.findUnique({
+    where: { key: planKey, isActive: true },
+    include: { prices: { where: { isActive: true } } },
+  });
+
+  if (!targetPlan) {
+    redirect("/pricing");
+  }
+
+  const { ranks } = await getPlanContext();
+  const now = new Date();
+  const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
+  const userRank = ranks[curTier] ?? 0;
+  const targetRank = ranks[planKey] ?? 0;
+
+  const isDowngrade = targetRank < userRank;
+
+  let prorationPreview = null;
+
+  const targetMonthlyPrice = targetPlan.prices.find((pr) => pr.interval === "MONTH")?.amount ?? 0;
+
+  if (isDowngrade) {
+    // Downgrade calculations
+    const currentPlan = await prisma.plan.findUnique({
+      where: { key: curTier },
+      include: { prices: { where: { isActive: true } } },
+    });
+    const curMonthlyPrice = currentPlan?.prices.find((pr) => pr.interval === "MONTH")?.amount ?? 0;
+
+    if (curMonthlyPrice > 0) {
+      const preview = computeDowngrade({
+        now,
+        currentExpiresAt: user.tierExpiresAt,
+        currentMonthly: curMonthlyPrice,
+        targetMonthly: targetMonthlyPrice,
+        targetTier: planKey,
+      });
+
+      // calculate converted days
+      const diffMs = preview.expiresAt.getTime() - now.getTime();
+      const convertedDays = diffMs <= 0 ? 0 : Math.floor(diffMs / (86400000));
+
+      prorationPreview = {
+        isDowngrade: true,
+        currentPlanName: currentPlan?.name ?? curTier,
+        targetPlanName: targetPlan.name,
+        convertedDays,
+        newExpiresAt: preview.expiresAt.toISOString(),
+      };
+    }
+  } else {
+    // Upgrade / Renew calculations
+    const currentPlan = await prisma.plan.findUnique({
+      where: { key: curTier },
+      include: { prices: { where: { isActive: true } } },
+    });
+    const curMonthlyPrice = currentPlan?.prices.find((pr) => pr.interval === "MONTH")?.amount ?? 0;
+
+    const preview = computeGrant({
+      now,
+      currentTier: curTier,
+      currentExpiresAt: user.tierExpiresAt,
+      currentMonthly: curMonthlyPrice || null,
+      purchasedTier: planKey,
+      purchasedMonthly: targetMonthlyPrice,
+      interval: "MONTH",
+      ranks,
+    });
+
+    // Calculate new expiry and bonus days (if any)
+    const diffMs = preview.expiresAt.getTime() - now.getTime();
+    const totalDays = diffMs <= 0 ? 0 : Math.floor(diffMs / (86400000));
+    const purchasedDays = 30; // MONTH is 30 days
+    const bonusDays = Math.max(0, totalDays - purchasedDays);
+
+    prorationPreview = {
+      isDowngrade: false,
+      currentPlanName: currentPlan?.name ?? curTier,
+      targetPlanName: targetPlan.name,
+      bonusDays,
+      newExpiresAt: preview.expiresAt.toISOString(),
+    };
+  }
 
   return (
     <PageContainer tier="reading">
-      <PageHeader title={t("upgrade.title")} subtitle={t("upgrade.comingSoon")} />
-      <Paper sx={{ p: 3 }}>
-        <Typography sx={{ mb: 2 }}>
-          {plan ? t("upgrade.contact", { plan: plan.name }) : t("upgrade.contactGeneric")}
-        </Typography>
-        <Button href="/pricing" variant="outlined">
-          {t("upgrade.backToPricing")}
-        </Button>
-      </Paper>
+      <PageHeader title={t("upgrade.title")} subtitle={targetPlan.name} />
+      <UpgradeForm
+        planKey={planKey}
+        planName={targetPlan.name}
+        amount={targetMonthlyPrice}
+        prorationPreview={prorationPreview}
+        currentExpiresAt={user.tierExpiresAt?.toISOString() ?? null}
+      />
     </PageContainer>
   );
 }
