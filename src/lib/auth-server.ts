@@ -4,7 +4,8 @@ import { admin, magicLink, oneTimeToken } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
 import { Redis } from "@upstash/redis";
 import { prisma } from "./prisma";
-import { deviceLimitForTier } from "./device-limit";
+import { getLimitForTier } from "./entitlements";
+import { FEATURES } from "@/configs/features";
 import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
 import { magicLinkEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
@@ -134,7 +135,7 @@ export const auth = betterAuth({
             where: { id: session.userId },
             select: { tier: true },
           });
-          const limit = deviceLimitForTier(user?.tier);
+          const limit = await getLimitForTier(user?.tier, FEATURES.DEVICE_LIMIT);
 
           const sessions = await ia.listSessions(session.userId);
           if (sessions.length > limit) {

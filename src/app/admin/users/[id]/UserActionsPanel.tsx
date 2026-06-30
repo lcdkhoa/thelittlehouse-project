@@ -21,6 +21,7 @@ import ModernTextField from "@/components/ModernTextField";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
+import { PLAN_KEYS } from "@/configs/features";
 
 type Role = "admin" | "teacher" | "student";
 
@@ -191,8 +192,11 @@ export default function UserActionsPanel({
             onChange={(e) => setTier(e.target.value)}
             fullWidth
           >
-            <MenuItem value="free">{t("admin.tiers.free")}</MenuItem>
-            <MenuItem value="premium">{t("admin.tiers.premium")}</MenuItem>
+            {PLAN_KEYS.map((k) => (
+              <MenuItem key={k} value={k}>
+                {t(`admin.tiers.${k}`)}
+              </MenuItem>
+            ))}
           </ModernTextField>
           <Box>
             <Button variant="contained" onClick={saveProfile} disabled={busy}>

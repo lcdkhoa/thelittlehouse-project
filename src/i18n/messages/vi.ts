@@ -297,7 +297,7 @@ export const vi = {
     },
     requestFailed: "Yêu cầu thất bại.",
     roles: { admin: "Quản trị viên", teacher: "Giáo viên", student: "Học sinh" },
-    tiers: { free: "Miễn phí", premium: "Cao cấp" },
+    tiers: { free: "Miễn phí", premium: "Cao cấp", ultra: "Ultra" },
     users: {
       title: "Người dùng",
       subtitle: "Quản lý danh sách giáo viên và học sinh.",
