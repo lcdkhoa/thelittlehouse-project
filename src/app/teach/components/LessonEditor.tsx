@@ -8,6 +8,7 @@ import {
   FactCheckOutlined,
   ImageOutlined,
   KeyboardArrowUp,
+  LockOutlined,
   OpenInNew,
   ScheduleOutlined,
   SmartDisplayOutlined,
@@ -55,6 +56,8 @@ import {
   readAutosavePref,
   writeAutosavePref,
 } from "@/lib/autosave-pref";
+import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { FEATURES } from "@/configs/features";
 import {
   effectiveThreshold,
   ruleHasThreshold,
@@ -160,6 +163,8 @@ export default function LessonEditor({
   // Autosave preference (per-user, localStorage — see D-90). Controlled here and
   // passed to the content editors. Start with SSR-safe defaults, then hydrate
   // from localStorage after mount (hydration convention), and persist on change.
+  const { allowed: canAutosave } = useFeature(FEATURES.AUTOSAVE);
+  const { openUpgrade } = useEntitlements();
   const [autosave, setAutosave] = useState<AutosavePref>(() => ({
     enabled: AUTOSAVE_DEFAULT_ENABLED,
     intervalSec: AUTOSAVE_DEFAULT_INTERVAL,
@@ -167,6 +172,9 @@ export default function LessonEditor({
   useEffect(() => {
     setAutosave(readAutosavePref());
   }, []);
+  // Autosave is a paid feature: a free plan can't run it regardless of the saved
+  // preference. autosaveOn is the effective state passed to the editors + toggle.
+  const autosaveOn = canAutosave && autosave.enabled;
   const updateAutosave = useCallback((patch: Partial<AutosavePref>) => {
     setAutosave((prev) => {
       const next = { ...prev, ...patch };
@@ -796,7 +804,8 @@ export default function LessonEditor({
             <FormControlLabel
               control={
                 <Switch
-                  checked={autosave.enabled}
+                  checked={autosaveOn}
+                  disabled={!canAutosave}
                   onChange={(e) => updateAutosave({ enabled: e.target.checked })}
                 />
               }
@@ -812,7 +821,16 @@ export default function LessonEditor({
                 </Stack>
               }
             />
-            {autosave.enabled ? (
+            {!canAutosave ? (
+              <Stack
+                direction="row"
+                sx={{ alignItems: "center", gap: 0.5, cursor: "pointer", color: "text.secondary" }}
+                onClick={() => openUpgrade(FEATURES.AUTOSAVE)}
+              >
+                <LockOutlined sx={{ fontSize: 16 }} />
+                <Typography variant="body2">{t("teach.lesson.autosave.lockedHint")}</Typography>
+              </Stack>
+            ) : autosaveOn ? (
               <Box>
                 <FieldLabel label={t("teach.lesson.autosave.interval")} />
                 <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
@@ -1010,7 +1028,7 @@ export default function LessonEditor({
             lessonId={lesson.id}
             onDirtyChange={handleDirtyChange}
             onStats={handleStats}
-            autosaveEnabled={autosave.enabled}
+            autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
           />
         </>
@@ -1025,7 +1043,7 @@ export default function LessonEditor({
             onStats={handleQuizStats}
             passingScore={passingScore}
             onPassingScoreChange={setPassingScore}
-            autosaveEnabled={autosave.enabled}
+            autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
           />
         </>
@@ -1064,7 +1082,7 @@ export default function LessonEditor({
             videoMode
             onDirtyChange={handleDirtyChange}
             onStats={handleQuizStats}
-            autosaveEnabled={autosave.enabled}
+            autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
           />
         </>

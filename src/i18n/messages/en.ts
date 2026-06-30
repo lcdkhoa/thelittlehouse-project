@@ -864,6 +864,7 @@ export const en: Messages = {
         interval: "Save every",
         intervalUnit: "seconds",
         off: "Off — save manually",
+        lockedHint: "Autosave is a paid-plan feature — upgrade to enable",
       },
       readingContent: "Reading content",
       quizContent: "Quiz questions",

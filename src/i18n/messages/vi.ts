@@ -895,6 +895,7 @@ export const vi = {
         interval: "Tự động lưu sau mỗi",
         intervalUnit: "giây",
         off: "Tắt chế độ — lưu thủ công",
+        lockedHint: "Tự động lưu là tính năng của gói trả phí — nâng cấp để bật",
       },
       readingContent: "Nội dung bài đọc",
       quizContent: "Danh sách câu hỏi trắc nghiệm",
