@@ -2,7 +2,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import {
-  computeDowngrade, computeGrant, effectiveTier, TERM_DAYS,
+  computeDowngrade, computeGrant, effectiveTier,
 } from "@/lib/subscription-core";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
