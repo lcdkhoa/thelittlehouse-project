@@ -360,12 +360,16 @@ export const featureCreateSchema = z.object({
   category: z.string().trim().min(1).nullable().optional(),
   order: z.number().int().optional(),
   enabled: z.boolean().optional(),
+  valueType: z.enum(["boolean", "number", "enum"]).optional(),
+  enumOptions: z.array(z.string().trim().min(1)).optional(),
+  unit: z.string().trim().min(1).nullable().optional(),
 });
 export const featureUpdateSchema = featureCreateSchema.partial();
 
-// Toggle one matrix cell (planId + featureId from the body).
+// Set one matrix cell. value is null for boolean; a number-string or enum option otherwise.
 export const planFeatureSetSchema = z.object({
   planId: z.string().min(1),
   featureId: z.string().min(1),
   enabled: z.boolean(),
+  value: z.string().trim().min(1).nullable().optional(),
 });
