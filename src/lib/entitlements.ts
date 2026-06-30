@@ -2,34 +2,34 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext, type AuthUser } from "@/lib/auth";
+import { registryDefault } from "@/configs/features";
 import {
   buildSnapshot,
   FeatureError,
-  resolveFeatureKeys,
+  hasFeature,
   resolveRequiredPlan,
+  resolveValue,
   type Catalog,
   type EntitlementSnapshot,
+  type FeatureMeta,
+  type User,
 } from "@/lib/entitlements-core";
 
 /**
- * Server entitlement layer. Loads the plan/feature/matrix catalog from the DB
- * (TTL-cached per serverless instance), then resolves a user's unlocked feature
- * keys via the pure core. `requireFeature` is the API chokepoint parallel to
- * requirePermission. See docs/superpowers/specs/2026-06-29-subscription-feature-gating-design.md.
+ * Server entitlement layer. Loads the typed plan/feature/value catalog from the
+ * DB (TTL-cached per serverless instance), then resolves a user's value for any
+ * feature via the pure core. requireFeature / getLimit / getFeatureValue /
+ * requireWithin are the API chokepoints. See
+ * docs/superpowers/specs/2026-06-30-centralized-feature-management-design.md.
  */
 
 const TTL_MS = 60_000;
-let cache: { value: CatalogBundle; expiresAt: number } | null = null;
+let cache: { value: Catalog; expiresAt: number } | null = null;
 
-interface CatalogBundle {
-  catalog: Catalog;
-  features: { key: string; name: string }[];
-}
-
-/** Load active plans + globally-enabled features + enabled matrix cells. */
-export async function getCatalog(): Promise<CatalogBundle> {
+/** Load active plans + globally-enabled features + their per-plan cells. */
+export async function getCatalog(): Promise<{ catalog: Catalog }> {
   const now = Date.now();
-  if (cache && cache.expiresAt > now) return cache.value;
+  if (cache && cache.expiresAt > now) return { catalog: cache.value };
 
   const [plans, features] = await Promise.all([
     prisma.plan.findMany({
@@ -40,29 +40,41 @@ export async function getCatalog(): Promise<CatalogBundle> {
         name: true,
         rank: true,
         features: {
-          where: { enabled: true, feature: { enabled: true } },
-          select: { feature: { select: { key: true } } },
+          where: { feature: { enabled: true } },
+          select: { enabled: true, value: true, feature: { select: { key: true } } },
         },
       },
     }),
     prisma.feature.findMany({
       where: { enabled: true },
       orderBy: { order: "asc" },
-      select: { key: true, name: true },
+      select: { key: true, name: true, valueType: true, enumOptions: true },
     }),
   ]);
 
-  const matrix: Record<string, string[]> = {};
+  const featureMetas: FeatureMeta[] = features.map((f) => ({
+    key: f.key,
+    name: f.name,
+    valueType: (f.valueType as FeatureMeta["valueType"]) ?? "boolean",
+    options: f.enumOptions ?? [],
+    default: registryDefault(f.key),
+  }));
+
+  const cells: Catalog["cells"] = {};
   for (const p of plans) {
-    matrix[p.key] = p.features.map((pf) => pf.feature.key);
+    cells[p.key] = {};
+    for (const pf of p.features) {
+      cells[p.key][pf.feature.key] = { enabled: pf.enabled, value: pf.value ?? null };
+    }
   }
 
-  const value: CatalogBundle = {
-    catalog: { plans: plans.map((p) => ({ key: p.key, name: p.name, rank: p.rank })), matrix },
-    features,
+  const catalog: Catalog = {
+    plans: plans.map((p) => ({ key: p.key, name: p.name, rank: p.rank })),
+    features: featureMetas,
+    cells,
   };
-  cache = { value, expiresAt: now + TTL_MS };
-  return value;
+  cache = { value: catalog, expiresAt: now + TTL_MS };
+  return { catalog };
 }
 
 /** Drop the cache after an admin edits plans/features/matrix. */
@@ -70,24 +82,66 @@ export function invalidateEntitlements(): void {
   cache = null;
 }
 
-/** Build the serializable snapshot the client provider consumes. */
-export async function getEntitlementSnapshot(user: AuthUser | null): Promise<EntitlementSnapshot> {
-  const { catalog, features } = await getCatalog();
-  return buildSnapshot(catalog, features, {
-    planKey: user?.tier ?? "free",
-    isAdmin: user?.role === "admin",
-  });
+function userFrom(user: AuthUser | null): User {
+  return { planKey: user?.tier ?? "free", isAdmin: user?.role === "admin" };
 }
 
-/** API chokepoint. Throws FeatureError(403) when the user's plan lacks the feature. */
+/** Build the serializable snapshot the client provider consumes. */
+export async function getEntitlementSnapshot(user: AuthUser | null): Promise<EntitlementSnapshot> {
+  const { catalog } = await getCatalog();
+  return buildSnapshot(catalog, userFrom(user));
+}
+
+/** Boolean gate. Throws FeatureError(403) when the user's plan lacks the feature. */
 export async function requireFeature(req: NextRequest, featureKey: string): Promise<void> {
   const { user } = await getAuthContext(req);
   const { catalog } = await getCatalog();
-  const keys = resolveFeatureKeys(catalog, {
-    planKey: user?.tier ?? "free",
-    isAdmin: user?.role === "admin",
-  });
-  if (!keys.includes(featureKey)) {
+  if (!hasFeature(catalog, featureKey, userFrom(user))) {
     throw new FeatureError(featureKey, resolveRequiredPlan(catalog, featureKey));
+  }
+}
+
+/** Numeric value for the requesting user's plan (0 if not a number feature). */
+export async function getLimit(req: NextRequest, featureKey: string): Promise<number> {
+  const { user } = await getAuthContext(req);
+  const { catalog } = await getCatalog();
+  const v = resolveValue(catalog, featureKey, userFrom(user));
+  return typeof v === "number" ? v : 0;
+}
+
+/** Numeric value resolved from a tier string directly (for Better Auth hooks w/o a request). */
+export async function getLimitForTier(
+  tier: string | null | undefined,
+  featureKey: string,
+): Promise<number> {
+  const { catalog } = await getCatalog();
+  const v = resolveValue(catalog, featureKey, { planKey: tier ?? "free", isAdmin: false });
+  return typeof v === "number" ? v : 0;
+}
+
+/** Enum/string value for the requesting user's plan. */
+export async function getFeatureValue(req: NextRequest, featureKey: string): Promise<string> {
+  const { user } = await getAuthContext(req);
+  const { catalog } = await getCatalog();
+  const v = resolveValue(catalog, featureKey, userFrom(user));
+  return typeof v === "string" ? v : String(v);
+}
+
+/** Quota gate: throws FEATURE_LOCKED when `current` would meet/exceed the user's limit. */
+export async function requireWithin(
+  req: NextRequest,
+  featureKey: string,
+  current: number,
+): Promise<void> {
+  const { user } = await getAuthContext(req);
+  const { catalog } = await getCatalog();
+  const v = resolveValue(catalog, featureKey, userFrom(user));
+  const limit = typeof v === "number" ? v : 0;
+  if (current >= limit) {
+    throw new FeatureError(featureKey, resolveRequiredPlan(catalog, featureKey), {
+      message: "You have reached your plan limit",
+      limit,
+      current,
+    });
   }
 }

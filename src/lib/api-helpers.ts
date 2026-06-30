@@ -38,6 +38,8 @@ export function handleApiError(error: unknown, context: string) {
         code: "FEATURE_LOCKED",
         feature: error.feature,
         requiredPlan: error.requiredPlan,
+        ...(error.limit != null ? { limit: error.limit } : {}),
+        ...(error.current != null ? { current: error.current } : {}),
       },
       { status: 403 },
     );

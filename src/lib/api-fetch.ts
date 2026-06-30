@@ -16,7 +16,12 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     if (data && data.code === "FEATURE_LOCKED") {
       window.dispatchEvent(
         new CustomEvent("feature-locked", {
-          detail: { feature: data.feature, requiredPlan: data.requiredPlan ?? null },
+          detail: {
+            feature: data.feature,
+            requiredPlan: data.requiredPlan ?? null,
+            limit: data.limit ?? null,
+            current: data.current ?? null,
+          },
         }),
       );
     }
