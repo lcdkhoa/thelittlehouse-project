@@ -1027,6 +1027,7 @@ export const en: Messages = {
     choose: "Upgrade",
     current: "Current",
     currencySymbol: "₫",
+    features: "Features",
   },
   subscription: {
     locked: "Premium feature",
