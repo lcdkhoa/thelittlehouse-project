@@ -25,6 +25,12 @@ export interface FeatureDef {
 export const FEATURE_REGISTRY = {
   rich_editor_math: { key: "rich_editor_math", type: "boolean", default: false, category: "authoring" },
   device_limit: { key: "device_limit", type: "number", default: 2, unit: "device", category: "account" },
+  max_courses: { key: "max_courses", type: "number", default: 3, unit: "course", category: "teaching" },
+  max_students_per_course: { key: "max_students_per_course", type: "number", default: 30, unit: "student", category: "teaching" },
+  quiz_retries: { key: "quiz_retries", type: "number", default: 3, unit: "attempt", category: "learning" },
+  autosave: { key: "autosave", type: "boolean", default: false, category: "authoring" },
+  quiz_import_docx: { key: "quiz_import_docx", type: "boolean", default: false, category: "authoring" },
+  priority_support: { key: "priority_support", type: "boolean", default: false, category: "support" },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;
