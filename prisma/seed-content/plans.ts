@@ -10,12 +10,17 @@ export const SEED_PLANS = [
 ] as const;
 
 export const SEED_FEATURES = [
-  { key: "rich_editor_math", name: "Soạn nội dung nâng cao (công thức toán / ký hiệu / màu)", category: "Giảng dạy", icon: "FunctionsOutlined", order: 0 },
+  { key: "rich_editor_math", name: "Soạn nội dung nâng cao (công thức toán / ký hiệu / màu)",
+    category: "Giảng dạy", icon: "FunctionsOutlined", order: 0,
+    valueType: "boolean", enumOptions: [] as string[], unit: null as string | null },
+  { key: "device_limit", name: "Số thiết bị đăng nhập đồng thời",
+    category: "Tài khoản", icon: "DevicesOutlined", order: 1,
+    valueType: "number", enumOptions: [] as string[], unit: "thiết bị" },
 ] as const;
 
-/** Explicit matrix: which feature keys each plan unlocks (Hướng B). */
-export const SEED_MATRIX: Record<string, string[]> = {
-  free: [],
-  premium: ["rich_editor_math"],
-  ultra: ["rich_editor_math"],
+/** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
+export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; value?: string }>> = {
+  free: { device_limit: { enabled: true, value: "2" } },
+  premium: { rich_editor_math: { enabled: true }, device_limit: { enabled: true, value: "5" } },
+  ultra: { rich_editor_math: { enabled: true }, device_limit: { enabled: true, value: "10" } },
 };

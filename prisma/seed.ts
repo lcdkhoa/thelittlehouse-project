@@ -69,23 +69,28 @@ async function seedPlans() {
     await prisma.plan.upsert({ where: { key: p.key }, create: p, update: p });
   }
   for (const f of SEED_FEATURES) {
-    await prisma.feature.upsert({ where: { key: f.key }, create: f, update: f });
+    const data = {
+      name: f.name, category: f.category, icon: f.icon, order: f.order,
+      valueType: f.valueType, enumOptions: [...f.enumOptions], unit: f.unit ?? null,
+    };
+    await prisma.feature.upsert({ where: { key: f.key }, create: { key: f.key, ...data }, update: data });
   }
   const plans = await prisma.plan.findMany({ select: { id: true, key: true } });
   const features = await prisma.feature.findMany({ select: { id: true, key: true } });
   const planId = new Map(plans.map((p) => [p.key, p.id]));
   const featureId = new Map(features.map((f) => [f.key, f.id]));
 
-  for (const [pKey, fKeys] of Object.entries(SEED_MATRIX)) {
+  for (const [pKey, cells] of Object.entries(SEED_MATRIX)) {
     const pid = planId.get(pKey);
     if (!pid) continue;
-    for (const fKey of fKeys) {
+    for (const [fKey, cell] of Object.entries(cells)) {
       const fid = featureId.get(fKey);
       if (!fid) continue;
+      const data = { enabled: cell.enabled, value: cell.value ?? null };
       await prisma.planFeature.upsert({
         where: { planId_featureId: { planId: pid, featureId: fid } },
-        create: { planId: pid, featureId: fid, enabled: true },
-        update: { enabled: true },
+        create: { planId: pid, featureId: fid, ...data },
+        update: data,
       });
     }
   }
