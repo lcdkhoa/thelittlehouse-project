@@ -24,7 +24,7 @@
 
 **Files:**
 - Modify: `prisma/schema.prisma` (add 3 models, 2 `User` columns + 2 relations)
-- Create: `prisma/migrations/20260630000000_add_payment_models/migration.sql`
+- Create: `prisma/migrations/20260630030000_add_payment_models/migration.sql` (timestamp must sort AFTER the existing `20260630020000_quiz_attempt`)
 
 **Interfaces:**
 - Produces: Prisma models `PlanPrice`, `Order`, `SubscriptionEvent`; `User.tierExpiresAt: DateTime?`, `User.expiryReminderFor: DateTime?`; relations `User.orders`, `User.subscriptionEvents`, `Plan.prices`.
@@ -115,7 +115,7 @@ model SubscriptionEvent {
 
 - [ ] **Step 4: Hand-author the migration SQL**
 
-Create `prisma/migrations/20260630000000_add_payment_models/migration.sql`:
+Create `prisma/migrations/20260630030000_add_payment_models/migration.sql`:
 
 ```sql
 -- PlanPrice
