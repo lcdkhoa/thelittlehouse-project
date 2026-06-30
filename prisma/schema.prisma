@@ -51,6 +51,7 @@ model User {
   courses       Course[]
   enrollments   Enrollment[]
   progress      LessonProgress[]
+  quizAttempts  QuizAttempt[]
   messages      DiscussionMessage[]
   unlocks       ModuleUnlock[]
   courseSettings CourseSetting[]
@@ -400,6 +401,7 @@ model Lesson {
   completionEnforced  Boolean  @default(true)
   quiz             Quiz?
   progress         LessonProgress[]
+  quizAttempts     QuizAttempt[]
   messages         DiscussionMessage[]
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
@@ -520,6 +522,21 @@ model LessonProgress {
   @@unique([userId, lessonId])
   @@index([lessonId])
   @@map("lesson_progress")
+  @@schema("littlehouse")
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  score     Int      // 0–100
+  passed    Boolean
+  createdAt DateTime @default(now())
+
+  @@index([userId, lessonId])
+  @@map("quiz_attempts")
   @@schema("littlehouse")
 }
 
