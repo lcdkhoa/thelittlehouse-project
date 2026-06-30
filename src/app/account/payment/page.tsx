@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Button, Paper, Typography } from "@mui/material";
 import PaymentSection from "@/components/Auth/PaymentSection";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
@@ -17,23 +16,33 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AccountPaymentPage() {
   const t = await getT();
   const user = await getCurrentUser();
-  const plan = await prisma.plan.findUnique({
-    where: { key: user?.tier ?? "free" },
-    select: { name: true },
-  });
+
+  // Fetch user order history
+  const orders = user
+    ? await prisma.order.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      })
+    : [];
 
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("account.tabs.payment")} subtitle={t("account.payment.subtitle")} />
-      <Paper sx={{ p: 3, mb: 3 }}>
-        <Typography sx={{ mb: 2 }}>
-          {t("upgrade.currentPlan", { plan: plan?.name ?? user?.tier ?? "free" })}
-        </Typography>
-        <Button href="/pricing" variant="contained">
-          {t("pricing.title")}
-        </Button>
-      </Paper>
-      <PaymentSection />
+      <PaymentSection
+        userTier={user?.tier ?? "free"}
+        tierExpiresAt={user?.tierExpiresAt?.toISOString() ?? null}
+        orders={orders.map((o) => ({
+          id: o.id,
+          orderCode: o.orderCode,
+          planKey: o.planKey,
+          interval: o.interval,
+          amount: o.amount,
+          provider: o.provider,
+          status: o.status,
+          createdAt: o.createdAt.toISOString(),
+        }))}
+      />
     </PageContainer>
   );
 }
