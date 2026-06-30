@@ -64,3 +64,11 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     priority_support: { enabled: true },
   },
 };
+
+/** Purchasable prices per plan per interval (VND). Yearly ≈ 20% off (10 months). */
+export const SEED_PLAN_PRICES: { planKey: string; interval: "MONTH" | "YEAR"; amount: number }[] = [
+  { planKey: "premium", interval: "MONTH", amount: 99000 },
+  { planKey: "premium", interval: "YEAR", amount: 990000 },   // 99k × 10
+  { planKey: "ultra", interval: "MONTH", amount: 199000 },
+  { planKey: "ultra", interval: "YEAR", amount: 1990000 },    // 199k × 10
+];

@@ -8,7 +8,7 @@ loadEnv();
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { SEED_CATEGORIES } from "./seed-content/categories";
-import { SEED_FEATURES, SEED_MATRIX, SEED_PLANS } from "./seed-content/plans";
+import { SEED_FEATURES, SEED_MATRIX, SEED_PLANS, SEED_PLAN_PRICES } from "./seed-content/plans";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -97,10 +97,28 @@ async function seedPlans() {
   console.log(`✓ Seeded ${SEED_PLANS.length} plans, ${SEED_FEATURES.length} features`);
 }
 
+/** Upsert purchasable prices (PlanPrice). Keyed by (planId, interval) → idempotent. */
+async function seedPlanPrices() {
+  const plans = await prisma.plan.findMany({ select: { id: true, key: true } });
+  const planId = new Map(plans.map((p) => [p.key, p.id]));
+  for (const pr of SEED_PLAN_PRICES) {
+    const pid = planId.get(pr.planKey);
+    if (!pid) continue;
+    const data = { amount: pr.amount, currency: "VND", isActive: true };
+    await prisma.planPrice.upsert({
+      where: { planId_interval: { planId: pid, interval: pr.interval } },
+      create: { planId: pid, interval: pr.interval, ...data },
+      update: data,
+    });
+  }
+  console.log(`✓ Seeded ${SEED_PLAN_PRICES.length} plan prices`);
+}
+
 async function main() {
   await seedAdmin();
   await seedCategories();
   await seedPlans();
+  await seedPlanPrices();
 }
 
 main()
