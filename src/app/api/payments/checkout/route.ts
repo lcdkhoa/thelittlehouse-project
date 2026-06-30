@@ -1,0 +1,99 @@
+import { NextRequest } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { requireAuth } from "@/lib/auth";
+import { getProvider, type PaymentProviderName } from "@/lib/payments";
+import { getPlanContext } from "@/lib/subscription";
+import { effectiveTier } from "@/lib/subscription-core";
+import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const checkoutSchema = z.object({
+  planKey: z.string(),
+  interval: z.enum(["MONTH", "YEAR"]),
+  provider: z.enum(["MOMO", "VNPAY"]),
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const user = await requireAuth(req);
+    const body = await req.json();
+    const { planKey, interval, provider } = checkoutSchema.parse(body);
+
+    // Compute price from active PlanPrice (never trust the client)
+    const price = await prisma.planPrice.findFirst({
+      where: {
+        plan: { key: planKey, isActive: true },
+        interval,
+        isActive: true,
+      },
+      include: { plan: true },
+    });
+
+    if (!price) {
+      return jsonError(400, "Invalid plan or pricing option");
+    }
+
+    // Check tier rank transitions (upgrade/renew only)
+    const { ranks } = await getPlanContext();
+    const now = new Date();
+    const currentTier = effectiveTier(user.tier, user.tierExpiresAt, now);
+    const currentRank = ranks[currentTier] ?? 0;
+    const targetRank = ranks[planKey] ?? 0;
+
+    if (targetRank < currentRank) {
+      return jsonError(400, "Invalid plan transition: downgrade must be done via the account page");
+    }
+
+    // Create unique orderCode and order in DB
+    const orderCode = `LH${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
+    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 min TTL
+
+    const order = await prisma.order.create({
+      data: {
+        orderCode,
+        userId: user.id,
+        planKey,
+        interval,
+        amount: price.amount,
+        currency: "VND",
+        provider,
+        status: "PENDING",
+        expiresAt,
+      },
+    });
+
+    // Determine return and IPN URLs
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+    const returnUrl = `${appUrl}/payment/result`;
+    const ipnUrl = `${appUrl}/api/payments/${provider.toLowerCase()}/ipn`;
+
+    // Extract client IP address
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0] ||
+      req.headers.get("x-real-ip") ||
+      "127.0.0.1";
+
+    // Call payment provider adapter
+    const paymentProvider = getProvider(provider as PaymentProviderName);
+    const { redirectUrl } = await paymentProvider.createPayment(
+      {
+        orderCode: order.orderCode,
+        amount: order.amount,
+        planKey: order.planKey,
+        interval: order.interval,
+      },
+      {
+        returnUrl,
+        ipnUrl,
+        clientIp,
+      }
+    );
+
+    return jsonOk({ orderCode: order.orderCode, redirectUrl });
+  } catch (err) {
+    return handleApiError(err, "payments:checkout");
+  }
+}
