@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     try {
       const result = await downgradeByCredit(user.id, planKey);
       return jsonOk(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof Error) {
         if (err.message === "DOWNGRADE_NO_ACTIVE_PLAN") {
           return jsonError(400, "You do not have an active subscription to downgrade");
