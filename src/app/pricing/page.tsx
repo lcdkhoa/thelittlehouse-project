@@ -29,9 +29,14 @@ export default async function PricingPage({
     prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
   ]);
 
-  // (planId,featureId) → enabled
+  // (planId,featureId) → enabled, plus per-cell values for number/enum features.
   const enabled = new Set<string>();
-  for (const p of plans) for (const pf of p.features) if (pf.enabled) enabled.add(`${p.id}:${pf.featureId}`);
+  const cellValues: Record<string, string> = {};
+  for (const p of plans)
+    for (const pf of p.features) {
+      if (pf.enabled) enabled.add(`${p.id}:${pf.featureId}`);
+      if (pf.value != null) cellValues[`${p.id}:${pf.featureId}`] = pf.value;
+    }
 
   return (
     <PageContainer tier="wide">
@@ -48,8 +53,16 @@ export default async function PricingPage({
           badge: p.badge,
           description: p.description,
         }))}
-        features={features.map((f) => ({ id: f.id, key: f.key, name: f.name, category: f.category }))}
+        features={features.map((f) => ({
+          id: f.id,
+          key: f.key,
+          name: f.name,
+          category: f.category,
+          valueType: f.valueType as "boolean" | "number" | "enum",
+          unit: f.unit,
+        }))}
         enabledCells={[...enabled]}
+        cellValues={cellValues}
       />
     </PageContainer>
   );

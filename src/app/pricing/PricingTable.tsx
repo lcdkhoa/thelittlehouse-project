@@ -11,7 +11,10 @@ interface PlanCol {
   id: string; key: string; name: string; rank: number;
   priceAmount: number | null; badge: string | null; description: string | null;
 }
-interface FeatureRow { id: string; key: string; name: string; category: string | null }
+interface FeatureRow {
+  id: string; key: string; name: string; category: string | null;
+  valueType: "boolean" | "number" | "enum"; unit: string | null;
+}
 
 export default function PricingTable({
   currentPlanKey,
@@ -19,12 +22,14 @@ export default function PricingTable({
   plans,
   features,
   enabledCells,
+  cellValues,
 }: {
   currentPlanKey: string;
   highlightKey: string | null;
   plans: PlanCol[];
   features: FeatureRow[];
   enabledCells: string[];
+  cellValues: Record<string, string>;
 }) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -87,15 +92,26 @@ export default function PricingTable({
             {features.map((f) => (
               <TableRow key={f.id} hover>
                 <TableCell>{f.name}</TableCell>
-                {plans.map((p) => (
-                  <TableCell key={p.id} align="center">
-                    {cells.has(`${p.id}:${f.id}`) ? (
-                      <CheckIcon color="success" fontSize="small" />
-                    ) : (
-                      <RemoveIcon color="disabled" fontSize="small" />
-                    )}
-                  </TableCell>
-                ))}
+                {plans.map((p) => {
+                  const cellKey = `${p.id}:${f.id}`;
+                  return (
+                    <TableCell key={p.id} align="center">
+                      {f.valueType === "boolean" ? (
+                        cells.has(cellKey) ? (
+                          <CheckIcon color="success" fontSize="small" />
+                        ) : (
+                          <RemoveIcon color="disabled" fontSize="small" />
+                        )
+                      ) : (
+                        <Typography variant="body2">
+                          {cellValues[cellKey]
+                            ? `${cellValues[cellKey]}${f.unit ? ` ${f.unit}` : ""}`
+                            : "—"}
+                        </Typography>
+                      )}
+                    </TableCell>
+                  );
+                })}
               </TableRow>
             ))}
           </TableBody>
