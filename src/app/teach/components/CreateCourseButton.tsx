@@ -8,6 +8,7 @@ import { useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { apiFetch } from "@/lib/api-fetch";
 
 const slugify = (s: string) =>
   s
@@ -33,7 +34,7 @@ export default function CreateCourseButton() {
     setPending(true);
     setError(null);
     try {
-      const res = await fetch("/api/courses", {
+      const res = await apiFetch("/api/courses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ title, slug: slug || slugify(title), excerpt }),
