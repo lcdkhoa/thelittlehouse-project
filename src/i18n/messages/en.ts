@@ -1038,6 +1038,10 @@ export const en: Messages = {
     current: "Current",
     currencySymbol: "₫",
     features: "Features",
+    renew: "Renew Plan",
+    upgrade: "Upgrade",
+    downgrade: "Downgrade",
+    currentFree: "Current Plan",
   },
   subscription: {
     locked: "Premium feature",

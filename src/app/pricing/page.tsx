@@ -25,7 +25,14 @@ export default async function PricingPage({
   const { highlight } = await searchParams;
   const user = await getCurrentUser();
   const [plans, features] = await Promise.all([
-    prisma.plan.findMany({ where: { isActive: true }, orderBy: { order: "asc" }, include: { features: true } }),
+    prisma.plan.findMany({
+      where: { isActive: true },
+      orderBy: { order: "asc" },
+      include: {
+        features: true,
+        prices: { where: { isActive: true } }
+      }
+    }),
     prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
   ]);
 
@@ -49,9 +56,12 @@ export default async function PricingPage({
           key: p.key,
           name: p.name,
           rank: p.rank,
-          priceAmount: p.priceAmount,
           badge: p.badge,
           description: p.description,
+          prices: p.prices.map((pr) => ({
+            interval: pr.interval,
+            amount: pr.amount,
+          })),
         }))}
         features={features.map((f) => ({
           id: f.id,

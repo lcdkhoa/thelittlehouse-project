@@ -26,9 +26,9 @@ interface PlanCol {
   key: string;
   name: string;
   rank: number;
-  priceAmount: number | null;
   badge: string | null;
   description: string | null;
+  prices: { interval: string; amount: number }[];
 }
 interface FeatureRow {
   id: string;
@@ -57,6 +57,7 @@ export default function PricingTable({
   const { t, locale } = useTranslation();
   const router = useRouter();
   const cells = new Set(enabledCells);
+  const currentRank = plans.find((p) => p.key === currentPlanKey)?.rank ?? 0;
 
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
@@ -86,7 +87,8 @@ export default function PricingTable({
       >
         {plans.map((p) => {
           const isHighlighted = p.key === highlightKey;
-          const isCurrent = p.key === currentPlanKey;
+          const monthlyPrice = p.prices.find((pr) => pr.interval === "MONTH")?.amount ?? null;
+          const targetRank = p.rank;
 
           return (
             <Paper
@@ -166,7 +168,7 @@ export default function PricingTable({
 
                 {/* Price */}
                 <Box sx={{ mb: 4 }}>
-                  {p.priceAmount == null || p.priceAmount === 0 ? (
+                  {monthlyPrice == null || monthlyPrice === 0 ? (
                     <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
                       <Typography
                         variant="h3"
@@ -189,7 +191,7 @@ export default function PricingTable({
                           color: "text.primary",
                         }}
                       >
-                        {p.priceAmount.toLocaleString(bcp47)}
+                        {monthlyPrice.toLocaleString(bcp47)}
                       </Typography>
                       <Typography
                         variant="body1"
@@ -208,7 +210,7 @@ export default function PricingTable({
 
               {/* Action Button */}
               <Box>
-                {isCurrent ? (
+                {p.key === currentPlanKey && p.key === "free" ? (
                   <Button
                     variant="outlined"
                     fullWidth
@@ -220,7 +222,7 @@ export default function PricingTable({
                       textTransform: "none",
                     }}
                   >
-                    {t("pricing.current")}
+                    {t("pricing.currentFree")}
                   </Button>
                 ) : (
                   <Button
@@ -234,7 +236,11 @@ export default function PricingTable({
                       textTransform: "none",
                     }}
                   >
-                    {t("pricing.choose")}
+                    {p.key === currentPlanKey
+                      ? t("pricing.renew")
+                      : targetRank > currentRank
+                        ? t("pricing.upgrade")
+                        : t("pricing.downgrade")}
                   </Button>
                 )}
               </Box>

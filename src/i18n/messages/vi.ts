@@ -1082,6 +1082,10 @@ export const vi = {
     current: "Đang dùng",
     currencySymbol: "₫",
     features: "Tính năng",
+    renew: "Gia hạn gói",
+    upgrade: "Nâng cấp gói",
+    downgrade: "Hạ cấp gói",
+    currentFree: "Đang sử dụng",
   },
   subscription: {
     locked: "Tính năng nâng cao",
