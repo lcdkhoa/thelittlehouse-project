@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import type { EntitlementSnapshot, FeatureCatalogEntry } from "@/lib/entitlements-core";
 import UpgradeModal from "@/components/UpgradeModal";
 
@@ -88,6 +89,44 @@ export function EntitlementProvider({
     window.addEventListener("feature-locked", handler);
     return () => window.removeEventListener("feature-locked", handler);
   }, []);
+
+  const router = useRouter();
+
+  // Refresh entitlements when the tab regains visibility/focus. Catches the
+  // case where the user paid in another tab or completed checkout in a window
+  // that was backgrounded — without this, the snapshot stays stale until the
+  // user manually navigates.
+  useEffect(() => {
+    function refresh() {
+      router.refresh();
+    }
+    function onVisibility() {
+      if (document.visibilityState === "visible") refresh();
+    }
+    window.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", refresh);
+    return () => {
+      window.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [router]);
+
+  // Cross-tab sync: when any tab finishes a successful payment (or downgrade)
+  // it broadcasts "tier-changed" on a BroadcastChannel; other tabs refresh.
+  // BroadcastChannel is supported in all modern browsers and degrades to no-op
+  // when undefined (older browsers still get the focus refresh above).
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("subscription-updated");
+    function onMessage(e: MessageEvent) {
+      if (e.data?.type === "tier-changed") router.refresh();
+    }
+    channel.addEventListener("message", onMessage);
+    return () => {
+      channel.removeEventListener("message", onMessage);
+      channel.close();
+    };
+  }, [router]);
 
   const value = useMemo<EntitlementContextValue>(
     () => ({

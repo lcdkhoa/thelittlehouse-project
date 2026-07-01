@@ -11,6 +11,7 @@ const PUBLIC_PATHS = new Set<string>([
   "/reset-password",
   "/verify-email",
   "/link-device",
+  "/payment/result",
 ]);
 
 function isPublicPath(pathname: string): boolean {
@@ -22,6 +23,15 @@ function isPublicPath(pathname: string): boolean {
 export function proxy(request: NextRequest) {
   const { nextUrl, headers, method } = request;
   const { pathname, search } = nextUrl;
+
+  // Intercept payment gateway redirects on any route and forward to /payment/result page
+  const hasPaymentQuery =
+    nextUrl.searchParams.has("vnp_TxnRef") || nextUrl.searchParams.has("orderId");
+  if (hasPaymentQuery && pathname !== "/payment/result") {
+    const url = nextUrl.clone();
+    url.pathname = "/payment/result";
+    return NextResponse.redirect(url);
+  }
 
   // Use Next.js provided ip, fallback to headers if needed for advanced cases.
   const ip =

@@ -46,7 +46,7 @@ function PaymentResultInner() {
     hasStartedPoll.current = true;
 
     let count = 0;
-    const maxPolls = 10;
+    const maxPolls = 30;
     const intervalTime = 2000; // 2 seconds
 
     const pollStatus = async () => {
@@ -62,6 +62,20 @@ function PaymentResultInner() {
 
           if (data.status === "PAID") {
             setStatus("PAID");
+
+            // Tell other tabs to refresh their entitlement snapshot. The local
+            // tab gets the same effect via router.refresh() below; this is just
+            // so a sibling tab the user has open doesn't show the stale tier
+            // until they switch to it.
+            try {
+              if (typeof BroadcastChannel !== "undefined") {
+                new BroadcastChannel("subscription-updated").postMessage({
+                  type: "tier-changed",
+                });
+              }
+            } catch {
+              // BroadcastChannel unavailable — fall back to focus refresh.
+            }
 
             // Force refresh the Better Auth client session and reload server components (entitlements snapshot)
             authClient
@@ -199,7 +213,7 @@ function PaymentResultInner() {
             </Typography>
 
             <Typography variant="body1" color="text.secondary">
-              {isVerifying && `${t("common.processing")} (${pollCount}/10)`}
+              {isVerifying && `${t("common.processing")} (${pollCount}/30)`}
               {isPaid && t("payment.result.successBody")}
               {isFailed && t("payment.result.failureBody")}
               {isPending && t("payment.result.pendingBody")}

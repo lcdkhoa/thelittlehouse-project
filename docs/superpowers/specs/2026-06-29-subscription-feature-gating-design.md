@@ -18,7 +18,7 @@ upgrade prompt that links to the matching plan on a public pricing page.
 **Out of scope (deferred):** Real payment gateway / billing (VNPay/Stripe), webhooks,
 automatic tier upgrade after payment, multiple price variants per plan (12-month /
 1-month / per-device). Upgrade CTAs route to a placeholder upgrade page for now; the
-real checkout flow is built later. *(Implemented in [2026-06-30-payment-integration-design.md](./2026-06-30-payment-integration-design.md) and [2026-07-01-payment-integration-fe-design.md](./2026-07-01-payment-integration-fe-design.md))*
+real checkout flow is built later. _(Implemented in [2026-06-30-payment-integration-design.md](./2026-06-30-payment-integration-design.md) and [2026-07-01-payment-integration-fe-design.md](./2026-07-01-payment-integration-fe-design.md))_
 
 ---
 
