@@ -1,6 +1,6 @@
 "use client";
 
-import { Add, CalculateOutlined, DeleteOutlined, UploadFileOutlined } from "@mui/icons-material";
+import { Add, CalculateOutlined, DeleteOutlined, LockOutlined, UploadFileOutlined } from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -31,6 +31,9 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { FEATURES } from "@/configs/features";
+import { apiFetch } from "@/lib/api-fetch";
 import { QUESTION_TYPES } from "@/lib/validation";
 
 type Option = { text: string; isCorrect: boolean };
@@ -800,6 +803,8 @@ function QuizEditor({
 }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
+  const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
+  const { openUpgrade } = useEntitlements();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1072,7 +1077,7 @@ function QuizEditor({
       try {
         const body = new FormData();
         body.append("file", file);
-        const res = await fetch(`/api/lessons/${lessonId}/quiz/import-docx`, {
+        const res = await apiFetch(`/api/lessons/${lessonId}/quiz/import-docx`, {
           method: "POST",
           body,
         });
@@ -1275,9 +1280,13 @@ function QuizEditor({
           <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
             <Button
               variant="outlined"
-              startIcon={<UploadFileOutlined />}
+              startIcon={canImportDocx ? <UploadFileOutlined /> : <LockOutlined />}
               disabled={importing}
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() =>
+                canImportDocx
+                  ? fileInputRef.current?.click()
+                  : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
+              }
             >
               {importing ? t("teach.quiz.import.importing") : t("teach.quiz.import.button")}
             </Button>

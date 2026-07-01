@@ -43,6 +43,8 @@ model User {
   // Subscription tier — drives the active-device limit (free=2, premium=5).
   // Set manually for now (no billing yet). See src/lib/device-limit.ts.
   tier          String?   @default("free")
+  tierExpiresAt     DateTime?   // when the paid tier expires; null = free / never
+  expiryReminderFor DateTime?   // expiry date a 7-day reminder was already sent for (dedupe)
   banned        Boolean?  @default(false)
   banReason     String?
   banExpires    DateTime?
@@ -51,16 +53,135 @@ model User {
   courses       Course[]
   enrollments   Enrollment[]
   progress      LessonProgress[]
+  quizAttempts  QuizAttempt[]
   messages      DiscussionMessage[]
   unlocks       ModuleUnlock[]
   courseSettings CourseSetting[]
   notifications  Notification[]          @relation("NotificationRecipient")
   notificationReceipts NotificationReceipt[]
   notificationPreference NotificationPreference?
+  orders            Order[]
+  subscriptionEvents SubscriptionEvent[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
   @@map("users")
+  @@schema("littlehouse")
+}
+
+// ─── Subscription plans & feature catalog (D-XX) ──────────────────────────────
+// Tier is independent of role: role = what your job allows, tier = which features
+// are unlocked. Plans are hierarchical (rank), but the PlanFeature matrix is
+// explicit. user.tier (String) equals a Plan.key. See docs/superpowers/specs/
+// 2026-06-29-subscription-feature-gating-design.md.
+
+model Plan {
+  id          String        @id @default(cuid())
+  key         String        @unique          // "free" | "premium" | "ultra"
+  name        String
+  rank        Int                            // 0/1/2 — picks cheapest plan that unlocks a feature
+  description String?
+  priceAmount Int?                           // VNĐ; null = free
+  badge       String?
+  order       Int           @default(0)
+  isActive    Boolean       @default(true)
+  features    PlanFeature[]
+  prices      PlanPrice[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  @@map("plans")
+  @@schema("littlehouse")
+}
+
+model Feature {
+  id          String        @id @default(cuid())
+  key         String        @unique          // stable, referenced by code (FEATURES const)
+  name        String
+  description String?
+  icon        String?
+  category    String?
+  order       Int           @default(0)
+  enabled     Boolean       @default(true)   // global soft-disable (locks for ALL plans)
+  valueType   String        @default("boolean") // "boolean" | "number" | "enum"
+  enumOptions String[]      @default([])      // enum only: admin-editable allowed values
+  unit        String?                          // number only: display unit on /pricing
+  plans       PlanFeature[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  @@map("features")
+  @@schema("littlehouse")
+}
+
+model PlanFeature {
+  id        String  @id @default(cuid())
+  planId    String
+  featureId String
+  enabled   Boolean @default(true)
+  value     String?                            // number/enum per-plan value; null for boolean
+  plan      Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
+  feature   Feature @relation(fields: [featureId], references: [id], onDelete: Cascade)
+  @@unique([planId, featureId])
+  @@index([featureId])
+  @@map("plan_features")
+  @@schema("littlehouse")
+}
+
+// Source of truth for purchasable prices, per plan per interval. Free plan has no rows.
+// Checkout amount and the canonical daily-rate are read from here (see payment spec §3,§6).
+model PlanPrice {
+  id        String   @id @default(cuid())
+  planId    String
+  plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
+  interval  String                          // "MONTH" | "YEAR"
+  amount    Int                             // VND
+  currency  String   @default("VND")
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([planId, interval])
+  @@map("plan_prices")
+  @@schema("littlehouse")
+}
+
+// One purchase attempt. State machine: PENDING → PAID | FAILED | EXPIRED | CANCELED.
+model Order {
+  id            String    @id @default(cuid())
+  orderCode     String    @unique           // our ref → vnp_TxnRef / momo orderId
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planKey       String
+  interval      String                       // "MONTH" | "YEAR"
+  amount        Int                           // VND, server-computed snapshot
+  currency      String    @default("VND")
+  provider      String                        // "MOMO" | "VNPAY"
+  status        String    @default("PENDING")
+  gatewayTxnRef String?
+  rawPayload    Json?
+  paidAt        DateTime?
+  appliedAt     DateTime?                      // set when tier granted — guards double-apply
+  expiresAt     DateTime                       // payment-link TTL (~15 min)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  @@index([userId])
+  @@index([status])
+  @@map("orders")
+  @@schema("littlehouse")
+}
+
+// Audit log of every tier/expiry change — including downgrades (which have no Order).
+model SubscriptionEvent {
+  id            String   @id @default(cuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String                         // GRANT | RENEW | UPGRADE | DOWNGRADE | EXPIRE | ADMIN
+  fromTier      String?
+  toTier        String?
+  fromExpiresAt DateTime?
+  toExpiresAt   DateTime?
+  orderId       String?
+  createdAt     DateTime @default(now())
+  @@index([userId])
+  @@map("subscription_events")
   @@schema("littlehouse")
 }
 
@@ -344,6 +465,7 @@ model Lesson {
   completionEnforced  Boolean  @default(true)
   quiz             Quiz?
   progress         LessonProgress[]
+  quizAttempts     QuizAttempt[]
   messages         DiscussionMessage[]
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
@@ -464,6 +586,21 @@ model LessonProgress {
   @@unique([userId, lessonId])
   @@index([lessonId])
   @@map("lesson_progress")
+  @@schema("littlehouse")
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  score     Int      // 0–100
+  passed    Boolean
+  createdAt DateTime @default(now())
+
+  @@index([userId, lessonId])
+  @@map("quiz_attempts")
   @@schema("littlehouse")
 }
 

@@ -8,6 +8,7 @@ loadEnv();
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { SEED_CATEGORIES } from "./seed-content/categories";
+import { SEED_FEATURES, SEED_MATRIX, SEED_PLANS, SEED_PLAN_PRICES } from "./seed-content/plans";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -62,9 +63,62 @@ async function seedCategories() {
   console.log(`✓ Seeded ${SEED_CATEGORIES.length} course categories`);
 }
 
+/** Upsert the subscription catalog (plans, features, and the enable matrix). */
+async function seedPlans() {
+  for (const p of SEED_PLANS) {
+    await prisma.plan.upsert({ where: { key: p.key }, create: p, update: p });
+  }
+  for (const f of SEED_FEATURES) {
+    const data = {
+      name: f.name, category: f.category, icon: f.icon, order: f.order,
+      valueType: f.valueType, enumOptions: [...f.enumOptions], unit: f.unit ?? null,
+    };
+    await prisma.feature.upsert({ where: { key: f.key }, create: { key: f.key, ...data }, update: data });
+  }
+  const plans = await prisma.plan.findMany({ select: { id: true, key: true } });
+  const features = await prisma.feature.findMany({ select: { id: true, key: true } });
+  const planId = new Map(plans.map((p) => [p.key, p.id]));
+  const featureId = new Map(features.map((f) => [f.key, f.id]));
+
+  for (const [pKey, cells] of Object.entries(SEED_MATRIX)) {
+    const pid = planId.get(pKey);
+    if (!pid) continue;
+    for (const [fKey, cell] of Object.entries(cells)) {
+      const fid = featureId.get(fKey);
+      if (!fid) continue;
+      const data = { enabled: cell.enabled, value: cell.value ?? null };
+      await prisma.planFeature.upsert({
+        where: { planId_featureId: { planId: pid, featureId: fid } },
+        create: { planId: pid, featureId: fid, ...data },
+        update: data,
+      });
+    }
+  }
+  console.log(`✓ Seeded ${SEED_PLANS.length} plans, ${SEED_FEATURES.length} features`);
+}
+
+/** Upsert purchasable prices (PlanPrice). Keyed by (planId, interval) → idempotent. */
+async function seedPlanPrices() {
+  const plans = await prisma.plan.findMany({ select: { id: true, key: true } });
+  const planId = new Map(plans.map((p) => [p.key, p.id]));
+  for (const pr of SEED_PLAN_PRICES) {
+    const pid = planId.get(pr.planKey);
+    if (!pid) continue;
+    const data = { amount: pr.amount, currency: "VND", isActive: true };
+    await prisma.planPrice.upsert({
+      where: { planId_interval: { planId: pid, interval: pr.interval } },
+      create: { planId: pid, interval: pr.interval, ...data },
+      update: data,
+    });
+  }
+  console.log(`✓ Seeded ${SEED_PLAN_PRICES.length} plan prices`);
+}
+
 async function main() {
   await seedAdmin();
   await seedCategories();
+  await seedPlans();
+  await seedPlanPrices();
 }
 
 main()

@@ -1,0 +1,86 @@
+import "server-only";
+
+import type { Metadata } from "next";
+import { getT } from "@/i18n/server";
+import { getCurrentUser } from "@/lib/auth";
+import { pageTitleFromKey } from "@/lib/page-metadata";
+import { prisma } from "@/lib/prisma";
+import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
+import PricingTable from "./PricingTable";
+
+import { effectiveTier } from "@/lib/subscription-core";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return pageTitleFromKey("pricing.title");
+}
+
+// Public pricing/comparison page. Reads the same catalog the admin edits and
+// renders an Azota-style matrix. Marks the signed-in user's current plan.
+export default async function PricingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ highlight?: string; feature?: string }>;
+}) {
+  const t = await getT();
+  const { highlight } = await searchParams;
+  const user = await getCurrentUser();
+  const [plans, features] = await Promise.all([
+    prisma.plan.findMany({
+      where: { isActive: true },
+      orderBy: { order: "asc" },
+      include: {
+        features: true,
+        prices: { where: { isActive: true } }
+      }
+    }),
+    prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
+  ]);
+
+  // (planId,featureId) → enabled, plus per-cell values for number/enum features.
+  const enabled = new Set<string>();
+  const cellValues: Record<string, string> = {};
+  for (const p of plans)
+    for (const pf of p.features) {
+      if (pf.enabled) enabled.add(`${p.id}:${pf.featureId}`);
+      if (pf.value != null) cellValues[`${p.id}:${pf.featureId}`] = pf.value;
+    }
+
+  const now = new Date();
+  const currentPlanKey = user ? effectiveTier(user.tier, user.tierExpiresAt, now) : "free";
+
+  return (
+    <PageContainer tier="wide">
+      <PageHeader title={t("pricing.title")} subtitle={t("pricing.subtitle")} />
+      <PricingTable
+        currentPlanKey={currentPlanKey}
+        highlightKey={highlight ?? null}
+        plans={plans.map((p) => ({
+          id: p.id,
+          key: p.key,
+          name: p.name,
+          rank: p.rank,
+          badge: p.badge,
+          description: p.description,
+          prices: p.prices.map((pr) => ({
+            interval: pr.interval,
+            amount: pr.amount,
+          })),
+        }))}
+        features={features.map((f) => ({
+          id: f.id,
+          key: f.key,
+          name: f.name,
+          category: f.category,
+          valueType: f.valueType as "boolean" | "number" | "enum",
+          unit: f.unit,
+        }))}
+        enabledCells={[...enabled]}
+        cellValues={cellValues}
+      />
+    </PageContainer>
+  );
+}

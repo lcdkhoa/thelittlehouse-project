@@ -8,22 +8,27 @@ import ImpersonationBanner from "@/components/ImpersonationBanner";
 import ThemeRegistry from "@/components/ThemeRegistry";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { DeviceProvider } from "@/contexts/DeviceContext";
+import { EntitlementProvider } from "@/contexts/EntitlementContext";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import type { Locale } from "@/i18n/config";
+import type { EntitlementSnapshot } from "@/lib/entitlements-core";
 
 /**
  * Client provider tree + app shell. `initialLocale` is resolved on the server
  * (cookie) in the root layout and threaded into LocaleProvider so SSR and the
- * first client render agree.
+ * first client render agree. `entitlements` is resolved server-side and injected
+ * into EntitlementProvider so SSR and the first client render agree.
  */
 export default function Providers({
   children,
   initialLocale,
+  entitlements,
 }: {
   children: React.ReactNode;
   initialLocale: Locale;
+  entitlements: EntitlementSnapshot;
 }) {
   return (
     <AppRouterCacheProvider options={{ key: "mui" }}>
@@ -33,16 +38,18 @@ export default function Providers({
             <DeviceProvider>
               <AuthProvider>
                 <LocaleProvider initialLocale={initialLocale}>
-                  <Grid
-                    key="main-container"
-                    sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
-                  >
-                    <Header />
-                    <ClientWrapper>
-                      <ImpersonationBanner />
-                      {children}
-                    </ClientWrapper>
-                  </Grid>
+                  <EntitlementProvider snapshot={entitlements}>
+                    <Grid
+                      key="main-container"
+                      sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
+                    >
+                      <Header />
+                      <ClientWrapper>
+                        <ImpersonationBanner />
+                        {children}
+                      </ClientWrapper>
+                    </Grid>
+                  </EntitlementProvider>
                 </LocaleProvider>
               </AuthProvider>
             </DeviceProvider>

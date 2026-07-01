@@ -2,17 +2,17 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-> ⚠️ **This file is partially stale (as of 2026-06-22).** The site has been redesigned from a flat
+> ⚠️ **This file is partially stale (as of 2026-06-30).** The site has been redesigned from a flat
 > "Learning notes" blog into a **Coursera-style course platform** with auth/RBAC, a Tiptap block
 > editor, and a course player. The old `Learning` module (MDX notes + editor + `/learning` routes +
-> `learning` table) has been **retired**. The current source of truth is:
+> `learning` table) has been **retired**. The canonical docs are:
 >
 > - `docs/learning-platform-redesign.md` (vision, architecture, phased roadmap, **Decision Log**)
 > - `docs/auth.md` (Better Auth, RBAC, email adapter)
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`)
 >
 > Sections below about the Learning module / MDX editor / `Learning` model describe removed code.
-> The Prisma/env/design-system/migration notes remain accurate. When in doubt, trust the docs above.
+> The Prisma/env/design-system/migration notes (including schema name and model list) are current.
 
 ## Overview
 
@@ -58,10 +58,14 @@ Copy `.env.sample` → `.env.local` (the docs in `.env.sample` are written in Vi
 
 Content is split across two stores, and this split is central:
 
-- **PostgreSQL (via Prisma)** holds only card _metadata_ — title, excerpt, slug, tags, `sortOrder`, etc. See `prisma/schema.prisma`. The schema now has just two models, `User` and `Learning`. Tables live in a dedicated `mayguy` Postgres schema (the database is shared with another app), mapped via `@@schema("mayguy")` and `@@map(...)`.
+- **PostgreSQL (via Prisma)** holds metadata for all platform entities. See `prisma/schema.prisma`. The schema has the following models: `User`, `Plan`, `Feature`, `PlanFeature` (subscription/entitlements), `Account`, `Session`, `Verification` (auth), `Category`, `Course`, `CourseInvite`, `Module`, `Section`, `Lesson`, `Quiz`, `Question`, `QuestionOption`, `Enrollment`, `LessonProgress`, `DiscussionMessage`, `ModuleUnlock`, `CourseSetting` (course platform), `AdminAuditLog`, `Notification`, `NotificationReceipt`, `NotificationPreference`, `DeviceLoginRequest` (ops). Tables live in the dedicated `littlehouse` Postgres schema (the database is shared with another app), mapped via `@@schema("littlehouse")` and `@@map(...)`.
 - **Cloudflare R2** (S3-compatible, via `src/utils/cloudflare-bucket.ts`) holds the actual MDX bodies at `learning/<id>.mdx`. The DB row is the source of truth for _which_ notes exist; R2 is the source of truth for _content_.
 
 The fetch flow (`src/utils/get-learning-post.ts`): look up the DB row by slug → read `learning/<id>.mdx` from R2 → `gray-matter` parses frontmatter + body. Slugs are stored with the route prefix (`/learning/<slug>`); the helper strips/re-adds it.
+
+### Subscription / entitlements
+
+Tier is **independent of role**: role = what your job allows; tier = which features a plan unlocks. Three hierarchical plans (`free` → `premium` → `ultra`) are stored in `Plan`/`Feature`/`PlanFeature` (DB-driven, 60s TTL cache). Features are **typed** — each has a `valueType` of `boolean | number | enum`, and per-plan values live in `PlanFeature` (`enabled` for booleans, `value` for number/enum), all admin-editable. The **single source of truth in code** is the registry `FEATURE_REGISTRY` in `src/configs/features.ts` (key + type + fail-closed default + metadata); `FEATURES` string keys derive from it. The pure resolver is `src/lib/entitlements-core.ts` (`resolveValue`/`hasFeature`, admin gets the most-generous value). Server accessors in `src/lib/entitlements.ts`: `requireFeature` (boolean gate), `getLimit` (number), `getFeatureValue` (enum), `requireWithin(req, key, current)` (quota gate → `FEATURE_LOCKED` with `limit`/`current`), plus `getLimitForTier(tier, key)` for Better Auth hooks. For a route gated by a single static boolean feature, prefer the `withFeature(key, handler)` HOF (`src/lib/with-feature.ts`) — it runs the gate before the handler and routes errors through `handleApiError`, e.g. `export const POST = withFeature(FEATURES.X, async (req, { params }) => {…})`. Quota gates (`requireWithin`) stay inline since they need a runtime count. Client: `<FeatureGate>` (`src/components/FeatureGate/`) and `useFeature` / `useLimit` / `useFeatureValue` from `EntitlementProvider`. **Rule:** never read `user.tier` directly outside the entitlement layer and never gate on a raw string — always a `FEATURES`/registry key through an accessor. `admin` role bypasses tier checks. The device-session limit (`device_limit`, free 2 / premium 5 / ultra 10) is a numeric feature resolved through this system (`src/lib/auth-server.ts`). Other gated features (Phase 2): `max_courses` (teacher course cap, `POST /api/courses`), `max_students_per_course` (enrollment cap by **course-owner** tier — a plain 403, not an upsell, `enroll` route), `quiz_retries` (per-plan attempts, backed by the `QuizAttempt` model, enforced in `quiz/submit` for QUIZ lessons only), `autosave` (boolean, client `LessonEditor`), `quiz_import_docx` (boolean, docx import route + button), `priority_support` (display-only). Public pricing page at `/pricing` renders typed values. Billing is deferred. See `docs/superpowers/specs/2026-06-30-centralized-feature-management-design.md` (typed catalog) and `.../2026-06-29-subscription-feature-gating-design.md` (original boolean design).
 
 ### Bilingual content
 

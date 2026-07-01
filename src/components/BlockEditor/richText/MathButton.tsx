@@ -4,6 +4,9 @@ import { CalculateOutlined } from "@mui/icons-material";
 import { IconButton, Tooltip } from "@mui/material";
 import type { Editor } from "@tiptap/react";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { FEATURES } from "@/configs/features";
+import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 
 /**
  * Toolbar entry for inserting math. Offers inline vs block (display) formula;
@@ -12,6 +15,16 @@ import { useTranslation } from "@/contexts/LocaleContext";
 export default function MathButton({ editor }: { editor: Editor }) {
   const { t } = useTranslation();
   const active = editor.isActive("mathInline");
+
+  const { allowed } = useFeature(FEATURES.RICH_EDITOR_MATH);
+  const { openUpgrade } = useEntitlements();
+  const handleClick = () => {
+    if (!allowed) {
+      openUpgrade(FEATURES.RICH_EDITOR_MATH);
+      return;
+    }
+    insert();
+  };
 
   const insert = () => {
     editor
@@ -28,7 +41,7 @@ export default function MathButton({ editor }: { editor: Editor }) {
         <IconButton
           size="small"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={insert}
+          onClick={handleClick}
           sx={{
             color: active ? "primary.contrastText" : "text.secondary",
             bgcolor: active ? "primary.light" : "transparent",
@@ -37,7 +50,7 @@ export default function MathButton({ editor }: { editor: Editor }) {
             },
           }}
         >
-          <CalculateOutlined fontSize="small" />
+          <ModernPremiumFeature allowed={allowed} icon={<CalculateOutlined />} />
         </IconButton>
       </span>
     </Tooltip>

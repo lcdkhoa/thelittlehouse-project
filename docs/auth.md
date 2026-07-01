@@ -113,6 +113,19 @@ Capability matrix (enforced server-side):
 - Client: `AuthContext` (`src/contexts/AuthContext.tsx`) resolves the real session (replaces anonymous stub);
   `AUTH.enabled` flips true (`src/configs/constants.ts`).
 
+## 3a. RBAC vs tier-based entitlement
+
+These are two orthogonal access-control axes — a request must satisfy **both** to succeed:
+
+| Axis | Chokepoint | Matrix | Controls |
+| ---- | ---------- | ------ | -------- |
+| **Role-based RBAC** | `requirePermission(req, action, resource)` in `src/lib/auth.ts` | Capability matrix (§3 above) | What a role may **do** — create/edit/delete content, manage users, etc. |
+| **Tier-based entitlement** | `requireFeature(featureKey, tier)` in `src/lib/entitlements.ts` | `PlanFeature` matrix (DB-driven, 60s TTL) | Which **features** a subscription plan unlocks — independent of role. |
+
+A request can pass RBAC (correct role/ownership) but fail entitlement (plan does not include the feature), and vice versa. For example: a `teacher` role can create lesson content (RBAC ✅), but uploading video is a premium feature — if the teacher's tier is `free`, `requireFeature("video_lessons", tier)` returns a `FeatureError` (403 `FEATURE_LOCKED`) even though the role check passed (entitlement ❌).
+
+Client-side equivalents: `requirePermission` → `useAuth()` / `AuthGuard`; `requireFeature` → `useFeature()` / `<FeatureGate>` (`src/components/FeatureGate/`). The `admin` role bypasses tier checks entirely. See **D-97** in `docs/learning-platform-redesign.md`.
+
 ## 4. Flows
 
 - **Sign up:** name, email, password, **role radio (student/teacher)** → create user with chosen role → send verification email (adapter) → unverified users blocked from gated content until verified.

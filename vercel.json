@@ -4,6 +4,10 @@
     {
       "path": "/api/cron/notifications-cleanup",
       "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/subscriptions",
+      "schedule": "0 2 * * *"
     }
   ]
 }

@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server";
-import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
+import { FEATURES } from "@/configs/features";
+import { withFeature } from "@/lib/with-feature";
 import { parseDocxQuiz } from "@/lib/docx-quiz-parser";
 
 export const runtime = "nodejs";
@@ -19,8 +21,10 @@ const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingm
 // Owner/admin upload a .docx test; the server parses it into a reviewable quiz
 // draft (questions + options + warnings) and returns it. It does NOT persist —
 // the teacher reviews the result in the editor and saves through PUT …/quiz.
-export async function POST(req: NextRequest, { params }: Params) {
-  try {
+// Gated by withFeature: the plan check runs first; errors funnel to handleApiError.
+export const POST = withFeature(
+  FEATURES.QUIZ_IMPORT_DOCX,
+  async (req: NextRequest, { params }: Params) => {
     const { id } = await params;
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
@@ -62,7 +66,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     return jsonOk(parsed);
-  } catch (error) {
-    return handleApiError(error, "POST /api/lessons/[id]/quiz/import-docx");
-  }
-}
+  },
+);
