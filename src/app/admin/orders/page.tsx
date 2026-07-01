@@ -26,6 +26,7 @@ import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import PageContainer from "@/components/PageContainer";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
 
 interface Order {
   id: string;
@@ -42,7 +43,9 @@ interface Order {
 }
 
 export default function AdminOrdersPage() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const snackbar = useSnackbar();
+  const bcp47 = locale === "en" ? "en-US" : "vi-VN";
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,8 +67,9 @@ export default function AdminOrdersPage() {
       } else {
         throw new Error(json.error || "Failed");
       }
-    } catch (err: any) {
-      setError(err.message || "Error");
+    } catch (err: unknown) {
+      const errMessage = err instanceof Error ? err.message : String(err);
+      setError(errMessage);
     } finally {
       setLoading(false);
     }
@@ -103,8 +107,9 @@ export default function AdminOrdersPage() {
       } else {
         throw new Error(json.error || "Failed");
       }
-    } catch (err: any) {
-      alert(`Lỗi: ${err.message}`);
+    } catch (err: unknown) {
+      const errMessage = err instanceof Error ? err.message : String(err);
+      snackbar.error(`${t("admin.orders.errorPrefix")}${errMessage}`);
     } finally {
       setActionLoading(false);
       setDialogOpen(false);
@@ -130,7 +135,7 @@ export default function AdminOrdersPage() {
     <PageContainer tier="reading">
       <Box sx={{ py: 4 }}>
         <Typography variant="h4" sx={{ fontWeight: 800, mb: 4, fontFamily: "var(--font-display)" }}>
-          Quản lý Đơn hàng (VietQR)
+          {t("admin.orders.title")}
         </Typography>
 
         {error && (
@@ -148,15 +153,15 @@ export default function AdminOrdersPage() {
             <Table>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 600 }}>Mã Đơn</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Khách Hàng</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Gói</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Số Tiền</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Phương Thức</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Ngày Tạo</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>Trạng Thái</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCode")}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCustomer")}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colPlan")}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colAmount")}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colMethod")}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCreatedAt")}</TableCell>
+                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colStatus")}</TableCell>
                   <TableCell sx={{ fontWeight: 600 }} align="right">
-                    Hành Động
+                    {t("admin.orders.colAction")}
                   </TableCell>
                 </TableRow>
               </TableHead>
@@ -164,7 +169,7 @@ export default function AdminOrdersPage() {
                 {orders.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
-                      Không có đơn hàng nào.
+                      {t("admin.orders.empty")}
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -185,13 +190,13 @@ export default function AdminOrdersPage() {
                         {order.planKey}
                       </TableCell>
                       <TableCell sx={{ fontWeight: 600 }}>
-                        {order.amount.toLocaleString("vi-VN")} ₫
+                        {order.amount.toLocaleString(bcp47)} ₫
                       </TableCell>
                       <TableCell sx={{ fontSize: "0.85rem" }}>
                         {order.provider}
                       </TableCell>
                       <TableCell sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
-                        {new Date(order.createdAt).toLocaleString("vi-VN")}
+                        {new Date(order.createdAt).toLocaleString(bcp47)}
                       </TableCell>
                       <TableCell>
                         <Chip
@@ -212,7 +217,7 @@ export default function AdminOrdersPage() {
                               onClick={() => openConfirmDialog(order, "PAID")}
                               sx={{ textTransform: "none", fontWeight: 600 }}
                             >
-                              Kích hoạt
+                              {t("admin.orders.activate")}
                             </Button>
                             <Button
                               variant="outlined"
@@ -222,7 +227,7 @@ export default function AdminOrdersPage() {
                               onClick={() => openConfirmDialog(order, "CANCELED")}
                               sx={{ textTransform: "none", fontWeight: 600 }}
                             >
-                              Hủy
+                              {t("admin.orders.cancel")}
                             </Button>
                           </Stack>
                         )}
@@ -239,22 +244,25 @@ export default function AdminOrdersPage() {
       {/* Confirm Dialog */}
       <Dialog open={dialogOpen} onClose={() => !actionLoading && setDialogOpen(false)}>
         <DialogTitle sx={{ fontWeight: 700 }}>
-          {dialogType === "PAID" ? "Xác nhận Kích hoạt" : "Xác nhận Hủy đơn"}
+          {dialogType === "PAID"
+            ? t("admin.orders.confirmActivateTitle")
+            : t("admin.orders.confirmCancelTitle")}
         </DialogTitle>
         <DialogContent>
           <DialogContentText>
-            {dialogType === "PAID" ? (
-              `Bạn có chắc chắn muốn KÍCH HOẠT đơn hàng ${selectedOrder?.orderCode} trị giá ${selectedOrder?.amount.toLocaleString(
-                "vi-VN"
-              )} ₫? Hành động này sẽ thay đổi trạng thái đơn hàng thành PAID và nâng cấp gói học cho học viên.`
-            ) : (
-              `Bạn có chắc chắn muốn HỦY đơn hàng ${selectedOrder?.orderCode}? Người dùng sẽ nhìn thấy trạng thái đơn hàng bị hủy trên trang cá nhân của họ.`
-            )}
+            {dialogType === "PAID"
+              ? t("admin.orders.confirmActivateBody", {
+                  code: selectedOrder?.orderCode ?? "",
+                  amount: selectedOrder ? selectedOrder.amount.toLocaleString(bcp47) : "",
+                })
+              : t("admin.orders.confirmCancelBody", {
+                  code: selectedOrder?.orderCode ?? "",
+                })}
           </DialogContentText>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 3 }}>
           <Button onClick={() => setDialogOpen(false)} disabled={actionLoading}>
-            Quay lại
+            {t("admin.orders.dialogBack")}
           </Button>
           <Button
             onClick={handleConfirmAction}
@@ -263,7 +271,11 @@ export default function AdminOrdersPage() {
             disabled={actionLoading}
             autoFocus
           >
-            {actionLoading ? "Đang xử lý..." : dialogType === "PAID" ? "Kích hoạt" : "Hủy đơn hàng"}
+            {actionLoading
+              ? t("admin.orders.processing")
+              : dialogType === "PAID"
+                ? t("admin.orders.dialogConfirmActivate")
+                : t("admin.orders.dialogConfirmCancel")}
           </Button>
         </DialogActions>
       </Dialog>
