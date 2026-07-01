@@ -141,8 +141,8 @@ function AdminOrdersInner() {
         // Update local state
         setOrders((prev) =>
           prev.map((o) =>
-            o.orderCode === selectedOrder.orderCode ? { ...o, status: dialogType } : o
-          )
+            o.orderCode === selectedOrder.orderCode ? { ...o, status: dialogType } : o,
+          ),
         );
         // Update detail modal state if it's currently open for the same order
         if (detailOrder && detailOrder.orderCode === selectedOrder.orderCode) {
@@ -203,13 +203,13 @@ function AdminOrdersInner() {
     if (datePreset !== "all") {
       const orderDate = new Date(order.createdAt);
       const now = new Date();
-      
+
       const getStartOfDay = (d: Date) => {
         const res = new Date(d);
         res.setHours(0, 0, 0, 0);
         return res;
       };
-      
+
       const getEndOfDay = (d: Date) => {
         const res = new Date(d);
         res.setHours(23, 59, 59, 999);
@@ -221,7 +221,8 @@ function AdminOrdersInner() {
       } else if (datePreset === "yesterday") {
         const yesterday = new Date(now);
         yesterday.setDate(now.getDate() - 1);
-        if (orderDate < getStartOfDay(yesterday) || orderDate > getEndOfDay(yesterday)) return false;
+        if (orderDate < getStartOfDay(yesterday) || orderDate > getEndOfDay(yesterday))
+          return false;
       } else if (datePreset === "7days") {
         const boundary = new Date(now);
         boundary.setDate(now.getDate() - 7);
@@ -241,10 +242,7 @@ function AdminOrdersInner() {
 
   return (
     <PageContainer tier="wide">
-      <PageHeader
-        title={t("admin.orders.title")}
-        subtitle={t("admin.orders.subtitle")}
-      />
+      <PageHeader title={t("admin.orders.title")} subtitle={t("admin.orders.subtitle")} />
 
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 2 }}>
         <ModernTextField
@@ -378,9 +376,7 @@ function AdminOrdersInner() {
                     <TableCell sx={{ fontWeight: 600 }}>
                       {order.amount.toLocaleString(bcp47)} ₫
                     </TableCell>
-                    <TableCell sx={{ fontSize: "0.85rem" }}>
-                      {order.provider}
-                    </TableCell>
+                    <TableCell sx={{ fontSize: "0.85rem" }}>{order.provider}</TableCell>
                     <TableCell sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
                       {new Date(order.createdAt).toLocaleString(bcp47)}
                     </TableCell>
@@ -389,7 +385,7 @@ function AdminOrdersInner() {
                         label={order.status}
                         size="small"
                         color={getStatusChipColor(order.status)}
-                        sx={{ fontWeight: 600, fontSize: "0.75rem" }}
+                        sx={{ fontWeight: 600, fontSize: "0.75rem", width: "82px" }}
                       />
                     </TableCell>
                   </TableRow>
@@ -414,7 +410,10 @@ function AdminOrdersInner() {
                 {t("admin.orders.colCode")}
               </Typography>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>
+                <Typography
+                  variant="body2"
+                  sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}
+                >
                   {detailOrder.orderCode}
                 </Typography>
                 <ModernCopyButton value={detailOrder.orderCode} size="small" />
@@ -423,9 +422,15 @@ function AdminOrdersInner() {
 
             <Divider />
 
-            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2.5 }}>
+            <Box
+              sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2.5 }}
+            >
               <Box>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontWeight: 600, display: "block" }}
+                >
                   {t("admin.orders.colCustomer")}
                 </Typography>
                 <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.5 }}>
@@ -437,7 +442,11 @@ function AdminOrdersInner() {
               </Box>
 
               <Box>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontWeight: 600, display: "block" }}
+                >
                   {t("admin.orders.colStatus")}
                 </Typography>
                 <Box sx={{ mt: 0.5 }}>
@@ -451,16 +460,27 @@ function AdminOrdersInner() {
               </Box>
 
               <Box>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontWeight: 600, display: "block" }}
+                >
                   {t("admin.orders.colPlan")}
                 </Typography>
-                <Typography variant="body2" sx={{ textTransform: "uppercase", fontWeight: 700, mt: 0.5 }}>
+                <Typography
+                  variant="body2"
+                  sx={{ textTransform: "uppercase", fontWeight: 700, mt: 0.5 }}
+                >
                   {detailOrder.planKey}
                 </Typography>
               </Box>
 
               <Box>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontWeight: 600, display: "block" }}
+                >
                   {t("admin.orders.colAmount")}
                 </Typography>
                 <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.5 }}>
@@ -469,7 +489,11 @@ function AdminOrdersInner() {
               </Box>
 
               <Box>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontWeight: 600, display: "block" }}
+                >
                   {t("admin.orders.colMethod")}
                 </Typography>
                 <Typography variant="body2" sx={{ mt: 0.5 }}>
@@ -478,7 +502,11 @@ function AdminOrdersInner() {
               </Box>
 
               <Box>
-                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ fontWeight: 600, display: "block" }}
+                >
                   {t("admin.orders.colCreatedAt")}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
@@ -488,7 +516,16 @@ function AdminOrdersInner() {
             </Box>
 
             {detailOrder.status === "PENDING" && (
-              <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, pt: 2, borderTop: "1px solid", borderColor: "divider" }}>
+              <Box
+                sx={{
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  gap: 1.5,
+                  pt: 2,
+                  borderTop: "1px solid",
+                  borderColor: "divider",
+                }}
+              >
                 <Button
                   variant="contained"
                   color="success"
