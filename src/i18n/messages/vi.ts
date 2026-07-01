@@ -28,6 +28,8 @@ export const vi = {
     submit: "Gửi",
     retry: "Thử lại",
     search: "Tìm kiếm",
+    copy: "Sao chép",
+    copied: "Đã sao chép!",
     email: "Email",
     password: "Mật khẩu",
     name: "Họ và tên",

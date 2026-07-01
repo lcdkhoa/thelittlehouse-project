@@ -7,7 +7,7 @@ import prettierConfig from "eslint-config-prettier";
 
 export default tseslint.config(
   {
-    ignores: [".next/**", "node_modules/**", "public/**", "tsconfig.tsbuildinfo"],
+    ignores: [".next/**", "node_modules/**", "public/**", "tsconfig.tsbuildinfo", ".superpowers/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

@@ -29,6 +29,8 @@ export const en: Messages = {
     submit: "Submit",
     retry: "Try again",
     search: "Search",
+    copy: "Copy",
+    copied: "Copied!",
     email: "Email",
     password: "Password",
     name: "Full name",
