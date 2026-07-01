@@ -21,7 +21,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       return jsonError(404, "Order not found");
     }
 
-    if (order.userId !== user.id) {
+    if (order.userId !== user.id && user.role !== "admin") {
       return jsonError(403, "You do not have permission to view this order");
     }
 
