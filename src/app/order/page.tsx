@@ -21,7 +21,7 @@ interface OrderData {
 }
 
 function OrderDetailInner() {
-  const { locale } = useTranslation();
+  const { t, locale } = useTranslation();
   const searchParams = useSearchParams();
   const router = useRouter();
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
@@ -35,7 +35,7 @@ function OrderDetailInner() {
 
   useEffect(() => {
     if (!paramId) {
-      setErrorMsg("Không tìm thấy thông tin đơn hàng.");
+      setErrorMsg(t("payment.order.notFound"));
       setLoading(false);
       return;
     }
@@ -88,17 +88,17 @@ function OrderDetailInner() {
           }
         }
 
-        setErrorMsg("Không tìm thấy đơn hàng hoặc bạn không có quyền truy cập.");
+        setErrorMsg(t("payment.order.unauthorized"));
       } catch (err) {
         console.error("Error fetching order:", err);
-        setErrorMsg("Đã xảy ra lỗi khi tải thông tin đơn hàng.");
+        setErrorMsg(t("payment.order.errorGeneric"));
       } finally {
         setLoading(false);
       }
     };
 
     fetchOrder();
-  }, [paramId]);
+  }, [paramId, t]);
 
   // Polling Status Logic
   useEffect(() => {
@@ -107,8 +107,6 @@ function OrderDetailInner() {
     const maxPollDuration = 15 * 60 * 1000; // 15 mins
     const pollIntervalTime = 5000; // 5 seconds
     const startTime = Date.now();
-
-    let intervalId: ReturnType<typeof setInterval>;
 
     const checkStatus = async () => {
       if (document.hidden) return; // Skip polling if page is invisible
@@ -135,7 +133,9 @@ function OrderDetailInner() {
                   bc.postMessage({ type: "tier-changed" });
                   bc.close();
                 }
-              } catch {}
+              } catch {
+                // ignore
+              }
 
               // Refresh Better Auth session
               authClient
@@ -150,7 +150,7 @@ function OrderDetailInner() {
       }
     };
 
-    intervalId = setInterval(checkStatus, pollIntervalTime);
+    const intervalId = setInterval(checkStatus, pollIntervalTime);
 
     // Handle Page visibility changes
     const handleVisibilityChange = () => {
@@ -182,13 +182,13 @@ function OrderDetailInner() {
         <Paper sx={{ p: 4, textAlign: "center", borderRadius: `${tokens.radius.md}px` }}>
           <ErrorOutlinedIcon sx={{ fontSize: 60, color: "error.main", mb: 2 }} />
           <Typography variant="h5" sx={{ fontWeight: 700, mb: 2 }}>
-            Lỗi truy cập
+            {t("payment.order.errorTitle")}
           </Typography>
           <Typography color="text.secondary" sx={{ mb: 4 }}>
-            {errorMsg || "Yêu cầu không hợp lệ."}
+            {errorMsg || t("payment.order.errorGeneric")}
           </Typography>
           <Button href="/pricing" variant="contained">
-            Xem bảng giá
+            {t("payment.order.viewPlans")}
           </Button>
         </Paper>
       </PageContainer>
@@ -215,10 +215,10 @@ function OrderDetailInner() {
           <Stack spacing={4} sx={{ alignItems: "center" }}>
             <Stack spacing={1} sx={{ textAlign: "center" }}>
               <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}>
-                Thanh toán đơn hàng
+                {t("payment.order.title")}
               </Typography>
               <Typography variant="body1" color="text.secondary">
-                Quét mã QR bằng ứng dụng ngân hàng của bạn để hoàn tất thanh toán.
+                {t("payment.order.description")}
               </Typography>
             </Stack>
 
@@ -249,26 +249,26 @@ function OrderDetailInner() {
               {/* Transfer Details Panel */}
               <Stack spacing={3} sx={{ flex: 1, width: "100%" }}>
                 <Alert severity="info" sx={{ borderRadius: `${tokens.radius.sm}px` }}>
-                  Bạn cần chuyển khoản chính xác <strong>Số tiền</strong> và <strong>Nội dung chuyển khoản</strong> để hệ thống nhận diện giao dịch.
+                  {t("payment.order.infoAlert")}
                 </Alert>
 
                 <Stack spacing={1.5}>
                   <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                    <Typography color="text.secondary" variant="body2">Ngân hàng</Typography>
+                    <Typography color="text.secondary" variant="body2">{t("payment.order.bank")}</Typography>
                     <Typography sx={{ fontWeight: 600 }} variant="body2">Vietcombank (VCB)</Typography>
                   </Box>
                   <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                    <Typography color="text.secondary" variant="body2">Số tài khoản</Typography>
+                    <Typography color="text.secondary" variant="body2">{t("payment.order.accountNumber")}</Typography>
                     <Typography sx={{ fontWeight: 600, fontFamily: "var(--font-mono)" }} variant="body2">1033229653</Typography>
                   </Box>
                   <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                    <Typography color="text.secondary" variant="body2">Số tiền chuyển</Typography>
+                    <Typography color="text.secondary" variant="body2">{t("payment.order.amount")}</Typography>
                     <Typography sx={{ fontWeight: 700, color: "primary.main" }} variant="body2">
                       {order.amount.toLocaleString(bcp47)} ₫
                     </Typography>
                   </Box>
                   <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                    <Typography color="text.secondary" variant="body2">Nội dung ghi chú</Typography>
+                    <Typography color="text.secondary" variant="body2">{t("payment.order.note")}</Typography>
                     <Typography
                       sx={{
                         fontWeight: 700,
@@ -289,7 +289,7 @@ function OrderDetailInner() {
                 <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
                   <CircularProgress size={20} />
                   <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
-                    Đang chờ xác nhận giao dịch chuyển khoản...
+                    {t("payment.order.waiting")}
                   </Typography>
                 </Stack>
               </Stack>
@@ -314,14 +314,14 @@ function OrderDetailInner() {
             </Box>
             <Stack spacing={1}>
               <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}>
-                Thanh toán thành công!
+                {t("payment.order.successTitle")}
               </Typography>
               <Typography variant="body1" color="text.secondary">
-                Gói tài khoản <strong>{order.planKey.toUpperCase()}</strong> của bạn đã được kích hoạt. Chúc bạn học tập vui vẻ!
+                {t("payment.order.successBody", { plan: order.planKey.toUpperCase() })}
               </Typography>
             </Stack>
             <Button href="/account" variant="contained" size="large" sx={{ px: 4 }}>
-              Về trang cá nhân
+              {t("payment.order.backToAccount")}
             </Button>
           </Stack>
         )}
@@ -343,14 +343,14 @@ function OrderDetailInner() {
             </Box>
             <Stack spacing={1}>
               <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}>
-                Đơn hàng không thành công
+                {t("payment.order.errorTitle")}
               </Typography>
               <Typography variant="body1" color="text.secondary">
-                Đơn hàng ({order.orderCode}) đã bị hủy, hết hạn hoặc không thành công. Vui lòng thử lại.
+                {t("payment.order.errorBody", { code: order.orderCode })}
               </Typography>
             </Stack>
             <Button href="/pricing" variant="contained" size="large" sx={{ px: 4 }}>
-              Xem lại bảng giá
+              {t("payment.order.viewPlans")}
             </Button>
           </Stack>
         )}

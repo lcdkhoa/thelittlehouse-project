@@ -2,13 +2,13 @@ import { PaymentProvider, CreatePaymentCtx, IpnResult, ReturnResult, OrderForPay
 
 export const vietqrProvider: PaymentProvider = {
   name: "VIETQR",
-  async createPayment(order: OrderForPayment, ctx: CreatePaymentCtx) {
+  async createPayment(order: OrderForPayment, _ctx: CreatePaymentCtx) {
     const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
     return {
       redirectUrl: `${appUrl}/order?id=${order.orderCode}`,
     };
   },
-  verifyIpn(params: Record<string, string>): IpnResult {
+  verifyIpn(_params: Record<string, string>): IpnResult {
     return {
       valid: false,
       orderCode: "",
@@ -18,7 +18,7 @@ export const vietqrProvider: PaymentProvider = {
       raw: {},
     };
   },
-  verifyReturn(params: Record<string, string>): ReturnResult {
+  verifyReturn(_params: Record<string, string>): ReturnResult {
     return {
       valid: false,
       orderCode: "",

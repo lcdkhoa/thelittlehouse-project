@@ -7,10 +7,6 @@ import {
   Button,
   Card,
   CardContent,
-  FormControl,
-  FormControlLabel,
-  Radio,
-  RadioGroup,
   Stack,
   Typography,
   Alert,
@@ -56,7 +52,7 @@ export default function UpgradeForm({
   const router = useRouter();
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
-  const [provider, setProvider] = useState<"VNPAY" | "MOMO" | "VIETQR">("VIETQR");
+  const provider = "VIETQR";
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -338,10 +334,10 @@ export default function UpgradeForm({
                 >
                   <Stack spacing={1}>
                     <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "primary.main" }}>
-                      Phương thức: Chuyển khoản Ngân hàng (VietQR)
+                      {t("upgrade.vietqrMethod")}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Bạn sẽ thanh toán chuyển khoản qua ngân hàng. Hệ thống quét mã QR tự động sẽ cung cấp đầy đủ thông tin số tiền và nội dung chuyển khoản sau khi bạn bấm nút thanh toán dưới đây.
+                      {t("upgrade.vietqrDesc")}
                     </Typography>
                   </Stack>
                 </Box>
