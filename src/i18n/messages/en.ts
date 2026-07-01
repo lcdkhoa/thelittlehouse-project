@@ -1051,6 +1051,8 @@ export const en: Messages = {
     backToPricing: "Back to pricing",
     currentPlan: "Current plan: {plan}",
     contactGeneric: "Please contact an administrator to change your plan.",
+    providerVnpay: "VNPay Gateway (ATM / QR)",
+    providerMomo: "MoMo Wallet",
     errors: {
       invalidTransition: "Invalid plan transition. You cannot upgrade/renew this way.",
       downgradeNotLower: "The target plan must be lower than your current plan.",

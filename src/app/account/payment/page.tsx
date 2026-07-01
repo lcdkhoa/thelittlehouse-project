@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { Metadata } from "next";
 import PaymentSection from "@/components/Auth/PaymentSection";
 import PageContainer from "@/components/PageContainer";

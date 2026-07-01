@@ -1095,6 +1095,8 @@ export const vi = {
     backToPricing: "Quay lại bảng giá",
     currentPlan: "Gói hiện tại: {plan}",
     contactGeneric: "Vui lòng liên hệ quản trị viên để thay đổi gói.",
+    providerVnpay: "Cổng VNPay (ATM / QR)",
+    providerMomo: "Ví MoMo",
     errors: {
       invalidTransition: "Thay đổi gói không hợp lệ. Bạn không thể thực hiện thao tác này.",
       downgradeNotLower: "Gói mục tiêu phải thấp hơn gói hiện tại của bạn.",

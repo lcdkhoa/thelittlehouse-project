@@ -239,7 +239,7 @@ export default function UpgradeForm({
                               alt="VNPay Logo"
                               sx={{ height: 24, objectFit: "contain" }}
                             />
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>VNPay Gateway (ATM / QR)</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("upgrade.providerVnpay")}</Typography>
                           </Stack>
                         }
                         sx={{
@@ -264,7 +264,7 @@ export default function UpgradeForm({
                               alt="MoMo Logo"
                               sx={{ height: 24, objectFit: "contain" }}
                             />
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>MoMo Wallet</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("upgrade.providerMomo")}</Typography>
                           </Stack>
                         }
                         sx={{

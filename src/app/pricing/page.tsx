@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { Metadata } from "next";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
