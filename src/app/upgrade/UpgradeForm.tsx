@@ -56,7 +56,7 @@ export default function UpgradeForm({
   const router = useRouter();
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
-  const [provider, setProvider] = useState<"VNPAY" | "MOMO">("VNPAY");
+  const [provider, setProvider] = useState<"VNPAY" | "MOMO" | "VIETQR">("VIETQR");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -258,6 +258,11 @@ export default function UpgradeForm({
                   {t("upgrade.selectProvider")}
                 </Typography>
 
+                {/* 
+                  TODO: Re-enable MoMo & VNPay radio selections when business registration is completed.
+                  To restore, uncomment the block below and remove the VietQR informational card.
+                */}
+                {/*
                 <FormControl component="fieldset" sx={{ width: "100%" }}>
                   <RadioGroup
                     value={provider}
@@ -320,6 +325,26 @@ export default function UpgradeForm({
                     </Stack>
                   </RadioGroup>
                 </FormControl>
+                */}
+
+                <Box
+                  sx={{
+                    border: "1px solid",
+                    borderColor: "primary.main",
+                    borderRadius: `${tokens.radius.sm}px`,
+                    p: 3,
+                    backgroundColor: "primary.50",
+                  }}
+                >
+                  <Stack spacing={1}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "primary.main" }}>
+                      Phương thức: Chuyển khoản Ngân hàng (VietQR)
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Bạn sẽ thanh toán chuyển khoản qua ngân hàng. Hệ thống quét mã QR tự động sẽ cung cấp đầy đủ thông tin số tiền và nội dung chuyển khoản sau khi bạn bấm nút thanh toán dưới đây.
+                    </Typography>
+                  </Stack>
+                </Box>
               </Box>
 
               <Button
