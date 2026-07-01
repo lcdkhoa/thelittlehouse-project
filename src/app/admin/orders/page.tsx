@@ -104,6 +104,11 @@ export default function AdminOrdersPage() {
             o.orderCode === selectedOrder.orderCode ? { ...o, status: dialogType } : o
           )
         );
+        if (dialogType === "PAID") {
+          snackbar.success(t("admin.orders.successActivate"));
+        } else {
+          snackbar.success(t("admin.orders.successCancel"));
+        }
       } else {
         throw new Error(json.error || "Failed");
       }

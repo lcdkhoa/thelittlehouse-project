@@ -38,14 +38,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (status === "PAID") {
       await prisma.$transaction(async (tx) => {
         // Update order status atomically
-        await tx.order.update({
-          where: { id: order.id },
+        const updateRes = await tx.order.updateMany({
+          where: { id: order.id, status: "PENDING" },
           data: {
             status: "PAID",
             paidAt: new Date(),
             rawPayload: { activatedByAdmin: admin.email },
           },
         });
+
+        if (updateRes.count === 0) {
+          throw new Error("ORDER_NOT_PENDING");
+        }
 
         // Grant subscription entitlement
         await applySubscriptionForOrder(order.id, tx);
@@ -61,14 +65,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
       return jsonOk({ success: true, status: "PAID" });
     } else {
-      // Cancel order
-      await prisma.order.update({
-        where: { id: order.id },
+      // Cancel order atomically
+      const updateRes = await prisma.order.updateMany({
+        where: { id: order.id, status: "PENDING" },
         data: {
           status: "CANCELED",
           rawPayload: { canceledByAdmin: admin.email },
         },
       });
+
+      if (updateRes.count === 0) {
+        return jsonError(400, "Order is not pending review");
+      }
 
       await logAdminAction({
         actor: admin,
@@ -81,6 +89,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return jsonOk({ success: true, status: "CANCELED" });
     }
   } catch (err) {
+    if (err instanceof Error && err.message === "ORDER_NOT_PENDING") {
+      return jsonError(400, "Order is not pending review");
+    }
     return handleApiError(err, "admin:patch-order-status");
   }
 }
