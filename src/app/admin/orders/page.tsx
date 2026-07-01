@@ -344,15 +344,12 @@ function AdminOrdersInner() {
                 <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colMethod")}</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCreatedAt")}</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colStatus")}</TableCell>
-                <TableCell sx={{ fontWeight: 600 }} align="right">
-                  {t("admin.orders.colAction")}
-                </TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {filteredOrders.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                  <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
                     {t("admin.orders.empty")}
                   </TableCell>
                 </TableRow>
@@ -394,38 +391,6 @@ function AdminOrdersInner() {
                         color={getStatusChipColor(order.status)}
                         sx={{ fontWeight: 600, fontSize: "0.75rem" }}
                       />
-                    </TableCell>
-                    <TableCell align="right">
-                      {order.status === "PENDING" && (
-                        <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-                          <Button
-                            variant="contained"
-                            color="success"
-                            size="small"
-                            startIcon={<CheckIcon />}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openConfirmDialog(order, "PAID");
-                            }}
-                            sx={{ textTransform: "none", fontWeight: 600 }}
-                          >
-                            {t("admin.orders.activate")}
-                          </Button>
-                          <Button
-                            variant="outlined"
-                            color="error"
-                            size="small"
-                            startIcon={<CloseIcon />}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openConfirmDialog(order, "CANCELED");
-                            }}
-                            sx={{ textTransform: "none", fontWeight: 600 }}
-                          >
-                            {t("admin.orders.cancel")}
-                          </Button>
-                        </Stack>
-                      )}
                     </TableCell>
                   </TableRow>
                 ))
