@@ -10,6 +10,7 @@ import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
+import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
 
 interface OrderData {
   id: string;
@@ -217,21 +218,34 @@ function OrderDetailInner() {
         }}
       >
         {isPending && (
-          <Stack spacing={4} sx={{ alignItems: "center" }}>
+          <Stack spacing={4} sx={{ width: "100%" }}>
+            {/* 1. Alert is placed at the very top */}
+            <ModernAlert severity="info" sx={{ width: "100%", m: 0 }}>
+              {t("payment.order.infoAlert")}
+            </ModernAlert>
+
+            {/* 2. Horizontal layout: QR Card on left, Details on right */}
             <Stack
               direction={{ xs: "column", md: "row" }}
-              spacing={4}
-              sx={{ width: "100%", alignItems: "center", justifyContent: "center" }}
+              spacing={{ xs: 4, md: 6 }}
+              sx={{ width: "100%", alignItems: { xs: "center", md: "stretch" }, justifyContent: "center" }}
             >
               {/* QR Image Box */}
               <Box
                 sx={{
-                  p: 2,
+                  p: 3,
                   border: "1px solid",
                   borderColor: "divider",
-                  borderRadius: 1.5,
+                  borderRadius: 3,
                   backgroundColor: "#fff",
-                  boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
+                  boxShadow: "0 10px 30px rgba(0,0,0,0.03)",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: 328,
+                  height: 350,
+                  flexShrink: 0,
                 }}
               >
                 <Box
@@ -240,55 +254,173 @@ function OrderDetailInner() {
                   alt="VietQR Payment Code"
                   sx={{ width: 280, height: 280, objectFit: "contain" }}
                 />
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 1.5, fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>
+                  VietQR / Napas247
+                </Typography>
               </Box>
 
               {/* Transfer Details Panel */}
-              <Stack spacing={3} sx={{ flex: 1, width: "100%" }}>
-                <ModernAlert severity="info">
-                  {t("payment.order.infoAlert")}
-                </ModernAlert>
+              <Stack spacing={2} sx={{ flex: 1, width: "100%", justifyContent: "space-between" }}>
+                {/* Row 1: Ngân hàng */}
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    py: 1.5,
+                    px: 2.5,
+                    borderRadius: 2,
+                    backgroundColor: "grey.50",
+                    border: "1px solid",
+                    borderColor: "divider",
+                  }}
+                >
+                  <Stack spacing={0.5}>
+                    <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      {t("payment.order.bank")}
+                    </Typography>
+                    <Typography sx={{ fontWeight: 700, fontSize: "1rem" }}>
+                      Vietcombank (VCB)
+                    </Typography>
+                  </Stack>
+                </Box>
 
-                <Stack spacing={1.5}>
-                  <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                    <Typography color="text.secondary" variant="body2">{t("payment.order.bank")}</Typography>
-                    <Typography sx={{ fontWeight: 600 }} variant="body2">Vietcombank (VCB)</Typography>
-                  </Box>
-                  <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                    <Typography color="text.secondary" variant="body2">{t("payment.order.accountNumber")}</Typography>
-                    <Typography sx={{ fontWeight: 600, fontFamily: "var(--font-mono)" }} variant="body2">1033229653</Typography>
-                  </Box>
-                  <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                    <Typography color="text.secondary" variant="body2">{t("payment.order.amount")}</Typography>
-                    <Typography sx={{ fontWeight: 700, color: "primary.main" }} variant="body2">
+                {/* Row 2: Số tài khoản */}
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    py: 1.5,
+                    px: 2.5,
+                    borderRadius: 2,
+                    backgroundColor: "grey.50",
+                    border: "1px solid",
+                    borderColor: "divider",
+                    "&:hover .copy-btn": {
+                      opacity: 1,
+                      visibility: "visible",
+                    },
+                  }}
+                >
+                  <Stack spacing={0.5}>
+                    <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      {t("payment.order.accountNumber")}
+                    </Typography>
+                    <Typography sx={{ fontWeight: 700, fontFamily: "var(--font-mono)", fontSize: "1rem" }}>
+                      1033229653
+                    </Typography>
+                  </Stack>
+                  <ModernCopyButton
+                    value="1033229653"
+                    className="copy-btn"
+                    sx={{
+                      opacity: 0,
+                      visibility: "hidden",
+                      transition: "opacity 0.2s, visibility 0.2s",
+                      ml: 1,
+                    }}
+                  />
+                </Box>
+
+                {/* Row 3: Số tiền chuyển */}
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    py: 1.5,
+                    px: 2.5,
+                    borderRadius: 2,
+                    backgroundColor: "grey.50",
+                    border: "1px solid",
+                    borderColor: "divider",
+                    "&:hover .copy-btn": {
+                      opacity: 1,
+                      visibility: "visible",
+                    },
+                  }}
+                >
+                  <Stack spacing={0.5}>
+                    <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      {t("payment.order.amount")}
+                    </Typography>
+                    <Typography sx={{ fontWeight: 800, color: "primary.main", fontSize: "1.1rem" }}>
                       {order.amount.toLocaleString(bcp47)} ₫
                     </Typography>
-                  </Box>
-                  <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-                    <Typography color="text.secondary" variant="body2">{t("payment.order.note")}</Typography>
-                    <Typography
-                      sx={{
-                        fontWeight: 700,
-                        fontFamily: "var(--font-mono)",
-                        backgroundColor: "grey.100",
-                        px: 1,
-                        borderRadius: "4px",
-                      }}
-                      variant="body2"
-                    >
-                      {order.orderCode}
+                  </Stack>
+                  <ModernCopyButton
+                    value={order.amount.toString()}
+                    className="copy-btn"
+                    sx={{
+                      opacity: 0,
+                      visibility: "hidden",
+                      transition: "opacity 0.2s, visibility 0.2s",
+                      ml: 1,
+                    }}
+                  />
+                </Box>
+
+                {/* Row 4: Nội dung ghi chú */}
+                <Box
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    py: 1.5,
+                    px: 2.5,
+                    borderRadius: 2,
+                    backgroundColor: "grey.50",
+                    border: "1px solid",
+                    borderColor: "divider",
+                    "&:hover .copy-btn": {
+                      opacity: 1,
+                      visibility: "visible",
+                    },
+                  }}
+                >
+                  <Stack spacing={0.5} sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                      {t("payment.order.note")}
                     </Typography>
-                  </Box>
-                </Stack>
-
-                <Divider />
-
-                <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
-                  <CircularProgress size={20} />
-                  <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 500 }}>
-                    {t("payment.order.waiting")}
-                  </Typography>
-                </Stack>
+                    <Box sx={{ display: "inline-flex", alignSelf: "flex-start", mt: 0.5 }}>
+                      <Typography
+                        sx={{
+                          fontWeight: 800,
+                          fontFamily: "var(--font-mono)",
+                          backgroundColor: "grey.200",
+                          px: 1.5,
+                          py: 0.5,
+                          borderRadius: "6px",
+                          fontSize: "0.95rem",
+                        }}
+                      >
+                        {order.orderCode}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <ModernCopyButton
+                    value={order.orderCode}
+                    className="copy-btn"
+                    sx={{
+                      opacity: 0,
+                      visibility: "hidden",
+                      transition: "opacity 0.2s, visibility 0.2s",
+                      ml: 1,
+                    }}
+                  />
+                </Box>
               </Stack>
+            </Stack>
+
+            <Divider />
+
+            {/* 3. Waiting transaction spinner at the very bottom center */}
+            <Stack direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "center", py: 1 }}>
+              <CircularProgress size={20} thickness={5} />
+              <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
+                {t("payment.order.waiting")}
+              </Typography>
             </Stack>
           </Stack>
         )}
