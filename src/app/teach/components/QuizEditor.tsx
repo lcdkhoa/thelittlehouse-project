@@ -1,6 +1,12 @@
 "use client";
 
-import { Add, CalculateOutlined, DeleteOutlined, LockOutlined, UploadFileOutlined } from "@mui/icons-material";
+import {
+  Add,
+  CalculateOutlined,
+  DeleteOutlined,
+  LockOutlined,
+  UploadFileOutlined,
+} from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -135,7 +141,7 @@ const QuestionEditorItem = memo(
     onOpenMathEditor: (
       currentValue: string,
       onConfirm: (newValue: string) => void,
-      inputElement: HTMLTextAreaElement | HTMLInputElement | null
+      inputElement: HTMLTextAreaElement | HTMLInputElement | null,
     ) => void;
   }) => {
     const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
@@ -208,7 +214,7 @@ const QuestionEditorItem = memo(
                             onOpenMathEditor(
                               q.prompt,
                               (val) => updateQuestion(qi, { prompt: val }),
-                              promptRef.current
+                              promptRef.current,
                             )
                           }
                           sx={{ color: "text.secondary" }}
@@ -322,7 +328,10 @@ const QuestionEditorItem = memo(
                           slotProps={{
                             input: {
                               endAdornment: (
-                                <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.25 }}>
+                                <InputAdornment
+                                  position="end"
+                                  sx={{ alignSelf: "flex-start", mt: 0.25 }}
+                                >
                                   <Tooltip title={t("teach.quiz.insertFormula")} arrow>
                                     <IconButton
                                       size="small"
@@ -330,7 +339,7 @@ const QuestionEditorItem = memo(
                                         onOpenMathEditor(
                                           o.text,
                                           (val) => setOption(qi, oi, { text: val }),
-                                          optionRefs.current[oi]
+                                          optionRefs.current[oi],
                                         )
                                       }
                                       sx={{ color: "text.secondary" }}
@@ -409,7 +418,10 @@ const QuestionEditorItem = memo(
                           slotProps={{
                             input: {
                               endAdornment: (
-                                <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.25 }}>
+                                <InputAdornment
+                                  position="end"
+                                  sx={{ alignSelf: "flex-start", mt: 0.25 }}
+                                >
                                   <Tooltip title={t("teach.quiz.insertFormula")} arrow>
                                     <IconButton
                                       size="small"
@@ -417,7 +429,7 @@ const QuestionEditorItem = memo(
                                         onOpenMathEditor(
                                           o.text,
                                           (val) => setOption(qi, oi, { text: val }),
-                                          optionRefs.current[oi]
+                                          optionRefs.current[oi],
                                         )
                                       }
                                       sx={{ color: "text.secondary" }}
@@ -482,7 +494,7 @@ const QuestionEditorItem = memo(
                             onOpenMathEditor(
                               q.explanation,
                               (val) => updateQuestion(qi, { explanation: val }),
-                              explanationRef.current
+                              explanationRef.current,
                             )
                           }
                           sx={{ color: "text.secondary" }}
@@ -613,7 +625,7 @@ function MatchingFields({
   onOpenMathEditor: (
     currentValue: string,
     onConfirm: (newValue: string) => void,
-    inputElement: HTMLTextAreaElement | HTMLInputElement | null
+    inputElement: HTMLTextAreaElement | HTMLInputElement | null,
   ) => void;
 }) {
   const pairLeftRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
@@ -663,9 +675,11 @@ function MatchingFields({
                                 p.left,
                                 (val) =>
                                   updateQuestion(qi, {
-                                    pairs: q.pairs.map((x, j) => (j === pi ? { ...x, left: val } : x)),
+                                    pairs: q.pairs.map((x, j) =>
+                                      j === pi ? { ...x, left: val } : x,
+                                    ),
                                   }),
-                                pairLeftRefs.current[pi]
+                                pairLeftRefs.current[pi],
                               )
                             }
                             sx={{ color: "text.secondary" }}
@@ -708,9 +722,11 @@ function MatchingFields({
                                 p.right,
                                 (val) =>
                                   updateQuestion(qi, {
-                                    pairs: q.pairs.map((x, j) => (j === pi ? { ...x, right: val } : x)),
+                                    pairs: q.pairs.map((x, j) =>
+                                      j === pi ? { ...x, right: val } : x,
+                                    ),
                                   }),
-                                pairRightRefs.current[pi]
+                                pairRightRefs.current[pi],
                               )
                             }
                             sx={{ color: "text.secondary" }}
@@ -845,11 +861,11 @@ function QuizEditor({
     (
       currentValue: string,
       onConfirm: (newValue: string) => void,
-      inputElement: HTMLTextAreaElement | HTMLInputElement | null
+      inputElement: HTMLTextAreaElement | HTMLInputElement | null,
     ) => {
       setMathTarget({ value: currentValue, onConfirm, inputElement });
     },
-    []
+    [],
   );
 
   const handleConfirmMath = useCallback(
@@ -863,7 +879,8 @@ function QuizEditor({
       if (input) {
         const start = input.selectionStart ?? 0;
         const end = input.selectionEnd ?? 0;
-        newValue = mathTarget.value.substring(0, start) + formatted + mathTarget.value.substring(end);
+        newValue =
+          mathTarget.value.substring(0, start) + formatted + mathTarget.value.substring(end);
         newCursorPos = start + formatted.length;
       } else {
         newValue = mathTarget.value + formatted;
@@ -878,7 +895,7 @@ function QuizEditor({
         }, 50);
       }
     },
-    [mathTarget]
+    [mathTarget],
   );
 
   // ─── .docx import ───────────────────────────────────────────────────────────

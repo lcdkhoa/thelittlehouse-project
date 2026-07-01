@@ -76,7 +76,7 @@ export default async function UpgradePage({
 
       // calculate converted days
       const diffMs = preview.expiresAt.getTime() - now.getTime();
-      const convertedDays = diffMs <= 0 ? 0 : Math.floor(diffMs / (86400000));
+      const convertedDays = diffMs <= 0 ? 0 : Math.floor(diffMs / 86400000);
 
       prorationPreview = {
         isDowngrade: true,
@@ -107,7 +107,7 @@ export default async function UpgradePage({
 
     // Calculate new expiry and bonus days (if any)
     const diffMs = preview.expiresAt.getTime() - now.getTime();
-    const totalDays = diffMs <= 0 ? 0 : Math.floor(diffMs / (86400000));
+    const totalDays = diffMs <= 0 ? 0 : Math.floor(diffMs / 86400000);
     const purchasedDays = 30; // MONTH is 30 days
     const bonusDays = Math.max(0, totalDays - purchasedDays);
 

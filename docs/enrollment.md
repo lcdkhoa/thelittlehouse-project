@@ -9,13 +9,13 @@
 
 Bảng `enrollments` trong Postgres (quản lý qua Prisma):
 
-| Cột            | Kiểu      | Mô tả                                                        |
-| -------------- | --------- | ------------------------------------------------------------ |
-| `id`           | cuid      | PK                                                           |
-| `userId`       | string    | FK → `users.id`                                              |
-| `courseId`     | string    | FK → `courses.id`                                            |
-| `enrolledAt`   | DateTime  | Thời điểm ghi danh lần đầu                                   |
-| `lastLessonId` | string?   | Resume pointer — bài học cuối người dùng đang học (nullable) |
+| Cột            | Kiểu     | Mô tả                                                        |
+| -------------- | -------- | ------------------------------------------------------------ |
+| `id`           | cuid     | PK                                                           |
+| `userId`       | string   | FK → `users.id`                                              |
+| `courseId`     | string   | FK → `courses.id`                                            |
+| `enrolledAt`   | DateTime | Thời điểm ghi danh lần đầu                                   |
+| `lastLessonId` | string?  | Resume pointer — bài học cuối người dùng đang học (nullable) |
 
 **Constraint:** `@@unique([userId, courseId])` — mỗi user chỉ có một enrollment trên mỗi course.
 
@@ -71,15 +71,16 @@ và trả về là `resumeLessonId` → player tự điều hướng user đến
 
 ### 3.3 Điều khiển UI trong player
 
-| Trạng thái     | Nút hiển thị                                                                       |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Chưa ghi danh  | **"Ghi danh khoá học"** (outlined) + "Đánh dấu hoàn thành" (nếu không phải quiz) |
-| Đã ghi danh    | Chỉ hiện **"Đánh dấu hoàn thành"** / "Đã hoàn thành"                              |
-| Preview (owner)| Không hiện nút ghi danh; mark-complete chỉ lưu local state, không gọi API         |
+| Trạng thái      | Nút hiển thị                                                                     |
+| --------------- | -------------------------------------------------------------------------------- |
+| Chưa ghi danh   | **"Ghi danh khoá học"** (outlined) + "Đánh dấu hoàn thành" (nếu không phải quiz) |
+| Đã ghi danh     | Chỉ hiện **"Đánh dấu hoàn thành"** / "Đã hoàn thành"                             |
+| Preview (owner) | Không hiện nút ghi danh; mark-complete chỉ lưu local state, không gọi API        |
 
 ### 3.4 Progress tracking
 
 Enrollment là prerequisite để LessonProgress có ý nghĩa. Hai bảng phối hợp:
+
 - `enrollments.lastLessonId` → "đang ở đâu"
 - `lesson_progress.status` → "đã làm gì" (`NOT_STARTED` / `IN_PROGRESS` / `COMPLETED`)
 
@@ -138,16 +139,16 @@ User chưa ghi danh, vào /courses/<slug>
 
 ## 5. Các file liên quan
 
-| File | Vai trò |
-|------|---------|
-| `src/app/api/courses/[id]/enroll/route.ts` | API endpoint ghi danh thủ công |
-| `src/app/api/lessons/[id]/progress/route.ts` | Auto-enroll khi mark complete |
-| `src/app/api/lessons/[id]/resume/route.ts` | Auto-enroll + resume pointer khi mở bài |
-| `src/app/api/account/courses/route.ts` | Danh sách khóa học đã ghi danh |
-| `src/app/courses/components/LessonActions.tsx` | UI nút ghi danh / mark complete |
-| `src/lib/course-access.ts` | `canViewCourse()` — access control trung tâm |
-| `src/utils/get-course-player.ts` | Đọc enrollment + resumeLessonId cho player |
-| `src/components/Analytic/utils.ts` | `trackCourseEnroll()` — GA4 event |
+| File                                           | Vai trò                                      |
+| ---------------------------------------------- | -------------------------------------------- |
+| `src/app/api/courses/[id]/enroll/route.ts`     | API endpoint ghi danh thủ công               |
+| `src/app/api/lessons/[id]/progress/route.ts`   | Auto-enroll khi mark complete                |
+| `src/app/api/lessons/[id]/resume/route.ts`     | Auto-enroll + resume pointer khi mở bài      |
+| `src/app/api/account/courses/route.ts`         | Danh sách khóa học đã ghi danh               |
+| `src/app/courses/components/LessonActions.tsx` | UI nút ghi danh / mark complete              |
+| `src/lib/course-access.ts`                     | `canViewCourse()` — access control trung tâm |
+| `src/utils/get-course-player.ts`               | Đọc enrollment + resumeLessonId cho player   |
+| `src/components/Analytic/utils.ts`             | `trackCourseEnroll()` — GA4 event            |
 
 ---
 
@@ -169,4 +170,4 @@ User chưa ghi danh, vào /courses/<slug>
 
 ---
 
-*Cập nhật lần cuối: 2026-06-24. Xem D-68 trong [`learning-platform-redesign.md`](./learning-platform-redesign.md) để biết ngữ cảnh ban đầu.*
+_Cập nhật lần cuối: 2026-06-24. Xem D-68 trong [`learning-platform-redesign.md`](./learning-platform-redesign.md) để biết ngữ cảnh ban đầu._

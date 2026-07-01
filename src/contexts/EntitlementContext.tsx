@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type { EntitlementSnapshot, FeatureCatalogEntry } from "@/lib/entitlements-core";
 import UpgradeModal from "@/components/UpgradeModal";
 
@@ -52,7 +60,9 @@ export function EntitlementProvider({
   const requiredPlanFor = useCallback(
     (key: string) => {
       const e = byKey.get(key);
-      return e?.requiredPlanKey ? { key: e.requiredPlanKey, name: e.requiredPlanName ?? e.requiredPlanKey } : null;
+      return e?.requiredPlanKey
+        ? { key: e.requiredPlanKey, name: e.requiredPlanName ?? e.requiredPlanKey }
+        : null;
     },
     [byKey],
   );
@@ -80,7 +90,14 @@ export function EntitlementProvider({
   }, []);
 
   const value = useMemo<EntitlementContextValue>(
-    () => ({ planKey: snapshot.planKey, isAdmin: snapshot.isAdmin, has, valueOf, requiredPlanFor, openUpgrade }),
+    () => ({
+      planKey: snapshot.planKey,
+      isAdmin: snapshot.isAdmin,
+      has,
+      valueOf,
+      requiredPlanFor,
+      openUpgrade,
+    }),
     [snapshot.planKey, snapshot.isAdmin, has, valueOf, requiredPlanFor, openUpgrade],
   );
 

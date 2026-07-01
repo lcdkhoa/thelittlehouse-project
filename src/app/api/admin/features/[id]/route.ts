@@ -18,7 +18,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const data = featureUpdateSchema.parse(await req.json());
     const feature = await prisma.feature.update({ where: { id }, data });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "feature.update", detail: { feature: feature.key, changed: data } });
+    await logAdminAction({
+      actor: admin,
+      action: "feature.update",
+      detail: { feature: feature.key, changed: data },
+    });
     return jsonOk(feature);
   } catch (error) {
     return handleApiError(error, "PATCH /api/admin/features/[id]");
@@ -31,7 +35,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const admin = await requireAdmin(req);
     const feature = await prisma.feature.delete({ where: { id } });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "feature.delete", detail: { feature: feature.key } });
+    await logAdminAction({
+      actor: admin,
+      action: "feature.delete",
+      detail: { feature: feature.key },
+    });
     return jsonOk({ id });
   } catch (error) {
     return handleApiError(error, "DELETE /api/admin/features/[id]");

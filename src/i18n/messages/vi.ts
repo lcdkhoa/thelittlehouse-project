@@ -296,7 +296,12 @@ export const vi = {
   },
   admin: {
     title: "Quản trị",
-    nav: { users: "Người dùng", courses: "Khóa học", notifications: "Thông báo", plans: "Gói & tính năng" },
+    nav: {
+      users: "Người dùng",
+      courses: "Khóa học",
+      notifications: "Thông báo",
+      plans: "Gói & tính năng",
+    },
     notifications: {
       title: "Gửi thông báo rộng rãi",
       subtitle: "Gửi một chiến dịch hoặc thông báo đến toàn bộ người dùng.",
@@ -1081,14 +1086,17 @@ export const vi = {
     downgradeTitle: "Xác nhận hạ cấp",
     downgradeIntro: "Bạn đang thực hiện hạ cấp tài khoản xuống gói {plan}.",
     prorationTitle: "Xem trước quy đổi ngày sử dụng",
-    downgradeProrationInfo: "Số ngày còn lại của gói {currentPlan} sẽ được quy đổi thành {days} ngày của gói {targetPlan}. Hạn dùng mới sau quy đổi: {date}.",
+    downgradeProrationInfo:
+      "Số ngày còn lại của gói {currentPlan} sẽ được quy đổi thành {days} ngày của gói {targetPlan}. Hạn dùng mới sau quy đổi: {date}.",
     confirmDowngradeButton: "Xác nhận hạ cấp gói",
     confirmDowngradeTitle: "Xác nhận hạ cấp gói dịch vụ",
-    confirmDowngradeBody: "Bạn có chắc chắn muốn hạ cấp xuống gói {plan}? Quyền lợi tài khoản của bạn sẽ cập nhật ngay lập tức và số ngày sử dụng còn lại được quy đổi theo tỷ lệ.",
+    confirmDowngradeBody:
+      "Bạn có chắc chắn muốn hạ cấp xuống gói {plan}? Quyền lợi tài khoản của bạn sẽ cập nhật ngay lập tức và số ngày sử dụng còn lại được quy đổi theo tỷ lệ.",
     billingPlan: "Gói dịch vụ đã chọn",
     newExpiryTitle: "Xem trước cập nhật hạn sử dụng",
     expiryDateChange: "Hạn sử dụng mới của bạn sẽ là {date}.",
-    bonusDaysInfo: "Bạn được cộng thêm {days} ngày sử dụng do quy đổi giá trị còn dư từ gói {currentPlan} cũ.",
+    bonusDaysInfo:
+      "Bạn được cộng thêm {days} ngày sử dụng do quy đổi giá trị còn dư từ gói {currentPlan} cũ.",
     selectProvider: "Chọn cổng thanh toán",
     processing: "Đang xử lý...",
     checkoutButton: "Thanh toán ngay",
@@ -1133,9 +1141,11 @@ export const vi = {
       successTitle: "Thanh toán thành công",
       successBody: "Cảm ơn bạn! Giao dịch của bạn đã được xử lý và tài khoản đã được nâng cấp.",
       pendingTitle: "Đang chờ xử lý",
-      pendingBody: "Hệ thống đang xác nhận thanh toán của bạn. Vui lòng chờ trong giây lát hoặc quay lại sau.",
+      pendingBody:
+        "Hệ thống đang xác nhận thanh toán của bạn. Vui lòng chờ trong giây lát hoặc quay lại sau.",
       failureTitle: "Thanh toán thất bại",
-      failureBody: "Có lỗi xảy ra trong quá trình thanh toán. Vui lòng thử lại hoặc liên hệ hỗ trợ.",
+      failureBody:
+        "Có lỗi xảy ra trong quá trình thanh toán. Vui lòng thử lại hoặc liên hệ hỗ trợ.",
       backToAccount: "Quay lại Tài khoản",
       viewPlans: "Xem các gói",
       orderCode: "Mã đơn hàng",

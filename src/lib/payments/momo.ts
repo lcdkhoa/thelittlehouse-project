@@ -1,7 +1,11 @@
 import crypto from "node:crypto";
 import { momoConfig } from "./config";
 import type {
-  CreatePaymentCtx, IpnResult, OrderForPayment, PaymentProvider, ReturnResult,
+  CreatePaymentCtx,
+  IpnResult,
+  OrderForPayment,
+  PaymentProvider,
+  ReturnResult,
 } from "./types";
 
 /** HMAC-SHA256 hex over a raw `key=value&…` string. */
@@ -49,9 +53,18 @@ export const momoProvider: PaymentProvider = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        partnerCode, accessKey, requestId, amount: String(order.amount),
-        orderId: order.orderCode, orderInfo, redirectUrl: ctx.returnUrl, ipnUrl: ctx.ipnUrl,
-        extraData, requestType, signature, lang: "vi",
+        partnerCode,
+        accessKey,
+        requestId,
+        amount: String(order.amount),
+        orderId: order.orderCode,
+        orderInfo,
+        redirectUrl: ctx.returnUrl,
+        ipnUrl: ctx.ipnUrl,
+        extraData,
+        requestType,
+        signature,
+        lang: "vi",
       }),
     });
     const data = (await res.json()) as { payUrl?: string; message?: string };
@@ -75,7 +88,8 @@ export const momoProvider: PaymentProvider = {
 
   verifyReturn(params: Record<string, string>): ReturnResult {
     const { accessKey, secretKey } = momoConfig();
-    const valid = params.signature === signMomo(buildIpnSignatureBase(params, accessKey), secretKey);
+    const valid =
+      params.signature === signMomo(buildIpnSignatureBase(params, accessKey), secretKey);
     return { valid, orderCode: params.orderId ?? "", success: valid && params.resultCode === "0" };
   },
 };

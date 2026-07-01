@@ -43,8 +43,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
 
     const targetEmail = userId
-      ? ((await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))?.email ??
-        null)
+      ? ((await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))
+          ?.email ?? null)
       : null;
 
     await logAdminAction({

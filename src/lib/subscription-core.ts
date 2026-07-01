@@ -10,13 +10,13 @@ export const TERM_DAYS: Record<string, number> = { MONTH: 30, YEAR: 365 };
 
 export interface GrantInput {
   now: Date;
-  currentTier: string;            // effective tier (caller passes free if expired)
+  currentTier: string; // effective tier (caller passes free if expired)
   currentExpiresAt: Date | null;
-  currentMonthly: number | null;  // MONTH price of current tier; null if free
+  currentMonthly: number | null; // MONTH price of current tier; null if free
   purchasedTier: string;
-  purchasedMonthly: number;       // MONTH price of purchased plan
-  interval: string;               // "MONTH" | "YEAR"
-  ranks: Record<string, number>;  // tier → rank
+  purchasedMonthly: number; // MONTH price of purchased plan
+  interval: string; // "MONTH" | "YEAR"
+  ranks: Record<string, number>; // tier → rank
 }
 export interface GrantResult {
   tier: string;
@@ -77,7 +77,11 @@ export function computeGrant(input: GrantInput): GrantResult {
   if (!purchasedDays) throw new Error(`Unknown interval: ${input.interval}`);
 
   if (!isActive(input)) {
-    return { tier: input.purchasedTier, expiresAt: addDays(input.now, purchasedDays), eventType: "GRANT" };
+    return {
+      tier: input.purchasedTier,
+      expiresAt: addDays(input.now, purchasedDays),
+      eventType: "GRANT",
+    };
   }
 
   if (input.currentTier === input.purchasedTier) {

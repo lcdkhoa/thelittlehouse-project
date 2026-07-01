@@ -99,7 +99,9 @@ export default function ModernDialog({
       </Box>
 
       {/* ── Content ── */}
-      <Box sx={{ px: { xs: 2, sm: 3 }, py: 2.5, flex: 1, minHeight: 0, overflowY: "auto" }}>{children}</Box>
+      <Box sx={{ px: { xs: 2, sm: 3 }, py: 2.5, flex: 1, minHeight: 0, overflowY: "auto" }}>
+        {children}
+      </Box>
 
       {/* ── Footer ── */}
       {footer && (

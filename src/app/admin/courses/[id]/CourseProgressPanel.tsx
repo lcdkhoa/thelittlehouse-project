@@ -143,7 +143,11 @@ export default function CourseProgressPanel({
       ) : null}
 
       <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
-        <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ px: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+        <Tabs
+          value={tab}
+          onChange={(_, v) => setTab(v)}
+          sx={{ px: 2, borderBottom: "1px solid", borderColor: "divider" }}
+        >
           <Tab label={t("admin.progress.tabLearners", { count: learners.length })} />
           <Tab label={t("admin.progress.tabLessons")} />
         </Tabs>
@@ -177,7 +181,11 @@ export default function CourseProgressPanel({
                       <TableRow key={l.id} hover>
                         <TableCell sx={{ width: 48 }}>
                           <IconButton size="small" onClick={() => setExpanded(open ? null : l.id)}>
-                            {open ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
+                            {open ? (
+                              <ExpandLess fontSize="small" />
+                            ) : (
+                              <ExpandMore fontSize="small" />
+                            )}
                           </IconButton>
                         </TableCell>
                         <TableCell>
@@ -195,7 +203,11 @@ export default function CourseProgressPanel({
                               value={pct}
                               sx={{ flex: 1, height: 6, borderRadius: 3 }}
                             />
-                            <Typography variant="caption" color="text.secondary" sx={{ minWidth: 56 }}>
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ minWidth: 56 }}
+                            >
                               {l.completed}/{total}
                             </Typography>
                           </Stack>
@@ -325,7 +337,14 @@ export default function CourseProgressPanel({
                   {t("admin.progress.lessonLearnerCount", { count: lessonLearners.length })}
                 </Typography>
 
-                <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, overflowX: "auto" }}>
+                <Box
+                  sx={{
+                    border: "1px solid",
+                    borderColor: "divider",
+                    borderRadius: 2,
+                    overflowX: "auto",
+                  }}
+                >
                   <Table size="small">
                     <TableHead>
                       <TableRow>

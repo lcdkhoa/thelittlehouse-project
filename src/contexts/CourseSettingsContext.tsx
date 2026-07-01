@@ -44,9 +44,7 @@ export function CourseSettingsProvider({
     [courseId],
   );
 
-  return (
-    <Ctx.Provider value={{ settings, update, resetDefaults }}>{children}</Ctx.Provider>
-  );
+  return <Ctx.Provider value={{ settings, update, resetDefaults }}>{children}</Ctx.Provider>;
 }
 
 export function useCourseSettings(): CourseSettingsCtx {

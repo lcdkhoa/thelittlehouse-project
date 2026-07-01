@@ -112,7 +112,12 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
       {earned.length > 0 && (
         <Paper
           elevation={0}
-          sx={{ borderRadius: "16px", border: "1px solid", borderColor: "divider", overflow: "hidden" }}
+          sx={{
+            borderRadius: "16px",
+            border: "1px solid",
+            borderColor: "divider",
+            overflow: "hidden",
+          }}
         >
           <Box sx={{ px: 3, py: 2.5, bgcolor: "success.50" }}>
             <Stack sx={{ flexDirection: "row", alignItems: "center", gap: 1 }}>
@@ -195,7 +200,12 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
       {!earnedOnly && inProgress.length > 0 && (
         <Paper
           elevation={0}
-          sx={{ borderRadius: "16px", border: "1px solid", borderColor: "divider", overflow: "hidden" }}
+          sx={{
+            borderRadius: "16px",
+            border: "1px solid",
+            borderColor: "divider",
+            overflow: "hidden",
+          }}
         >
           <Box sx={{ px: 3, py: 2.5 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "text.secondary" }}>

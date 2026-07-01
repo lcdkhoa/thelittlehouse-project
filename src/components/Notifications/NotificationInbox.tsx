@@ -1,15 +1,7 @@
 "use client";
 
 import { DoneAll } from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  CircularProgress,
-  Divider,
-  Paper,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Box, Button, CircularProgress, Divider, Paper, Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -165,11 +157,7 @@ export default function NotificationInbox() {
               <Divider />
               <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
                 <Button onClick={loadMore} disabled={loadingMore} sx={{ textTransform: "none" }}>
-                  {loadingMore ? (
-                    <CircularProgress size={18} />
-                  ) : (
-                    t("notifications.loadMore")
-                  )}
+                  {loadingMore ? <CircularProgress size={18} /> : t("notifications.loadMore")}
                 </Button>
               </Box>
             </>

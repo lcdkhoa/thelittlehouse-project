@@ -12,10 +12,11 @@ const require = createRequire(import.meta.url);
 type ModuleWithLoader = { _load: (...args: unknown[]) => unknown };
 const Module = require("node:module") as ModuleWithLoader;
 const origLoad = Module._load.bind(Module);
-Module._load = (...args: unknown[]) =>
-  args[0] === "server-only" ? {} : origLoad(...args);
+Module._load = (...args: unknown[]) => (args[0] === "server-only" ? {} : origLoad(...args));
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
 
 async function main() {
   const { applySubscriptionForOrder } = await import("../src/lib/subscription");
@@ -23,8 +24,14 @@ async function main() {
   const user = await prisma.user.create({ data: { name: "Pay Test", email, tier: "free" } });
   const order = await prisma.order.create({
     data: {
-      orderCode: `T${Date.now()}`, userId: user.id, planKey: "premium", interval: "MONTH",
-      amount: 99000, provider: "VNPAY", status: "PAID", expiresAt: new Date(Date.now() + 9e5),
+      orderCode: `T${Date.now()}`,
+      userId: user.id,
+      planKey: "premium",
+      interval: "MONTH",
+      amount: 99000,
+      provider: "VNPAY",
+      status: "PAID",
+      expiresAt: new Date(Date.now() + 9e5),
     },
   });
 
@@ -51,4 +58,8 @@ async function main() {
   console.log("✓ cleaned up");
   await prisma.$disconnect();
 }
-main().catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });
+main().catch(async (e) => {
+  console.error(e);
+  await prisma.$disconnect();
+  process.exit(1);
+});

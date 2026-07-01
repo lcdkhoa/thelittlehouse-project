@@ -10,14 +10,14 @@
 
 - **Features + values** (free / premium / ultra):
 
-  | key | type | values | enforce site | "whose" tier |
-  |---|---|---|---|---|
-  | `max_courses` | number | 3 / 25 / 200 | `POST /api/courses` | the teacher creating |
-  | `max_students_per_course` | number | 30 / 200 / 2000 | `POST /api/courses/[id]/enroll` | the **course owner** |
-  | `quiz_retries` | number | 3 / 10 / 999 | `POST /api/lessons/[id]/quiz/submit` | the student submitting |
-  | `autosave` | boolean | off / on / on | client `LessonEditor` | the teacher |
-  | `quiz_import_docx` | boolean | off / on / on | `POST .../quiz/import-docx` | the teacher |
-  | `priority_support` | boolean | off / off / on | display-only on `/pricing` | — |
+  | key                       | type    | values          | enforce site                         | "whose" tier           |
+  | ------------------------- | ------- | --------------- | ------------------------------------ | ---------------------- |
+  | `max_courses`             | number  | 3 / 25 / 200    | `POST /api/courses`                  | the teacher creating   |
+  | `max_students_per_course` | number  | 30 / 200 / 2000 | `POST /api/courses/[id]/enroll`      | the **course owner**   |
+  | `quiz_retries`            | number  | 3 / 10 / 999    | `POST /api/lessons/[id]/quiz/submit` | the student submitting |
+  | `autosave`                | boolean | off / on / on   | client `LessonEditor`                | the teacher            |
+  | `quiz_import_docx`        | boolean | off / on / on   | `POST .../quiz/import-docx`          | the teacher            |
+  | `priority_support`        | boolean | off / off / on  | display-only on `/pricing`           | —                      |
 
 - **`quiz_retries` storage:** new `QuizAttempt` model (history per submit). Gate applies **only to `QUIZ`-type lessons** (not VIDEO checkpoint questions).
 - **`max_students_per_course` is NOT an upsell to the student.** The cap is the owner's; a blocked student sees a plain "lớp đã đầy" 403, **not** `FEATURE_LOCKED`/upgrade modal. Use a direct `getLimitForTier(ownerTier, key)` + count + `jsonError(403, …)`.
@@ -206,7 +206,10 @@ const existing = await prisma.enrollment.findUnique({
   select: { id: true },
 });
 if (!existing) {
-  const course = await prisma.course.findUnique({ where: { id: courseId }, select: { ownerId: true, owner: { select: { tier: true } } } });
+  const course = await prisma.course.findUnique({
+    where: { id: courseId },
+    select: { ownerId: true, owner: { select: { tier: true } } },
+  });
   const isOwner = course?.ownerId === user.id;
   if (!isOwner && user.role !== "admin") {
     const limit = await getLimitForTier(course?.owner?.tier, FEATURES.MAX_STUDENTS_PER_COURSE);

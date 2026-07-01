@@ -90,13 +90,13 @@ NEXT_PUBLIC_AUTH_GOOGLE=false
 NEXT_PUBLIC_AUTH_MICROSOFT=false
 ```
 
-| Biến | Bắt buộc | Ghi chú |
-| ---- | -------- | ------- |
-| `BETTER_AUTH_SECRET` | ✅ | Ký session/cookie. Thiếu → auth không khởi động. |
-| `BETTER_AUTH_URL` | ✅ | Base URL cho OAuth callback & email links. |
-| `ADMIN_EMAIL` | ❌ | `npm run db:seed` promote email này → `admin`. |
-| `GOOGLE_*` / `MICROSOFT_*` | ❌ | Chỉ cần khi bật OAuth tương ứng. |
-| `NEXT_PUBLIC_AUTH_*` | ❌ | Đặt `"true"` khi đã cấu hình provider (UI `SocialButtons`). |
+| Biến                       | Bắt buộc | Ghi chú                                                     |
+| -------------------------- | -------- | ----------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`       | ✅       | Ký session/cookie. Thiếu → auth không khởi động.            |
+| `BETTER_AUTH_URL`          | ✅       | Base URL cho OAuth callback & email links.                  |
+| `ADMIN_EMAIL`              | ❌       | `npm run db:seed` promote email này → `admin`.              |
+| `GOOGLE_*` / `MICROSOFT_*` | ❌       | Chỉ cần khi bật OAuth tương ứng.                            |
+| `NEXT_PUBLIC_AUTH_*`       | ❌       | Đặt `"true"` khi đã cấu hình provider (UI `SocialButtons`). |
 
 > Dev tối thiểu: `BETTER_AUTH_SECRET` + `BETTER_AUTH_URL` + `EMAIL_PROVIDER=console` (mục 4) — đăng ký/đăng nhập email+password và magic link in link ra terminal.
 
@@ -113,11 +113,11 @@ EMAIL_FROM=
 RESEND_API_KEY=
 ```
 
-| Biến | Bắt buộc | Ghi chú |
-| ---- | -------- | ------- |
-| `EMAIL_PROVIDER` | ❌ | `console` (dev) \| `resend` \| `smtp`. Mặc định: console (dev), resend (prod). |
-| `EMAIL_FROM` | ✅ (resend) | Địa chỉ From đã verify trên Resend. |
-| `RESEND_API_KEY` | ✅ (resend) | API key Resend. |
+| Biến             | Bắt buộc    | Ghi chú                                                                        |
+| ---------------- | ----------- | ------------------------------------------------------------------------------ |
+| `EMAIL_PROVIDER` | ❌          | `console` (dev) \| `resend` \| `smtp`. Mặc định: console (dev), resend (prod). |
+| `EMAIL_FROM`     | ✅ (resend) | Địa chỉ From đã verify trên Resend.                                            |
+| `RESEND_API_KEY` | ✅ (resend) | API key Resend.                                                                |
 
 ---
 
@@ -164,9 +164,9 @@ CLOUDINARY_API_KEY=your_api_key
 CLOUDINARY_API_SECRET=your_api_secret
 ```
 
-| Biến | Bắt buộc | Ghi chú |
-| ---- | -------- | ------- |
-| `CLOUDINARY_*` (cả 3) | ❌\* | Thiếu → upload ảnh trong editor lỗi; app vẫn chạy. |
+| Biến                  | Bắt buộc | Ghi chú                                            |
+| --------------------- | -------- | -------------------------------------------------- |
+| `CLOUDINARY_*` (cả 3) | ❌\*     | Thiếu → upload ảnh trong editor lỗi; app vẫn chạy. |
 
 ---
 
@@ -179,10 +179,10 @@ UPSTASH_REDIS_REST_URL=
 UPSTASH_REDIS_REST_TOKEN=
 ```
 
-| Biến | Bắt buộc | Ghi chú |
-| ---- | -------- | ------- |
-| `UPSTASH_REDIS_REST_URL` | ❌ | REST URL từ Upstash console. |
-| `UPSTASH_REDIS_REST_TOKEN` | ❌ | Token tương ứng. |
+| Biến                       | Bắt buộc | Ghi chú                      |
+| -------------------------- | -------- | ---------------------------- |
+| `UPSTASH_REDIS_REST_URL`   | ❌       | REST URL từ Upstash console. |
+| `UPSTASH_REDIS_REST_TOKEN` | ❌       | Token tương ứng.             |
 
 ---
 

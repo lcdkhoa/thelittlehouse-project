@@ -24,6 +24,7 @@
 ### Task 1: New dialog components + server-page full fields + i18n
 
 **Files:**
+
 - Modify: `src/app/admin/plans/page.tsx` (pass full plan/feature fields to `PlansManager`)
 - Create: `src/app/admin/plans/ConfirmDialog.tsx`
 - Create: `src/app/admin/plans/FeatureFormDialog.tsx`
@@ -31,6 +32,7 @@
 - Modify: `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Produces: `FeatureData` + `FeatureFormDialog` (default export), `PlanData` + `PlanFormDialog` (default export), `ConfirmDialog` (default export). The server page now passes full objects (shapes = `FeatureData`/`PlanData` below) to `PlansManager`.
 
 - [ ] **Step 1: Add i18n keys to BOTH catalogs**
@@ -152,7 +154,15 @@ export interface FeatureData {
   enabled: boolean;
 }
 
-const EMPTY = { key: "", name: "", description: "", icon: "", category: "", order: 0, enabled: true };
+const EMPTY = {
+  key: "",
+  name: "",
+  description: "",
+  icon: "",
+  category: "",
+  order: 0,
+  enabled: true,
+};
 
 /** Create (initial=null) or edit (initial=row) a Feature. key is read-only on edit. */
 export default function FeatureFormDialog({
@@ -224,7 +234,9 @@ export default function FeatureFormDialog({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{isEdit ? t("admin.plans.editFeature") : t("admin.plans.newFeature")}</DialogTitle>
+      <DialogTitle>
+        {isEdit ? t("admin.plans.editFeature") : t("admin.plans.newFeature")}
+      </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField
@@ -325,7 +337,16 @@ export interface PlanData {
   isActive: boolean;
 }
 
-const EMPTY = { key: "", name: "", rank: 0, price: "", badge: "", description: "", order: 0, isActive: true };
+const EMPTY = {
+  key: "",
+  name: "",
+  rank: 0,
+  price: "",
+  badge: "",
+  description: "",
+  order: 0,
+  isActive: true,
+};
 
 /** Create (initial=null) or edit (initial=row) a Plan. key is read-only on edit. */
 export default function PlanFormDialog({
@@ -516,9 +537,11 @@ git commit -m "feat(subs): admin CRUD dialog components + i18n for plans/feature
 ### Task 2: Wire CRUD into `PlansManager` (list sections + dialogs + delete)
 
 **Files:**
+
 - Modify: `src/app/admin/plans/PlansManager.tsx`
 
 **Interfaces:**
+
 - Consumes: `FeatureData`/`FeatureFormDialog`, `PlanData`/`PlanFormDialog`, `ConfirmDialog` from Task 1; the existing CRUD APIs.
 - Produces: the finished `/admin/plans` page with feature + plan management above the matrix.
 
@@ -533,7 +556,23 @@ import { useRouter } from "next/navigation";
 import AddIcon from "@mui/icons-material/Add";
 import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/DeleteOutline";
-import { Box, Button, Checkbox, IconButton, List, ListItem, ListItemText, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  Checkbox,
+  IconButton,
+  List,
+  ListItem,
+  ListItemText,
+  Paper,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
 import ConfirmDialog from "./ConfirmDialog";
 import FeatureFormDialog, { type FeatureData } from "./FeatureFormDialog";
 import PlanFormDialog, { type PlanData } from "./PlanFormDialog";
@@ -560,34 +599,41 @@ The matrix render uses `p.id`/`p.name`/`f.id`/`f.name`/`f.category` — all stil
 Inside the component, add:
 
 ```tsx
-  const router = useRouter();
-  const [featureDialog, setFeatureDialog] = useState<{ open: boolean; initial: FeatureData | null }>({ open: false, initial: null });
-  const [planDialog, setPlanDialog] = useState<{ open: boolean; initial: PlanData | null }>({ open: false, initial: null });
-  const [confirm, setConfirm] = useState<
-    | { kind: "feature" | "plan"; id: string; message: string }
-    | null
-  >(null);
-  const [deleting, setDeleting] = useState(false);
+const router = useRouter();
+const [featureDialog, setFeatureDialog] = useState<{ open: boolean; initial: FeatureData | null }>({
+  open: false,
+  initial: null,
+});
+const [planDialog, setPlanDialog] = useState<{ open: boolean; initial: PlanData | null }>({
+  open: false,
+  initial: null,
+});
+const [confirm, setConfirm] = useState<{
+  kind: "feature" | "plan";
+  id: string;
+  message: string;
+} | null>(null);
+const [deleting, setDeleting] = useState(false);
 
-  async function doDelete() {
-    if (!confirm) return;
-    setDeleting(true);
-    try {
-      const url =
-        confirm.kind === "feature"
-          ? `/api/admin/features/${confirm.id}`
-          : `/api/admin/plans/${confirm.id}`;
-      const res = await fetch(url, { method: "DELETE" });
-      if (!res.ok) throw new Error("delete failed");
-      snackbar.success(t("admin.plans.deleted"));
-      setConfirm(null);
-      router.refresh();
-    } catch {
-      snackbar.error(t("admin.plans.deleteFailed"));
-    } finally {
-      setDeleting(false);
-    }
+async function doDelete() {
+  if (!confirm) return;
+  setDeleting(true);
+  try {
+    const url =
+      confirm.kind === "feature"
+        ? `/api/admin/features/${confirm.id}`
+        : `/api/admin/plans/${confirm.id}`;
+    const res = await fetch(url, { method: "DELETE" });
+    if (!res.ok) throw new Error("delete failed");
+    snackbar.success(t("admin.plans.deleted"));
+    setConfirm(null);
+    router.refresh();
+  } catch {
+    snackbar.error(t("admin.plans.deleteFailed"));
+  } finally {
+    setDeleting(false);
   }
+}
 ```
 
 (`snackbar` and `t` already exist in the component from Task 7.)
@@ -597,69 +643,87 @@ Inside the component, add:
 Wrap the existing matrix `Paper` and the two new sections in a `Stack` (or render the sections before the matrix `Paper`). Add:
 
 ```tsx
-      {/* Plans management */}
-      <Paper sx={{ p: 2 }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-          <Typography variant="h6">{t("admin.plans.plans")}</Typography>
-          <Button startIcon={<AddIcon />} onClick={() => setPlanDialog({ open: true, initial: null })}>
-            {t("admin.plans.newPlan")}
-          </Button>
-        </Box>
-        <List dense>
-          {plans.map((p) => (
-            <ListItem
-              key={p.id}
-              secondaryAction={
-                <>
-                  <IconButton aria-label={t("admin.plans.edit")} onClick={() => setPlanDialog({ open: true, initial: p })}>
-                    <EditIcon />
-                  </IconButton>
-                  <IconButton
-                    aria-label={t("admin.plans.delete")}
-                    onClick={() => setConfirm({ kind: "plan", id: p.id, message: t("admin.plans.confirmDeletePlan") })}
-                  >
-                    <DeleteIcon />
-                  </IconButton>
-                </>
+{
+  /* Plans management */
+}
+<Paper sx={{ p: 2 }}>
+  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+    <Typography variant="h6">{t("admin.plans.plans")}</Typography>
+    <Button startIcon={<AddIcon />} onClick={() => setPlanDialog({ open: true, initial: null })}>
+      {t("admin.plans.newPlan")}
+    </Button>
+  </Box>
+  <List dense>
+    {plans.map((p) => (
+      <ListItem
+        key={p.id}
+        secondaryAction={
+          <>
+            <IconButton
+              aria-label={t("admin.plans.edit")}
+              onClick={() => setPlanDialog({ open: true, initial: p })}
+            >
+              <EditIcon />
+            </IconButton>
+            <IconButton
+              aria-label={t("admin.plans.delete")}
+              onClick={() =>
+                setConfirm({ kind: "plan", id: p.id, message: t("admin.plans.confirmDeletePlan") })
               }
             >
-              <ListItemText primary={`${p.name} (${p.key})`} secondary={`rank ${p.rank}`} />
-            </ListItem>
-          ))}
-        </List>
-      </Paper>
+              <DeleteIcon />
+            </IconButton>
+          </>
+        }
+      >
+        <ListItemText primary={`${p.name} (${p.key})`} secondary={`rank ${p.rank}`} />
+      </ListItem>
+    ))}
+  </List>
+</Paper>;
 
-      {/* Features management */}
-      <Paper sx={{ p: 2 }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-          <Typography variant="h6">{t("admin.plans.features")}</Typography>
-          <Button startIcon={<AddIcon />} onClick={() => setFeatureDialog({ open: true, initial: null })}>
-            {t("admin.plans.newFeature")}
-          </Button>
-        </Box>
-        <List dense>
-          {features.map((f) => (
-            <ListItem
-              key={f.id}
-              secondaryAction={
-                <>
-                  <IconButton aria-label={t("admin.plans.edit")} onClick={() => setFeatureDialog({ open: true, initial: f })}>
-                    <EditIcon />
-                  </IconButton>
-                  <IconButton
-                    aria-label={t("admin.plans.delete")}
-                    onClick={() => setConfirm({ kind: "feature", id: f.id, message: t("admin.plans.confirmDeleteFeature") })}
-                  >
-                    <DeleteIcon />
-                  </IconButton>
-                </>
+{
+  /* Features management */
+}
+<Paper sx={{ p: 2 }}>
+  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+    <Typography variant="h6">{t("admin.plans.features")}</Typography>
+    <Button startIcon={<AddIcon />} onClick={() => setFeatureDialog({ open: true, initial: null })}>
+      {t("admin.plans.newFeature")}
+    </Button>
+  </Box>
+  <List dense>
+    {features.map((f) => (
+      <ListItem
+        key={f.id}
+        secondaryAction={
+          <>
+            <IconButton
+              aria-label={t("admin.plans.edit")}
+              onClick={() => setFeatureDialog({ open: true, initial: f })}
+            >
+              <EditIcon />
+            </IconButton>
+            <IconButton
+              aria-label={t("admin.plans.delete")}
+              onClick={() =>
+                setConfirm({
+                  kind: "feature",
+                  id: f.id,
+                  message: t("admin.plans.confirmDeleteFeature"),
+                })
               }
             >
-              <ListItemText primary={`${f.name} (${f.key})`} secondary={f.category ?? undefined} />
-            </ListItem>
-          ))}
-        </List>
-      </Paper>
+              <DeleteIcon />
+            </IconButton>
+          </>
+        }
+      >
+        <ListItemText primary={`${f.name} (${f.key})`} secondary={f.category ?? undefined} />
+      </ListItem>
+    ))}
+  </List>
+</Paper>;
 ```
 
 Wrap all three Papers (plans, features, matrix) in `<Stack spacing={3}>...</Stack>` so they stack with spacing. Keep the existing matrix `Paper` as the last child.
@@ -694,6 +758,7 @@ Wrap all three Papers (plans, features, matrix) in `<Stack spacing={3}>...</Stac
 Run: `npm run build` and `npm run lint` — both clean.
 
 **Run the page** (this verification is mandatory — the parent feature shipped a bug that build+lint missed):
+
 - Start the dev server on a free port: `PORT=3105 npm run dev` (port 3000 may be in use). Wait for "Ready".
 - The page is admin-gated; verify it at least renders without a server/RSC error. If you have an admin session/cookie available, exercise: open `/admin/plans`, click **Add feature** → fill key+name → Save → the new feature appears in the list and as a new matrix row; tick its **Ultra** cell; **Edit** it (confirm key field is disabled); **Delete** it (confirm dialog → row + matrix row disappear). Repeat for a plan.
 - If you cannot authenticate as admin in this environment, confirm the route compiles and renders (no 500 / no "Functions cannot be passed" error in the server log) for an unauthenticated request (expect a redirect, not a crash), and report that the interactive CRUD steps need manual confirmation by the user. Capture the dev-server log lines showing the route compiled with no error.

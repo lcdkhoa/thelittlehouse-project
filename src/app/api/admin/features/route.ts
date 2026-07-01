@@ -25,7 +25,11 @@ export async function POST(req: NextRequest) {
     const data = featureCreateSchema.parse(await req.json());
     const feature = await prisma.feature.create({ data });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "feature.create", detail: { feature: feature.key } });
+    await logAdminAction({
+      actor: admin,
+      action: "feature.create",
+      detail: { feature: feature.key },
+    });
     return jsonOk(feature, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/admin/features");

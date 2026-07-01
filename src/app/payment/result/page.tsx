@@ -1,16 +1,8 @@
 "use client";
 
 import { Suspense, useEffect, useState, useRef } from "react";
-import { useSearchParams } from "next/navigation";
-import {
-  Box,
-  Button,
-  CircularProgress,
-  Paper,
-  Stack,
-  Typography,
-  Divider,
-} from "@mui/material";
+import { useSearchParams, useRouter } from "next/navigation";
+import { Box, Button, CircularProgress, Paper, Stack, Typography, Divider } from "@mui/material";
 import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
 import PendingOutlinedIcon from "@mui/icons-material/PendingOutlined";
@@ -18,6 +10,7 @@ import PendingOutlinedIcon from "@mui/icons-material/PendingOutlined";
 import PageContainer from "@/components/PageContainer";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
+import { authClient } from "@/lib/auth-client";
 
 interface OrderStatusData {
   status: string;
@@ -29,14 +22,15 @@ interface OrderStatusData {
 function PaymentResultInner() {
   const { t, locale } = useTranslation();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
   const orderCode =
-    searchParams.get("orderCode") ||
-    searchParams.get("vnp_TxnRef") ||
-    searchParams.get("orderId");
+    searchParams.get("orderCode") || searchParams.get("vnp_TxnRef") || searchParams.get("orderId");
 
-  const [status, setStatus] = useState<"verifying" | "PAID" | "PENDING" | "FAILED" | "EXPIRED" | "CANCELED" | "unknown">("verifying");
+  const [status, setStatus] = useState<
+    "verifying" | "PAID" | "PENDING" | "FAILED" | "EXPIRED" | "CANCELED" | "unknown"
+  >("verifying");
   const [orderData, setOrderData] = useState<OrderStatusData | null>(null);
   const [pollCount, setPollCount] = useState(0);
 
@@ -68,6 +62,18 @@ function PaymentResultInner() {
 
           if (data.status === "PAID") {
             setStatus("PAID");
+
+            // Force refresh the Better Auth client session and reload server components (entitlements snapshot)
+            authClient
+              .getSession({ fetchOptions: { cache: "no-store" } })
+              .then(() => {
+                router.refresh();
+              })
+              .catch((err) => {
+                console.error("Failed to refresh session on success:", err);
+                router.refresh(); // Fallback: still refresh router
+              });
+
             return true; // Stop polling
           } else if (
             data.status === "FAILED" ||
@@ -105,7 +111,7 @@ function PaymentResultInner() {
 
       return () => clearInterval(timer);
     });
-  }, [orderCode]);
+  }, [orderCode, router]);
 
   // Render helpers
   const isPaid = status === "PAID";
@@ -131,11 +137,7 @@ function PaymentResultInner() {
         <Stack spacing={4} sx={{ alignItems: "center" }}>
           {/* Header Icon & Status Color */}
           {isVerifying && (
-            <CircularProgress
-              size={64}
-              thickness={4}
-              sx={{ color: "primary.main" }}
-            />
+            <CircularProgress size={64} thickness={4} sx={{ color: "primary.main" }} />
           )}
 
           {isPaid && (
@@ -150,9 +152,7 @@ function PaymentResultInner() {
                 justifyContent: "center",
               }}
             >
-              <CheckCircleOutlinedIcon
-                sx={{ fontSize: 56, color: "success.main" }}
-              />
+              <CheckCircleOutlinedIcon sx={{ fontSize: 56, color: "success.main" }} />
             </Box>
           )}
 
@@ -184,18 +184,13 @@ function PaymentResultInner() {
                 justifyContent: "center",
               }}
             >
-              <PendingOutlinedIcon
-                sx={{ fontSize: 56, color: "warning.main" }}
-              />
+              <PendingOutlinedIcon sx={{ fontSize: 56, color: "warning.main" }} />
             </Box>
           )}
 
           {/* Title & Body */}
           <Stack spacing={1}>
-            <Typography
-              variant="h4"
-              sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}
-            >
+            <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}>
               {isVerifying && t("payment.result.verifying")}
               {isPaid && t("payment.result.successTitle")}
               {isFailed && t("payment.result.failureTitle")}
@@ -296,11 +291,7 @@ function PaymentResultInner() {
                         variant="body2"
                         sx={{
                           fontWeight: 700,
-                          color: isPaid
-                            ? "success.main"
-                            : isFailed
-                              ? "error.main"
-                              : "warning.main",
+                          color: isPaid ? "success.main" : isFailed ? "error.main" : "warning.main",
                         }}
                       >
                         {status}

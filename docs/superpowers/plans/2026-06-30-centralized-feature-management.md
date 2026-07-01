@@ -25,9 +25,11 @@
 ### Task 1: Code registry (`src/configs/features.ts`)
 
 **Files:**
+
 - Modify: `src/configs/features.ts` (full rewrite)
 
 **Interfaces:**
+
 - Produces: `FEATURE_REGISTRY`, `FEATURES` (string-key map, back-compat), `FeatureKey` type, `FeatureValueType` type, `FeatureDef` interface, `featureDef(key): FeatureDef | undefined`, `registryDefault(key): boolean|number|string`, `PLAN_KEYS`, `PlanKey`. Consumed by `entitlements.ts` (server), `entitlements-core.ts` (pure), and all gating call sites.
 
 - [ ] **Step 1: Rewrite the file**
@@ -58,8 +60,19 @@ export interface FeatureDef {
 }
 
 export const FEATURE_REGISTRY = {
-  rich_editor_math: { key: "rich_editor_math", type: "boolean", default: false, category: "authoring" },
-  device_limit: { key: "device_limit", type: "number", default: 2, unit: "device", category: "account" },
+  rich_editor_math: {
+    key: "rich_editor_math",
+    type: "boolean",
+    default: false,
+    category: "authoring",
+  },
+  device_limit: {
+    key: "device_limit",
+    type: "number",
+    default: 2,
+    unit: "device",
+    category: "account",
+  },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;
@@ -100,10 +113,12 @@ git commit -m "feat(subs): typed feature registry as single source of truth"
 ### Task 2: Pure core — typed value resolution (`src/lib/entitlements-core.ts`)
 
 **Files:**
+
 - Modify: `src/lib/entitlements-core.ts` (full rewrite)
 - Test: `scripts/test-entitlements.ts` (rewrite for the new API)
 
 **Interfaces:**
+
 - Consumes: `registryDefault`, `featureDef` from `@/configs/features` (Task 1).
 - Produces:
   - Types `PlanInfo`, `FeatureMeta`, `Cell`, `Catalog`, `EntitlementSnapshot`, `FeatureCatalogEntry`, class `FeatureError`.
@@ -138,7 +153,13 @@ const catalog: Catalog = {
   features: [
     { key: "math", name: "Math", valueType: "boolean", options: [], default: false },
     { key: "retries", name: "Retries", valueType: "number", options: [], default: 5 },
-    { key: "quality", name: "Quality", valueType: "enum", options: ["720p", "1080p"], default: "720p" },
+    {
+      key: "quality",
+      name: "Quality",
+      valueType: "enum",
+      options: ["720p", "1080p"],
+      default: "720p",
+    },
   ],
   cells: {
     free: { retries: { enabled: true, value: "5" }, quality: { enabled: true, value: "720p" } },
@@ -274,7 +295,11 @@ function cellFor(catalog: Catalog, planKey: string, featureKey: string): Cell | 
 }
 
 /** Resolve a single plan's value for a feature (no admin handling). */
-function planValue(catalog: Catalog, meta: FeatureMeta, planKey: string): boolean | number | string {
+function planValue(
+  catalog: Catalog,
+  meta: FeatureMeta,
+  planKey: string,
+): boolean | number | string {
   const cell = cellFor(catalog, planKey, meta.key);
   if (meta.valueType === "boolean") return cell?.enabled === true;
   if (cell?.enabled && cell.value != null) {
@@ -382,10 +407,12 @@ git commit -m "feat(subs): typed value resolution in pure entitlement core"
 ### Task 3: Prisma schema + migration
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (`Feature` ~`:90`, `PlanFeature` ~`:106`)
 - Create: `prisma/migrations/<timestamp>_typed_feature_values/migration.sql`
 
 **Interfaces:**
+
 - Produces: DB columns `features.value_type` (default `'boolean'`), `features.enum_options` (text[]), `features.unit` (nullable), `plan_features.value` (nullable). Note: Prisma maps camelCase fields to snake_case only if `@map` is used; this project uses plural `@@map` for tables but **camelCase column names** (see existing `priceAmount`, `createdAt`). So new columns are camelCase in SQL too.
 
 - [ ] **Step 1: Edit `Feature` model — add three fields after `enabled`**
@@ -441,10 +468,12 @@ git commit -m "feat(subs): add typed-value columns to feature/plan_feature"
 ### Task 4: Seed the typed catalog (`device_limit` + matrix values)
 
 **Files:**
+
 - Modify: `prisma/seed-content/plans.ts`
 - Modify: `prisma/seed.ts` (`seedPlans`, ~`:67-92`)
 
 **Interfaces:**
+
 - Consumes: schema columns from Task 3.
 - Produces: seed shapes — `SEED_FEATURES` entries carry `valueType`/`enumOptions`/`unit`; `SEED_MATRIX` is `Record<planKey, Record<featureKey, { enabled: boolean; value?: string }>>`.
 
@@ -454,21 +483,59 @@ git commit -m "feat(subs): add typed-value columns to feature/plan_feature"
 /** Reference subscription catalog. Admin-editable later via /admin/plans. */
 
 export const SEED_PLANS = [
-  { key: "free", name: "Gói Miễn phí", rank: 0, priceAmount: null, badge: null, order: 0, isActive: true,
-    description: "Bắt đầu học và dạy miễn phí." },
-  { key: "premium", name: "Gói Premium", rank: 1, priceAmount: 99000, badge: "Phổ biến", order: 1, isActive: true,
-    description: "Mở khóa toàn bộ công cụ học tập và giảng dạy." },
-  { key: "ultra", name: "Gói Ultra", rank: 2, priceAmount: 199000, badge: "Tốt nhất", order: 2, isActive: true,
-    description: "Tất cả của Premium, cộng phân tích nâng cao và xuất dữ liệu." },
+  {
+    key: "free",
+    name: "Gói Miễn phí",
+    rank: 0,
+    priceAmount: null,
+    badge: null,
+    order: 0,
+    isActive: true,
+    description: "Bắt đầu học và dạy miễn phí.",
+  },
+  {
+    key: "premium",
+    name: "Gói Premium",
+    rank: 1,
+    priceAmount: 99000,
+    badge: "Phổ biến",
+    order: 1,
+    isActive: true,
+    description: "Mở khóa toàn bộ công cụ học tập và giảng dạy.",
+  },
+  {
+    key: "ultra",
+    name: "Gói Ultra",
+    rank: 2,
+    priceAmount: 199000,
+    badge: "Tốt nhất",
+    order: 2,
+    isActive: true,
+    description: "Tất cả của Premium, cộng phân tích nâng cao và xuất dữ liệu.",
+  },
 ] as const;
 
 export const SEED_FEATURES = [
-  { key: "rich_editor_math", name: "Soạn nội dung nâng cao (công thức toán / ký hiệu / màu)",
-    category: "Giảng dạy", icon: "FunctionsOutlined", order: 0,
-    valueType: "boolean", enumOptions: [] as string[], unit: null as string | null },
-  { key: "device_limit", name: "Số thiết bị đăng nhập đồng thời",
-    category: "Tài khoản", icon: "DevicesOutlined", order: 1,
-    valueType: "number", enumOptions: [] as string[], unit: "thiết bị" },
+  {
+    key: "rich_editor_math",
+    name: "Soạn nội dung nâng cao (công thức toán / ký hiệu / màu)",
+    category: "Giảng dạy",
+    icon: "FunctionsOutlined",
+    order: 0,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null as string | null,
+  },
+  {
+    key: "device_limit",
+    name: "Số thiết bị đăng nhập đồng thời",
+    category: "Tài khoản",
+    icon: "DevicesOutlined",
+    order: 1,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "thiết bị",
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -484,32 +551,41 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
 Replace the feature upsert and the matrix loop (currently ~`:72` and ~`:78-90`) with:
 
 ```ts
-  for (const f of SEED_FEATURES) {
-    const data = {
-      name: f.name, category: f.category, icon: f.icon, order: f.order,
-      valueType: f.valueType, enumOptions: [...f.enumOptions], unit: f.unit ?? null,
-    };
-    await prisma.feature.upsert({ where: { key: f.key }, create: { key: f.key, ...data }, update: data });
-  }
-  const plans = await prisma.plan.findMany({ select: { id: true, key: true } });
-  const features = await prisma.feature.findMany({ select: { id: true, key: true } });
-  const planId = new Map(plans.map((p) => [p.key, p.id]));
-  const featureId = new Map(features.map((f) => [f.key, f.id]));
+for (const f of SEED_FEATURES) {
+  const data = {
+    name: f.name,
+    category: f.category,
+    icon: f.icon,
+    order: f.order,
+    valueType: f.valueType,
+    enumOptions: [...f.enumOptions],
+    unit: f.unit ?? null,
+  };
+  await prisma.feature.upsert({
+    where: { key: f.key },
+    create: { key: f.key, ...data },
+    update: data,
+  });
+}
+const plans = await prisma.plan.findMany({ select: { id: true, key: true } });
+const features = await prisma.feature.findMany({ select: { id: true, key: true } });
+const planId = new Map(plans.map((p) => [p.key, p.id]));
+const featureId = new Map(features.map((f) => [f.key, f.id]));
 
-  for (const [pKey, cells] of Object.entries(SEED_MATRIX)) {
-    const pid = planId.get(pKey);
-    if (!pid) continue;
-    for (const [fKey, cell] of Object.entries(cells)) {
-      const fid = featureId.get(fKey);
-      if (!fid) continue;
-      const data = { enabled: cell.enabled, value: cell.value ?? null };
-      await prisma.planFeature.upsert({
-        where: { planId_featureId: { planId: pid, featureId: fid } },
-        create: { planId: pid, featureId: fid, ...data },
-        update: data,
-      });
-    }
+for (const [pKey, cells] of Object.entries(SEED_MATRIX)) {
+  const pid = planId.get(pKey);
+  if (!pid) continue;
+  for (const [fKey, cell] of Object.entries(cells)) {
+    const fid = featureId.get(fKey);
+    if (!fid) continue;
+    const data = { enabled: cell.enabled, value: cell.value ?? null };
+    await prisma.planFeature.upsert({
+      where: { planId_featureId: { planId: pid, featureId: fid } },
+      create: { planId: pid, featureId: fid, ...data },
+      update: data,
+    });
   }
+}
 ```
 
 - [ ] **Step 3: Run the seed**
@@ -529,11 +605,13 @@ git commit -m "feat(subs): seed device_limit as a numeric tiered feature"
 ### Task 5: Server entitlements + error payload (`entitlements.ts`, `api-helpers.ts`, `api-fetch.ts`)
 
 **Files:**
+
 - Modify: `src/lib/entitlements.ts` (full rewrite of catalog build + accessors)
 - Modify: `src/lib/api-helpers.ts` (`FeatureError` branch ~`:33-44`)
 - Modify: `src/lib/api-fetch.ts` (event detail ~`:17-21`)
 
 **Interfaces:**
+
 - Consumes: `Catalog`, `FeatureMeta`, `resolveValue`, `hasFeature`, `resolveRequiredPlan`, `buildSnapshot`, `FeatureError` (Task 2); `FEATURE_REGISTRY`, `registryDefault` (Task 1).
 - Produces:
   - `getCatalog(): Promise<{ catalog: Catalog }>`
@@ -702,20 +780,20 @@ export async function requireWithin(
 Replace the existing branch body (`:33-44`) with:
 
 ```ts
-  if (error instanceof FeatureError) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: error.message,
-        code: "FEATURE_LOCKED",
-        feature: error.feature,
-        requiredPlan: error.requiredPlan,
-        ...(error.limit != null ? { limit: error.limit } : {}),
-        ...(error.current != null ? { current: error.current } : {}),
-      },
-      { status: 403 },
-    );
-  }
+if (error instanceof FeatureError) {
+  return NextResponse.json(
+    {
+      success: false,
+      error: error.message,
+      code: "FEATURE_LOCKED",
+      feature: error.feature,
+      requiredPlan: error.requiredPlan,
+      ...(error.limit != null ? { limit: error.limit } : {}),
+      ...(error.current != null ? { current: error.current } : {}),
+    },
+    { status: 403 },
+  );
+}
 ```
 
 - [ ] **Step 3: Pass limit/current through the client event in `src/lib/api-fetch.ts`**
@@ -748,9 +826,11 @@ git commit -m "feat(subs): typed server accessors (getLimit/getFeatureValue/requ
 ### Task 6: Client context hooks (`EntitlementContext.tsx`)
 
 **Files:**
+
 - Modify: `src/contexts/EntitlementContext.tsx`
 
 **Interfaces:**
+
 - Consumes: new `EntitlementSnapshot` shape (`values` + `catalog`) from Task 2.
 - Produces (kept/added React hooks): `useFeature(key): { allowed, requiredPlan }` (unchanged signature), `useLimit(key): number`, `useFeatureValue(key): string`, `useEntitlements()` (adds `valueOf(key)`).
 
@@ -759,15 +839,15 @@ git commit -m "feat(subs): typed server accessors (getLimit/getFeatureValue/requ
 Replace the `held`/`has` memo block and the context value/hooks. Key changes:
 
 ```tsx
-  const values = useMemo(() => snapshot.values, [snapshot.values]);
-  const byKey = useMemo(() => {
-    const m = new Map<string, FeatureCatalogEntry>();
-    for (const e of snapshot.catalog) m.set(e.key, e);
-    return m;
-  }, [snapshot.catalog]);
+const values = useMemo(() => snapshot.values, [snapshot.values]);
+const byKey = useMemo(() => {
+  const m = new Map<string, FeatureCatalogEntry>();
+  for (const e of snapshot.catalog) m.set(e.key, e);
+  return m;
+}, [snapshot.catalog]);
 
-  const has = useCallback((key: string) => values[key] === true, [values]);
-  const valueOf = useCallback((key: string) => values[key], [values]);
+const has = useCallback((key: string) => values[key] === true, [values]);
+const valueOf = useCallback((key: string) => values[key], [values]);
 ```
 
 Add `valueOf` to `EntitlementContextValue` and to the `value` memo. The `requiredPlanFor`, `openUpgrade`, the `feature-locked` listener, and the `UpgradeModal` mount stay as-is. Update the `UpgradeTarget` interface to also carry `limit`/`current` (optional) and pass them through in the event handler so the modal can show a limit message.
@@ -824,12 +904,14 @@ git commit -m "feat(subs): client useLimit/useFeatureValue hooks on typed snapsh
 ### Task 7: Validation + admin API (features & plan-features values)
 
 **Files:**
+
 - Modify: `src/lib/validation.ts` (`featureCreateSchema` ~`:355`, `planFeatureSetSchema` ~`:367`)
 - Modify: `src/app/api/admin/features/route.ts` (POST — pass new fields)
 - Modify: `src/app/api/admin/features/[id]/route.ts` (PATCH — pass new fields)
 - Modify: `src/app/api/admin/plan-features/route.ts` (PUT — accept `value`, validate vs valueType)
 
 **Interfaces:**
+
 - Consumes: schema columns (Task 3), `invalidateEntitlements` (Task 5).
 - Produces: `featureCreateSchema`/`featureUpdateSchema` accept `valueType`/`enumOptions`/`unit`; `planFeatureSetSchema` accepts optional `value`.
 
@@ -870,37 +952,41 @@ In `src/app/api/admin/features/route.ts` (POST) and `.../[id]/route.ts` (PATCH),
 Rewrite the body of `src/app/api/admin/plan-features/route.ts` PUT:
 
 ```ts
-    const admin = await requireAdmin(req);
-    const { planId, featureId, enabled, value } = planFeatureSetSchema.parse(await req.json());
+const admin = await requireAdmin(req);
+const { planId, featureId, enabled, value } = planFeatureSetSchema.parse(await req.json());
 
-    // Validate value against the feature's valueType.
-    const feature = await prisma.feature.findUnique({
-      where: { id: featureId },
-      select: { valueType: true, enumOptions: true },
-    });
-    if (!feature) return handleApiError(new Error("feature not found"), "PUT /api/admin/plan-features");
+// Validate value against the feature's valueType.
+const feature = await prisma.feature.findUnique({
+  where: { id: featureId },
+  select: { valueType: true, enumOptions: true },
+});
+if (!feature) return handleApiError(new Error("feature not found"), "PUT /api/admin/plan-features");
 
-    let normalized: string | null = null;
-    if (feature.valueType === "number") {
-      if (value != null && !Number.isFinite(Number.parseInt(value, 10))) {
-        return jsonError(400, "value must be an integer");
-      }
-      normalized = value ?? null;
-    } else if (feature.valueType === "enum") {
-      if (value != null && !feature.enumOptions.includes(value)) {
-        return jsonError(400, "value must be one of the feature's options");
-      }
-      normalized = value ?? null;
-    } // boolean → normalized stays null
+let normalized: string | null = null;
+if (feature.valueType === "number") {
+  if (value != null && !Number.isFinite(Number.parseInt(value, 10))) {
+    return jsonError(400, "value must be an integer");
+  }
+  normalized = value ?? null;
+} else if (feature.valueType === "enum") {
+  if (value != null && !feature.enumOptions.includes(value)) {
+    return jsonError(400, "value must be one of the feature's options");
+  }
+  normalized = value ?? null;
+} // boolean → normalized stays null
 
-    const cell = await prisma.planFeature.upsert({
-      where: { planId_featureId: { planId, featureId } },
-      create: { planId, featureId, enabled, value: normalized },
-      update: { enabled, value: normalized },
-    });
-    invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "plan_feature.set", detail: { planId, featureId, enabled, value: normalized } });
-    return jsonOk(cell);
+const cell = await prisma.planFeature.upsert({
+  where: { planId_featureId: { planId, featureId } },
+  create: { planId, featureId, enabled, value: normalized },
+  update: { enabled, value: normalized },
+});
+invalidateEntitlements();
+await logAdminAction({
+  actor: admin,
+  action: "plan_feature.set",
+  detail: { planId, featureId, enabled, value: normalized },
+});
+return jsonOk(cell);
 ```
 
 Add `jsonError` to the import from `@/lib/api-helpers`.
@@ -922,12 +1008,14 @@ git commit -m "feat(subs): admin API persists typed feature values"
 ### Task 8: Admin UI — type-aware feature form & matrix
 
 **Files:**
+
 - Modify: `src/app/admin/plans/FeatureFormDialog.tsx` (`FeatureData` + form fields)
 - Modify: `src/app/admin/plans/PlansManager.tsx` (matrix cell rendering + `toggle`/`setValue`)
 - Modify: `src/app/admin/plans/page.tsx` (pass `valueType`/`enumOptions`/`unit` + per-cell values)
 - Modify: `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts` (new admin.plans keys)
 
 **Interfaces:**
+
 - Consumes: schema fields (Task 3), plan-features PUT accepting `value` (Task 7).
 - Produces: `FeatureData` gains `valueType: "boolean"|"number"|"enum"`, `enumOptions: string[]`, `unit: string | null`. `PlansManager` props gain `cellValues: Record<string,string>` (key `planId:featureId` → value).
 
@@ -948,14 +1036,14 @@ Add form controls after the category field: a `TextField select` for `valueType`
 In `src/app/admin/plans/page.tsx`, build a values map alongside `enabled`:
 
 ```ts
-  const enabled = new Set<string>();
-  const cellValues: Record<string, string> = {};
-  for (const p of plans) {
-    for (const pf of p.features) {
-      if (pf.enabled) enabled.add(`${p.id}:${pf.featureId}`);
-      if (pf.value != null) cellValues[`${p.id}:${pf.featureId}`] = pf.value;
-    }
+const enabled = new Set<string>();
+const cellValues: Record<string, string> = {};
+for (const p of plans) {
+  for (const pf of p.features) {
+    if (pf.enabled) enabled.add(`${p.id}:${pf.featureId}`);
+    if (pf.value != null) cellValues[`${p.id}:${pf.featureId}`] = pf.value;
   }
+}
 ```
 
 Add to the `features={...}` map: `valueType: f.valueType as "boolean"|"number"|"enum", enumOptions: f.enumOptions, unit: f.unit`. Pass `cellValues={cellValues}` to `PlansManager`.
@@ -965,25 +1053,48 @@ Add to the `features={...}` map: `valueType: f.valueType as "boolean"|"number"|"
 Add `cellValues` to props and seed a `values` state (`useState<Record<string,string>>(cellValues)`). Add a `setValue(planId, featureId, value)` that PUTs `{ planId, featureId, enabled: value !== "", value: value || null }` (mirror the existing optimistic `toggle`). In the matrix body, switch on `f.valueType`:
 
 ```tsx
-{f.valueType === "boolean" && (
-  <Checkbox checked={cells.has(cellKey)} disabled={saving.has(cellKey)}
-    onChange={(e) => toggle(p.id, f.id, e.target.checked)} />
-)}
-{f.valueType === "number" && (
-  <TextField type="number" size="small" sx={{ width: 80 }}
-    value={values[cellKey] ?? ""} disabled={saving.has(cellKey)}
-    placeholder={t("admin.plans.inherit")}
-    onChange={(e) => setLocalValue(cellKey, e.target.value)}
-    onBlur={(e) => setValue(p.id, f.id, e.target.value)} />
-)}
-{f.valueType === "enum" && (
-  <TextField select size="small" sx={{ minWidth: 100 }}
-    value={values[cellKey] ?? ""} disabled={saving.has(cellKey)}
-    onChange={(e) => setValue(p.id, f.id, e.target.value)}>
-    <MenuItem value="">{t("admin.plans.inherit")}</MenuItem>
-    {f.enumOptions.map((o) => <MenuItem key={o} value={o}>{o}</MenuItem>)}
-  </TextField>
-)}
+{
+  f.valueType === "boolean" && (
+    <Checkbox
+      checked={cells.has(cellKey)}
+      disabled={saving.has(cellKey)}
+      onChange={(e) => toggle(p.id, f.id, e.target.checked)}
+    />
+  );
+}
+{
+  f.valueType === "number" && (
+    <TextField
+      type="number"
+      size="small"
+      sx={{ width: 80 }}
+      value={values[cellKey] ?? ""}
+      disabled={saving.has(cellKey)}
+      placeholder={t("admin.plans.inherit")}
+      onChange={(e) => setLocalValue(cellKey, e.target.value)}
+      onBlur={(e) => setValue(p.id, f.id, e.target.value)}
+    />
+  );
+}
+{
+  f.valueType === "enum" && (
+    <TextField
+      select
+      size="small"
+      sx={{ minWidth: 100 }}
+      value={values[cellKey] ?? ""}
+      disabled={saving.has(cellKey)}
+      onChange={(e) => setValue(p.id, f.id, e.target.value)}
+    >
+      <MenuItem value="">{t("admin.plans.inherit")}</MenuItem>
+      {f.enumOptions.map((o) => (
+        <MenuItem key={o} value={o}>
+          {o}
+        </MenuItem>
+      ))}
+    </TextField>
+  );
+}
 ```
 
 `setLocalValue` updates the `values` state without a network call (so typing is smooth); `onBlur` persists. Import `TextField`, `MenuItem` from `@mui/material`.
@@ -1009,10 +1120,12 @@ git commit -m "feat(subs): type-aware admin feature form + value matrix"
 ### Task 9: Pricing page renders typed values
 
 **Files:**
+
 - Modify: `src/app/pricing/PricingTable.tsx` (`FeatureRow` + cell render)
 - Modify: `src/app/pricing/page.tsx` (pass `valueType`/`unit` + per-cell values)
 
 **Interfaces:**
+
 - Consumes: schema fields (Task 3).
 - Produces: `FeatureRow` gains `valueType`, `unit`; `PricingTable` props gain `cellValues: Record<string,string>`.
 
@@ -1025,17 +1138,19 @@ Mirror Task 8 Step 2: build `cellValues` from `pf.value`; add `valueType: f.valu
 Extend `FeatureRow` with `valueType: "boolean"|"number"|"enum"; unit: string | null`. Add `cellValues: Record<string,string>` to props (`const vals = cellValues`). Replace the cell body:
 
 ```tsx
-{f.valueType === "boolean" ? (
-  cells.has(`${p.id}:${f.id}`)
-    ? <CheckIcon color="success" fontSize="small" />
-    : <RemoveIcon color="disabled" fontSize="small" />
-) : (
-  <Typography variant="body2">
-    {vals[`${p.id}:${f.id}`]
-      ? `${vals[`${p.id}:${f.id}`]}${f.unit ? ` ${f.unit}` : ""}`
-      : "—"}
-  </Typography>
-)}
+{
+  f.valueType === "boolean" ? (
+    cells.has(`${p.id}:${f.id}`) ? (
+      <CheckIcon color="success" fontSize="small" />
+    ) : (
+      <RemoveIcon color="disabled" fontSize="small" />
+    )
+  ) : (
+    <Typography variant="body2">
+      {vals[`${p.id}:${f.id}`] ? `${vals[`${p.id}:${f.id}`]}${f.unit ? ` ${f.unit}` : ""}` : "—"}
+    </Typography>
+  );
+}
 ```
 
 - [ ] **Step 3: Verify build**
@@ -1055,12 +1170,14 @@ git commit -m "feat(subs): pricing table shows numeric/enum tier values"
 ### Task 10: Migrate device-limit into the system + remove ad-hoc tier checks
 
 **Files:**
+
 - Modify: `src/lib/auth-server.ts` (~`:115-147` device-limit hook)
 - Delete: `src/lib/device-limit.ts`
 - Modify: `src/app/admin/users/[id]/UserActionsPanel.tsx` (~`:187-196` tier dropdown)
 - Modify: `src/app/api/admin/users/[id]/route.ts` (pass available plan keys if needed) and `src/lib/validation.ts` (`adminUpdateUserSchema.tier`)
 
 **Interfaces:**
+
 - Consumes: `getLimitForTier` (Task 5); `FEATURES.DEVICE_LIMIT` (Task 1); active `Plan` rows.
 
 - [ ] **Step 1: Replace the device-limit lookup in `auth-server.ts`**
@@ -1068,13 +1185,13 @@ git commit -m "feat(subs): pricing table shows numeric/enum tier values"
 Change the import `import { deviceLimitForTier } from "./device-limit";` to `import { getLimitForTier } from "./entitlements";` and `import { FEATURES } from "@/configs/features";`. In the `session.create.after` hook, replace:
 
 ```ts
-          const limit = deviceLimitForTier(user?.tier);
+const limit = deviceLimitForTier(user?.tier);
 ```
 
 with:
 
 ```ts
-          const limit = await getLimitForTier(user?.tier, FEATURES.DEVICE_LIMIT);
+const limit = await getLimitForTier(user?.tier, FEATURES.DEVICE_LIMIT);
 ```
 
 (The hook is already `async`.) Update the comment to note the limit now comes from the entitlement catalog.
@@ -1091,9 +1208,13 @@ In `UserActionsPanel.tsx`, replace the two hardcoded `<MenuItem value="free">`/`
 ```tsx
 import { PLAN_KEYS } from "@/configs/features";
 // ...
-            {PLAN_KEYS.map((k) => (
-              <MenuItem key={k} value={k}>{t(`admin.tiers.${k}`)}</MenuItem>
-            ))}
+{
+  PLAN_KEYS.map((k) => (
+    <MenuItem key={k} value={k}>
+      {t(`admin.tiers.${k}`)}
+    </MenuItem>
+  ));
+}
 ```
 
 Ensure `admin.tiers.ultra` exists in both `vi` and `en` i18n catalogs (add if missing).
@@ -1119,6 +1240,7 @@ git commit -m "feat(subs): device limit resolved via entitlement catalog; drop h
 ### Task 11: Docs + final verification
 
 **Files:**
+
 - Modify: `CLAUDE.md` (Subscription / entitlements section)
 - Modify: `docs/learning-platform-redesign.md` (Decision Log entry)
 - Modify: `docs/superpowers/specs/2026-06-29-subscription-feature-gating-design.md` (note quantitative limits now supported → link the new spec)
@@ -1149,13 +1271,13 @@ Phase 2 wires concrete gates onto real surfaces. It is **not** in this plan beca
 
 Candidate gates (from the audit — confirm keys, types, values before building):
 
-| key | type | suggested free / premium / ultra | enforcement site |
-|---|---|---|---|
-| `quiz_retries` | number | 5 / 10 / 999 | quiz-attempt API (new attempt-count logic) |
-| `upload_size_mb` | number | 2 / 5 / 10 | avatar / discussion-image / docx-import routes |
-| `max_courses` | number | 3 / 20 / 100 | course-create API (`requireWithin` on current course count) |
-| `video_quality` | enum | 720p / 1080p / 1080p | course player |
-| `priority_support` | boolean | – / – / ✓ | display-only on /pricing |
+| key                | type    | suggested free / premium / ultra | enforcement site                                            |
+| ------------------ | ------- | -------------------------------- | ----------------------------------------------------------- |
+| `quiz_retries`     | number  | 5 / 10 / 999                     | quiz-attempt API (new attempt-count logic)                  |
+| `upload_size_mb`   | number  | 2 / 5 / 10                       | avatar / discussion-image / docx-import routes              |
+| `max_courses`      | number  | 3 / 20 / 100                     | course-create API (`requireWithin` on current course count) |
+| `video_quality`    | enum    | 720p / 1080p / 1080p             | course player                                               |
+| `priority_support` | boolean | – / – / ✓                        | display-only on /pricing                                    |
 
 ---
 

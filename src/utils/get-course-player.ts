@@ -163,10 +163,7 @@ export async function getCoursePlayerData(
       if (status === "COMPLETED") tc.completed += 1;
       byTypeMap.set(l.type, tc);
       const hasRequiredQuiz =
-        l.type === "VIDEO" &&
-        !!l.quiz &&
-        l.quiz.required &&
-        l.quiz.questions.length > 0;
+        l.type === "VIDEO" && !!l.quiz && l.quiz.required && l.quiz.questions.length > 0;
       return {
         id: l.id,
         title: l.title,

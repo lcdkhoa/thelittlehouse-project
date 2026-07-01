@@ -292,7 +292,12 @@ export const en: Messages = {
   },
   admin: {
     title: "Admin",
-    nav: { users: "Users", courses: "Courses", notifications: "Notifications", plans: "Plans & features" },
+    nav: {
+      users: "Users",
+      courses: "Courses",
+      notifications: "Notifications",
+      plans: "Plans & features",
+    },
     notifications: {
       title: "Broadcasts",
       subtitle: "Send a campaign or announcement to all users.",
@@ -1037,14 +1042,17 @@ export const en: Messages = {
     downgradeTitle: "Confirm Downgrade",
     downgradeIntro: "You are about to downgrade your subscription plan to {plan}.",
     prorationTitle: "Proration conversion preview",
-    downgradeProrationInfo: "Your remaining {currentPlan} days will be converted to {days} days of the {targetPlan} plan. Your new expiration date will be {date}.",
+    downgradeProrationInfo:
+      "Your remaining {currentPlan} days will be converted to {days} days of the {targetPlan} plan. Your new expiration date will be {date}.",
     confirmDowngradeButton: "Confirm Downgrade",
     confirmDowngradeTitle: "Confirm Plan Downgrade",
-    confirmDowngradeBody: "Are you sure you want to downgrade to {plan}? Your tier benefits will be updated immediately, and your remaining value will be prorated as days.",
+    confirmDowngradeBody:
+      "Are you sure you want to downgrade to {plan}? Your tier benefits will be updated immediately, and your remaining value will be prorated as days.",
     billingPlan: "Billing Plan",
     newExpiryTitle: "Subscription expiry date update preview",
     expiryDateChange: "Your new expiration date will be {date}.",
-    bonusDaysInfo: "You will receive {days} additional days on this plan converted from your leftover {currentPlan} plan credit.",
+    bonusDaysInfo:
+      "You will receive {days} additional days on this plan converted from your leftover {currentPlan} plan credit.",
     selectProvider: "Select Payment Provider",
     processing: "Processing...",
     checkoutButton: "Proceed to Payment",
@@ -1087,7 +1095,8 @@ export const en: Messages = {
   payment: {
     result: {
       successTitle: "Payment Successful",
-      successBody: "Thank you! Your transaction has been processed and your account has been upgraded.",
+      successBody:
+        "Thank you! Your transaction has been processed and your account has been upgraded.",
       pendingTitle: "Payment Pending",
       pendingBody: "We are verifying your payment. Please wait a moment or check back later.",
       failureTitle: "Payment Failed",

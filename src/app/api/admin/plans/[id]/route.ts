@@ -18,7 +18,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const data = planUpdateSchema.parse(await req.json());
     const plan = await prisma.plan.update({ where: { id }, data });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "plan.update", detail: { plan: plan.key, changed: data } });
+    await logAdminAction({
+      actor: admin,
+      action: "plan.update",
+      detail: { plan: plan.key, changed: data },
+    });
     return jsonOk(plan);
   } catch (error) {
     return handleApiError(error, "PATCH /api/admin/plans/[id]");

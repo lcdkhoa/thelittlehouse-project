@@ -22,8 +22,7 @@ export function canViewCourse(
   viewer: CourseViewer | null,
   rel: { invited: boolean; enrolled: boolean },
 ): boolean {
-  const isOwnerOrAdmin =
-    !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
+  const isOwnerOrAdmin = !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
   if (isOwnerOrAdmin) return true;
   if (course.visibility === "PUBLIC") return true;
   if (course.visibility === "PRIVATE") return rel.invited || rel.enrolled;
@@ -62,7 +61,11 @@ export async function getSectionContext(
 ): Promise<{ sectionId: string; moduleId: string; ownerId: string | null } | null> {
   const section = await prisma.section.findUnique({
     where: { id: sectionId },
-    select: { id: true, moduleId: true, module: { select: { course: { select: { ownerId: true } } } } },
+    select: {
+      id: true,
+      moduleId: true,
+      module: { select: { course: { select: { ownerId: true } } } },
+    },
   });
   return section
     ? { sectionId: section.id, moduleId: section.moduleId, ownerId: section.module.course.ownerId }
@@ -119,8 +122,7 @@ export async function getCourseViewAccess(
   });
   if (!course) return null;
 
-  const isOwnerOrAdmin =
-    !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
+  const isOwnerOrAdmin = !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
   const canView = canViewCourse(course, viewer, {
     invited: course.invites.length > 0,
     enrolled: course.enrollments.length > 0,

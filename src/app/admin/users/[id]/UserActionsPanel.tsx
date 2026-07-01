@@ -1,16 +1,7 @@
 "use client";
 
 import { ArrowBack } from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  Chip,
-  Divider,
-  MenuItem,
-  Paper,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Box, Button, Chip, Divider, MenuItem, Paper, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
@@ -87,7 +78,11 @@ export default function UserActionsPanel({
   };
 
   const roleLabel = (r: Role) =>
-    r === "admin" ? t("admin.roles.admin") : r === "teacher" ? t("admin.roles.teacher") : t("admin.roles.student");
+    r === "admin"
+      ? t("admin.roles.admin")
+      : r === "teacher"
+        ? t("admin.roles.teacher")
+        : t("admin.roles.student");
 
   const saveProfile = () =>
     run(
@@ -96,7 +91,10 @@ export default function UserActionsPanel({
     );
 
   const setRole = (role: "teacher" | "student") =>
-    run(() => call(`/api/admin/users/${user.id}/role`, "PATCH", { role }), t("admin.actions.roleChanged"));
+    run(
+      () => call(`/api/admin/users/${user.id}/role`, "PATCH", { role }),
+      t("admin.actions.roleChanged"),
+    );
 
   const ban = () =>
     run(async () => {
@@ -145,7 +143,13 @@ export default function UserActionsPanel({
   return (
     <Box>
       <LoadingOverlay open={busy} />
-      <Button component={Link} href="/admin/users" size="small" startIcon={<ArrowBack />} sx={{ mb: 2 }}>
+      <Button
+        component={Link}
+        href="/admin/users"
+        size="small"
+        startIcon={<ArrowBack />}
+        sx={{ mb: 2 }}
+      >
         {t("admin.detail.back")}
       </Button>
 
@@ -307,7 +311,12 @@ export default function UserActionsPanel({
                 direction="row"
                 sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}
               >
-                <Chip size="small" variant="outlined" label={a.action} sx={{ fontFamily: "var(--font-mono)" }} />
+                <Chip
+                  size="small"
+                  variant="outlined"
+                  label={a.action}
+                  sx={{ fontFamily: "var(--font-mono)" }}
+                />
                 <Typography variant="body2" sx={{ flex: 1 }}>
                   {a.actorEmail}
                 </Typography>

@@ -50,7 +50,10 @@ export default function ResumeHero({
         >
           {t("myLearning.continueLearning")}
         </Typography>
-        <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { sm: "center" }, gap: 2 }}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          sx={{ alignItems: { sm: "center" }, gap: 2 }}
+        >
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5 }}>
               {enrollment.course.title}

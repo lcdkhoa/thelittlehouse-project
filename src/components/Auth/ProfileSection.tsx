@@ -107,7 +107,8 @@ export default function ProfileSection() {
     const errs: Partial<typeof form> = {};
     if (form.name.trim().length === 0) errs.name = t("errors.validation");
     if (form.username && form.username.length < 3) errs.username = t("errors.validation");
-    if (form.username && !/^[a-zA-Z0-9_]+$/.test(form.username)) errs.username = t("errors.validation");
+    if (form.username && !/^[a-zA-Z0-9_]+$/.test(form.username))
+      errs.username = t("errors.validation");
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
@@ -283,11 +284,7 @@ export default function ProfileSection() {
       </Box>
 
       <Stack direction="row" sx={{ justifyContent: "flex-end", mt: 3 }}>
-        <Button
-          variant="contained"
-          onClick={handleSave}
-          disabled={saving}
-        >
+        <Button variant="contained" onClick={handleSave} disabled={saving}>
           {saving ? t("account.profile.saving") : t("common.save")}
         </Button>
       </Stack>

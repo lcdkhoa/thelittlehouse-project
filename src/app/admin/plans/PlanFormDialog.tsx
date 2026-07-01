@@ -27,7 +27,16 @@ export interface PlanData {
   isActive: boolean;
 }
 
-const EMPTY = { key: "", name: "", rank: 0, price: "", badge: "", description: "", order: 0, isActive: true };
+const EMPTY = {
+  key: "",
+  name: "",
+  rank: 0,
+  price: "",
+  badge: "",
+  description: "",
+  order: 0,
+  isActive: true,
+};
 
 /** Create (initial=null) or edit (initial=row) a Plan. key is read-only on edit. */
 export default function PlanFormDialog({

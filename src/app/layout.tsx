@@ -52,7 +52,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       </head>
       <body>
         <NextTopLoader showSpinner={false} />
-        <Providers initialLocale={locale} entitlements={entitlements}>{children}</Providers>
+        <Providers initialLocale={locale} entitlements={entitlements}>
+          {children}
+        </Providers>
         <SpeedInsights />
         <Suspense fallback={null}>
           <Analytic />

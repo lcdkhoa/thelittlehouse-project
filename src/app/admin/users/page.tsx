@@ -37,7 +37,11 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         }
       : {}),
     ...(role ? { role } : {}),
-    ...(status === "banned" ? { banned: true } : status === "active" ? { NOT: { banned: true } } : {}),
+    ...(status === "banned"
+      ? { banned: true }
+      : status === "active"
+        ? { NOT: { banned: true } }
+        : {}),
   };
 
   const [users, total] = await Promise.all([

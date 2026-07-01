@@ -4,7 +4,8 @@
 
 **Goal:** Integrate MoMo + VNPay billing flows into the Front-End, replacing mock pricing/upgrade/payment settings tabs with functional checkout, proration preview, downgrade, and transaction history components.
 
-**Architecture:** 
+**Architecture:**
+
 - pricing page query includes plan prices. `PricingTable` detects current user rank and renders relative action buttons ("Gia hạn", "Nâng cấp", "Hạ cấp") redirecting to `/upgrade?plan=key`.
 - `/upgrade/page.tsx` acts as server transaction coordinator, performing proration math (`computeGrant` / `computeDowngrade`) on the server and passing previews to client-side `UpgradeForm.tsx`.
 - `/account/payment/page.tsx` retrieves active subscription expiry stats and the last 10 database orders, rendering real-time tier metrics and a status history list.
@@ -24,15 +25,18 @@
 ### Task 1: Pricing page & PricingTable updates
 
 **Files:**
+
 - Modify: `src/app/pricing/page.tsx`
 - Modify: `src/app/pricing/PricingTable.tsx`
 
 **Interfaces:**
+
 - Consumes: `getCurrentUser()` from `@/lib/auth`, prisma plan price database structure.
 - Produces: Updated pricing table showing comparative action buttons leading to `/upgrade?plan=<key>`.
 
 - [ ] **Step 1: Update page.tsx query to include plan prices**
-  In `src/app/pricing/page.tsx`, replace the plans query:
+      In `src/app/pricing/page.tsx`, replace the plans query:
+
   ```ts
   // Replace around lines 27-30:
   const [plans, features] = await Promise.all([
@@ -41,13 +45,15 @@
       orderBy: { order: "asc" },
       include: {
         features: true,
-        prices: { where: { isActive: true } }
-      }
+        prices: { where: { isActive: true } },
+      },
     }),
     prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
   ]);
   ```
+
   Pass the `prices` and user's current tier (with fallback to "free") down to `PricingTable`:
+
   ```ts
   // Replace around lines 44-66:
   <PricingTable
@@ -70,7 +76,8 @@
   ```
 
 - [ ] **Step 2: Update PricingTable.tsx to display prices from prices catalog and render dynamic button labels**
-  In `src/app/pricing/PricingTable.tsx`, update interface `PlanCol`:
+      In `src/app/pricing/PricingTable.tsx`, update interface `PlanCol`:
+
   ```ts
   interface PlanCol {
     id: string;
@@ -82,12 +89,16 @@
     prices: { interval: string; amount: number }[];
   }
   ```
+
   Extract price from monthly price row in `PricingTable.tsx`:
+
   ```ts
   // Inside plans.map((p) => { ...
   const monthlyPrice = p.prices.find((pr) => pr.interval === "MONTH")?.amount ?? null;
   ```
+
   Format and display `monthlyPrice` in the price section of each plan card:
+
   ```ts
   // Update around lines 168-205:
   {monthlyPrice == null || monthlyPrice === 0 ? (
@@ -96,6 +107,7 @@
     // ... render monthlyPrice.toLocaleString(bcp47) + perMonth translation
   )}
   ```
+
   Render buttons based on comparison ranks:
   - Let `currentRank` be resolved by finding the current plan's rank from `plans` props (or fallback to `0` for free).
   - Let `targetRank` be `p.rank`.
@@ -105,7 +117,8 @@
       - Else: text = `pricing.renew`, href = `/upgrade?plan=${p.key}`.
     - If `targetRank > currentRank`: text = `pricing.upgrade`, href = `/upgrade?plan=${p.key}`.
     - If `targetRank < currentRank`: text = `pricing.downgrade`, href = `/upgrade?plan=${p.key}`.
-  Update the button area:
+      Update the button area:
+
   ```ts
   // Update around lines 210-240:
   <Box>
@@ -130,8 +143,8 @@
   ```
 
 - [ ] **Step 3: Run linter to verify syntactical correctness**
-  Run: `npm run lint`
-  Expected: Clean execution (0 errors).
+      Run: `npm run lint`
+      Expected: Clean execution (0 errors).
 
 - [ ] **Step 4: Commit**
   ```bash
@@ -144,14 +157,17 @@
 ### Task 2: Upgrade Server Component `/upgrade/page.tsx`
 
 **Files:**
+
 - Modify: `src/app/upgrade/page.tsx`
 
 **Interfaces:**
+
 - Consumes: `computeGrant`, `computeDowngrade`, `effectiveTier` from `@/lib/subscription-core`, `getCurrentUser()` from `@/lib/auth`.
 - Produces: Server page executing proration math and rendering client-side `UpgradeForm.tsx`.
 
 - [ ] **Step 1: Re-implement /upgrade/page.tsx**
-  Replace the whole content of `src/app/upgrade/page.tsx`:
+      Replace the whole content of `src/app/upgrade/page.tsx`:
+
   ```ts
   import type { Metadata } from "next";
   import { redirect } from "next/navigation";
@@ -298,14 +314,17 @@
 ### Task 3: Upgrade Client Form Component `UpgradeForm.tsx`
 
 **Files:**
+
 - Create: `src/app/upgrade/UpgradeForm.tsx`
 
 **Interfaces:**
+
 - Consumes: `apiFetch` from `@/lib/api-fetch`, UI tokens.
 - Produces: UpgradeForm component managing checkout post requests and downgrade confirmation dialogs.
 
 - [ ] **Step 1: Create `src/app/upgrade/UpgradeForm.tsx`**
-  Write the client component:
+      Write the client component:
+
   ```ts
   "use client";
 
@@ -608,8 +627,8 @@
   ```
 
 - [ ] **Step 2: Run linter to verify syntactical correctness**
-  Run: `npm run lint`
-  Expected: Clean execution.
+      Run: `npm run lint`
+      Expected: Clean execution.
 
 - [ ] **Step 3: Commit**
   ```bash
@@ -622,15 +641,18 @@
 ### Task 4: Revamp `/account/payment` & `PaymentSection.tsx`
 
 **Files:**
+
 - Modify: `src/app/account/payment/page.tsx`
 - Modify: `src/components/Auth/PaymentSection.tsx`
 
 **Interfaces:**
+
 - Consumes: Database order rows, `remainingDays` utility, translation context.
 - Produces: Updated payment tab showing current tier status details and transactional history list.
 
 - [ ] **Step 1: Update account/payment/page.tsx to fetch real subscription details & order history**
-  Replace `src/app/account/payment/page.tsx`:
+      Replace `src/app/account/payment/page.tsx`:
+
   ```ts
   import type { Metadata } from "next";
   import { Paper } from "@mui/material";
@@ -684,7 +706,8 @@
   ```
 
 - [ ] **Step 2: Update PaymentSection.tsx to show real UI**
-  Replace `src/components/Auth/PaymentSection.tsx`:
+      Replace `src/components/Auth/PaymentSection.tsx`:
+
   ```ts
   "use client";
 
@@ -895,8 +918,8 @@
   ```
 
 - [ ] **Step 3: Run linter to verify syntactical correctness**
-  Run: `npm run lint`
-  Expected: Clean execution.
+      Run: `npm run lint`
+      Expected: Clean execution.
 
 - [ ] **Step 4: Commit**
   ```bash
@@ -909,15 +932,18 @@
 ### Task 5: i18n sweeps & Final validation
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts`
 - Modify: `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: None.
 - Produces: Updated localized dictionary files.
 
 - [ ] **Step 1: Add billing translations to `en.ts`**
-  In `src/i18n/messages/en.ts`, locate the `pricing` block and add keys:
+      In `src/i18n/messages/en.ts`, locate the `pricing` block and add keys:
+
   ```ts
   // Under pricing:
   pricing: {
@@ -928,7 +954,9 @@
     currentFree: "Current Plan",
   }
   ```
+
   Locate `upgrade` block and replace/extend:
+
   ```ts
   upgrade: {
     title: "Change Subscription Plan",
@@ -954,7 +982,9 @@
     contactGeneric: "Please contact an administrator to change your plan.",
   }
   ```
+
   Add `account` payment details under `account`:
+
   ```ts
   account: {
     // ...
@@ -978,7 +1008,8 @@
   ```
 
 - [ ] **Step 2: Add billing translations to `vi.ts`**
-  In `src/i18n/messages/vi.ts`, locate the `pricing` block and add keys:
+      In `src/i18n/messages/vi.ts`, locate the `pricing` block and add keys:
+
   ```ts
   pricing: {
     // ... existing keys
@@ -988,7 +1019,9 @@
     currentFree: "Đang sử dụng",
   }
   ```
+
   Locate `upgrade` block and replace/extend:
+
   ```ts
   upgrade: {
     title: "Thay đổi gói dịch vụ",
@@ -1014,7 +1047,9 @@
     contactGeneric: "Vui lòng liên hệ quản trị viên để thay đổi gói.",
   }
   ```
+
   Add `account` payment details under `account` in `vi.ts`:
+
   ```ts
   account: {
     // ...
@@ -1038,12 +1073,12 @@
   ```
 
 - [ ] **Step 3: Run the check-i18n script to verify translations match**
-  Run: `npx tsx scripts/check-i18n.ts`
-  Expected: "✓ All keys resolve to a string in BOTH vi and en."
+      Run: `npx tsx scripts/check-i18n.ts`
+      Expected: "✓ All keys resolve to a string in BOTH vi and en."
 
 - [ ] **Step 4: Run project linter & production build to verify full type safety**
-  Run: `npm run lint && npm run build`
-  Expected: Clean typescript verification and page generation.
+      Run: `npm run lint && npm run build`
+      Expected: Clean typescript verification and page generation.
 
 - [ ] **Step 5: Commit**
   ```bash

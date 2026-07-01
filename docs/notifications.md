@@ -115,6 +115,7 @@ persistence off).
 ## 📝 TODO: Course-level Notifications (Announcements, Reminders, Discussions)
 
 To fully implement the Coursera-style course-specific settings shown under the "Course communications" settings tab (allowing learners to toggle Announcements, Reminders, and Discussion Forums notifications per course):
+
 1. **Database Schema**:
    - Add columns directly to the `Enrollment` model or create a new `CourseNotificationPreference` model:
      - `announcementsEnabled` (Boolean, default: true)
@@ -125,4 +126,3 @@ To fully implement the Coursera-style course-specific settings shown under the "
 3. **Notification Dispatch Logic**:
    - Update `src/lib/notifications.ts` (specifically during transactional or fanned-out notification generation).
    - Before delivering a course announcement, check the user's `announcementsEnabled` flag for that specific course enrollment to decide whether to create/display the notification.
-

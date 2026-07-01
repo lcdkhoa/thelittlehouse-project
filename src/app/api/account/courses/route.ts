@@ -43,4 +43,3 @@ export async function GET(req: NextRequest) {
     return handleApiError(error, "GET /api/account/courses");
   }
 }
-

@@ -117,8 +117,16 @@ export default function SignupPage() {
               onChange={(e) => setRole(e.target.value as SignupRole)}
               sx={{ gap: 1 }}
             >
-              <FormControlLabel value="student" control={<Radio />} label={t("auth.signup.student")} />
-              <FormControlLabel value="teacher" control={<Radio />} label={t("auth.signup.teacher")} />
+              <FormControlLabel
+                value="student"
+                control={<Radio />}
+                label={t("auth.signup.student")}
+              />
+              <FormControlLabel
+                value="teacher"
+                control={<Radio />}
+                label={t("auth.signup.teacher")}
+              />
             </RadioGroup>
           </Box>
 

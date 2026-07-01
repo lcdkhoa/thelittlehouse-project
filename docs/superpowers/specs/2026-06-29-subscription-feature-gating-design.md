@@ -18,25 +18,25 @@ upgrade prompt that links to the matching plan on a public pricing page.
 **Out of scope (deferred):** Real payment gateway / billing (VNPay/Stripe), webhooks,
 automatic tier upgrade after payment, multiple price variants per plan (12-month /
 1-month / per-device). Upgrade CTAs route to a placeholder upgrade page for now; the
-real checkout flow is built later.
+real checkout flow is built later. *(Implemented in [2026-06-30-payment-integration-design.md](./2026-06-30-payment-integration-design.md) and [2026-07-01-payment-integration-fe-design.md](./2026-07-01-payment-integration-fe-design.md))*
 
 ---
 
 ## 2. Decisions (locked during brainstorming)
 
-| # | Decision | Choice |
-|---|----------|--------|
-| 1 | Tier vs role | **Tier is independent of role.** Role = "what your job allows"; tier = "which features are unlocked". Applies to all users. |
-| 2 | Plan set | **3 hierarchical plans: `free → premium → ultra`** (rank 0/1/2). New plan variants added later as extra `Plan` rows. |
-| 3 | Catalog data model | **Hướng B — explicit `PlanFeature` join matrix** (admin ticks which plan has which feature). |
-| 4 | Scope | Catalog + gating + upgrade UI + **public pricing/comparison page**. No real payment gateway. |
-| 5 | Enforcement | **Both client and server.** UI hides/locks + modal; API rejects via `requireFeature` chokepoint. |
-| 6 | Catalog storage | **DB, admin-editable via UI.** Feature *keys* live in code (type-safety); enable/mapping lives in DB. |
-| 7 | Upgrade UX | **Inline lock badge + detail modal on click.** |
-| 8 | Price | **Single price field per plan** for now. |
-| 9 | Pricing route | **`/pricing`** (public). `/account/payment` shows current plan + links to `/pricing`. |
-| 10 | Admin & tier | **Admin bypasses tier (full entitlement).** Teacher/student gated by tier. |
-| 11 | Test | **Yes** — a small `tsx` test script for `getEntitlements` / `requireFeature`. |
+| #   | Decision           | Choice                                                                                                                      |
+| --- | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Tier vs role       | **Tier is independent of role.** Role = "what your job allows"; tier = "which features are unlocked". Applies to all users. |
+| 2   | Plan set           | **3 hierarchical plans: `free → premium → ultra`** (rank 0/1/2). New plan variants added later as extra `Plan` rows.        |
+| 3   | Catalog data model | **Hướng B — explicit `PlanFeature` join matrix** (admin ticks which plan has which feature).                                |
+| 4   | Scope              | Catalog + gating + upgrade UI + **public pricing/comparison page**. No real payment gateway.                                |
+| 5   | Enforcement        | **Both client and server.** UI hides/locks + modal; API rejects via `requireFeature` chokepoint.                            |
+| 6   | Catalog storage    | **DB, admin-editable via UI.** Feature _keys_ live in code (type-safety); enable/mapping lives in DB.                       |
+| 7   | Upgrade UX         | **Inline lock badge + detail modal on click.**                                                                              |
+| 8   | Price              | **Single price field per plan** for now.                                                                                    |
+| 9   | Pricing route      | **`/pricing`** (public). `/account/payment` shows current plan + links to `/pricing`.                                       |
+| 10  | Admin & tier       | **Admin bypasses tier (full entitlement).** Teacher/student gated by tier.                                                  |
+| 11  | Test               | **Yes** — a small `tsx` test script for `getEntitlements` / `requireFeature`.                                               |
 
 ---
 
@@ -101,7 +101,7 @@ Run `npm run db:generate` after schema edit.
 ## 4. Server Core — `src/lib/entitlements.ts` (`"server-only"`)
 
 - `getEntitlements(user): Promise<Set<string>>` — resolve `user.tier → Plan.key →
-  enabled PlanFeature.feature.key`, intersected with globally-`enabled` features.
+enabled PlanFeature.feature.key`, intersected with globally-`enabled` features.
   - **Admin bypass:** if `user.role === "admin"` → return all enabled feature keys.
   - **Anonymous / unknown tier:** fall back to the `free` plan (fail-closed).
 - **Cache:** in-memory `Map<planKey, {keys, expiresAt}>` with short **TTL (60s)** +
@@ -121,7 +121,7 @@ Run `npm run db:generate` after schema edit.
 ## 5. Client Core
 
 - **Feature keys (type-safety):** `src/configs/features.ts` exports
-  `FEATURES = { DOWNLOAD_EXCEL: "download_excel", … } as const` — *keys only*, not the
+  `FEATURES = { DOWNLOAD_EXCEL: "download_excel", … } as const` — _keys only_, not the
   mapping. Code calls `requireFeature(req, FEATURES.DOWNLOAD_EXCEL)`.
 - **Entitlement provider:** server resolves the user's entitlement key set and injects it
   via an `EntitlementProvider` (mirrors how `AuthProvider` injects the user). Guards
@@ -176,7 +176,7 @@ remove freely later via the admin matrix.
 > See `docs/superpowers/specs/2026-06-30-centralized-feature-management-design.md`. The note
 > below describes the original boolean-only model.
 >
-> The `PlanFeature` matrix is **boolean** (✓ = has / – = doesn't). Purely *quantitative*
+> The `PlanFeature` matrix is **boolean** (✓ = has / – = doesn't). Purely _quantitative_
 > limits (e.g. max number of courses, device count) are NOT expressed as matrix cells —
 > device limits already live in `src/lib/device-limit.ts` keyed by tier
 > (`free: 2, premium: 5, ultra: 10` suggested). Where a quantity matters, model it as a
@@ -184,11 +184,11 @@ remove freely later via the admin matrix.
 
 **Reference plans**
 
-| key | name | rank | priceAmount | badge |
-|-----|------|------|-------------|-------|
-| `free` | Gói Miễn phí | 0 | `null` | – |
-| `premium` | Gói Premium | 1 | 99 000 | Phổ biến |
-| `ultra` | Gói Ultra | 2 | 199 000 | Tốt nhất |
+| key       | name         | rank | priceAmount | badge    |
+| --------- | ------------ | ---- | ----------- | -------- |
+| `free`    | Gói Miễn phí | 0    | `null`      | –        |
+| `premium` | Gói Premium  | 1    | 99 000      | Phổ biến |
+| `ultra`   | Gói Ultra    | 2    | 199 000     | Tốt nhất |
 
 **Reference feature matrix** (key · category · free / premium / ultra)
 
@@ -198,9 +198,9 @@ remove freely later via the admin matrix.
 > catalog/display-only features are added at runtime via the admin matrix (`/admin/plans`),
 > not in the seed or `features.ts`. See the original list in git history if needed.
 
-| key | category | feature (vi) | free | premium | ultra |
-|-----|----------|--------------|:----:|:-------:|:-----:|
-| `rich_editor_math` | Giảng dạy | Soạn nội dung nâng cao: công thức toán / ký hiệu / màu sắc (D-89) | – | ✓ | ✓ |
+| key                | category  | feature (vi)                                                      | free | premium | ultra |
+| ------------------ | --------- | ----------------------------------------------------------------- | :--: | :-----: | :---: |
+| `rich_editor_math` | Giảng dạy | Soạn nội dung nâng cao: công thức toán / ký hiệu / màu sắc (D-89) |  –   |    ✓    |   ✓   |
 
 Every `Feature.key` **gated in code** is also added to the `FEATURES` const in
 `src/configs/features.ts` for type-safe references. Display-only catalog features (no code

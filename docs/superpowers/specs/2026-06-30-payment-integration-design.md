@@ -28,18 +28,18 @@ automated refunds, coupons, installments, multi-currency.
 
 ## 2. Decisions (locked during brainstorming)
 
-| # | Decision | Choice |
-|---|----------|--------|
-| 1 | Subscription lifetime | **Fixed term, auto-expiry.** One payment = N days; store `tierExpiresAt`; auto-downgrade to `free` on expiry (lazy guard + daily cron). No auto-renew. |
-| 2 | Billing periods | **Monthly + yearly** (yearly discounted). Prices live in a new `PlanPrice` table per `(plan, interval)` — never hardcoded. |
-| 3 | Repurchase / change model | **Google Play `IMMEDIATE_WITH_TIME_PRORATION`.** Renew same plan = stack days; upgrade = switch now + convert leftover value to bonus days; **no refunds** — value honored as time. |
-| 4 | Downgrade | **In v1, immediate via credit→days conversion** (a non-payment account action), using the same generic conversion helper. Value-preserving (cheaper plan ⇒ more days). |
-| 5 | Integration architecture | **Provider-adapter pattern + IPN webhook as source of truth + order state machine.** (Hướng A.) |
-| 6 | Auto-renew feasibility | **Out of scope v1.** MoMo *does* support it (tokenization/subscription); VNPay's standard product does **not** → manual repurchase works identically on both. Documented as a future path. |
-| 7 | QR rendering | **Gateway-hosted page.** We build a signed redirect URL; the gateway renders the QR + bank list (the `pay.vnpay.vn` screen). We render **no** QR ourselves. |
-| 8 | Expiry reminder | **Notification 7 days before expiry** (reuse the existing TRANSACTIONAL notification system), once per expiry date. |
-| 9 | Proration day-rate | **Canonical daily rate = plan's MONTH price ÷ 30**, regardless of interval bought. Makes month/year mixing trivial: `bonusDays = remainingDays × (oldMonthly ÷ newMonthly)`. Year term = 365 days. |
-| 10 | Currency | **VND only.** |
+| #   | Decision                  | Choice                                                                                                                                                                                             |
+| --- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Subscription lifetime     | **Fixed term, auto-expiry.** One payment = N days; store `tierExpiresAt`; auto-downgrade to `free` on expiry (lazy guard + daily cron). No auto-renew.                                             |
+| 2   | Billing periods           | **Monthly + yearly** (yearly discounted). Prices live in a new `PlanPrice` table per `(plan, interval)` — never hardcoded.                                                                         |
+| 3   | Repurchase / change model | **Google Play `IMMEDIATE_WITH_TIME_PRORATION`.** Renew same plan = stack days; upgrade = switch now + convert leftover value to bonus days; **no refunds** — value honored as time.                |
+| 4   | Downgrade                 | **In v1, immediate via credit→days conversion** (a non-payment account action), using the same generic conversion helper. Value-preserving (cheaper plan ⇒ more days).                             |
+| 5   | Integration architecture  | **Provider-adapter pattern + IPN webhook as source of truth + order state machine.** (Hướng A.)                                                                                                    |
+| 6   | Auto-renew feasibility    | **Out of scope v1.** MoMo _does_ support it (tokenization/subscription); VNPay's standard product does **not** → manual repurchase works identically on both. Documented as a future path.         |
+| 7   | QR rendering              | **Gateway-hosted page.** We build a signed redirect URL; the gateway renders the QR + bank list (the `pay.vnpay.vn` screen). We render **no** QR ourselves.                                        |
+| 8   | Expiry reminder           | **Notification 7 days before expiry** (reuse the existing TRANSACTIONAL notification system), once per expiry date.                                                                                |
+| 9   | Proration day-rate        | **Canonical daily rate = plan's MONTH price ÷ 30**, regardless of interval bought. Makes month/year mixing trivial: `bonusDays = remainingDays × (oldMonthly ÷ newMonthly)`. Year term = 365 days. |
+| 10  | Currency                  | **VND only.**                                                                                                                                                                                      |
 
 ---
 
@@ -129,14 +129,25 @@ A single interface; each gateway is one implementation. Adding credit card later
 interface PaymentProvider {
   name: "MOMO" | "VNPAY";
   // Build the signed redirect URL the user is sent to (gateway hosts the QR page).
-  createPayment(order: Order, ctx: { returnUrl: string; ipnUrl: string; clientIp: string })
-    : Promise<{ redirectUrl: string }>;
+  createPayment(
+    order: Order,
+    ctx: { returnUrl: string; ipnUrl: string; clientIp: string },
+  ): Promise<{ redirectUrl: string }>;
   // Verify a server-to-server IPN callback (source of truth). Verifies signature.
-  verifyIpn(params: Record<string, string>)
-    : { valid: boolean; orderCode: string; gatewayTxnRef: string; amount: number; success: boolean; raw: unknown };
+  verifyIpn(params: Record<string, string>): {
+    valid: boolean;
+    orderCode: string;
+    gatewayTxnRef: string;
+    amount: number;
+    success: boolean;
+    raw: unknown;
+  };
   // Verify the user-facing return params — for DISPLAY only, never grants.
-  verifyReturn(params: Record<string, string>)
-    : { valid: boolean; orderCode: string; success: boolean };
+  verifyReturn(params: Record<string, string>): {
+    valid: boolean;
+    orderCode: string;
+    success: boolean;
+  };
 }
 ```
 
@@ -181,6 +192,7 @@ body wrapped in try/catch → `handleApiError`, success via `jsonOk`.
 4. **`POST /api/payments/downgrade`** (auth, **no money**) — see §6 `downgradeByCredit`.
 
 ### Return page (display only)
+
 `src/app/payment/result/page.tsx` reads gateway return params, calls `verifyReturn` for a
 first impression, then **polls Order status** and shows pending / success / failure. It
 **never grants tier**.
@@ -192,14 +204,15 @@ first impression, then **polls Order status** and shows pending / success / fail
 **Canonical daily rate** of a plan = `PlanPrice(plan, MONTH).amount / 30`, used for ALL credit
 conversions regardless of which interval was bought. Term length: MONTH = 30 days, YEAR = 365.
 
-| Case | Result |
-|------|--------|
-| First buy (currently free) | `expiresAt = now + termDays`; `tier = bought` |
-| Renew (same tier, active) | `expiresAt = currentExpiry + termDays` (stack) |
-| Upgrade (higher tier, active) | switch now; `expiresAt = now + termDays + bonusDays`, where `bonusDays = remainingDays × (oldMonthly / newMonthly)` |
-| Downgrade (lower tier, active; no payment) | `tier = target`; `expiresAt = now + remainingDays × (currentMonthly / targetMonthly)` (cheaper ⇒ more days) |
+| Case                                       | Result                                                                                                              |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| First buy (currently free)                 | `expiresAt = now + termDays`; `tier = bought`                                                                       |
+| Renew (same tier, active)                  | `expiresAt = currentExpiry + termDays` (stack)                                                                      |
+| Upgrade (higher tier, active)              | switch now; `expiresAt = now + termDays + bonusDays`, where `bonusDays = remainingDays × (oldMonthly / newMonthly)` |
+| Downgrade (lower tier, active; no payment) | `tier = target`; `expiresAt = now + remainingDays × (currentMonthly / targetMonthly)` (cheaper ⇒ more days)         |
 
 Functions:
+
 - `applySubscriptionForOrder(order, tx)` — the single **idempotent** grant; runs only on the
   PENDING→PAID transition; writes `SubscriptionEvent`; `invalidateEntitlements()`.
 - `downgradeByCredit(user, targetPlanKey)` — symmetric conversion; `SubscriptionEvent(DOWNGRADE)`.
@@ -216,6 +229,7 @@ lazy guard; conversion rounds **down** to whole days (user-favorable rounding do
 
 `GET /api/cron/subscriptions`, guarded by a `CRON_SECRET` header (standard Vercel pattern;
 `vercel.json` cron entry). Each run:
+
 1. **Expire:** `tierExpiresAt < now` & tier ≠ free → set free, `SubscriptionEvent(EXPIRE)`,
    `invalidateEntitlements()`.
 2. **7-day reminder:** `tierExpiresAt` within ≤ 7 days & `expiryReminderFor ≠ tierExpiresAt` →
@@ -267,6 +281,7 @@ lazy guard; conversion rounds **down** to whole days (user-favorable rounding do
 ## 11. Environment & onboarding
 
 Add a **PAYMENTS** section to `.env.sample`:
+
 ```
 # VNPay
 VNPAY_TMN_CODE=
@@ -280,6 +295,7 @@ MOMO_ENDPOINT=https://test-payment.momo.vn/v2/gateway/api/create
 # Cron
 CRON_SECRET=
 ```
+
 Return/IPN URLs derive from `NEXT_PUBLIC_APP_URL`. Doc records sandbox onboarding: register a
 VNPay sandbox merchant (TmnCode + HashSecret, configure IPN URL in their portal) and obtain
 MoMo test credentials.

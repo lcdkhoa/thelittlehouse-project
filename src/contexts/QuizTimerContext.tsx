@@ -12,7 +12,9 @@ export interface QuizTimerContextType {
   startTimer: () => void;
   stopTimer: () => void;
   /** force=true skips client-side validation (used for timer auto-submit). */
-  registerSubmit: (submitFn: (answers?: Record<string, string[]>, force?: boolean) => Promise<void>) => void;
+  registerSubmit: (
+    submitFn: (answers?: Record<string, string[]>, force?: boolean) => Promise<void>,
+  ) => void;
 }
 
 const QuizTimerContext = createContext<QuizTimerContextType | undefined>(undefined);
@@ -25,7 +27,9 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
   const [isExpired, setIsExpired] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState<number | null>(null);
   const [lessonId, setLessonId] = useState<string | null>(null);
-  const submitFnRef = useRef<((answers?: Record<string, string[]>, force?: boolean) => Promise<void>) | null>(null);
+  const submitFnRef = useRef<
+    ((answers?: Record<string, string[]>, force?: boolean) => Promise<void>) | null
+  >(null);
 
   const initTimer = useCallback((id: string, duration: number, isCompleted: boolean) => {
     setLessonId(id);

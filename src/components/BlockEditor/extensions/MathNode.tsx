@@ -36,7 +36,8 @@ function MathView({ node, updateAttributes, selected, extension }: NodeViewProps
         MathfieldElement.soundsDirectory = null;
         mathliveConfigured = true;
       }
-      if (cancelled || !hostRef.current || fieldRef.current) return;      const mf = new MathfieldElement();
+      if (cancelled || !hostRef.current || fieldRef.current) return;
+      const mf = new MathfieldElement();
       mf.value = (node.attrs.latex as string) ?? "";
       mf.style.fontSize = "1rem";
       mf.style.minWidth = "24px";

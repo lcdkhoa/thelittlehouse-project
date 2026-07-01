@@ -66,7 +66,7 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
   const remainingDays = () => {
     if (!mounted || !tierExpiresAt) return 0;
     const ms = new Date(tierExpiresAt).getTime() - Date.now();
-    return ms <= 0 ? 0 : Math.floor(ms / (86400000));
+    return ms <= 0 ? 0 : Math.floor(ms / 86400000);
   };
 
   const formatOrderDate = (isoString: string) => {
@@ -121,15 +121,24 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
                 {getPlanIcon(userTier)}
               </Box>
               <Stack spacing={0.5}>
-                <Typography variant="body2" color="text.secondary" sx={{ textTransform: "uppercase", fontWeight: 700 }}>
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ textTransform: "uppercase", fontWeight: 700 }}
+                >
                   {t("account.payment.title")}
                 </Typography>
-                <Typography variant="h5" sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}>
+                <Typography
+                  variant="h5"
+                  sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}
+                >
                   {userTier.toUpperCase()}
                 </Typography>
                 {mounted && userTier !== "free" && tierExpiresAt && (
                   <Typography variant="body2" color="text.secondary">
-                    {t("account.payment.expiresOn", { date: new Date(tierExpiresAt).toLocaleDateString(bcp47) })}{" "}
+                    {t("account.payment.expiresOn", {
+                      date: new Date(tierExpiresAt).toLocaleDateString(bcp47),
+                    })}{" "}
                     ({t("account.payment.daysLeft", { n: daysLeft })})
                   </Typography>
                 )}
@@ -140,7 +149,9 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
               href="/pricing"
               sx={{ py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px`, fontWeight: 600 }}
             >
-              {userTier === "free" ? t("account.payment.upgradeNow") : t("account.payment.changePlan")}
+              {userTier === "free"
+                ? t("account.payment.upgradeNow")
+                : t("account.payment.changePlan")}
             </Button>
           </Stack>
         </CardContent>
@@ -168,14 +179,20 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
           </Stack>
         </Paper>
       ) : (
-        <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px` }}>
+        <TableContainer
+          component={Paper}
+          variant="outlined"
+          sx={{ borderRadius: `${tokens.radius.md}px` }}
+        >
           <Table>
             <TableHead>
               <TableRow>
                 <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colDate")}</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colCode")}</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colPlan")}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }} align="right">{t("account.payment.colAmount")}</TableCell>
+                <TableCell sx={{ fontWeight: 700 }} align="right">
+                  {t("account.payment.colAmount")}
+                </TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colProvider")}</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colStatus")}</TableCell>
               </TableRow>
@@ -184,7 +201,10 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
               {orders.map((o) => (
                 <TableRow key={o.id} hover>
                   <TableCell variant="body">{formatOrderDate(o.createdAt)}</TableCell>
-                  <TableCell variant="body" sx={{ fontFamily: "var(--font-mono)", fontSize: "0.85rem" }}>
+                  <TableCell
+                    variant="body"
+                    sx={{ fontFamily: "var(--font-mono)", fontSize: "0.85rem" }}
+                  >
                     {o.orderCode}
                   </TableCell>
                   <TableCell variant="body" sx={{ fontWeight: 600 }}>

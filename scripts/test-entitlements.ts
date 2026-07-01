@@ -18,7 +18,13 @@ const catalog: Catalog = {
   features: [
     { key: "math", name: "Math", valueType: "boolean", options: [], default: false },
     { key: "retries", name: "Retries", valueType: "number", options: [], default: 5 },
-    { key: "quality", name: "Quality", valueType: "enum", options: ["720p", "1080p"], default: "720p" },
+    {
+      key: "quality",
+      name: "Quality",
+      valueType: "enum",
+      options: ["720p", "1080p"],
+      default: "720p",
+    },
   ],
   cells: {
     free: { retries: { enabled: true, value: "5" }, quality: { enabled: true, value: "720p" } },

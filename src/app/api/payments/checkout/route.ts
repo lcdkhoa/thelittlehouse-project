@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
         returnUrl,
         ipnUrl,
         clientIp,
-      }
+      },
     );
 
     return jsonOk({ orderCode: order.orderCode, redirectUrl });

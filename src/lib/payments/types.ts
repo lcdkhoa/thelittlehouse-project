@@ -7,11 +7,11 @@ export interface CreatePaymentCtx {
 }
 
 export interface IpnResult {
-  valid: boolean;          // signature verified
-  orderCode: string;       // our Order.orderCode
-  gatewayTxnRef: string;   // gateway's txn id
-  amount: number;          // VND
-  success: boolean;        // gateway reports payment success
+  valid: boolean; // signature verified
+  orderCode: string; // our Order.orderCode
+  gatewayTxnRef: string; // gateway's txn id
+  amount: number; // VND
+  success: boolean; // gateway reports payment success
   raw: Record<string, string>;
 }
 
@@ -23,7 +23,7 @@ export interface ReturnResult {
 
 export interface OrderForPayment {
   orderCode: string;
-  amount: number;          // VND
+  amount: number; // VND
   planKey: string;
   interval: string;
 }

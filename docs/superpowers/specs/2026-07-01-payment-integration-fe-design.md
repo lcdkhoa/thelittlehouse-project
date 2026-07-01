@@ -10,6 +10,7 @@
 ## 1. Problem & Goal
 
 The backend subscription flow (orders, webhooks, proration math, client/server entitlements) is fully implemented and tested. However, the user-facing interface remains mock/placeholder:
+
 - `/pricing` lacks actual integration with `PlanPrice`, does not compare with the logged-in user's tier to show appropriate actions, and has no toggle for billing periods (deferred for now).
 - `/upgrade` is a static placeholder page telling the user to "contact admin".
 - `/account/payment` displays a mock credit card placeholder and no real subscription info or order history.
@@ -71,14 +72,14 @@ The backend subscription flow (orders, webhooks, proration math, client/server e
     - Show preview of changes:
       - Current expiration date (if any).
       - New expiration date.
-      - If `bonusDays > 0`, render a visual highlight: *"You will receive {bonusDays} additional days on the {plan} plan converted from your current plan credit."*
+      - If `bonusDays > 0`, render a visual highlight: _"You will receive {bonusDays} additional days on the {plan} plan converted from your current plan credit."_
     - Payment Method Selector: Radio list with custom logos for **MoMo** and **VNPay**.
     - Checkout Button: Triggers `apiFetch("/api/payments/checkout", { method: "POST", body: { planKey, interval: "MONTH", provider } })`.
       - On success: redirect browser via `window.location.href = data.redirectUrl`.
       - On error: show alert banner.
   - **Downgrade Mode:**
-    - Render text: *"Downgrade to {plan} plan"*
-    - Render proration notice: *"Your remaining {currentPlan} days will be converted into {convertedDays} days of the {targetPlan} plan. Your new expiration date will be {newExpiresAt}."*
+    - Render text: _"Downgrade to {plan} plan"_
+    - Render proration notice: _"Your remaining {currentPlan} days will be converted into {convertedDays} days of the {targetPlan} plan. Your new expiration date will be {newExpiresAt}."_
     - Confirm Button: Triggers a Dialog confirmation.
       - Clicking confirmation calls `apiFetch("/api/payments/downgrade", { method: "POST", body: { planKey } })`.
       - On success: show success toast and redirect to `/account/payment`.
@@ -112,6 +113,7 @@ The backend subscription flow (orders, webhooks, proration math, client/server e
 ## 4. Internationalization (i18n)
 
 Define translation keys in [vi.ts](file:///d:/personal_repo/littlehouse-project/src/i18n/messages/vi.ts) and [en.ts](file:///d:/personal_repo/littlehouse-project/src/i18n/messages/en.ts) for:
+
 - `/pricing` button states: `pricing.renew`, `pricing.upgrade`, `pricing.downgrade`, `pricing.currentFree`.
 - `/upgrade` form text: titles, payment method selections, proration alerts, confirm dialog strings, error states.
 - `/account/payment` text: subscription information, days remaining text, empty history state, history column headers, order status chips.

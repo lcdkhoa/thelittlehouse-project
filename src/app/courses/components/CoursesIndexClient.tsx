@@ -594,9 +594,8 @@ export default function CoursesIndexClient({
             const enrollment = course.enrollments?.[0];
             const totalMinutes = course.modules.reduce(
               (total, m) =>
-                total +
-                m.lessons.reduce((sum, l) => sum + (l.estimatedMinutes || 0), 0),
-              0
+                total + m.lessons.reduce((sum, l) => sum + (l.estimatedMinutes || 0), 0),
+              0,
             );
 
             const visChip =
@@ -703,7 +702,6 @@ export default function CoursesIndexClient({
                     <CardContent
                       sx={{ p: 2.5, flexGrow: 1, display: "flex", flexDirection: "column" }}
                     >
-
                       {/* Course Title */}
                       <Typography
                         variant="h5"

@@ -10,17 +10,17 @@ matching case in the renderer, or the player will silently drop it.
 
 ## Map of files
 
-| Concern                       | File                                                          |
-| ----------------------------- | ------------------------------------------------------------ |
-| Editor shell (load/save)      | `src/components/BlockEditor/BlockEditor.tsx`                  |
-| Toolbar (insert/format)       | `src/components/BlockEditor/Toolbar.tsx`                      |
-| Schema (which nodes exist)    | `src/components/BlockEditor/extensions/index.ts`             |
-| Custom node: callout          | `src/components/BlockEditor/extensions/CalloutNode.tsx`       |
-| Custom node: image            | `src/components/BlockEditor/extensions/ImageNode.tsx`         |
-| Custom node: video            | `src/components/BlockEditor/extensions/VideoNode.tsx`         |
-| Player renderer (JSON → React)| `src/components/BlockEditor/render/renderDoc.tsx`            |
-| Shared display components     | `src/components/content/` (`ContentImage`, `VideoEmbed`, `Callout`) |
-| Media dialogs                 | `src/components/Media/` (`ImagePickerDialog`, `VideoUrlDialog`) |
+| Concern                        | File                                                                |
+| ------------------------------ | ------------------------------------------------------------------- |
+| Editor shell (load/save)       | `src/components/BlockEditor/BlockEditor.tsx`                        |
+| Toolbar (insert/format)        | `src/components/BlockEditor/Toolbar.tsx`                            |
+| Schema (which nodes exist)     | `src/components/BlockEditor/extensions/index.ts`                    |
+| Custom node: callout           | `src/components/BlockEditor/extensions/CalloutNode.tsx`             |
+| Custom node: image             | `src/components/BlockEditor/extensions/ImageNode.tsx`               |
+| Custom node: video             | `src/components/BlockEditor/extensions/VideoNode.tsx`               |
+| Player renderer (JSON → React) | `src/components/BlockEditor/render/renderDoc.tsx`                   |
+| Shared display components      | `src/components/content/` (`ContentImage`, `VideoEmbed`, `Callout`) |
+| Media dialogs                  | `src/components/Media/` (`ImagePickerDialog`, `VideoUrlDialog`)     |
 
 The editor and player **share the display components** in `src/components/content/`: the image NodeView
 renders `ContentImage`, and so does `renderDoc`. This is why a transform applied in the editor looks
@@ -47,16 +47,16 @@ alt/caption) → inserts a `contentImage` node.
 **Edit:** click an image to select it. A **floating toolbar** appears above the image with image-only
 actions:
 
-| Control          | Effect                                                                      |
-| ---------------- | --------------------------------------------------------------------------- |
-| Align left/right | **Float** the image to that side so following paragraphs wrap text into the freed space (Word-style), via `align`. |
-| Align center     | Block-centered at `width`% (no wrap) — the default.                          |
-| Rotate left/right| Rotate in 90° steps (`rotation` = 0/90/180/270). Layout adapts for 90°/270°.|
-| Flip horizontal  | Mirror left↔right (`flipH`).                                                 |
-| Flip vertical    | Mirror top↔bottom (`flipV`).                                                 |
-| Resize           | Opens an inline width slider (20–100% of the column). Height is automatic, so the **aspect ratio is always preserved**. The toolbar sits above the image and is **pinned** (position:fixed) while resizing so dragging the slider doesn't move the bar. |
-| Replace          | Reopens `ImagePickerDialog` to pick/upload a new image; swaps `src` and keeps the existing alt/caption unless new text is entered. |
-| Delete           | Removes the image node.                                                      |
+| Control           | Effect                                                                                                                                                                                                                                                  |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Align left/right  | **Float** the image to that side so following paragraphs wrap text into the freed space (Word-style), via `align`.                                                                                                                                      |
+| Align center      | Block-centered at `width`% (no wrap) — the default.                                                                                                                                                                                                     |
+| Rotate left/right | Rotate in 90° steps (`rotation` = 0/90/180/270). Layout adapts for 90°/270°.                                                                                                                                                                            |
+| Flip horizontal   | Mirror left↔right (`flipH`).                                                                                                                                                                                                                            |
+| Flip vertical     | Mirror top↔bottom (`flipV`).                                                                                                                                                                                                                            |
+| Resize            | Opens an inline width slider (20–100% of the column). Height is automatic, so the **aspect ratio is always preserved**. The toolbar sits above the image and is **pinned** (position:fixed) while resizing so dragging the slider doesn't move the bar. |
+| Replace           | Reopens `ImagePickerDialog` to pick/upload a new image; swaps `src` and keeps the existing alt/caption unless new text is entered.                                                                                                                      |
+| Delete            | Removes the image node.                                                                                                                                                                                                                                 |
 
 **Text wrap / positioning.** Resize alone shrinks the image but the slot stays
 block-centered (empty gaps on both sides). To let text fill the side — like
@@ -66,8 +66,8 @@ paragraphs wrap around it. The image frame (float + width %) is applied by the
 puts it on the `NodeViewWrapper` (`as="figure"`) so the node is a true sibling of
 the paragraphs in the ProseMirror flow (required for wrap inside the editor), and
 the player puts it on a wrapper `Box` in `renderDoc`. `ContentImage` itself only
-fills 100% of that frame. Free "drag anywhere" positioning (Word's *in front of
-text*) is intentionally not supported — this is a document-flow editor; reorder a
+fills 100% of that frame. Free "drag anywhere" positioning (Word's _in front of
+text_) is intentionally not supported — this is a document-flow editor; reorder a
 block image by dragging its drag handle.
 
 These map to attributes persisted on the node and re-applied by `renderDoc`, so the player matches the
@@ -77,14 +77,14 @@ editor exactly.
 
 ```ts
 {
-  src: string;        // image URL (Cloudinary or external)
-  alt: string;        // accessibility / SEO description
-  caption: string;    // optional caption under the image
-  rotation: 0|90|180|270;
-  flipH: boolean;     // mirror horizontally
-  flipV: boolean;     // mirror vertically
-  width: number;      // percentage of the content column (20–100), height auto
-  align: "left"|"center"|"right"; // left/right float → text wraps; center = block
+  src: string; // image URL (Cloudinary or external)
+  alt: string; // accessibility / SEO description
+  caption: string; // optional caption under the image
+  rotation: 0 | 90 | 180 | 270;
+  flipH: boolean; // mirror horizontally
+  flipV: boolean; // mirror vertically
+  width: number; // percentage of the content column (20–100), height auto
+  align: "left" | "center" | "right"; // left/right float → text wraps; center = block
 }
 ```
 

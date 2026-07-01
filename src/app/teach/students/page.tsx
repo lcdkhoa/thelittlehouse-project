@@ -47,8 +47,7 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
   // Owner scope shared by the filter options and the roster query.
-  const ownerScope: Prisma.CourseWhereInput =
-    user?.role === "admin" ? {} : { ownerId: user?.id };
+  const ownerScope: Prisma.CourseWhereInput = user?.role === "admin" ? {} : { ownerId: user?.id };
 
   const courseOptions = await prisma.course.findMany({
     where: ownerScope,
@@ -144,7 +143,11 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("teach.students.title")} subtitle={t("teach.students.subtitle")} />
-      <StudentsToolbar initialQuery={q} initialCourse={courseFilter || "all"} courses={courseOptions} />
+      <StudentsToolbar
+        initialQuery={q}
+        initialCourse={courseFilter || "all"}
+        courses={courseOptions}
+      />
 
       <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, overflowX: "auto" }}>
         <Table size="small">

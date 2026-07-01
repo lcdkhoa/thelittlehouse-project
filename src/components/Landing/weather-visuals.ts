@@ -28,10 +28,7 @@ function rgba(hex: string, alpha: number): string {
 /**
  * Resolve the scene for a time-of-day (day vs night).
  */
-export function sceneFor(
-  isDay: boolean,
-  dark: boolean,
-): WeatherScene {
+export function sceneFor(isDay: boolean, dark: boolean): WeatherScene {
   const a = (light: number, night: number) => (dark ? night : light);
 
   return isDay

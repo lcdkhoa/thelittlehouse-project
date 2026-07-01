@@ -67,7 +67,9 @@ export default function DevicesSection() {
     >
       <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1.5 }}>
         <DevicesOutlined sx={{ color: "text.primary" }} />
-        <Typography variant="h6" sx={{ fontWeight: 700 }}>{t("auth.devices.title")}</Typography>
+        <Typography variant="h6" sx={{ fontWeight: 700 }}>
+          {t("auth.devices.title")}
+        </Typography>
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {t("auth.devices.description")}

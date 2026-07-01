@@ -236,15 +236,15 @@ Luôn tôn trọng `prefers-reduced-motion`. Ưu tiên **một** chuyển độn
 
 **Primitive dùng chung — luôn ưu tiên:**
 
-| Primitive                                                  | Dùng cho                                                                    |
-| ---------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `ModernFormDrawer` (+ `DrawerSection`, `FieldLabel`)       | Drawer form bên phải (thông tin khoá học, bài học): header · body cuộn · footer |
-| `FieldLabel`                                               | Nhãn field trong drawer: tên + `*` bắt buộc + tooltip; dùng **trên** input (không dùng floating label) |
-| `ModernHelpTooltip`                                        | **Tooltip duy nhất** (variant help/info/warning/error; `bare` cho hint cạnh nhãn; `html` cho nội dung giàu). Không tạo tooltip mới |
-| `StatStrip` (+ `Stat`)                                     | Thanh thống kê/tóm tắt (course editor, lesson editor)                       |
-| `SaveStatus`                                               | Chỉ báo trạng thái lưu: chấm cam "chưa lưu" / check xanh "đã đồng bộ/đã lưu" |
-| `ModernDialog`, `ModernAlert`, `ModernTextField`          | Dialog / alert / input chuẩn                                                |
-| `QUESTION_TYPE_META` + `QuestionTypeIcon` (`components/quiz/`) | Bản sắc màu + icon theo loại câu hỏi (dùng chung editor card & thống kê)     |
+| Primitive                                                      | Dùng cho                                                                                                                           |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `ModernFormDrawer` (+ `DrawerSection`, `FieldLabel`)           | Drawer form bên phải (thông tin khoá học, bài học): header · body cuộn · footer                                                    |
+| `FieldLabel`                                                   | Nhãn field trong drawer: tên + `*` bắt buộc + tooltip; dùng **trên** input (không dùng floating label)                             |
+| `ModernHelpTooltip`                                            | **Tooltip duy nhất** (variant help/info/warning/error; `bare` cho hint cạnh nhãn; `html` cho nội dung giàu). Không tạo tooltip mới |
+| `StatStrip` (+ `Stat`)                                         | Thanh thống kê/tóm tắt (course editor, lesson editor)                                                                              |
+| `SaveStatus`                                                   | Chỉ báo trạng thái lưu: chấm cam "chưa lưu" / check xanh "đã đồng bộ/đã lưu"                                                       |
+| `ModernDialog`, `ModernAlert`, `ModernTextField`               | Dialog / alert / input chuẩn                                                                                                       |
+| `QUESTION_TYPE_META` + `QuestionTypeIcon` (`components/quiz/`) | Bản sắc màu + icon theo loại câu hỏi (dùng chung editor card & thống kê)                                                           |
 
 **Pattern bắt buộc bám theo:**
 

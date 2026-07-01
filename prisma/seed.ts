@@ -70,10 +70,19 @@ async function seedPlans() {
   }
   for (const f of SEED_FEATURES) {
     const data = {
-      name: f.name, category: f.category, icon: f.icon, order: f.order,
-      valueType: f.valueType, enumOptions: [...f.enumOptions], unit: f.unit ?? null,
+      name: f.name,
+      category: f.category,
+      icon: f.icon,
+      order: f.order,
+      valueType: f.valueType,
+      enumOptions: [...f.enumOptions],
+      unit: f.unit ?? null,
     };
-    await prisma.feature.upsert({ where: { key: f.key }, create: { key: f.key, ...data }, update: data });
+    await prisma.feature.upsert({
+      where: { key: f.key },
+      create: { key: f.key, ...data },
+      update: data,
+    });
   }
   const plans = await prisma.plan.findMany({ select: { id: true, key: true } });
   const features = await prisma.feature.findMany({ select: { id: true, key: true } });

@@ -57,7 +57,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
 
   let index = -1;
   if (requestedLessonId) index = flat.findIndex((f) => f.lesson.id === requestedLessonId);
-  const isCourse100Percent = data.progress.total > 0 && data.progress.completed >= data.progress.total;
+  const isCourse100Percent =
+    data.progress.total > 0 && data.progress.completed >= data.progress.total;
   if (index < 0 && data.resumeLessonId && !isCourse100Percent)
     index = flat.findIndex((f) => f.lesson.id === data.resumeLessonId);
   if (index < 0 && flat.length > 0) index = 0;

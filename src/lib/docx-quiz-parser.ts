@@ -103,7 +103,10 @@ function letterToIndex(letter: string): number {
 
 function normalize(s: string): string {
   // collapse whitespace; mammoth can emit NBSP / stray newlines
-  return s.replace(/[\u00A0\u200B\uFEFF]/g, " ").replace(/\s+/g, " ").trim();
+  return s
+    .replace(/[\u00A0\u200B\uFEFF]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 // A flattened, in-order view of the document: each line carries whether it was
@@ -138,9 +141,9 @@ function extractBlocks(root: HTMLElement): { lines: Line[]; tables: string[][][]
     const tag = el.tagName?.toUpperCase?.();
     if (!tag) continue;
     if (tag === "TABLE") {
-      const rows = el.querySelectorAll("tr").map((tr) =>
-        tr.querySelectorAll("td, th").map((td) => normalize(td.text)),
-      );
+      const rows = el
+        .querySelectorAll("tr")
+        .map((tr) => tr.querySelectorAll("td, th").map((td) => normalize(td.text)));
       tables.push(rows);
     } else if (tag === "OL" || tag === "UL") {
       for (const li of el.querySelectorAll("li")) pushLine(li);
@@ -257,8 +260,7 @@ type DraftQuestion = {
 function normalizeBlankMarkers(prompt: string, blankCount: number): string {
   const angle = [...prompt.matchAll(/<(\d+)>/g)].map((m) => Number(m[1]));
   const ok =
-    angle.length === blankCount &&
-    [...angle].sort((a, b) => a - b).every((v, i) => v === i + 1);
+    angle.length === blankCount && [...angle].sort((a, b) => a - b).every((v, i) => v === i + 1);
   if (ok) return prompt;
   return prompt.replace(/\((\d+)\)/g, "<$1>");
 }

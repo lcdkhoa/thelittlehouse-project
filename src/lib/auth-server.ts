@@ -66,7 +66,7 @@ export const auth = betterAuth({
       enabled: false,
     },
     expiresIn: 60 * 60 * 24 * 7, // 7 days
-    updateAge: 60 * 60 * 24,     // re-issue session metadata every 24h
+    updateAge: 60 * 60 * 24, // re-issue session metadata every 24h
   },
 
   // Expose custom user columns in the session response so the client can read

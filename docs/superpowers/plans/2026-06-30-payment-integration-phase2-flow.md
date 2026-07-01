@@ -5,22 +5,23 @@ Goal: Implement the checkout and IPN webhook endpoints, status polling API, down
 ## Task 1: Wire Entitlement Expiry (Lazy Guard)
 
 - [ ] **Step 1: Expose `tierExpiresAt` in Better Auth additional fields**
-  In `src/lib/auth-server.ts`, add `tierExpiresAt` under `user.additionalFields`:
+      In `src/lib/auth-server.ts`, add `tierExpiresAt` under `user.additionalFields`:
+
   ```ts
   tierExpiresAt: { type: "date", required: false, defaultValue: null },
   ```
 
 - [ ] **Step 2: Update `AuthUser` in `src/lib/auth.ts`**
-  Modify `AuthUser` to include `tierExpiresAt: Date | null;` and update `getAuthContext(req)` and `getCurrentUser()` to parse and extract `tierExpiresAt` from `session.user`.
+      Modify `AuthUser` to include `tierExpiresAt: Date | null;` and update `getAuthContext(req)` and `getCurrentUser()` to parse and extract `tierExpiresAt` from `session.user`.
 
 - [ ] **Step 3: Update `device-limit` check in `src/lib/auth-server.ts`**
-  Update the database hook on session creation to fetch `tierExpiresAt`, compute the effective tier using `effectiveTier`, and resolve the limit for the effective tier.
+      Update the database hook on session creation to fetch `tierExpiresAt`, compute the effective tier using `effectiveTier`, and resolve the limit for the effective tier.
 
 - [ ] **Step 4: Update `userFrom` in `src/lib/entitlements.ts`**
-  Update `userFrom` to call `effectiveTier(user.tier, user.tierExpiresAt, new Date())` to get the user's active tier rank.
+      Update `userFrom` to call `effectiveTier(user.tier, user.tierExpiresAt, new Date())` to get the user's active tier rank.
 
 - [ ] **Step 5: Verify build is green**
-  Run: `npm run build` and ensure no typecheck errors.
+      Run: `npm run build` and ensure no typecheck errors.
 
 ---
 
@@ -38,7 +39,7 @@ Goal: Implement the checkout and IPN webhook endpoints, status polling API, down
   - Wrap in try/catch delegating to `handleApiError(err, "checkout")`.
 
 - [ ] **Step 2: Verify typecheck**
-  Run `npx tsc --noEmit -p tsconfig.json` and ensure it compiles.
+      Run `npx tsc --noEmit -p tsconfig.json` and ensure it compiles.
 
 ---
 
@@ -59,7 +60,7 @@ Goal: Implement the checkout and IPN webhook endpoints, status polling API, down
     - MoMo: status 204 or 200
 
 - [ ] **Step 2: Verify build is green**
-  Run: `npm run build`
+      Run: `npm run build`
 
 ---
 
@@ -86,7 +87,7 @@ Goal: Implement the checkout and IPN webhook endpoints, status polling API, down
 ## Task 6: Daily Cron for Subscription Expiry and 7-day Reminder
 
 - [ ] **Step 1: Add try-catch per-user inside `expireDueSubscriptions` loop in [subscription.ts](file:///d:/personal_repo/littlehouse-project/src/lib/subscription.ts)**
-  Update `expireDueSubscriptions` to wrap user tier-expire transaction processing in a `try-catch` block so one problematic record doesn't block processing other expired accounts.
+      Update `expireDueSubscriptions` to wrap user tier-expire transaction processing in a `try-catch` block so one problematic record doesn't block processing other expired accounts.
 
 - [ ] **Step 2: Implement the Cron API handler in [route.ts](file:///d:/personal_repo/littlehouse-project/src/app/api/cron/subscriptions/route.ts)**
   - Authenticate using `Authorization: Bearer <CRON_SECRET>` or header token check.
@@ -98,40 +99,42 @@ Goal: Implement the checkout and IPN webhook endpoints, status polling API, down
   - Return success response.
 
 - [ ] **Step 3: Add `vercel.json` cron entry**
-  Update `vercel.json` to schedule the new endpoint daily.
+      Update `vercel.json` to schedule the new endpoint daily.
 
 ---
 
 ## Task 7: i18n translations
 
 - [ ] **Step 1: Add billing translations**
-  Define keys under:
+      Define keys under:
   - `errors.subscription.*`: translation for downgrade error cases.
   - `payment.result.*`: text for status page (success, pending, failure).
   - `notifications.expiry.*`: title and body for 7-day reminder notifications.
 
 - [ ] **Step 2: Run verification script**
-  Run: `npx tsx scripts/check-i18n.ts`
+      Run: `npx tsx scripts/check-i18n.ts`
 
 ---
 
 ## Task 8: Sandbox Validation & Hardening
 
 - [ ] **Step 1: Perform Adapter verification**
-  Run: `npm run test:payments` and confirm both VNPAY and MOMO sign-verify tests pass.
+      Run: `npm run test:payments` and confirm both VNPAY and MOMO sign-verify tests pass.
 
 - [ ] **Step 2: Sandbox checkout execution**
-  Create a test script `scripts/test-sandbox-payment.ts` or similar to manually simulate checkout redirects.
+      Create a test script `scripts/test-sandbox-payment.ts` or similar to manually simulate checkout redirects.
 
 ---
 
 ## Verification Plan
 
 ### Automated Tests
+
 - `npm run test:payments` to test provider sign-verify round-trips.
 - `npx tsx scripts/test-apply-subscription.ts` to verify DB updates.
 
 ### Manual Verification
+
 - Run Next.js in development mode (`npm run dev`) and hit `/api/payments/checkout` to confirm it redirects to VNPay/MoMo sandbox screen.
 - Trigger IPN route simulating gateway response and verify order changes status to `PAID` and `user.tier` updates.
 - Call the cron route manually with `CRON_SECRET` and inspect user database state and notifications.

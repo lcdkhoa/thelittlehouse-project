@@ -26,6 +26,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFetch } from "@/lib/api-fetch";
 import { tokens } from "@/styles/color";
+import { authClient } from "@/lib/auth-client";
 
 interface ProrationPreview {
   isDowngrade: boolean;
@@ -129,6 +130,12 @@ export default function UpgradeForm({
         throw new Error(getFriendlyError(json.error, t("upgrade.downgradeError")));
       }
 
+      try {
+        await authClient.getSession({ fetchOptions: { cache: "no-store" } });
+      } catch (err) {
+        console.error("Failed to refresh session on downgrade:", err);
+      }
+
       router.push("/account/payment?success=1");
       router.refresh();
     } catch (err: unknown) {
@@ -162,7 +169,11 @@ export default function UpgradeForm({
               </Typography>
 
               {prorationPreview && (
-                <Alert severity="info" icon={<InfoOutlinedIcon />} sx={{ borderRadius: `${tokens.radius.sm}px` }}>
+                <Alert
+                  severity="info"
+                  icon={<InfoOutlinedIcon />}
+                  sx={{ borderRadius: `${tokens.radius.sm}px` }}
+                >
                   <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
                     {t("upgrade.prorationTitle")}
                   </Typography>
@@ -190,10 +201,22 @@ export default function UpgradeForm({
           ) : (
             <Stack spacing={4}>
               <Box>
-                <Typography variant="subtitle2" color="text.secondary" sx={{ textTransform: "uppercase", fontWeight: 700 }}>
+                <Typography
+                  variant="subtitle2"
+                  color="text.secondary"
+                  sx={{ textTransform: "uppercase", fontWeight: 700 }}
+                >
                   {t("upgrade.billingPlan")}
                 </Typography>
-                <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: "var(--font-display)", color: "primary.main", mt: 0.5 }}>
+                <Typography
+                  variant="h4"
+                  sx={{
+                    fontWeight: 800,
+                    fontFamily: "var(--font-display)",
+                    color: "primary.main",
+                    mt: 0.5,
+                  }}
+                >
                   {planName}
                 </Typography>
                 <Typography variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
@@ -202,12 +225,18 @@ export default function UpgradeForm({
               </Box>
 
               {prorationPreview && (
-                <Alert severity="success" icon={<CheckCircleIcon />} sx={{ borderRadius: `${tokens.radius.sm}px` }}>
+                <Alert
+                  severity="success"
+                  icon={<CheckCircleIcon />}
+                  sx={{ borderRadius: `${tokens.radius.sm}px` }}
+                >
                   <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
                     {t("upgrade.newExpiryTitle")}
                   </Typography>
                   <Typography variant="body2" sx={{ mb: prorationPreview.bonusDays ? 0.5 : 0 }}>
-                    {t("upgrade.expiryDateChange", { date: formatDate(prorationPreview.newExpiresAt) })}
+                    {t("upgrade.expiryDateChange", {
+                      date: formatDate(prorationPreview.newExpiresAt),
+                    })}
                   </Typography>
                   {prorationPreview.bonusDays && prorationPreview.bonusDays > 0 ? (
                     <Typography variant="body2" sx={{ fontWeight: 500 }}>
@@ -221,12 +250,19 @@ export default function UpgradeForm({
               )}
 
               <Box>
-                <Typography variant="subtitle2" color="text.secondary" sx={{ textTransform: "uppercase", fontWeight: 700, mb: 2 }}>
+                <Typography
+                  variant="subtitle2"
+                  color="text.secondary"
+                  sx={{ textTransform: "uppercase", fontWeight: 700, mb: 2 }}
+                >
                   {t("upgrade.selectProvider")}
                 </Typography>
 
                 <FormControl component="fieldset" sx={{ width: "100%" }}>
-                  <RadioGroup value={provider} onChange={(e) => setProvider(e.target.value as "VNPAY" | "MOMO")}>
+                  <RadioGroup
+                    value={provider}
+                    onChange={(e) => setProvider(e.target.value as "VNPAY" | "MOMO")}
+                  >
                     <Stack spacing={2}>
                       <FormControlLabel
                         value="VNPAY"
@@ -239,7 +275,9 @@ export default function UpgradeForm({
                               alt="VNPay Logo"
                               sx={{ height: 24, objectFit: "contain" }}
                             />
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("upgrade.providerVnpay")}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                              {t("upgrade.providerVnpay")}
+                            </Typography>
                           </Stack>
                         }
                         sx={{
@@ -264,7 +302,9 @@ export default function UpgradeForm({
                               alt="MoMo Logo"
                               sx={{ height: 24, objectFit: "contain" }}
                             />
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("upgrade.providerMomo")}</Typography>
+                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                              {t("upgrade.providerMomo")}
+                            </Typography>
                           </Stack>
                         }
                         sx={{
@@ -302,9 +342,7 @@ export default function UpgradeForm({
         onClose={() => setConfirmOpen(false)}
         sx={{ "& .MuiPaper-root": { borderRadius: `${tokens.radius.md}px` } }}
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>
-          {t("upgrade.confirmDowngradeTitle")}
-        </DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>{t("upgrade.confirmDowngradeTitle")}</DialogTitle>
         <DialogContent>
           <DialogContentText>
             {t("upgrade.confirmDowngradeBody", { plan: planName })}
@@ -314,7 +352,13 @@ export default function UpgradeForm({
           <Button onClick={() => setConfirmOpen(false)} disabled={submitting}>
             {t("common.cancel")}
           </Button>
-          <Button onClick={handleDowngrade} variant="contained" color="warning" disabled={submitting} autoFocus>
+          <Button
+            onClick={handleDowngrade}
+            variant="contained"
+            color="warning"
+            disabled={submitting}
+            autoFocus
+          >
             {t("upgrade.confirmDowngradeButton")}
           </Button>
         </DialogActions>

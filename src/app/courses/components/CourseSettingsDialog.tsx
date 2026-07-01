@@ -135,7 +135,8 @@ export default function CourseSettingsDialog({
             value={settings.bgType}
             onChange={(_, v) => {
               if (!v) return;
-              if (v === "color") update({ bgType: "color", bgColor: settings.bgColor ?? SWATCHES[0] });
+              if (v === "color")
+                update({ bgType: "color", bgColor: settings.bgColor ?? SWATCHES[0] });
               else if (v === "image") {
                 if (settings.bgImage) update({ bgType: "image" });
                 else setPicker(true);
@@ -282,7 +283,9 @@ export default function CourseSettingsDialog({
             }}
           >
             <ToggleButton value="narrow">{t("courses.settings.widthNarrow")}</ToggleButton>
-            <ToggleButton value="comfortable">{t("courses.settings.widthComfortable")}</ToggleButton>
+            <ToggleButton value="comfortable">
+              {t("courses.settings.widthComfortable")}
+            </ToggleButton>
             <ToggleButton value="wide">{t("courses.settings.widthWide")}</ToggleButton>
           </ToggleButtonGroup>
         </Box>

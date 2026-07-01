@@ -1068,9 +1068,7 @@ export default function LessonEditor({
           />
 
           <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1.5 }}>
-            <Typography variant="h5">
-              {t("teach.lesson.videoQuestions")}
-            </Typography>
+            <Typography variant="h5">{t("teach.lesson.videoQuestions")}</Typography>
             <ModernHelpTooltip
               title={t("teach.lesson.videoQuestionsHint")}
               variant="help"

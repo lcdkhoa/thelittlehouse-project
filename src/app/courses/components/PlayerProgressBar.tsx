@@ -172,11 +172,7 @@ export default function PlayerProgressBar({
               color="success"
               fullWidth
               startIcon={
-                downloading ? (
-                  <CircularProgress size={16} color="inherit" />
-                ) : (
-                  <FileDownloadIcon />
-                )
+                downloading ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />
               }
               disabled={downloading}
               onClick={handleDownload}

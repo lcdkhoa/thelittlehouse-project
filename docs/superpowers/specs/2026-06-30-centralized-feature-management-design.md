@@ -29,12 +29,12 @@ cache / admin / audit / upgrade-modal infrastructure.
 
 **Locked decisions (from brainstorming):**
 
-| # | Decision | Choice |
-|---|----------|--------|
-| 1 | Value types to support | **boolean + number + enum** (no free-form JSON) |
-| 2 | Where per-tier values live | **DB, admin-editable** (keys + type + default stay in code for type-safety) |
-| 3 | Data model | **Approach A** — extend the existing `PlanFeature` matrix into a *typed-value* matrix (one table), not a separate `PlanLimit` table |
-| 4 | Scope | **Phase 1** framework + migrate `device-limit` as proof; **Phase 2** wire concrete gates (candidate list below, user confirms values) |
+| #   | Decision                   | Choice                                                                                                                                |
+| --- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Value types to support     | **boolean + number + enum** (no free-form JSON)                                                                                       |
+| 2   | Where per-tier values live | **DB, admin-editable** (keys + type + default stay in code for type-safety)                                                           |
+| 3   | Data model                 | **Approach A** — extend the existing `PlanFeature` matrix into a _typed-value_ matrix (one table), not a separate `PlanLimit` table   |
+| 4   | Scope                      | **Phase 1** framework + migrate `device-limit` as proof; **Phase 2** wire concrete gates (candidate list below, user confirms values) |
 
 ---
 
@@ -59,7 +59,7 @@ key from the Layer-1 registry. A `grep` for `FEATURES.` then finds 100% of enfor
 
 Replace the keys-only `FEATURES` const with a typed **registry**: each feature declared exactly
 once, with its value type, fail-closed default, and light metadata. `FEATURES` (string keys) and
-the `FeatureKey` union are *derived* from it, so existing call sites keep working.
+the `FeatureKey` union are _derived_ from it, so existing call sites keep working.
 
 ```ts
 export type FeatureValueType = "boolean" | "number" | "enum";
@@ -79,8 +79,19 @@ interface FeatureDef {
 }
 
 export const FEATURE_REGISTRY = {
-  rich_editor_math: { key: "rich_editor_math", type: "boolean", default: false, category: "authoring" },
-  device_limit:     { key: "device_limit",     type: "number",  default: 2, unit: "thiết bị", category: "account" },
+  rich_editor_math: {
+    key: "rich_editor_math",
+    type: "boolean",
+    default: false,
+    category: "authoring",
+  },
+  device_limit: {
+    key: "device_limit",
+    type: "number",
+    default: 2,
+    unit: "thiết bị",
+    category: "account",
+  },
   // Phase-2 candidates (added when confirmed) — examples:
   // quiz_retries:  { key: "quiz_retries",  type: "number", default: 5, unit: "lần", category: "learning" },
   // video_quality: { key: "video_quality", type: "enum",   default: "720p", options: ["720p","1080p"], category: "learning" },
@@ -127,11 +138,11 @@ keep working (`value` stays null, `valueType` defaults to `"boolean"`).
 
 For a given user `plan` and feature `f`, with cell `row = PlanFeature[plan][f]`:
 
-| `f.valueType` | Resolved value |
-|---|---|
-| `boolean` | `row?.enabled === true` (unchanged from today; `value` ignored) |
-| `number` | if `row?.enabled && row.value != null` → `parseInt(row.value)`; else **registry default** |
-| `enum` | if `row?.enabled && row.value != null && options.includes(value)` → `row.value`; else **registry default** |
+| `f.valueType` | Resolved value                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------- |
+| `boolean`     | `row?.enabled === true` (unchanged from today; `value` ignored)                                            |
+| `number`      | if `row?.enabled && row.value != null` → `parseInt(row.value)`; else **registry default**                  |
+| `enum`        | if `row?.enabled && row.value != null && options.includes(value)` → `row.value`; else **registry default** |
 
 - Unknown/missing tier or anonymous → resolve against the `free` plan, then registry default.
   Always **fail-closed** to the baseline (= the registry default).
@@ -141,11 +152,11 @@ For a given user `plan` and feature `f`, with cell `row = PlanFeature[plan][f]`:
 
 Admins are trusted; they see the platform at its best tier:
 
-| type | admin value |
-|---|---|
+| type    | admin value                                           |
+| ------- | ----------------------------------------------------- |
 | boolean | `true` if **any** plan enables it (union — unchanged) |
-| number | **max** resolved value across all active plans |
-| enum | resolved value of the **highest-rank** active plan |
+| number  | **max** resolved value across all active plans        |
+| enum    | resolved value of the **highest-rank** active plan    |
 
 This avoids ill-defined "Infinity" in count checks while keeping admins unrestricted in practice.
 
@@ -180,8 +191,8 @@ The injected `EntitlementSnapshot` gains a `values` map resolved **for the curre
 interface EntitlementSnapshot {
   planKey: string;
   isAdmin: boolean;
-  values: Record<string, boolean | number | string>;  // resolved per the rules above
-  catalog: FeatureCatalogEntry[];   // per feature: key, name, valueType, requiredPlanKey (boolean upsell)
+  values: Record<string, boolean | number | string>; // resolved per the rules above
+  catalog: FeatureCatalogEntry[]; // per feature: key, name, valueType, requiredPlanKey (boolean upsell)
 }
 ```
 
@@ -213,13 +224,13 @@ unchanged for boolean. For numeric gates the server throws `FEATURE_LOCKED` → 
 
 ### Phase 2 (apply gates) — candidates; **user confirms which + values**
 
-| key | type | suggested free / premium / ultra | enforcement site | notes |
-|---|---|---|---|---|
-| `quiz_retries` | number | 5 / 10 / ∞* | quiz-attempt API (new logic) | the explicit example; *use a large int, not Infinity |
-| `upload_size_mb` | number | 2 / 5 / 10 | avatar / discussion-image / docx-import routes | today global 1/2/5 MB, not tiered |
-| `max_courses` | number | 3 / 20 / 100 | course-create API (teacher) via `requireWithin` | not currently capped |
-| `video_quality` | enum | 720p / 1080p / 1080p | course player | needs player support |
-| `priority_support` | boolean | – / – / ✓ | display-only (pricing) | no code branch |
+| key                | type    | suggested free / premium / ultra | enforcement site                                | notes                                                 |
+| ------------------ | ------- | -------------------------------- | ----------------------------------------------- | ----------------------------------------------------- |
+| `quiz_retries`     | number  | 5 / 10 / ∞\*                     | quiz-attempt API (new logic)                    | the explicit example; \*use a large int, not Infinity |
+| `upload_size_mb`   | number  | 2 / 5 / 10                       | avatar / discussion-image / docx-import routes  | today global 1/2/5 MB, not tiered                     |
+| `max_courses`      | number  | 3 / 20 / 100                     | course-create API (teacher) via `requireWithin` | not currently capped                                  |
+| `video_quality`    | enum    | 720p / 1080p / 1080p             | course player                                   | needs player support                                  |
+| `priority_support` | boolean | – / – / ✓                        | display-only (pricing)                          | no code branch                                        |
 
 > These are **proposals**. Phase-2 work is gated on the user ticking which to build and setting
 > the real numbers; each new gate adds a registry entry + a seed row + one accessor call.

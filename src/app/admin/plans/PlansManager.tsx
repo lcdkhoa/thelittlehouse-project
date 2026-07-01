@@ -48,12 +48,19 @@ export default function PlansManager({
   const [values, setValues] = useState<Record<string, string>>(cellValues);
   const [saving, setSaving] = useState<Set<string>>(new Set());
 
-  const [featureDialog, setFeatureDialog] = useState<{ open: boolean; initial: FeatureData | null }>({ open: false, initial: null });
-  const [planDialog, setPlanDialog] = useState<{ open: boolean; initial: PlanData | null }>({ open: false, initial: null });
-  const [confirm, setConfirm] = useState<
-    | { kind: "feature" | "plan"; id: string; message: string }
-    | null
-  >(null);
+  const [featureDialog, setFeatureDialog] = useState<{
+    open: boolean;
+    initial: FeatureData | null;
+  }>({ open: false, initial: null });
+  const [planDialog, setPlanDialog] = useState<{ open: boolean; initial: PlanData | null }>({
+    open: false,
+    initial: null,
+  });
+  const [confirm, setConfirm] = useState<{
+    kind: "feature" | "plan";
+    id: string;
+    message: string;
+  } | null>(null);
   const [deleting, setDeleting] = useState(false);
 
   async function doDelete() {
@@ -126,7 +133,12 @@ export default function PlansManager({
       const res = await fetch("/api/admin/plan-features", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId, featureId, enabled: trimmed !== "", value: trimmed || null }),
+        body: JSON.stringify({
+          planId,
+          featureId,
+          enabled: trimmed !== "",
+          value: trimmed || null,
+        }),
       });
       if (!res.ok) throw new Error("save failed");
       setLocalValue(cellKey, trimmed);
@@ -148,7 +160,10 @@ export default function PlansManager({
       <Paper sx={{ p: 2 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
           <Typography variant="h6">{t("admin.plans.plans")}</Typography>
-          <Button startIcon={<AddIcon />} onClick={() => setPlanDialog({ open: true, initial: null })}>
+          <Button
+            startIcon={<AddIcon />}
+            onClick={() => setPlanDialog({ open: true, initial: null })}
+          >
             {t("admin.plans.newPlan")}
           </Button>
         </Box>
@@ -158,19 +173,31 @@ export default function PlansManager({
               key={p.id}
               secondaryAction={
                 <>
-                  <IconButton aria-label={t("admin.plans.edit")} onClick={() => setPlanDialog({ open: true, initial: p })}>
+                  <IconButton
+                    aria-label={t("admin.plans.edit")}
+                    onClick={() => setPlanDialog({ open: true, initial: p })}
+                  >
                     <EditIcon />
                   </IconButton>
                   <IconButton
                     aria-label={t("admin.plans.delete")}
-                    onClick={() => setConfirm({ kind: "plan", id: p.id, message: t("admin.plans.confirmDeletePlan") })}
+                    onClick={() =>
+                      setConfirm({
+                        kind: "plan",
+                        id: p.id,
+                        message: t("admin.plans.confirmDeletePlan"),
+                      })
+                    }
                   >
                     <DeleteIcon />
                   </IconButton>
                 </>
               }
             >
-              <ListItemText primary={`${p.name} (${p.key})`} secondary={t("admin.plans.rankLabel", { rank: p.rank })} />
+              <ListItemText
+                primary={`${p.name} (${p.key})`}
+                secondary={t("admin.plans.rankLabel", { rank: p.rank })}
+              />
             </ListItem>
           ))}
         </List>
@@ -180,7 +207,10 @@ export default function PlansManager({
       <Paper sx={{ p: 2 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
           <Typography variant="h6">{t("admin.plans.features")}</Typography>
-          <Button startIcon={<AddIcon />} onClick={() => setFeatureDialog({ open: true, initial: null })}>
+          <Button
+            startIcon={<AddIcon />}
+            onClick={() => setFeatureDialog({ open: true, initial: null })}
+          >
             {t("admin.plans.newFeature")}
           </Button>
         </Box>
@@ -190,12 +220,21 @@ export default function PlansManager({
               key={f.id}
               secondaryAction={
                 <>
-                  <IconButton aria-label={t("admin.plans.edit")} onClick={() => setFeatureDialog({ open: true, initial: f })}>
+                  <IconButton
+                    aria-label={t("admin.plans.edit")}
+                    onClick={() => setFeatureDialog({ open: true, initial: f })}
+                  >
                     <EditIcon />
                   </IconButton>
                   <IconButton
                     aria-label={t("admin.plans.delete")}
-                    onClick={() => setConfirm({ kind: "feature", id: f.id, message: t("admin.plans.confirmDeleteFeature") })}
+                    onClick={() =>
+                      setConfirm({
+                        kind: "feature",
+                        id: f.id,
+                        message: t("admin.plans.confirmDeleteFeature"),
+                      })
+                    }
                   >
                     <DeleteIcon />
                   </IconButton>

@@ -112,63 +112,91 @@ const TRANSLATIONS = {
     verification: {
       subject: `${BRAND} — Xác minh email`,
       heading: "Xác minh email của bạn",
-      intro: "Cảm ơn bạn đã đăng ký tài khoản tại Little House. Vui lòng bấm vào nút dưới đây để xác minh địa chỉ email và kích hoạt tài khoản của bạn.",
+      intro:
+        "Cảm ơn bạn đã đăng ký tài khoản tại Little House. Vui lòng bấm vào nút dưới đây để xác minh địa chỉ email và kích hoạt tài khoản của bạn.",
       ctaLabel: "Xác minh email",
-      outro: "💡 Liên kết xác minh này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, bạn có thể bỏ qua email này một cách an toàn.",
-      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
-      text: (url: string) => `Xác minh email của bạn:\n${url}\n\nLiên kết này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, hãy bỏ qua email này.`,
+      outro:
+        "💡 Liên kết xác minh này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, bạn có thể bỏ qua email này một cách an toàn.",
+      fallbackLabel:
+        "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+      text: (url: string) =>
+        `Xác minh email của bạn:\n${url}\n\nLiên kết này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, hãy bỏ qua email này.`,
     },
     magicLink: {
       subject: `${BRAND} — Liên kết đăng nhập`,
       heading: "Đăng nhập nhanh",
-      intro: "Chào mừng bạn quay trở lại! Vui lòng bấm vào nút bên dưới để đăng nhập vào tài khoản của bạn ngay lập tức mà không cần mật khẩu.",
+      intro:
+        "Chào mừng bạn quay trở lại! Vui lòng bấm vào nút bên dưới để đăng nhập vào tài khoản của bạn ngay lập tức mà không cần mật khẩu.",
       ctaLabel: "Đăng nhập",
-      outro: "💡 Liên kết đăng nhập này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.",
-      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
-      text: (url: string) => `Liên kết đăng nhập của bạn:\n${url}\n\nLiên kết này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.`,
+      outro:
+        "💡 Liên kết đăng nhập này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.",
+      fallbackLabel:
+        "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+      text: (url: string) =>
+        `Liên kết đăng nhập của bạn:\n${url}\n\nLiên kết này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.`,
     },
     resetPassword: {
       subject: `${BRAND} — Đặt lại mật khẩu`,
       heading: "Đặt lại mật khẩu của bạn",
-      intro: "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng bấm vào nút bên dưới để tiến hành chọn mật khẩu mới.",
+      intro:
+        "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng bấm vào nút bên dưới để tiến hành chọn mật khẩu mới.",
       ctaLabel: "Đặt lại mật khẩu",
-      outro: "⚠️ Nếu bạn không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này một cách an toàn. Mật khẩu của bạn sẽ không thay đổi.",
-      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
-      text: (url: string) => `Đặt lại mật khẩu của bạn:\n${url}\n\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi.`,
+      outro:
+        "⚠️ Nếu bạn không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này một cách an toàn. Mật khẩu của bạn sẽ không thay đổi.",
+      fallbackLabel:
+        "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+      text: (url: string) =>
+        `Đặt lại mật khẩu của bạn:\n${url}\n\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi.`,
     },
   },
   en: {
     verification: {
       subject: `${BRAND} — Verify your email`,
       heading: "Verify your email address",
-      intro: "Thank you for signing up for Little House. Please click the button below to verify your email address and activate your account.",
+      intro:
+        "Thank you for signing up for Little House. Please click the button below to verify your email address and activate your account.",
       ctaLabel: "Verify email",
-      outro: "💡 This verification link will expire soon. If you didn't create an account, you can safely ignore this email.",
-      fallbackLabel: "If the button above doesn't work, you can copy and paste this link into your browser:",
-      text: (url: string) => `Verify your email address:\n${url}\n\nThis verification link will expire soon. If you didn't create an account, please ignore this email.`,
+      outro:
+        "💡 This verification link will expire soon. If you didn't create an account, you can safely ignore this email.",
+      fallbackLabel:
+        "If the button above doesn't work, you can copy and paste this link into your browser:",
+      text: (url: string) =>
+        `Verify your email address:\n${url}\n\nThis verification link will expire soon. If you didn't create an account, please ignore this email.`,
     },
     magicLink: {
       subject: `${BRAND} — Your sign-in link`,
       heading: "Quick Sign-In",
-      intro: "Welcome back! Please click the button below to sign in to your account instantly. No password is required.",
+      intro:
+        "Welcome back! Please click the button below to sign in to your account instantly. No password is required.",
       ctaLabel: "Sign in",
-      outro: "💡 This sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.",
-      fallbackLabel: "If the button above doesn't work, you can copy and paste this link into your browser:",
-      text: (url: string) => `Your sign-in link:\n${url}\n\nThis sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.`,
+      outro:
+        "💡 This sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.",
+      fallbackLabel:
+        "If the button above doesn't work, you can copy and paste this link into your browser:",
+      text: (url: string) =>
+        `Your sign-in link:\n${url}\n\nThis sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.`,
     },
     resetPassword: {
       subject: `${BRAND} — Reset your password`,
       heading: "Reset your password",
-      intro: "We received a request to reset the password for your account. Click the button below to set a new password.",
+      intro:
+        "We received a request to reset the password for your account. Click the button below to set a new password.",
       ctaLabel: "Reset password",
-      outro: "⚠️ If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.",
-      fallbackLabel: "If the button above doesn't work, you can copy and paste this link into your browser:",
-      text: (url: string) => `Reset your password:\n${url}\n\nIf you did not request a password reset, please ignore this email. Your password will remain unchanged.`,
+      outro:
+        "⚠️ If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.",
+      fallbackLabel:
+        "If the button above doesn't work, you can copy and paste this link into your browser:",
+      text: (url: string) =>
+        `Reset your password:\n${url}\n\nIf you did not request a password reset, please ignore this email. Your password will remain unchanged.`,
     },
   },
 };
 
-export function verificationEmail(to: string, url: string, locale: "vi" | "en" = "vi"): EmailMessage {
+export function verificationEmail(
+  to: string,
+  url: string,
+  locale: "vi" | "en" = "vi",
+): EmailMessage {
   const content = TRANSLATIONS[locale].verification;
   return {
     to,
@@ -202,7 +230,11 @@ export function magicLinkEmail(to: string, url: string, locale: "vi" | "en" = "v
   };
 }
 
-export function resetPasswordEmail(to: string, url: string, locale: "vi" | "en" = "vi"): EmailMessage {
+export function resetPasswordEmail(
+  to: string,
+  url: string,
+  locale: "vi" | "en" = "vi",
+): EmailMessage {
   const content = TRANSLATIONS[locale].resetPassword;
   return {
     to,

@@ -161,7 +161,12 @@ export default function CourseCommunicationsSection() {
                   <Box sx={{ minWidth: 0 }}>
                     <Typography
                       variant="body2"
-                      sx={{ fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                      sx={{
+                        fontWeight: 600,
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        whiteSpace: "nowrap",
+                      }}
                     >
                       {course.title}
                     </Typography>
@@ -189,7 +194,9 @@ export default function CourseCommunicationsSection() {
                     },
                   }}
                 >
-                  <MenuItem value="all">{t("account.communication.selectedCount", { count: "3" })}</MenuItem>
+                  <MenuItem value="all">
+                    {t("account.communication.selectedCount", { count: "3" })}
+                  </MenuItem>
                   <MenuItem value="custom">Custom</MenuItem>
                   <MenuItem value="none">None</MenuItem>
                 </Select>

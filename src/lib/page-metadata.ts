@@ -19,10 +19,7 @@ export async function pageTitleFromKey(key: string): Promise<Metadata> {
 }
 
 /** Page title from a dynamic label (course/lesson/user name, etc.). */
-export async function pageTitleFromLabel(
-  label: string,
-  fallbackKey?: string,
-): Promise<Metadata> {
+export async function pageTitleFromLabel(label: string, fallbackKey?: string): Promise<Metadata> {
   const trimmed = label.trim();
   if (trimmed) return { title: trimmed };
   if (fallbackKey) return pageTitleFromKey(fallbackKey);

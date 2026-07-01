@@ -1,9 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { invalidateEntitlements } from "@/lib/entitlements";
-import {
-  computeDowngrade, computeGrant, effectiveTier,
-} from "@/lib/subscription-core";
+import { computeDowngrade, computeGrant, effectiveTier } from "@/lib/subscription-core";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 type Db = typeof prisma | PrismaTx;
@@ -14,7 +12,11 @@ export async function getPlanContext(db: Db = prisma): Promise<{
   monthly: Record<string, number>;
 }> {
   const plans = await db.plan.findMany({
-    select: { key: true, rank: true, prices: { where: { interval: "MONTH" }, select: { amount: true } } },
+    select: {
+      key: true,
+      rank: true,
+      prices: { where: { interval: "MONTH" }, select: { amount: true } },
+    },
   });
   const ranks: Record<string, number> = {};
   const monthly: Record<string, number> = {};
@@ -61,9 +63,12 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
   await tx.order.update({ where: { id: order.id }, data: { appliedAt: now } });
   await tx.subscriptionEvent.create({
     data: {
-      userId: user.id, type: result.eventType,
-      fromTier: user.tier ?? "free", toTier: result.tier,
-      fromExpiresAt: user.tierExpiresAt, toExpiresAt: result.expiresAt,
+      userId: user.id,
+      type: result.eventType,
+      fromTier: user.tier ?? "free",
+      toTier: result.tier,
+      fromExpiresAt: user.tierExpiresAt,
+      toExpiresAt: result.expiresAt,
       orderId: order.id,
     },
   });
@@ -85,10 +90,12 @@ export async function downgradeByCredit(
     const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
 
     if (curTier === "free") throw new Error("DOWNGRADE_NO_ACTIVE_PLAN");
-    if ((ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0)) throw new Error("DOWNGRADE_NOT_LOWER");
+    if ((ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0))
+      throw new Error("DOWNGRADE_NOT_LOWER");
 
     const result = computeDowngrade({
-      now, currentExpiresAt: user.tierExpiresAt,
+      now,
+      currentExpiresAt: user.tierExpiresAt,
       currentMonthly: monthly[curTier] ?? 0,
       targetMonthly: monthly[targetPlanKey] ?? 0,
       targetTier: targetPlanKey,
@@ -100,9 +107,12 @@ export async function downgradeByCredit(
     });
     await tx.subscriptionEvent.create({
       data: {
-        userId: user.id, type: "DOWNGRADE",
-        fromTier: user.tier ?? "free", toTier: result.tier,
-        fromExpiresAt: user.tierExpiresAt, toExpiresAt: result.expiresAt,
+        userId: user.id,
+        type: "DOWNGRADE",
+        fromTier: user.tier ?? "free",
+        toTier: result.tier,
+        fromExpiresAt: user.tierExpiresAt,
+        toExpiresAt: result.expiresAt,
       },
     });
     invalidateEntitlements();

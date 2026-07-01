@@ -31,8 +31,16 @@ export interface FeatureData {
 }
 
 const EMPTY = {
-  key: "", name: "", description: "", icon: "", category: "", order: 0, enabled: true,
-  valueType: "boolean" as "boolean" | "number" | "enum", enumOptions: [] as string[], unit: "",
+  key: "",
+  name: "",
+  description: "",
+  icon: "",
+  category: "",
+  order: 0,
+  enabled: true,
+  valueType: "boolean" as "boolean" | "number" | "enum",
+  enumOptions: [] as string[],
+  unit: "",
 };
 
 /** Create (initial=null) or edit (initial=row) a Feature. key is read-only on edit. */
@@ -111,7 +119,9 @@ export default function FeatureFormDialog({
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>{isEdit ? t("admin.plans.editFeature") : t("admin.plans.newFeature")}</DialogTitle>
+      <DialogTitle>
+        {isEdit ? t("admin.plans.editFeature") : t("admin.plans.newFeature")}
+      </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <TextField
@@ -175,7 +185,10 @@ export default function FeatureFormDialog({
               onChange={(e) =>
                 setForm({
                   ...form,
-                  enumOptions: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
+                  enumOptions: e.target.value
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
                 })
               }
               fullWidth

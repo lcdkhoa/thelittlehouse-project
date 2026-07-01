@@ -45,7 +45,9 @@ export default function ChangePasswordSection() {
         setForm({ currentPassword: "", newPassword: "", confirm: "" });
       } else {
         const msg =
-          res.status === 400 && typeof json.error === "string" && json.error.toLowerCase().includes("current")
+          res.status === 400 &&
+          typeof json.error === "string" &&
+          json.error.toLowerCase().includes("current")
             ? t("account.password.wrongCurrent")
             : (json.error ?? t("account.password.changeFailed"));
         snackbar.error(msg);
@@ -109,12 +111,7 @@ export default function ChangePasswordSection() {
         <Button
           variant="contained"
           onClick={handleChange}
-          disabled={
-            changing ||
-            !form.currentPassword ||
-            !form.newPassword ||
-            !form.confirm
-          }
+          disabled={changing || !form.currentPassword || !form.newPassword || !form.confirm}
         >
           {changing ? t("account.password.changing") : t("account.password.title")}
         </Button>

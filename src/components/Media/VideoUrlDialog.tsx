@@ -93,12 +93,7 @@ export default function VideoUrlDialog({
         <Box sx={{ minHeight: 24 }}>
           {url.trim() ? (
             source ? (
-              <Chip
-                size="small"
-                color="primary"
-                variant="outlined"
-                label={sourceLabel[source]}
-              />
+              <Chip size="small" color="primary" variant="outlined" label={sourceLabel[source]} />
             ) : (
               <ModernAlert severity="warning">{t("editor.video.invalidUrl")}</ModernAlert>
             )

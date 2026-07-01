@@ -9,13 +9,13 @@ Tài liệu kiến trúc & quyết định kỹ thuật: [`docs/learning-platfor
 
 ## Tính năng chính
 
-| Vai trò | Đường dẫn | Mô tả |
-| ------- | --------- | ----- |
-| Khách | `/` | Landing (thời tiết + mascot); đã đăng nhập → redirect `/courses` |
-| Học viên | `/courses`, `/courses/[slug]` | Danh sách khoá & course player (sidebar module, progress, reading/video/quiz/discussion) |
-| Giáo viên | `/teach` | Soạn khoá, module, bài học; block editor Tiptap; cấu hình gating (mật khẩu, lịch mở) |
-| Admin | `/admin` | Quản lý user, khoá học, broadcast thông báo, xem/reset tiến độ học |
-| Mọi user | `/account`, `/login`, `/signup` | Tài khoản, thiết bị, tuỳ chọn thông báo; đăng nhập email/OAuth/magic link/QR |
+| Vai trò   | Đường dẫn                       | Mô tả                                                                                    |
+| --------- | ------------------------------- | ---------------------------------------------------------------------------------------- |
+| Khách     | `/`                             | Landing (thời tiết + mascot); đã đăng nhập → redirect `/courses`                         |
+| Học viên  | `/courses`, `/courses/[slug]`   | Danh sách khoá & course player (sidebar module, progress, reading/video/quiz/discussion) |
+| Giáo viên | `/teach`                        | Soạn khoá, module, bài học; block editor Tiptap; cấu hình gating (mật khẩu, lịch mở)     |
+| Admin     | `/admin`                        | Quản lý user, khoá học, broadcast thông báo, xem/reset tiến độ học                       |
+| Mọi user  | `/account`, `/login`, `/signup` | Tài khoản, thiết bị, tuỳ chọn thông báo; đăng nhập email/OAuth/magic link/QR             |
 
 - **Auth:** Better Auth — vai trò `admin` > `teacher` > `student`; xác minh email bắt buộc.
 - **Nội dung:** metadata trên PostgreSQL, thân bài reading (ProseMirror JSON) trên Cloudflare R2.
@@ -26,19 +26,19 @@ Tài liệu kiến trúc & quyết định kỹ thuật: [`docs/learning-platfor
 
 ## Công nghệ
 
-| Lớp | Công nghệ |
-| --- | --------- |
-| Framework | **Next.js 16** (App Router) + **React 19** + **TypeScript** |
-| UI | **MUI 9** + Emotion · hệ thiết kế **Lumen** |
-| Font | Be Vietnam Pro (display) · Lexend (body) · JetBrains Mono (code) — `next/font` |
-| Soạn thảo | **Tiptap v3** (`src/components/BlockEditor/`) — JSON → `renderDoc` |
-| Auth | **Better Auth** + Prisma adapter · Upstash Redis (rate limit, tuỳ chọn) |
-| Database | **PostgreSQL** (Supabase) qua **Prisma 7** (`@prisma/adapter-pg`) |
-| Lưu trữ | **Cloudflare R2** (thân bài JSON) · **Cloudinary** (ảnh) |
-| Realtime | **Supabase Realtime** (thông báo) — JWT mint từ Better Auth |
-| Email | Adapter `src/lib/email/` — console (dev) / Resend (prod) |
-| Analytics | Google Analytics 4 (`react-ga4`) — tuỳ chọn |
-| Deploy | **Vercel** |
+| Lớp       | Công nghệ                                                                      |
+| --------- | ------------------------------------------------------------------------------ |
+| Framework | **Next.js 16** (App Router) + **React 19** + **TypeScript**                    |
+| UI        | **MUI 9** + Emotion · hệ thiết kế **Lumen**                                    |
+| Font      | Be Vietnam Pro (display) · Lexend (body) · JetBrains Mono (code) — `next/font` |
+| Soạn thảo | **Tiptap v3** (`src/components/BlockEditor/`) — JSON → `renderDoc`             |
+| Auth      | **Better Auth** + Prisma adapter · Upstash Redis (rate limit, tuỳ chọn)        |
+| Database  | **PostgreSQL** (Supabase) qua **Prisma 7** (`@prisma/adapter-pg`)              |
+| Lưu trữ   | **Cloudflare R2** (thân bài JSON) · **Cloudinary** (ảnh)                       |
+| Realtime  | **Supabase Realtime** (thông báo) — JWT mint từ Better Auth                    |
+| Email     | Adapter `src/lib/email/` — console (dev) / Resend (prod)                       |
+| Analytics | Google Analytics 4 (`react-ga4`) — tuỳ chọn                                    |
+| Deploy    | **Vercel**                                                                     |
 
 ---
 
@@ -83,18 +83,18 @@ Luồng mặc định:
 
 ## Biến môi trường (tóm tắt)
 
-| Nhóm | Biến chính | Bắt buộc |
-| ---- | ---------- | -------- |
-| App | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_GA_MEASUREMENT_ID` | ❌ |
-| Database | `DATABASE_URL`, `DIRECT_URL` | ✅ |
-| Auth | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL` (seed admin) | ✅\* |
-| OAuth | `GOOGLE_*`, `MICROSOFT_*`, `NEXT_PUBLIC_AUTH_*` | ❌ |
-| Email | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM` | ❌ (dev: `console`) |
-| R2 | `CLOUDFLARE_R2_BUCKET`, endpoint, access key, secret | ✅ (nội dung bài) |
-| Cloudinary | `CLOUDINARY_*` | ❌ (upload ảnh) |
-| Redis | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | ❌ |
-| Realtime | `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_JWT_SECRET` | ❌ (thiếu → polling) |
-| Cron | `CRON_SECRET` | ✅ trên Vercel (dọn notification) |
+| Nhóm       | Biến chính                                                          | Bắt buộc                          |
+| ---------- | ------------------------------------------------------------------- | --------------------------------- |
+| App        | `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`              | ❌                                |
+| Database   | `DATABASE_URL`, `DIRECT_URL`                                        | ✅                                |
+| Auth       | `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `ADMIN_EMAIL` (seed admin) | ✅\*                              |
+| OAuth      | `GOOGLE_*`, `MICROSOFT_*`, `NEXT_PUBLIC_AUTH_*`                     | ❌                                |
+| Email      | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`                    | ❌ (dev: `console`)               |
+| R2         | `CLOUDFLARE_R2_BUCKET`, endpoint, access key, secret                | ✅ (nội dung bài)                 |
+| Cloudinary | `CLOUDINARY_*`                                                      | ❌ (upload ảnh)                   |
+| Redis      | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`                | ❌                                |
+| Realtime   | `NEXT_PUBLIC_SUPABASE_*`, `SUPABASE_JWT_SECRET`                     | ❌ (thiếu → polling)              |
+| Cron       | `CRON_SECRET`                                                       | ✅ trên Vercel (dọn notification) |
 
 \* `BETTER_AUTH_*` bắt buộc khi bật auth (mặc định đã bật). Widget thời tiết **không cần** API key.
 
@@ -102,19 +102,19 @@ Luồng mặc định:
 
 ## Scripts
 
-| Lệnh | Mô tả |
-| ---- | ----- |
-| `npm run dev` | Dev server (localhost:3000) |
-| `npm run build` | Build production |
-| `npm run start` | Chạy bản build |
-| `npm run lint` | ESLint toàn repo |
-| `npm run format` | Prettier (ghi đè); `format:check` để chỉ kiểm tra |
-| `npm run db:generate` | Tạo lại Prisma Client sau khi đổi schema |
-| `npm run db:migrate` | `prisma migrate dev` — local, tương tác |
-| `npm run db:migrate:deploy` | Áp migration (CI/production) |
-| `npm run db:seed` | Promote `ADMIN_EMAIL` thành admin (`prisma/seed.ts`) |
-| `npm run db:studio` | Prisma Studio |
-| `npm run db:reset` | Reset + migrate + seed (xoá dữ liệu) |
+| Lệnh                        | Mô tả                                                |
+| --------------------------- | ---------------------------------------------------- |
+| `npm run dev`               | Dev server (localhost:3000)                          |
+| `npm run build`             | Build production                                     |
+| `npm run start`             | Chạy bản build                                       |
+| `npm run lint`              | ESLint toàn repo                                     |
+| `npm run format`            | Prettier (ghi đè); `format:check` để chỉ kiểm tra    |
+| `npm run db:generate`       | Tạo lại Prisma Client sau khi đổi schema             |
+| `npm run db:migrate`        | `prisma migrate dev` — local, tương tác              |
+| `npm run db:migrate:deploy` | Áp migration (CI/production)                         |
+| `npm run db:seed`           | Promote `ADMIN_EMAIL` thành admin (`prisma/seed.ts`) |
+| `npm run db:studio`         | Prisma Studio                                        |
+| `npm run db:reset`          | Reset + migrate + seed (xoá dữ liệu)                 |
 
 > Chưa cấu hình test runner. Sau khi sửa schema: `db:generate` + migration. Migration phá bảng có dữ liệu có thể cần viết tay SQL — xem `CLAUDE.md`.
 
@@ -134,11 +134,11 @@ Course
 
 ### Lưu trữ
 
-| Dữ liệu | Nơi lưu |
-| ------- | ------- |
-| Metadata khoá/module/bài, quiz, discussion, progress, enrollment | PostgreSQL (`littlehouse` schema) |
-| Thân bài Reading (block JSON) | R2: `courses/<courseId>/lessons/<lessonId>.json` |
-| Ảnh / file upload | Cloudinary / R2 |
+| Dữ liệu                                                          | Nơi lưu                                          |
+| ---------------------------------------------------------------- | ------------------------------------------------ |
+| Metadata khoá/module/bài, quiz, discussion, progress, enrollment | PostgreSQL (`littlehouse` schema)                |
+| Thân bài Reading (block JSON)                                    | R2: `courses/<courseId>/lessons/<lessonId>.json` |
+| Ảnh / file upload                                                | Cloudinary / R2                                  |
 
 ### Phân quyền
 
@@ -215,13 +215,13 @@ npm run db:migrate            # local dev
 
 ## Tài liệu
 
-| Tài liệu | Nội dung |
-| -------- | -------- |
+| Tài liệu                                                                   | Nội dung                                       |
+| -------------------------------------------------------------------------- | ---------------------------------------------- |
 | [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md) | North star — vision, phasing, **Decision Log** |
-| [`docs/auth.md`](docs/auth.md) | Better Auth, RBAC, schema, email adapter |
-| [`docs/design_philosophy.md`](docs/design_philosophy.md) | Hệ thiết kế Lumen (màu, type, layout, motion) |
-| [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md) | Biến môi trường |
-| [`docs/notifications.md`](docs/notifications.md) | Hệ thống thông báo in-app |
-| `CLAUDE.md` | Ghi chú kiến trúc cho AI / dev mới |
+| [`docs/auth.md`](docs/auth.md)                                             | Better Auth, RBAC, schema, email adapter       |
+| [`docs/design_philosophy.md`](docs/design_philosophy.md)                   | Hệ thiết kế Lumen (màu, type, layout, motion)  |
+| [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md)                                   | Biến môi trường                                |
+| [`docs/notifications.md`](docs/notifications.md)                           | Hệ thống thông báo in-app                      |
+| `CLAUDE.md`                                                                | Ghi chú kiến trúc cho AI / dev mới             |
 
 > Module **Learning** (blog MDX + `/learning`) và tài liệu `docs/MDX_EDITOR.md` đã **retired** — không còn trong codebase.

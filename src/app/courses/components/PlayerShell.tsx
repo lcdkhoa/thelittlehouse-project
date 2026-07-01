@@ -190,9 +190,7 @@ function Chrome({
             {/* Mobile keeps a compact clock-only chip; desktop shows the full
                 weather/clock widget. While the quiz countdown is up, the mobile
                 clock is hidden (the countdown replaces it). */}
-            {!settings.hideWidgets && !(isMobile && timerActive) ? (
-              <HeaderWeatherWidget />
-            ) : null}
+            {!settings.hideWidgets && !(isMobile && timerActive) ? <HeaderWeatherWidget /> : null}
           </Box>
           <Box
             sx={{

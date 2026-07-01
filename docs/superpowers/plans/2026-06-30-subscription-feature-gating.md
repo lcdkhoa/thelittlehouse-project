@@ -28,11 +28,13 @@
 ### Task 1: Prisma models + migration + device-limit
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (add 3 models after the `User` model block, ~line 65)
 - Modify: `src/lib/device-limit.ts:9`
 - Create (generated): `prisma/migrations/<timestamp>_subscription_plans/migration.sql`
 
 **Interfaces:**
+
 - Produces: Prisma models `Plan`, `Feature`, `PlanFeature` with the fields below; `DEVICE_LIMITS` gains an `ultra` entry.
 
 - [ ] **Step 1: Add the three models to `prisma/schema.prisma`**
@@ -126,11 +128,13 @@ git commit -m "feat(subs): add Plan/Feature/PlanFeature models + ultra device li
 ### Task 2: Feature-key constants + seed data + seed wiring
 
 **Files:**
+
 - Create: `src/configs/features.ts`
 - Create: `prisma/seed-content/plans.ts`
 - Modify: `prisma/seed.ts`
 
 **Interfaces:**
+
 - Produces: `FEATURES` const (string-literal map) + `FeatureKey` type from `src/configs/features.ts`; `SEED_PLANS`, `SEED_FEATURES`, `SEED_MATRIX` from `prisma/seed-content/plans.ts`; `seedPlans()` wired into `prisma/seed.ts`.
 
 - [ ] **Step 1: Create the feature-key constants**
@@ -164,16 +168,46 @@ Create `prisma/seed-content/plans.ts` (mirrors the `seed-content/categories.ts` 
 /** Reference subscription catalog. Admin-editable later via /admin/plans. */
 
 export const SEED_PLANS = [
-  { key: "free", name: "Gói Miễn phí", rank: 0, priceAmount: null, badge: null, order: 0, isActive: true,
-    description: "Bắt đầu học và dạy miễn phí." },
-  { key: "premium", name: "Gói Premium", rank: 1, priceAmount: 99000, badge: "Phổ biến", order: 1, isActive: true,
-    description: "Mở khóa toàn bộ công cụ học tập và giảng dạy." },
-  { key: "ultra", name: "Gói Ultra", rank: 2, priceAmount: 199000, badge: "Tốt nhất", order: 2, isActive: true,
-    description: "Tất cả của Premium, cộng phân tích nâng cao và xuất dữ liệu." },
+  {
+    key: "free",
+    name: "Gói Miễn phí",
+    rank: 0,
+    priceAmount: null,
+    badge: null,
+    order: 0,
+    isActive: true,
+    description: "Bắt đầu học và dạy miễn phí.",
+  },
+  {
+    key: "premium",
+    name: "Gói Premium",
+    rank: 1,
+    priceAmount: 99000,
+    badge: "Phổ biến",
+    order: 1,
+    isActive: true,
+    description: "Mở khóa toàn bộ công cụ học tập và giảng dạy.",
+  },
+  {
+    key: "ultra",
+    name: "Gói Ultra",
+    rank: 2,
+    priceAmount: 199000,
+    badge: "Tốt nhất",
+    order: 2,
+    isActive: true,
+    description: "Tất cả của Premium, cộng phân tích nâng cao và xuất dữ liệu.",
+  },
 ] as const;
 
 export const SEED_FEATURES = [
-  { key: "rich_editor_math", name: "Soạn nội dung nâng cao (công thức toán / ký hiệu / màu)", category: "Giảng dạy", icon: "FunctionsOutlined", order: 0 },
+  {
+    key: "rich_editor_math",
+    name: "Soạn nội dung nâng cao (công thức toán / ký hiệu / màu)",
+    category: "Giảng dạy",
+    icon: "FunctionsOutlined",
+    order: 0,
+  },
 ] as const;
 
 /** Explicit matrix: which feature keys each plan unlocks (Hướng B). */
@@ -255,10 +289,12 @@ git commit -m "feat(subs): feature-key constants + seed plans/features/matrix"
 ### Task 3: Entitlements core (pure logic) + tsx test [TDD]
 
 **Files:**
+
 - Create: `scripts/test-entitlements.ts`
 - Create: `src/lib/entitlements-core.ts`
 
 **Interfaces:**
+
 - Produces (from `entitlements-core.ts`):
   - `interface Catalog { plans: PlanInfo[]; matrix: Record<string, string[]> }` where `PlanInfo = { key: string; name: string; rank: number }` and `matrix` maps `planKey → enabled featureKeys`.
   - `class FeatureError extends Error { status: 403; feature: string; requiredPlan: { key: string; name: string } | null }`
@@ -309,10 +345,17 @@ check("free plan unlocks only a", () => {
   assert.deepEqual(resolveFeatureKeys(catalog, { planKey: "free", isAdmin: false }).sort(), ["a"]);
 });
 check("premium plan unlocks a,b", () => {
-  assert.deepEqual(resolveFeatureKeys(catalog, { planKey: "premium", isAdmin: false }).sort(), ["a", "b"]);
+  assert.deepEqual(resolveFeatureKeys(catalog, { planKey: "premium", isAdmin: false }).sort(), [
+    "a",
+    "b",
+  ]);
 });
 check("admin unlocks everything regardless of plan", () => {
-  assert.deepEqual(resolveFeatureKeys(catalog, { planKey: "free", isAdmin: true }).sort(), ["a", "b", "c"]);
+  assert.deepEqual(resolveFeatureKeys(catalog, { planKey: "free", isAdmin: true }).sort(), [
+    "a",
+    "b",
+    "c",
+  ]);
 });
 check("unknown plan key falls back to free", () => {
   assert.deepEqual(resolveFeatureKeys(catalog, { planKey: "ghost", isAdmin: false }).sort(), ["a"]);
@@ -461,10 +504,12 @@ git commit -m "feat(subs): entitlement core logic + tsx test"
 ### Task 4: Entitlements server wrapper + FeatureError handling
 
 **Files:**
+
 - Create: `src/lib/entitlements.ts`
 - Modify: `src/lib/api-helpers.ts` (add a `FeatureError` branch to `handleApiError`)
 
 **Interfaces:**
+
 - Consumes: `Catalog`, `FeatureError`, `buildSnapshot`, `resolveFeatureKeys`, `resolveRequiredPlan`, `EntitlementSnapshot` from `entitlements-core.ts`; `prisma` from `@/lib/prisma`; `AuthUser`, `getAuthContext` from `@/lib/auth`.
 - Produces:
   - `getCatalog(): Promise<{ catalog: Catalog; features: { key: string; name: string }[] }>` (TTL-cached)
@@ -581,8 +626,8 @@ In `src/lib/auth.ts`, add `tier` to `AuthUser` and populate it in `getAuthContex
 Add to the `AuthUser` interface (after `role: Role;`, ~line 21):
 
 ```ts
-  /** Subscription tier (Plan.key). Defaults to "free". */
-  tier: string;
+/** Subscription tier (Plan.key). Defaults to "free". */
+tier: string;
 ```
 
 In `getAuthContext` (the returned `user` object, ~line 77) add:
@@ -608,18 +653,18 @@ import { FeatureError } from "./entitlements-core";
 ```
 
 ```ts
-  if (error instanceof FeatureError) {
-    return NextResponse.json(
-      {
-        success: false,
-        error: error.message,
-        code: "FEATURE_LOCKED",
-        feature: error.feature,
-        requiredPlan: error.requiredPlan,
-      },
-      { status: 403 },
-    );
-  }
+if (error instanceof FeatureError) {
+  return NextResponse.json(
+    {
+      success: false,
+      error: error.message,
+      code: "FEATURE_LOCKED",
+      feature: error.feature,
+      requiredPlan: error.requiredPlan,
+    },
+    { status: 403 },
+  );
+}
 ```
 
 - [ ] **Step 4: Verify build + commit**
@@ -637,9 +682,11 @@ git commit -m "feat(subs): server entitlement layer + requireFeature + FEATURE_L
 ### Task 5: Validation schemas + tier enum fix
 
 **Files:**
+
 - Modify: `src/lib/validation.ts`
 
 **Interfaces:**
+
 - Produces: `planCreateSchema`, `planUpdateSchema`, `featureCreateSchema`, `featureUpdateSchema`, `planFeatureSetSchema`; `adminUpdateUserSchema.tier` accepts `ultra`.
 
 - [ ] **Step 1: Fix the `tier` enum on `adminUpdateUserSchema`**
@@ -704,6 +751,7 @@ git commit -m "feat(subs): validation schemas for plans/features/matrix + ultra 
 ### Task 6: Admin API routes
 
 **Files:**
+
 - Create: `src/app/api/admin/plans/route.ts` (GET list, POST create)
 - Create: `src/app/api/admin/plans/[id]/route.ts` (PATCH, DELETE)
 - Create: `src/app/api/admin/features/route.ts` (GET list, POST create)
@@ -711,6 +759,7 @@ git commit -m "feat(subs): validation schemas for plans/features/matrix + ultra 
 - Create: `src/app/api/admin/plan-features/route.ts` (PUT set cell)
 
 **Interfaces:**
+
 - Consumes: `requireAdmin`, `handleApiError`, `jsonOk`, `jsonError`, `prisma`, `logAdminAction`, `invalidateEntitlements`, and the schemas from Task 5.
 - Produces: REST endpoints. Every mutation calls `invalidateEntitlements()` and `logAdminAction(...)`.
 
@@ -779,7 +828,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const data = planUpdateSchema.parse(await req.json());
     const plan = await prisma.plan.update({ where: { id }, data });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "plan.update", detail: { plan: plan.key, changed: data } });
+    await logAdminAction({
+      actor: admin,
+      action: "plan.update",
+      detail: { plan: plan.key, changed: data },
+    });
     return jsonOk(plan);
   } catch (error) {
     return handleApiError(error, "PATCH /api/admin/plans/[id]");
@@ -832,7 +885,11 @@ export async function POST(req: NextRequest) {
     const data = featureCreateSchema.parse(await req.json());
     const feature = await prisma.feature.create({ data });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "feature.create", detail: { feature: feature.key } });
+    await logAdminAction({
+      actor: admin,
+      action: "feature.create",
+      detail: { feature: feature.key },
+    });
     return jsonOk(feature, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/admin/features");
@@ -865,7 +922,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const data = featureUpdateSchema.parse(await req.json());
     const feature = await prisma.feature.update({ where: { id }, data });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "feature.update", detail: { feature: feature.key, changed: data } });
+    await logAdminAction({
+      actor: admin,
+      action: "feature.update",
+      detail: { feature: feature.key, changed: data },
+    });
     return jsonOk(feature);
   } catch (error) {
     return handleApiError(error, "PATCH /api/admin/features/[id]");
@@ -878,7 +939,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const admin = await requireAdmin(req);
     const feature = await prisma.feature.delete({ where: { id } });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "feature.delete", detail: { feature: feature.key } });
+    await logAdminAction({
+      actor: admin,
+      action: "feature.delete",
+      detail: { feature: feature.key },
+    });
     return jsonOk({ id });
   } catch (error) {
     return handleApiError(error, "DELETE /api/admin/features/[id]");
@@ -940,12 +1005,14 @@ git commit -m "feat(subs): admin CRUD APIs for plans/features/matrix"
 ### Task 7: Admin UI — plans/features/matrix editor + nav + i18n
 
 **Files:**
+
 - Create: `src/app/admin/plans/page.tsx` (server: fetch + render)
 - Create: `src/app/admin/plans/PlansManager.tsx` (client: matrix toggles + plan/feature lists)
 - Modify: `src/app/admin/components/AdminNav.tsx` (add the Plans tab)
 - Modify: `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts` (add `admin.nav.plans` + `admin.plans.*`)
 
 **Interfaces:**
+
 - Consumes: admin APIs from Task 6.
 - Produces: an `/admin/plans` screen where an admin toggles matrix cells (writes go through `PUT /api/admin/plan-features`).
 
@@ -1022,7 +1089,12 @@ export default async function AdminPlansPage() {
       <PageHeader title={t("admin.plans.title")} subtitle={t("admin.plans.subtitle")} />
       <PlansManager
         plans={plans.map((p) => ({ id: p.id, key: p.key, name: p.name, rank: p.rank }))}
-        features={features.map((f) => ({ id: f.id, key: f.key, name: f.name, category: f.category }))}
+        features={features.map((f) => ({
+          id: f.id,
+          key: f.key,
+          name: f.name,
+          category: f.category,
+        }))}
         enabledCells={[...enabled]}
       />
     </PageContainer>
@@ -1038,12 +1110,32 @@ Create `src/app/admin/plans/PlansManager.tsx`:
 "use client";
 
 import { useState } from "react";
-import { Box, Checkbox, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import {
+  Box,
+  Checkbox,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
-interface PlanRow { id: string; key: string; name: string; rank: number }
-interface FeatureRow { id: string; key: string; name: string; category: string | null }
+interface PlanRow {
+  id: string;
+  key: string;
+  name: string;
+  rank: number;
+}
+interface FeatureRow {
+  id: string;
+  key: string;
+  name: string;
+  category: string | null;
+}
 
 export default function PlansManager({
   plans,
@@ -1143,7 +1235,7 @@ export default function PlansManager({
 
 > NOTE: confirm `useSnackbar` exposes `notify(message, severity)` — check `src/contexts/SnackbarContext.tsx` and match its actual API (it may be `enqueue`/`show`). Adjust the two `notify(...)` calls to the real signature.
 >
-> This task ships the **matrix editor** (the core deliverable). Plan/feature *create/edit/delete* forms reuse the Task 6 APIs and can be added later; the seed already provides plans + features to toggle. If you want CRUD forms now, add them as a follow-up — they are not required for gating to work.
+> This task ships the **matrix editor** (the core deliverable). Plan/feature _create/edit/delete_ forms reuse the Task 6 APIs and can be added later; the seed already provides plans + features to toggle. If you want CRUD forms now, add them as a follow-up — they are not required for gating to work.
 
 - [ ] **Step 5: Verify + commit**
 
@@ -1162,11 +1254,13 @@ git commit -m "feat(subs): admin plans/features matrix editor + nav + i18n"
 ### Task 8: Client entitlement provider + layout wiring
 
 **Files:**
+
 - Create: `src/contexts/EntitlementContext.tsx`
 - Modify: `src/app/layout.tsx` (resolve user + snapshot server-side, pass to Providers)
 - Modify: `src/app/Providers.tsx` (accept `entitlements` prop, mount `EntitlementProvider`)
 
 **Interfaces:**
+
 - Consumes: `EntitlementSnapshot` from `entitlements-core.ts`; `getCurrentUser` from `@/lib/auth`; `getEntitlementSnapshot` from `@/lib/entitlements`.
 - Produces:
   - `EntitlementProvider({ snapshot, children })`
@@ -1180,7 +1274,15 @@ Create `src/contexts/EntitlementContext.tsx`:
 ```tsx
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import type { EntitlementSnapshot, FeatureCatalogEntry } from "@/lib/entitlements-core";
 import UpgradeModal from "@/components/UpgradeModal";
 
@@ -1228,7 +1330,9 @@ export function EntitlementProvider({
   const requiredPlanFor = useCallback(
     (key: string) => {
       const e = byKey.get(key);
-      return e?.requiredPlanKey ? { key: e.requiredPlanKey, name: e.requiredPlanName ?? e.requiredPlanKey } : null;
+      return e?.requiredPlanKey
+        ? { key: e.requiredPlanKey, name: e.requiredPlanName ?? e.requiredPlanKey }
+        : null;
     },
     [byKey],
   );
@@ -1243,14 +1347,21 @@ export function EntitlementProvider({
   useEffect(() => {
     function handler(e: Event) {
       const detail = (e as CustomEvent<UpgradeTarget>).detail;
-      if (detail?.feature) setTarget({ feature: detail.feature, requiredPlan: detail.requiredPlan });
+      if (detail?.feature)
+        setTarget({ feature: detail.feature, requiredPlan: detail.requiredPlan });
     }
     window.addEventListener("feature-locked", handler);
     return () => window.removeEventListener("feature-locked", handler);
   }, []);
 
   const value = useMemo<EntitlementContextValue>(
-    () => ({ planKey: snapshot.planKey, isAdmin: snapshot.isAdmin, has, requiredPlanFor, openUpgrade }),
+    () => ({
+      planKey: snapshot.planKey,
+      isAdmin: snapshot.isAdmin,
+      has,
+      requiredPlanFor,
+      openUpgrade,
+    }),
     [snapshot.planKey, snapshot.isAdmin, has, requiredPlanFor, openUpgrade],
   );
 
@@ -1296,14 +1407,16 @@ import { getEntitlementSnapshot } from "@/lib/entitlements";
 In `RootLayout`, after `const locale = await getLocale();`:
 
 ```ts
-  const user = await getCurrentUser();
-  const entitlements = await getEntitlementSnapshot(user);
+const user = await getCurrentUser();
+const entitlements = await getEntitlementSnapshot(user);
 ```
 
 Pass it to `Providers`:
 
 ```tsx
-        <Providers initialLocale={locale} entitlements={entitlements}>{children}</Providers>
+<Providers initialLocale={locale} entitlements={entitlements}>
+  {children}
+</Providers>
 ```
 
 - [ ] **Step 3: Mount the provider in `Providers.tsx`**
@@ -1332,13 +1445,13 @@ export default function Providers({
 Wrap the existing `LocaleProvider` subtree with `EntitlementProvider` (inside `AuthProvider`):
 
 ```tsx
-              <AuthProvider>
-                <EntitlementProvider snapshot={entitlements}>
-                  <LocaleProvider initialLocale={initialLocale}>
-                    {/* ...existing Grid/Header/ClientWrapper... */}
-                  </LocaleProvider>
-                </EntitlementProvider>
-              </AuthProvider>
+<AuthProvider>
+  <EntitlementProvider snapshot={entitlements}>
+    <LocaleProvider initialLocale={initialLocale}>
+      {/* ...existing Grid/Header/ClientWrapper... */}
+    </LocaleProvider>
+  </EntitlementProvider>
+</AuthProvider>
 ```
 
 - [ ] **Step 4: Verify + commit** (build will pass once Task 9's UpgradeModal exists)
@@ -1353,12 +1466,14 @@ git commit -m "feat(subs): client entitlement provider + layout wiring"
 ### Task 9: FeatureGate + UpgradeModal + apiFetch interceptor + i18n
 
 **Files:**
+
 - Create: `src/components/UpgradeModal/index.tsx`
 - Create: `src/components/FeatureGate/index.tsx`
 - Create: `src/lib/api-fetch.ts`
 - Modify: `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts` (add `subscription.*`)
 
 **Interfaces:**
+
 - Consumes: `useEntitlements`/`useFeature` from `EntitlementContext`; `useTranslation` from LocaleContext.
 - Produces:
   - `UpgradeModal({ open, feature, requiredPlan, onClose })`
@@ -1403,7 +1518,14 @@ Create `src/components/UpgradeModal/index.tsx`:
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle } from "@mui/material";
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+} from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /** Global upgrade prompt. Mounted once by EntitlementProvider; opened either by
@@ -1553,11 +1675,13 @@ git commit -m "feat(subs): FeatureGate + UpgradeModal + apiFetch interceptor + i
 ### Task 10: Public pricing page + i18n
 
 **Files:**
+
 - Create: `src/app/pricing/page.tsx` (server: fetch catalog + current plan)
 - Create: `src/app/pricing/PricingTable.tsx` (client: comparison matrix + CTAs)
 - Modify: `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts` (add `pricing.*`)
 
 **Interfaces:**
+
 - Consumes: `prisma`, `getCurrentUser`. Renders the same Plan/Feature/PlanFeature data the admin edits.
 - Produces: `/pricing` page (public; gets the app shell/header via the root layout).
 
@@ -1606,13 +1730,18 @@ export default async function PricingPage() {
   const t = await getT();
   const user = await getCurrentUser();
   const [plans, features] = await Promise.all([
-    prisma.plan.findMany({ where: { isActive: true }, orderBy: { order: "asc" }, include: { features: true } }),
+    prisma.plan.findMany({
+      where: { isActive: true },
+      orderBy: { order: "asc" },
+      include: { features: true },
+    }),
     prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
   ]);
 
   // (planId,featureId) → enabled
   const enabled = new Set<string>();
-  for (const p of plans) for (const pf of p.features) if (pf.enabled) enabled.add(`${p.id}:${pf.featureId}`);
+  for (const p of plans)
+    for (const pf of p.features) if (pf.enabled) enabled.add(`${p.id}:${pf.featureId}`);
 
   return (
     <PageContainer tier="wide">
@@ -1628,7 +1757,12 @@ export default async function PricingPage() {
           badge: p.badge,
           description: p.description,
         }))}
-        features={features.map((f) => ({ id: f.id, key: f.key, name: f.name, category: f.category }))}
+        features={features.map((f) => ({
+          id: f.id,
+          key: f.key,
+          name: f.name,
+          category: f.category,
+        }))}
         enabledCells={[...enabled]}
       />
     </PageContainer>
@@ -1646,14 +1780,35 @@ Create `src/app/pricing/PricingTable.tsx`:
 import { useRouter } from "next/navigation";
 import CheckIcon from "@mui/icons-material/Check";
 import RemoveIcon from "@mui/icons-material/Remove";
-import { Box, Button, Chip, Paper, Table, TableBody, TableCell, TableHead, TableRow, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  Chip,
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface PlanCol {
-  id: string; key: string; name: string; rank: number;
-  priceAmount: number | null; badge: string | null; description: string | null;
+  id: string;
+  key: string;
+  name: string;
+  rank: number;
+  priceAmount: number | null;
+  badge: string | null;
+  description: string | null;
 }
-interface FeatureRow { id: string; key: string; name: string; category: string | null }
+interface FeatureRow {
+  id: string;
+  key: string;
+  name: string;
+  category: string | null;
+}
 
 export default function PricingTable({
   currentPlanKey,
@@ -1687,7 +1842,9 @@ export default function PricingTable({
                   <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
                     {p.name}
                   </Typography>
-                  {p.badge && <Chip label={p.badge} size="small" color="primary" sx={{ mt: 0.5 }} />}
+                  {p.badge && (
+                    <Chip label={p.badge} size="small" color="primary" sx={{ mt: 0.5 }} />
+                  )}
                   <Typography variant="h6" sx={{ mt: 0.5 }}>
                     {priceLabel(p)}
                   </Typography>
@@ -1747,11 +1904,13 @@ git commit -m "feat(subs): public /pricing comparison page + i18n"
 ### Task 11: Upgrade placeholder + /account/payment update + i18n
 
 **Files:**
+
 - Create: `src/app/upgrade/page.tsx` (public placeholder checkout)
 - Modify: `src/app/account/payment/page.tsx` (show current plan + link to /pricing)
 - Modify: `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts` (add `upgrade.*`)
 
 **Interfaces:**
+
 - Consumes: `getCurrentUser`, `prisma` (to resolve the user's plan name on the payment page).
 - Produces: `/upgrade` placeholder; `/account/payment` shows the current plan.
 
@@ -1802,7 +1961,9 @@ export default async function UpgradePage({
 }) {
   const t = await getT();
   const { plan: planKey } = await searchParams;
-  const plan = planKey ? await prisma.plan.findUnique({ where: { key: planKey }, select: { name: true } }) : null;
+  const plan = planKey
+    ? await prisma.plan.findUnique({ where: { key: planKey }, select: { name: true } })
+    : null;
 
   return (
     <PageContainer tier="narrow">
@@ -1836,7 +1997,10 @@ import { prisma } from "@/lib/prisma";
 // ...inside the page component (server):
 const t = await getT();
 const user = await getCurrentUser();
-const plan = await prisma.plan.findUnique({ where: { key: user?.tier ?? "free" }, select: { name: true } });
+const plan = await prisma.plan.findUnique({
+  where: { key: user?.tier ?? "free" },
+  select: { name: true },
+});
 
 // ...in the JSX:
 <Paper sx={{ p: 3 }}>
@@ -1846,7 +2010,7 @@ const plan = await prisma.plan.findUnique({ where: { key: user?.tier ?? "free" }
   <Button component={Link} href="/pricing" variant="contained">
     {t("pricing.title")}
   </Button>
-</Paper>
+</Paper>;
 ```
 
 - [ ] **Step 4: Verify + commit**
@@ -1866,6 +2030,7 @@ git commit -m "feat(subs): upgrade placeholder + account/payment current-plan vi
 ### Task 12: Documentation refresh
 
 **Files:**
+
 - Modify: `CLAUDE.md` (correct stale schema/model facts)
 - Modify: `docs/learning-platform-redesign.md` (add a Decision Log entry)
 - Modify: `docs/auth.md` (role RBAC vs tier entitlement)
@@ -1875,6 +2040,7 @@ git commit -m "feat(subs): upgrade placeholder + account/payment current-plan vi
 - [ ] **Step 1: Correct CLAUDE.md**
 
 In `CLAUDE.md`, fix the stale facts the spec identified:
+
 - Replace mentions of the `mayguy` Postgres schema with **`littlehouse`** (search for `mayguy`).
 - Replace the "schema now has just two models, `User` and `Learning`" description with the current reality: `User` plus the course-platform models (`Course`, `Module`, `Section`, `Lesson`, `Quiz`, …) and the new `Plan`, `Feature`, `PlanFeature`.
 - Add a short "Subscription / entitlements" bullet under Architecture pointing at `src/lib/entitlements.ts`, `src/configs/features.ts`, `<FeatureGate>`, and `/pricing`.
@@ -1885,7 +2051,7 @@ In `docs/learning-platform-redesign.md`, append a new decision (use the next D-n
 
 - [ ] **Step 3: Note the RBAC vs entitlement distinction in auth.md**
 
-In `docs/auth.md`, add a short subsection: **role-based RBAC** (`requirePermission`, capability matrix — what a role may *do*) is orthogonal to **tier-based entitlement** (`requireFeature`, `PlanFeature` matrix — which *features* a plan unlocks). A request can pass RBAC but fail entitlement, and vice versa.
+In `docs/auth.md`, add a short subsection: **role-based RBAC** (`requirePermission`, capability matrix — what a role may _do_) is orthogonal to **tier-based entitlement** (`requireFeature`, `PlanFeature` matrix — which _features_ a plan unlocks). A request can pass RBAC but fail entitlement, and vice versa.
 
 - [ ] **Step 4: Commit**
 
@@ -1899,6 +2065,7 @@ git commit -m "docs: refresh schema facts + subscription decision log + RBAC vs 
 ## Self-Review
 
 **Spec coverage:**
+
 - §3 Data model → Task 1 (+ Task 2 keys/seed). ✓
 - §4 Server core (getEntitlements, cache+invalidate, requireFeature, FeatureError, handleApiError) → Tasks 3, 4. ✓
 - §5 Client core (FEATURES const, provider, useFeature, FeatureGate, apiFetch interceptor) → Tasks 2, 8, 9. ✓
@@ -1909,7 +2076,7 @@ git commit -m "docs: refresh schema facts + subscription decision log + RBAC vs 
 - §10 Testing (tsx script) → Task 3. ✓
 - §11 Docs → Task 12. ✓
 
-**Placeholder scan:** No "TBD/TODO" steps. Three NOTE callouts ask the implementer to *confirm* an existing external API (`useSnackbar` signature, `tier` on the Better Auth session, `PageContainer` tier prop) rather than leaving logic unwritten — these are real integration-verification steps, not placeholders.
+**Placeholder scan:** No "TBD/TODO" steps. Three NOTE callouts ask the implementer to _confirm_ an existing external API (`useSnackbar` signature, `tier` on the Better Auth session, `PageContainer` tier prop) rather than leaving logic unwritten — these are real integration-verification steps, not placeholders.
 
 **Type consistency:** `EntitlementSnapshot` / `FeatureCatalogEntry` shapes match between `entitlements-core.ts` (Task 3), the server `getEntitlementSnapshot` (Task 4), the provider (Task 8), and the components (Task 9). `requiredPlan: { key, name } | null` is used consistently across `FeatureError`, the API body, the event detail, and `useFeature`. The `feature-locked` CustomEvent detail shape matches between `api-fetch.ts` (dispatch, Task 9) and `EntitlementContext` (listen, Task 8). Matrix cell key format `"${planId}:${featureId}"` is consistent across admin page (Task 7) and pricing page (Task 10).
 

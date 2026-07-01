@@ -23,10 +23,12 @@
 ### Task 1: Prisma models + migration
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (add 3 models, 2 `User` columns + 2 relations)
 - Create: `prisma/migrations/20260630030000_add_payment_models/migration.sql` (timestamp must sort AFTER the existing `20260630020000_quiz_attempt`)
 
 **Interfaces:**
+
 - Produces: Prisma models `PlanPrice`, `Order`, `SubscriptionEvent`; `User.tierExpiresAt: DateTime?`, `User.expiryReminderFor: DateTime?`; relations `User.orders`, `User.subscriptionEvents`, `Plan.prices`.
 
 - [ ] **Step 1: Add the two `User` columns + relations**
@@ -207,10 +209,12 @@ git commit -m "feat(payment): add PlanPrice, Order, SubscriptionEvent models + t
 ### Task 2: Seed `PlanPrice` rows
 
 **Files:**
+
 - Modify: `prisma/seed-content/plans.ts` (add `SEED_PLAN_PRICES`)
 - Modify: `prisma/seed.ts` (add `seedPlanPrices()`; call it in `main`)
 
 **Interfaces:**
+
 - Consumes: `SEED_PLANS` (existing), Prisma `planPrice` model (Task 1).
 - Produces: `SEED_PLAN_PRICES: { planKey: string; interval: "MONTH" | "YEAR"; amount: number }[]`.
 
@@ -222,9 +226,9 @@ Append at the end of the file:
 /** Purchasable prices per plan per interval (VND). Yearly ≈ 20% off (10 months). */
 export const SEED_PLAN_PRICES: { planKey: string; interval: "MONTH" | "YEAR"; amount: number }[] = [
   { planKey: "premium", interval: "MONTH", amount: 99000 },
-  { planKey: "premium", interval: "YEAR", amount: 990000 },   // 99k × 10
+  { planKey: "premium", interval: "YEAR", amount: 990000 }, // 99k × 10
   { planKey: "ultra", interval: "MONTH", amount: 199000 },
-  { planKey: "ultra", interval: "YEAR", amount: 1990000 },    // 199k × 10
+  { planKey: "ultra", interval: "YEAR", amount: 1990000 }, // 199k × 10
 ];
 ```
 
@@ -276,9 +280,11 @@ Expected: ends with "✓ Seeded 4 plan prices" and exits 0.
 - [ ] **Step 4: Verify rows exist**
 
 Run:
+
 ```bash
 npx tsx -e "import {PrismaClient} from '@prisma/client'; import {PrismaPg} from '@prisma/adapter-pg'; import {config} from 'dotenv'; config({path:'.env.local'}); const p=new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})}); p.planPrice.findMany({orderBy:[{planId:'asc'},{interval:'asc'}]}).then(r=>{console.log(r.map(x=>({i:x.interval,a:x.amount})));process.exit(0)})"
 ```
+
 Expected: prints 4 rows with amounts 99000, 990000, 199000, 1990000.
 
 - [ ] **Step 5: Commit**
@@ -293,11 +299,13 @@ git commit -m "feat(payment): seed monthly + yearly PlanPrice rows for premium/u
 ### Task 3: Pure proration / lifecycle core (TDD)
 
 **Files:**
+
 - Create: `src/lib/subscription-core.ts`
 - Test: `scripts/test-subscription-core.ts`
 - Modify: `package.json` (add `test:subscription` script)
 
 **Interfaces:**
+
 - Produces (all pure, no DB, no `server-only`):
   - `TERM_DAYS: Record<string, number>` = `{ MONTH: 30, YEAR: 365 }`
   - `canonicalDailyRate(monthlyAmount: number): number`
@@ -315,17 +323,29 @@ Create `scripts/test-subscription-core.ts`:
 ```ts
 import assert from "node:assert";
 import {
-  TERM_DAYS, canonicalDailyRate, remainingDays, effectiveTier, addDays,
-  computeGrant, computeDowngrade,
+  TERM_DAYS,
+  canonicalDailyRate,
+  remainingDays,
+  effectiveTier,
+  addDays,
+  computeGrant,
+  computeDowngrade,
 } from "../src/lib/subscription-core";
 
 const NOW = new Date("2026-06-01T00:00:00.000Z");
 const MONTHLY = { free: 0, premium: 99000, ultra: 199000 };
 const RANKS = { free: 0, premium: 1, ultra: 2 };
 let passed = 0;
-function check(name: string, fn: () => void) { fn(); passed++; console.log("✓", name); }
+function check(name: string, fn: () => void) {
+  fn();
+  passed++;
+  console.log("✓", name);
+}
 
-check("TERM_DAYS", () => { assert.equal(TERM_DAYS.MONTH, 30); assert.equal(TERM_DAYS.YEAR, 365); });
+check("TERM_DAYS", () => {
+  assert.equal(TERM_DAYS.MONTH, 30);
+  assert.equal(TERM_DAYS.YEAR, 365);
+});
 
 check("canonicalDailyRate = monthly/30", () => {
   assert.equal(canonicalDailyRate(99000), 3300);
@@ -344,47 +364,90 @@ check("effectiveTier: expired paid → free", () => {
 });
 
 check("first buy from free (MONTH)", () => {
-  const r = computeGrant({ now: NOW, currentTier: "free", currentExpiresAt: null, currentMonthly: null,
-    purchasedTier: "premium", purchasedMonthly: MONTHLY.premium, interval: "MONTH", ranks: RANKS });
+  const r = computeGrant({
+    now: NOW,
+    currentTier: "free",
+    currentExpiresAt: null,
+    currentMonthly: null,
+    purchasedTier: "premium",
+    purchasedMonthly: MONTHLY.premium,
+    interval: "MONTH",
+    ranks: RANKS,
+  });
   assert.equal(r.eventType, "GRANT");
   assert.equal(r.tier, "premium");
   assert.equal(r.expiresAt.getTime(), addDays(NOW, 30).getTime());
 });
 
 check("first buy from free (YEAR)", () => {
-  const r = computeGrant({ now: NOW, currentTier: "free", currentExpiresAt: null, currentMonthly: null,
-    purchasedTier: "ultra", purchasedMonthly: MONTHLY.ultra, interval: "YEAR", ranks: RANKS });
+  const r = computeGrant({
+    now: NOW,
+    currentTier: "free",
+    currentExpiresAt: null,
+    currentMonthly: null,
+    purchasedTier: "ultra",
+    purchasedMonthly: MONTHLY.ultra,
+    interval: "YEAR",
+    ranks: RANKS,
+  });
   assert.equal(r.expiresAt.getTime(), addDays(NOW, 365).getTime());
 });
 
 check("renew same plan stacks onto current expiry", () => {
   const exp = addDays(NOW, 15);
-  const r = computeGrant({ now: NOW, currentTier: "premium", currentExpiresAt: exp, currentMonthly: MONTHLY.premium,
-    purchasedTier: "premium", purchasedMonthly: MONTHLY.premium, interval: "MONTH", ranks: RANKS });
+  const r = computeGrant({
+    now: NOW,
+    currentTier: "premium",
+    currentExpiresAt: exp,
+    currentMonthly: MONTHLY.premium,
+    purchasedTier: "premium",
+    purchasedMonthly: MONTHLY.premium,
+    interval: "MONTH",
+    ranks: RANKS,
+  });
   assert.equal(r.eventType, "RENEW");
-  assert.equal(r.expiresAt.getTime(), addDays(exp, 30).getTime());  // 45 days from now
+  assert.equal(r.expiresAt.getTime(), addDays(exp, 30).getTime()); // 45 days from now
 });
 
 check("upgrade premium→ultra: now + 30 + floor(rem * 99/199)", () => {
-  const r = computeGrant({ now: NOW, currentTier: "premium", currentExpiresAt: addDays(NOW, 15),
-    currentMonthly: MONTHLY.premium, purchasedTier: "ultra", purchasedMonthly: MONTHLY.ultra,
-    interval: "MONTH", ranks: RANKS });
+  const r = computeGrant({
+    now: NOW,
+    currentTier: "premium",
+    currentExpiresAt: addDays(NOW, 15),
+    currentMonthly: MONTHLY.premium,
+    purchasedTier: "ultra",
+    purchasedMonthly: MONTHLY.ultra,
+    interval: "MONTH",
+    ranks: RANKS,
+  });
   assert.equal(r.eventType, "UPGRADE");
   // bonus = floor(15 * 3300 / 6633.33) = floor(7.46) = 7
   assert.equal(r.expiresAt.getTime(), addDays(NOW, 37).getTime());
 });
 
 check("expired current is treated as first buy, not renew", () => {
-  const r = computeGrant({ now: NOW, currentTier: "premium", currentExpiresAt: addDays(NOW, -3),
-    currentMonthly: MONTHLY.premium, purchasedTier: "premium", purchasedMonthly: MONTHLY.premium,
-    interval: "MONTH", ranks: RANKS });
+  const r = computeGrant({
+    now: NOW,
+    currentTier: "premium",
+    currentExpiresAt: addDays(NOW, -3),
+    currentMonthly: MONTHLY.premium,
+    purchasedTier: "premium",
+    purchasedMonthly: MONTHLY.premium,
+    interval: "MONTH",
+    ranks: RANKS,
+  });
   assert.equal(r.eventType, "GRANT");
   assert.equal(r.expiresAt.getTime(), addDays(NOW, 30).getTime());
 });
 
 check("downgrade ultra→premium: cheaper ⇒ more days", () => {
-  const r = computeDowngrade({ now: NOW, currentExpiresAt: addDays(NOW, 10),
-    currentMonthly: MONTHLY.ultra, targetMonthly: MONTHLY.premium, targetTier: "premium" });
+  const r = computeDowngrade({
+    now: NOW,
+    currentExpiresAt: addDays(NOW, 10),
+    currentMonthly: MONTHLY.ultra,
+    targetMonthly: MONTHLY.premium,
+    targetTier: "premium",
+  });
   assert.equal(r.tier, "premium");
   // days = floor(10 * 6633.33 / 3300) = floor(20.1) = 20
   assert.equal(r.expiresAt.getTime(), addDays(NOW, 20).getTime());
@@ -415,13 +478,13 @@ export const TERM_DAYS: Record<string, number> = { MONTH: 30, YEAR: 365 };
 
 export interface GrantInput {
   now: Date;
-  currentTier: string;            // effective tier (caller passes free if expired)
+  currentTier: string; // effective tier (caller passes free if expired)
   currentExpiresAt: Date | null;
-  currentMonthly: number | null;  // MONTH price of current tier; null if free
+  currentMonthly: number | null; // MONTH price of current tier; null if free
   purchasedTier: string;
-  purchasedMonthly: number;       // MONTH price of purchased plan
-  interval: string;               // "MONTH" | "YEAR"
-  ranks: Record<string, number>;  // tier → rank
+  purchasedMonthly: number; // MONTH price of purchased plan
+  interval: string; // "MONTH" | "YEAR"
+  ranks: Record<string, number>; // tier → rank
 }
 export interface GrantResult {
   tier: string;
@@ -481,7 +544,11 @@ export function computeGrant(input: GrantInput): GrantResult {
   const purchasedDays = TERM_DAYS[input.interval];
 
   if (!isActive(input)) {
-    return { tier: input.purchasedTier, expiresAt: addDays(input.now, purchasedDays), eventType: "GRANT" };
+    return {
+      tier: input.purchasedTier,
+      expiresAt: addDays(input.now, purchasedDays),
+      eventType: "GRANT",
+    };
   }
 
   if (input.currentTier === input.purchasedTier) {
@@ -540,11 +607,13 @@ git commit -m "feat(payment): pure proration core (time-proration) + tsx tests"
 ### Task 4: DB subscription service
 
 **Files:**
+
 - Create: `src/lib/subscription.ts`
 - Test: `scripts/test-apply-subscription.ts` (integration; requires DB)
 - Modify: `package.json` (add `test:apply` script)
 
 **Interfaces:**
+
 - Consumes: `computeGrant`, `computeDowngrade`, `effectiveTier`, `TERM_DAYS` (Task 3); `prisma` (`@/lib/prisma`); `invalidateEntitlements` (`@/lib/entitlements`).
 - Produces (all `server-only`):
   - `getPlanContext(tx?): Promise<{ ranks: Record<string,number>; monthly: Record<string,number> }>` — plan ranks + MONTH prices keyed by plan key (free monthly = 0).
@@ -561,9 +630,7 @@ Create `src/lib/subscription.ts`:
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { invalidateEntitlements } from "@/lib/entitlements";
-import {
-  computeDowngrade, computeGrant, effectiveTier, TERM_DAYS,
-} from "@/lib/subscription-core";
+import { computeDowngrade, computeGrant, effectiveTier, TERM_DAYS } from "@/lib/subscription-core";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 type Db = typeof prisma | PrismaTx;
@@ -574,7 +641,11 @@ export async function getPlanContext(db: Db = prisma): Promise<{
   monthly: Record<string, number>;
 }> {
   const plans = await db.plan.findMany({
-    select: { key: true, rank: true, prices: { where: { interval: "MONTH" }, select: { amount: true } } },
+    select: {
+      key: true,
+      rank: true,
+      prices: { where: { interval: "MONTH" }, select: { amount: true } },
+    },
   });
   const ranks: Record<string, number> = {};
   const monthly: Record<string, number> = {};
@@ -619,9 +690,12 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
   await tx.order.update({ where: { id: order.id }, data: { appliedAt: now } });
   await tx.subscriptionEvent.create({
     data: {
-      userId: user.id, type: result.eventType,
-      fromTier: user.tier ?? "free", toTier: result.tier,
-      fromExpiresAt: user.tierExpiresAt, toExpiresAt: result.expiresAt,
+      userId: user.id,
+      type: result.eventType,
+      fromTier: user.tier ?? "free",
+      toTier: result.tier,
+      fromExpiresAt: user.tierExpiresAt,
+      toExpiresAt: result.expiresAt,
       orderId: order.id,
     },
   });
@@ -643,10 +717,12 @@ export async function downgradeByCredit(
     const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
 
     if (curTier === "free") throw new Error("DOWNGRADE_NO_ACTIVE_PLAN");
-    if ((ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0)) throw new Error("DOWNGRADE_NOT_LOWER");
+    if ((ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0))
+      throw new Error("DOWNGRADE_NOT_LOWER");
 
     const result = computeDowngrade({
-      now, currentExpiresAt: user.tierExpiresAt,
+      now,
+      currentExpiresAt: user.tierExpiresAt,
       currentMonthly: monthly[curTier] ?? 0,
       targetMonthly: monthly[targetPlanKey] ?? 0,
       targetTier: targetPlanKey,
@@ -658,9 +734,12 @@ export async function downgradeByCredit(
     });
     await tx.subscriptionEvent.create({
       data: {
-        userId: user.id, type: "DOWNGRADE",
-        fromTier: user.tier ?? "free", toTier: result.tier,
-        fromExpiresAt: user.tierExpiresAt, toExpiresAt: result.expiresAt,
+        userId: user.id,
+        type: "DOWNGRADE",
+        fromTier: user.tier ?? "free",
+        toTier: result.tier,
+        fromExpiresAt: user.tierExpiresAt,
+        toExpiresAt: result.expiresAt,
       },
     });
     invalidateEntitlements();
@@ -682,9 +761,12 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
       });
       await tx.subscriptionEvent.create({
         data: {
-          userId: u.id, type: "EXPIRE",
-          fromTier: u.tier ?? "free", toTier: "free",
-          fromExpiresAt: u.tierExpiresAt, toExpiresAt: null,
+          userId: u.id,
+          type: "EXPIRE",
+          fromTier: u.tier ?? "free",
+          toTier: "free",
+          fromExpiresAt: u.tierExpiresAt,
+          toExpiresAt: null,
         },
       });
     });
@@ -705,7 +787,9 @@ config({ path: ".env.local" });
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
 
 async function main() {
   const { applySubscriptionForOrder } = await import("../src/lib/subscription");
@@ -713,8 +797,14 @@ async function main() {
   const user = await prisma.user.create({ data: { name: "Pay Test", email, tier: "free" } });
   const order = await prisma.order.create({
     data: {
-      orderCode: `T${Date.now()}`, userId: user.id, planKey: "premium", interval: "MONTH",
-      amount: 99000, provider: "VNPAY", status: "PAID", expiresAt: new Date(Date.now() + 9e5),
+      orderCode: `T${Date.now()}`,
+      userId: user.id,
+      planKey: "premium",
+      interval: "MONTH",
+      amount: 99000,
+      provider: "VNPAY",
+      status: "PAID",
+      expiresAt: new Date(Date.now() + 9e5),
     },
   });
 
@@ -733,7 +823,11 @@ async function main() {
   console.log("✓ cleaned up");
   await prisma.$disconnect();
 }
-main().catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });
+main().catch(async (e) => {
+  console.error(e);
+  await prisma.$disconnect();
+  process.exit(1);
+});
 ```
 
 - [ ] **Step 3: Run the integration test**
@@ -766,10 +860,12 @@ git commit -m "feat(payment): subscription service (apply/downgrade/expire) + in
 ### Task 5: Payment provider types + env config
 
 **Files:**
+
 - Create: `src/lib/payments/types.ts`
 - Create: `src/lib/payments/config.ts`
 
 **Interfaces:**
+
 - Produces:
   - `types.ts`: `PaymentProviderName = "MOMO" | "VNPAY"`; `IpnResult`, `ReturnResult`, `CreatePaymentCtx`, `PaymentProvider` (interface from spec §4).
   - `config.ts` (`server-only`): `vnpayConfig()` → `{ tmnCode, hashSecret, payUrl }`; `momoConfig()` → `{ partnerCode, accessKey, secretKey, endpoint }`. Each throws if its env vars are missing.
@@ -786,11 +882,11 @@ export interface CreatePaymentCtx {
 }
 
 export interface IpnResult {
-  valid: boolean;          // signature verified
-  orderCode: string;       // our Order.orderCode
-  gatewayTxnRef: string;   // gateway's txn id
-  amount: number;          // VND
-  success: boolean;        // gateway reports payment success
+  valid: boolean; // signature verified
+  orderCode: string; // our Order.orderCode
+  gatewayTxnRef: string; // gateway's txn id
+  amount: number; // VND
+  success: boolean; // gateway reports payment success
   raw: Record<string, string>;
 }
 
@@ -802,7 +898,7 @@ export interface ReturnResult {
 
 export interface OrderForPayment {
   orderCode: string;
-  amount: number;          // VND
+  amount: number; // VND
   planKey: string;
   interval: string;
 }
@@ -861,11 +957,13 @@ git commit -m "feat(payment): provider interface + gateway env config"
 ### Task 6: VNPay adapter (TDD on signing)
 
 **Files:**
+
 - Create: `src/lib/payments/vnpay.ts`
 - Test: `scripts/test-vnpay-signing.ts`
 - Modify: `package.json` (add `test:vnpay`)
 
 **Interfaces:**
+
 - Consumes: `vnpayConfig` (Task 5), `PaymentProvider`/`IpnResult`/`ReturnResult`/`OrderForPayment`/`CreatePaymentCtx` (Task 5), Node `crypto`.
 - Produces:
   - `signVnpParams(params: Record<string,string>, secret: string): string` — HMAC-SHA512 hex over alphabetically-sorted, URL-encoded `key=value&…` (exported for testing).
@@ -881,7 +979,11 @@ import { signVnpParams, vnpayProvider } from "../src/lib/payments/vnpay";
 
 const SECRET = "TESTSECRET";
 let passed = 0;
-function check(n: string, f: () => void) { f(); passed++; console.log("✓", n); }
+function check(n: string, f: () => void) {
+  f();
+  passed++;
+  console.log("✓", n);
+}
 
 check("signVnpParams sorts keys before signing (order-independent)", () => {
   const a = signVnpParams({ vnp_Amount: "100", vnp_TxnRef: "T1" }, SECRET);
@@ -892,30 +994,37 @@ check("signVnpParams sorts keys before signing (order-independent)", () => {
 
 check("verifyIpn accepts a correctly-signed success payload", () => {
   const params: Record<string, string> = {
-    vnp_TxnRef: "ORDER123", vnp_Amount: "9900000", vnp_ResponseCode: "00",
-    vnp_TransactionNo: "GW999", vnp_TransactionStatus: "00",
+    vnp_TxnRef: "ORDER123",
+    vnp_Amount: "9900000",
+    vnp_ResponseCode: "00",
+    vnp_TransactionNo: "GW999",
+    vnp_TransactionStatus: "00",
   };
   params.vnp_SecureHash = signVnpParams(params, SECRET);
   const r = vnpayProvider.verifyIpn(params);
   assert.equal(r.valid, true);
   assert.equal(r.success, true);
   assert.equal(r.orderCode, "ORDER123");
-  assert.equal(r.amount, 99000);            // VND = vnp_Amount / 100
+  assert.equal(r.amount, 99000); // VND = vnp_Amount / 100
   assert.equal(r.gatewayTxnRef, "GW999");
 });
 
 check("verifyIpn rejects a tampered payload", () => {
   const params: Record<string, string> = {
-    vnp_TxnRef: "ORDER123", vnp_Amount: "9900000", vnp_ResponseCode: "00",
+    vnp_TxnRef: "ORDER123",
+    vnp_Amount: "9900000",
+    vnp_ResponseCode: "00",
   };
   params.vnp_SecureHash = signVnpParams(params, SECRET);
-  params.vnp_Amount = "100";                // tamper after signing
+  params.vnp_Amount = "100"; // tamper after signing
   assert.equal(vnpayProvider.verifyIpn(params).valid, false);
 });
 
 check("verifyIpn marks non-00 response as not success", () => {
   const params: Record<string, string> = {
-    vnp_TxnRef: "ORDER123", vnp_Amount: "9900000", vnp_ResponseCode: "24",
+    vnp_TxnRef: "ORDER123",
+    vnp_Amount: "9900000",
+    vnp_ResponseCode: "24",
     vnp_TransactionStatus: "02",
   };
   params.vnp_SecureHash = signVnpParams(params, SECRET);
@@ -942,7 +1051,11 @@ Create `src/lib/payments/vnpay.ts`:
 import crypto from "node:crypto";
 import { vnpayConfig } from "./config";
 import type {
-  CreatePaymentCtx, IpnResult, OrderForPayment, PaymentProvider, ReturnResult,
+  CreatePaymentCtx,
+  IpnResult,
+  OrderForPayment,
+  PaymentProvider,
+  ReturnResult,
 } from "./types";
 
 /** Sort keys, build `k=urlencode(v)&…`, HMAC-SHA512 hex. VNPay's canonical scheme. */
@@ -1040,11 +1153,13 @@ git commit -m "feat(payment): VNPay adapter with HMAC-SHA512 signing + round-tri
 ### Task 7: MoMo adapter (TDD on signing)
 
 **Files:**
+
 - Create: `src/lib/payments/momo.ts`
 - Test: `scripts/test-momo-signing.ts`
 - Modify: `package.json` (add `test:momo`)
 
 **Interfaces:**
+
 - Consumes: `momoConfig` (Task 5), provider types (Task 5), Node `crypto`, `fetch` (global).
 - Produces:
   - `signMomo(raw: string, secret: string): string` — HMAC-SHA256 hex (exported for testing).
@@ -1062,7 +1177,11 @@ import { signMomo, buildIpnSignatureBase, momoProvider } from "../src/lib/paymen
 const ACCESS = "ACCESSKEY";
 const SECRET = "SECRETKEY";
 let passed = 0;
-function check(n: string, f: () => void) { f(); passed++; console.log("✓", n); }
+function check(n: string, f: () => void) {
+  f();
+  passed++;
+  console.log("✓", n);
+}
 
 check("signMomo is HMAC-SHA256 hex", () => {
   const s = signMomo("amount=99000&orderId=O1", SECRET);
@@ -1071,9 +1190,18 @@ check("signMomo is HMAC-SHA256 hex", () => {
 
 check("verifyIpn accepts a correctly-signed success payload (resultCode 0)", () => {
   const p: Record<string, string> = {
-    partnerCode: "MOMOTEST", orderId: "ORDER123", requestId: "REQ1", amount: "99000",
-    orderInfo: "goi premium", orderType: "momo_wallet", transId: "MT777", resultCode: "0",
-    message: "ok", payType: "qr", responseTime: "1700000000000", extraData: "",
+    partnerCode: "MOMOTEST",
+    orderId: "ORDER123",
+    requestId: "REQ1",
+    amount: "99000",
+    orderInfo: "goi premium",
+    orderType: "momo_wallet",
+    transId: "MT777",
+    resultCode: "0",
+    message: "ok",
+    payType: "qr",
+    responseTime: "1700000000000",
+    extraData: "",
   };
   p.signature = signMomo(buildIpnSignatureBase(p, ACCESS), SECRET);
   const r = momoProvider.verifyIpn(p);
@@ -1086,9 +1214,18 @@ check("verifyIpn accepts a correctly-signed success payload (resultCode 0)", () 
 
 check("verifyIpn rejects tampered amount", () => {
   const p: Record<string, string> = {
-    partnerCode: "MOMOTEST", orderId: "ORDER123", requestId: "REQ1", amount: "99000",
-    orderInfo: "x", orderType: "momo_wallet", transId: "MT777", resultCode: "0",
-    message: "ok", payType: "qr", responseTime: "1700000000000", extraData: "",
+    partnerCode: "MOMOTEST",
+    orderId: "ORDER123",
+    requestId: "REQ1",
+    amount: "99000",
+    orderInfo: "x",
+    orderType: "momo_wallet",
+    transId: "MT777",
+    resultCode: "0",
+    message: "ok",
+    payType: "qr",
+    responseTime: "1700000000000",
+    extraData: "",
   };
   p.signature = signMomo(buildIpnSignatureBase(p, ACCESS), SECRET);
   p.amount = "1";
@@ -1097,9 +1234,18 @@ check("verifyIpn rejects tampered amount", () => {
 
 check("verifyIpn marks nonzero resultCode as not success", () => {
   const p: Record<string, string> = {
-    partnerCode: "MOMOTEST", orderId: "ORDER123", requestId: "REQ1", amount: "99000",
-    orderInfo: "x", orderType: "momo_wallet", transId: "0", resultCode: "1006",
-    message: "denied", payType: "", responseTime: "1700000000000", extraData: "",
+    partnerCode: "MOMOTEST",
+    orderId: "ORDER123",
+    requestId: "REQ1",
+    amount: "99000",
+    orderInfo: "x",
+    orderType: "momo_wallet",
+    transId: "0",
+    resultCode: "1006",
+    message: "denied",
+    payType: "",
+    responseTime: "1700000000000",
+    extraData: "",
   };
   p.signature = signMomo(buildIpnSignatureBase(p, ACCESS), SECRET);
   const r = momoProvider.verifyIpn(p);
@@ -1123,7 +1269,11 @@ Create `src/lib/payments/momo.ts`:
 import crypto from "node:crypto";
 import { momoConfig } from "./config";
 import type {
-  CreatePaymentCtx, IpnResult, OrderForPayment, PaymentProvider, ReturnResult,
+  CreatePaymentCtx,
+  IpnResult,
+  OrderForPayment,
+  PaymentProvider,
+  ReturnResult,
 } from "./types";
 
 /** HMAC-SHA256 hex over a raw `key=value&…` string. */
@@ -1171,9 +1321,18 @@ export const momoProvider: PaymentProvider = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        partnerCode, accessKey, requestId, amount: String(order.amount),
-        orderId: order.orderCode, orderInfo, redirectUrl: ctx.returnUrl, ipnUrl: ctx.ipnUrl,
-        extraData, requestType, signature, lang: "vi",
+        partnerCode,
+        accessKey,
+        requestId,
+        amount: String(order.amount),
+        orderId: order.orderCode,
+        orderInfo,
+        redirectUrl: ctx.returnUrl,
+        ipnUrl: ctx.ipnUrl,
+        extraData,
+        requestType,
+        signature,
+        lang: "vi",
       }),
     });
     const data = (await res.json()) as { payUrl?: string; message?: string };
@@ -1197,7 +1356,8 @@ export const momoProvider: PaymentProvider = {
 
   verifyReturn(params: Record<string, string>): ReturnResult {
     const { accessKey, secretKey } = momoConfig();
-    const valid = params.signature === signMomo(buildIpnSignatureBase(params, accessKey), secretKey);
+    const valid =
+      params.signature === signMomo(buildIpnSignatureBase(params, accessKey), secretKey);
     return { valid, orderCode: params.orderId ?? "", success: valid && params.resultCode === "0" };
   },
 };
@@ -1228,10 +1388,12 @@ git commit -m "feat(payment): MoMo adapter with HMAC-SHA256 signing + round-trip
 ### Task 8: Provider registry
 
 **Files:**
+
 - Create: `src/lib/payments/index.ts`
 - Modify: `package.json` (add a `test:payments` aggregate script)
 
 **Interfaces:**
+
 - Consumes: `vnpayProvider` (Task 6), `momoProvider` (Task 7), `PaymentProviderName` (Task 5).
 - Produces: `getProvider(name: PaymentProviderName): PaymentProvider` (throws on unknown); re-exports the provider types.
 
@@ -1283,6 +1445,7 @@ git commit -m "feat(payment): provider registry (getProvider)"
 ## Self-Review
 
 **Spec coverage (Phase 1 scope):**
+
 - Data model §3 → Task 1 (models + columns), Task 2 (PlanPrice seed). ✓
 - Proration §6 (canonical rate, renew/upgrade/downgrade/first-buy, effectiveTier) → Task 3 (pure) + Task 4 (DB). ✓
 - Adapter layer §4 (interface, VNPay SHA512, MoMo SHA256, registry, env-validated config) → Tasks 5–8. ✓
@@ -1294,5 +1457,6 @@ git commit -m "feat(payment): provider registry (getProvider)"
 **Type consistency:** `computeGrant`/`computeDowngrade` signatures match between Task 3 definition and Task 4 usage. `PaymentProvider` interface (Task 5) matches `vnpayProvider`/`momoProvider` (Tasks 6–7) and `getProvider` (Task 8). `signVnpParams`/`signMomo`/`buildIpnSignatureBase` names match between impl and test. ✓
 
 **Notes for the executor:**
+
 - `subscription-core.ts` must stay free of `server-only` and DB imports (it is imported by a `tsx` test).
 - Real gateway signature field orders should be re-confirmed against the live MoMo/VNPay sandbox docs during Phase 2 end-to-end testing; Task 6/7 tests prove round-trip correctness of our own signer, which is what matters for verification.

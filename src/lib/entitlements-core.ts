@@ -68,7 +68,11 @@ function cellFor(catalog: Catalog, planKey: string, featureKey: string): Cell | 
 }
 
 /** Resolve a single plan's value for a feature (no admin handling). */
-function planValue(catalog: Catalog, meta: FeatureMeta, planKey: string): boolean | number | string {
+function planValue(
+  catalog: Catalog,
+  meta: FeatureMeta,
+  planKey: string,
+): boolean | number | string {
   const cell = cellFor(catalog, planKey, meta.key);
   if (meta.valueType === "boolean") return cell?.enabled === true;
   if (cell?.enabled && cell.value != null) {

@@ -34,8 +34,8 @@ export default async function PricingPage({
       orderBy: { order: "asc" },
       include: {
         features: true,
-        prices: { where: { isActive: true } }
-      }
+        prices: { where: { isActive: true } },
+      },
     }),
     prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
   ]);
