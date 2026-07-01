@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState, useRef } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Box, Button, CircularProgress, Paper, Stack, Typography, Divider, Alert } from "@mui/material";
 import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
@@ -32,8 +32,6 @@ function OrderDetailInner() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [order, setOrder] = useState<OrderData | null>(null);
   const [status, setStatus] = useState<string>("PENDING");
-
-  const hasStartedPoll = useRef(false);
 
   useEffect(() => {
     if (!paramId) {
@@ -104,14 +102,13 @@ function OrderDetailInner() {
 
   // Polling Status Logic
   useEffect(() => {
-    if (!order || status !== "PENDING" || hasStartedPoll.current) return;
-    hasStartedPoll.current = true;
+    if (!order || status !== "PENDING") return;
 
     const maxPollDuration = 15 * 60 * 1000; // 15 mins
     const pollIntervalTime = 5000; // 5 seconds
     const startTime = Date.now();
 
-    let intervalId: NodeJS.Timeout;
+    let intervalId: ReturnType<typeof setInterval>;
 
     const checkStatus = async () => {
       if (document.hidden) return; // Skip polling if page is invisible
@@ -134,9 +131,9 @@ function OrderDetailInner() {
             if (json.data.status === "PAID") {
               try {
                 if (typeof BroadcastChannel !== "undefined") {
-                  new BroadcastChannel("subscription-updated").postMessage({
-                    type: "tier-changed",
-                  });
+                  const bc = new BroadcastChannel("subscription-updated");
+                  bc.postMessage({ type: "tier-changed" });
+                  bc.close();
                 }
               } catch {}
 
