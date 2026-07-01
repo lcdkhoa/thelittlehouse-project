@@ -56,6 +56,19 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
 
+  // Disable Better Auth's default cookie cache (it freezes user fields into the
+  // session cookie at sign-in time). Without this, tier changes made via
+  // `applySubscriptionForOrder` would not be visible until the user signs out
+  // and back in. Refetching user from the DB on each getSession is cheap and
+  // keeps tier / role / additionalFields in sync. See PR-fix discussion.
+  session: {
+    cookieCache: {
+      enabled: false,
+    },
+    expiresIn: 60 * 60 * 24 * 7, // 7 days
+    updateAge: 60 * 60 * 24,     // re-issue session metadata every 24h
+  },
+
   // Expose custom user columns in the session response so the client can read
   // them via useSession() / get-session without a separate API call.
   user: {
