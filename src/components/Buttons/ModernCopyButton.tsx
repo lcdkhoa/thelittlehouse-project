@@ -1,0 +1,64 @@
+"use client";
+
+import { useState } from "react";
+import { IconButton, Tooltip, type SxProps, type Theme } from "@mui/material";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import CheckIcon from "@mui/icons-material/Check";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { useTranslation } from "@/contexts/LocaleContext";
+
+interface ModernCopyButtonProps {
+  value: string;
+  tooltipText?: string;
+  successMessage?: string;
+  className?: string;
+  size?: "small" | "medium" | "large";
+  sx?: SxProps<Theme>;
+}
+
+export default function ModernCopyButton({
+  value,
+  tooltipText,
+  successMessage,
+  className,
+  size = "small",
+  sx,
+}: ModernCopyButtonProps) {
+  const { t } = useTranslation();
+  const snackbar = useSnackbar();
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      snackbar.success(successMessage || t("common.copied"));
+      setTimeout(() => setCopied(false), 2000);
+    } catch (err) {
+      console.error("Failed to copy text: ", err);
+      snackbar.error("Failed to copy text");
+    }
+  };
+
+  return (
+    <Tooltip title={copied ? t("common.copied") : (tooltipText || t("common.copy"))} placement="top">
+      <IconButton
+        onClick={handleCopy}
+        className={className}
+        size={size}
+        sx={{
+          color: copied ? "success.main" : "text.secondary",
+          "&:hover": {
+            color: copied ? "success.dark" : "primary.main",
+            backgroundColor: "action.hover",
+          },
+          transition: "all 0.2s",
+          ...sx,
+        }}
+      >
+        {copied ? <CheckIcon fontSize="small" /> : <ContentCopyIcon fontSize="small" />}
+      </IconButton>
+    </Tooltip>
+  );
+}
