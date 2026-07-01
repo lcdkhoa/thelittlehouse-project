@@ -70,6 +70,10 @@ export default function UpgradeForm({
   const getFriendlyError = (code: string | null | undefined, fallback: string) => {
     if (!code) return fallback;
     switch (code) {
+      case "INVALID_PLAN":
+        return t("errors.subscription.invalidPlan");
+      case "DOWNGRADE_NO_ACTIVE_PLAN":
+        return t("errors.subscription.noActivePlan");
       case "INVALID_TRANSITION":
         return t("upgrade.errors.invalidTransition");
       case "DOWNGRADE_NOT_LOWER":
