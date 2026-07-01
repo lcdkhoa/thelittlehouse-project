@@ -1,3 +1,5 @@
+import "server-only";
+
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -24,16 +26,12 @@ export default async function UpgradePage({
 }) {
   const t = await getT();
   const { plan: planKey } = await searchParams;
-  const user = await getCurrentUser();
-  if (!user) {
-    redirect(`/login?returnTo=/upgrade?plan=${planKey ?? ""}`);
-  }
 
   if (!planKey) {
     redirect("/pricing");
   }
 
-const user = await getCurrentUser();
+  const user = await getCurrentUser();
   if (!user) {
     redirect(`/login?next=${encodeURIComponent(`/upgrade?plan=${planKey}`)}`);
   }
@@ -130,7 +128,6 @@ const user = await getCurrentUser();
         planName={targetPlan.name}
         amount={targetMonthlyPrice}
         prorationPreview={prorationPreview}
-<<<<<<< HEAD
         currentExpiresAt={user.tierExpiresAt ? user.tierExpiresAt.toISOString() : null}
       />
     </PageContainer>

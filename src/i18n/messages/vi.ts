@@ -1095,6 +1095,12 @@ export const vi = {
     backToPricing: "Quay lại bảng giá",
     currentPlan: "Gói hiện tại: {plan}",
     contactGeneric: "Vui lòng liên hệ quản trị viên để thay đổi gói.",
+    errors: {
+      invalidTransition: "Thay đổi gói không hợp lệ. Bạn không thể thực hiện thao tác này.",
+      downgradeNotLower: "Gói mục tiêu phải thấp hơn gói hiện tại của bạn.",
+      planNotFound: "Không tìm thấy gói dịch vụ đã chọn.",
+      priceNotFound: "Không tìm thấy thông tin giá cho gói đã chọn.",
+    },
   },
   pricing: {
     title: "Bảng giá",

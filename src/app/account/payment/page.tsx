@@ -7,6 +7,8 @@ import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+import { effectiveTier } from "@/lib/subscription-core";
+
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -26,11 +28,14 @@ export default async function AccountPaymentPage() {
       })
     : [];
 
+  const now = new Date();
+  const userTier = user ? effectiveTier(user.tier, user.tierExpiresAt, now) : "free";
+
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("account.tabs.payment")} subtitle={t("account.payment.subtitle")} />
       <PaymentSection
-        userTier={user?.tier ?? "free"}
+        userTier={userTier}
         tierExpiresAt={user?.tierExpiresAt?.toISOString() ?? null}
         orders={orders.map((o) => ({
           id: o.id,

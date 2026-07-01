@@ -1051,6 +1051,12 @@ export const en: Messages = {
     backToPricing: "Back to pricing",
     currentPlan: "Current plan: {plan}",
     contactGeneric: "Please contact an administrator to change your plan.",
+    errors: {
+      invalidTransition: "Invalid plan transition. You cannot upgrade/renew this way.",
+      downgradeNotLower: "The target plan must be lower than your current plan.",
+      planNotFound: "The selected subscription plan could not be found.",
+      priceNotFound: "Pricing for the selected plan could not be found.",
+    },
   },
   pricing: {
     title: "Pricing",

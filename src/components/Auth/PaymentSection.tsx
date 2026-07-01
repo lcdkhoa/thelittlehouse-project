@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import CreditCardOutlinedIcon from "@mui/icons-material/CreditCardOutlined";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import DiamondOutlinedIcon from "@mui/icons-material/DiamondOutlined";
@@ -43,6 +44,11 @@ interface PaymentSectionProps {
 export default function PaymentSection({ userTier, tierExpiresAt, orders }: PaymentSectionProps) {
   const { t, locale } = useTranslation();
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const getPlanIcon = (tier: string) => {
     switch (tier) {
@@ -58,12 +64,13 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
   };
 
   const remainingDays = () => {
-    if (!tierExpiresAt) return 0;
+    if (!mounted || !tierExpiresAt) return 0;
     const ms = new Date(tierExpiresAt).getTime() - Date.now();
     return ms <= 0 ? 0 : Math.floor(ms / (86400000));
   };
 
   const formatOrderDate = (isoString: string) => {
+    if (!mounted) return "";
     return new Date(isoString).toLocaleDateString(bcp47, {
       year: "numeric",
       month: "short",
@@ -120,7 +127,7 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
                 <Typography variant="h5" sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}>
                   {userTier.toUpperCase()}
                 </Typography>
-                {userTier !== "free" && tierExpiresAt && (
+                {mounted && userTier !== "free" && tierExpiresAt && (
                   <Typography variant="body2" color="text.secondary">
                     {t("account.payment.expiresOn", { date: new Date(tierExpiresAt).toLocaleDateString(bcp47) })}{" "}
                     ({t("account.payment.daysLeft", { n: daysLeft })})

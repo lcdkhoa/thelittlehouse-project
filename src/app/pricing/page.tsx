@@ -7,6 +7,8 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import PricingTable from "./PricingTable";
 
+import { effectiveTier } from "@/lib/subscription-core";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -45,11 +47,14 @@ export default async function PricingPage({
       if (pf.value != null) cellValues[`${p.id}:${pf.featureId}`] = pf.value;
     }
 
+  const now = new Date();
+  const currentPlanKey = user ? effectiveTier(user.tier, user.tierExpiresAt, now) : "free";
+
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("pricing.title")} subtitle={t("pricing.subtitle")} />
       <PricingTable
-        currentPlanKey={user?.tier ?? "free"}
+        currentPlanKey={currentPlanKey}
         highlightKey={highlight ?? null}
         plans={plans.map((p) => ({
           id: p.id,
