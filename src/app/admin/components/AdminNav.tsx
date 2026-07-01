@@ -16,6 +16,7 @@ export default function AdminNav() {
         { href: "/admin/courses", label: t("admin.nav.courses") },
         { href: "/admin/notifications", label: t("admin.nav.notifications") },
         { href: "/admin/plans", label: t("admin.nav.plans") },
+        { href: "/admin/orders", label: t("admin.nav.orders") },
       ]}
     />
   );

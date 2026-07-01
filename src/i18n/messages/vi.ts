@@ -301,6 +301,7 @@ export const vi = {
       courses: "Khóa học",
       notifications: "Thông báo",
       plans: "Gói & tính năng",
+      orders: "Đơn hàng",
     },
     notifications: {
       title: "Gửi thông báo rộng rãi",

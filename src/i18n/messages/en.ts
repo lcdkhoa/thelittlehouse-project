@@ -297,6 +297,7 @@ export const en: Messages = {
       courses: "Courses",
       notifications: "Notifications",
       plans: "Plans & features",
+      orders: "Orders",
     },
     notifications: {
       title: "Broadcasts",
