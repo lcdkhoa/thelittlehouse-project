@@ -2,12 +2,13 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { Box, Button, CircularProgress, Paper, Stack, Typography, Divider, Alert } from "@mui/material";
+import { Box, Button, CircularProgress, Paper, Stack, Typography, Divider } from "@mui/material";
 import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
 import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
+import ModernAlert from "@/components/ModernAlert";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import { authClient } from "@/lib/auth-client";
 
 interface OrderData {
@@ -179,7 +180,7 @@ function OrderDetailInner() {
   if (errorMsg || !order) {
     return (
       <PageContainer tier="reading">
-        <Paper sx={{ p: 4, textAlign: "center", borderRadius: `${tokens.radius.md}px` }}>
+        <Paper sx={{ p: 4, textAlign: "center", borderRadius: 3 }}>
           <ErrorOutlinedIcon sx={{ fontSize: 60, color: "error.main", mb: 2 }} />
           <Typography variant="h5" sx={{ fontWeight: 700, mb: 2 }}>
             {t("payment.order.errorTitle")}
@@ -201,11 +202,15 @@ function OrderDetailInner() {
 
   return (
     <PageContainer tier="reading">
+      <PageHeader
+        title={t("payment.order.title")}
+        subtitle={isPending ? t("payment.order.description") : undefined}
+      />
       <Paper
         elevation={0}
         sx={{
           p: { xs: 3, md: 5 },
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: 3,
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: "background.paper",
@@ -213,15 +218,6 @@ function OrderDetailInner() {
       >
         {isPending && (
           <Stack spacing={4} sx={{ alignItems: "center" }}>
-            <Stack spacing={1} sx={{ textAlign: "center" }}>
-              <Typography variant="h4" sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}>
-                {t("payment.order.title")}
-              </Typography>
-              <Typography variant="body1" color="text.secondary">
-                {t("payment.order.description")}
-              </Typography>
-            </Stack>
-
             <Stack
               direction={{ xs: "column", md: "row" }}
               spacing={4}
@@ -233,7 +229,7 @@ function OrderDetailInner() {
                   p: 2,
                   border: "1px solid",
                   borderColor: "divider",
-                  borderRadius: `${tokens.radius.sm}px`,
+                  borderRadius: 1.5,
                   backgroundColor: "#fff",
                   boxShadow: "0 4px 12px rgba(0,0,0,0.05)",
                 }}
@@ -248,9 +244,9 @@ function OrderDetailInner() {
 
               {/* Transfer Details Panel */}
               <Stack spacing={3} sx={{ flex: 1, width: "100%" }}>
-                <Alert severity="info" sx={{ borderRadius: `${tokens.radius.sm}px` }}>
+                <ModernAlert severity="info">
                   {t("payment.order.infoAlert")}
-                </Alert>
+                </ModernAlert>
 
                 <Stack spacing={1.5}>
                   <Box sx={{ display: "flex", justifyContent: "space-between" }}>

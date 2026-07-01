@@ -31,3 +31,7 @@ dist-ssr
 .env.test.local
 .env.production.local
 # .env.sample is intentionally NOT ignored (safe to commit — no real secrets)
+
+# Superpowers brainstorming companion
+.superpowers/
+

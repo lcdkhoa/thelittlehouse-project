@@ -462,7 +462,8 @@ export const en: Messages = {
       pActive: "Active",
     },
     orders: {
-      title: "Manage Orders (VietQR)",
+      title: "Manage Orders",
+      subtitle: "View and manage all payment orders (VietQR, MoMo, VNPay) across the platform.",
       colCode: "Order Code",
       colCustomer: "Customer",
       colPlan: "Plan",
@@ -1122,6 +1123,7 @@ export const en: Messages = {
   },
   payment: {
     result: {
+      title: "Payment Result",
       successTitle: "Payment Successful",
       successBody:
         "Thank you! Your transaction has been processed and your account has been upgraded.",

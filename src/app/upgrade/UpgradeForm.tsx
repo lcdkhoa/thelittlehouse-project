@@ -2,26 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Stack,
-  Typography,
-  Alert,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogContentText,
-  DialogActions,
-} from "@mui/material";
+import { Box, Button, Card, CardContent, Stack, Typography } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFetch } from "@/lib/api-fetch";
-import { tokens } from "@/styles/color";
 import { authClient } from "@/lib/auth-client";
 
 interface ProrationPreview {
@@ -151,9 +137,13 @@ export default function UpgradeForm({
 
   return (
     <Stack spacing={4}>
-      {error && <Alert severity="error">{error}</Alert>}
+      {error && (
+        <ModernAlert severity="error" sx={{ mb: 0 }}>
+          {error}
+        </ModernAlert>
+      )}
 
-      <Card variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px` }}>
+      <Card variant="outlined" sx={{ borderRadius: 3 }}>
         <CardContent sx={{ p: 4 }}>
           {isDowngrade ? (
             <Stack spacing={3}>
@@ -165,11 +155,7 @@ export default function UpgradeForm({
               </Typography>
 
               {prorationPreview && (
-                <Alert
-                  severity="info"
-                  icon={<InfoOutlinedIcon />}
-                  sx={{ borderRadius: `${tokens.radius.sm}px` }}
-                >
+                <ModernAlert severity="info">
                   <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
                     {t("upgrade.prorationTitle")}
                   </Typography>
@@ -181,7 +167,7 @@ export default function UpgradeForm({
                       date: formatDate(prorationPreview.newExpiresAt),
                     })}
                   </Typography>
-                </Alert>
+                </ModernAlert>
               )}
 
               <Button
@@ -189,7 +175,7 @@ export default function UpgradeForm({
                 color="warning"
                 onClick={() => setConfirmOpen(true)}
                 disabled={submitting}
-                sx={{ py: 1.5, borderRadius: `${tokens.radius.sm}px`, fontWeight: 600 }}
+                sx={{ py: 1.5, fontWeight: 600 }}
               >
                 {submitting ? t("upgrade.processing") : t("upgrade.confirmDowngradeButton")}
               </Button>
@@ -216,16 +202,12 @@ export default function UpgradeForm({
                   {planName}
                 </Typography>
                 <Typography variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
-                  {amount.toLocaleString(bcp47)} ₫ / {t("pricing.perMonth").toLowerCase()}
+                  {amount.toLocaleString(bcp47)} ₫{t("pricing.perMonth").toLowerCase()}
                 </Typography>
               </Box>
 
               {prorationPreview && (
-                <Alert
-                  severity="success"
-                  icon={<CheckCircleIcon />}
-                  sx={{ borderRadius: `${tokens.radius.sm}px` }}
-                >
+                <ModernAlert severity="success">
                   <Typography variant="body2" sx={{ fontWeight: 600, mb: 0.5 }}>
                     {t("upgrade.newExpiryTitle")}
                   </Typography>
@@ -242,7 +224,7 @@ export default function UpgradeForm({
                       })}
                     </Typography>
                   ) : null}
-                </Alert>
+                </ModernAlert>
               )}
 
               <Box>
@@ -327,7 +309,7 @@ export default function UpgradeForm({
                   sx={{
                     border: "1px solid",
                     borderColor: "primary.main",
-                    borderRadius: `${tokens.radius.sm}px`,
+                    borderRadius: 1.5,
                     p: 3,
                     backgroundColor: "primary.50",
                   }}
@@ -348,7 +330,7 @@ export default function UpgradeForm({
                 onClick={handleCheckout}
                 disabled={submitting}
                 endIcon={<ArrowForwardIcon />}
-                sx={{ py: 1.5, borderRadius: `${tokens.radius.sm}px`, fontWeight: 600 }}
+                sx={{ py: 1.5, fontWeight: 600 }}
               >
                 {submitting ? t("upgrade.processing") : t("upgrade.checkoutButton")}
               </Button>
@@ -358,32 +340,31 @@ export default function UpgradeForm({
       </Card>
 
       {/* Confirmation Dialog for Downgrade */}
-      <Dialog
+      <ModernDialog
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
-        sx={{ "& .MuiPaper-root": { borderRadius: `${tokens.radius.md}px` } }}
+        title={t("upgrade.confirmDowngradeTitle")}
+        footer={
+          <>
+            <Button onClick={() => setConfirmOpen(false)} disabled={submitting}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              onClick={handleDowngrade}
+              variant="contained"
+              color="warning"
+              disabled={submitting}
+              autoFocus
+            >
+              {t("upgrade.confirmDowngradeButton")}
+            </Button>
+          </>
+        }
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>{t("upgrade.confirmDowngradeTitle")}</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {t("upgrade.confirmDowngradeBody", { plan: planName })}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 3 }}>
-          <Button onClick={() => setConfirmOpen(false)} disabled={submitting}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            onClick={handleDowngrade}
-            variant="contained"
-            color="warning"
-            disabled={submitting}
-            autoFocus
-          >
-            {t("upgrade.confirmDowngradeButton")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <Typography variant="body2" color="text.secondary">
+          {t("upgrade.confirmDowngradeBody", { plan: planName })}
+        </Typography>
+      </ModernDialog>
     </Stack>
   );
 }

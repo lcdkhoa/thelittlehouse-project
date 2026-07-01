@@ -1,13 +1,7 @@
 "use client";
 
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-} from "@mui/material";
+import { Button, Typography } from "@mui/material";
+import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /** Reusable confirm-delete dialog for the admin plans page. */
@@ -28,19 +22,22 @@ export default function ConfirmDialog({
 }) {
   const { t } = useTranslation();
   return (
-    <Dialog open={open} onClose={onCancel} maxWidth="xs" fullWidth>
-      <DialogTitle>{title}</DialogTitle>
-      <DialogContent>
-        <DialogContentText>{message}</DialogContentText>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onCancel} color="inherit" disabled={busy}>
-          {t("admin.plans.cancel")}
-        </Button>
-        <Button onClick={onConfirm} color="error" variant="contained" disabled={busy}>
-          {t("admin.plans.delete")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <ModernDialog
+      open={open}
+      onClose={onCancel}
+      title={title}
+      footer={
+        <>
+          <Button onClick={onCancel} color="inherit" disabled={busy}>
+            {t("admin.plans.cancel")}
+          </Button>
+          <Button onClick={onConfirm} color="error" variant="contained" disabled={busy}>
+            {t("admin.plans.delete")}
+          </Button>
+        </>
+      }
+    >
+      <Typography variant="body2" color="text.secondary">{message}</Typography>
+    </ModernDialog>
   );
 }

@@ -1,14 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-} from "@mui/material";
+import { Button, Typography } from "@mui/material";
+import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /** Global upgrade prompt. Mounted once by EntitlementProvider; opened either by
@@ -37,23 +31,27 @@ export default function UpgradeModal({
   }
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>{t("subscription.upgradeTitle")}</DialogTitle>
-      <DialogContent>
-        <DialogContentText>
-          {requiredPlan
-            ? t("subscription.upgradeBody", { plan: requiredPlan.name })
-            : t("subscription.upgradeBodyGeneric")}
-        </DialogContentText>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} color="inherit">
-          {t("subscription.cancel")}
-        </Button>
-        <Button onClick={goToPlans} variant="contained">
-          {t("subscription.viewPlans")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    <ModernDialog
+      open={open}
+      onClose={onClose}
+      title={t("subscription.upgradeTitle")}
+      maxWidth="xs"
+      footer={
+        <>
+          <Button onClick={onClose} color="inherit">
+            {t("subscription.cancel")}
+          </Button>
+          <Button onClick={goToPlans} variant="contained">
+            {t("subscription.viewPlans")}
+          </Button>
+        </>
+      }
+    >
+      <Typography variant="body2" color="text.secondary">
+        {requiredPlan
+          ? t("subscription.upgradeBody", { plan: requiredPlan.name })
+          : t("subscription.upgradeBodyGeneric")}
+      </Typography>
+    </ModernDialog>
   );
 }

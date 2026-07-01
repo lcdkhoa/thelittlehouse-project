@@ -1,10 +1,11 @@
 "use client";
 
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_ROUTE } from "@/configs/constants";
+import ModernAlert from "@/components/ModernAlert";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
@@ -81,9 +82,9 @@ export default function QrLogin() {
   return (
     <Stack spacing={2} sx={{ alignItems: "center" }}>
       {error ? (
-        <Alert severity="error" sx={{ width: "100%" }}>
+        <ModernAlert severity="error" sx={{ width: "100%" }}>
           {error}
-        </Alert>
+        </ModernAlert>
       ) : null}
 
       {phase === "loading" ? <CircularProgress /> : null}

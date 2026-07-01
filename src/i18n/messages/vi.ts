@@ -468,7 +468,8 @@ export const vi = {
       pActive: "Đang bật",
     },
     orders: {
-      title: "Quản lý Đơn hàng (VietQR)",
+      title: "Quản lý Đơn hàng",
+      subtitle: "Xem và xử lý toàn bộ đơn hàng thanh toán (VietQR, MoMo, VNPay) trên hệ thống.",
       colCode: "Mã Đơn",
       colCustomer: "Khách Hàng",
       colPlan: "Gói",
@@ -1166,6 +1167,7 @@ export const vi = {
   },
   payment: {
     result: {
+      title: "Kết quả thanh toán",
       successTitle: "Thanh toán thành công",
       successBody: "Cảm ơn bạn! Giao dịch của bạn đã được xử lý và tài khoản đã được nâng cấp.",
       pendingTitle: "Đang chờ xử lý",

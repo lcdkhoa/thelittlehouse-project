@@ -1,6 +1,8 @@
 "use client";
 
-import { Alert, Box, Button, MenuItem, Paper, Stack, TextField } from "@mui/material";
+import { Box, Button, MenuItem, Paper, Stack } from "@mui/material";
+import ModernAlert from "@/components/ModernAlert";
+import ModernTextField from "@/components/ModernTextField";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -60,10 +62,10 @@ export default function BroadcastForm() {
   return (
     <Paper
       elevation={1}
-      sx={{ p: 3, mb: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+      sx={{ p: 3, mb: 4, borderRadius: 3, border: "1px solid", borderColor: "divider" }}
     >
       <Stack spacing={2.5}>
-        <TextField
+        <ModernTextField
           select
           label={t("admin.notifications.type")}
           value={type}
@@ -73,8 +75,8 @@ export default function BroadcastForm() {
         >
           <MenuItem value="MARKETING">{t("admin.notifications.typeMarketing")}</MenuItem>
           <MenuItem value="SYSTEM">{t("admin.notifications.typeSystem")}</MenuItem>
-        </TextField>
-        <TextField
+        </ModernTextField>
+        <ModernTextField
           label={t("admin.notifications.titleField")}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -82,7 +84,7 @@ export default function BroadcastForm() {
           size="small"
           slotProps={{ htmlInput: { maxLength: 140 } }}
         />
-        <TextField
+        <ModernTextField
           label={t("admin.notifications.bodyField")}
           value={body}
           onChange={(e) => setBody(e.target.value)}
@@ -92,7 +94,7 @@ export default function BroadcastForm() {
           size="small"
           slotProps={{ htmlInput: { maxLength: 2000 } }}
         />
-        <TextField
+        <ModernTextField
           label={t("admin.notifications.ctaField")}
           value={ctaUrl}
           onChange={(e) => setCtaUrl(e.target.value)}
@@ -105,9 +107,9 @@ export default function BroadcastForm() {
           }
         />
         {status.kind === "ok" ? (
-          <Alert severity="success">{t("admin.notifications.sent")}</Alert>
+          <ModernAlert severity="success">{t("admin.notifications.sent")}</ModernAlert>
         ) : null}
-        {status.kind === "error" ? <Alert severity="error">{status.message}</Alert> : null}
+        {status.kind === "error" ? <ModernAlert severity="error">{status.message}</ModernAlert> : null}
         <Box>
           <Button variant="contained" onClick={submit} disabled={!canSubmit}>
             {t("admin.notifications.send")}

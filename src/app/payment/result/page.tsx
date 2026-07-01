@@ -8,8 +8,8 @@ import ErrorOutlinedIcon from "@mui/icons-material/ErrorOutlined";
 import PendingOutlinedIcon from "@mui/icons-material/PendingOutlined";
 
 import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import { authClient } from "@/lib/auth-client";
 
 interface OrderStatusData {
@@ -136,11 +136,12 @@ function PaymentResultInner() {
 
   return (
     <PageContainer tier="reading">
+      <PageHeader title={t("payment.result.title")} />
       <Paper
         elevation={0}
         sx={{
           p: { xs: 4, md: 6 },
-          borderRadius: `${tokens.radius.md}px`,
+          borderRadius: 3,
           border: "1px solid",
           borderColor: "divider",
           textAlign: "center",
@@ -329,7 +330,6 @@ function PaymentResultInner() {
               variant="contained"
               disabled={isVerifying}
               sx={{
-                borderRadius: `${tokens.radius.sm}px`,
                 px: 4,
                 py: 1.2,
                 textTransform: "none",
@@ -344,7 +344,6 @@ function PaymentResultInner() {
                 variant="outlined"
                 disabled={isVerifying}
                 sx={{
-                  borderRadius: `${tokens.radius.sm}px`,
                   px: 4,
                   py: 1.2,
                   textTransform: "none",

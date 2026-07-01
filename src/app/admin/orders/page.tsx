@@ -14,17 +14,14 @@ import {
   Button,
   Chip,
   CircularProgress,
-  Alert,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogContentText,
-  DialogActions,
   Stack,
 } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
+import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
@@ -137,153 +134,156 @@ export default function AdminOrdersPage() {
   };
 
   return (
-    <PageContainer tier="reading">
-      <Box sx={{ py: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, mb: 4, fontFamily: "var(--font-display)" }}>
-          {t("admin.orders.title")}
-        </Typography>
+    <PageContainer tier="wide">
+      <PageHeader
+        title={t("admin.orders.title")}
+        subtitle={t("admin.orders.subtitle")}
+      />
 
-        {error && (
-          <Alert severity="error" sx={{ mb: 4 }}>
-            {error}
-          </Alert>
-        )}
+      {error && (
+        <ModernAlert severity="error" sx={{ mb: 3 }}>
+          {error}
+        </ModernAlert>
+      )}
 
-        {loading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-            <CircularProgress />
-          </Box>
-        ) : (
-          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: "8px" }}>
-            <Table>
-              <TableHead>
+      {loading ? (
+        <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+          <CircularProgress />
+        </Box>
+      ) : (
+        <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCode")}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCustomer")}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colPlan")}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colAmount")}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colMethod")}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCreatedAt")}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colStatus")}</TableCell>
+                <TableCell sx={{ fontWeight: 600 }} align="right">
+                  {t("admin.orders.colAction")}
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {orders.length === 0 ? (
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCode")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCustomer")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colPlan")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colAmount")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colMethod")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCreatedAt")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colStatus")}</TableCell>
-                  <TableCell sx={{ fontWeight: 600 }} align="right">
-                    {t("admin.orders.colAction")}
+                  <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
+                    {t("admin.orders.empty")}
                   </TableCell>
                 </TableRow>
-              </TableHead>
-              <TableBody>
-                {orders.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
-                      {t("admin.orders.empty")}
+              ) : (
+                orders.map((order) => (
+                  <TableRow key={order.id}>
+                    <TableCell sx={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
+                      {order.orderCode}
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                        {order.user.name || "—"}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {order.user.email}
+                      </Typography>
+                    </TableCell>
+                    <TableCell sx={{ textTransform: "uppercase", fontWeight: 600 }}>
+                      {order.planKey}
+                    </TableCell>
+                    <TableCell sx={{ fontWeight: 600 }}>
+                      {order.amount.toLocaleString(bcp47)} ₫
+                    </TableCell>
+                    <TableCell sx={{ fontSize: "0.85rem" }}>
+                      {order.provider}
+                    </TableCell>
+                    <TableCell sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
+                      {new Date(order.createdAt).toLocaleString(bcp47)}
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={order.status}
+                        size="small"
+                        color={getStatusChipColor(order.status)}
+                        sx={{ fontWeight: 600, fontSize: "0.75rem" }}
+                      />
+                    </TableCell>
+                    <TableCell align="right">
+                      {order.status === "PENDING" && (
+                        <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+                          <Button
+                            variant="contained"
+                            color="success"
+                            size="small"
+                            startIcon={<CheckIcon />}
+                            onClick={() => openConfirmDialog(order, "PAID")}
+                            sx={{ textTransform: "none", fontWeight: 600 }}
+                          >
+                            {t("admin.orders.activate")}
+                          </Button>
+                          <Button
+                            variant="outlined"
+                            color="error"
+                            size="small"
+                            startIcon={<CloseIcon />}
+                            onClick={() => openConfirmDialog(order, "CANCELED")}
+                            sx={{ textTransform: "none", fontWeight: 600 }}
+                          >
+                            {t("admin.orders.cancel")}
+                          </Button>
+                        </Stack>
+                      )}
                     </TableCell>
                   </TableRow>
-                ) : (
-                  orders.map((order) => (
-                    <TableRow key={order.id}>
-                      <TableCell sx={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
-                        {order.orderCode}
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                          {order.user.name || "—"}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {order.user.email}
-                        </Typography>
-                      </TableCell>
-                      <TableCell sx={{ textTransform: "uppercase", fontWeight: 600 }}>
-                        {order.planKey}
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: 600 }}>
-                        {order.amount.toLocaleString(bcp47)} ₫
-                      </TableCell>
-                      <TableCell sx={{ fontSize: "0.85rem" }}>
-                        {order.provider}
-                      </TableCell>
-                      <TableCell sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
-                        {new Date(order.createdAt).toLocaleString(bcp47)}
-                      </TableCell>
-                      <TableCell>
-                        <Chip
-                          label={order.status}
-                          size="small"
-                          color={getStatusChipColor(order.status)}
-                          sx={{ fontWeight: 600, fontSize: "0.75rem" }}
-                        />
-                      </TableCell>
-                      <TableCell align="right">
-                        {order.status === "PENDING" && (
-                          <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-                            <Button
-                              variant="contained"
-                              color="success"
-                              size="small"
-                              startIcon={<CheckIcon />}
-                              onClick={() => openConfirmDialog(order, "PAID")}
-                              sx={{ textTransform: "none", fontWeight: 600 }}
-                            >
-                              {t("admin.orders.activate")}
-                            </Button>
-                            <Button
-                              variant="outlined"
-                              color="error"
-                              size="small"
-                              startIcon={<CloseIcon />}
-                              onClick={() => openConfirmDialog(order, "CANCELED")}
-                              sx={{ textTransform: "none", fontWeight: 600 }}
-                            >
-                              {t("admin.orders.cancel")}
-                            </Button>
-                          </Stack>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-      </Box>
+                ))
+              )}
+            </TableBody>
+          </Table>
+        </TableContainer>
+      )}
+
 
       {/* Confirm Dialog */}
-      <Dialog open={dialogOpen} onClose={() => !actionLoading && setDialogOpen(false)}>
-        <DialogTitle sx={{ fontWeight: 700 }}>
-          {dialogType === "PAID"
+      <ModernDialog
+        open={dialogOpen}
+        onClose={() => !actionLoading && setDialogOpen(false)}
+        title={
+          dialogType === "PAID"
             ? t("admin.orders.confirmActivateTitle")
-            : t("admin.orders.confirmCancelTitle")}
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            {dialogType === "PAID"
-              ? t("admin.orders.confirmActivateBody", {
-                  code: selectedOrder?.orderCode ?? "",
-                  amount: selectedOrder ? selectedOrder.amount.toLocaleString(bcp47) : "",
-                })
-              : t("admin.orders.confirmCancelBody", {
-                  code: selectedOrder?.orderCode ?? "",
-                })}
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 3 }}>
-          <Button onClick={() => setDialogOpen(false)} disabled={actionLoading}>
-            {t("admin.orders.dialogBack")}
-          </Button>
-          <Button
-            onClick={handleConfirmAction}
-            variant="contained"
-            color={dialogType === "PAID" ? "success" : "error"}
-            disabled={actionLoading}
-            autoFocus
-          >
-            {actionLoading
-              ? t("admin.orders.processing")
-              : dialogType === "PAID"
-                ? t("admin.orders.dialogConfirmActivate")
-                : t("admin.orders.dialogConfirmCancel")}
-          </Button>
-        </DialogActions>
-      </Dialog>
+            : t("admin.orders.confirmCancelTitle")
+        }
+        footer={
+          <>
+            <Button onClick={() => setDialogOpen(false)} disabled={actionLoading}>
+              {t("admin.orders.dialogBack")}
+            </Button>
+            <Button
+              onClick={handleConfirmAction}
+              variant="contained"
+              color={dialogType === "PAID" ? "success" : "error"}
+              disabled={actionLoading}
+              autoFocus
+            >
+              {actionLoading
+                ? t("admin.orders.processing")
+                : dialogType === "PAID"
+                  ? t("admin.orders.dialogConfirmActivate")
+                  : t("admin.orders.dialogConfirmCancel")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2" color="text.secondary">
+          {dialogType === "PAID"
+            ? t("admin.orders.confirmActivateBody", {
+                code: selectedOrder?.orderCode ?? "",
+                amount: selectedOrder ? selectedOrder.amount.toLocaleString(bcp47) : "",
+              })
+            : t("admin.orders.confirmCancelBody", {
+                code: selectedOrder?.orderCode ?? "",
+              })}
+        </Typography>
+      </ModernDialog>
     </PageContainer>
   );
 }

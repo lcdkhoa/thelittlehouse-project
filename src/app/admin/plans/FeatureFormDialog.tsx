@@ -3,16 +3,13 @@
 import { useEffect, useState } from "react";
 import {
   Button,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
   MenuItem,
   Stack,
   Switch,
-  TextField,
 } from "@mui/material";
+import ModernDialog from "@/components/ModernDialog";
+import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
@@ -118,108 +115,110 @@ export default function FeatureFormDialog({
   const canSave = form.name.trim().length > 0 && (isEdit || form.key.trim().length > 0);
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>
-        {isEdit ? t("admin.plans.editFeature") : t("admin.plans.newFeature")}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          <TextField
-            label={t("admin.plans.fKey")}
-            value={form.key}
-            disabled={isEdit}
-            helperText={t("admin.plans.keyHint")}
-            onChange={(e) => setForm({ ...form, key: e.target.value })}
+    <ModernDialog
+      open={open}
+      onClose={onClose}
+      title={isEdit ? t("admin.plans.editFeature") : t("admin.plans.newFeature")}
+      maxWidth="sm"
+      footer={
+        <>
+          <Button onClick={onClose} color="inherit" disabled={busy}>
+            {t("admin.plans.cancel")}
+          </Button>
+          <Button onClick={save} variant="contained" disabled={busy || !canSave}>
+            {t("admin.plans.save")}
+          </Button>
+        </>
+      }
+    >
+      <Stack spacing={2} sx={{ mt: 1 }}>
+        <ModernTextField
+          label={t("admin.plans.fKey")}
+          value={form.key}
+          disabled={isEdit}
+          helperText={t("admin.plans.keyHint")}
+          onChange={(e) => setForm({ ...form, key: e.target.value })}
+          fullWidth
+        />
+        <ModernTextField
+          label={t("admin.plans.fName")}
+          value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          fullWidth
+        />
+        <ModernTextField
+          label={t("admin.plans.fDescription")}
+          value={form.description}
+          onChange={(e) => setForm({ ...form, description: e.target.value })}
+          fullWidth
+          multiline
+        />
+        <ModernTextField
+          label={t("admin.plans.fIcon")}
+          value={form.icon}
+          onChange={(e) => setForm({ ...form, icon: e.target.value })}
+          fullWidth
+        />
+        <ModernTextField
+          label={t("admin.plans.fCategory")}
+          value={form.category}
+          onChange={(e) => setForm({ ...form, category: e.target.value })}
+          fullWidth
+        />
+        <ModernTextField
+          select
+          label={t("admin.plans.fType")}
+          value={form.valueType}
+          onChange={(e) =>
+            setForm({ ...form, valueType: e.target.value as "boolean" | "number" | "enum" })
+          }
+          fullWidth
+        >
+          <MenuItem value="boolean">{t("admin.plans.fTypeBoolean")}</MenuItem>
+          <MenuItem value="number">{t("admin.plans.fTypeNumber")}</MenuItem>
+          <MenuItem value="enum">{t("admin.plans.fTypeEnum")}</MenuItem>
+        </ModernTextField>
+        {form.valueType === "number" && (
+          <ModernTextField
+            label={t("admin.plans.fUnit")}
+            value={form.unit}
+            onChange={(e) => setForm({ ...form, unit: e.target.value })}
             fullWidth
           />
-          <TextField
-            label={t("admin.plans.fName")}
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            fullWidth
-          />
-          <TextField
-            label={t("admin.plans.fDescription")}
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            fullWidth
-            multiline
-          />
-          <TextField
-            label={t("admin.plans.fIcon")}
-            value={form.icon}
-            onChange={(e) => setForm({ ...form, icon: e.target.value })}
-            fullWidth
-          />
-          <TextField
-            label={t("admin.plans.fCategory")}
-            value={form.category}
-            onChange={(e) => setForm({ ...form, category: e.target.value })}
-            fullWidth
-          />
-          <TextField
-            select
-            label={t("admin.plans.fType")}
-            value={form.valueType}
+        )}
+        {form.valueType === "enum" && (
+          <ModernTextField
+            label={t("admin.plans.fEnumOptions")}
+            value={form.enumOptions.join(", ")}
             onChange={(e) =>
-              setForm({ ...form, valueType: e.target.value as "boolean" | "number" | "enum" })
+              setForm({
+                ...form,
+                enumOptions: e.target.value
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              })
             }
             fullWidth
-          >
-            <MenuItem value="boolean">{t("admin.plans.fTypeBoolean")}</MenuItem>
-            <MenuItem value="number">{t("admin.plans.fTypeNumber")}</MenuItem>
-            <MenuItem value="enum">{t("admin.plans.fTypeEnum")}</MenuItem>
-          </TextField>
-          {form.valueType === "number" && (
-            <TextField
-              label={t("admin.plans.fUnit")}
-              value={form.unit}
-              onChange={(e) => setForm({ ...form, unit: e.target.value })}
-              fullWidth
-            />
-          )}
-          {form.valueType === "enum" && (
-            <TextField
-              label={t("admin.plans.fEnumOptions")}
-              value={form.enumOptions.join(", ")}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  enumOptions: e.target.value
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean),
-                })
-              }
-              fullWidth
-            />
-          )}
-          <TextField
-            label={t("admin.plans.fOrder")}
-            type="number"
-            value={form.order}
-            onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
-            fullWidth
           />
-          <FormControlLabel
-            control={
-              <Switch
-                checked={form.enabled}
-                onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
-              />
-            }
-            label={t("admin.plans.fEnabled")}
-          />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} color="inherit" disabled={busy}>
-          {t("admin.plans.cancel")}
-        </Button>
-        <Button onClick={save} variant="contained" disabled={busy || !canSave}>
-          {t("admin.plans.save")}
-        </Button>
-      </DialogActions>
-    </Dialog>
+        )}
+        <ModernTextField
+          label={t("admin.plans.fOrder")}
+          type="number"
+          value={form.order}
+          onChange={(e) => setForm({ ...form, order: Number(e.target.value) })}
+          fullWidth
+        />
+        <FormControlLabel
+          control={
+            <Switch
+              checked={form.enabled}
+              onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+            />
+          }
+          label={t("admin.plans.fEnabled")}
+        />
+      </Stack>
+    </ModernDialog>
   );
 }
