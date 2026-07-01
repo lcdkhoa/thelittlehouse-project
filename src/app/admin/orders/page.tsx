@@ -385,7 +385,7 @@ function AdminOrdersInner() {
                         label={order.status}
                         size="small"
                         color={getStatusChipColor(order.status)}
-                        sx={{ fontWeight: 600, fontSize: "0.75rem", width: "82px" }}
+                        sx={{ fontWeight: 600, fontSize: "0.75rem", width: "90px" }}
                       />
                     </TableCell>
                   </TableRow>
