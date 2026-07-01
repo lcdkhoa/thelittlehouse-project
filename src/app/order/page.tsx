@@ -231,13 +231,15 @@ function OrderDetailInner() {
             {/* 2. Horizontal layout: QR Card on left, Details on right */}
             <Stack
               direction={{ xs: "column", md: "row" }}
-              spacing={{ xs: 4, md: 6 }}
-              sx={{ width: "100%", alignItems: { xs: "center", md: "stretch" }, justifyContent: "center" }}
+              sx={{
+                width: "100%",
+                alignItems: { xs: "center", md: "stretch" },
+                justifyContent: "center",
+              }}
             >
               {/* QR Image Box */}
               <Box
                 sx={{
-                  p: 3,
                   border: "1px solid",
                   borderColor: "divider",
                   borderRadius: 3,
@@ -257,13 +259,10 @@ function OrderDetailInner() {
                   alt="VietQR Payment Code"
                   sx={{ width: 280, height: 280, objectFit: "contain" }}
                 />
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 1.5, fontWeight: 600, letterSpacing: "0.05em", textTransform: "uppercase" }}>
-                  VietQR / Napas247
-                </Typography>
               </Box>
 
               {/* Transfer Details Panel */}
-              <Stack spacing={2} sx={{ flex: 1, width: "100%", justifyContent: "space-between" }}>
+              <Stack spacing={1} sx={{ flex: 1, width: "100%", justifyContent: "space-between" }}>
                 {/* Row 1: Ngân hàng */}
                 <Box
                   sx={{
@@ -272,14 +271,14 @@ function OrderDetailInner() {
                     justifyContent: "space-between",
                     py: 1.5,
                     px: 2.5,
-                    borderRadius: 2,
-                    backgroundColor: "grey.50",
-                    border: "1px solid",
-                    borderColor: "divider",
                   }}
                 >
                   <Stack spacing={0.5}>
-                    <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    <Typography
+                      color="text.secondary"
+                      variant="caption"
+                      sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}
+                    >
                       {t("payment.order.bank")}
                     </Typography>
                     <Typography sx={{ fontWeight: 700, fontSize: "1rem" }}>
@@ -296,10 +295,6 @@ function OrderDetailInner() {
                     justifyContent: "space-between",
                     py: 1.5,
                     px: 2.5,
-                    borderRadius: 2,
-                    backgroundColor: "grey.50",
-                    border: "1px solid",
-                    borderColor: "divider",
                     "&:hover .copy-btn": {
                       opacity: 1,
                       visibility: "visible",
@@ -307,10 +302,16 @@ function OrderDetailInner() {
                   }}
                 >
                   <Stack spacing={0.5}>
-                    <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    <Typography
+                      color="text.secondary"
+                      variant="caption"
+                      sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}
+                    >
                       {t("payment.order.accountNumber")}
                     </Typography>
-                    <Typography sx={{ fontWeight: 700, fontFamily: "var(--font-mono)", fontSize: "1rem" }}>
+                    <Typography
+                      sx={{ fontWeight: 700, fontFamily: "var(--font-mono)", fontSize: "1rem" }}
+                    >
                       1033229653
                     </Typography>
                   </Stack>
@@ -321,7 +322,6 @@ function OrderDetailInner() {
                       opacity: 0,
                       visibility: "hidden",
                       transition: "opacity 0.2s, visibility 0.2s",
-                      ml: 1,
                     }}
                   />
                 </Box>
@@ -334,10 +334,6 @@ function OrderDetailInner() {
                     justifyContent: "space-between",
                     py: 1.5,
                     px: 2.5,
-                    borderRadius: 2,
-                    backgroundColor: "grey.50",
-                    border: "1px solid",
-                    borderColor: "divider",
                     "&:hover .copy-btn": {
                       opacity: 1,
                       visibility: "visible",
@@ -345,7 +341,11 @@ function OrderDetailInner() {
                   }}
                 >
                   <Stack spacing={0.5}>
-                    <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    <Typography
+                      color="text.secondary"
+                      variant="caption"
+                      sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}
+                    >
                       {t("payment.order.amount")}
                     </Typography>
                     <Typography sx={{ fontWeight: 800, color: "primary.main", fontSize: "1.1rem" }}>
@@ -359,7 +359,6 @@ function OrderDetailInner() {
                       opacity: 0,
                       visibility: "hidden",
                       transition: "opacity 0.2s, visibility 0.2s",
-                      ml: 1,
                     }}
                   />
                 </Box>
@@ -372,10 +371,6 @@ function OrderDetailInner() {
                     justifyContent: "space-between",
                     py: 1.5,
                     px: 2.5,
-                    borderRadius: 2,
-                    backgroundColor: "grey.50",
-                    border: "1px solid",
-                    borderColor: "divider",
                     "&:hover .copy-btn": {
                       opacity: 1,
                       visibility: "visible",
@@ -383,7 +378,11 @@ function OrderDetailInner() {
                   }}
                 >
                   <Stack spacing={0.5} sx={{ minWidth: 0, flex: 1 }}>
-                    <Typography color="text.secondary" variant="caption" sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                    <Typography
+                      color="text.secondary"
+                      variant="caption"
+                      sx={{ fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em" }}
+                    >
                       {t("payment.order.note")}
                     </Typography>
                     <Box sx={{ display: "inline-flex", alignSelf: "flex-start", mt: 0.5 }}>
@@ -409,7 +408,6 @@ function OrderDetailInner() {
                       opacity: 0,
                       visibility: "hidden",
                       transition: "opacity 0.2s, visibility 0.2s",
-                      ml: 1,
                     }}
                   />
                 </Box>
@@ -419,7 +417,11 @@ function OrderDetailInner() {
             <Divider />
 
             {/* 3. Waiting transaction spinner at the very bottom center */}
-            <Stack direction="row" spacing={2} sx={{ alignItems: "center", justifyContent: "center", py: 1 }}>
+            <Stack
+              direction="row"
+              spacing={2}
+              sx={{ alignItems: "center", justifyContent: "center", py: 1 }}
+            >
               <CircularProgress size={20} thickness={5} />
               <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
                 {t("payment.order.waiting")}
