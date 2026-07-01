@@ -1,4 +1,4 @@
-export type PaymentProviderName = "MOMO" | "VNPAY";
+export type PaymentProviderName = "MOMO" | "VNPAY" | "VIETQR";
 
 export interface CreatePaymentCtx {
   returnUrl: string;
