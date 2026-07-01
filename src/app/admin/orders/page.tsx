@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, Suspense } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import {
   Box,
   Paper,
@@ -15,6 +16,8 @@ import {
   Chip,
   CircularProgress,
   Stack,
+  MenuItem,
+  Divider,
 } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
@@ -22,6 +25,8 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernTextField from "@/components/ModernTextField";
+import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
@@ -39,13 +44,51 @@ interface Order {
   };
 }
 
-export default function AdminOrdersPage() {
+function AdminOrdersInner() {
   const { t, locale } = useTranslation();
   const snackbar = useSnackbar();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const paramId = searchParams.get("id");
+
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Filter states
+  const [q, setQ] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [planFilter, setPlanFilter] = useState("");
+  const [datePreset, setDatePreset] = useState("all");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+
+  const [detailOrder, setDetailOrder] = useState<Order | null>(null);
+
+  const openDetail = (order: Order) => {
+    setDetailOrder(order);
+    const params = new URLSearchParams(window.location.search);
+    params.set("id", order.id);
+    router.replace(`/admin/orders?${params.toString()}`);
+  };
+
+  const closeDetail = () => {
+    setDetailOrder(null);
+    const params = new URLSearchParams(window.location.search);
+    params.delete("id");
+    const newQs = params.toString();
+    router.replace(newQs ? `/admin/orders?${newQs}` : "/admin/orders");
+  };
+
+  useEffect(() => {
+    if (paramId && orders.length > 0) {
+      const found = orders.find((o) => o.id === paramId || o.orderCode === paramId);
+      if (found) {
+        setDetailOrder(found);
+      }
+    }
+  }, [paramId, orders]);
 
   // Confirm dialog state
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -101,6 +144,10 @@ export default function AdminOrdersPage() {
             o.orderCode === selectedOrder.orderCode ? { ...o, status: dialogType } : o
           )
         );
+        // Update detail modal state if it's currently open for the same order
+        if (detailOrder && detailOrder.orderCode === selectedOrder.orderCode) {
+          setDetailOrder((prev) => (prev ? { ...prev, status: dialogType } : null));
+        }
         if (dialogType === "PAID") {
           snackbar.success(t("admin.orders.successActivate"));
         } else {
@@ -133,12 +180,147 @@ export default function AdminOrdersPage() {
     }
   };
 
+  const filteredOrders = orders.filter((order) => {
+    // 1. Search query (order code or customer email)
+    if (q.trim()) {
+      const query = q.toLowerCase();
+      const codeMatch = order.orderCode.toLowerCase().includes(query);
+      const emailMatch = order.user.email.toLowerCase().includes(query);
+      if (!codeMatch && !emailMatch) return false;
+    }
+
+    // 2. Status filter
+    if (statusFilter && order.status !== statusFilter) {
+      return false;
+    }
+
+    // 3. Plan filter
+    if (planFilter && order.planKey.toUpperCase() !== planFilter.toUpperCase()) {
+      return false;
+    }
+
+    // 4. Date filter
+    if (datePreset !== "all") {
+      const orderDate = new Date(order.createdAt);
+      const now = new Date();
+      
+      const getStartOfDay = (d: Date) => {
+        const res = new Date(d);
+        res.setHours(0, 0, 0, 0);
+        return res;
+      };
+      
+      const getEndOfDay = (d: Date) => {
+        const res = new Date(d);
+        res.setHours(23, 59, 59, 999);
+        return res;
+      };
+
+      if (datePreset === "today") {
+        if (orderDate < getStartOfDay(now) || orderDate > getEndOfDay(now)) return false;
+      } else if (datePreset === "yesterday") {
+        const yesterday = new Date(now);
+        yesterday.setDate(now.getDate() - 1);
+        if (orderDate < getStartOfDay(yesterday) || orderDate > getEndOfDay(yesterday)) return false;
+      } else if (datePreset === "7days") {
+        const boundary = new Date(now);
+        boundary.setDate(now.getDate() - 7);
+        if (orderDate < getStartOfDay(boundary)) return false;
+      } else if (datePreset === "30days") {
+        const boundary = new Date(now);
+        boundary.setDate(now.getDate() - 30);
+        if (orderDate < getStartOfDay(boundary)) return false;
+      } else if (datePreset === "custom") {
+        if (startDate && orderDate < getStartOfDay(new Date(startDate))) return false;
+        if (endDate && orderDate > getEndOfDay(new Date(endDate))) return false;
+      }
+    }
+
+    return true;
+  });
+
   return (
     <PageContainer tier="wide">
       <PageHeader
         title={t("admin.orders.title")}
         subtitle={t("admin.orders.subtitle")}
       />
+
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 2 }}>
+        <ModernTextField
+          kind="search"
+          placeholder={t("admin.orders.searchPlaceholder")}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          onClear={() => setQ("")}
+          size="small"
+          sx={{ flex: 1 }}
+        />
+        <ModernTextField
+          select
+          label={t("admin.orders.statusFilter")}
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          size="small"
+          sx={{ minWidth: 150 }}
+        >
+          <MenuItem value="">{t("admin.orders.allStatus")}</MenuItem>
+          <MenuItem value="PENDING">PENDING</MenuItem>
+          <MenuItem value="PAID">PAID</MenuItem>
+          <MenuItem value="CANCELED">CANCELED</MenuItem>
+          <MenuItem value="FAILED">FAILED</MenuItem>
+        </ModernTextField>
+        <ModernTextField
+          select
+          label={t("admin.orders.planFilter")}
+          value={planFilter}
+          onChange={(e) => setPlanFilter(e.target.value)}
+          size="small"
+          sx={{ minWidth: 150 }}
+        >
+          <MenuItem value="">{t("admin.orders.allPlans")}</MenuItem>
+          <MenuItem value="PREMIUM">PREMIUM</MenuItem>
+          <MenuItem value="ULTRA">ULTRA</MenuItem>
+        </ModernTextField>
+        <ModernTextField
+          select
+          label={t("admin.orders.dateFilter")}
+          value={datePreset}
+          onChange={(e) => setDatePreset(e.target.value)}
+          size="small"
+          sx={{ minWidth: 160 }}
+        >
+          <MenuItem value="all">{t("admin.orders.datePresets.all")}</MenuItem>
+          <MenuItem value="today">{t("admin.orders.datePresets.today")}</MenuItem>
+          <MenuItem value="yesterday">{t("admin.orders.datePresets.yesterday")}</MenuItem>
+          <MenuItem value="7days">{t("admin.orders.datePresets.last7days")}</MenuItem>
+          <MenuItem value="30days">{t("admin.orders.datePresets.last30days")}</MenuItem>
+          <MenuItem value="custom">{t("admin.orders.datePresets.custom")}</MenuItem>
+        </ModernTextField>
+      </Stack>
+
+      {datePreset === "custom" && (
+        <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
+          <ModernTextField
+            label={t("admin.orders.startDate")}
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
+            size="small"
+            sx={{ width: 180 }}
+          />
+          <ModernTextField
+            label={t("admin.orders.endDate")}
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            slotProps={{ inputLabel: { shrink: true } }}
+            size="small"
+            sx={{ width: 180 }}
+          />
+        </Stack>
+      )}
 
       {error && (
         <ModernAlert severity="error" sx={{ mb: 3 }}>
@@ -168,15 +350,20 @@ export default function AdminOrdersPage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {orders.length === 0 ? (
+              {filteredOrders.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
                     {t("admin.orders.empty")}
                   </TableCell>
                 </TableRow>
               ) : (
-                orders.map((order) => (
-                  <TableRow key={order.id}>
+                filteredOrders.map((order) => (
+                  <TableRow
+                    key={order.id}
+                    hover
+                    onClick={() => openDetail(order)}
+                    sx={{ cursor: "pointer" }}
+                  >
                     <TableCell sx={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
                       {order.orderCode}
                     </TableCell>
@@ -216,7 +403,10 @@ export default function AdminOrdersPage() {
                             color="success"
                             size="small"
                             startIcon={<CheckIcon />}
-                            onClick={() => openConfirmDialog(order, "PAID")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openConfirmDialog(order, "PAID");
+                            }}
                             sx={{ textTransform: "none", fontWeight: 600 }}
                           >
                             {t("admin.orders.activate")}
@@ -226,7 +416,10 @@ export default function AdminOrdersPage() {
                             color="error"
                             size="small"
                             startIcon={<CloseIcon />}
-                            onClick={() => openConfirmDialog(order, "CANCELED")}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openConfirmDialog(order, "CANCELED");
+                            }}
                             sx={{ textTransform: "none", fontWeight: 600 }}
                           >
                             {t("admin.orders.cancel")}
@@ -242,6 +435,124 @@ export default function AdminOrdersPage() {
         </TableContainer>
       )}
 
+      {/* Order Details Dialog */}
+      <ModernDialog
+        open={Boolean(detailOrder)}
+        onClose={closeDetail}
+        title={t("admin.orders.detailTitle")}
+        maxWidth="sm"
+      >
+        {detailOrder && (
+          <Stack spacing={2.5}>
+            <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
+              <Typography variant="subtitle2" color="text.secondary">
+                {t("admin.orders.colCode")}
+              </Typography>
+              <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>
+                  {detailOrder.orderCode}
+                </Typography>
+                <ModernCopyButton value={detailOrder.orderCode} size="small" />
+              </Stack>
+            </Stack>
+
+            <Divider />
+
+            <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2.5 }}>
+              <Box>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                  {t("admin.orders.colCustomer")}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600, mt: 0.5 }}>
+                  {detailOrder.user.name || "—"}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {detailOrder.user.email}
+                </Typography>
+              </Box>
+
+              <Box>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                  {t("admin.orders.colStatus")}
+                </Typography>
+                <Box sx={{ mt: 0.5 }}>
+                  <Chip
+                    label={detailOrder.status}
+                    size="small"
+                    color={getStatusChipColor(detailOrder.status)}
+                    sx={{ fontWeight: 600, fontSize: "0.75rem" }}
+                  />
+                </Box>
+              </Box>
+
+              <Box>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                  {t("admin.orders.colPlan")}
+                </Typography>
+                <Typography variant="body2" sx={{ textTransform: "uppercase", fontWeight: 700, mt: 0.5 }}>
+                  {detailOrder.planKey}
+                </Typography>
+              </Box>
+
+              <Box>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                  {t("admin.orders.colAmount")}
+                </Typography>
+                <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.5 }}>
+                  {detailOrder.amount.toLocaleString(bcp47)} ₫
+                </Typography>
+              </Box>
+
+              <Box>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                  {t("admin.orders.colMethod")}
+                </Typography>
+                <Typography variant="body2" sx={{ mt: 0.5 }}>
+                  {detailOrder.provider}
+                </Typography>
+              </Box>
+
+              <Box>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, display: "block" }}>
+                  {t("admin.orders.colCreatedAt")}
+                </Typography>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                  {new Date(detailOrder.createdAt).toLocaleString(bcp47)}
+                </Typography>
+              </Box>
+            </Box>
+
+            {detailOrder.status === "PENDING" && (
+              <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1.5, pt: 2, borderTop: "1px solid", borderColor: "divider" }}>
+                <Button
+                  variant="contained"
+                  color="success"
+                  startIcon={<CheckIcon />}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openConfirmDialog(detailOrder, "PAID");
+                  }}
+                  sx={{ textTransform: "none", fontWeight: 600 }}
+                >
+                  {t("admin.orders.activate")}
+                </Button>
+                <Button
+                  variant="outlined"
+                  color="error"
+                  startIcon={<CloseIcon />}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openConfirmDialog(detailOrder, "CANCELED");
+                  }}
+                  sx={{ textTransform: "none", fontWeight: 600 }}
+                >
+                  {t("admin.orders.cancel")}
+                </Button>
+              </Box>
+            )}
+          </Stack>
+        )}
+      </ModernDialog>
 
       {/* Confirm Dialog */}
       <ModernDialog
@@ -285,5 +596,21 @@ export default function AdminOrdersPage() {
         </Typography>
       </ModernDialog>
     </PageContainer>
+  );
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <Suspense
+      fallback={
+        <PageContainer tier="wide">
+          <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
+            <CircularProgress />
+          </Box>
+        </PageContainer>
+      }
+    >
+      <AdminOrdersInner />
+    </Suspense>
   );
 }
