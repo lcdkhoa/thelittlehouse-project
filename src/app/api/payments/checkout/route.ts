@@ -6,6 +6,8 @@ import { getProvider, type PaymentProviderName } from "@/lib/payments";
 import { getPlanContext } from "@/lib/subscription";
 import { effectiveTier } from "@/lib/subscription-core";
 import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
+import { sendEmail } from "@/lib/email";
+import { adminOrderNotificationEmail } from "@/lib/email/templates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,7 +15,7 @@ export const dynamic = "force-dynamic";
 const checkoutSchema = z.object({
   planKey: z.string(),
   interval: z.enum(["MONTH", "YEAR"]),
-  provider: z.enum(["MOMO", "VNPAY"]),
+  provider: z.enum(["MOMO", "VNPAY", "VIETQR"]),
 });
 
 export async function POST(req: NextRequest) {
@@ -91,6 +93,28 @@ export async function POST(req: NextRequest) {
         clientIp,
       },
     );
+
+    // If payment is via manual VietQR transfer, notify admin via email
+    if (provider === "VIETQR") {
+      try {
+        const adminEmail = process.env.ADMIN_EMAIL;
+        if (adminEmail) {
+          const dbUser = await prisma.user.findUnique({
+            where: { id: user.id },
+            select: { name: true },
+          });
+          const emailTemplate = adminOrderNotificationEmail(adminEmail, order, {
+            name: dbUser?.name ?? "Chưa đặt tên",
+            email: user.email,
+          });
+          await sendEmail(emailTemplate);
+        } else {
+          console.warn("[checkout] process.env.ADMIN_EMAIL is not configured");
+        }
+      } catch (emailErr) {
+        console.error("[checkout] failed to send admin email alert:", emailErr);
+      }
+    }
 
     return jsonOk({ orderCode: order.orderCode, redirectUrl });
   } catch (err) {
