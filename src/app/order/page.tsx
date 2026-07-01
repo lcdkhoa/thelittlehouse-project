@@ -210,11 +210,15 @@ function OrderDetailInner() {
       <Paper
         elevation={0}
         sx={{
-          p: { xs: 3, md: 5 },
-          borderRadius: 3,
+          py: { xs: 4, md: 6 },
+          px: { xs: 3, md: 7 },
+          maxWidth: 860,
+          mx: "auto",
+          borderRadius: 4,
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: "background.paper",
+          boxShadow: "0 8px 30px rgba(0, 0, 0, 0.02)",
         }}
       >
         {isPending && (
@@ -243,8 +247,7 @@ function OrderDetailInner() {
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
-                  width: 328,
-                  height: 350,
+                  width: { xs: "100%", md: 328 },
                   flexShrink: 0,
                 }}
               >
