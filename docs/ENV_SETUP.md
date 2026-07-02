@@ -206,15 +206,18 @@ SUPABASE_JWT_SECRET=your_jwt_secret
 
 ---
 
-## 9. Thời tiết (header) — KHÔNG cần key
+## 9. Header widget — KHÔNG cần key
 
-Widget thời tiết (`UtilityControls` / Landing) gọi `/api/weather` — edge proxy **miễn phí, không API key** (ip-api.com + Open-Meteo + Nominatim). Không cần cấu hình gì.
+Header chỉ còn **đồng hồ** (`HeadeClockWidget`, dùng `useClockTick`). Widget thời tiết cũ và route `/api/weather` **đã bị gỡ** — không cần cấu hình gì.
 
 ---
 
 ## 10. Cron — dọn thông báo hết hạn
 
-Vercel Cron (`vercel.json`) gọi `GET /api/cron/notifications-cleanup` mỗi ngày để xoá notification quá `expiresAt`. Endpoint **bắt buộc** `CRON_SECRET`: Vercel gắn `Authorization: Bearer <CRON_SECRET>` khi biến được đặt; route từ chối mọi request khác (và từ chối hoàn toàn nếu chưa đặt secret).
+Vercel Cron (`vercel.json`) gọi **hai** endpoint mỗi ngày, cùng dùng `CRON_SECRET`:
+`GET /api/cron/notifications-cleanup` (xoá notification quá `expiresAt`) và
+`GET /api/cron/subscriptions` (hạ tier user hết hạn + nhắc trước 7 ngày). Cả hai
+**bắt buộc** `CRON_SECRET`: Vercel gắn `Authorization: Bearer <CRON_SECRET>` khi biến được đặt; route từ chối mọi request khác (và từ chối hoàn toàn nếu chưa đặt secret).
 
 ```bash
 CRON_SECRET=$(openssl rand -hex 32)
@@ -225,6 +228,34 @@ CRON_SECRET=$(openssl rand -hex 32)
 | `CRON_SECRET` | ✅ (để cron chạy được) | Bí mật xác thực cron. Thiếu → endpoint trả 401, cron không xoá gì. |
 
 > Test local: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/notifications-cleanup`.
+
+---
+
+## 11. Thanh toán (Payments)
+
+Adapter thanh toán ở `src/lib/payments/` (đọc env qua `config.ts` với `req()` — thiếu sẽ throw). Luồng **đang chạy là VietQR** (chuyển khoản thủ công + admin duyệt); MoMo/VNPay có adapter nhưng đang ẩn UI, chờ đăng ký doanh nghiệp (Decision Log D-114).
+
+| Biến               | Bắt buộc                | Ghi chú                                                                 |
+| ------------------ | ----------------------- | ---------------------------------------------------------------------- |
+| `ADMIN_EMAIL`      | ✅ (VietQR)             | Nơi nhận email thông báo đơn mới để duyệt. Thiếu → đơn VietQR không tới admin. |
+| `MOMO_PARTNER_CODE`| khi bật MoMo            | MoMo AIO credentials.                                                  |
+| `MOMO_ACCESS_KEY`  | khi bật MoMo            |                                                                        |
+| `MOMO_SECRET_KEY`  | khi bật MoMo            | Ký HMAC-SHA256.                                                        |
+| `MOMO_ENDPOINT`    | khi bật MoMo            | URL create-payment.                                                    |
+| `VNPAY_TMN_CODE`   | khi bật VNPay           | VNPay merchant code.                                                   |
+| `VNPAY_HASH_SECRET`| khi bật VNPay           | Ký HMAC-SHA512.                                                        |
+| `VNPAY_PAY_URL`    | khi bật VNPay           | URL redirect thanh toán.                                               |
+
+> Số tài khoản nhận VietQR (VCB `1033229653`) hiện **hardcode** trong `src/app/order/page.tsx` — cân nhắc chuyển ra env khi cần đổi.
+
+---
+
+## 12. Khác
+
+| Biến             | Bắt buộc            | Ghi chú                                                                        |
+| ---------------- | ------------------- | ------------------------------------------------------------------------------ |
+| `YTB_API_KEY`    | khi dùng auto-fill  | YouTube Data API key cho `GET /api/media/video-duration` (tự điền thời lượng video). |
+| `CERT_FONT_PATH` | khi tạo chứng chỉ   | Đường dẫn font cho `src/lib/cert-generator.ts` (sinh PDF chứng chỉ).            |
 
 ---
 
