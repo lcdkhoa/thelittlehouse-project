@@ -180,9 +180,12 @@ This is now built (the section previously said "not built now" — stale):
   in the `session.create.after` hook (`src/lib/auth-server.ts`) via `getLimitForTier(tier, device_limit)`.
 - `Session.userAgent`/`ipAddress` are populated for device listing.
 
-> Audit note (2026-07-02): the QR polling endpoint returns the login token without binding it to the
-> creating device — a phishing-takeover risk (see audit SEC-H3). Hardening (a separate `pollSecret`,
-> showing the requester's IP/location on the approval screen, single-use token) is a tracked follow-up.
+**Token binding (SEC-H3, done 2026-07-02):** the poll endpoint returns the one-time login token **only**
+to the device that created the request, matched via a `pollSecret` httpOnly cookie (column
+`DeviceLoginRequest.pollSecret`) — knowing the QR `requestId` alone yields device info but never the
+token. The token is **single-use**: on delivery the request is atomically flipped to `CONSUMED` and the
+token cleared. The approval screen now shows the requesting device's **IP** and a warning ("only approve
+if this is your own device") so a phished user can recognise an unfamiliar request.
 
 ## 8. Migration / rollout
 

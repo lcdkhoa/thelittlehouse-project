@@ -119,6 +119,9 @@ export const vi = {
         "Vui lòng đăng nhập trên thiết bị này trước, sau đó mở lại liên kết để phê duyệt.",
       approveSubtitle: "Một thiết bị khác đang yêu cầu đăng nhập vào tài khoản của bạn.",
       requestingDevice: "Thiết bị yêu cầu",
+      requestingIp: "Yêu cầu từ IP",
+      approveWarning:
+        "Chỉ phê duyệt nếu đây là thiết bị của bạn. Phê duyệt sẽ đăng nhập thiết bị đó vào tài khoản của bạn.",
       approved: "Đã phê duyệt. Thiết bị kia sẽ được đăng nhập.",
       approving: "Đang phê duyệt…",
       approve: "Phê duyệt",

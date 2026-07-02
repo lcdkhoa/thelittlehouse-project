@@ -118,6 +118,9 @@ export const en: Messages = {
       signInFirst: "Sign in on this device first, then reopen the link to approve.",
       approveSubtitle: "A device is requesting to sign in to your account.",
       requestingDevice: "Requesting device",
+      requestingIp: "Requesting from IP",
+      approveWarning:
+        "Only approve if this is your own device. Approving signs that device into your account.",
       approved: "Approved. The other device will be signed in.",
       approving: "Approving…",
       approve: "Approve",

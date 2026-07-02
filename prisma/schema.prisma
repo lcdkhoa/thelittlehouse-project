@@ -737,7 +737,12 @@ model NotificationPreference {
 model DeviceLoginRequest {
   id           String   @id @default(cuid())
   requestId    String   @unique
-  status       String   @default("PENDING")
+  // Secret bound to the CREATING device (httpOnly cookie). The one-time login
+  // token is only ever returned to a poller presenting this — an observer who
+  // merely learns requestId (QR image, logs, history) can read device info but
+  // never the token. See docs/auth.md §7 / audit SEC-H3.
+  pollSecret   String?
+  status       String   @default("PENDING") // PENDING → APPROVED → CONSUMED | EXPIRED
   token        String?
   approvedById String?
   userAgent    String?
