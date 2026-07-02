@@ -8,12 +8,30 @@ import {
   NotificationsNoneOutlined,
   SchoolOutlined,
 } from "@mui/icons-material";
-import { Avatar, Button, IconButton, ListItemIcon, Menu, MenuItem, Tooltip } from "@mui/material";
+import {
+  Avatar,
+  Badge,
+  Button,
+  IconButton,
+  ListItemIcon,
+  Menu,
+  MenuItem,
+  Tooltip,
+} from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
+import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+
+// Tier accent for the header avatar: a gold ring for premium, a diamond-blue
+// ring for ultra (free → no ring). The small corner badge reuses PlanIcon so it
+// matches the tier icons on /pricing.
+const TIER_RING: Record<string, { border: string; glow: string }> = {
+  premium: { border: "#E3B341", glow: "rgba(227, 179, 65, 0.55)" },
+  ultra: { border: "#39C0E0", glow: "rgba(57, 192, 224, 0.55)" },
+};
 
 /**
  * Header auth control: a sign-in button when anonymous, an account menu when
@@ -23,6 +41,7 @@ export default function HeaderAuth() {
   const router = useRouter();
   const { t } = useTranslation();
   const { user, isLoading, isAuthenticated, signOut } = useAuth();
+  const { planKey } = useEntitlements();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
 
   if (isLoading) return null;
@@ -43,6 +62,7 @@ export default function HeaderAuth() {
   }
 
   const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
+  const ring = TIER_RING[planKey];
 
   const close = () => setAnchor(null);
   const handleSignOut = async () => {
@@ -56,12 +76,22 @@ export default function HeaderAuth() {
     <>
       <Tooltip title={user.name || user.email}>
         <IconButton onClick={(e) => setAnchor(e.currentTarget)} size="small" sx={{ p: 0.25 }}>
-          <Avatar
-            src={user.image || undefined}
-            sx={{ width: 32, height: 32, bgcolor: "primary.main", fontSize: 14 }}
-          >
-            {!user.image && initial}
-          </Avatar>
+          <Badge overlap="circular" anchorOrigin={{ vertical: "top", horizontal: "right" }}>
+            <Avatar
+              src={user.image || undefined}
+              sx={{
+                width: 32,
+                height: 32,
+                bgcolor: "primary.main",
+                fontSize: 14,
+                ...(ring
+                  ? { border: `2px solid ${ring.border}`, boxShadow: `0 0 0 2px ${ring.glow}` }
+                  : {}),
+              }}
+            >
+              {!user.image && initial}
+            </Avatar>
+          </Badge>
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}>
