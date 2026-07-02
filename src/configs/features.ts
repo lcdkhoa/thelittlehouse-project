@@ -36,13 +36,6 @@ export const FEATURE_REGISTRY = {
     unit: "device",
     category: "account",
   },
-  max_courses: {
-    key: "max_courses",
-    type: "number",
-    default: 3,
-    unit: "course",
-    category: "teaching",
-  },
   max_students_per_course: {
     key: "max_students_per_course",
     type: "number",

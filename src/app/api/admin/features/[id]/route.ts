@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
-import { handleApiError, jsonOk } from "@/lib/api-helpers";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { logAdminAction } from "@/lib/admin-audit";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
+import { featureDef } from "@/configs/features";
 import { featureUpdateSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -33,6 +34,17 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
+    const existing = await prisma.feature.findUnique({ where: { id } });
+    if (!existing) return jsonError(404, "Resource not found");
+    // A feature whose key is declared in FEATURE_REGISTRY is referenced by code
+    // (requireFeature/requireWithin/useFeature). Deleting its DB row would leave
+    // a live gate pointing at nothing. Refuse — remove the code reference first.
+    if (featureDef(existing.key)) {
+      return jsonError(
+        409,
+        "This feature is referenced in code (FEATURE_REGISTRY) and cannot be deleted. Remove the code reference first, then delete it here.",
+      );
+    }
     const feature = await prisma.feature.delete({ where: { id } });
     invalidateEntitlements();
     await logAdminAction({

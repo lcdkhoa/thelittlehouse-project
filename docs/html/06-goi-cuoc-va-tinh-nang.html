@@ -34,7 +34,7 @@ bị chặn khi cần kiểm tra hay hỗ trợ hệ thống.
 <p>
 Toàn bộ "menu tính năng nào thuộc hạng thẻ nào" được khai báo tập trung ở một chỗ duy nhất trong code
 (<span class="file-ref">src/configs/features.ts</span>), rồi giá trị cụ thể cho từng hạng thẻ (bật/tắt, hay một con số
-như "tối đa 3 khoá học") được lưu trong cơ sở dữ liệu để đội vận hành có thể chỉnh mà không cần lập trình viên sửa code
+như "tối đa 30 học sinh mỗi lớp") được lưu trong cơ sở dữ liệu để đội vận hành có thể chỉnh mà không cần lập trình viên sửa code
 và deploy lại.
 </p>
 
@@ -113,7 +113,7 @@ tên, chương trình sẽ báo lỗi ngay lúc biên dịch thay vì âm thầm
 <thead><tr><th>Tình huống</th><th>Hàm dùng</th><th>Ví dụ thực tế</th></tr></thead>
 <tbody>
 <tr><td>Bật/tắt cố định (đúng/sai), không cần đếm gì</td><td><code>withFeature(key, handler)</code> — bọc cả route</td><td>Nhập câu hỏi trắc nghiệm từ file Word: <span class="file-ref">src/app/api/lessons/[id]/quiz/import-docx/route.ts:25-27</span></td></tr>
-<tr><td>Có hạn mức, phải đếm số lượng hiện tại trước khi biết còn được dùng hay không</td><td><code>requireWithin(req, key, current)</code> — gọi ngay trong thân hàm xử lý</td><td>Số khoá học 1 giáo viên được tạo: <span class="file-ref">src/app/api/courses/route.ts:38-39</span>; số lần làm lại một bài quiz: <span class="file-ref">src/app/api/lessons/[id]/quiz/submit/route.ts:153-156</span></td></tr>
+<tr><td>Có hạn mức, phải đếm số lượng hiện tại trước khi biết còn được dùng hay không</td><td><code>requireWithin(req, key, current)</code> — gọi ngay trong thân hàm xử lý</td><td>Số lần làm lại một bài quiz: <span class="file-ref">src/app/api/lessons/[id]/quiz/submit/route.ts:153-156</span></td></tr>
 <tr><td>Hạn mức áp theo tier của MỘT NGƯỜI KHÁC, không phải người gọi request</td><td><code>getLimitForTier(tier, key)</code> rồi tự so sánh, trả lỗi 403 thường</td><td>Sĩ số lớp học giới hạn theo gói của giáo viên chủ khoá học, không phải của học viên đang ghi danh: <span class="file-ref">src/app/api/courses/[id]/enroll/route.ts:43-70</span></td></tr>
 </tbody>
 </table>
@@ -143,7 +143,6 @@ mời nâng cấp lên — người dùng không bao giờ thấy một lỗi k�
 <thead><tr><th>Tính năng</th><th>Áp dụng ở đâu</th></tr></thead>
 <tbody>
 <tr><td><code>device_limit</code></td><td>Hook đăng nhập của Better Auth tự đăng xuất bớt thiết bị cũ nhất khi vượt hạn mức — <span class="file-ref">src/lib/auth-server.ts:153-186</span></td></tr>
-<tr><td><code>max_courses</code></td><td>Giới hạn số khoá học 1 giáo viên được tạo — <span class="file-ref">src/app/api/courses/route.ts:38-39</span></td></tr>
 <tr><td><code>max_students_per_course</code></td><td>Giới hạn sĩ số lớp theo gói của chủ khoá học — <span class="file-ref">src/app/api/courses/[id]/enroll/route.ts:43-70</span></td></tr>
 <tr><td><code>quiz_retries</code></td><td>Số lần làm lại một bài quiz — <span class="file-ref">src/app/api/lessons/[id]/quiz/submit/route.ts:152-166</span></td></tr>
 <tr><td><code>autosave</code></td><td>Tự động lưu nháp trong trình soạn bài giảng — <span class="file-ref">src/app/teach/components/LessonEditor.tsx:166</span></td></tr>
@@ -160,11 +159,15 @@ mời nâng cấp lên — người dùng không bao giờ thấy một lỗi k�
 </div>
 <div class="callout callout-best-practice">
 <div class="callout-title">✅ Best practice</div>
-<p>Tính năng được "kiểu hoá" (đúng/sai, số, hoặc lựa chọn cố định) thay vì chỉ là cờ bật/tắt — cho phép biểu diễn tự nhiên các hạn mức như "tối đa 3 khoá học" chứ không chỉ có/không.</p>
+<p>Tính năng được "kiểu hoá" (đúng/sai, số, hoặc lựa chọn cố định) thay vì chỉ là cờ bật/tắt — cho phép biểu diễn tự nhiên các hạn mức như "tối đa 30 học sinh mỗi lớp" chứ không chỉ có/không.</p>
 </div>
 <div class="callout callout-best-practice">
 <div class="callout-title">✅ Best practice</div>
-<p>Giá trị mặc định luôn "an toàn khi thiếu cấu hình" (fail-closed) — nếu quên tạo dữ liệu trong DB, hệ thống tự động khoá tính năng lại thay vì mở toang cho tất cả mọi người. Đặc biệt quan trọng với các tính năng liên quan giới hạn/tiền bạc.</p>
+<p>Danh mục tính năng (danh sách tính năng nào tồn tại, kiểu gì, mặc định ra sao) được dựng từ <strong>registry trong code</strong>, không phải từ các dòng trong DB. Nhờ vậy nếu admin lỡ xoá/tắt/đổi tên một dòng tính năng trong DB, tính năng đó vẫn rơi về giá trị mặc định an toàn trong code thay vì "biến mất" — tránh đúng lỗi từng gặp: một hạn mức dạng số bị tụt về 0 và khoá sạch mọi người thay vì rơi về mức mặc định.</p>
+</div>
+<div class="callout callout-best-practice">
+<div class="callout-title">✅ Best practice</div>
+<p>Không cho xoá một tính năng đang được code tham chiếu — nút xoá trong giao diện quản trị sẽ bị từ chối nếu khoá tính năng đó có trong registry, để admin không vô tình bỏ mất một "cổng" đang chạy. Kèm theo một bước kiểm tra tự động (<code>npm run test:features</code>) cảnh báo khi danh mục trong code và dữ liệu mẫu bị lệch nhau.</p>
 </div>
 <div class="callout callout-best-practice">
 <div class="callout-title">✅ Best practice</div>
@@ -183,19 +186,19 @@ mời nâng cấp lên — người dùng không bao giờ thấy một lỗi k�
 <p>Trên hạ tầng có nhiều máy chủ chạy song song, mỗi máy giữ bộ nhớ đệm 60 giây của riêng nó. Khi admin sửa cấu hình, các máy chủ khác nhau có thể "thấy" thay đổi ở thời điểm hơi khác nhau (chênh lệch tối đa 60 giây) — chấp nhận được với hầu hết trường hợp, nhưng cần biết trước nếu định dùng cơ chế này để khoá khẩn cấp một tính năng đang gây sự cố nghiêm trọng.</p>
 </div>
 <div class="callout callout-warning">⚠️ Lưu ý — Đếm trước rồi mới ghi có thể có khoảng hở đua nhau (race condition)
-<p>Với hạn mức "số lần làm lại quiz" và "sĩ số lớp học", hệ thống đã tự kiểm tra lại một lần nữa ngay trong giao dịch ghi dữ liệu để tránh hai yêu cầu cùng lúc vượt hạn mức. Nhưng hạn mức "số khoá học tối đa" hiện chỉ đếm một lần trước khi tạo, chưa có bước kiểm tra lại — về lý thuyết hai yêu cầu tạo khoá học gửi cùng lúc từ một tài khoản có thể cùng lọt qua hạn mức. Nếu tự xây một hệ tương tự, hãy luôn đếm lại lần cuối bên trong giao dịch ghi dữ liệu, không chỉ đếm một lần ở đầu.</p>
+<p>Với hạn mức "số lần làm lại quiz" và "sĩ số lớp học", hệ thống đã tự kiểm tra lại một lần nữa ngay trong giao dịch ghi dữ liệu để tránh hai yêu cầu cùng lúc vượt hạn mức. Nếu tự xây một hạn mức đếm-được mới, hãy luôn đếm lại lần cuối bên trong giao dịch ghi dữ liệu, không chỉ đếm một lần ở đầu — nếu không, hai yêu cầu gửi cùng lúc có thể cùng lọt qua.</p>
 </div>
-<div class="callout callout-warning">⚠️ Lưu ý — Khoá tính năng trong database phải khớp chính xác với khoá trong code
-<p>Không có ràng buộc kỹ thuật nào ép buộc điều này. Nếu admin gõ sai chính tả khi tạo một tính năng mới trong giao diện quản trị, hệ thống sẽ luôn áp dụng giá trị mặc định an toàn cho tính năng đó mà không có bất kỳ cảnh báo lỗi nào — rất khó phát hiện nếu không biết kiểm tra lại danh mục gốc trong code.</p>
+<div class="callout callout-warning">⚠️ Lưu ý — Tính năng trong database nên khớp với danh mục trong code
+<p>Một dòng tính năng trong DB có khoá <em>không</em> nằm trong danh mục code là "mồ côi": nó vẫn hiện trong giao diện quản trị nhưng không bao giờ khoá được hành vi nào (bộ giải mã bỏ qua vì danh mục dựng từ code). Bước kiểm tra <code>npm run test:features</code> sẽ cảnh báo các khoá mồ côi này. Chiều ngược lại thì an toàn: một tính năng có trong code nhưng thiếu dòng DB vẫn chạy (rơi về mặc định), chỉ là chưa chỉnh được giá trị theo từng gói qua giao diện cho tới khi tạo dòng đó.</p>
 </div>
 
 <h2>7. Câu hỏi thường gặp (FAQ)</h2>
 <p><strong>Vì sao vai trò (role) và gói cước (tier) phải tách rời nhau?</strong><br/>
-Vì chúng trả lời hai câu hỏi khác nhau: role là "công việc của bạn cho phép làm gì" (một quyết định về mặt tổ chức/an toàn), còn tier là "bạn đã trả tiền để mở khoá gì" (một quyết định về mặt kinh doanh). Gộp chung sẽ dẫn tới tình huống vô lý như một giáo viên miễn phí không thể tạo khoá học thứ 4, dù về mặt vai trò họ hoàn toàn có quyền dạy học.</p>
+Vì chúng trả lời hai câu hỏi khác nhau: role là "công việc của bạn cho phép làm gì" (một quyết định về mặt tổ chức/an toàn), còn tier là "bạn đã trả tiền để mở khoá gì" (một quyết định về mặt kinh doanh). Gộp chung sẽ dẫn tới tình huống vô lý như một giáo viên miễn phí không thể bật tính năng tự động lưu khi soạn bài, dù về mặt vai trò họ hoàn toàn có quyền soạn bài.</p>
 <p><strong>Loại tính năng đúng/sai, số, và lựa chọn cố định khác nhau thế nào, ví dụ?</strong><br/>
-Đúng/sai (boolean) dùng cho tính năng chỉ có bật hoặc tắt, ví dụ "được chèn công thức toán hay không". Số (number) dùng cho hạn mức đếm được, ví dụ "tối đa 3 khoá học". Lựa chọn cố định (enum) dùng khi có vài mức cấu hình rời rạc chứ không phải một dải số liên tục — hiện tại registry chưa có ví dụ enum nào được dùng thật, nhưng cơ chế đã sẵn sàng cho trường hợp đó (ví dụ tương lai: "chất lượng video xuất bản: thấp/trung bình/cao").</p>
+Đúng/sai (boolean) dùng cho tính năng chỉ có bật hoặc tắt, ví dụ "được chèn công thức toán hay không". Số (number) dùng cho hạn mức đếm được, ví dụ "tối đa 30 học sinh mỗi lớp". Lựa chọn cố định (enum) dùng khi có vài mức cấu hình rời rạc chứ không phải một dải số liên tục — hiện tại registry chưa có ví dụ enum nào được dùng thật, nhưng cơ chế đã sẵn sàng cho trường hợp đó (ví dụ tương lai: "chất lượng video xuất bản: thấp/trung bình/cao").</p>
 <p><strong>Khi nào dùng cổng bật/tắt cố định, khi nào dùng cổng đếm hạn mức?</strong><br/>
-Dùng cổng bật/tắt cố định khi câu trả lời chỉ phụ thuộc vào gói cước của user, không phụ thuộc dữ liệu hiện tại (ví dụ "được nhập câu hỏi từ Word hay không"). Dùng cổng đếm hạn mức khi câu trả lời còn phụ thuộc vào một con số phải đếm lúc đó (ví dụ "đã tạo bao nhiêu khoá học rồi") — vì phải đếm trước, loại này không thể đóng gói sẵn thành một lớp bọc chung được.</p>
+Dùng cổng bật/tắt cố định khi câu trả lời chỉ phụ thuộc vào gói cước của user, không phụ thuộc dữ liệu hiện tại (ví dụ "được nhập câu hỏi từ Word hay không"). Dùng cổng đếm hạn mức khi câu trả lời còn phụ thuộc vào một con số phải đếm lúc đó (ví dụ "đã làm lại bài quiz này bao nhiêu lần rồi") — vì phải đếm trước, loại này không thể đóng gói sẵn thành một lớp bọc chung được.</p>
 <p><strong>Tại sao giá trị mặc định phải "an toàn khi thiếu cấu hình" thay vì "mở khi thiếu cấu hình"?</strong><br/>
 Vì hậu quả của hai hướng sai là không cân xứng. Nếu mặc định là "khoá" mà lẽ ra phải "mở", người dùng chỉ bị phiền một chút và có thể báo lỗi để sửa. Nhưng nếu mặc định là "mở" mà lẽ ra phải "khoá", tất cả mọi người (kể cả người chưa trả tiền) sẽ dùng miễn phí một tính năng đáng lẽ phải trả phí — một lỗi cấu hình nhỏ có thể gây thất thoát doanh thu trên diện rộng trước khi bị phát hiện.</p>
 

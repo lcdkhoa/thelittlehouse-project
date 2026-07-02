@@ -2,7 +2,7 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getAuthContext, type AuthUser } from "@/lib/auth";
-import { registryDefault } from "@/configs/features";
+import { FEATURE_REGISTRY, type FeatureDef } from "@/configs/features";
 import { effectiveTier } from "./subscription-core";
 import {
   buildSnapshot,
@@ -53,13 +53,25 @@ export async function getCatalog(): Promise<{ catalog: Catalog }> {
     }),
   ]);
 
-  const featureMetas: FeatureMeta[] = features.map((f) => ({
-    key: f.key,
-    name: f.name,
-    valueType: (f.valueType as FeatureMeta["valueType"]) ?? "boolean",
-    options: f.enumOptions ?? [],
-    default: registryDefault(f.key),
-  }));
+  // The code registry (FEATURE_REGISTRY) is the single source of truth for WHICH
+  // features exist and their type/default. The DB only supplies admin-editable
+  // display metadata (name/enumOptions) and the per-plan value matrix. Building
+  // the feature list from the registry — not the DB rows — means a feature that
+  // is deleted/disabled/renamed in the DB still resolves to its registry default
+  // (the free baseline) instead of vanishing and failing a numeric gate to 0.
+  const dbByKey = new Map(features.map((f) => [f.key, f]));
+  const featureMetas: FeatureMeta[] = (Object.values(FEATURE_REGISTRY) as FeatureDef[]).map(
+    (def) => {
+      const db = dbByKey.get(def.key);
+      return {
+        key: def.key,
+        name: db?.name ?? def.key,
+        valueType: def.type,
+        options: [...(def.options ?? db?.enumOptions ?? [])],
+        default: def.default,
+      };
+    },
+  );
 
   const cells: Catalog["cells"] = {};
   for (const p of plans) {

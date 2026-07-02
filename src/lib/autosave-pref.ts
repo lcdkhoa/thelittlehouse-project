@@ -6,7 +6,7 @@
 export const AUTOSAVE_ENABLED_KEY = "autosave_enabled";
 export const AUTOSAVE_INTERVAL_KEY = "autosave_interval_sec";
 
-export const AUTOSAVE_DEFAULT_ENABLED = true;
+export const AUTOSAVE_DEFAULT_ENABLED = false;
 export const AUTOSAVE_DEFAULT_INTERVAL = 300; // seconds
 export const AUTOSAVE_MIN_INTERVAL = 3;
 export const AUTOSAVE_MAX_INTERVAL = 900;
