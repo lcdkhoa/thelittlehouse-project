@@ -126,7 +126,7 @@ export default function ModernTable<T>({
                         borderColor: "divider",
                       }}
                     >
-                      <Skeleton variant="text" width="80%" />
+                      <Skeleton variant="rounded" width="80%" height={20} />
                     </TableCell>
                   ))}
                 </TableRow>
