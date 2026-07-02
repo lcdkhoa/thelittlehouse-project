@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getProvider, type PaymentProviderName } from "@/lib/payments";
+import { appBaseUrl } from "@/lib/payments/config";
 import { getPlanContext } from "@/lib/subscription";
 import { effectiveTier } from "@/lib/subscription-core";
 import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
     });
 
     // Determine return and IPN URLs
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+    const appUrl = appBaseUrl();
     const returnUrl = `${appUrl}/payment/result`;
     const ipnUrl = `${appUrl}/api/payments/${provider.toLowerCase()}/ipn`;
 

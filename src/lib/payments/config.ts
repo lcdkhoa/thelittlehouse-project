@@ -6,6 +6,20 @@ function req(name: string): string {
   return v;
 }
 
+/**
+ * Public base URL for payment redirect/return links. Falls back to localhost
+ * only outside production; in production a missing var is a misconfiguration we
+ * must not silently paper over with a localhost link.
+ */
+export function appBaseUrl(): string {
+  const url = process.env.NEXT_PUBLIC_APP_URL;
+  if (url) return url;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Missing NEXT_PUBLIC_APP_URL environment variable.");
+  }
+  return "http://localhost:3000";
+}
+
 export function vnpayConfig() {
   return {
     tmnCode: req("VNPAY_TMN_CODE"),
