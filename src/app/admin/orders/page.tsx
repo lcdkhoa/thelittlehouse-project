@@ -22,6 +22,7 @@ import ModernTextField from "@/components/ModernTextField";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable";
+import { parsePageSize } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
@@ -236,12 +237,12 @@ function AdminOrdersInner() {
   });
 
   // ── Client-side pagination ──────────────────────────────────────────
-  const PAGE_SIZE = 10;
+  const pageSize = parsePageSize(searchParams.get("pageSize"));
   const currentPage = Math.max(1, Number(searchParams.get("page")) || 1);
   const totalFiltered = filteredOrders.length;
   const paginatedOrders = filteredOrders.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
   );
 
   // ── Column definitions ─────────────────────────────────────────────
@@ -407,7 +408,7 @@ function AdminOrdersInner() {
         loading={loading}
         page={currentPage}
         total={totalFiltered}
-        pageSize={PAGE_SIZE}
+        pageSize={pageSize}
         basePath="/admin/orders"
         onRowClick={openDetail}
         emptyMessage={t("admin.orders.empty")}

@@ -15,7 +15,7 @@ import type { ReactNode } from "react";
 
 import ModernPagination from "@/components/ModernPagination";
 
-import { DEFAULT_PAGE_SIZE, SKELETON_ROW_COUNT } from "./constants";
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, SKELETON_ROW_COUNT } from "./constants";
 import type { ModernTableColumn, ModernTableProps } from "./types";
 
 // ── Helpers ────────────────────────────────────────────────────────────
@@ -71,6 +71,7 @@ export default function ModernTable<T>({
   pageSize = DEFAULT_PAGE_SIZE,
   basePath,
   params,
+  pageSizeOptions = PAGE_SIZE_OPTIONS,
   loading = false,
   emptyMessage,
   onRowClick,
@@ -218,6 +219,8 @@ export default function ModernTable<T>({
           total={total}
           basePath={basePath}
           params={params}
+          pageSizeOptions={pageSizeOptions}
+          defaultPageSize={DEFAULT_PAGE_SIZE}
         />
       </Box>
     </Box>
@@ -225,3 +228,4 @@ export default function ModernTable<T>({
 }
 
 export type { ModernTableColumn, ModernTableProps } from "./types";
+export { parsePageSize } from "./constants";

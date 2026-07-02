@@ -49,6 +49,11 @@ export interface ModernTableProps<T> {
   basePath: string;
   /** Extra query params to preserve across page links (exclude the page param). */
   params?: Record<string, string>;
+  /**
+   * Show a per-page dropdown with these sizes (e.g. `[10,20,50,100]`).
+   * Omit to hide the selector. Import `PAGE_SIZE_OPTIONS` from constants for the default set.
+   */
+  pageSizeOptions?: readonly number[];
 
   // ── Optional features ───────────────────────────────────────────────
   /** Show loading skeleton rows instead of data. */

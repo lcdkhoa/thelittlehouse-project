@@ -21,6 +21,7 @@ export const en: Messages = {
     backToHome: "Back to home",
     home: "Home",
     pageInfo: "{from}–{to} / {total}",
+    rowsPerPage: "Rows / page",
     scrollToTop: "Scroll to top",
     next: "Next",
     previous: "Previous",

@@ -20,6 +20,7 @@ export const vi = {
     backToHome: "Quay lại trang chủ",
     home: "Trang chủ",
     pageInfo: "{from}–{to} / {total}",
+    rowsPerPage: "Dòng / trang",
     scrollToTop: "Cuộn lên đầu trang",
     next: "Tiếp theo",
     previous: "Trước đó",

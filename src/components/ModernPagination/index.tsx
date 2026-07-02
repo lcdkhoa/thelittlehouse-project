@@ -1,7 +1,15 @@
 "use client";
 
-import { Pagination, PaginationItem, Stack, Typography } from "@mui/material";
+import {
+  MenuItem,
+  Pagination,
+  PaginationItem,
+  Stack,
+  TextField,
+  Typography,
+} from "@mui/material";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface ModernPaginationProps {
@@ -16,8 +24,17 @@ interface ModernPaginationProps {
   params?: Record<string, string>;
   /** Name of the page query param. Default "page". */
   pageParam?: string;
+  /** Name of the page-size query param. Default "pageSize". */
+  pageSizeParam?: string;
   /** Hide the "x–y / z" count caption. */
   hideLabel?: boolean;
+  /**
+   * Show a per-page dropdown with these options (e.g. `[10,20,50,100]`).
+   * Omit or pass an empty array to hide the selector.
+   */
+  pageSizeOptions?: readonly number[];
+  /** The default page size — when selected the param is omitted from the URL. */
+  defaultPageSize?: number;
 }
 
 /**
@@ -34,9 +51,13 @@ export default function ModernPagination({
   basePath,
   params = {},
   pageParam = "page",
+  pageSizeParam = "pageSize",
   hideLabel,
+  pageSizeOptions,
+  defaultPageSize,
 }: ModernPaginationProps) {
   const { t } = useTranslation();
+  const router = useRouter();
 
   if (total === 0) return null;
 
@@ -44,26 +65,68 @@ export default function ModernPagination({
   const from = (page - 1) * pageSize + 1;
   const to = Math.min(page * pageSize, total);
 
-  const hrefFor = (p: number) => {
+  /** Build an href for a given page number, preserving all other params. */
+  const hrefFor = (p: number, size?: number) => {
     const sp = new URLSearchParams(params);
     if (p > 1) sp.set(pageParam, String(p));
     else sp.delete(pageParam);
+
+    const effectiveSize = size ?? pageSize;
+    const effectiveDefault = defaultPageSize ?? pageSize;
+    if (effectiveSize !== effectiveDefault) {
+      sp.set(pageSizeParam, String(effectiveSize));
+    } else {
+      sp.delete(pageSizeParam);
+    }
+
     const qs = sp.toString();
     return qs ? `${basePath}?${qs}` : basePath;
   };
+
+  /** When the user picks a new page size, navigate (resets to page 1). */
+  const handlePageSizeChange = (newSize: number) => {
+    router.push(hrefFor(1, newSize));
+  };
+
+  const showDropdown =
+    pageSizeOptions && pageSizeOptions.length > 0 && pageSizeOptions.length > 1;
 
   return (
     <Stack
       direction="row"
       sx={{ alignItems: "center", justifyContent: "space-between", gap: 2, flexWrap: "wrap" }}
     >
-      {hideLabel ? (
-        <span />
-      ) : (
-        <Typography variant="caption" color="text.secondary">
-          {t("common.pageInfo", { from, to, total })}
-        </Typography>
-      )}
+      {/* Left: page info + optional page-size selector */}
+      <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+        {!hideLabel && (
+          <Typography variant="caption" color="text.secondary">
+            {t("common.pageInfo", { from, to, total })}
+          </Typography>
+        )}
+
+        {showDropdown && (
+          <TextField
+            select
+            size="small"
+            value={pageSize}
+            onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+            label={t("common.rowsPerPage")}
+            sx={{
+              minWidth: 120,
+              "& .MuiInputBase-root": { fontSize: "0.8rem", height: 32 },
+              "& .MuiInputLabel-root": { fontSize: "0.8rem" },
+            }}
+          >
+            {pageSizeOptions.map((opt) => (
+              <MenuItem key={opt} value={opt} sx={{ fontSize: "0.8rem" }}>
+                {opt}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+      </Stack>
+
+      {/* Right: page numbers */}
       {pageCount > 1 ? (
         <Pagination
           page={page}

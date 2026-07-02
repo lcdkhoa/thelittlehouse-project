@@ -7,6 +7,7 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import UsersToolbar from "./UsersToolbar";
 import UsersTable from "./UsersTable";
+import { parsePageSize } from "@/components/ModernTable/constants";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,9 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("admin.users.title");
 }
 
-const PAGE_SIZE = 10;
-
-type SearchParams = Promise<{ q?: string; role?: string; status?: string; page?: string }>;
+type SearchParams = Promise<{ q?: string; role?: string; status?: string; page?: string; pageSize?: string }>;
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
@@ -26,6 +25,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   const role = sp.role ?? "";
   const status = sp.status ?? "";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
+  const pageSize = parsePageSize(sp.pageSize);
 
   const where: Prisma.UserWhereInput = {
     ...(q
@@ -48,8 +48,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
     prisma.user.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
       select: { id: true, name: true, email: true, role: true, banned: true },
     }),
     prisma.user.count({ where }),
@@ -64,7 +64,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         users={users.map((u) => ({ ...u, banned: Boolean(u.banned) }))}
         page={page}
         total={total}
-        pageSize={PAGE_SIZE}
+        pageSize={pageSize}
         q={q}
         role={role}
         status={status}
