@@ -10,16 +10,23 @@ export async function GET(req: NextRequest) {
   try {
     await requireAdmin(req);
 
+    // Project only the columns the admin table/detail modal render. Notably this
+    // drops `rawPayload` (full gateway IPN blobs) which the UI never uses and
+    // which otherwise ships on every row of every page load.
+    // NOTE: filtering/search is still client-side; server-side pagination is a
+    // follow-up (see audit PERF-H1) once the table grows.
     const orders = await prisma.order.findMany({
       orderBy: { createdAt: "desc" },
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-          },
-        },
+      select: {
+        id: true,
+        orderCode: true,
+        planKey: true,
+        interval: true,
+        amount: true,
+        provider: true,
+        status: true,
+        createdAt: true,
+        user: { select: { id: true, name: true, email: true } },
       },
     });
 

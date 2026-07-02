@@ -1,6 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 import type { NextRequest } from "next/server";
+import { cache } from "react";
 import { auth } from "./auth-server";
 
 /**
@@ -151,8 +152,12 @@ export async function requireAdmin(req: NextRequest): Promise<AuthUser> {
  * Resolve the current user inside a Server Component / server action (no
  * NextRequest available) by reading the request headers. Returns null when
  * unauthenticated.
+ *
+ * Wrapped in React.cache so layout + page + nested helpers share a single
+ * session lookup per request (cookieCache is disabled, so each call otherwise
+ * hits the session table — see auth-server.ts).
  */
-export async function getCurrentUser(): Promise<AuthUser | null> {
+export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) return null;
   const rawExpires = (session.user as { tierExpiresAt?: string | Date | null }).tierExpiresAt;
@@ -163,4 +168,4 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     tier: (session.user as { tier?: string }).tier ?? "free",
     tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
   };
-}
+});
