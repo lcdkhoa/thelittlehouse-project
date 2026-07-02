@@ -355,6 +355,7 @@ export const vi = {
       edit: "Chỉnh sửa",
       progress: "Tiến độ",
       empty: "Không có khóa học nào.",
+      searchPlaceholder: "Tìm kiếm khóa học...",
     },
     progress: {
       eyebrow: "Tiến độ học tập",

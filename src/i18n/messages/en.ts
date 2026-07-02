@@ -351,6 +351,7 @@ export const en: Messages = {
       edit: "Edit",
       progress: "Progress",
       empty: "No courses.",
+      searchPlaceholder: "Search courses...",
     },
     progress: {
       eyebrow: "Learning progress",
