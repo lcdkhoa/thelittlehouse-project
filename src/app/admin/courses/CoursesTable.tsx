@@ -1,18 +1,9 @@
 "use client";
 
-import {
-  Box,
-  Button,
-  Chip,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Typography,
-} from "@mui/material";
+import { Button, Chip, Stack } from "@mui/material";
 import Link from "next/link";
+import ModernTable from "@/components/ModernTable";
+import type { ModernTableColumn } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface Row {
@@ -23,67 +14,70 @@ interface Row {
   ownerEmail: string | null;
 }
 
-/**
- * Admin course table. Client component (rows' action buttons use
- * `component={Link}`, which RSC can't hand to a MUI client component — D-19).
- */
-export default function CoursesTable({ courses }: { courses: Row[] }) {
+export default function CoursesTable({
+  courses,
+  page,
+  total,
+  pageSize,
+  q,
+}: {
+  courses: Row[];
+  page: number;
+  total: number;
+  pageSize: number;
+  q: string;
+}) {
   const { t } = useTranslation();
 
+  const columns: ModernTableColumn<Row>[] = [
+    { key: "title", title: t("admin.courses.colTitle") },
+    { key: "ownerEmail", title: t("admin.courses.colOwner") },
+    {
+      key: "visibility",
+      title: t("admin.courses.colVisibility"),
+      renderFn: (row) => (
+        <Chip
+          size="small"
+          color={row.visibility === "PUBLIC" ? "success" : "info"}
+          label={
+            row.visibility === "PUBLIC"
+              ? t("teach.visibility.public")
+              : t("teach.visibility.private")
+          }
+        />
+      ),
+    },
+    {
+      key: "actions",
+      title: "",
+      align: "right",
+      renderFn: (row) => (
+        <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+          <Button component={Link} href={`/courses/${row.slug}`} size="small">
+            {t("admin.courses.open")}
+          </Button>
+          <Button component={Link} href={`/admin/courses/${row.id}`} size="small">
+            {t("admin.courses.progress")}
+          </Button>
+          <Button component={Link} href={`/teach/courses/${row.id}`} size="small">
+            {t("admin.courses.edit")}
+          </Button>
+        </Stack>
+      ),
+    },
+  ];
+
   return (
-    <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, overflowX: "auto" }}>
-      <Table size="small">
-        <TableHead>
-          <TableRow>
-            <TableCell>{t("admin.courses.colTitle")}</TableCell>
-            <TableCell>{t("admin.courses.colOwner")}</TableCell>
-            <TableCell>{t("admin.courses.colVisibility")}</TableCell>
-            <TableCell align="right" />
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {courses.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={4}>
-                <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-                  {t("admin.courses.empty")}
-                </Typography>
-              </TableCell>
-            </TableRow>
-          ) : (
-            courses.map((c) => (
-              <TableRow key={c.id} hover>
-                <TableCell>{c.title}</TableCell>
-                <TableCell>{c.ownerEmail ?? "—"}</TableCell>
-                <TableCell>
-                  <Chip
-                    size="small"
-                    color={c.visibility === "PUBLIC" ? "success" : "info"}
-                    label={
-                      c.visibility === "PUBLIC"
-                        ? t("teach.visibility.public")
-                        : t("teach.visibility.private")
-                    }
-                  />
-                </TableCell>
-                <TableCell align="right">
-                  <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
-                    <Button component={Link} href={`/courses/${c.slug}`} size="small">
-                      {t("admin.courses.open")}
-                    </Button>
-                    <Button component={Link} href={`/admin/courses/${c.id}`} size="small">
-                      {t("admin.courses.progress")}
-                    </Button>
-                    <Button component={Link} href={`/teach/courses/${c.id}`} size="small">
-                      {t("admin.courses.edit")}
-                    </Button>
-                  </Stack>
-                </TableCell>
-              </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-    </Box>
+    <ModernTable
+      columns={columns}
+      data={courses}
+      rowKey="id"
+      page={page}
+      total={total}
+      pageSize={pageSize}
+      basePath="/admin/courses"
+      params={{ q }}
+      emptyMessage={t("admin.courses.empty")}
+    />
   );
 }
