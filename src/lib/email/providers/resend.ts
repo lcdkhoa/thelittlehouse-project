@@ -4,7 +4,7 @@ import type { EmailMessage, EmailProvider } from "../types";
 
 /**
  * Production provider backed by Resend. Requires `RESEND_API_KEY` and a verified
- * sender in `EMAIL_FROM` (e.g. "Little House <no-reply@your-domain.com>").
+ * sender in `EMAIL_FROM` (e.g. "Ngôi Nhà Nhỏ <no-reply@your-domain.com>").
  */
 export function createResendProvider(): EmailProvider {
   const apiKey = process.env.RESEND_API_KEY;

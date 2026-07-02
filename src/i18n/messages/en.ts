@@ -543,7 +543,7 @@ export const en: Messages = {
       foundCount: "Found {count} course(s).",
       noResultsHint: "Try changing your search terms or clearing the selected categories.",
       clearFilters: "Clear filters",
-      heroTitle: "Unlimited Learning at Little House",
+      heroTitle: "Unlimited Learning at Ngoi Nha Nho",
       heroSubtitle: "Explore high-quality courses to expand your horizons.",
       welcomeBack: "Welcome back!",
       resumeLearning: "Resume learning",

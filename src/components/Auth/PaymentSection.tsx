@@ -2,21 +2,8 @@
 
 import { useState, useEffect } from "react";
 import CreditCardOutlinedIcon from "@mui/icons-material/CreditCardOutlined";
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Paper,
-  Stack,
-  Typography,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-} from "@mui/material";
+import { Box, Button, Card, CardContent, Paper, Stack, Typography } from "@mui/material";
+import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import OrderStatusChip from "@/components/OrderStatusChip";
 import PlanIcon from "@/components/PlanIcon";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -59,6 +46,55 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
     mounted ? formatDate(isoString, locale, { withTime: true }) : "";
 
   const daysLeft = remainingDays();
+
+  // Order-history columns (fixed 10-row list → no pagination). Custom cells via
+  // renderFn keep the mono order code, uppercase plan, right-aligned amount, and
+  // status chip.
+  const orderColumns: ModernTableColumn<OrderData>[] = [
+    {
+      key: "createdAt",
+      title: t("account.payment.colDate"),
+      renderFn: (o) => formatOrderDate(o.createdAt),
+    },
+    {
+      key: "orderCode",
+      title: t("account.payment.colCode"),
+      renderFn: (o) => (
+        <Box component="span" sx={{ fontFamily: "var(--font-mono)", fontSize: "0.85rem" }}>
+          {o.orderCode}
+        </Box>
+      ),
+    },
+    {
+      key: "planKey",
+      title: t("account.payment.colPlan"),
+      renderFn: (o) => (
+        <Box component="span" sx={{ fontWeight: 600 }}>
+          {o.planKey.toUpperCase()}
+        </Box>
+      ),
+    },
+    {
+      key: "amount",
+      title: t("account.payment.colAmount"),
+      align: "right",
+      renderFn: (o) => (
+        <Box component="span" sx={{ fontWeight: 600 }}>
+          {formatVnd(o.amount, locale)}
+        </Box>
+      ),
+    },
+    {
+      key: "provider",
+      title: t("account.payment.colProvider"),
+      renderFn: (o) => o.provider,
+    },
+    {
+      key: "status",
+      title: t("account.payment.colStatus"),
+      renderFn: (o) => <OrderStatusChip status={o.status} />,
+    },
+  ];
 
   return (
     <Stack spacing={4}>
@@ -142,49 +178,7 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
           </Stack>
         </Paper>
       ) : (
-        <TableContainer
-          component={Paper}
-          variant="outlined"
-          sx={{ borderRadius: `${tokens.radius.md}px` }}
-        >
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colDate")}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colCode")}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colPlan")}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }} align="right">
-                  {t("account.payment.colAmount")}
-                </TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colProvider")}</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>{t("account.payment.colStatus")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {orders.map((o) => (
-                <TableRow key={o.id} hover>
-                  <TableCell variant="body">{formatOrderDate(o.createdAt)}</TableCell>
-                  <TableCell
-                    variant="body"
-                    sx={{ fontFamily: "var(--font-mono)", fontSize: "0.85rem" }}
-                  >
-                    {o.orderCode}
-                  </TableCell>
-                  <TableCell variant="body" sx={{ fontWeight: 600 }}>
-                    {o.planKey.toUpperCase()}
-                  </TableCell>
-                  <TableCell variant="body" align="right" sx={{ fontWeight: 600 }}>
-                    {formatVnd(o.amount, locale)}
-                  </TableCell>
-                  <TableCell variant="body">{o.provider}</TableCell>
-                  <TableCell variant="body">
-                    <OrderStatusChip status={o.status} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        <ModernTable<OrderData> columns={orderColumns} data={orders} rowKey="id" />
       )}
     </Stack>
   );

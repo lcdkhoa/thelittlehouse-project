@@ -6,7 +6,7 @@ import type { EmailMessage } from "./types";
  * server passes the result to `sendEmail`. Keep copy short — these are functional.
  */
 
-const BRAND = "Little House";
+const BRAND = "Ngôi Nhà Nhỏ";
 
 /**
  * Escape HTML metacharacters before interpolating user-controlled values into
@@ -127,7 +127,7 @@ const TRANSLATIONS = {
       subject: `${BRAND} — Xác minh email`,
       heading: "Xác minh email của bạn",
       intro:
-        "Cảm ơn bạn đã đăng ký tài khoản tại Little House. Vui lòng bấm vào nút dưới đây để xác minh địa chỉ email và kích hoạt tài khoản của bạn.",
+        "Cảm ơn bạn đã đăng ký tài khoản tại Ngôi Nhà Nhỏ. Vui lòng bấm vào nút dưới đây để xác minh địa chỉ email và kích hoạt tài khoản của bạn.",
       ctaLabel: "Xác minh email",
       outro:
         "💡 Liên kết xác minh này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, bạn có thể bỏ qua email này một cách an toàn.",
@@ -168,7 +168,7 @@ const TRANSLATIONS = {
       subject: `${BRAND} — Verify your email`,
       heading: "Verify your email address",
       intro:
-        "Thank you for signing up for Little House. Please click the button below to verify your email address and activate your account.",
+        "Thank you for signing up for Ngoi Nha Nho. Please click the button below to verify your email address and activate your account.",
       ctaLabel: "Verify email",
       outro:
         "💡 This verification link will expire soon. If you didn't create an account, you can safely ignore this email.",
@@ -272,7 +272,7 @@ export function adminOrderNotificationEmail(
 ): EmailMessage {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
   const adminUrl = `${appUrl}/admin/orders?status=PENDING`;
-  const subject = `[Little House] Yêu cầu kích hoạt đơn hàng ${order.orderCode}`;
+  const subject = `[Ngôi Nhà Nhỏ] Yêu cầu kích hoạt đơn hàng ${order.orderCode}`;
   const heading = "Yêu cầu thanh toán đơn hàng mới";
   const safeName = escapeHtml(user.name || "Chưa đặt tên");
   const safeEmail = escapeHtml(user.email);
@@ -295,7 +295,7 @@ export function adminOrderNotificationEmail(
       cta: { label: "Xem & Duyệt Đơn Hàng", url: adminUrl },
       outro:
         "💡 Hãy chắc chắn rằng bạn đã nhận được tiền trong tài khoản ngân hàng trước khi kích hoạt gói thành viên.",
-      footnote: "© Little House Admin System",
+      footnote: "© Ngôi Nhà Nhỏ Admin System",
       fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
     }),
     text: `Đơn hàng mới: ${order.orderCode}\nKhách hàng: ${user.email}\nSố tiền: ${order.amount.toLocaleString("vi-VN")} ₫\nGói: ${order.planKey}\nXem và duyệt tại: ${adminUrl}`,

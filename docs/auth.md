@@ -162,7 +162,7 @@ MICROSOFT_CLIENT_ID=  MICROSOFT_CLIENT_SECRET=  MICROSOFT_TENANT_ID=
 # Public mirrors so the client knows which OAuth buttons to render:
 NEXT_PUBLIC_AUTH_GOOGLE=  NEXT_PUBLIC_AUTH_MICROSOFT=   # "true" when configured
 EMAIL_PROVIDER=console       # console | resend | smtp
-EMAIL_FROM=                  # verified sender, e.g. "Little House <no-reply@…>"
+EMAIL_FROM=                  # verified sender, e.g. "Ngôi Nhà Nhỏ <no-reply@…>"
 RESEND_API_KEY=              # when EMAIL_PROVIDER=resend
 UPSTASH_REDIS_REST_URL=  UPSTASH_REDIS_REST_TOKEN=
 ADMIN_EMAIL=                 # seeded admin account

@@ -49,7 +49,7 @@ export default function MascotVideo({ src }: { src: string }) {
       muted
       playsInline
       preload="auto"
-      aria-label="Little House mascot"
+      aria-label="Ngoi Nha Nho mascot"
       onError={() => {
         if (current !== DEFAULT_CLIP) setCurrent(DEFAULT_CLIP);
       }}

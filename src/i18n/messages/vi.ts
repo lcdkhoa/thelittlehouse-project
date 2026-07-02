@@ -549,7 +549,7 @@ export const vi = {
       foundCount: "Tìm thấy {count} khoá học.",
       noResultsHint: "Thử thay đổi từ khoá tìm kiếm hoặc bỏ chọn các danh mục đang chọn.",
       clearFilters: "Xóa bộ lọc",
-      heroTitle: "Học không giới hạn tại Little House",
+      heroTitle: "Học không giới hạn tại Ngôi Nhà Nhỏ",
       heroSubtitle: "Khám phá các khóa học chất lượng cao để mở rộng tầm nhìn của bạn.",
       welcomeBack: "Chào mừng bạn đã quay trở lại!",
       resumeLearning: "Tiếp tục học ngay",
