@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Thanh toán thủ công (VietQR) — Blueprint kỹ thuật Littlehouse</title>
+<link rel="stylesheet" href="assets/style.css" />
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+</script>
+</head>
+<body>
+<header class="doc-header">
+  <div class="inner">
+    <p class="eyebrow">Blueprint kỹ thuật Littlehouse · Phần 07/08</p>
+    <h1>Thanh toán thủ công (VietQR + admin duyệt tay)</h1>
+    <p class="lede">Cách hệ thống thu tiền thật ngay hôm nay: người học quét mã QR chuyển khoản, còn admin là "cổng thanh toán" đóng vai trò xác nhận cuối cùng — nhanh để ra mắt, nhưng có cái giá phải trả.</p>
+  </div>
+</header>
+<nav class="breadcrumb"><div class="inner"><a href="00-tong-quan.html">← Quay lại Mục lục</a></div></nav>
+<main class="container">
+
+<h2>1. Tóm tắt</h2>
+<p>
+  Hãy tưởng tượng một cửa hàng nhỏ chưa kịp lắp máy POS (máy quẹt thẻ): khách muốn mua hàng vẫn chuyển khoản
+  ngân hàng bình thường, chỉ khác là chủ quán phải tự mở app ngân hàng kiểm tra tiền đã về chưa rồi mới giao hàng.
+  Littlehouse hiện đang ở đúng giai đoạn đó với việc bán gói học trả phí (Premium/Ultra). Người dùng chọn gói,
+  hệ thống hiện ra một mã QR chuyển khoản (VietQR) kèm số tiền và nội dung đã điền sẵn, người dùng chuyển khoản
+  bằng app ngân hàng của họ như bình thường — sau đó một quản trị viên (admin) vào bảng điều khiển, nhìn thấy
+  đơn hàng, đối chiếu với sao kê ngân hàng thật, rồi bấm nút "Kích hoạt" để cấp gói cho người dùng.
+</p>
+<p>
+  Đây không phải là giải pháp "tạm bợ cho có" — nó được thiết kế cẩn thận để không xảy ra tình trạng một đơn
+  hàng bị kích hoạt hai lần (double-fulfillment) dù admin có bấm nhầm, bấm hai lần, hay hai admin cùng thao tác
+  một lúc.
+</p>
+
+<h2>2. Vấn đề cần giải quyết / bối cảnh</h2>
+<p>
+  Để nhận thanh toán tự động qua các cổng như MoMo hay VNPay tại Việt Nam, doanh nghiệp cần đăng ký tài khoản
+  merchant chính thức — một quá trình pháp lý/giấy tờ cần thời gian, và đội ngũ Littlehouse hiện vẫn đang hoàn
+  tất hồ sơ đăng ký kinh doanh này. Nhưng chờ xong giấy tờ mới bắt đầu bán gói học nghĩa là mất cơ hội ra mắt
+  sớm và thu tiền thật để kiểm chứng mô hình kinh doanh.
+</p>
+<p>
+  Giải pháp: tách phần "nhận tiền" (chuyển khoản ngân hàng thủ công — ai cũng làm được ngay, không cần giấy phép
+  cổng thanh toán nào) ra khỏi phần "xác nhận và cấp quyền" (do admin làm thay cho máy). Code cho MoMo/VNPay
+  <strong>đã viết xong hoàn chỉnh</strong> (xem <a href="08-thanh-toan-tu-dong.html">phần 08</a>) nhưng đang ẩn
+  trên giao diện, chờ ngày kích hoạt lại khi hồ sơ doanh nghiệp hoàn tất.
+</p>
+<div class="callout callout-note">
+  <div class="callout-title">📌 Đánh đổi (trade-off)</div>
+  <p>
+    <strong>Được:</strong> ra mắt ngay, không phụ thuộc bên thứ ba, không tốn phí giao dịch cổng thanh toán.<br />
+    <strong>Mất:</strong> mỗi đơn hàng cần một con người kiểm tra và bấm nút — không tự động, không scale khi
+    số lượng đơn tăng lên hàng trăm/ngày, và có rủi ro sai sót của con người.
+  </p>
+</div>
+
+<h2>3. Kiến trúc &amp; luồng hoạt động</h2>
+<p>Toàn bộ hành trình từ lúc người dùng bấm "Mua gói" tới lúc tài khoản của họ được nâng cấp:</p>
+<pre class="mermaid">
+sequenceDiagram
+    participant U as Người dùng
+    participant CO as Server: tạo đơn hàng
+    participant DB as Cơ sở dữ liệu (Order)
+    participant Mail as Email
+    participant OP as Trang /order (mã QR)
+    participant Admin as Admin
+    participant PA as Server: duyệt đơn
+
+    U->>CO: Chọn gói Premium/Ultra, bấm Thanh toán
+    CO->>DB: Tạo đơn hàng "Đang chờ" (PENDING), tự tính số tiền
+    CO->>Mail: Gửi email báo cho admin có đơn mới
+    CO-->>U: Chuyển tới trang /order
+    U->>OP: Xem mã QR VietQR (đã điền sẵn số tiền + mã đơn)
+    Note over U: Người dùng mở app ngân hàng, quét mã, chuyển khoản thật
+    OP->>OP: Tự động kiểm tra trạng thái mỗi 5 giây
+    Admin->>Admin: Nhận email, vào trang Quản lý đơn hàng
+    Admin->>Admin: Đối chiếu: tiền đã về tài khoản ngân hàng thật chưa?
+    Admin->>PA: Bấm "Kích hoạt"
+    PA->>DB: Cập nhật đơn = "Đã thanh toán" + Nâng gói cho user (trong 1 giao dịch)
+    PA-->>Admin: Xác nhận thành công
+    OP->>OP: Phát hiện trạng thái đổi -> Hiện màn hình "Thanh toán thành công!"
+</pre>
+<p>Giải thích từng bước bằng lời:</p>
+<ol>
+  <li><strong>Tạo đơn hàng:</strong> khi người dùng bấm thanh toán, server tự tính số tiền dựa trên bảng giá
+    lưu trong cơ sở dữ liệu (không bao giờ tin số tiền gửi từ trình duyệt — tránh việc ai đó sửa giá qua công cụ
+    lập trình viên của trình duyệt). Một "đơn hàng" (<code>Order</code>) được tạo với trạng thái "Đang chờ".</li>
+  <li><strong>Hiện mã QR:</strong> người dùng được đưa tới trang nội bộ <code>/order</code> — trang này tự vẽ
+    ra một tấm ảnh mã QR ngân hàng (dùng dịch vụ VietQR công khai) đã nhúng sẵn số tiền và một mã ghi chú duy
+    nhất để nhận diện đơn hàng đó.</li>
+  <li><strong>Người dùng chuyển khoản:</strong> đây là bước diễn ra hoàn toàn <em>ngoài</em> hệ thống —
+    người dùng mở app ngân hàng của họ (Vietcombank, Techcombank, MB Bank...), quét mã và chuyển khoản như
+    bình thường.</li>
+  <li><strong>Trang chờ tự động dò trạng thái:</strong> trong lúc chờ, trang <code>/order</code> cứ mỗi 5 giây
+    lại hỏi server "đơn này đã xử lý chưa?" — nếu người dùng chuyển sang tab khác thì tạm dừng hỏi để tiết kiệm
+    tài nguyên, và sau 15 phút không có phản hồi thì báo hết hạn hiển thị (không phải hủy đơn thật).</li>
+  <li><strong>Admin nhận thông báo và xác nhận:</strong> hệ thống gửi email cho admin ngay khi có đơn mới. Admin
+    mở trang quản lý đơn hàng, tự tay kiểm tra sao kê ngân hàng xem tiền đã về chưa, rồi bấm "Kích hoạt".</li>
+  <li><strong>Cấp quyền an toàn:</strong> ngay khi admin bấm, server làm hai việc <em>cùng lúc, hoặc thành công
+    cả hai hoặc không việc nào xảy ra</em> (gọi là "giao dịch nguyên tử"): đổi trạng thái đơn hàng thành
+    "Đã thanh toán" và nâng gói tài khoản người dùng. Nhờ vậy không bao giờ xảy ra tình trạng nửa vời.</li>
+  <li><strong>Người dùng thấy kết quả ngay:</strong> trang đang chờ phát hiện trạng thái đã đổi, tự chuyển sang
+    màn hình chúc mừng mà không cần người dùng bấm tải lại trang.</li>
+</ol>
+
+<h2>4. Chi tiết triển khai</h2>
+<p>
+  Đơn hàng được tạo tại <span class="file-ref">src/app/api/payments/checkout/route.ts:17-126</span>. Đoạn quan
+  trọng nhất là việc tự tính giá và chặn hạ gói qua đường này:
+</p>
+<pre><code>const price = await prisma.planPrice.findFirst({
+  where: { plan: { key: planKey, isActive: true }, interval, isActive: true },
+});
+// ...
+if (targetRank < currentRank) return jsonError(400, "INVALID_TRANSITION");
+
+const order = await prisma.order.create({
+  data: { orderCode, userId, planKey, amount: price.amount, provider, status: "PENDING",
+          expiresAt: provider === "VIETQR" ? null : new Date(Date.now() + 15 * 60 * 1000) },
+});</code></pre>
+<p>
+  Bộ điều hợp (adapter) cho VietQR nằm ở <span class="file-ref">src/lib/payments/vietqr.ts:15-28</span> — nó
+  chỉ đơn giản trả về một đường link nội bộ <code>/order?id=&lt;mã đơn&gt;</code>, khác hẳn MoMo/VNPay vốn trả
+  về một link dẫn ra trang của ngân hàng/ví điện tử.
+</p>
+<p>
+  Trang <code>/order</code> (<span class="file-ref">src/app/order/page.tsx:256-262</span>) vẽ mã QR bằng một
+  dịch vụ ảnh công khai của VietQR, chỉ cần truyền số tài khoản nhận tiền, số tiền và nội dung chuyển khoản
+  vào đường dẫn ảnh — không cần thư viện tạo QR phức tạp nào ở phía Littlehouse.
+</p>
+<p>
+  Phần quan trọng nhất về mặt an toàn dữ liệu nằm ở
+  <span class="file-ref">src/app/api/admin/orders/[orderCode]/status/route.ts:39-57</span> — nơi admin bấm
+  "Kích hoạt" sẽ gọi tới:
+</p>
+<pre><code>await prisma.$transaction(async (tx) => {
+  const updateRes = await tx.order.updateMany({
+    where: { id: order.id, status: "PENDING" },   // chỉ cập nhật NẾU còn đang chờ
+    data: { status: "PAID", paidAt: new Date() },
+  });
+  if (updateRes.count === 0) throw new Error("ORDER_NOT_PENDING"); // đã bị xử lý trước đó rồi!
+  await applySubscriptionForOrder(order.id, tx);   // nâng gói, trong CÙNG giao dịch
+});</code></pre>
+<p>
+  Hàm <code>applySubscriptionForOrder</code> (<span class="file-ref">src/lib/subscription.ts:37-77</span>) là
+  nơi duy nhất trong toàn hệ thống biết cách "tính gói mới + hạn dùng mới" — nó được dùng chung y hệt bởi cả
+  luồng admin duyệt tay này lẫn luồng webhook tự động của MoMo/VNPay (xem
+  <a href="08-thanh-toan-tu-dong.html">phần 08</a>), nên chỉ cần viết đúng logic nghiệp vụ một lần.
+</p>
+<p>
+  Lịch sử đơn hàng của từng người dùng được hiển thị tại trang <code>/account/payment</code>
+  (<span class="file-ref">src/app/account/payment/page.tsx:20-66</span>), lấy 10 đơn gần nhất kèm gói/hạn dùng
+  hiện tại.
+</p>
+
+<h2>5. Best practice đã áp dụng</h2>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Best practice</div>
+  <p>
+    <strong>Cập nhật có điều kiện thay vì đọc-rồi-ghi.</strong> Thay vì "đọc trạng thái đơn, kiểm tra bằng
+    code, rồi ghi", hệ thống ghi trực tiếp với điều kiện "chỉ ghi nếu trạng thái vẫn đang chờ" ngay trong một
+    lệnh cơ sở dữ liệu. Nếu hai yêu cầu xảy ra gần như đồng thời (admin bấm hai lần, hoặc hai admin cùng xử lý
+    một đơn), chỉ một yêu cầu thắng — yêu cầu còn lại tự động bị từ chối. Đây chính là cách chống
+    "double-fulfillment" (cấp gói hai lần cho một lần thanh toán) một cách chắc chắn.
+  </p>
+</div>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Best practice</div>
+  <p>
+    <strong>Đổi trạng thái đơn và nâng gói tài khoản nằm trong cùng một "giao dịch" cơ sở dữ liệu.</strong>
+    Nếu bất kỳ bước nào ở giữa gặp lỗi, toàn bộ thay đổi được hủy bỏ như chưa từng xảy ra — không bao giờ có
+    tình trạng "đơn báo đã thanh toán nhưng tài khoản chưa được nâng gói".
+  </p>
+</div>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Best practice</div>
+  <p>
+    <strong>Ra mắt bằng quy trình thủ công trước, đầu tư tự động hóa sau — một chiến lược MVP hợp lý.</strong>
+    Thay vì trì hoãn cả sản phẩm để chờ giấy phép cổng thanh toán, đội ngũ chọn giải pháp "đủ tốt" (good enough)
+    để kiểm chứng mô hình kinh doanh trước, trong khi phần code tự động (MoMo/VNPay) vẫn được chuẩn bị sẵn sàng
+    để bật lên bất cứ lúc nào.
+  </p>
+</div>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Best practice</div>
+  <p>
+    <strong>Ghi vết đầy đủ (audit trail).</strong> Mỗi lần admin duyệt/hủy đơn đều được ghi lại ba nơi độc lập:
+    nhật ký thay đổi gói (<code>SubscriptionEvent</code>), nhật ký hành động quản trị
+    (<code>AdminAuditLog</code>, ghi rõ email admin nào bấm), và ngay trên chính đơn hàng đó. Khi có tranh
+    chấp ("ai đã duyệt đơn này, lúc nào?"), luôn có bằng chứng để tra cứu.
+  </p>
+</div>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Best practice</div>
+  <p>
+    <strong>Giới hạn tần suất tạo đơn (rate limit).</strong> Mỗi người dùng chỉ được tạo tối đa 8 đơn hàng mỗi
+    phút — vì mỗi đơn VietQR còn kích hoạt gửi một email cho admin, không giới hạn sẽ biến thành công cụ để
+    kẻ xấu spam hộp thư admin.
+  </p>
+</div>
+
+<h2>6. Cạm bẫy / lưu ý khi tự xây lại</h2>
+<div class="callout callout-danger">
+  <div class="callout-title">🚨 Rủi ro nghiêm trọng</div>
+  <p>
+    <strong>Điểm yếu lớn nhất của mọi quy trình duyệt tay: con người có thể bấm nhầm hoặc bị lừa.</strong>
+    Hệ thống không có cách nào tự động xác minh rằng tiền thật sự đã về tài khoản ngân hàng — nó hoàn toàn tin
+    tưởng vào việc admin đã tự kiểm tra sao kê trước khi bấm "Kích hoạt". Nếu ai đó gửi cho admin một ảnh chụp
+    màn hình chuyển khoản giả mạo (đã có nhiều vụ lừa đảo kiểu này ở Việt Nam), và admin không đối chiếu kỹ với
+    ứng dụng ngân hàng thật, gói trả phí sẽ bị cấp miễn phí cho kẻ gian. Khi mở rộng quy mô, nên tích hợp API
+    đối soát sao kê ngân hàng tự động (nhiều ngân hàng Việt Nam có dịch vụ open-banking/webhook) thay vì dựa
+    hoàn toàn vào mắt người.
+  </p>
+</div>
+<div class="callout callout-warning">
+  <div class="callout-title">⚠️ Lưu ý</div>
+  <p>
+    <strong>Nếu admin quên xác nhận đơn hàng thì sao?</strong> Đơn hàng đó sẽ nằm ở trạng thái "Đang chờ" vô
+    thời hạn trong cơ sở dữ liệu (không có cơ chế tự động hủy). Người dùng chỉ thấy trang chờ của họ tự báo
+    "hết hạn" sau 15 phút (đây chỉ là giới hạn hiển thị phía trình duyệt, không phải hủy đơn thật) — dễ khiến
+    người dùng tưởng giao dịch thất bại và <strong>chuyển khoản lại lần thứ hai</strong>, tạo ra hai đơn hàng
+    cho một lần chuyển tiền thực tế. Trường hợp này cần đội vận hành xử lý thủ công qua kênh hỗ trợ.
+  </p>
+</div>
+<div class="callout callout-warning">
+  <div class="callout-title">⚠️ Lưu ý</div>
+  <p>
+    <strong>Làm sao biết admin không xác nhận nhầm/hai lần cho cùng một đơn?</strong> Về mặt kỹ thuật, cơ chế
+    "cập nhật có điều kiện" ở mục 5 đã đảm bảo lần bấm thứ hai (dù vô tình hay cố ý) sẽ bị từ chối với lỗi
+    "đơn không còn ở trạng thái chờ duyệt" — hệ thống tự bảo vệ khỏi lỗi thao tác trùng lặp. Cái hệ thống
+    <em>không</em> tự bảo vệ được là việc admin duyệt nhầm đơn A thay vì đơn B, hoặc duyệt một đơn chưa thực sự
+    nhận được tiền — đó vẫn là trách nhiệm quy trình vận hành, không phải lỗi phần mềm có thể sửa bằng code.
+  </p>
+</div>
+<div class="callout callout-note">
+  <div class="callout-title">📌 Khi nào nên chuyển sang cổng thanh toán tự động?</div>
+  <p>
+    Ngay khi hồ sơ đăng ký doanh nghiệp hoàn tất, việc bật lại MoMo/VNPay chỉ là thao tác gỡ bỏ vài dòng code
+    đang bị comment (ẩn) trên giao diện chọn phương thức thanh toán — phần adapter và webhook xác nhận tự động
+    phía sau đã viết sẵn và không cần đổi gì thêm. Nên cân nhắc chuyển hẳn khi số lượng đơn hàng mỗi ngày bắt
+    đầu vượt quá khả năng một admin kiểm tra và duyệt kịp thời — càng chờ lâu để duyệt, trải nghiệm người dùng
+    càng tệ vì họ đã trả tiền nhưng gói chưa được kích hoạt ngay.
+  </p>
+</div>
+
+<h2>7. Câu hỏi thường gặp (FAQ)</h2>
+<h3>VietQR là gì, khác gì quét mã QR ngân hàng thông thường?</h3>
+<p>
+  VietQR là một chuẩn mã QR chuyển khoản dùng chung cho hầu hết ngân hàng tại Việt Nam — mã QR chứa sẵn thông
+  tin số tài khoản nhận, số tiền và nội dung chuyển khoản, để khi quét bằng bất kỳ app ngân hàng nào, các
+  trường này được tự động điền sẵn, người dùng chỉ cần xác nhận và chuyển. Về bản chất nó vẫn là một lần chuyển
+  khoản ngân hàng bình thường — điểm khác là Littlehouse tự dựng ảnh QR này (qua một dịch vụ ảnh công khai)
+  thay vì để người dùng gõ tay số tài khoản và nội dung, giảm sai sót khi nhập liệu.
+</p>
+<h3>Nếu admin quên xác nhận đơn hàng thì sao?</h3>
+<p>
+  Xem mục cảnh báo ở phần 6 — đơn sẽ treo ở trạng thái "Đang chờ" mãi cho tới khi có người xử lý thủ công.
+  Email thông báo được gửi ngay khi tạo đơn để giảm khả năng bị bỏ sót, nhưng không có cơ chế nhắc lại hay
+  cảnh báo leo thang nếu admin không phản hồi.
+</p>
+<h3>Làm sao biết admin không xác nhận nhầm/hai lần cho cùng một đơn?</h3>
+<p>
+  Về mặt kỹ thuật là không thể xảy ra hai lần cấp gói cho cùng một đơn — cơ chế "cập nhật có điều kiện" (mục 5)
+  đảm bảo điều đó ở tầng cơ sở dữ liệu. Về mặt "duyệt nhầm đơn/duyệt khi chưa nhận tiền", hệ thống chỉ ghi vết
+  lại (ai duyệt, khi nào) để có thể truy vết và xử lý sau, chứ không ngăn được hành động sai của con người.
+</p>
+<h3>Khi nào nên chuyển từ duyệt tay sang cổng thanh toán tự động?</h3>
+<p>
+  Ngay khi có tư cách pháp nhân đầy đủ để đăng ký merchant với MoMo/VNPay. Về kỹ thuật, quá trình chuyển đổi
+  gần như tức thời vì code đã sẵn sàng — xem <a href="08-thanh-toan-tu-dong.html">phần 08</a>.
+</p>
+<h3>Tại sao trang chờ QR lại tự dừng hỏi khi mình chuyển sang tab khác?</h3>
+<p>
+  Đây là một tối ưu nhỏ nhưng quan trọng: hỏi server liên tục mỗi 5 giây kể cả khi người dùng không còn nhìn
+  vào trang sẽ lãng phí tài nguyên máy chủ và pin thiết bị một cách không cần thiết. Trình duyệt có sẵn một cơ
+  chế để biết khi nào một tab đang "ẩn" (không active), và hệ thống tận dụng nó để tạm dừng hỏi cho tới khi
+  người dùng quay lại xem trang.
+</p>
+
+<h2>8. Tài liệu liên quan</h2>
+<div class="doc-grid">
+  <a class="doc-card" href="08-thanh-toan-tu-dong.html">
+    <p class="doc-card-num">08</p>
+    <h4>Thanh toán tự động (MoMo/VNPay)</h4>
+    <p>Luồng cổng thanh toán đã code xong nhưng đang ẩn — cùng dùng chung Order, SubscriptionEvent và hàm cấp gói với luồng thủ công.</p>
+  </a>
+  <a class="doc-card" href="06-goi-cuoc-va-tinh-nang.html">
+    <p class="doc-card-num">06</p>
+    <h4>Gói cước &amp; quản lý tính năng</h4>
+    <p>Bảng giá PlanPrice, cách tier/entitlements hoạt động — nền tảng mà mọi lần thanh toán thành công sẽ cập nhật vào.</p>
+  </a>
+  <a class="doc-card" href="03-phan-quyen-rbac.html">
+    <p class="doc-card-num">03</p>
+    <h4>Phân quyền (RBAC)</h4>
+    <p>Vì sao chỉ admin mới bấm được nút duyệt đơn hàng, và cách hệ thống ghi vết hành động quản trị.</p>
+  </a>
+  <a class="doc-card" href="00-tong-quan.html">
+    <p class="doc-card-num">00</p>
+    <h4>Tổng quan hệ thống</h4>
+    <p>Mục lục toàn bộ bộ tài liệu blueprint.</p>
+  </a>
+</div>
+<p style="margin-top: 24px; font-size: 14px; color: var(--text-secondary);">
+  Tài liệu gốc trong mã nguồn: <code>docs/superpowers/specs/2026-06-30-payment-integration-design.md</code>,
+  <code>docs/superpowers/specs/2026-07-01-vietqr-payment-integration-design.md</code>,
+  <code>docs/learning-platform-redesign.md</code> (Decision Log D-107, D-108, D-114, D-115, D-117, D-118, D-120).
+</p>
+
+</main>
+<footer class="page-footer">
+  <div class="inner">
+    <a href="06-goi-cuoc-va-tinh-nang.html">← Gói cước & tính năng</a>
+    <a href="00-tong-quan.html">Mục lục</a>
+    <a href="08-thanh-toan-tu-dong.html">Thanh toán tự động →</a>
+  </div>
+</footer>
+</body>
+</html>

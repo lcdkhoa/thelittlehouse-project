@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Thanh toán tự động qua cổng (MoMo/VNPay) — Blueprint kỹ thuật Littlehouse</title>
+<link rel="stylesheet" href="assets/style.css" />
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+</script>
+</head>
+<body>
+<header class="doc-header">
+  <div class="inner">
+    <p class="eyebrow">Blueprint kỹ thuật Littlehouse · Phần 08/08</p>
+    <h1>Thanh toán tự động qua cổng (MoMo/VNPay)</h1>
+    <p class="lede">Hai "máy cà thẻ tự động" đã lắp đặt xong, đã thử vận hành nội bộ, nhưng đang tắt điện chờ giấy phép kinh doanh — có thể bật lại chỉ bằng vài dòng cấu hình.</p>
+  </div>
+</header>
+<nav class="breadcrumb"><div class="inner"><a href="00-tong-quan.html">← Quay lại Mục lục</a></div></nav>
+<main class="container">
+
+  <h2>1. Tóm tắt</h2>
+  <p>Hãy tưởng tượng một cửa hàng có 3 cách nhận tiền khách hàng: (1) khách chuyển khoản tay rồi nhân viên xem sao kê xác nhận — đây là <strong>VietQR</strong>, cách đang dùng thật hiện nay (xem bài <a href="07-thanh-toan-thu-cong.html">07 — Thanh toán thủ công</a>); (2) khách quẹt thẻ/quét QR qua máy POS của ngân hàng — máy tự báo về quầy thu ngân "đã nhận tiền", không cần ai đối chiếu tay. Chương này nói về cách (2): tích hợp với hai "máy POS" phổ biến ở Việt Nam là <strong>MoMo</strong> và <strong>VNPay</strong>.</p>
+  <p>Điểm đặc biệt: hai "máy POS" này đã được lắp đặt, đấu dây, và thử nghiệm kỹ (có bài test tự động cho phần "ký tên" chống giả mạo) — nhưng đang <strong>tắt nguồn</strong>, khách hàng chỉ nhìn thấy mỗi lựa chọn chuyển khoản tay, vì cửa hàng chưa có giấy phép kinh doanh chính thức để hai ví điện tử này duyệt hồ sơ đối tác. Khi nào có giấy phép, chỉ cần "bật công tắc" (bỏ vài dòng code đang bị ẩn) là dùng được ngay, không cần xây lại từ đầu.</p>
+
+  <h2>2. Vấn đề cần giải quyết / bối cảnh</h2>
+  <p>Thanh toán qua chuyển khoản tay có một nhược điểm cố hữu: cần một con người ngồi xem sao kê và bấm xác nhận, nên có độ trễ (vài phút tới vài giờ) và không mở rộng được khi lượng đơn tăng lên. MoMo/VNPay giải quyết đúng vấn đề này bằng cách <strong>tự động báo kết quả thanh toán về server ngay khi giao dịch hoàn tất</strong>, không cần người can thiệp.</p>
+  <p>Nhưng đánh đổi là độ phức tạp về bảo mật: khi tiền thật chảy qua một hệ thống bên thứ ba rồi báo kết quả về qua Internet, phải trả lời được các câu hỏi gai góc — "Làm sao biết tin báo đó thật sự đến từ MoMo/VNPay chứ không phải ai đó giả mạo?", "Nếu MoMo gửi báo hai lần cho cùng một giao dịch (vì mạng chập chờn), làm sao không lỡ cộng tiền/cấp quyền hai lần?", "Nếu admin lỡ tay xác nhận thủ công trong lúc tin báo tự động đang trên đường tới thì sao?". Chương này giải thích cách Littlehouse trả lời từng câu hỏi đó bằng code thật, không chỉ lý thuyết.</p>
+
+  <h2>3. Kiến trúc &amp; luồng hoạt động</h2>
+  <p>Có hai luồng tách biệt cần hiểu riêng: (a) lúc người dùng bấm "Thanh toán" — được đưa sang trang của MoMo/VNPay; và (b) lúc MoMo/VNPay báo kết quả về server sau đó, độc lập với trình duyệt của người dùng.</p>
+
+  <h3>3.1. Luồng (a): Checkout — tạo đơn hàng và đẩy sang cổng thanh toán</h3>
+  <pre class="mermaid">
+sequenceDiagram
+  participant U as Người dùng (trình duyệt)
+  participant CO as POST /api/payments/checkout
+  participant DB as Postgres (bảng Order)
+  participant AD as Adapter (vnpayProvider / momoProvider)
+  participant GW as Cổng MoMo / VNPay
+
+  U->>CO: chọn gói + cổng thanh toán, bấm "Thanh toán"
+  CO->>DB: tự tra giá thật trong bảng PlanPrice (KHÔNG tin số tiền từ trình duyệt)
+  CO->>DB: tạo Order mới, trạng thái PENDING, hạn 15 phút
+  CO->>AD: nhờ adapter dựng đường link có "chữ ký" bảo mật
+  AD-->>CO: trả về đường link
+  CO-->>U: trả { orderCode, redirectUrl }
+  U->>GW: trình duyệt chuyển hẳn sang trang MoMo/VNPay
+  </pre>
+  <p>Diễn giải: server không bao giờ tin số tiền hay tên gói do trình duyệt gửi lên — nó tự tra lại giá thật trong bảng giá (<code>PlanPrice</code>) rồi mới tạo đơn hàng. Sau đó "nhờ" đúng adapter của cổng được chọn dựng một đường link đặc biệt có kèm <strong>chữ ký điện tử</strong> (giải thích ở phần FAQ) rồi đẩy trình duyệt người dùng sang thẳng trang MoMo/VNPay — từ lúc này app của Littlehouse gần như đứng ngoài cuộc, không kiểm soát được người dùng có thật sự trả tiền hay không.</p>
+
+  <h3>3.2. Luồng (b): Webhook IPN — cổng thanh toán tự báo kết quả về</h3>
+  <pre class="mermaid">
+flowchart TD
+    A["MoMo/VNPay tự động gọi về\nPOST/GET /api/payments/[provider]/ipn"] --> B{"Chữ ký có khớp không?"}
+    B -->|"Sai"| C["Từ chối ngay\nKHÔNG đụng tới dữ liệu"]
+    B -->|"Đúng"| D["Tìm đúng đơn hàng (Order)\ntheo orderCode"]
+    D --> E{"Số tiền báo về\ncó khớp số tiền đã chốt lúc tạo đơn?"}
+    E -->|"Không khớp"| F["Từ chối — nghi giả mạo số tiền"]
+    E -->|"Khớp"| G{"Đơn này đã được\nxác nhận trước đó chưa?"}
+    G -->|"Rồi"| H["Trả lời 'đã nhận', KHÔNG cấp quyền lại\n(chống cấp 2 lần)"]
+    G -->|"Chưa"| I["Trong 1 giao dịch DB duy nhất:\ndoi trạng thái PENDING → PAID\nCHỈ khi đổi thành công mới cấp gói"]
+    I --> J["Trả lời xác nhận cho MoMo/VNPay"]
+  </pre>
+  <p>Đây là phần quan trọng nhất của toàn bộ hệ thống thanh toán: <strong>chỉ có tin báo này (đã qua kiểm tra chữ ký) mới được phép cấp quyền lợi cho người dùng</strong> — không phải trang "Thanh toán thành công!" mà trình duyệt người dùng nhìn thấy. Hai thứ đó độc lập nhau, và trang trình duyệt hoàn toàn có thể bị giả mạo (chi tiết ở FAQ bên dưới).</p>
+
+  <h2>4. Chi tiết triển khai</h2>
+
+  <h3>4.1. Interface adapter chung — vì sao không viết if/else theo từng cổng</h3>
+  <p>Cả MoMo và VNPay (và cả VietQR) đều cài đặt đúng một khuôn 3 hàm, khai báo tại <span class="file-ref">src/lib/payments/types.ts:31</span>:</p>
+  <pre><code>interface PaymentProvider {
+  name: "MOMO" | "VNPAY" | "VIETQR";
+  createPayment(order, ctx): Promise&lt;{ redirectUrl: string }&gt;;
+  verifyIpn(params): IpnResult;      // xác minh webhook — nguồn sự thật
+  verifyReturn(params): ReturnResult; // chỉ để hiển thị, KHÔNG bao giờ cấp quyền
+}</code></pre>
+  <p>Registry <span class="file-ref">src/lib/payments/index.ts:14</span> tra đúng adapter theo tên cổng. Lợi ích: route <code>checkout</code>/<code>ipn</code> chỉ gọi <code>getProvider(name).createPayment(...)</code> hoặc <code>.verifyIpn(...)</code> mà không cần biết bên trong là VNPay hay MoMo — muốn thêm một cổng mới (thẻ tín dụng, ZaloPay) chỉ cần viết thêm 1 file cài đúng 3 hàm này, không đụng tới route đang chạy ổn định.</p>
+
+  <h3>4.2. Hai chữ ký khác nhau — VNPay (SHA512) và MoMo (SHA256)</h3>
+  <p>Cả hai dùng chung một kỹ thuật gọi là <strong>HMAC</strong> (Hash-based Message Authentication Code) — hai bên (Littlehouse và cổng thanh toán) cùng biết một "mật khẩu bí mật" (secret) không ai khác biết. Khi gửi dữ liệu, bên gửi băm dữ liệu + mật khẩu bí mật thành một chuỗi ký tự cố định (chữ ký); bên nhận tự làm lại phép băm y hệt và so khớp. Nếu ai đó sửa dữ liệu giữa đường mà không biết mật khẩu bí mật, chữ ký tính lại sẽ không khớp.</p>
+  <ul>
+    <li><strong>VNPay</strong> — <span class="file-ref">src/lib/payments/vnpay.ts:13</span>, thuật toán SHA-512, sắp xếp các trường theo thứ tự bảng chữ cái trước khi ký (để hai bên luôn ký cùng một chuỗi bất kể server gửi trường theo thứ tự nào).</li>
+    <li><strong>MoMo</strong> — <span class="file-ref">src/lib/payments/momo.ts:13</span>, thuật toán SHA-256, nhưng thứ tự trường là <strong>cố định theo tài liệu MoMo quy định</strong> (không tự sắp xếp) — sai thứ tự dù chỉ 1 trường là chữ ký lệch hoàn toàn.</li>
+  </ul>
+  <p>So khớp chữ ký dùng hàm đặc biệt <code>safeEqualHex()</code> (<span class="file-ref">src/lib/payments/signature.ts:9</span>) thay vì phép so sánh chuỗi thông thường (<code>===</code>) — lý do giải thích ở mục 6.</p>
+
+  <h3>4.3. Checkout — server tự chốt giá, không tin trình duyệt</h3>
+  <p>Route <span class="file-ref">src/app/api/payments/checkout/route.ts:17</span>. Đoạn quan trọng nhất:</p>
+  <pre><code>// KHÔNG đọc amount từ body — luôn tự tra giá thật
+const price = await prisma.planPrice.findFirst({
+  where: { plan: { key: planKey, isActive: true }, interval, isActive: true },
+});
+if (!price) return jsonError(400, "INVALID_PLAN");</code></pre>
+  <p>Nếu gói mục tiêu có hạng thấp hơn gói hiện tại, checkout từ chối luôn với mã lỗi <code>INVALID_TRANSITION</code> (dòng 44-50) — hạ cấp phải đi qua route riêng <code>/api/payments/downgrade</code> (không có bước trả tiền), tránh nhầm lẫn "trả tiền để xuống gói rẻ hơn".</p>
+
+  <h3>4.4. Webhook IPN — nơi mọi phòng thủ hội tụ</h3>
+  <p>Route <span class="file-ref">src/app/api/payments/[provider]/ipn/route.ts:23</span>. Bước chốt hạ chống "cấp quyền 2 lần" nằm ở đây:</p>
+  <pre><code>await prisma.$transaction(async (tx) => {
+  const updateRes = await tx.order.updateMany({
+    where: { id: order.id, status: "PENDING" },   // chỉ đổi NẾU còn đang chờ
+    data: { status: "PAID", paidAt, gatewayTxnRef },
+  });
+  if (updateRes.count === 1) {                     // CHỈ khi CHÍNH mình vừa đổi thành công
+    await applySubscriptionForOrder(order.id, tx);
+  }
+});</code></pre>
+  <p>(<span class="file-ref">src/app/api/payments/[provider]/ipn/route.ts:101-120</span>) Nếu MoMo/VNPay gửi tin báo trùng lặp (chuyện bình thường với webhook, họ chủ động gửi lại nếu không chắc lần trước server đã nhận), lần thứ hai chạy tới <code>updateMany</code> sẽ thấy đơn hàng không còn ở trạng thái <code>PENDING</code> nữa (đã là <code>PAID</code> từ lần đầu) → <code>count === 0</code> → không cấp quyền lần nữa. Đây chính là cách "biến việc kiểm tra-rồi-ghi thành một lệnh nguyên tử duy nhất" để triệt tiêu khoảng hở race condition.</p>
+
+  <h3>4.5. Proration — quy đổi thời gian còn lại khi đổi gói giữa chừng</h3>
+  <p>Công thức lõi ở <span class="file-ref">src/lib/subscription-core.ts:75</span> (hàm <code>computeGrant</code>) và <span class="file-ref">src/lib/subscription-core.ts:112</span> (hàm <code>computeDowngrade</code>). Nguyên tắc: <strong>giá quy chiếu theo ngày luôn tính từ giá THÁNG chia cho 30</strong>, dù mua theo tháng hay năm, để khi trộn tháng/năm chỉ cần lấy tỷ lệ hai giá tháng.</p>
+  <p>Ví dụ cụ thể với giá thật đang seed trong hệ thống (Premium 99.000đ/tháng, Ultra 199.000đ/tháng):</p>
+  <table>
+    <thead><tr><th>Tình huống</th><th>Công thức</th><th>Kết quả</th></tr></thead>
+    <tbody>
+      <tr><td>Đang dùng Premium, còn <strong>10 ngày</strong>, nâng lên Ultra (mua thêm 1 tháng)</td><td><code>bonus = floor(10 × 99.000 / 199.000) = floor(4,97) = 4</code></td><td>Hạn Ultra mới = hôm nay + 30 + <strong>4 ngày thưởng</strong> = 34 ngày</td></tr>
+      <tr><td>Đang dùng Ultra, còn <strong>10 ngày</strong>, hạ xuống Premium</td><td><code>days = floor(10 × 199.000 / 99.000) = floor(20,1) = 20</code></td><td>Hạn Premium mới = hôm nay + <strong>20 ngày</strong></td></tr>
+      <tr><td>Gia hạn thêm 1 tháng Premium, còn 15 ngày</td><td>cộng dồn thẳng vào hạn cũ</td><td>Hạn mới = hôm nay + <strong>45 ngày</strong></td></tr>
+    </tbody>
+  </table>
+  <p>Tất cả phép chia đều làm tròn <strong>xuống</strong> (<code>Math.floor</code>) — không bao giờ làm tròn lên, để hệ thống không bao giờ "lỗ" phần ngày lẻ.</p>
+
+  <h3>4.6. Cron hằng ngày — dọn dẹp gói hết hạn, nhắc trước 7 ngày</h3>
+  <p><span class="file-ref">src/app/api/cron/subscriptions/route.ts</span>, chạy 02:00 giờ UTC mỗi ngày theo cấu hình trong <code>vercel.json</code>. Hai việc: (1) hạ những tài khoản đã quá hạn về gói miễn phí; (2) tạo thông báo "sắp hết hạn" cho ai còn ≤ 7 ngày và chưa được nhắc cho đúng ngày hết hạn đó.</p>
+  <div class="callout callout-best-practice">
+    <div class="callout-title">✅ Chi tiết đáng chú ý</div>
+    <p>Bước (1) không chỉ đơn giản "tìm ai hết hạn rồi set về free" — nó lặp lại điều kiện <code>tierExpiresAt &lt; now</code> ngay trong câu lệnh ghi (<span class="file-ref">src/lib/subscription.ts:139</span>), để nếu giữa lúc liệt kê danh sách và lúc thật sự ghi, một webhook IPN vừa gia hạn cho người này (họ vừa thanh toán xong!) thì câu lệnh ghi sẽ không khớp điều kiện nữa và <strong>không đè mất giao dịch vừa thanh toán</strong>.</p>
+  </div>
+
+  <h2>5. Best practice đã áp dụng</h2>
+
+  <div class="callout callout-best-practice">
+    <div class="callout-title">✅ Best practice</div>
+    <p><strong>Webhook đã xác minh chữ ký là nguồn sự thật duy nhất, không bao giờ tin trang "thanh toán thành công" trên trình duyệt.</strong> Trang trình duyệt chỉ dùng để hiển thị tạm ("đang chờ xác nhận..."), việc cấp quyền lợi thật sự luôn chờ webhook — vì tham số trên URL trình duyệt hoàn toàn nằm trong tầm sửa được của người dùng.</p>
+  </div>
+  <div class="callout callout-best-practice">
+    <div class="callout-title">✅ Best practice</div>
+    <p><strong>Cập nhật trạng thái đơn hàng bằng một câu lệnh DB nguyên tử (transaction) thay vì "đọc rồi ghi" hai bước rời nhau.</strong> Đây là cách triệt tiêu triệt để race condition khi có 2 tin báo trùng lặp hoặc admin xác nhận tay đúng lúc webhook cũng đang tới — chỉ đúng 1 trong 2 nguồn "thắng cuộc đua" và chỉ nguồn đó được cấp quyền.</p>
+  </div>
+  <div class="callout callout-best-practice">
+    <div class="callout-title">✅ Best practice</div>
+    <p><strong>So sánh chữ ký bằng phép so sánh "hằng thời gian" (constant-time), không dùng phép so sánh chuỗi thông thường.</strong> Phép so sánh thường dừng lại ngay ký tự đầu tiên sai, tạo ra khác biệt thời gian đo được — về lý thuyết một kẻ tấn công kiên nhẫn có thể dò dần được chữ ký đúng qua hàng ngàn lần thử và đo thời gian phản hồi.</p>
+  </div>
+  <div class="callout callout-best-practice">
+    <div class="callout-title">✅ Best practice</div>
+    <p><strong>Server luôn tự tính lại giá tiền, không bao giờ tin số tiền do trình duyệt gửi lên.</strong> Nếu tin theo trình duyệt, ai đó chỉ cần sửa request bằng công cụ developer tools là mua được gói Ultra với giá 1.000đ.</p>
+  </div>
+  <div class="callout callout-best-practice">
+    <div class="callout-title">✅ Best practice</div>
+    <p><strong>Adapter pattern (một khuôn giao diện chung cho mọi cổng thanh toán).</strong> Thêm một cổng mới trong tương lai không đòi phải sửa lại logic checkout/webhook đã chạy ổn định cho các cổng cũ — giảm rủi ro làm hỏng luồng đang chạy khi mở rộng.</p>
+  </div>
+  <div class="callout callout-best-practice">
+    <div class="callout-title">✅ Best practice</div>
+    <p><strong>Đổi gói giữa chừng luôn quy đổi công bằng thành ngày sử dụng, làm tròn có lợi cho hệ thống.</strong> Người dùng không bao giờ mất tiền khi đổi ý giữa chừng (nâng hay hạ cấp), còn phần lẻ ngày do làm tròn luôn nghiêng nhẹ về phía nhà cung cấp — một quy tắc đơn giản, dễ giải thích cho người dùng.</p>
+  </div>
+  <div class="callout callout-best-practice">
+    <div class="callout-title">✅ Best practice</div>
+    <p><strong>Cron job xử lý hết hạn định kỳ thay vì bắt người dùng tự liên hệ khi hết hạn.</strong> Kết hợp thêm một "chốt chặn tức thời" (mọi nơi đọc quyền lợi đều tự kiểm tra ngày hết hạn) để quyền lợi luôn đúng ngay cả khi cron chưa kịp chạy.</p>
+  </div>
+
+  <h2>6. Cạm bẫy / lưu ý khi tự xây lại</h2>
+
+  <div class="callout callout-danger">
+    <div class="callout-title">⚠️ Rủi ro nghiêm trọng — bỏ qua xác minh chữ ký</div>
+    <p>Nếu route webhook nhận dữ liệu rồi cấp quyền ngay <strong>mà không kiểm tra chữ ký trước</strong>, bất kỳ ai biết được đường dẫn webhook (thường không bí mật — nó nằm ngay trong URL redirect) đều có thể tự gửi một request giả "tôi đã thanh toán thành công" và được cấp gói Ultra miễn phí. Xác minh chữ ký không phải bước tuỳ chọn — nó là điều kiện tiên quyết trước khi đọc bất kỳ trường dữ liệu nào khác trong tin báo.</p>
+  </div>
+  <div class="callout callout-danger">
+    <div class="callout-title">⚠️ Rủi ro nghiêm trọng — cấp quyền 2 lần (double-fulfillment)</div>
+    <p>Nếu chỉ "đọc trạng thái đơn hàng, thấy còn PENDING, rồi ghi PAID" bằng hai câu lệnh riêng (không gộp thành 1 transaction có điều kiện), hai tin báo trùng lặp đến gần như đồng thời có thể cùng đọc thấy PENDING trước khi cái nào kịp ghi — cả hai đều cấp quyền, người dùng nhận gấp đôi số ngày sử dụng dù chỉ trả tiền một lần.</p>
+  </div>
+  <div class="callout callout-warning">
+    <div class="callout-title">⚠️ Lưu ý</div>
+    <p>MoMo và VNPay đang <strong>không hiện trong giao diện</strong>, không phải bị xoá khỏi code. Nút chọn cổng thanh toán trong form nâng cấp đang bị comment-out (<span class="file-ref">src/app/upgrade/UpgradeForm.tsx:240-307</span>) kèm ghi chú "bật lại khi hoàn tất đăng ký doanh nghiệp", và cổng đang cố định cứng là VietQR (dòng 41). Muốn bật lại: gỡ comment, điền các biến môi trường bí mật thật của MoMo/VNPay (hiện chỉ có chỗ trống trong <code>.env.sample</code>) — <strong>không cần sửa route hay logic backend nào</strong> vì chúng đã được viết đầy đủ từ đầu và không hề bị tắt.</p>
+  </div>
+  <div class="callout callout-warning">
+    <div class="callout-title">⚠️ Lưu ý</div>
+    <p>Các bài test tự động cho phần "ký tên" chỉ chứng minh hệ thống tự ký rồi tự xác minh lại là khớp — tức đúng logic nội bộ, chưa chứng minh khớp 100% với định dạng thật của MoMo/VNPay ngoài đời (thứ tự trường, tên trường có thể thay đổi theo phiên bản API của họ). Trước khi bật tính năng cho người dùng thật, bắt buộc phải thử một lượt thanh toán thật trên môi trường thử nghiệm (sandbox) của cả hai cổng.</p>
+  </div>
+  <div class="callout callout-warning">
+    <div class="callout-title">⚠️ Lưu ý</div>
+    <p>Đồng hồ máy chủ và đồng hồ theo múi giờ Việt Nam là hai chuyện khác nhau. Máy chủ chạy trên nền tảng đám mây thường dùng giờ UTC; nếu quên quy đổi múi giờ (+7 giờ) khi gửi ngày giờ tạo giao dịch cho VNPay, họ có thể từ chối giao dịch vì "ngày tạo nằm trong tương lai" theo góc nhìn của họ.</p>
+  </div>
+
+  <h2>7. Câu hỏi thường gặp (FAQ)</h2>
+
+  <h3>IPN là gì, vì sao không tin luôn kết quả redirect về từ cổng thanh toán mà phải đợi webhook riêng?</h3>
+  <p>IPN (Instant Payment Notification) là tin báo mà MoMo/VNPay tự động gửi thẳng từ máy chủ của họ tới máy chủ của Littlehouse, không đi qua trình duyệt người dùng. Trong khi đó, "trang thanh toán thành công" mà người dùng thấy trên trình duyệt lại đi qua một đường vòng: cổng thanh toán redirect trình duyệt người dùng về một URL có kèm tham số kết quả — và tham số trên URL trình duyệt có thể bị người dùng tự sửa (ví dụ đổi <code>?success=false</code> thành <code>?success=true</code>) trước khi trang web kịp đọc. Vì vậy chỉ có IPN (đã qua kiểm tra chữ ký, đi thẳng server-to-server) mới đủ tin cậy để cấp quyền lợi thật.</p>
+
+  <h3>Proration là gì, tính sao cho công bằng khi đổi gói giữa chừng?</h3>
+  <p>Proration (quy đổi theo tỷ lệ) là cách xử lý khi người dùng đổi gói trước khi gói cũ hết hạn — thay vì huỷ ngang và hoàn tiền (rắc rối về thủ tục, thuế), hệ thống quy đổi phần giá trị còn lại của gói cũ thành số ngày tương ứng của gói mới, dựa trên tỷ lệ giá hai gói. Ví dụ còn 10 ngày gói 99.000đ/tháng mà đổi sang gói 199.000đ/tháng (đắt gấp đôi), 10 ngày đó chỉ "mua" được khoảng 4-5 ngày của gói mới — công bằng vì gói mới đắt hơn, không thể quy đổi 1:1 số ngày.</p>
+
+  <h3>Chữ ký (signature) trong thanh toán dùng để làm gì, nếu bỏ qua bước xác minh thì rủi ro gì?</h3>
+  <p>Chữ ký là bằng chứng toán học rằng dữ liệu (số tiền, mã đơn hàng, trạng thái...) thật sự đến từ cổng thanh toán và không bị ai chỉnh sửa giữa đường — cả hai bên cùng biết một "mật khẩu bí mật" không công khai, dùng nó để tính ra một chuỗi chữ ký đi kèm dữ liệu. Nếu bỏ qua bước xác minh, hệ thống coi bất kỳ ai gửi request tới đúng địa chỉ webhook (một thông tin không hề bí mật) là "cổng thanh toán thật" — mở toang cửa cho việc giả mạo giao dịch thành công mà không cần trả một đồng nào.</p>
+
+  <h3>Cron job chạy mỗi ngày để làm gì?</h3>
+  <p>Hai việc: (1) tự động hạ những tài khoản đã quá hạn sử dụng về gói miễn phí — không cần người dùng tự báo hay admin tự rà soát tay; (2) gửi thông báo nhắc nhở cho ai còn 7 ngày nữa là hết hạn, để họ kịp gia hạn. Vì máy chủ không thể "biết ngay lập tức" một tài khoản vừa hết hạn ở đúng khoảnh khắc đó, hệ thống còn có thêm một lớp phòng vệ khác: mọi chỗ đọc quyền lợi của người dùng đều tự kiểm tra lại ngày hết hạn ngay tại thời điểm đọc, nên dù cron job có chạy trễ vài giờ, người dùng cũng không "xài chùa" thêm được thời gian nào.</p>
+
+  <h3>Vì sao không xây một cổng thanh toán "tự chế" thay vì tích hợp MoMo/VNPay?</h3>
+  <p>Xử lý tiền thật trực tiếp (lưu số thẻ, kết nối ngân hàng) đòi hỏi các chứng nhận bảo mật rất nghiêm ngặt (như PCI-DSS) và trách nhiệm pháp lý lớn. Dùng trung gian như MoMo/VNPay/VietQR nghĩa là để họ lo phần "cầm tiền thật", còn Littlehouse chỉ cần lo đúng một việc: xác minh đúng tin báo, cấp đúng quyền lợi, không cấp trùng — nhẹ gánh hơn rất nhiều so với tự vận hành hạ tầng thanh toán.</p>
+
+  <h2>8. Tài liệu liên quan</h2>
+  <div class="doc-grid">
+    <a class="doc-card" href="00-tong-quan.html">
+      <span class="doc-card-num">00</span>
+      <h4>Tổng quan hệ thống</h4>
+      <p>Mục lục toàn bộ blueprint kỹ thuật.</p>
+    </a>
+    <a class="doc-card" href="01-co-so-du-lieu.html">
+      <span class="doc-card-num">01</span>
+      <h4>Cơ sở dữ liệu &amp; Prisma</h4>
+      <p>Bảng Order/SubscriptionEvent/PlanPrice đầy đủ.</p>
+    </a>
+    <a class="doc-card" href="06-goi-cuoc-va-tinh-nang.html">
+      <span class="doc-card-num">06</span>
+      <h4>Gói cước &amp; quản lý tính năng</h4>
+      <p>Nguồn giá PlanPrice, effectiveTier, gate nâng cấp.</p>
+    </a>
+    <a class="doc-card" href="07-thanh-toan-thu-cong.html">
+      <span class="doc-card-num">07</span>
+      <h4>Thanh toán thủ công (VietQR)</h4>
+      <p>Luồng đang dùng thật, cùng dùng chung Order/checkout.</p>
+    </a>
+  </div>
+  <p>Tài liệu gốc trong repo: <code>docs/superpowers/specs/2026-06-30-payment-integration-design.md</code> (spec gốc), <code>docs/superpowers/specs/2026-07-01-payment-integration-fe-design.md</code> (spec giao diện gốc), <code>docs/learning-platform-redesign.md</code> mục Decision Log D-114/D-116/D-117/D-118.</p>
+
+</main>
+<footer class="page-footer">
+  <div class="inner">
+    <a href="07-thanh-toan-thu-cong.html">← Thanh toán thủ công</a>
+    <a href="00-tong-quan.html">Mục lục</a>
+  </div>
+</footer>
+</body>
+</html>

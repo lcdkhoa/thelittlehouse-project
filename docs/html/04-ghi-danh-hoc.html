@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ghi danh học (Enrollment) — Blueprint kỹ thuật Littlehouse</title>
+<link rel="stylesheet" href="assets/style.css" />
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+</script>
+</head>
+<body>
+<header class="doc-header">
+  <div class="inner">
+    <p class="eyebrow">Blueprint kỹ thuật Littlehouse · Phần 04/08</p>
+    <h1>Ghi danh học (Enrollment)</h1>
+    <p class="lede">Cơ chế xác định ai được xem một khoá học, ai đã "ghi danh" vào nó, học tới đâu rồi, và module nào đang bị khoá — nền tảng của toàn bộ course player.</p>
+  </div>
+</header>
+<nav class="breadcrumb"><div class="inner"><a href="00-tong-quan.html">← Quay lại Mục lục</a></div></nav>
+<main class="container">
+
+<h2>1. Tóm tắt</h2>
+<p>Hãy tưởng tượng nền tảng học tập giống một <strong>trung tâm ngoại ngữ</strong>. Có những khoá học <strong>dán bảng công khai ở sảnh</strong> — ai đi ngang cũng đăng ký học được ngay (khoá <em>PUBLIC</em>). Có những khoá <strong>chỉ dạy riêng theo lời mời</strong> — giáo viên phải ghi tên bạn vào danh sách trước, đến nơi lễ tân đối chiếu đúng tên mới cho vào (khoá <em>PRIVATE</em> + <em>CourseInvite</em>). Bên trong một khoá học, có những <strong>buổi học bị khoá cửa</strong> — hoặc vì "chưa đến ngày" (khoá theo lịch), hoặc vì "cần mật khẩu riêng do giáo viên phát" (khoá theo mật khẩu). Và trung tâm luôn có một cuốn <strong>sổ điểm danh kiêm sổ tiến độ</strong> ghi bạn đã học đến bài nào, hoàn thành bao nhiêu phần trăm, và có được cấp chứng chỉ hay chưa.</p>
+<p>Ngoài ra, mỗi giáo viên chỉ được phép nhận tối đa một số học viên nhất định cho mỗi lớp — con số này phụ thuộc <strong>gói cước của giáo viên</strong> (giống như gói Zoom miễn phí giới hạn 100 người tham gia cuộc họp) chứ không phụ thuộc học viên là ai.</p>
+
+<h2>2. Vấn đề cần giải quyết / bối cảnh</h2>
+<p>Một nền tảng khoá học cần trả lời rạch ròi 3 câu hỏi khác nhau, và cố tình <strong>không gộp chung</strong> chúng vào một chỗ vì lý do khác nhau chi phối mỗi câu:</p>
+<ul>
+  <li><strong>Ai được xem nội dung khoá học này?</strong> — quyết định bởi chủ khoá học (công khai hay riêng tư), không liên quan gì đến việc học viên đã học tới đâu.</li>
+  <li><strong>Học viên này đã "ghi danh" chưa?</strong> — một hành động rời rạc (bấm nút, hoặc tự động khi mở bài học), cần chống trùng lặp và chống vượt quá sức chứa lớp.</li>
+  <li><strong>Từng buổi học trong khoá có đang mở hay không?</strong> — độc lập với việc đã ghi danh hay chưa; một học viên đã ghi danh vẫn có thể bị chặn ở module 3 vì chưa đến ngày hoặc chưa nhập đúng mật khẩu.</li>
+</ul>
+<p>Nếu gộp cả ba vào một hàm/một bảng, mỗi lần thêm quy tắc mới (vd: thêm kiểu khoá module mới, thêm điều kiện ghi danh mới) sẽ phải sửa một khối logic khổng lồ, dễ vỡ. Littlehouse tách chúng thành 3 lớp riêng: <span class="file-ref">canViewCourse()</span>, <span class="file-ref">Enrollment</span>, <span class="file-ref">computeModuleLock()</span>.</p>
+
+<h2>3. Kiến trúc &amp; luồng hoạt động</h2>
+<h3>3.1 Ghi danh khoá học công khai (có giới hạn sức chứa theo tier giáo viên)</h3>
+<pre class="mermaid">
+sequenceDiagram
+  participant U as Học viên
+  participant API as POST /api/courses/[id]/enroll
+  participant CA as getCourseViewAccess()
+  participant DB as Postgres (transaction)
+
+  U->>API: Bấm "Ghi danh khoá học"
+  API->>CA: Xem được khoá này không?
+  CA-->>API: canView = true/false
+  alt Không xem được
+    API-->>U: 404 Không tìm thấy khoá học
+  else Đã ghi danh trước đó, hoặc là chủ khoá/admin
+    API->>DB: Ghi danh (không giới hạn)
+    API-->>U: Thành công
+  else Lần đầu ghi danh, học viên thường
+    API->>DB: Đếm số học viên hiện tại + so với hạn mức của giáo viên
+    alt Lớp đã đầy
+      DB-->>API: Huỷ (rollback)
+      API-->>U: 403 "Lớp đã đủ chỗ"
+    else Còn chỗ
+      DB->>DB: Tạo bản ghi ghi danh
+      API-->>U: Thành công
+    end
+  end
+</pre>
+<p>Diễn giải: khi học viên bấm nút, hệ thống trước tiên hỏi "khoá này có xem được không" (khoá công khai thì luôn được, khoá riêng tư thì cần có tên trong danh sách mời). Nếu đây là <em>lần đầu</em> ghi danh (không phải học lại, không phải chủ khoá/admin xem thử), hệ thống mới kiểm tra thêm sức chứa — vì đây là chi phí thật (mỗi học viên tốn tài nguyên chấm bài, hỗ trợ, lưu trữ) mà giáo viên trả tiền để mở rộng. Việc đếm + tạo bản ghi diễn ra trong <strong>một giao dịch khoá chặt (transaction Serializable)</strong> để hai học viên bấm nút cùng lúc vào "chiếc ghế cuối cùng" không bao giờ cùng lọt qua.</p>
+
+<h3>3.2 Module gating: khoá theo mật khẩu và khoá theo lịch</h3>
+<pre class="mermaid">
+flowchart TD
+  A[Học viên mở một module] --> B{Đã đến availableFrom chưa?}
+  B -- Chưa --> Z1[Khoá: "chưa mở"]
+  B -- Rồi --> C{Đã quá availableUntil chưa?}
+  C -- Rồi --> Z2[Khoá: "đã đóng"]
+  C -- Chưa --> D{Module có đặt mật khẩu không?}
+  D -- Không --> E[Mở — vào học bình thường]
+  D -- Có --> F{Học viên đã nhập đúng mật khẩu trước đây chưa?}
+  F -- Rồi --> E
+  F -- Chưa --> Z3[Khoá: "cần mật khẩu"]
+</pre>
+<p>Hai cơ chế khoá này <strong>độc lập và có thể cộng dồn</strong> — một module có thể vừa chưa tới ngày mở vừa cần mật khẩu. Chúng cũng hoàn toàn tách khỏi việc "đã ghi danh khoá học hay chưa": một học viên đã ghi danh (được xem danh sách bài học) vẫn có thể bị khoá ở module cụ thể. Chủ khoá học và admin luôn được xem qua mọi lớp khoá — để họ soạn bài, xem trước nội dung.</p>
+
+<h2>4. Chi tiết triển khai</h2>
+<p>Hàm trung tâm quyết định "xem khoá được không" là <code>canViewCourse()</code> tại <span class="file-ref">src/lib/course-access.ts:20</span>:</p>
+<pre><code>PUBLIC  → bất kỳ ai
+DRAFT   → chỉ owner / admin
+PRIVATE → owner / admin / email nằm trong CourseInvite / đã có Enrollment</code></pre>
+<p>Route ghi danh thật <span class="file-ref">src/app/api/courses/[id]/enroll/route.ts:19</span> gọi hàm này trước, sau đó — chỉ với lần ghi danh đầu tiên của một học viên thường — tính hạn mức lớp học bằng cách lấy <strong>tier hiệu lực của chủ khoá học</strong> (tier hết hạn thì tính như "free") rồi đọc số <code>max_students_per_course</code> tương ứng, và đếm + tạo trong một transaction <code>Serializable</code>:</p>
+<pre><code>// src/app/api/courses/[id]/enroll/route.ts (rút gọn)
+const ownerTier = effectiveTier(course.owner.tier, course.owner.tierExpiresAt, new Date());
+const limit = await getLimitForTier(ownerTier, FEATURES.MAX_STUDENTS_PER_COURSE);
+const enrollment = await prisma.$transaction(async (tx) => {
+  const count = await tx.enrollment.count({ where: { courseId } });
+  if (count >= limit) return null;
+  return tx.enrollment.create({ data: { userId: user.id, courseId } });
+}, { isolationLevel: "Serializable" });
+if (!enrollment) return jsonError(403, "This class has reached its capacity");</code></pre>
+<p>Chi tiết về hệ thống gói cước/tính năng này (vì sao là số chứ không phải cờ bật/tắt, cách admin chỉnh giá trị theo từng plan) nằm ở <a href="06-goi-cuoc-va-tinh-nang.html">bài 06 — Gói cước &amp; quản lý tính năng</a>; ở đây chỉ cần biết: <strong>hạn mức đọc từ tier của giáo viên, không phải học viên</strong>, và lỗi trả về là <strong>403 thẳng, không phải màn hình mời nâng cấp</strong> — vì học viên không có cách nào tự sửa gói cước của giáo viên.</p>
+
+<p>Việc tự động "ghi danh ngầm" xảy ra ở hai nơi khác, không cần học viên bấm nút gì: khi mở một bài học (<span class="file-ref">src/app/api/lessons/[id]/resume/route.ts:17</span> — chỉ cập nhật "đang học tới đâu", không tạo tiến độ) và khi đánh dấu hoàn thành bài học (<span class="file-ref">src/app/api/lessons/[id]/progress/route.ts:17</span> — ghi tiến độ + ghi danh cùng lúc trong một giao dịch). Riêng bài học kiểu <strong>Trắc nghiệm (QUIZ)</strong>, hệ thống <em>từ chối</em> nhận trạng thái "hoàn thành" gửi thẳng từ client ở route này — bắt buộc phải nộp qua route chấm điểm riêng, để không ai gian lận tự khai đã đậu.</p>
+
+<p>Khi một bài học được đánh dấu hoàn thành, hệ thống gọi <code>checkAndIssueCert()</code> (<span class="file-ref">src/lib/cert-service.ts:61</span>) để kiểm tra: học viên đã hoàn thành <em>100% các bài học bắt buộc</em> (không tính bài tuỳ chọn) của khoá học đó chưa? Nếu đủ, hệ thống tự sinh file PDF chứng chỉ, lưu lên kho R2, và gửi thông báo cho học viên — tất cả tính toán lại từ dữ liệu server, không tin số liệu nào từ trình duyệt gửi lên.</p>
+
+<h2>5. Best practice đã áp dụng</h2>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Tách 2 luồng ghi danh</div>
+  <p>Ghi danh công khai (tự-serve) và ghi danh riêng tư (cần mời) dùng chung một hàm kiểm tra quyền xem (<code>canViewCourse</code>), nhưng lớp "giới hạn sức chứa" chỉ chèn thêm cho trường hợp ghi danh lần đầu — không trộn hai luồng thành một hàm khổng lồ khó bảo trì.</p>
+</div>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Giới hạn tài nguyên gắn với bên sở hữu, không phải người dùng cuối</div>
+  <p>Số học viên tối đa đọc từ gói cước của <strong>giáo viên</strong> (người tạo ra chi phí vận hành), không phải học viên. Đây là mô hình chuẩn của SaaS multi-tenant: giới hạn nằm ở "tenant" (giáo viên), người dùng cuối (học viên) không có nút nâng cấp nào giải quyết được vấn đề — nên lỗi trả về là 403 thẳng, không phải màn hình bán hàng.</p>
+</div>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Transaction "Serializable" để chống race condition</div>
+  <p>Đếm số học viên rồi mới tạo bản ghi mới — nếu tách hai bước này ra khỏi transaction (hoặc dùng mức khoá yếu hơn), hai học viên bấm ghi danh cùng lúc lúc lớp còn đúng 1 chỗ có thể cùng lọt qua, làm vượt hạn mức.</p>
+</div>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Gating module là hàm thuần, tách khỏi ghi danh</div>
+  <p><code>computeModuleLock()</code> không đụng database, chỉ nhận dữ liệu đầu vào và trả về kết quả khoá/mở — dễ viết test, dễ thêm cơ chế khoá mới (ví dụ: khoá theo việc đã hoàn thành module trước) mà không phải sửa logic ghi danh.</p>
+</div>
+<div class="callout callout-best-practice">
+  <div class="callout-title">✅ Mọi thao tác ghi đều idempotent (dùng upsert)</div>
+  <p>Ghi danh lại, mở lại bài học, nhập lại mật khẩu đúng — gọi API nhiều lần không tạo bản ghi trùng. An toàn khi mạng chập chờn khiến client gửi lại request.</p>
+</div>
+
+<h2>6. Cạm bẫy / lưu ý khi tự xây lại</h2>
+<div class="callout callout-warning">
+  <div class="callout-title">⚠️ Lưu ý</div>
+  <p>Giao diện nút "Ghi danh khoá học" hiện <strong>không kiểm tra kết quả trả về</strong> của lệnh gọi API — nếu lớp đã đầy (lỗi 403), học viên không thấy thông báo gì, nút vẫn hiển thị y như chưa bấm. Đây là một lỗ hổng trải nghiệm cần vá nếu triển khai thật (<span class="file-ref">src/app/courses/components/LessonActions.tsx:67</span>).</p>
+</div>
+<div class="callout callout-warning">
+  <div class="callout-title">⚠️ Lưu ý</div>
+  <p>Lời mời (<code>CourseInvite</code>) trong hệ thống này là một <strong>danh sách email được phép</strong>, không phải "mã mời" dùng chung kiểu link chia sẻ. Nó cũng <strong>không có ngày hết hạn</strong> — một khi được thêm vào danh sách, email đó có quyền xem khoá vĩnh viễn cho đến khi giáo viên chủ động xoá lời mời.</p>
+</div>
+<div class="callout callout-danger">
+  <div class="callout-title">⛔ Rủi ro</div>
+  <p>Xoá lời mời (<code>CourseInvite</code>) sau khi học viên <em>đã ghi danh</em> <strong>không thu hồi được quyền xem</strong> — vì quy tắc là "được mời HOẶC đã ghi danh" đều đủ để xem. Muốn thu hồi hoàn toàn phải xoá luôn bản ghi ghi danh, và hiện hệ thống chưa có màn hình/API nào làm việc này.</p>
+</div>
+<div class="callout callout-warning">
+  <div class="callout-title">⚠️ Lưu ý</div>
+  <p>Nếu một khoá học chỉ gồm toàn bài học "tuỳ chọn" (không có bài bắt buộc nào), chứng chỉ hoàn thành sẽ <strong>không bao giờ được cấp</strong> — vì hệ thống chỉ tính hoàn thành 100% dựa trên số bài bắt buộc, và số đó bằng 0 thì coi như "chưa đủ điều kiện" mãi mãi.</p>
+</div>
+
+<h2>7. Câu hỏi thường gặp (FAQ)</h2>
+<h3>Khoá học công khai và riêng tư khác nhau thế nào khi ghi danh?</h3>
+<p>Khoá công khai (PUBLIC): ai đăng nhập cũng bấm "Ghi danh" là vào học ngay (miễn còn chỗ). Khoá riêng tư (PRIVATE): phải được giáo viên thêm email vào danh sách mời trước, hệ thống đối chiếu đúng email đăng nhập với danh sách đó thì mới cho xem và ghi danh được. Khoá nháp (DRAFT) thì chỉ giáo viên/admin xem được, chưa mở cho ai.</p>
+<h3>Mã mời (invite) hoạt động ra sao, có hết hạn không?</h3>
+<p>Đây thực chất là danh sách email được mời, không phải một "mã" dùng chung. Giáo viên nhập email học viên vào, hệ thống lưu lại; khi người đó đăng nhập bằng đúng email này, họ được xem khoá riêng tư. Danh sách này <strong>không tự hết hạn</strong> — chỉ mất quyền khi giáo viên chủ động xoá lời mời đó.</p>
+<h3>Vì sao cần giới hạn số học viên theo tier giáo viên chứ không theo học viên?</h3>
+<p>Vì chi phí vận hành (lưu trữ, chấm bài, hỗ trợ) phát sinh từ phía giáo viên khi lớp càng đông, không phải học viên. Đây cũng là cách các nền tảng SaaS thu tiền phổ biến: gói càng cao, giới hạn tài nguyên (số học viên/lớp, số khoá được tạo) càng lớn. Nếu giới hạn theo học viên thì vô lý — một học viên không thể "nâng cấp" để được vào một lớp đã đầy do gói của giáo viên.</p>
+<h3>Module gating theo mật khẩu và theo lịch khác nhau thế nào?</h3>
+<p>Theo lịch (schedule): giáo viên đặt trước ngày mở/đóng, hệ thống tự động khoá/mở theo đồng hồ server, không ai "vượt qua" được ngoại trừ chờ đến đúng thời điểm (hoặc là chủ khoá/admin). Theo mật khẩu: giáo viên đặt một mật khẩu, học viên phải nhập đúng một lần để được ghi nhận "đã mở khoá" vĩnh viễn cho module đó (không cần nhập lại lần sau). Hai cơ chế này độc lập, có thể dùng riêng hoặc cộng dồn trên cùng một module.</p>
+<h3>Học xong 100% khoá học thì chứng chỉ có tự động cấp không?</h3>
+<p>Có — ngay khi bài học bắt buộc cuối cùng được đánh dấu hoàn thành, hệ thống tự kiểm tra lại toàn bộ tiến độ, nếu đủ 100% bài bắt buộc thì tự sinh file chứng chỉ PDF và gửi thông báo, không cần thao tác thủ công nào từ học viên hay giáo viên.</p>
+
+<h2>8. Tài liệu liên quan</h2>
+<div class="doc-grid">
+  <a class="doc-card" href="01-co-so-du-lieu.html">
+    <p class="doc-card-num">01</p>
+    <h4>Cơ sở dữ liệu &amp; Prisma</h4>
+    <p>Toàn bộ model liên quan: Enrollment, CourseInvite, ModuleUnlock, LessonProgress.</p>
+  </a>
+  <a class="doc-card" href="02-xac-thuc.html">
+    <p class="doc-card-num">02</p>
+    <h4>Xác thực (Authentication)</h4>
+    <p>Cách hệ thống biết "ai đang gọi API" trước khi kiểm tra quyền xem khoá học.</p>
+  </a>
+  <a class="doc-card" href="03-phan-quyen-rbac.html">
+    <p class="doc-card-num">03</p>
+    <h4>Phân quyền (RBAC)</h4>
+    <p>Vì sao chỉ owner/admin mới được thêm/xoá lời mời khoá học riêng tư.</p>
+  </a>
+  <a class="doc-card" href="06-goi-cuoc-va-tinh-nang.html">
+    <p class="doc-card-num">06</p>
+    <h4>Gói cước &amp; quản lý tính năng</h4>
+    <p>Chi tiết hạn mức max_students_per_course và cách gói cước được tra cứu.</p>
+  </a>
+</div>
+<p style="margin-top:16px;font-size:14px;color:var(--text-secondary);">Tài liệu gốc trong repo: <code>docs/enrollment.md</code> (đối chiếu chi tiết với code hiện tại trong bản .md song song của trang này) và <code>docs/learning-platform-redesign.md</code> (Decision Log D-41, D-39, D-46).</p>
+
+</main>
+<footer class="page-footer">
+  <div class="inner">
+    <a href="03-phan-quyen-rbac.html">← Phân quyền (RBAC)</a>
+    <a href="00-tong-quan.html">Mục lục</a>
+    <a href="05-block-editor.html">Trình soạn thảo nội dung →</a>
+  </div>
+</footer>
+</body>
+</html>

@@ -10,6 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > - `docs/learning-platform-redesign.md` (vision, architecture, phased roadmap, **Decision Log**)
 > - `docs/auth.md` (Better Auth, RBAC, email adapter)
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`)
+> - `docs/html/` (Vietnamese "blueprint" doc set — see **Blueprint documentation** section below)
 >
 > Sections below about the Learning module / MDX editor / `Learning` model describe removed code.
 > The Prisma/env/design-system/migration notes (including schema name and model list) are current.
@@ -106,6 +107,12 @@ Content routes follow a consistent contract using shared helpers in `src/lib/`:
 - Client components reading browser state (locale, theme, favorites) guard against hydration mismatch by rendering a default until `mounted` — preserve this when editing context providers.
 - **MDX** is enabled site-wide (`@next/mdx`, `pageExtensions` includes `md`/`mdx`); `next-mdx-remote` renders R2-sourced MDX. The editor lives under `src/app/learning/{create,editor}` backed by `src/components/MdxEditor/`. Favorites are `localStorage`-only (`useFavorites`, no server persistence yet).
 - The `learning` route owns its own copies of article/layout components under `src/app/learning/components/` (they are not shared with any other module).
+
+## Blueprint documentation (`docs/html/`)
+
+`docs/html/` is a Vietnamese-language "blueprint" doc set explaining the system to the non-technical project owner — how it works, why it was built this way, and what to watch out for, so it can also serve as a reference for building a similar system from scratch. It covers 8 topics (numbered `01`–`08`) plus an index (`00-tong-quan`): database/Prisma, authentication, RBAC, enrollment, the block editor, subscription/entitlements, manual (VietQR) payment, and gateway (MoMo/VNPay) payment. **Each topic has two parallel files with the same content**: an `.html` page (styled, Mermaid diagrams, analogies, FAQ — for the human owner) and a `.md` file (terse, exact `file:line` references — for future Claude Code sessions). Shared CSS lives at `docs/html/assets/style.css`.
+
+**Keep it in sync.** When a change alters a flow or decision documented there (a new payment path, a changed RBAC rule, a schema change to a covered model, a feature-gating change, etc.), update the matching `docs/html/NN-*.md` **and** `docs/html/NN-*.html` in the same change — don't let them drift from the code. Verify against real code before writing (grep/read first, cite real `file:line`), matching the existing style in those files; don't guess. This doc set is a summary/teaching layer — `docs/*.md`, `docs/superpowers/`, and the Decision Log in `docs/learning-platform-redesign.md` remain the deeper technical sources it links back to.
 
 ## Conventions
 
