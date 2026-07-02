@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { CottageOutlined } from "@mui/icons-material";
 import { Box, Tooltip, useTheme } from "@mui/material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -11,6 +10,8 @@ import HeaderMyLearningLink from "./components/HeaderMyLearningLink";
 import UtilityControls from "./components/UtilityControls";
 import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
 import HeaderSearchBar from "./components/HeaderSearchBar";
+import Image from "next/image";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
  * Site header — a fully transparent overlay that floats over the page content.
@@ -33,6 +34,7 @@ const Header = () => {
   const brand = theme.palette.primary.main;
   const border = theme.palette.divider;
   const isLoginPage = pathname === "/login" || pathname === "/signup";
+  const { t } = useTranslation();
 
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -102,7 +104,7 @@ const Header = () => {
           pointerEvents: "auto",
         }}
       >
-        <Tooltip title={SITE_NAME} placement="bottom">
+        <Tooltip title={t("common.home")} placement="bottom">
           <Link
             href={HOME}
             aria-label={SITE_NAME}
@@ -131,7 +133,13 @@ const Header = () => {
                 },
               }}
             >
-              <CottageOutlined sx={{ fontSize: 22 }} aria-hidden />
+              <Image
+                src="/icon.ico"
+                alt="Ngoi Nha Nho"
+                width={35}
+                height={35}
+                style={{ objectFit: "contain" }}
+              />
             </Box>
           </Link>
         </Tooltip>

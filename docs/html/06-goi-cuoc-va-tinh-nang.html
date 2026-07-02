@@ -86,10 +86,17 @@ giới hạn số thiết bị đăng nhập cùng lúc:
 <pre><code>device_limit: {
   key: "device_limit",
   type: "number",
-  default: 2,      // fail-closed: bằng đúng hạn mức của gói Free
+  default: 2,                          // fail-closed: bằng đúng hạn mức của gói Free
   unit: "device",
-  category: "account",
+  category: FeatureCategory.Account,   // nhóm là một enum có kiểu, để tham chiếu
 },</code></pre>
+<p>
+<code>category</code> là một <strong>enum có kiểu</strong> (<code>FeatureCategory</code>: Teaching/Authoring/Learning/Account/Customize/Support).
+Tên hiển thị của tính năng và tên nhóm không còn lưu trong cơ sở dữ liệu mà lấy từ <strong>code + đa ngôn ngữ</strong>
+(<span class="file-ref">src/i18n/messages/*.ts</span>, khoá <code>features.names.*</code> và <code>features.category.*</code>).
+Vì tính năng được khai báo hoàn toàn trong code, màn hình quản trị <code>/admin/plans</code> <strong>không còn nút "Thêm/Sửa/Xoá tính năng"</strong> —
+nó chỉ là một bảng gom nhóm theo lĩnh vực để admin chỉnh <em>giá trị từng gói</em>.
+</p>
 <p>
 Từ danh mục này, hệ thống tự sinh ra một tập hằng số <code>FEATURES.DEVICE_LIMIT</code> để dùng trong code — nếu gõ sai
 tên, chương trình sẽ báo lỗi ngay lúc biên dịch thay vì âm thầm chạy sai lúc người dùng thật đang dùng thử.
@@ -148,9 +155,19 @@ mời nâng cấp lên — người dùng không bao giờ thấy một lỗi k�
 <tr><td><code>autosave</code></td><td>Tự động lưu nháp trong trình soạn bài giảng — <span class="file-ref">src/app/teach/components/LessonEditor.tsx:166</span></td></tr>
 <tr><td><code>quiz_import_docx</code></td><td>Nhập câu hỏi trắc nghiệm từ file Word — <span class="file-ref">src/app/api/lessons/[id]/quiz/import-docx/route.ts:25-27</span></td></tr>
 <tr><td><code>rich_editor_math</code></td><td>Chèn công thức toán/ký hiệu trong trình soạn bài giảng — <span class="file-ref">src/components/BlockEditor/richText/MathButton.tsx:19</span></td></tr>
+<tr><td><code>max_private_courses</code></td><td>Số khoá học để chế độ <em>Riêng tư</em> mà một người được sở hữu (Free 0 / Premium 30 / Ultra 1000). Chặn khi đổi hiển thị <strong>sang</strong> PRIVATE, đếm số khoá riêng tư hiện có — <span class="file-ref">src/app/api/courses/route.ts:41-49</span>, <span class="file-ref">src/app/api/courses/[id]/route.ts:52-61</span></td></tr>
+<tr><td><code>module_access_lock</code></td><td>Cho phép khoá một chương bằng mật khẩu và/hoặc lịch mở–đóng (Premium+). Chỉ gate khi <em>đặt</em> khoá; gỡ khoá luôn được phép — <span class="file-ref">src/app/api/courses/[id]/modules/route.ts:29-33</span>, <span class="file-ref">src/app/api/modules/[id]/route.ts:78-86</span></td></tr>
+<tr><td><code>customize_appearance</code></td><td>Nhóm "Tùy biến" chung; hiện khoá phần <em>màu nền nội dung</em> (màu/ảnh) trong trình phát khoá học (Premium+) — <span class="file-ref">src/app/api/courses/[id]/settings/route.ts:44-48</span></td></tr>
 <tr><td><code>priority_support</code></td><td>Chỉ hiển thị trên bảng so sánh <code>/pricing</code>, chưa có nơi nào trong code gate hành vi thật.</td></tr>
 </tbody>
 </table>
+<p>
+Ba tính năng mới ở trên <strong>không cần đổi cơ sở dữ liệu</strong> — chúng dùng lại các cột sẵn có
+(<code>Course.visibility</code>; <code>Module.passwordHash/availableFrom/availableUntil</code>; <code>CourseSetting.bgType/bgColor/bgImage</code>);
+chỉ cần chạy <code>npm run db:seed</code> để tạo các dòng <code>Feature</code>/<code>PlanFeature</code> tương ứng.
+Ở giao diện, ổ khoá dùng chung component <code>ModernPremiumFeature</code> (<span class="file-ref">src/components/ModernPremiumFeature/index.tsx</span>):
+thẻ "Riêng tư" khi chọn khoá học, mục "Khoá quyền truy cập" của chương, và các nút màu nền trong cài đặt trình phát.
+</p>
 
 <h2>5. Best practice đã áp dụng</h2>
 <div class="callout callout-best-practice">

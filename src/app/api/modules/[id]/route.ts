@@ -2,7 +2,9 @@ import { Prisma } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
+import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
+import { requireFeature } from "@/lib/entitlements";
 import { computeModuleLock } from "@/lib/module-gating";
 import { hashModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
@@ -46,9 +48,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       isOwnerOrAdmin,
     });
     const { course: _course, unlocks: _unlocks, lessons, ...flat } = mod;
-    const safeLessons = lock.locked
-      ? lessons.map((l) => ({ ...l, videoUrl: null }))
-      : lessons;
+    const safeLessons = lock.locked ? lessons.map((l) => ({ ...l, videoUrl: null })) : lessons;
 
     return jsonOk({
       ...serializeModule(flat),
@@ -71,6 +71,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     await requirePermission(req, "update", "module", { ownerId: ctx.ownerId });
     const { password, ...rest } = moduleUpdateSchema.parse(await req.json());
+
+    // Setting (not clearing) a password or a scheduled-release window is gated by
+    // module_access_lock. `password === null` clears the lock → not gated.
+    if (
+      (typeof password === "string" && password.length > 0) ||
+      rest.availableFrom != null ||
+      rest.availableUntil != null
+    ) {
+      await requireFeature(req, FEATURES.MODULE_ACCESS_LOCK);
+    }
 
     const passwordData: Prisma.ModuleUpdateInput =
       password === undefined

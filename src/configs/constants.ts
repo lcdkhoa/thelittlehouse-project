@@ -5,8 +5,8 @@ export const HOME = "/";
 export const DEFAULT_ROUTE = "/courses";
 
 /** Tên & tiêu đề site (document.title fallback, OG, …). */
-export const SITE_NAME = "The Little House";
-export const SITE_TITLE = "The Little House | Online Education Platform";
+export const SITE_NAME = "Ngôi Nhà Nhỏ";
+export const SITE_TITLE = "Ngôi Nhà Nhỏ | Online Education Platform";
 
 // ─── Auth (Better Auth) ───────────────────────────────────────────────────────
 //   - Server: lớp uỷ quyền ở src/lib/auth.ts (requirePermission) + instance ở

@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
+import { FEATURES } from "@/configs/features";
 import { getCourseOwner } from "@/lib/course-access";
+import { requireFeature } from "@/lib/entitlements";
 import { hashModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
 import { moduleCreateSchema } from "@/lib/validation";
@@ -23,6 +25,12 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     await requirePermission(req, "create", "module", { ownerId: course.ownerId });
     const { password, ...rest } = moduleCreateSchema.parse(await req.json());
+
+    // Setting a password or a scheduled-release window is a gated capability
+    // (module_access_lock). Clearing/omitting the lock is always allowed.
+    if (password || rest.availableFrom != null || rest.availableUntil != null) {
+      await requireFeature(req, FEATURES.MODULE_ACCESS_LOCK);
+    }
 
     const created = await prisma.module.create({
       data: {

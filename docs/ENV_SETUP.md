@@ -108,7 +108,7 @@ Adapter provider-agnostic (`src/lib/email/`). Dev mặc định **console** (in 
 
 ```bash
 EMAIL_PROVIDER=console
-# Người gửi đã verify (khi dùng resend), vd: "The Little House <no-reply@your-domain.com>"
+# Người gửi đã verify (khi dùng resend), vd: "Ngôi Nhà Nhỏ <no-reply@your-domain.com>"
 EMAIL_FROM=
 RESEND_API_KEY=
 ```

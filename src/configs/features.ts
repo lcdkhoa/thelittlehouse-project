@@ -8,6 +8,31 @@
 
 export type FeatureValueType = "boolean" | "number" | "enum";
 
+/**
+ * Feature grouping. Code-owned (not free-text in the DB) so the admin UI and any
+ * future surface can group/reference features by a stable, typed value. Display
+ * labels live in i18n under `features.category.<value>` (vi + en). The declared
+ * order here is also the display order of the groups.
+ */
+export enum FeatureCategory {
+  Teaching = "teaching",
+  Authoring = "authoring",
+  Learning = "learning",
+  Account = "account",
+  Customize = "customize",
+  Support = "support",
+}
+
+/** Group display order (mirrors the enum declaration order). */
+export const FEATURE_CATEGORY_ORDER: readonly FeatureCategory[] = [
+  FeatureCategory.Teaching,
+  FeatureCategory.Authoring,
+  FeatureCategory.Learning,
+  FeatureCategory.Account,
+  FeatureCategory.Customize,
+  FeatureCategory.Support,
+];
+
 export interface FeatureDef {
   /** Stable key — mirrored as a Feature.key row in the DB. */
   key: string;
@@ -19,7 +44,8 @@ export interface FeatureDef {
   options?: readonly string[];
   /** number only — display unit on /pricing (e.g. "lần", "thiết bị", "MB"). */
   unit?: string;
-  category?: string;
+  /** Grouping (code-owned). Drives the admin UI group headers. */
+  category: FeatureCategory;
 }
 
 export const FEATURE_REGISTRY = {
@@ -27,41 +53,72 @@ export const FEATURE_REGISTRY = {
     key: "rich_editor_math",
     type: "boolean",
     default: false,
-    category: "authoring",
+    category: FeatureCategory.Authoring,
   },
   device_limit: {
     key: "device_limit",
     type: "number",
-    default: 2,
+    default: 1,
     unit: "device",
-    category: "account",
+    category: FeatureCategory.Account,
   },
   max_students_per_course: {
     key: "max_students_per_course",
     type: "number",
     default: 30,
     unit: "student",
-    category: "teaching",
+    category: FeatureCategory.Teaching,
+  },
+  // Number of PRIVATE (invite-only) courses an owner may have. free = 0 (can't
+  // set a course to Private at all); enforced when visibility flips to PRIVATE.
+  // "Unlimited" is just a large admin-editable number (default 1000).
+  max_private_courses: {
+    key: "max_private_courses",
+    type: "number",
+    default: 0,
+    unit: "course",
+    category: FeatureCategory.Teaching,
+  },
+  // Whether a teacher may lock a module behind a password and/or a scheduled
+  // release window (Module.passwordHash / availableFrom / availableUntil).
+  module_access_lock: {
+    key: "module_access_lock",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Teaching,
   },
   quiz_retries: {
     key: "quiz_retries",
     type: "number",
     default: 3,
     unit: "attempt",
-    category: "learning",
+    category: FeatureCategory.Learning,
   },
-  autosave: { key: "autosave", type: "boolean", default: false, category: "authoring" },
+  autosave: {
+    key: "autosave",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Authoring,
+  },
   quiz_import_docx: {
     key: "quiz_import_docx",
     type: "boolean",
     default: false,
-    category: "authoring",
+    category: FeatureCategory.Authoring,
+  },
+  // General "customize" umbrella. Currently gates the course player's content
+  // background (color/image); more personalization may attach to it later.
+  customize_appearance: {
+    key: "customize_appearance",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Customize,
   },
   priority_support: {
     key: "priority_support",
     type: "boolean",
     default: false,
-    category: "support",
+    category: FeatureCategory.Support,
   },
 } as const satisfies Record<string, FeatureDef>;
 

@@ -104,6 +104,36 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "max_private_courses",
+    name: "Số khóa học riêng tư",
+    category: "Giảng dạy",
+    icon: null,
+    order: 7,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "khóa",
+  },
+  {
+    key: "module_access_lock",
+    name: "Khóa truy cập chương (mật khẩu / lịch mở)",
+    category: "Giảng dạy",
+    icon: null,
+    order: 8,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
+  {
+    key: "customize_appearance",
+    name: "Tùy biến giao diện (màu nền nội dung)",
+    category: "Tùy biến",
+    icon: null,
+    order: 9,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -112,6 +142,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     device_limit: { enabled: true, value: "2" },
     max_students_per_course: { enabled: true, value: "30" },
     quiz_retries: { enabled: true, value: "3" },
+    max_private_courses: { enabled: true, value: "0" },
   },
   premium: {
     rich_editor_math: { enabled: true },
@@ -120,6 +151,9 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     quiz_retries: { enabled: true, value: "10" },
     autosave: { enabled: true },
     quiz_import_docx: { enabled: true },
+    max_private_courses: { enabled: true, value: "30" },
+    module_access_lock: { enabled: true },
+    customize_appearance: { enabled: true },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -129,6 +163,9 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     autosave: { enabled: true },
     quiz_import_docx: { enabled: true },
     priority_support: { enabled: true },
+    max_private_courses: { enabled: true, value: "1000" },
+    module_access_lock: { enabled: true },
+    customize_appearance: { enabled: true },
   },
 };
 

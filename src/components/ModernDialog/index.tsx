@@ -31,7 +31,7 @@ export default function ModernDialog({
   icon,
   children,
   footer,
-  showClose = true,
+  showClose = false,
   maxWidth = "xs",
 }: ModernDialogProps) {
   const theme = useTheme();
@@ -48,7 +48,6 @@ export default function ModernDialog({
         paper: {
           sx: {
             position: "relative",
-            borderRadius: "16px",
             overflow: "hidden",
             display: "flex",
             flexDirection: "column",

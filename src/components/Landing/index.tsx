@@ -84,7 +84,7 @@ export default function Landing() {
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
             <Image
               src="/icon.ico"
-              alt="the Little House"
+              alt="Ngoi Nha Nho"
               width={60}
               height={60}
               style={{ objectFit: "contain" }}
@@ -97,7 +97,7 @@ export default function Landing() {
                 letterSpacing: "-0.02em",
               }}
             >
-              the Little House
+              Ngôi Nhà Nhỏ
             </Typography>
           </Box>
 

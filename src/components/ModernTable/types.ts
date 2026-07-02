@@ -38,15 +38,30 @@ export interface ModernTableProps<T> {
    */
   rowKey: keyof T | ((row: T) => string);
 
-  // ── Pagination (URL-driven) ─────────────────────────────────────────
-  /** Current page number (1-based). */
-  page: number;
-  /** Total item count (not page count). */
-  total: number;
+  // ── Grouping (optional) ─────────────────────────────────────────────
+  /**
+   * Group rows under full-width section headers. Returns a group key per row;
+   * consecutive rows sharing a key form one group (so pre-sort `data` by group).
+   * Requires nothing else — falls back to showing the raw key as the header.
+   */
+  groupBy?: (row: T) => string;
+  /** Custom render for a group's section-header row. Receives the key + its rows. */
+  renderGroupHeader?: (groupKey: string, rows: T[]) => ReactNode;
+
+  // ── Pagination (URL-driven; optional) ───────────────────────────────
+  /**
+   * Show the pager. Default true. Set false for short, fixed lists (e.g. a
+   * settings matrix) — then `page`/`total`/`basePath` are not needed.
+   */
+  paginated?: boolean;
+  /** Current page number (1-based). Required only when paginated. */
+  page?: number;
+  /** Total item count (not page count). Required only when paginated. */
+  total?: number;
   /** Items per page. Defaults to `DEFAULT_PAGE_SIZE` (10). */
   pageSize?: number;
-  /** Base route path for pagination links, e.g. "/admin/users". */
-  basePath: string;
+  /** Base route path for pagination links, e.g. "/admin/users". Required only when paginated. */
+  basePath?: string;
   /** Extra query params to preserve across page links (exclude the page param). */
   params?: Record<string, string>;
   /**

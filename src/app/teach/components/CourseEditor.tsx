@@ -87,6 +87,9 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
+import ModernPremiumFeature from "@/components/ModernPremiumFeature";
+import { FEATURES } from "@/configs/features";
+import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -1850,22 +1853,32 @@ function VisibilitySelector({
   onChange: (v: VisibilityKey) => void;
 }) {
   const { t } = useTranslation();
+  // Private courses are plan-gated (max_private_courses). limit 0 → the plan
+  // can't set Private at all; clicking the card opens the upgrade prompt instead
+  // of selecting it. (Premium at-quota still selects; the server blocks on save.)
+  const privateLimit = useLimit(FEATURES.MAX_PRIVATE_COURSES);
+  const { openUpgrade } = useEntitlements();
   return (
     <Stack spacing={1.25}>
       {(["DRAFT", "PRIVATE", "PUBLIC"] as const).map((v) => {
         const active = value === v;
         const m = VISIBILITY_META[v];
+        const locked = v === "PRIVATE" && privateLimit <= 0;
+        const pick = () => {
+          if (locked) openUpgrade(FEATURES.MAX_PRIVATE_COURSES);
+          else onChange(v);
+        };
         return (
           <Box
             key={v}
             role="radio"
             aria-checked={active}
             tabIndex={0}
-            onClick={() => onChange(v)}
+            onClick={pick}
             onKeyDown={(e) => {
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
-                onChange(v);
+                pick();
               }
             }}
             sx={(theme) => ({
@@ -1907,7 +1920,7 @@ function VisibilitySelector({
                 color: theme.palette[m.palette].main,
               })}
             >
-              {m.icon({ sx: { fontSize: 21 } })}
+              <ModernPremiumFeature allowed={!locked} icon={m.icon({ sx: { fontSize: 21 } })} />
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
@@ -1919,7 +1932,9 @@ function VisibilitySelector({
                 ) : null}
               </Stack>
               <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
-                {t(`teach.visibility.help.${v.toLowerCase()}`)}
+                {locked
+                  ? t("features.gate.privateCourse")
+                  : t(`teach.visibility.help.${v.toLowerCase()}`)}
               </Typography>
             </Box>
           </Box>
@@ -2101,6 +2116,11 @@ function ModuleDialog({
   onSubmit: (body: Record<string, unknown>) => void;
 }) {
   const { t } = useTranslation();
+  // Password + scheduled-release gating (module_access_lock). When the plan lacks
+  // it, the access-lock inputs are disabled and clicking the section prompts an
+  // upgrade. Mirrors the server gate in the module create/update routes.
+  const { allowed: canLock } = useFeature(FEATURES.MODULE_ACCESS_LOCK);
+  const { openUpgrade } = useEntitlements();
   const d = dialog.data;
   const [title, setTitle] = useState(d.title ?? "");
   const [summary, setSummary] = useState(d.summary ?? "");
@@ -2159,15 +2179,29 @@ function ModuleDialog({
           autoComplete="off"
         />
         <Divider textAlign="left">
-          <Typography variant="caption">{t("teach.module.accessSection")}</Typography>
+          <Stack
+            direction="row"
+            sx={{ alignItems: "center", gap: 0.75, cursor: canLock ? "default" : "pointer" }}
+            onClick={canLock ? undefined : () => openUpgrade(FEATURES.MODULE_ACCESS_LOCK)}
+          >
+            <ModernPremiumFeature
+              allowed={canLock}
+              icon={<Typography variant="caption">{t("teach.module.accessSection")}</Typography>}
+            />
+          </Stack>
         </Divider>
+        {!canLock ? (
+          <Typography variant="caption" sx={{ color: "text.secondary", mt: -1 }}>
+            {t("features.gate.moduleLock")}
+          </Typography>
+        ) : null}
         <ModernTextField
           label={d.hasPassword ? t("teach.module.newPassword") : t("teach.module.password")}
           kind="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           fullWidth
-          disabled={clearPassword}
+          disabled={clearPassword || !canLock}
           autoComplete="new-password"
           helperText={
             d.hasPassword
@@ -2193,6 +2227,7 @@ function ModuleDialog({
             value={from}
             onChange={(e) => setFrom(e.target.value)}
             fullWidth
+            disabled={!canLock}
             slotProps={{ inputLabel: { shrink: true } }}
           />
           <ModernTextField
@@ -2201,6 +2236,7 @@ function ModuleDialog({
             value={until}
             onChange={(e) => setUntil(e.target.value)}
             fullWidth
+            disabled={!canLock}
             slotProps={{ inputLabel: { shrink: true } }}
           />
         </Stack>

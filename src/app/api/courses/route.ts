@@ -1,6 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
+import { FEATURES } from "@/configs/features";
+import { requireWithin } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
 import { courseCreateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, courseListWhere } from "@/utils/get-course";
@@ -31,6 +33,16 @@ export async function POST(req: NextRequest) {
   try {
     const ctx = await requirePermission(req, "create", "course");
     const data = courseCreateSchema.parse(await req.json());
+
+    // Gate private courses by the owner's plan (max_private_courses). A new
+    // PRIVATE course would be the (count+1)th; requireWithin throws FEATURE_LOCKED
+    // when the current count already meets the limit (free = 0 → any is blocked).
+    if (data.visibility === "PRIVATE") {
+      const current = await prisma.course.count({
+        where: { ownerId: ctx.user!.id, visibility: "PRIVATE" },
+      });
+      await requireWithin(req, FEATURES.MAX_PRIVATE_COURSES, current);
+    }
 
     const created = await prisma.course.create({
       data: { ...data, ownerId: ctx.user!.id },

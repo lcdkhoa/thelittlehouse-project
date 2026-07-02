@@ -18,7 +18,10 @@ import {
 import { useRef, useState } from "react";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernDialog from "@/components/ModernDialog";
+import ModernPremiumFeature from "@/components/ModernPremiumFeature";
+import { FEATURES } from "@/configs/features";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
+import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { LOCALES } from "@/i18n/config";
 import { FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP } from "@/lib/course-settings";
@@ -43,6 +46,10 @@ export default function CourseSettingsDialog({
 }) {
   const { t, locale, setLocale } = useLocale();
   const { settings, update, resetDefaults } = useCourseSettings();
+  // A non-"none" content background is plan-gated (customize_appearance). When
+  // the plan lacks it, picking Color/Image opens the upgrade prompt instead.
+  const { allowed: canCustomize } = useFeature(FEATURES.CUSTOMIZE_APPEARANCE);
+  const { openUpgrade } = useEntitlements();
   const [picker, setPicker] = useState(false);
   const colorInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -135,6 +142,10 @@ export default function CourseSettingsDialog({
             value={settings.bgType}
             onChange={(_, v) => {
               if (!v) return;
+              if ((v === "color" || v === "image") && !canCustomize) {
+                openUpgrade(FEATURES.CUSTOMIZE_APPEARANCE);
+                return;
+              }
               if (v === "color")
                 update({ bgType: "color", bgColor: settings.bgColor ?? SWATCHES[0] });
               else if (v === "image") {
@@ -153,9 +164,24 @@ export default function CourseSettingsDialog({
             }}
           >
             <ToggleButton value="none">{t("courses.settings.bgNone")}</ToggleButton>
-            <ToggleButton value="color">{t("courses.settings.bgColor")}</ToggleButton>
-            <ToggleButton value="image">{t("courses.settings.bgImage")}</ToggleButton>
+            <ToggleButton value="color">
+              <ModernPremiumFeature
+                allowed={canCustomize}
+                icon={<>{t("courses.settings.bgColor")}</>}
+              />
+            </ToggleButton>
+            <ToggleButton value="image">
+              <ModernPremiumFeature
+                allowed={canCustomize}
+                icon={<>{t("courses.settings.bgImage")}</>}
+              />
+            </ToggleButton>
           </ToggleButtonGroup>
+          {!canCustomize ? (
+            <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mt: 1 }}>
+              {t("features.gate.customize")}
+            </Typography>
+          ) : null}
 
           {settings.bgType === "color" ? (
             <Stack direction="row" sx={{ mt: 1.5, alignItems: "center", gap: 1, flexWrap: "wrap" }}>

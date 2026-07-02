@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
+import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess } from "@/lib/course-access";
+import { requireWithin } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
 import { courseUpdateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, getCourseDetailById } from "@/utils/get-course";
@@ -38,11 +40,24 @@ export async function GET(req: NextRequest, { params }: Params) {
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const existing = await prisma.course.findUnique({ where: { id }, select: { ownerId: true } });
+    const existing = await prisma.course.findUnique({
+      where: { id },
+      select: { ownerId: true, visibility: true },
+    });
     if (!existing) return jsonError(404, "Course not found");
 
     await requirePermission(req, "update", "course", { ownerId: existing.ownerId });
     const data = courseUpdateSchema.parse(await req.json());
+
+    // Gate the transition INTO Private by the owner's plan (max_private_courses).
+    // Only when actually flipping to PRIVATE — editing an already-private course
+    // must not be blocked. Count the owner's OTHER private courses.
+    if (data.visibility === "PRIVATE" && existing.visibility !== "PRIVATE") {
+      const current = await prisma.course.count({
+        where: { ownerId: existing.ownerId, visibility: "PRIVATE", id: { not: id } },
+      });
+      await requireWithin(req, FEATURES.MAX_PRIVATE_COURSES, current);
+    }
 
     const updated = await prisma.course.update({ where: { id }, data, select: COURSE_CARD_SELECT });
     return jsonOk(updated);

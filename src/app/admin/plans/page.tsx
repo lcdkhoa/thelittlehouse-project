@@ -50,12 +50,6 @@ export default async function AdminPlansPage() {
         features={features.map((f) => ({
           id: f.id,
           key: f.key,
-          name: f.name,
-          description: f.description,
-          icon: f.icon,
-          category: f.category,
-          order: f.order,
-          enabled: f.enabled,
           valueType: f.valueType as "boolean" | "number" | "enum",
           enumOptions: f.enumOptions,
           unit: f.unit,

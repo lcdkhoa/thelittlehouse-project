@@ -4,7 +4,7 @@
 
 export const vi = {
   common: {
-    appName: "the Little House",
+    appName: "Ngôi Nhà Nhỏ",
     signIn: "Đăng nhập",
     signOut: "Đăng xuất",
     signUp: "Đăng ký",
@@ -429,7 +429,8 @@ export const vi = {
       confirm: "Xác nhận",
       deleteUser: "Xóa tài khoản",
       deleteUserConfirmTitle: "Xóa tài khoản này?",
-      deleteUserConfirmBody: "Hành động này là vĩnh viễn và không thể hoàn tác. Toàn bộ các dữ liệu liên quan đến tài khoản này (tiến độ học tập, đăng ký học, đơn hàng...) sẽ bị xóa.",
+      deleteUserConfirmBody:
+        "Hành động này là vĩnh viễn và không thể hoàn tác. Toàn bộ các dữ liệu liên quan đến tài khoản này (tiến độ học tập, đăng ký học, đơn hàng...) sẽ bị xóa.",
       deleted: "Đã xóa người dùng thành công",
     },
     impersonating: {
@@ -440,6 +441,8 @@ export const vi = {
       title: "Gói & tính năng",
       subtitle: "Quản lý gói đăng ký và tính năng nào thuộc gói nào.",
       matrix: "Ma trận tính năng",
+      matrixHint:
+        "Danh sách tính năng được định nghĩa trong code và nhóm theo lĩnh vực. Tại đây chỉ điều chỉnh giá trị cho từng gói.",
       feature: "Tính năng",
       saved: "Đã lưu",
       saveFailed: "Lưu thất bại",
@@ -1198,6 +1201,36 @@ export const vi = {
     upgradeBodyGeneric: "Tính năng này cần gói cao hơn gói hiện tại của bạn.",
     viewPlans: "Xem các gói",
     cancel: "Để sau",
+  },
+  // Code-owned feature catalog display (names + group labels). The registry
+  // (src/configs/features.ts) is the source of truth for WHICH features exist;
+  // these are their user-facing labels. Keep keys in sync with FEATURE_REGISTRY.
+  features: {
+    category: {
+      teaching: "Giảng dạy",
+      authoring: "Soạn thảo",
+      learning: "Học tập",
+      account: "Tài khoản",
+      customize: "Tùy biến",
+      support: "Hỗ trợ",
+    },
+    names: {
+      rich_editor_math: "Soạn nội dung nâng cao (công thức toán / ký hiệu / màu)",
+      device_limit: "Số thiết bị đăng nhập đồng thời",
+      max_students_per_course: "Số học sinh tối đa mỗi khóa",
+      max_private_courses: "Số khóa học riêng tư",
+      module_access_lock: "Khóa truy cập chương (mật khẩu / lịch mở)",
+      quiz_retries: "Số lần làm lại bài kiểm tra",
+      autosave: "Tự động lưu khi soạn bài",
+      quiz_import_docx: "Nhập đề từ file Word (.docx)",
+      customize_appearance: "Tùy biến giao diện (màu nền nội dung)",
+      priority_support: "Hỗ trợ ưu tiên",
+    },
+    gate: {
+      privateCourse: "Nâng cấp để đặt khóa học ở chế độ Riêng tư",
+      moduleLock: "Nâng cấp để khóa chương bằng mật khẩu hoặc lịch mở",
+      customize: "Nâng cấp để tùy biến màu nền nội dung",
+    },
   },
   payment: {
     statuses: {

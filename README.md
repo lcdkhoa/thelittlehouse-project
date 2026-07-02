@@ -1,4 +1,4 @@
-# 🏡 The Little House | Online Education Platform
+# 🏡 Ngôi Nhà Nhỏ | Online Education Platform
 
 > Nền tảng học trực tuyến (EdTech) song ngữ **Việt / Anh** — kiểu Coursera: **Khoá học → Module → Bài học**, soạn bài bằng trình biên tập block WYSIWYG (Tiptap), có auth/RBAC, course player, và bảng quản trị.
 

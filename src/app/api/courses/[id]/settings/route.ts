@@ -1,7 +1,9 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
+import { FEATURES } from "@/configs/features";
 import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
+import { requireFeature } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
 import { courseSettingSchema } from "@/lib/validation";
 
@@ -40,6 +42,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
     if (!course) return jsonError(404, "Course not found");
 
     const data = courseSettingSchema.parse(await req.json());
+
+    // A custom content background (color/image) is a gated capability
+    // (customize_appearance). "none" and the other reading prefs stay free.
+    if ((data.bgType && data.bgType !== "none") || data.bgColor || data.bgImage) {
+      await requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE);
+    }
 
     // Seed a new personal row from the course default (the owner's appearance) so
     // a learner's first change keeps inheriting the author's look for the fields

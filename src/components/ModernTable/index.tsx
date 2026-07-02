@@ -11,7 +11,7 @@ import {
   TableRow,
   Typography,
 } from "@mui/material";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import ModernPagination from "@/components/ModernPagination";
 
@@ -71,6 +71,9 @@ export default function ModernTable<T>({
   columns,
   data,
   rowKey,
+  groupBy,
+  renderGroupHeader,
+  paginated = true,
   page,
   total,
   pageSize = DEFAULT_PAGE_SIZE,
@@ -91,7 +94,7 @@ export default function ModernTable<T>({
           sx={{
             border: "1px solid",
             borderColor: "divider",
-            borderRadius: 2,
+            borderRadius: 1,
             overflowX: "auto",
             backgroundColor: (theme) => theme.palette.table.rowBg,
           }}
@@ -146,7 +149,7 @@ export default function ModernTable<T>({
           sx={{
             border: "1px solid",
             borderColor: "divider",
-            borderRadius: 2,
+            borderRadius: 1,
             overflowX: "auto",
             backgroundColor: (theme) => theme.palette.table.rowBg,
           }}
@@ -186,13 +189,63 @@ export default function ModernTable<T>({
   }
 
   // ── Data table ─────────────────────────────────────────────────────
+  // A single data row (shared by the flat and grouped renderers). `isLast`
+  // drops the bottom border on the final row for a clean table edge.
+  const renderRow = (row: T, isLast: boolean) => (
+    <TableRow
+      key={getRowKey(row, rowKey)}
+      hover
+      onClick={onRowClick ? () => onRowClick(row) : undefined}
+      // Keyboard access for clickable rows: focusable + Enter/Space activate,
+      // matching the pointer affordance.
+      tabIndex={onRowClick ? 0 : undefined}
+      onKeyDown={
+        onRowClick
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onRowClick(row);
+              }
+            }
+          : undefined
+      }
+      sx={{ height: DEFAULT_ROW_HEIGHT, ...(onRowClick ? { cursor: "pointer" } : {}) }}
+    >
+      {columns.map((col) => (
+        <TableCell
+          key={col.key}
+          align={col.align ?? "left"}
+          sx={{
+            borderBottom: isLast ? "none" : "1px solid",
+            borderColor: "divider",
+          }}
+        >
+          {renderCellValue(row, col)}
+        </TableCell>
+      ))}
+    </TableRow>
+  );
+
+  // Fold rows into consecutive groups (caller pre-sorts by group key).
+  const groups = groupBy
+    ? data.reduce<{ key: string; rows: T[] }[]>((acc, row) => {
+        const key = groupBy(row);
+        const last = acc[acc.length - 1];
+        if (last && last.key === key) last.rows.push(row);
+        else acc.push({ key, rows: [row] });
+        return acc;
+      }, [])
+    : null;
+
+  const showPager = paginated && basePath != null;
+
   return (
     <Box sx={sx}>
       <TableContainer
         sx={{
           border: "1px solid",
           borderColor: "divider",
-          borderRadius: 2,
+          borderRadius: 1.5,
           overflowX: "auto",
           backgroundColor: (theme) => theme.palette.table.rowBg,
         }}
@@ -217,58 +270,51 @@ export default function ModernTable<T>({
             </TableRow>
           </TableHead>
           <TableBody>
-            {data.map((row, rowIdx) => (
-              <TableRow
-                key={getRowKey(row, rowKey)}
-                hover
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                // Keyboard access for clickable rows: focusable + Enter/Space
-                // activate, matching the pointer affordance.
-                tabIndex={onRowClick ? 0 : undefined}
-                onKeyDown={
-                  onRowClick
-                    ? (e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          onRowClick(row);
-                        }
-                      }
-                    : undefined
-                }
-                sx={{
-                  height: DEFAULT_ROW_HEIGHT,
-                  ...(onRowClick ? { cursor: "pointer" } : {}),
-                }}
-              >
-                {columns.map((col) => (
-                  <TableCell
-                    key={col.key}
-                    align={col.align ?? "left"}
-                    sx={{
-                      borderBottom: rowIdx === data.length - 1 ? "none" : "1px solid",
-                      borderColor: "divider",
-                    }}
-                  >
-                    {renderCellValue(row, col)}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
+            {groups
+              ? (() => {
+                  let seen = 0;
+                  return groups.map((group) => (
+                    <Fragment key={`group-${group.key}`}>
+                      <TableRow>
+                        <TableCell
+                          colSpan={columns.length}
+                          sx={{
+                            backgroundColor: "action.hover",
+                            fontWeight: 700,
+                            textTransform: "uppercase",
+                            letterSpacing: 0.5,
+                            fontSize: "0.72rem",
+                            color: "text.secondary",
+                            py: 0.75,
+                            borderBottom: "1px solid",
+                            borderColor: "divider",
+                          }}
+                        >
+                          {renderGroupHeader ? renderGroupHeader(group.key, group.rows) : group.key}
+                        </TableCell>
+                      </TableRow>
+                      {group.rows.map((row) => renderRow(row, ++seen === data.length))}
+                    </Fragment>
+                  ));
+                })()
+              : data.map((row, rowIdx) => renderRow(row, rowIdx === data.length - 1))}
           </TableBody>
         </Table>
       </TableContainer>
 
-      <Box sx={{ mt: 2 }}>
-        <ModernPagination
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          basePath={basePath}
-          params={params}
-          pageSizeOptions={pageSizeOptions}
-          defaultPageSize={DEFAULT_PAGE_SIZE}
-        />
-      </Box>
+      {showPager && (
+        <Box sx={{ mt: 2 }}>
+          <ModernPagination
+            page={page ?? 1}
+            pageSize={pageSize}
+            total={total ?? data.length}
+            basePath={basePath}
+            params={params}
+            pageSizeOptions={pageSizeOptions}
+            defaultPageSize={DEFAULT_PAGE_SIZE}
+          />
+        </Box>
+      )}
     </Box>
   );
 }

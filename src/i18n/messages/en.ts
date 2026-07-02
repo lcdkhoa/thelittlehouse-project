@@ -5,7 +5,7 @@ import type { Messages } from "../index";
 
 export const en: Messages = {
   common: {
-    appName: "the Little House",
+    appName: "Ngoi Nha Nho",
     signIn: "Sign in",
     signOut: "Sign out",
     signUp: "Sign up",
@@ -423,7 +423,8 @@ export const en: Messages = {
       confirm: "Confirm",
       deleteUser: "Delete account",
       deleteUserConfirmTitle: "Delete this user?",
-      deleteUserConfirmBody: "This action is permanent and cannot be undone. All data related to this user (lesson progress, enrollments, orders, etc.) will be deleted.",
+      deleteUserConfirmBody:
+        "This action is permanent and cannot be undone. All data related to this user (lesson progress, enrollments, orders, etc.) will be deleted.",
       deleted: "User deleted successfully",
     },
     impersonating: {
@@ -434,6 +435,8 @@ export const en: Messages = {
       title: "Plans & features",
       subtitle: "Manage subscription plans and which features each plan unlocks.",
       matrix: "Feature matrix",
+      matrixHint:
+        "Features are defined in code and grouped by category. This screen only adjusts the per-plan values.",
       feature: "Feature",
       saved: "Saved",
       saveFailed: "Save failed",
@@ -1154,6 +1157,36 @@ export const en: Messages = {
     upgradeBodyGeneric: "This feature requires a higher plan than your current one.",
     viewPlans: "View plans",
     cancel: "Maybe later",
+  },
+  // Code-owned feature catalog display (names + group labels). Source of truth
+  // for WHICH features exist is the registry (src/configs/features.ts); these are
+  // their user-facing labels. Keep keys in sync with FEATURE_REGISTRY.
+  features: {
+    category: {
+      teaching: "Teaching",
+      authoring: "Authoring",
+      learning: "Learning",
+      account: "Account",
+      customize: "Customize",
+      support: "Support",
+    },
+    names: {
+      rich_editor_math: "Advanced content (math / symbols / color)",
+      device_limit: "Simultaneous device logins",
+      max_students_per_course: "Max students per course",
+      max_private_courses: "Private courses",
+      module_access_lock: "Module access lock (password / schedule)",
+      quiz_retries: "Quiz retries",
+      autosave: "Autosave while editing",
+      quiz_import_docx: "Import questions from Word (.docx)",
+      customize_appearance: "Appearance customization (content background)",
+      priority_support: "Priority support",
+    },
+    gate: {
+      privateCourse: "Upgrade to make a course Private",
+      moduleLock: "Upgrade to lock a module with a password or schedule",
+      customize: "Upgrade to customize the content background",
+    },
   },
   payment: {
     statuses: {

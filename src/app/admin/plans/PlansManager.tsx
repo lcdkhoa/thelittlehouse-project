@@ -8,7 +8,6 @@ import DeleteIcon from "@mui/icons-material/DeleteOutlined";
 import {
   Box,
   Button,
-  Checkbox,
   IconButton,
   List,
   ListItem,
@@ -16,19 +15,40 @@ import {
   MenuItem,
   Paper,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
   TextField,
   Typography,
 } from "@mui/material";
+import {
+  FEATURE_CATEGORY_ORDER,
+  FEATURE_REGISTRY,
+  type FeatureCategory,
+  type FeatureDef,
+} from "@/configs/features";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import ModernToggle from "@/components/ModernToggle";
 import ConfirmDialog from "./ConfirmDialog";
-import FeatureFormDialog, { type FeatureData } from "./FeatureFormDialog";
 import PlanFormDialog, { type PlanData } from "./PlanFormDialog";
+
+// Minimal per-feature DB row the matrix needs: the id (matrix cells are keyed by
+// featureId) plus enum options for enum features. Everything else — which
+// features exist, their type, grouping and display name — is code-owned
+// (FEATURE_REGISTRY + i18n), so this admin screen only edits per-plan VALUES.
+export interface FeatureRow {
+  id: string;
+  key: string;
+  valueType: "boolean" | "number" | "enum";
+  enumOptions: string[];
+  unit: string | null;
+}
+
+// One matrix row = a code-defined feature (def + i18n) paired with its DB row.
+interface MatrixRow {
+  def: FeatureDef;
+  feature: FeatureRow;
+  category: FeatureCategory;
+}
 
 export default function PlansManager({
   plans,
@@ -37,7 +57,7 @@ export default function PlansManager({
   cellValues,
 }: {
   plans: PlanData[];
-  features: FeatureData[];
+  features: FeatureRow[];
   enabledCells: string[];
   cellValues: Record<string, string>;
 }) {
@@ -48,30 +68,34 @@ export default function PlansManager({
   const [values, setValues] = useState<Record<string, string>>(cellValues);
   const [saving, setSaving] = useState<Set<string>>(new Set());
 
-  const [featureDialog, setFeatureDialog] = useState<{
-    open: boolean;
-    initial: FeatureData | null;
-  }>({ open: false, initial: null });
   const [planDialog, setPlanDialog] = useState<{ open: boolean; initial: PlanData | null }>({
     open: false,
     initial: null,
   });
-  const [confirm, setConfirm] = useState<{
-    kind: "feature" | "plan";
-    id: string;
-    message: string;
-  } | null>(null);
+  const [confirm, setConfirm] = useState<{ id: string; message: string } | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Registry is the source of truth for which features exist and how they group.
+  // Match each registry entry to its DB row (by key) to get the id used by the
+  // value matrix; features not yet seeded are skipped (run `npm run db:seed`).
+  const dbByKey = new Map(features.map((f) => [f.key, f]));
+  // Flat, category-ordered list — ModernTable draws the per-category section
+  // headers via `groupBy`. Registry features not yet seeded (no DB row) are
+  // skipped (run `npm run db:seed`).
+  const matrixData: MatrixRow[] = FEATURE_CATEGORY_ORDER.flatMap((category) =>
+    (Object.values(FEATURE_REGISTRY) as FeatureDef[])
+      .filter((def) => def.category === category)
+      .map((def) => ({ def, feature: dbByKey.get(def.key), category }))
+      .filter((r): r is MatrixRow => r.feature !== undefined),
+  );
+
+  const featureName = (key: string) => t(`features.names.${key}`);
 
   async function doDelete() {
     if (!confirm) return;
     setDeleting(true);
     try {
-      const url =
-        confirm.kind === "feature"
-          ? `/api/admin/features/${confirm.id}`
-          : `/api/admin/plans/${confirm.id}`;
-      const res = await fetch(url, { method: "DELETE" });
+      const res = await fetch(`/api/admin/plans/${confirm.id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("delete failed");
       snackbar.success(t("admin.plans.deleted"));
       setConfirm(null);
@@ -154,6 +178,73 @@ export default function PlansManager({
     }
   }
 
+  function renderCell(planId: string, f: FeatureRow) {
+    const cellKey = `${planId}:${f.id}`;
+    if (f.valueType === "boolean") {
+      return (
+        <ModernToggle
+          width={88}
+          checked={cells.has(cellKey)}
+          disabled={saving.has(cellKey)}
+          onChange={(e) => toggle(planId, f.id, e.target.checked)}
+        />
+      );
+    }
+    if (f.valueType === "number") {
+      return (
+        <TextField
+          type="number"
+          size="small"
+          sx={{ width: 88 }}
+          value={values[cellKey] ?? ""}
+          disabled={saving.has(cellKey)}
+          placeholder={t("admin.plans.inherit")}
+          onChange={(e) => setLocalValue(cellKey, e.target.value)}
+          onBlur={(e) => setValue(planId, f.id, e.target.value)}
+        />
+      );
+    }
+    return (
+      <TextField
+        select
+        size="small"
+        sx={{ minWidth: 100 }}
+        value={values[cellKey] ?? ""}
+        disabled={saving.has(cellKey)}
+        onChange={(e) => setValue(planId, f.id, e.target.value)}
+      >
+        <MenuItem value="">{t("admin.plans.inherit")}</MenuItem>
+        {f.enumOptions.map((o) => (
+          <MenuItem key={o} value={o}>
+            {o}
+          </MenuItem>
+        ))}
+      </TextField>
+    );
+  }
+
+  // Feature-name column + one value column per plan (columns are data-driven).
+  const matrixColumns: ModernTableColumn<MatrixRow>[] = [
+    {
+      key: "feature",
+      title: t("admin.plans.feature"),
+      renderFn: (r) => (
+        <>
+          <Typography variant="body2">{featureName(r.def.key)}</Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {r.def.key}
+          </Typography>
+        </>
+      ),
+    },
+    ...plans.map((p) => ({
+      key: p.id,
+      title: p.name,
+      align: "center" as const,
+      renderFn: (r: MatrixRow) => renderCell(p.id, r.feature),
+    })),
+  ];
+
   return (
     <Stack spacing={3}>
       {/* Plans management */}
@@ -182,11 +273,7 @@ export default function PlansManager({
                   <IconButton
                     aria-label={t("admin.plans.delete")}
                     onClick={() =>
-                      setConfirm({
-                        kind: "plan",
-                        id: p.id,
-                        message: t("admin.plans.confirmDeletePlan"),
-                      })
+                      setConfirm({ id: p.id, message: t("admin.plans.confirmDeletePlan") })
                     }
                   >
                     <DeleteIcon />
@@ -203,138 +290,30 @@ export default function PlansManager({
         </List>
       </Paper>
 
-      {/* Features management */}
-      <Paper sx={{ p: 2 }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-          <Typography variant="h6">{t("admin.plans.features")}</Typography>
-          <Button
-            startIcon={<AddIcon />}
-            onClick={() => setFeatureDialog({ open: true, initial: null })}
-          >
-            {t("admin.plans.newFeature")}
-          </Button>
-        </Box>
-        <List dense>
-          {features.map((f) => (
-            <ListItem
-              key={f.id}
-              secondaryAction={
-                <>
-                  <IconButton
-                    aria-label={t("admin.plans.edit")}
-                    onClick={() => setFeatureDialog({ open: true, initial: f })}
-                  >
-                    <EditIcon />
-                  </IconButton>
-                  <IconButton
-                    aria-label={t("admin.plans.delete")}
-                    onClick={() =>
-                      setConfirm({
-                        kind: "feature",
-                        id: f.id,
-                        message: t("admin.plans.confirmDeleteFeature"),
-                      })
-                    }
-                  >
-                    <DeleteIcon />
-                  </IconButton>
-                </>
-              }
-            >
-              <ListItemText primary={`${f.name} (${f.key})`} secondary={f.category ?? undefined} />
-            </ListItem>
-          ))}
-        </List>
-      </Paper>
-
-      {/* Feature-plan matrix */}
+      {/* Feature-plan value matrix. Features come from code (FEATURE_REGISTRY),
+          grouped by category; this screen only edits the per-plan values. */}
       <Paper sx={{ p: 2, overflowX: "auto" }}>
-        <Typography variant="h6" sx={{ mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 0.5 }}>
           {t("admin.plans.matrix")}
         </Typography>
-        <Box sx={{ minWidth: 480 }}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>{t("admin.plans.feature")}</TableCell>
-                {plans.map((p) => (
-                  <TableCell key={p.id} align="center">
-                    {p.name}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {features.map((f) => (
-                <TableRow key={f.id} hover>
-                  <TableCell>
-                    <Typography variant="body2">{f.name}</Typography>
-                    {f.category && (
-                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        {f.category}
-                      </Typography>
-                    )}
-                  </TableCell>
-                  {plans.map((p) => {
-                    const cellKey = `${p.id}:${f.id}`;
-                    return (
-                      <TableCell key={p.id} align="center">
-                        {f.valueType === "boolean" && (
-                          <Checkbox
-                            checked={cells.has(cellKey)}
-                            disabled={saving.has(cellKey)}
-                            onChange={(e) => toggle(p.id, f.id, e.target.checked)}
-                          />
-                        )}
-                        {f.valueType === "number" && (
-                          <TextField
-                            type="number"
-                            size="small"
-                            sx={{ width: 80 }}
-                            value={values[cellKey] ?? ""}
-                            disabled={saving.has(cellKey)}
-                            placeholder={t("admin.plans.inherit")}
-                            onChange={(e) => setLocalValue(cellKey, e.target.value)}
-                            onBlur={(e) => setValue(p.id, f.id, e.target.value)}
-                          />
-                        )}
-                        {f.valueType === "enum" && (
-                          <TextField
-                            select
-                            size="small"
-                            sx={{ minWidth: 100 }}
-                            value={values[cellKey] ?? ""}
-                            disabled={saving.has(cellKey)}
-                            onChange={(e) => setValue(p.id, f.id, e.target.value)}
-                          >
-                            <MenuItem value="">{t("admin.plans.inherit")}</MenuItem>
-                            {f.enumOptions.map((o) => (
-                              <MenuItem key={o} value={o}>
-                                {o}
-                              </MenuItem>
-                            ))}
-                          </TextField>
-                        )}
-                      </TableCell>
-                    );
-                  })}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Box>
+        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 2 }}>
+          {t("admin.plans.matrixHint")}
+        </Typography>
+        <ModernTable<MatrixRow>
+          columns={matrixColumns}
+          data={matrixData}
+          rowKey={(r) => r.feature.id}
+          paginated={false}
+          groupBy={(r) => r.category}
+          renderGroupHeader={(cat) => t(`features.category.${cat}`)}
+          emptyMessage={t("admin.plans.matrixHint")}
+        />
       </Paper>
 
       <PlanFormDialog
         open={planDialog.open}
         initial={planDialog.initial}
         onClose={() => setPlanDialog({ open: false, initial: null })}
-        onSaved={() => router.refresh()}
-      />
-      <FeatureFormDialog
-        open={featureDialog.open}
-        initial={featureDialog.initial}
-        onClose={() => setFeatureDialog({ open: false, initial: null })}
         onSaved={() => router.refresh()}
       />
       <ConfirmDialog
