@@ -62,6 +62,7 @@ export default function UserActionsPanel({
   const [banDialog, setBanDialog] = useState(false);
   const [banReason, setBanReason] = useState("");
   const [impersonateDialog, setImpersonateDialog] = useState(false);
+  const [deleteDialog, setDeleteDialog] = useState(false);
 
   const run = async (fn: () => Promise<void>, successMsg?: string) => {
     setBusy(true);
@@ -139,6 +140,15 @@ export default function UserActionsPanel({
       setBusy(false);
     }
   };
+
+  const deleteUser = () =>
+    run(async () => {
+      await call(`/api/admin/users/${user.id}`, "DELETE");
+      setDeleteDialog(false);
+      snackbar.success(t("admin.actions.deleted"));
+      router.push("/admin/users");
+      router.refresh();
+    });
 
   return (
     <Box>
@@ -261,6 +271,15 @@ export default function UserActionsPanel({
           >
             {t("admin.actions.impersonate")}
           </Button>
+          <Button
+            variant="outlined"
+            size="small"
+            color="error"
+            disabled={busy || isSelf}
+            onClick={() => setDeleteDialog(true)}
+          >
+            {t("admin.actions.deleteUser")}
+          </Button>
         </Stack>
       </Paper>
 
@@ -377,6 +396,26 @@ export default function UserActionsPanel({
         }
       >
         <Typography variant="body2">{t("admin.actions.impersonateConfirmBody")}</Typography>
+      </ModernDialog>
+
+      {/* Delete user confirm */}
+      <ModernDialog
+        open={deleteDialog}
+        onClose={() => setDeleteDialog(false)}
+        maxWidth="xs"
+        title={t("admin.actions.deleteUserConfirmTitle")}
+        footer={
+          <>
+            <Button onClick={() => setDeleteDialog(false)} disabled={busy}>
+              {t("common.cancel")}
+            </Button>
+            <Button variant="contained" color="error" onClick={deleteUser} disabled={busy}>
+              {t("admin.actions.deleteUser")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">{t("admin.actions.deleteUserConfirmBody")}</Typography>
       </ModernDialog>
     </Box>
   );
