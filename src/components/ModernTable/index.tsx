@@ -119,7 +119,13 @@ export default function ModernTable<T>({
               {Array.from({ length: SKELETON_ROW_COUNT }).map((_, rowIdx) => (
                 <TableRow key={rowIdx} sx={{ height: DEFAULT_ROW_HEIGHT }}>
                   {columns.map((col) => (
-                    <TableCell key={col.key}>
+                    <TableCell
+                      key={col.key}
+                      sx={{
+                        borderBottom: "1px solid",
+                        borderColor: "divider",
+                      }}
+                    >
                       <Skeleton variant="text" width="80%" />
                     </TableCell>
                   ))}
@@ -222,7 +228,14 @@ export default function ModernTable<T>({
                 }}
               >
                 {columns.map((col) => (
-                  <TableCell key={col.key} align={col.align ?? "left"}>
+                  <TableCell
+                    key={col.key}
+                    align={col.align ?? "left"}
+                    sx={{
+                      borderBottom: "1px solid",
+                      borderColor: "divider",
+                    }}
+                  >
                     {renderCellValue(row, col)}
                   </TableCell>
                 ))}
