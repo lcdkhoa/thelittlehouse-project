@@ -109,7 +109,9 @@ export default function BroadcastForm() {
         {status.kind === "ok" ? (
           <ModernAlert severity="success">{t("admin.notifications.sent")}</ModernAlert>
         ) : null}
-        {status.kind === "error" ? <ModernAlert severity="error">{status.message}</ModernAlert> : null}
+        {status.kind === "error" ? (
+          <ModernAlert severity="error">{status.message}</ModernAlert>
+        ) : null}
         <Box>
           <Button variant="contained" onClick={submit} disabled={!canSubmit}>
             {t("admin.notifications.send")}

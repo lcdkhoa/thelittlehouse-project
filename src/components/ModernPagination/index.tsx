@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  MenuItem,
-  Pagination,
-  PaginationItem,
-  Stack,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { MenuItem, Pagination, PaginationItem, Stack, TextField, Typography } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -88,8 +81,7 @@ export default function ModernPagination({
     router.push(hrefFor(1, newSize));
   };
 
-  const showDropdown =
-    pageSizeOptions && pageSizeOptions.length > 0 && pageSizeOptions.length > 1;
+  const showDropdown = pageSizeOptions && pageSizeOptions.length > 0 && pageSizeOptions.length > 1;
 
   return (
     <Stack

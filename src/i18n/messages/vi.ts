@@ -486,8 +486,10 @@ export const vi = {
       cancel: "Hủy",
       confirmActivateTitle: "Xác nhận Kích hoạt",
       confirmCancelTitle: "Xác nhận Hủy đơn",
-      confirmActivateBody: "Bạn có chắc chắn muốn KÍCH HOẠT đơn hàng {code} trị giá {amount} ₫? Hành động này sẽ thay đổi trạng thái đơn hàng thành PAID và nâng cấp gói học cho học viên.",
-      confirmCancelBody: "Bạn có chắc chắn muốn HỦY đơn hàng {code}? Người dùng sẽ nhìn thấy trạng thái đơn hàng bị hủy trên trang cá nhân của họ.",
+      confirmActivateBody:
+        "Bạn có chắc chắn muốn KÍCH HOẠT đơn hàng {code} trị giá {amount} ₫? Hành động này sẽ thay đổi trạng thái đơn hàng thành PAID và nâng cấp gói học cho học viên.",
+      confirmCancelBody:
+        "Bạn có chắc chắn muốn HỦY đơn hàng {code}? Người dùng sẽ nhìn thấy trạng thái đơn hàng bị hủy trên trang cá nhân của họ.",
       dialogBack: "Quay lại",
       dialogConfirmActivate: "Kích hoạt",
       dialogConfirmCancel: "Hủy đơn hàng",
@@ -1153,7 +1155,8 @@ export const vi = {
     providerVnpay: "Cổng VNPay (ATM / QR)",
     providerMomo: "Ví MoMo",
     vietqrMethod: "Phương thức: Chuyển khoản Ngân hàng (VietQR)",
-    vietqrDesc: "Bạn sẽ thanh toán chuyển khoản qua ngân hàng. Hệ thống quét mã QR tự động sẽ cung cấp đầy đủ thông tin số tiền và nội dung chuyển khoản sau khi bạn bấm nút thanh toán dưới đây.",
+    vietqrDesc:
+      "Bạn sẽ thanh toán chuyển khoản qua ngân hàng. Hệ thống quét mã QR tự động sẽ cung cấp đầy đủ thông tin số tiền và nội dung chuyển khoản sau khi bạn bấm nút thanh toán dưới đây.",
     errors: {
       invalidTransition: "Thay đổi gói không hợp lệ. Bạn không thể thực hiện thao tác này.",
       downgradeNotLower: "Gói mục tiêu phải thấp hơn gói hiện tại của bạn.",
@@ -1208,7 +1211,8 @@ export const vi = {
     order: {
       title: "Thanh toán đơn hàng",
       description: "Quét mã QR bằng ứng dụng ngân hàng của bạn để hoàn tất thanh toán.",
-      infoAlert: "Bạn cần chuyển khoản chính xác Số tiền và Nội dung ghi chú để hệ thống nhận diện giao dịch.",
+      infoAlert:
+        "Bạn cần chuyển khoản chính xác Số tiền và Nội dung ghi chú để hệ thống nhận diện giao dịch.",
       bank: "Ngân hàng",
       accountNumber: "Số tài khoản",
       amount: "Số tiền chuyển",

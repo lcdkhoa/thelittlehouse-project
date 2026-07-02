@@ -16,7 +16,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("admin.users.title");
 }
 
-type SearchParams = Promise<{ q?: string; role?: string; status?: string; page?: string; pageSize?: string }>;
+type SearchParams = Promise<{
+  q?: string;
+  role?: string;
+  status?: string;
+  page?: string;
+  pageSize?: string;
+}>;
 
 export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();

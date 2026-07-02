@@ -1,4 +1,10 @@
-import { PaymentProvider, CreatePaymentCtx, IpnResult, ReturnResult, OrderForPayment } from "./types";
+import {
+  PaymentProvider,
+  CreatePaymentCtx,
+  IpnResult,
+  ReturnResult,
+  OrderForPayment,
+} from "./types";
 
 export const vietqrProvider: PaymentProvider = {
   name: "VIETQR",

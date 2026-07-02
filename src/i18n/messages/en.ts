@@ -480,8 +480,10 @@ export const en: Messages = {
       cancel: "Cancel",
       confirmActivateTitle: "Confirm Activation",
       confirmCancelTitle: "Confirm Cancellation",
-      confirmActivateBody: "Are you sure you want to ACTIVATE order {code} worth {amount} ₫? This action will change the order status to PAID and upgrade the course plan for the student.",
-      confirmCancelBody: "Are you sure you want to CANCEL order {code}? The user will see their order status as canceled on their profile.",
+      confirmActivateBody:
+        "Are you sure you want to ACTIVATE order {code} worth {amount} ₫? This action will change the order status to PAID and upgrade the course plan for the student.",
+      confirmCancelBody:
+        "Are you sure you want to CANCEL order {code}? The user will see their order status as canceled on their profile.",
       dialogBack: "Go Back",
       dialogConfirmActivate: "Activate",
       dialogConfirmCancel: "Cancel Order",
@@ -1109,7 +1111,8 @@ export const en: Messages = {
     providerVnpay: "VNPay Gateway (ATM / QR)",
     providerMomo: "MoMo Wallet",
     vietqrMethod: "Method: Bank Transfer (VietQR)",
-    vietqrDesc: "You will pay via bank transfer. The automatic QR scan system will provide complete transfer amount and note details after you click the checkout button below.",
+    vietqrDesc:
+      "You will pay via bank transfer. The automatic QR scan system will provide complete transfer amount and note details after you click the checkout button below.",
     errors: {
       invalidTransition: "Invalid plan transition. You cannot upgrade/renew this way.",
       downgradeNotLower: "The target plan must be lower than your current plan.",
@@ -1163,7 +1166,8 @@ export const en: Messages = {
     order: {
       title: "Order Payment",
       description: "Scan the QR code using your banking app to complete payment.",
-      infoAlert: "You must transfer the exact amount and note for the system to identify the transaction.",
+      infoAlert:
+        "You must transfer the exact amount and note for the system to identify the transaction.",
       bank: "Bank",
       accountNumber: "Account Number",
       amount: "Transfer Amount",

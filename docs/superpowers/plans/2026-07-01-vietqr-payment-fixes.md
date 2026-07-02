@@ -19,10 +19,12 @@
 ### Task 1: Localization Key Declarations (vi & en)
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts`
 - Modify: `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Produces: New translation paths:
   - `upgrade.vietqrMethod`
   - `upgrade.vietqrDesc`
@@ -31,7 +33,7 @@
   - `payment.order.*` (keys: `title`, `description`, `infoAlert`, `bank`, `accountNumber`, `amount`, `note`, `waiting`, `successTitle`, `successBody`, `backToAccount`, `errorTitle`, `errorBody`, `viewPlans`, `notFound`, `unauthorized`, `errorGeneric`)
 
 - [ ] **Step 1: Edit `src/i18n/messages/vi.ts` to add keys**
-  Add the following keys in `src/i18n/messages/vi.ts`:
+      Add the following keys in `src/i18n/messages/vi.ts`:
   - Under `upgrade` around line 1130:
     ```typescript
     vietqrMethod: "Phương thức: Chuyển khoản Ngân hàng (VietQR)",
@@ -66,7 +68,7 @@
     ```
 
 - [ ] **Step 2: Edit `src/i18n/messages/en.ts` to add keys**
-  Add the matching keys in `src/i18n/messages/en.ts`:
+      Add the matching keys in `src/i18n/messages/en.ts`:
   - Under `upgrade`:
     ```typescript
     vietqrMethod: "Method: Bank Transfer (VietQR)",
@@ -101,7 +103,7 @@
     ```
 
 - [ ] **Step 3: Verify translation compilation**
-  Run translation verification checks or run `npm run lint` / `npm run build` to make sure there are no syntax errors.
+      Run translation verification checks or run `npm run lint` / `npm run build` to make sure there are no syntax errors.
 
 - [ ] **Step 4: Commit translations**
   ```bash
@@ -114,6 +116,7 @@
 ### Task 2: ESLint & Localization Fixes in Frontend Components
 
 **Files:**
+
 - Modify: `src/app/order/page.tsx`
 - Modify: `src/app/upgrade/UpgradeForm.tsx`
 - Modify: `src/lib/payments/vietqr.ts`
@@ -154,7 +157,7 @@
   - Prefix unused parameters: `ctx` -> `_ctx` (line 5), `params` -> `_params` (lines 11, 21).
 
 - [ ] **Step 4: Verify linting of modified source files**
-  Run: `npx eslint src/app/order/page.tsx src/app/upgrade/UpgradeForm.tsx src/lib/payments/vietqr.ts`
+      Run: `npx eslint src/app/order/page.tsx src/app/upgrade/UpgradeForm.tsx src/lib/payments/vietqr.ts`
 
 - [ ] **Step 5: Commit frontend changes**
   ```bash
@@ -167,23 +170,24 @@
 ### Task 3: Database Race Condition & Admin Actions Snackbar
 
 **Files:**
+
 - Modify: `src/app/api/admin/orders/[orderCode]/status/route.ts`
 - Modify: `src/app/admin/orders/page.tsx`
 
 - [ ] **Step 1: Implement atomic status transition check in the API route**
-  Modify the `PATCH` handler in `src/app/api/admin/orders/[orderCode]/status/route.ts`:
+      Modify the `PATCH` handler in `src/app/api/admin/orders/[orderCode]/status/route.ts`:
   - When status is `PAID`, replace `tx.order.update` with `tx.order.updateMany` checking `where: { id: order.id, status: "PENDING" }`. If `updateRes.count === 0`, throw an error `new Error("ORDER_NOT_PENDING")`.
   - Also atomically check `CANCELED` using `prisma.order.updateMany` with `where: { id: order.id, status: "PENDING" }`. If `count === 0`, return `jsonError(400, "Order is not pending review")`.
   - Handle `"ORDER_NOT_PENDING"` error in the `catch` block by returning `jsonError(400, "Order is not pending review")`.
 
 - [ ] **Step 2: Add Success Toasts in Admin Order page**
-  Modify `src/app/admin/orders/page.tsx`:
+      Modify `src/app/admin/orders/page.tsx`:
   - In `handleConfirmAction` under `if (json.success)`, display the success toast message:
     - If `dialogType === "PAID"`, call `snackbar.success(t("admin.orders.successActivate"))`.
     - If `dialogType === "CANCELED"`, call `snackbar.success(t("admin.orders.successCancel"))`.
 
 - [ ] **Step 3: Verify build and linting**
-  Run: `npm run lint` and `npm run build`. Verify everything compiles and lints cleanly.
+      Run: `npm run lint` and `npm run build`. Verify everything compiles and lints cleanly.
 
 - [ ] **Step 4: Commit database and admin changes**
   ```bash

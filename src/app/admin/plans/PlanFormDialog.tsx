@@ -1,12 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Button,
-  FormControlLabel,
-  Stack,
-  Switch,
-} from "@mui/material";
+import { Button, FormControlLabel, Stack, Switch } from "@mui/material";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";

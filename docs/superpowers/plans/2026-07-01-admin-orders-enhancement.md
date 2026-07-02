@@ -9,6 +9,7 @@
 **Tech Stack:** React, Next.js, Material-UI (MUI).
 
 ## Global Constraints
+
 - Keep styling consistent with the existing layout on `/admin/users` (using `ModernTextField` with `select` for dropdowns).
 - Ensure row clicking works, but does not trigger when clicking inner action buttons directly (stopPropagation).
 - Maintain existing translation keys and shapes in `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts`.
@@ -18,14 +19,17 @@
 ### Task 1: Update Localization catalogs (Vietnamese & English)
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts:472-497`
 - Modify: `src/i18n/messages/en.ts:466-491`
 
 **Interfaces:**
+
 - Produces: Translated strings for filters and labels under `admin.orders`
 
 - [ ] **Step 1: Update Vietnamese translations in `src/i18n/messages/vi.ts`**
-  Add keys for `detailTitle`, `searchPlaceholder`, `statusFilter`, `allStatus`, `planFilter`, `allPlans`, `dateFilter`, `datePresets`, `startDate`, and `endDate` under `admin.orders`.
+      Add keys for `detailTitle`, `searchPlaceholder`, `statusFilter`, `allStatus`, `planFilter`, `allPlans`, `dateFilter`, `datePresets`, `startDate`, and `endDate` under `admin.orders`.
+
   ```typescript
     orders: {
       title: "Quản lý Đơn hàng",
@@ -74,7 +78,8 @@
   ```
 
 - [ ] **Step 2: Update English translations in `src/i18n/messages/en.ts`**
-  Add corresponding keys under `admin.orders`.
+      Add corresponding keys under `admin.orders`.
+
   ```typescript
     orders: {
       title: "Manage Orders",
@@ -123,28 +128,32 @@
   ```
 
 - [ ] **Step 3: Commit translations**
-  Run: `git commit -am "i18n: add search and filter translations for admin orders page"`
+      Run: `git commit -am "i18n: add search and filter translations for admin orders page"`
 
 ---
 
 ### Task 2: Implement Filter States and Search Toolbar
 
 **Files:**
+
 - Modify: `src/app/admin/orders/page.tsx` (Add filters toolbar & states, implement filtration logic)
 
 **Interfaces:**
+
 - Consumes: `ModernTextField` from `@/components/ModernTextField`
 - Produces: Filtered order list based on filter states
 
 - [ ] **Step 1: Import dependencies and add filter states**
-  Add imports for `MenuItem` (from `@mui/material`) and `ModernTextField` in `src/app/admin/orders/page.tsx`. Add state hooks for `q`, `statusFilter`, `planFilter`, `datePreset`, `startDate`, and `endDate`.
+      Add imports for `MenuItem` (from `@mui/material`) and `ModernTextField` in `src/app/admin/orders/page.tsx`. Add state hooks for `q`, `statusFilter`, `planFilter`, `datePreset`, `startDate`, and `endDate`.
+
   ```typescript
   import { MenuItem } from "@mui/material";
   import ModernTextField from "@/components/ModernTextField";
   ```
 
 - [ ] **Step 2: Add Filters Toolbar UI**
-  Insert the Stack layout for the toolbar below the PageHeader, mimicking `UsersToolbar`.
+      Insert the Stack layout for the toolbar below the PageHeader, mimicking `UsersToolbar`.
+
   ```tsx
   <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 3 }}>
     <ModernTextField
@@ -197,34 +206,37 @@
       <MenuItem value="30days">{t("admin.orders.datePresets.last30days")}</MenuItem>
       <MenuItem value="custom">{t("admin.orders.datePresets.custom")}</MenuItem>
     </ModernTextField>
-  </Stack>
+  </Stack>;
 
-  {datePreset === "custom" && (
-    <Stack direction="row" spacing={1.5} sx={{ mb: 3 }}>
-      <ModernTextField
-        label={t("admin.orders.startDate")}
-        type="date"
-        value={startDate}
-        onChange={(e) => setStartDate(e.target.value)}
-        slotProps={{ inputLabel: { shrink: true } }}
-        size="small"
-        sx={{ width: 180 }}
-      />
-      <ModernTextField
-        label={t("admin.orders.endDate")}
-        type="date"
-        value={endDate}
-        onChange={(e) => setEndDate(e.target.value)}
-        slotProps={{ inputLabel: { shrink: true } }}
-        size="small"
-        sx={{ width: 180 }}
-      />
-    </Stack>
-  )}
+  {
+    datePreset === "custom" && (
+      <Stack direction="row" spacing={1.5} sx={{ mb: 3 }}>
+        <ModernTextField
+          label={t("admin.orders.startDate")}
+          type="date"
+          value={startDate}
+          onChange={(e) => setStartDate(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+          size="small"
+          sx={{ width: 180 }}
+        />
+        <ModernTextField
+          label={t("admin.orders.endDate")}
+          type="date"
+          value={endDate}
+          onChange={(e) => setEndDate(e.target.value)}
+          slotProps={{ inputLabel: { shrink: true } }}
+          size="small"
+          sx={{ width: 180 }}
+        />
+      </Stack>
+    );
+  }
   ```
 
 - [ ] **Step 3: Implement client-side filtering logic**
-  Filter the `orders` list before rendering in the table.
+      Filter the `orders` list before rendering in the table.
+
   ```typescript
   const filteredOrders = orders.filter((order) => {
     // Search query
@@ -250,7 +262,8 @@
       } else if (datePreset === "yesterday") {
         const yesterday = new Date();
         yesterday.setDate(now.getDate() - 1);
-        if (orderDate < getStartOfDay(yesterday) || orderDate > getEndOfDay(yesterday)) return false;
+        if (orderDate < getStartOfDay(yesterday) || orderDate > getEndOfDay(yesterday))
+          return false;
       } else if (datePreset === "7days") {
         const boundary = new Date();
         boundary.setDate(now.getDate() - 7);
@@ -273,21 +286,25 @@
 ### Task 3: Implement Clickable Table Rows and Detail Modal with Action Syncing
 
 **Files:**
+
 - Modify: `src/app/admin/orders/page.tsx`
 
 **Interfaces:**
+
 - Consumes: `ModernDialog` from `@/components/ModernDialog`
 - Consumes: `ModernCopyButton` from `@/components/Buttons/ModernCopyButton`
 - Produces: Detailed Modal UI for displaying order specifics and triggering actions.
 
 - [ ] **Step 1: Add state for Details Dialog**
-  Define `detailOrder` state in `AdminOrdersPage` component:
+      Define `detailOrder` state in `AdminOrdersPage` component:
+
   ```typescript
   const [detailOrder, setDetailOrder] = useState<Order | null>(null);
   ```
 
 - [ ] **Step 2: Make Table Rows Clickable**
-  Update the table row to be hoverable, clickable, and set custom mouse pointer style. Make sure the buttons click handler calls `e.stopPropagation()`.
+      Update the table row to be hoverable, clickable, and set custom mouse pointer style. Make sure the buttons click handler calls `e.stopPropagation()`.
+
   ```tsx
   <TableRow
     key={order.id}
@@ -304,8 +321,9 @@
   ```
 
 - [ ] **Step 3: Create the Details Modal Component**
-  Implement the order details dialog inside the return block using `<ModernDialog>` component.
-  Include labels for customer email, creation date, status (with Color Chip), amount, and action buttons in the footer if PENDING.
+      Implement the order details dialog inside the return block using `<ModernDialog>` component.
+      Include labels for customer email, creation date, status (with Color Chip), amount, and action buttons in the footer if PENDING.
+
   ```tsx
   <ModernDialog
     open={Boolean(detailOrder)}
@@ -326,7 +344,7 @@
             <ModernCopyButton value={detailOrder.orderCode} size="small" />
           </Stack>
         </Stack>
-        
+
         <Divider />
 
         <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
@@ -360,7 +378,10 @@
             <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
               {t("admin.orders.colPlan")}
             </Typography>
-            <Typography variant="body2" sx={{ textTransform: "uppercase", fontWeight: 700, mt: 0.5 }}>
+            <Typography
+              variant="body2"
+              sx={{ textTransform: "uppercase", fontWeight: 700, mt: 0.5 }}
+            >
               {detailOrder.planKey}
             </Typography>
           </Box>
@@ -421,10 +442,10 @@
   ```
 
 - [ ] **Step 4: Update state in handleConfirmAction success**
-  Ensure that when the status is updated, we update the status in the details modal state if the modal matches:
+      Ensure that when the status is updated, we update the status in the details modal state if the modal matches:
   ```typescript
   if (detailOrder && detailOrder.orderCode === selectedOrder.orderCode) {
-    setDetailOrder((prev) => prev ? { ...prev, status: dialogType } : null);
+    setDetailOrder((prev) => (prev ? { ...prev, status: dialogType } : null));
   }
   ```
 
@@ -433,20 +454,24 @@
 ### Task 4: URL Query Parameter Synchronization
 
 **Files:**
+
 - Modify: `src/app/admin/orders/page.tsx`
 
 **Interfaces:**
+
 - Consumes: NextJS router, `useSearchParams` hook.
 - Produces: Bi-directional synchronization of order details and `?id=xxxxx` query parameter.
 
 - [ ] **Step 1: Add Router hook and Search Params hook**
-  Import `useSearchParams` and `useRouter` from `next/navigation`.
+      Import `useSearchParams` and `useRouter` from `next/navigation`.
+
   ```typescript
   import { useSearchParams, useRouter } from "next/navigation";
   ```
 
 - [ ] **Step 2: Sync opening modal to URL**
-  Modify row click / open modal handler to push URL search param change without refreshing or invoking server fetch:
+      Modify row click / open modal handler to push URL search param change without refreshing or invoking server fetch:
+
   ```typescript
   const openDetail = (order: Order) => {
     setDetailOrder(order);
@@ -457,7 +482,8 @@
   ```
 
 - [ ] **Step 3: Sync closing modal to URL**
-  Modify close modal handler to clear ID query param:
+      Modify close modal handler to clear ID query param:
+
   ```typescript
   const closeDetail = () => {
     setDetailOrder(null);
@@ -469,11 +495,12 @@
   ```
 
 - [ ] **Step 4: Load default selected order on mount**
-  Add a `useEffect` that checks the `id` search parameter. If it exists and matches an order in `orders`, open the details modal.
+      Add a `useEffect` that checks the `id` search parameter. If it exists and matches an order in `orders`, open the details modal.
+
   ```typescript
   const searchParams = useSearchParams();
   const paramId = searchParams.get("id");
-  
+
   useEffect(() => {
     if (paramId && orders.length > 0) {
       const found = orders.find((o) => o.id === paramId || o.orderCode === paramId);
@@ -483,6 +510,7 @@
     }
   }, [paramId, orders]);
   ```
+
   Wrap the main component export in a `<Suspense>` boundary if NextJS complains about client-side `useSearchParams` usage (or use the existing layout Suspense if applicable). Since the client page uses `"use client"`, wrap it properly. Let's look at `orders/page.tsx`: wait, it doesn't currently use `Suspense`. We must wrap the page component in `<Suspense>` so Next.js doesn't throw errors about bailouts on build time.
 
 ---
@@ -490,5 +518,5 @@
 ### Task 5: Build and Verification
 
 - [ ] **Step 1: Run production build check**
-  Run: `npm run build`
-  Verify there are no TypeScript compiler errors or routing bailout issues.
+      Run: `npm run build`
+      Verify there are no TypeScript compiler errors or routing bailout issues.

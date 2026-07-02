@@ -37,7 +37,9 @@ export default function ConfirmDialog({
         </>
       }
     >
-      <Typography variant="body2" color="text.secondary">{message}</Typography>
+      <Typography variant="body2" color="text.secondary">
+        {message}
+      </Typography>
     </ModernDialog>
   );
 }

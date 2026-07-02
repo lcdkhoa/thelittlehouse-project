@@ -9,6 +9,7 @@
 **Tech Stack:** Next.js 16, React 19, MUI 9, TypeScript.
 
 ## Global Constraints
+
 - Do not hardcode colors; pull from `theme.palette.table.*`.
 - Ensure all 3 states of `ModernTable` (loading, empty, data) utilize the exact same header styles to prevent layout shifts/flicker.
 - Keep the project build (`npm run build`) and lint (`npm run lint`) green.
@@ -18,17 +19,20 @@
 ### Task 1: Update Theme and Palette Configurations
 
 **Files:**
+
 - Modify: [color.ts](file:///d:/personal_repo/littlehouse-project/src/styles/color.ts)
 - Modify: [theme.ts](file:///d:/personal_repo/littlehouse-project/src/styles/theme.ts)
 
 **Interfaces:**
+
 - Consumes: Existing MUI theme hooks & types.
 - Produces: `theme.palette.table` with properties `headerBg`, `headerText`, and `rowBg`.
 
 - [ ] **Step 1: Add custom colors in `src/styles/color.ts`**
-  Add the custom `table` block to both `light` and `dark` configuration objects in [color.ts](file:///d:/personal_repo/littlehouse-project/src/styles/color.ts).
-  
+      Add the custom `table` block to both `light` and `dark` configuration objects in [color.ts](file:///d:/personal_repo/littlehouse-project/src/styles/color.ts).
+
   Light Mode colors:
+
   ```typescript
   table: {
     headerBg: "#FFF5EC",      // tokens.amber[50]
@@ -36,8 +40,9 @@
     rowBg: "#FFFFFF",
   }
   ```
-  
+
   Dark Mode colors:
+
   ```typescript
   table: {
     headerBg: "#2C2018",      // custom dark amber
@@ -47,7 +52,8 @@
   ```
 
 - [ ] **Step 2: Add module augmentation and map palette in `src/styles/theme.ts`**
-  Add module augmentation for `@mui/material/styles` in [theme.ts](file:///d:/personal_repo/littlehouse-project/src/styles/theme.ts) so typescript can resolve `theme.palette.table`:
+      Add module augmentation for `@mui/material/styles` in [theme.ts](file:///d:/personal_repo/littlehouse-project/src/styles/theme.ts) so typescript can resolve `theme.palette.table`:
+
   ```typescript
   declare module "@mui/material/styles" {
     interface Palette {
@@ -66,13 +72,15 @@
     }
   }
   ```
+
   Map the new palette property under `createCustomTheme`:
+
   ```typescript
   table: mode === "light" ? color.light.table : color.dark.table,
   ```
 
 - [ ] **Step 3: Verify the theme compiles**
-  Run `npm run build` or `npx tsc` on the workspace to verify there are no compilation or type errors in the modified theme files.
+      Run `npm run build` or `npx tsc` on the workspace to verify there are no compilation or type errors in the modified theme files.
 
 - [ ] **Step 4: Commit**
   ```bash
@@ -85,14 +93,17 @@
 ### Task 2: Apply Theme Colors to ModernTable Component
 
 **Files:**
+
 - Modify: [index.tsx](file:///d:/personal_repo/littlehouse-project/src/components/ModernTable/index.tsx)
 
 **Interfaces:**
+
 - Consumes: Custom `theme.palette.table` values.
 - Produces: Styled header and row cells in `ModernTable` across loading, empty, and data states.
 
 - [ ] **Step 1: Style loading state headers in `src/components/ModernTable/index.tsx`**
-  Modify the `TableCell`s in the `loading` state to use theme-based header styles:
+      Modify the `TableCell`s in the `loading` state to use theme-based header styles:
+
   ```typescript
   sx={{
     fontWeight: 600,
@@ -101,13 +112,14 @@
     color: (theme) => theme.palette.table.headerText,
   }}
   ```
+
   Also set background of the outer `Box` container to `theme.palette.table.rowBg` to establish the solid card styling.
 
 - [ ] **Step 2: Style empty state headers in `src/components/ModernTable/index.tsx`**
-  Apply the exact same styling to the empty state header `TableCell`s and outer `Box` container.
+      Apply the exact same styling to the empty state header `TableCell`s and outer `Box` container.
 
 - [ ] **Step 3: Style data state headers and table container in `src/components/ModernTable/index.tsx`**
-  Apply the styles to the main `TableContainer` and `TableCell`s:
+      Apply the styles to the main `TableContainer` and `TableCell`s:
   - TableContainer: `backgroundColor: (theme) => theme.palette.table.rowBg`
   - TableCell (in TableHead):
     ```typescript
@@ -130,19 +142,20 @@
 ### Task 3: Build, Format, and Verification
 
 **Files:**
+
 - None (verify workspace integrity)
 
 - [ ] **Step 1: Check code formatting**
-  Run: `npm run format`
-  Expected: Code formatted successfully.
+      Run: `npm run format`
+      Expected: Code formatted successfully.
 
 - [ ] **Step 2: Run ESLint**
-  Run: `npm run lint`
-  Expected: PASS with zero lint errors.
+      Run: `npm run lint`
+      Expected: PASS with zero lint errors.
 
 - [ ] **Step 3: Run production build**
-  Run: `npm run build`
-  Expected: Successful compilation without type or bundler errors.
+      Run: `npm run build`
+      Expected: Successful compilation without type or bundler errors.
 
 - [ ] **Step 4: Commit clean up**
-  Commit any formatting adjustments if Prettier modified any files.
+      Commit any formatting adjustments if Prettier modified any files.

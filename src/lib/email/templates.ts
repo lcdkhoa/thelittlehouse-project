@@ -261,7 +261,7 @@ export function adminOrderNotificationEmail(
   const subject = `[Little House] Yêu cầu kích hoạt đơn hàng ${order.orderCode}`;
   const heading = "Yêu cầu thanh toán đơn hàng mới";
   const intro = `Khách hàng <strong>${user.name || "Chưa đặt tên"}</strong> (${user.email}) vừa tạo một đơn hàng thanh toán chuyển khoản qua VietQR. Vui lòng kiểm tra tài khoản ngân hàng của bạn và phê duyệt giao dịch.`;
-  
+
   const detailsHtml = `
     <div style="background-color: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 8px; padding: 20px; margin: 20px 0; font-size: 14px; line-height: 1.5; color: #374151;">
       <div style="margin-bottom: 8px;"><strong>Mã đơn hàng:</strong> <code style="background-color: #F3F4F6; padding: 2px 6px; border-radius: 4px; font-family: monospace;">${order.orderCode}</code></div>
@@ -277,7 +277,8 @@ export function adminOrderNotificationEmail(
       heading,
       intro: intro + detailsHtml,
       cta: { label: "Xem & Duyệt Đơn Hàng", url: adminUrl },
-      outro: "💡 Hãy chắc chắn rằng bạn đã nhận được tiền trong tài khoản ngân hàng trước khi kích hoạt gói thành viên.",
+      outro:
+        "💡 Hãy chắc chắn rằng bạn đã nhận được tiền trong tài khoản ngân hàng trước khi kích hoạt gói thành viên.",
       footnote: "© Little House Admin System",
       fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
     }),
