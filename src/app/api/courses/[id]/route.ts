@@ -19,12 +19,14 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const course = await getCourseDetailById(id);
-    if (!course) return jsonError(404, "Course not found");
-
     const ctx = await getAuthContext(req);
     const access = await getCourseViewAccess(id, ctx.user);
     if (!access?.canView) return jsonError(404, "Course not found");
+
+    // Pass the viewer so locked modules have their videoUrl stripped for
+    // non-owner/admin learners (module gating is server-enforced).
+    const course = await getCourseDetailById(id, ctx.user);
+    if (!course) return jsonError(404, "Course not found");
 
     return jsonOk(course);
   } catch (error) {

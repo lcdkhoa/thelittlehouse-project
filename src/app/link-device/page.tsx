@@ -18,6 +18,7 @@ function LinkDeviceInner() {
   const { isAuthenticated, isLoading } = useAuth();
   const { t } = useTranslation();
   const [userAgent, setUserAgent] = useState<string | null>(null);
+  const [ipAddress, setIpAddress] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
 
@@ -31,6 +32,7 @@ function LinkDeviceInner() {
         if (!active) return;
         if (!res.ok || !json.success) throw new Error(json.error ?? t("auth.link.requestNotFound"));
         setUserAgent(json.data.userAgent ?? null);
+        setIpAddress(json.data.ipAddress ?? null);
         if (json.data.status === "PENDING") setPhase("ready");
         else {
           setError(t("auth.link.alreadyHandled"));
@@ -107,6 +109,12 @@ function LinkDeviceInner() {
             {t("auth.link.requestingDevice")}: {userAgent}
           </Typography>
         ) : null}
+        {ipAddress ? (
+          <Typography variant="body2" color="text.secondary">
+            {t("auth.link.requestingIp")}: {ipAddress}
+          </Typography>
+        ) : null}
+        <ModernAlert severity="warning">{t("auth.link.approveWarning")}</ModernAlert>
         {phase === "done" ? (
           <ModernAlert severity="success">{t("auth.link.approved")}</ModernAlert>
         ) : (

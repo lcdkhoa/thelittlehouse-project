@@ -1,26 +1,21 @@
 import { NextRequest } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { logAdminAction } from "@/lib/admin-audit";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { adminOrderStatusSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ orderCode: string }> };
 
-const patchStatusSchema = z.object({
-  status: z.enum(["PAID", "CANCELED"]),
-});
-
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const admin = await requireAdmin(req);
     const { orderCode } = await params;
-    const body = await req.json();
-    const { status } = patchStatusSchema.parse(body);
+    const { status } = adminOrderStatusSchema.parse(await req.json());
 
     const order = await prisma.order.findUnique({
       where: { orderCode },
@@ -35,6 +30,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return jsonError(400, "Order is not pending review");
     }
 
+    // Preserve any existing gateway payload; record the admin action alongside it.
+    const prevPayload =
+      order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)
+        ? (order.rawPayload as Record<string, unknown>)
+        : {};
+
     if (status === "PAID") {
       await prisma.$transaction(async (tx) => {
         // Update order status atomically
@@ -43,7 +44,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           data: {
             status: "PAID",
             paidAt: new Date(),
-            rawPayload: { activatedByAdmin: admin.email },
+            rawPayload: { ...prevPayload, activatedByAdmin: admin.email },
           },
         });
 
@@ -63,14 +64,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         detail: { orderCode, orderId: order.id },
       });
 
-      return jsonOk({ success: true, status: "PAID" });
+      return jsonOk({ status: "PAID" });
     } else {
       // Cancel order atomically
       const updateRes = await prisma.order.updateMany({
         where: { id: order.id, status: "PENDING" },
         data: {
           status: "CANCELED",
-          rawPayload: { canceledByAdmin: admin.email },
+          rawPayload: { ...prevPayload, canceledByAdmin: admin.email },
         },
       });
 
@@ -86,7 +87,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         detail: { orderCode, orderId: order.id },
       });
 
-      return jsonOk({ success: true, status: "CANCELED" });
+      return jsonOk({ status: "CANCELED" });
     }
   } catch (err) {
     if (err instanceof Error && err.message === "ORDER_NOT_PENDING") {

@@ -27,6 +27,17 @@ export default async function AccountPaymentPage() {
         where: { userId: user.id },
         orderBy: { createdAt: "desc" },
         take: 10,
+        // Project only what PaymentSection renders; skip the rawPayload blob.
+        select: {
+          id: true,
+          orderCode: true,
+          planKey: true,
+          interval: true,
+          amount: true,
+          provider: true,
+          status: true,
+          createdAt: true,
+        },
       })
     : [];
 

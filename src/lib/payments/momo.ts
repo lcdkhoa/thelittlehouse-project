@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { momoConfig } from "./config";
+import { safeEqualHex } from "./signature";
 import type {
   CreatePaymentCtx,
   IpnResult,
@@ -75,7 +76,7 @@ export const momoProvider: PaymentProvider = {
   verifyIpn(params: Record<string, string>): IpnResult {
     const { accessKey, secretKey } = momoConfig();
     const expected = signMomo(buildIpnSignatureBase(params, accessKey), secretKey);
-    const valid = params.signature === expected;
+    const valid = safeEqualHex(params.signature ?? "", expected);
     return {
       valid,
       orderCode: params.orderId ?? "",
@@ -88,8 +89,10 @@ export const momoProvider: PaymentProvider = {
 
   verifyReturn(params: Record<string, string>): ReturnResult {
     const { accessKey, secretKey } = momoConfig();
-    const valid =
-      params.signature === signMomo(buildIpnSignatureBase(params, accessKey), secretKey);
+    const valid = safeEqualHex(
+      params.signature ?? "",
+      signMomo(buildIpnSignatureBase(params, accessKey), secretKey),
+    );
     return { valid, orderCode: params.orderId ?? "", success: valid && params.resultCode === "0" };
   },
 };

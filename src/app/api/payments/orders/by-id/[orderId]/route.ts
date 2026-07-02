@@ -15,6 +15,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const order = await prisma.order.findUnique({
       where: { id: orderId },
+      include: { user: { select: { name: true, email: true } } },
     });
 
     if (!order) {
@@ -29,11 +30,13 @@ export async function GET(req: NextRequest, { params }: Params) {
       id: order.id,
       orderCode: order.orderCode,
       planKey: order.planKey,
+      interval: order.interval,
       amount: order.amount,
       provider: order.provider,
       status: order.status,
       expiresAt: order.expiresAt,
       createdAt: order.createdAt,
+      user: order.user,
     });
   } catch (err) {
     return handleApiError(err, "payments:order-by-id");

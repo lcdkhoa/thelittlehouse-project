@@ -65,6 +65,7 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
+  @@index([tierExpiresAt]) // daily subscription cron scans due/expiring paid users
   @@map("users")
   @@schema("littlehouse")
 }
@@ -153,17 +154,18 @@ model Order {
   interval      String                       // "MONTH" | "YEAR"
   amount        Int                           // VND, server-computed snapshot
   currency      String    @default("VND")
-  provider      String                        // "MOMO" | "VNPAY"
+  provider      String                        // "MOMO" | "VNPAY" | "VIETQR"
   status        String    @default("PENDING")
   gatewayTxnRef String?
   rawPayload    Json?
   paidAt        DateTime?
   appliedAt     DateTime?                      // set when tier granted — guards double-apply
-  expiresAt     DateTime                       // payment-link TTL (~15 min)
+  expiresAt     DateTime?                      // gateway payment-link TTL (~15 min); null = no auto-expiry (VietQR manual transfer, D-114/D-117)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   @@index([userId])
   @@index([status])
+  @@index([createdAt]) // admin orders list orders by createdAt desc
   @@map("orders")
   @@schema("littlehouse")
 }
@@ -735,7 +737,12 @@ model NotificationPreference {
 model DeviceLoginRequest {
   id           String   @id @default(cuid())
   requestId    String   @unique
-  status       String   @default("PENDING")
+  // Secret bound to the CREATING device (httpOnly cookie). The one-time login
+  // token is only ever returned to a poller presenting this — an observer who
+  // merely learns requestId (QR image, logs, history) can read device info but
+  // never the token. See docs/auth.md §7 / audit SEC-H3.
+  pollSecret   String?
+  status       String   @default("PENDING") // PENDING → APPROVED → CONSUMED | EXPIRED
   token        String?
   approvedById String?
   userAgent    String?

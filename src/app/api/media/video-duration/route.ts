@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { requireAuth } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,6 +57,13 @@ async function vimeoDuration(url: string): Promise<number | null> {
 
 export async function GET(req: NextRequest) {
   try {
+    // Editor-only helper that spends a metered YouTube API quota — require a
+    // session (teacher/admin author the editor) and throttle to stop anonymous
+    // quota exhaustion.
+    const user = await requireAuth(req);
+    if (user.role === "student") return jsonError(403, "You do not have permission");
+    await enforceRateLimit(user.id, { name: "video-duration", limit: 30, windowSec: 60 });
+
     const url = req.nextUrl.searchParams.get("url")?.trim();
     if (!url) return jsonError(400, "Missing url");
 

@@ -112,19 +112,27 @@ function PaymentResultInner() {
       return false; // Continue polling
     };
 
-    // First immediate check
+    let timer: ReturnType<typeof setInterval> | undefined;
+    let cancelled = false;
+
+    // First immediate check, then poll on an interval until a terminal state.
+    // The interval and cancel flag live in effect scope so the effect returns a
+    // real cleanup — previously the cleanup was returned from the .then callback
+    // and discarded, leaving the poller running (and calling setState) after the
+    // component unmounted.
     pollStatus().then((shouldStop) => {
-      if (shouldStop) return;
-
-      const timer = setInterval(async () => {
+      if (cancelled || shouldStop) return;
+      timer = setInterval(async () => {
+        if (document.hidden) return; // don't poll a backgrounded tab
         const shouldStopTimer = await pollStatus();
-        if (shouldStopTimer) {
-          clearInterval(timer);
-        }
+        if (shouldStopTimer && timer) clearInterval(timer);
       }, intervalTime);
-
-      return () => clearInterval(timer);
     });
+
+    return () => {
+      cancelled = true;
+      if (timer) clearInterval(timer);
+    };
   }, [orderCode, router]);
 
   // Render helpers

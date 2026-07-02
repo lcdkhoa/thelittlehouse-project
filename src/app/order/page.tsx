@@ -19,7 +19,7 @@ interface OrderData {
   amount: number;
   provider: string;
   status: string;
-  expiresAt: string;
+  expiresAt: string | null; // null for VietQR (no auto-expiry)
 }
 
 function OrderDetailInner() {
@@ -69,7 +69,7 @@ function OrderDetailInner() {
                 amount: json.data.amount,
                 provider: json.data.provider,
                 status: json.data.status,
-                expiresAt: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+                expiresAt: json.data.expiresAt ?? null,
               });
               setStatus(json.data.status);
             }

@@ -11,6 +11,20 @@ import { RateLimitError } from "./rate-limit";
  * error mapping for the content CRUD routes.
  */
 
+/**
+ * A domain rule violation whose `code` is a stable string the client maps to a
+ * localized message (e.g. DOWNGRADE_NOT_LOWER). Replaces throwing bare Errors
+ * and dispatching on `.message` at the call site.
+ */
+export class DomainError extends Error {
+  status: number;
+  constructor(code: string, status = 400) {
+    super(code);
+    this.name = "DomainError";
+    this.status = status;
+  }
+}
+
 export function jsonOk<T>(data: T, status = 200) {
   return NextResponse.json({ success: true, data }, { status });
 }
@@ -51,6 +65,10 @@ export function handleApiError(error: unknown, context: string) {
 
   if (error instanceof RateLimitError) {
     return jsonError(429, error.message);
+  }
+
+  if (error instanceof DomainError) {
+    return jsonError(error.status, error.message);
   }
 
   if (error instanceof APIError) {

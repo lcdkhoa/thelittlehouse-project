@@ -8,6 +8,20 @@ import type { EmailMessage } from "./types";
 
 const BRAND = "Little House";
 
+/**
+ * Escape HTML metacharacters before interpolating user-controlled values into
+ * an email body. `user.name` is user-editable (profile), so an unescaped name
+ * like `<img src=x onerror=…>` would inject markup into the admin's mail client.
+ */
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function layout(opts: {
   heading: string;
   intro: string;
@@ -260,7 +274,9 @@ export function adminOrderNotificationEmail(
   const adminUrl = `${appUrl}/admin/orders?status=PENDING`;
   const subject = `[Little House] Yêu cầu kích hoạt đơn hàng ${order.orderCode}`;
   const heading = "Yêu cầu thanh toán đơn hàng mới";
-  const intro = `Khách hàng <strong>${user.name || "Chưa đặt tên"}</strong> (${user.email}) vừa tạo một đơn hàng thanh toán chuyển khoản qua VietQR. Vui lòng kiểm tra tài khoản ngân hàng của bạn và phê duyệt giao dịch.`;
+  const safeName = escapeHtml(user.name || "Chưa đặt tên");
+  const safeEmail = escapeHtml(user.email);
+  const intro = `Khách hàng <strong>${safeName}</strong> (${safeEmail}) vừa tạo một đơn hàng thanh toán chuyển khoản qua VietQR. Vui lòng kiểm tra tài khoản ngân hàng của bạn và phê duyệt giao dịch.`;
 
   const detailsHtml = `
     <div style="background-color: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 8px; padding: 20px; margin: 20px 0; font-size: 14px; line-height: 1.5; color: #374151;">

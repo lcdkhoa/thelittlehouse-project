@@ -168,16 +168,24 @@ UPSTASH_REDIS_REST_URL=  UPSTASH_REDIS_REST_TOKEN=
 ADMIN_EMAIL=                 # seeded admin account
 ```
 
-## 7. Phase 6 groundwork (QR login / devices — not built now)
+## 7. QR login / device limits — IMPLEMENTED (was Phase 6 groundwork)
 
-Documented so it drops in cleanly later:
+This is now built (the section previously said "not built now" — stale):
 
-- **Scan-to-approve:** desktop requests a short-lived login request (token in Redis) → renders QR → phone
-  (authenticated) scans, approves → desktop polls/realtime → session minted. Build on Better Auth
-  one-time-token / device-authorization primitives.
-- **Device management:** track sessions as named devices; **per-tier device-count limit** (premium) enforced
-  at sign-in (evict oldest or block).
-- Keep `Session.userAgent`/`ipAddress` populated now so device listing is possible later.
+- **Scan-to-approve:** `DeviceLoginRequest` model + `POST /api/device-link` (desktop creates a short-lived
+  request, renders the QR), `GET /api/device-link/[requestId]` (poll for the minted one-time token), and
+  `POST /api/device-link/approve` (authenticated phone approves). Pages under `/link-device`. Built on
+  Better Auth's `oneTimeToken` plugin.
+- **Device limits:** the per-tier `device_limit` numeric feature (free 2 / premium 5 / ultra 10) is enforced
+  in the `session.create.after` hook (`src/lib/auth-server.ts`) via `getLimitForTier(tier, device_limit)`.
+- `Session.userAgent`/`ipAddress` are populated for device listing.
+
+**Token binding (SEC-H3, done 2026-07-02):** the poll endpoint returns the one-time login token **only**
+to the device that created the request, matched via a `pollSecret` httpOnly cookie (column
+`DeviceLoginRequest.pollSecret`) — knowing the QR `requestId` alone yields device info but never the
+token. The token is **single-use**: on delivery the request is atomically flipped to `CONSUMED` and the
+token cleared. The approval screen now shows the requesting device's **IP** and a warning ("only approve
+if this is your own device") so a phished user can recognise an unfamiliar request.
 
 ## 8. Migration / rollout
 

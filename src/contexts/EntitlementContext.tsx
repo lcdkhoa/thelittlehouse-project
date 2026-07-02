@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -92,23 +93,24 @@ export function EntitlementProvider({
 
   const router = useRouter();
 
-  // Refresh entitlements when the tab regains visibility/focus. Catches the
-  // case where the user paid in another tab or completed checkout in a window
-  // that was backgrounded — without this, the snapshot stays stale until the
-  // user manually navigates.
+  // Refresh entitlements when the tab regains visibility. Catches the case where
+  // the user paid in another tab or completed checkout in a backgrounded window.
+  // Throttled to at most once per 60s (the entitlement snapshot is itself cached
+  // 60s server-side) and driven by visibilitychange only — a `focus` listener
+  // double-fired with it and made every alt-tab do up to two full RSC refreshes
+  // of the whole tree, for every user, on every page. The BroadcastChannel below
+  // still gives an immediate refresh on the actual payment-completed event.
+  const lastRefreshRef = useRef(0);
   useEffect(() => {
-    function refresh() {
+    function onVisibility() {
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastRefreshRef.current < 60_000) return;
+      lastRefreshRef.current = now;
       router.refresh();
     }
-    function onVisibility() {
-      if (document.visibilityState === "visible") refresh();
-    }
     window.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", refresh);
-    return () => {
-      window.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", refresh);
-    };
+    return () => window.removeEventListener("visibilitychange", onVisibility);
   }, [router]);
 
   // Cross-tab sync: when any tab finishes a successful payment (or downgrade)

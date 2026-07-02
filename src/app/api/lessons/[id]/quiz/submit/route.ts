@@ -4,9 +4,10 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
-import { requireWithin } from "@/lib/entitlements";
+import { getLimit, requireWithin } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
+import { RateLimitError } from "@/lib/rate-limit";
 import { quizSubmitSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -154,21 +155,31 @@ export async function POST(req: NextRequest, { params }: Params) {
       await requireWithin(req, FEATURES.QUIZ_RETRIES, used);
     }
 
-    await prisma.$transaction([
-      prisma.lessonProgress.upsert({
-        where: { userId_lessonId: { userId: user.id, lessonId: id } },
-        update: { status, score, completedAt },
-        create: { userId: user.id, lessonId: id, status, score, completedAt },
-      }),
-      prisma.enrollment.upsert({
-        where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
-        update: { lastLessonId: id },
-        create: { userId: user.id, courseId: gate.courseId, lastLessonId: id },
-      }),
-      ...(isQuiz
-        ? [prisma.quizAttempt.create({ data: { userId: user.id, lessonId: id, score, passed } })]
-        : []),
-    ]);
+    await prisma.$transaction(
+      async (tx) => {
+        // Re-check the attempt cap inside the tx so two parallel submissions
+        // can't both clear the pre-check above and exceed quiz_retries.
+        if (isQuiz) {
+          const limit = await getLimit(req, FEATURES.QUIZ_RETRIES);
+          const used = await tx.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
+          if (used >= limit) throw new RateLimitError("Quiz attempt limit reached");
+        }
+        await tx.lessonProgress.upsert({
+          where: { userId_lessonId: { userId: user.id, lessonId: id } },
+          update: { status, score, completedAt },
+          create: { userId: user.id, lessonId: id, status, score, completedAt },
+        });
+        await tx.enrollment.upsert({
+          where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
+          update: { lastLessonId: id },
+          create: { userId: user.id, courseId: gate.courseId, lastLessonId: id },
+        });
+        if (isQuiz) {
+          await tx.quizAttempt.create({ data: { userId: user.id, lessonId: id, score, passed } });
+        }
+      },
+      { isolationLevel: "Serializable" },
+    );
 
     // Trigger certificate generation if the lesson is now complete.
     if (status === "COMPLETED") {

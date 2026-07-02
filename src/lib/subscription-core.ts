@@ -94,10 +94,13 @@ export function computeGrant(input: GrantInput): GrantResult {
 
   // Upgrade (higher rank — lower rank is blocked at checkout). Convert leftover
   // value to bonus days on the new (pricier) plan: bonus = rem × old/new monthly.
+  // The canonical /30 daily rate cancels in the ratio, so compute it directly on
+  // integer VND to avoid IEEE float drift (e.g. 10 → 9.999… → floor → 9 days).
   const rem = remainingDays(input.currentExpiresAt, input.now);
-  const newDaily = canonicalDailyRate(input.purchasedMonthly);
-  const credit = rem * canonicalDailyRate(input.currentMonthly ?? 0);
-  const bonusDays = newDaily > 0 ? Math.floor(credit / newDaily) : 0;
+  const bonusDays =
+    input.purchasedMonthly > 0
+      ? Math.floor((rem * (input.currentMonthly ?? 0)) / input.purchasedMonthly)
+      : 0;
   return {
     tier: input.purchasedTier,
     expiresAt: addDays(input.now, purchasedDays + bonusDays),
@@ -107,9 +110,11 @@ export function computeGrant(input: GrantInput): GrantResult {
 
 /** Convert leftover value of the current (pricier) plan to days of a cheaper plan. */
 export function computeDowngrade(input: DowngradeInput): DowngradeResult {
+  // Integer-exact ratio (see computeGrant): the /30 daily rate cancels.
   const rem = remainingDays(input.currentExpiresAt, input.now);
-  const value = rem * canonicalDailyRate(input.currentMonthly);
-  const targetDaily = canonicalDailyRate(input.targetMonthly);
-  const days = targetDaily > 0 ? Math.floor(value / targetDaily) : 0;
+  const days =
+    input.targetMonthly > 0
+      ? Math.floor((rem * input.currentMonthly) / input.targetMonthly)
+      : 0;
   return { tier: input.targetTier, expiresAt: addDays(input.now, days) };
 }

@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { vnpayConfig } from "./config";
+import { safeEqualHex } from "./signature";
 import type {
   CreatePaymentCtx,
   IpnResult,
@@ -19,7 +20,8 @@ export function signVnpParams(params: Record<string, string>, secret: string): s
 }
 
 function isSuccess(p: Record<string, string>): boolean {
-  return p.vnp_ResponseCode === "00" && (p.vnp_TransactionStatus ?? "00") === "00";
+  // Fail closed: a missing transaction status must NOT be treated as success.
+  return p.vnp_ResponseCode === "00" && p.vnp_TransactionStatus === "00";
 }
 
 export const vnpayProvider: PaymentProvider = {
@@ -27,11 +29,14 @@ export const vnpayProvider: PaymentProvider = {
 
   async createPayment(order: OrderForPayment, ctx: CreatePaymentCtx) {
     const { tmnCode, hashSecret, payUrl } = vnpayConfig();
-    const now = new Date();
+    // VNPay expects vnp_CreateDate in GMT+7 (Asia/Ho_Chi_Minh). Deriving it from
+    // the server local time breaks on UTC hosts (Vercel) — the timestamp would
+    // be 7h off and can trip VNPay's create-date validation. Shift explicitly.
+    const gmt7 = new Date(Date.now() + 7 * 60 * 60 * 1000);
     const pad = (n: number) => String(n).padStart(2, "0");
     const ts =
-      `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}` +
-      `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      `${gmt7.getUTCFullYear()}${pad(gmt7.getUTCMonth() + 1)}${pad(gmt7.getUTCDate())}` +
+      `${pad(gmt7.getUTCHours())}${pad(gmt7.getUTCMinutes())}${pad(gmt7.getUTCSeconds())}`;
 
     const params: Record<string, string> = {
       vnp_Version: "2.1.0",
@@ -57,7 +62,7 @@ export const vnpayProvider: PaymentProvider = {
 
   verifyIpn(params: Record<string, string>): IpnResult {
     const { hashSecret } = vnpayConfig();
-    const valid = params.vnp_SecureHash === signVnpParams(params, hashSecret);
+    const valid = safeEqualHex(params.vnp_SecureHash ?? "", signVnpParams(params, hashSecret));
     return {
       valid,
       orderCode: params.vnp_TxnRef ?? "",
@@ -70,7 +75,7 @@ export const vnpayProvider: PaymentProvider = {
 
   verifyReturn(params: Record<string, string>): ReturnResult {
     const { hashSecret } = vnpayConfig();
-    const valid = params.vnp_SecureHash === signVnpParams(params, hashSecret);
+    const valid = safeEqualHex(params.vnp_SecureHash ?? "", signVnpParams(params, hashSecret));
     return { valid, orderCode: params.vnp_TxnRef ?? "", success: valid && isSuccess(params) };
   },
 };

@@ -37,7 +37,7 @@ export default function ModernCopyButton({
       setTimeout(() => setCopied(false), 2000);
     } catch (err) {
       console.error("Failed to copy text: ", err);
-      snackbar.error("Failed to copy text");
+      snackbar.error(t("common.copyFailed"));
     }
   };
 

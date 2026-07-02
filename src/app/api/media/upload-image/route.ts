@@ -25,6 +25,10 @@ export async function POST(req: NextRequest) {
     const file = formData.get("file") as File | null;
     if (!file) return jsonError(400, "No file provided");
     if (!file.type.startsWith("image/")) return jsonError(400, "Only image files are allowed");
+    // Cap size before buffering + base64-encoding into memory (mirrors the
+    // discussion image route's 5 MB guard).
+    const MAX_BYTES = 5 * 1024 * 1024;
+    if (file.size > MAX_BYTES) return jsonError(413, "Image must be 5 MB or smaller");
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const dataURI = `data:${file.type};base64,${buffer.toString("base64")}`;

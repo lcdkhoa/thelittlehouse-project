@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
   Box,
@@ -40,6 +40,52 @@ interface Order {
   };
 }
 
+// Translate a date-preset + custom range into ISO from/to bounds (local-day
+// boundaries, matching the previous client-side filter semantics).
+function computeDateRange(
+  preset: string,
+  startDate: string,
+  endDate: string,
+): { from?: string; to?: string } {
+  const startOfDay = (d: Date) => {
+    const r = new Date(d);
+    r.setHours(0, 0, 0, 0);
+    return r;
+  };
+  const endOfDay = (d: Date) => {
+    const r = new Date(d);
+    r.setHours(23, 59, 59, 999);
+    return r;
+  };
+  const now = new Date();
+  switch (preset) {
+    case "today":
+      return { from: startOfDay(now).toISOString(), to: endOfDay(now).toISOString() };
+    case "yesterday": {
+      const y = new Date(now);
+      y.setDate(now.getDate() - 1);
+      return { from: startOfDay(y).toISOString(), to: endOfDay(y).toISOString() };
+    }
+    case "7days": {
+      const b = new Date(now);
+      b.setDate(now.getDate() - 7);
+      return { from: startOfDay(b).toISOString() };
+    }
+    case "30days": {
+      const b = new Date(now);
+      b.setDate(now.getDate() - 30);
+      return { from: startOfDay(b).toISOString() };
+    }
+    case "custom":
+      return {
+        from: startDate ? startOfDay(new Date(startDate)).toISOString() : undefined,
+        to: endDate ? endOfDay(new Date(endDate)).toISOString() : undefined,
+      };
+    default:
+      return {};
+  }
+}
+
 function AdminOrdersInner() {
   const { t, locale } = useTranslation();
   const snackbar = useSnackbar();
@@ -49,16 +95,27 @@ function AdminOrdersInner() {
 
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
   const [orders, setOrders] = useState<Order[]>([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   // Filter states
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [planFilter, setPlanFilter] = useState("");
   const [datePreset, setDatePreset] = useState("all");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+
+  // Debounce the free-text search so we don't hit the API on every keystroke.
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedQ(q.trim()), 350);
+    return () => clearTimeout(id);
+  }, [q]);
+
+  const pageSize = parsePageSize(searchParams.get("pageSize"));
+  const currentPage = Math.max(1, Number(searchParams.get("page")) || 1);
 
   const [detailOrder, setDetailOrder] = useState<Order | null>(null);
 
@@ -78,12 +135,28 @@ function AdminOrdersInner() {
   };
 
   useEffect(() => {
-    if (paramId && orders.length > 0) {
-      const found = orders.find((o) => o.id === paramId || o.orderCode === paramId);
-      if (found) {
-        setDetailOrder(found);
-      }
+    if (!paramId) return;
+    const found = orders.find((o) => o.id === paramId || o.orderCode === paramId);
+    if (found) {
+      setDetailOrder(found);
+      return;
     }
+    // Deep-linked order isn't on the current page — fetch it directly so the
+    // detail modal still opens (server-side pagination no longer loads all rows).
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/payments/orders/by-id/${paramId}`);
+        if (!res.ok) return;
+        const json = await res.json();
+        if (active && json.success) setDetailOrder(json.data as Order);
+      } catch {
+        // best-effort; the modal just won't open
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [paramId, orders]);
 
   // Confirm dialog state
@@ -92,28 +165,60 @@ function AdminOrdersInner() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchOrders = async () => {
-    setLoading(true);
-    try {
-      const res = await fetch("/api/admin/orders");
-      if (!res.ok) throw new Error("Failed to fetch orders");
-      const json = await res.json();
-      if (json.success) {
-        setOrders(json.data);
-      } else {
-        throw new Error(json.error || "Failed");
-      }
-    } catch (err: unknown) {
-      const errMessage = err instanceof Error ? err.message : String(err);
-      setError(errMessage);
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Fetch a page from the server whenever filters or pagination change
+  // (server-side filtering + pagination — PERF-H1; no longer loads all rows).
   useEffect(() => {
-    fetchOrders();
-  }, []);
+    let active = true;
+    const controller = new AbortController();
+    (async () => {
+      setLoading(true);
+      setError(null);
+      try {
+        const params = new URLSearchParams();
+        params.set("page", String(currentPage));
+        params.set("pageSize", String(pageSize));
+        if (debouncedQ) params.set("q", debouncedQ);
+        if (statusFilter) params.set("status", statusFilter);
+        if (planFilter) params.set("plan", planFilter);
+        const range = computeDateRange(datePreset, startDate, endDate);
+        if (range.from) params.set("from", range.from);
+        if (range.to) params.set("to", range.to);
+
+        const res = await fetch(`/api/admin/orders?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error("fetch failed");
+        const json = await res.json();
+        if (!active) return;
+        if (!json.success) throw new Error(json.error || "fetch failed");
+        setOrders(json.data.orders);
+        setTotal(json.data.total);
+      } catch (err: unknown) {
+        if (!active || (err instanceof DOMException && err.name === "AbortError")) return;
+        setError(t("errors.generic"));
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [currentPage, pageSize, debouncedQ, statusFilter, planFilter, datePreset, startDate, endDate, t]);
+
+  // When a filter changes, jump back to page 1 so results aren't hidden on a
+  // now-out-of-range page.
+  const filterSig = `${debouncedQ}|${statusFilter}|${planFilter}|${datePreset}|${startDate}|${endDate}`;
+  const prevFilterSig = useRef(filterSig);
+  useEffect(() => {
+    if (prevFilterSig.current === filterSig) return;
+    prevFilterSig.current = filterSig;
+    const params = new URLSearchParams(window.location.search);
+    if ((params.get("page") ?? "1") !== "1") {
+      params.set("page", "1");
+      router.replace(`/admin/orders?${params.toString()}`);
+    }
+  }, [filterSig, router]);
 
   const openConfirmDialog = (order: Order, type: "PAID" | "CANCELED") => {
     setSelectedOrder(order);
@@ -176,74 +281,8 @@ function AdminOrdersInner() {
     }
   };
 
-  const filteredOrders = orders.filter((order) => {
-    // 1. Search query (order code or customer email)
-    if (q.trim()) {
-      const query = q.toLowerCase();
-      const codeMatch = order.orderCode.toLowerCase().includes(query);
-      const emailMatch = order.user.email.toLowerCase().includes(query);
-      if (!codeMatch && !emailMatch) return false;
-    }
-
-    // 2. Status filter
-    if (statusFilter && order.status !== statusFilter) {
-      return false;
-    }
-
-    // 3. Plan filter
-    if (planFilter && order.planKey.toUpperCase() !== planFilter.toUpperCase()) {
-      return false;
-    }
-
-    // 4. Date filter
-    if (datePreset !== "all") {
-      const orderDate = new Date(order.createdAt);
-      const now = new Date();
-
-      const getStartOfDay = (d: Date) => {
-        const res = new Date(d);
-        res.setHours(0, 0, 0, 0);
-        return res;
-      };
-
-      const getEndOfDay = (d: Date) => {
-        const res = new Date(d);
-        res.setHours(23, 59, 59, 999);
-        return res;
-      };
-
-      if (datePreset === "today") {
-        if (orderDate < getStartOfDay(now) || orderDate > getEndOfDay(now)) return false;
-      } else if (datePreset === "yesterday") {
-        const yesterday = new Date(now);
-        yesterday.setDate(now.getDate() - 1);
-        if (orderDate < getStartOfDay(yesterday) || orderDate > getEndOfDay(yesterday))
-          return false;
-      } else if (datePreset === "7days") {
-        const boundary = new Date(now);
-        boundary.setDate(now.getDate() - 7);
-        if (orderDate < getStartOfDay(boundary)) return false;
-      } else if (datePreset === "30days") {
-        const boundary = new Date(now);
-        boundary.setDate(now.getDate() - 30);
-        if (orderDate < getStartOfDay(boundary)) return false;
-      } else if (datePreset === "custom") {
-        if (startDate && orderDate < getStartOfDay(new Date(startDate))) return false;
-        if (endDate && orderDate > getEndOfDay(new Date(endDate))) return false;
-      }
-    }
-
-    return true;
-  });
-
-  // ── Client-side pagination ──────────────────────────────────────────
-  const pageSize = parsePageSize(searchParams.get("pageSize"));
-  const currentPage = Math.max(1, Number(searchParams.get("page")) || 1);
-  const totalFiltered = filteredOrders.length;
-  const paginatedOrders = filteredOrders.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  );
+  // Filtering + pagination are server-side (see the fetch effect above); `orders`
+  // is already the current page and `total` the filtered count.
 
   // ── Column definitions ─────────────────────────────────────────────
   const columns: ModernTableColumn<Order>[] = [
@@ -403,11 +442,11 @@ function AdminOrdersInner() {
 
       <ModernTable
         columns={columns}
-        data={paginatedOrders}
+        data={orders}
         rowKey="id"
         loading={loading}
         page={currentPage}
-        total={totalFiltered}
+        total={total}
         pageSize={pageSize}
         basePath="/admin/orders"
         onRowClick={openDetail}

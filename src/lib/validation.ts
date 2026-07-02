@@ -306,6 +306,36 @@ export const deviceApproveSchema = z.object({
   token: z.string().min(1, "token is required"),
 });
 
+// ─── Payments ─────────────────────────────────────────────────────────────────
+export const checkoutSchema = z.object({
+  planKey: z.string(),
+  interval: z.enum(["MONTH", "YEAR"]),
+  provider: z.enum(["MOMO", "VNPAY", "VIETQR"]),
+});
+
+export const downgradeSchema = z.object({
+  planKey: z.string(),
+});
+
+export const adminOrderStatusSchema = z.object({
+  status: z.enum(["PAID", "CANCELED"]),
+});
+
+// ─── Admin orders listing (server-side filter + pagination) ────────────────────
+const emptyToUndef = (v: unknown) => (v === "" ? undefined : v);
+export const adminOrdersQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  q: z.string().trim().optional(),
+  status: z.preprocess(
+    emptyToUndef,
+    z.enum(["PENDING", "PAID", "CANCELED", "EXPIRED", "FAILED"]).optional(),
+  ),
+  plan: z.string().trim().optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+
 // ─── Admin console (user management) ──────────────────────────────────────────
 // Admins may set a user to teacher/student only — "admin" is never assignable
 // through the console (granted via seed/promotion at the DB level).

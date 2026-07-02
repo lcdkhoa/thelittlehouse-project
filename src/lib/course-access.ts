@@ -1,5 +1,5 @@
 import "server-only";
-import type { Visibility } from "@prisma/client";
+import type { LessonType, Visibility } from "@prisma/client";
 import { computeModuleLock, type ModuleLock } from "./module-gating";
 import { prisma } from "./prisma";
 
@@ -145,10 +145,14 @@ export async function getLessonGate(
   canView: boolean;
   isOwnerOrAdmin: boolean;
   lock: ModuleLock;
+  type: LessonType;
+  completionRule: string;
 } | null> {
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
     select: {
+      type: true,
+      completionRule: true,
       module: {
         select: {
           passwordHash: true,
@@ -190,5 +194,7 @@ export async function getLessonGate(
     canView,
     isOwnerOrAdmin,
     lock,
+    type: lesson.type,
+    completionRule: lesson.completionRule,
   };
 }

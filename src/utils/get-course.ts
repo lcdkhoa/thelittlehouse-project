@@ -1,5 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import type { CourseViewer } from "@/lib/course-access";
+import { computeModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -55,7 +57,11 @@ export const COURSE_CARD_SELECT = {
 } as const;
 
 type CourseTree = Prisma.CourseGetPayload<{
-  include: { modules: { include: { lessons: true; sections: true } } };
+  include: {
+    modules: {
+      include: { lessons: true; sections: true; unlocks: { select: { id: true } } };
+    };
+  };
 }>;
 
 /**
@@ -69,26 +75,51 @@ export function serializeModule<T extends { passwordHash: string | null }>(
   return { ...rest, hasPassword: passwordHash != null };
 }
 
-function toSafeModule(mod: CourseTree["modules"][number]) {
-  const { lessons, sections, ...flat } = mod;
+function toSafeModule(mod: CourseTree["modules"][number], isOwnerOrAdmin: boolean) {
+  const { lessons, sections, unlocks, ...flat } = mod;
+  const lock = computeModuleLock({
+    passwordHash: flat.passwordHash,
+    availableFrom: flat.availableFrom,
+    availableUntil: flat.availableUntil,
+    isUnlocked: unlocks.length > 0,
+    isOwnerOrAdmin,
+  });
+
+  // Flat lesson list (each carries `sectionId`); the editor groups by section.
+  const sorted = [...lessons].sort((a, b) => a.sortOrder - b.sortOrder);
+  // Module gating is server-enforced: when a module is locked for this viewer,
+  // never leak its primary paid content. Strip each lesson's videoUrl here — the
+  // single-lesson route does the same, but this tree route previously did not,
+  // letting a learner read video URLs of password/scheduled modules. Reading
+  // bodies live in R2 and stay gated by the content route.
+  const safeLessons = lock.locked ? sorted.map((l) => ({ ...l, videoUrl: null })) : sorted;
+
   return {
     ...serializeModule(flat),
-    // Flat lesson list (each carries `sectionId`); the editor groups by section.
-    lessons: [...lessons].sort((a, b) => a.sortOrder - b.sortOrder),
+    locked: lock.locked,
+    lockReasons: lock.reasons,
+    lessons: safeLessons,
     sections: [...sections].sort((a, b) => a.sortOrder - b.sortOrder),
   };
 }
 
-function toSafeCourse(course: CourseTree) {
+function toSafeCourse(course: CourseTree, viewer: CourseViewer | null) {
+  const isOwnerOrAdmin =
+    !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
   return {
     ...course,
-    modules: [...course.modules].sort((a, b) => a.sortOrder - b.sortOrder).map(toSafeModule),
+    modules: [...course.modules]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((m) => toSafeModule(m, isOwnerOrAdmin)),
   };
 }
 
 export type SafeCourseDetail = ReturnType<typeof toSafeCourse>;
 
-async function fetchCourseTree(where: Prisma.CourseWhereUniqueInput): Promise<CourseTree | null> {
+async function fetchCourseTree(
+  where: Prisma.CourseWhereUniqueInput,
+  viewerId: string | null,
+): Promise<CourseTree | null> {
   return prisma.course.findUnique({
     where,
     include: {
@@ -97,18 +128,25 @@ async function fetchCourseTree(where: Prisma.CourseWhereUniqueInput): Promise<Co
         include: {
           lessons: { orderBy: { sortOrder: "asc" } },
           sections: { orderBy: { sortOrder: "asc" } },
+          unlocks: { where: { userId: viewerId ?? "" }, select: { id: true } },
         },
       },
     },
   });
 }
 
-export async function getCourseDetailById(id: string): Promise<SafeCourseDetail | null> {
-  const course = await fetchCourseTree({ id });
-  return course ? toSafeCourse(course) : null;
+export async function getCourseDetailById(
+  id: string,
+  viewer: CourseViewer | null = null,
+): Promise<SafeCourseDetail | null> {
+  const course = await fetchCourseTree({ id }, viewer?.id ?? null);
+  return course ? toSafeCourse(course, viewer) : null;
 }
 
-export async function getCourseDetailBySlug(slug: string): Promise<SafeCourseDetail | null> {
-  const course = await fetchCourseTree({ slug });
-  return course ? toSafeCourse(course) : null;
+export async function getCourseDetailBySlug(
+  slug: string,
+  viewer: CourseViewer | null = null,
+): Promise<SafeCourseDetail | null> {
+  const course = await fetchCourseTree({ slug }, viewer?.id ?? null);
+  return course ? toSafeCourse(course, viewer) : null;
 }
