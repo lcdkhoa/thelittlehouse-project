@@ -541,7 +541,7 @@ export default function CoursesIndexClient({
           sx={{ mb: 3, justifyContent: "space-between", alignItems: "center" }}
         >
           <Typography variant="body2" color="text.secondary">
-            Tìm thấy <strong>{courses.length}</strong> khoá học.
+            {t("courses.index.foundCount", { count: courses.length })}
           </Typography>
           <Link href="/courses" style={{ textDecoration: "none" }}>
             <Button size="small" variant="text" color="error" sx={{ fontWeight: 600 }}>
@@ -568,7 +568,7 @@ export default function CoursesIndexClient({
             {t("courses.index.noCoursesFound")}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Thử thay đổi từ khoá tìm kiếm hoặc bỏ chọn các danh mục đang chọn.
+            {t("courses.index.noResultsHint")}
           </Typography>
           <Link href="/courses" style={{ textDecoration: "none" }}>
             <Button variant="outlined" sx={{ borderRadius: "10px", textTransform: "none" }}>

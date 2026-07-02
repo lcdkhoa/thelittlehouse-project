@@ -182,10 +182,30 @@ function buildShadows(mode: "light" | "dark"): Shadows {
   return shadows as Shadows;
 }
 
-const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => ({
+// Merge the full brand ramp (50→900) into a semantic palette color so `sx`
+// paths like `bgcolor: "primary.50"` / `success.50` / `neutral.100` resolve.
+// MUI maps only main/light/dark/contrastText by default; an unresolved path is
+// silently passed through as invalid CSS (the background just never renders).
+// See audit UI-H1. Base fields win over ramp keys on any overlap.
+function withRamp<T extends object>(base: T, ramp: Record<number, string>): T {
+  return { ...ramp, ...base };
+}
+
+const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => {
+  const c = mode === "light" ? color.light : color.dark;
+  return {
   palette: {
     mode,
-    ...(mode === "light" ? color.light : color.dark),
+    ...c,
+    primary: withRamp(c.primary, tokens.indigo),
+    secondary: withRamp(c.secondary, tokens.amber),
+    success: withRamp(c.success, tokens.mint),
+    error: withRamp(c.error, tokens.rose),
+    warning: withRamp(c.warning, tokens.gold),
+    info: withRamp(c.info, tokens.sky),
+    // `neutral` is a custom palette color (not one of MUI's defaults) so the
+    // many `neutral.50/100/…/900` sx references resolve to the brand grays.
+    neutral: { ...tokens.neutral, main: tokens.neutral[500], contrastText: tokens.neutral[0] },
     table: mode === "light" ? color.light.table : color.dark.table,
   },
   typography: typographyConfig,
@@ -276,7 +296,8 @@ const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => ({
       },
     },
   },
-});
+  };
+};
 
 export const lightTheme = createTheme(createCustomTheme("light"));
 export const darkTheme = createTheme(createCustomTheme("dark"));
@@ -288,6 +309,7 @@ declare module "@mui/material/styles" {
       headerText: string;
       rowBg: string;
     };
+    neutral: Record<number, string> & { main: string; contrastText: string };
   }
   interface PaletteOptions {
     table?: {
@@ -295,5 +317,6 @@ declare module "@mui/material/styles" {
       headerText?: string;
       rowBg?: string;
     };
+    neutral?: Record<number, string> & { main: string; contrastText: string };
   }
 }
