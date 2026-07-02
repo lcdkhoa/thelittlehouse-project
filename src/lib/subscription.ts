@@ -130,10 +130,16 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
   for (const u of due) {
     try {
       await prisma.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id: u.id },
+        // Conditional update: only expire if the user is STILL on a paid tier
+        // that is STILL past its expiry. This guards the read-then-write race
+        // where an IPN renews/extends the subscription between the findMany
+        // above and this write — without the guard the cron would clobber a
+        // just-paid tier back to free and emit a bogus EXPIRE event.
+        const { count } = await tx.user.updateMany({
+          where: { id: u.id, tier: { not: "free" }, tierExpiresAt: { lt: now } },
           data: { tier: "free", tierExpiresAt: null, expiryReminderFor: null },
         });
+        if (count === 0) return;
         await tx.subscriptionEvent.create({
           data: {
             userId: u.id,
@@ -144,8 +150,8 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
             toExpiresAt: null,
           },
         });
+        expiredCount++;
       });
-      expiredCount++;
     } catch (err) {
       console.error(`[subscription] Failed to expire subscription for user ${u.id}:`, err);
     }

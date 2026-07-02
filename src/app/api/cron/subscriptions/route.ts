@@ -51,6 +51,9 @@ export async function GET(req: NextRequest) {
           year: "numeric",
           month: "2-digit",
           day: "2-digit",
+          // Pin to Vietnam time — the cron runs on a UTC host (Vercel), so an
+          // unqualified format would show users a date up to a day off.
+          timeZone: "Asia/Ho_Chi_Minh",
         });
         const tierName = (u.tier ?? "free").toUpperCase();
 
