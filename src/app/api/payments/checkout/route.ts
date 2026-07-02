@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { getProvider, type PaymentProviderName } from "@/lib/payments";
 import { getPlanContext } from "@/lib/subscription";
 import { effectiveTier } from "@/lib/subscription-core";
@@ -21,6 +22,10 @@ const checkoutSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const user = await requireAuth(req);
+    // Abuse brake: cap pending-order creation per user (VietQR also emails the
+    // admin on each checkout, so unbounded requests are a spam vector).
+    await enforceRateLimit(user.id, { name: "checkout", limit: 8, windowSec: 60 });
+
     const body = await req.json();
     const { planKey, interval, provider } = checkoutSchema.parse(body);
 
@@ -49,9 +54,12 @@ export async function POST(req: NextRequest) {
       return jsonError(400, "INVALID_TRANSITION");
     }
 
-    // Create unique orderCode and order in DB
+    // Create unique orderCode and order in DB.
+    // VietQR is a manual bank transfer confirmed by an admin — there is no
+    // gateway payment link to expire, so it gets no TTL (D-117). MoMo/VNPay keep
+    // the 15-minute link TTL.
     const orderCode = `LH${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
-    const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 min TTL
+    const expiresAt = provider === "VIETQR" ? null : new Date(Date.now() + 15 * 60 * 1000);
 
     const order = await prisma.order.create({
       data: {

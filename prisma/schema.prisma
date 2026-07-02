@@ -154,13 +154,13 @@ model Order {
   interval      String                       // "MONTH" | "YEAR"
   amount        Int                           // VND, server-computed snapshot
   currency      String    @default("VND")
-  provider      String                        // "MOMO" | "VNPAY"
+  provider      String                        // "MOMO" | "VNPAY" | "VIETQR"
   status        String    @default("PENDING")
   gatewayTxnRef String?
   rawPayload    Json?
   paidAt        DateTime?
   appliedAt     DateTime?                      // set when tier granted — guards double-apply
-  expiresAt     DateTime                       // payment-link TTL (~15 min)
+  expiresAt     DateTime?                      // gateway payment-link TTL (~15 min); null = no auto-expiry (VietQR manual transfer, D-114/D-117)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   @@index([userId])

@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { verifyModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { moduleUnlockSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -19,6 +20,14 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: moduleId } = await params;
     const user = await requireAuth(req);
+
+    // Throttle password attempts per user+module (online brute-force brake; the
+    // compare is already timing-safe + scrypt).
+    await enforceRateLimit(`${user.id}:${moduleId}`, {
+      name: "module-unlock",
+      limit: 10,
+      windowSec: 300,
+    });
 
     const mod = await prisma.module.findUnique({
       where: { id: moduleId },

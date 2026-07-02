@@ -56,6 +56,24 @@ export const auth = betterAuth({
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
 
+  // App-level throttle on auth endpoints (SEC-M3). Enabled in all environments
+  // (Better Auth only auto-enables it in production). Uses the Upstash secondary
+  // storage when configured so limits hold across serverless instances; falls
+  // back to memory otherwise. Tight custom rules on the credential paths brake
+  // online password brute-force / signup abuse; other auth routes get a
+  // generous default.
+  rateLimit: {
+    enabled: true,
+    window: 60,
+    max: 60,
+    storage: redis ? "secondary-storage" : "memory",
+    customRules: {
+      "/sign-in/email": { window: 60, max: 5 },
+      "/sign-up/email": { window: 60, max: 5 },
+      "/forget-password": { window: 60, max: 3 },
+    },
+  },
+
   // Disable Better Auth's default cookie cache (it freezes user fields into the
   // session cookie at sign-in time). Without this, tier changes made via
   // `applySubscriptionForOrder` would not be visible until the user signs out
