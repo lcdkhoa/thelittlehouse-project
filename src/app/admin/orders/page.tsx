@@ -2,15 +2,7 @@
 
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import {
-  Box,
-  Typography,
-  Button,
-  CircularProgress,
-  Stack,
-  MenuItem,
-  Divider,
-} from "@mui/material";
+import { Box, Typography, Button, CircularProgress, Stack, MenuItem, Divider } from "@mui/material";
 import CheckIcon from "@mui/icons-material/Check";
 import CloseIcon from "@mui/icons-material/Close";
 import PageContainer from "@/components/PageContainer";
@@ -205,7 +197,17 @@ function AdminOrdersInner() {
       active = false;
       controller.abort();
     };
-  }, [currentPage, pageSize, debouncedQ, statusFilter, planFilter, datePreset, startDate, endDate, t]);
+  }, [
+    currentPage,
+    pageSize,
+    debouncedQ,
+    statusFilter,
+    planFilter,
+    datePreset,
+    startDate,
+    endDate,
+    t,
+  ]);
 
   // When a filter changes, jump back to page 1 so results aren't hidden on a
   // now-out-of-range page.

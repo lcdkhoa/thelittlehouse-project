@@ -70,9 +70,27 @@ const neutral = {
 
 // Light 50/100 tints added so semantic palette ramps (info/error/warning.50)
 // resolve for tinted backgrounds — see theme.ts palette augmentation (UI-H1).
-const sky = { 50: "#EAF2FF", 100: "#D5E4FF", 300: "#8FB8FF", 500: "#3E8BFF", 700: "#1F5FD0" } as const;
-const rose = { 50: "#FDECEC", 100: "#FAD1D3", 300: "#F4707A", 500: "#E5484D", 700: "#B4262B" } as const;
-const gold = { 50: "#FEF6E6", 100: "#FCEBC9", 300: "#FFC65C", 500: "#F5A524", 700: "#C77F12" } as const;
+const sky = {
+  50: "#EAF2FF",
+  100: "#D5E4FF",
+  300: "#8FB8FF",
+  500: "#3E8BFF",
+  700: "#1F5FD0",
+} as const;
+const rose = {
+  50: "#FDECEC",
+  100: "#FAD1D3",
+  300: "#F4707A",
+  500: "#E5484D",
+  700: "#B4262B",
+} as const;
+const gold = {
+  50: "#FEF6E6",
+  100: "#FCEBC9",
+  300: "#FFC65C",
+  500: "#F5A524",
+  700: "#C77F12",
+} as const;
 
 // ── Design scales (documented + reusable) ────────────────────────────────────
 

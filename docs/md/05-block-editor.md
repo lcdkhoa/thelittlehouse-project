@@ -16,12 +16,12 @@
 
 Không có bảng riêng cho nội dung bài. Bảng `Lesson` (`prisma/schema.prisma:439`) chỉ có:
 
-| Field | Ý nghĩa |
-|---|---|
-| `type` | `READING \| VIDEO \| QUIZ \| DISCUSSION` — chỉ `READING` dùng Block Editor |
-| `videoUrl` | Riêng cho lesson `VIDEO` — không liên quan Block Editor |
-| `completionRule`/`completionThreshold`/`completionEnforced` | Quy tắc hoàn thành, không phải nội dung |
-| *(không có cột content)* | Nội dung Reading nằm 100% ở R2 |
+| Field                                                       | Ý nghĩa                                                                    |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `type`                                                      | `READING \| VIDEO \| QUIZ \| DISCUSSION` — chỉ `READING` dùng Block Editor |
+| `videoUrl`                                                  | Riêng cho lesson `VIDEO` — không liên quan Block Editor                    |
+| `completionRule`/`completionThreshold`/`completionEnforced` | Quy tắc hoàn thành, không phải nội dung                                    |
+| _(không có cột content)_                                    | Nội dung Reading nằm 100% ở R2                                             |
 
 Nội dung thật nằm ở object storage, khoá xây dựng bởi `lessonContentKey(courseId, lessonId)` (`src/utils/lesson-content.ts:12-14`):
 
@@ -35,8 +35,14 @@ Giá trị JSON tại khoá đó là **ProseMirror Document** (chuẩn của Tip
 {
   "type": "doc",
   "content": [
-    { "type": "paragraph", "content": [{ "type": "text", "text": "Xin chào", "marks": [{"type":"bold"}] }] },
-    { "type": "contentImage", "attrs": { "src": "...", "alt": "...", "width": 80, "align": "left" } },
+    {
+      "type": "paragraph",
+      "content": [{ "type": "text", "text": "Xin chào", "marks": [{ "type": "bold" }] }]
+    },
+    {
+      "type": "contentImage",
+      "attrs": { "src": "...", "alt": "...", "width": 80, "align": "left" }
+    },
     { "type": "mathInline", "attrs": { "latex": "x^2" } }
   ]
 }
@@ -118,13 +124,13 @@ flowchart TD
 
 ## Điểm vào API / route liên quan
 
-| Method | Path | File | Mô tả |
-|---|---|---|---|
-| GET | `/api/lessons/[id]/content` | `src/app/api/lessons/[id]/content/route.ts:16` | Đọc JSON nội dung từ R2, gate theo `getLessonGate` (draft/khoá module chỉ owner/admin xem) |
-| PUT | `/api/lessons/[id]/content` | `src/app/api/lessons/[id]/content/route.ts:34` | Ghi đè JSON nội dung, chỉ owner/admin (`requirePermission`) |
-| POST | `/api/lessons/[id]/quiz/import-docx` | `src/app/api/lessons/[id]/quiz/import-docx/route.ts:25` | Parse file .docx thành quiz draft, gate `FEATURES.QUIZ_IMPORT_DOCX`, không tự lưu DB |
-| POST | `/api/media/upload-image` | `src/app/api/media/upload-image/route.ts:19` | Upload ảnh chèn vào block editor lên Cloudinary, chặn role `student` |
-| POST | `/api/discussion/upload-image` | (xem `docs/editor-rich-content.md` Phase D) | Ảnh đính kèm thảo luận (khác luồng, không dùng Block Editor) |
+| Method | Path                                 | File                                                    | Mô tả                                                                                      |
+| ------ | ------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| GET    | `/api/lessons/[id]/content`          | `src/app/api/lessons/[id]/content/route.ts:16`          | Đọc JSON nội dung từ R2, gate theo `getLessonGate` (draft/khoá module chỉ owner/admin xem) |
+| PUT    | `/api/lessons/[id]/content`          | `src/app/api/lessons/[id]/content/route.ts:34`          | Ghi đè JSON nội dung, chỉ owner/admin (`requirePermission`)                                |
+| POST   | `/api/lessons/[id]/quiz/import-docx` | `src/app/api/lessons/[id]/quiz/import-docx/route.ts:25` | Parse file .docx thành quiz draft, gate `FEATURES.QUIZ_IMPORT_DOCX`, không tự lưu DB       |
+| POST   | `/api/media/upload-image`            | `src/app/api/media/upload-image/route.ts:19`            | Upload ảnh chèn vào block editor lên Cloudinary, chặn role `student`                       |
+| POST   | `/api/discussion/upload-image`       | (xem `docs/editor-rich-content.md` Phase D)             | Ảnh đính kèm thảo luận (khác luồng, không dùng Block Editor)                               |
 
 ## Best practice đã áp dụng
 

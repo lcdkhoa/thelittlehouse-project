@@ -14,11 +14,11 @@ Model dữ liệu (Course/Module/Lesson…) và ownership (`ownerId`) do `src/li
 
 Không có model DB riêng cho "permission" — capability matrix là hằng số trong code (`ROLE_CAPABILITIES`, `src/lib/auth.ts:62-66`). Model liên quan trực tiếp:
 
-| Model | Field quan trọng | Path |
-| --- | --- | --- |
-| `User` | `role` (`admin\|teacher\|student`), `tier`, `tierExpiresAt` | `prisma/schema.prisma` |
-| `AdminAuditLog` | `id`, `actorId`, `actorEmail`, `targetUserId`, `targetEmail`, `action`, `detail (Json)`, `createdAt` | `prisma/schema.prisma:376-390` (`@@map("admin_audit_logs")`) |
-| `Course` / `Module`/`Section`/`Lesson`/`Quiz`/`DiscussionMessage` | mỗi bảng có (trực tiếp hoặc gián tiếp qua `Course.ownerId`) một chủ sở hữu dùng cho ownership check | `prisma/schema.prisma` |
+| Model                                                             | Field quan trọng                                                                                     | Path                                                         |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `User`                                                            | `role` (`admin\|teacher\|student`), `tier`, `tierExpiresAt`                                          | `prisma/schema.prisma`                                       |
+| `AdminAuditLog`                                                   | `id`, `actorId`, `actorEmail`, `targetUserId`, `targetEmail`, `action`, `detail (Json)`, `createdAt` | `prisma/schema.prisma:376-390` (`@@map("admin_audit_logs")`) |
+| `Course` / `Module`/`Section`/`Lesson`/`Quiz`/`DiscussionMessage` | mỗi bảng có (trực tiếp hoặc gián tiếp qua `Course.ownerId`) một chủ sở hữu dùng cho ownership check  | `prisma/schema.prisma`                                       |
 
 `AuthUser`/`AuthContext`/`Role`/`Action`/`Resource`/`AuthError` là các type/class TypeScript thuần, định nghĩa tại `src/lib/auth.ts:17-56`.
 
@@ -56,14 +56,14 @@ Các bước, với vị trí xử lý thật:
 
 ## Điểm vào API / route liên quan
 
-| Method | Path | File | Mô tả |
-| --- | --- | --- | --- |
-| POST | `/api/courses` | `src/app/api/courses/route.ts:32-49` | `requirePermission(req, "create", "course")` — teacher/admin tạo khoá học, không cần ownerId (chưa có dòng để check). |
-| PATCH / DELETE | `/api/courses/[id]` | `src/app/api/courses/[id]/route.ts:38-84` | Lấy `existing.ownerId` từ Prisma trước, rồi `requirePermission(req, "update"/"delete", "course", { ownerId: existing.ownerId })`. |
-| PATCH / DELETE | `/api/lessons/[id]` | `src/app/api/lessons/[id]/route.ts:34-72` | Dùng `getLessonContext(id)` (`src/lib/course-access.ts:75-102`) để lấy `ownerId` xuyên qua `lesson → module → course`, rồi mới `requirePermission(..., "lesson", { ownerId: ctx.ownerId })`. |
-| PUT / DELETE | `/api/lessons/[id]/quiz` | `src/app/api/lessons/[id]/quiz/route.ts:100-167` | Cùng pattern, resource `"quiz"`. GET không qua `requirePermission` (đọc public/gated bằng `getLessonGate`), chỉ PUT/DELETE mới cần quyền teacher/owner. |
-| PATCH | `/api/admin/users/[id]/role` | `src/app/api/admin/users/[id]/role/route.ts:18-54` | Không dùng `requirePermission` (không có resource "admin-only" trong capability matrix) mà dùng `requireAdmin(req)` — guard chặt hơn, chỉ role `admin` mới qua; ghi `AdminAuditLog` qua `logAdminAction`. |
-| POST | `/api/lessons/[id]/discussion` | `src/app/api/lessons/[id]/discussion/route.ts:59-93` | Dùng `requireAuth(req)` (bất kỳ role nào đã đăng nhập đều được post) thay vì `requirePermission`, vì capability không phân biệt theo role ở hành động này — vẫn qua `getLessonGate` để chặn module bị khoá. |
+| Method         | Path                           | File                                                 | Mô tả                                                                                                                                                                                                       |
+| -------------- | ------------------------------ | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST           | `/api/courses`                 | `src/app/api/courses/route.ts:32-49`                 | `requirePermission(req, "create", "course")` — teacher/admin tạo khoá học, không cần ownerId (chưa có dòng để check).                                                                                       |
+| PATCH / DELETE | `/api/courses/[id]`            | `src/app/api/courses/[id]/route.ts:38-84`            | Lấy `existing.ownerId` từ Prisma trước, rồi `requirePermission(req, "update"/"delete", "course", { ownerId: existing.ownerId })`.                                                                           |
+| PATCH / DELETE | `/api/lessons/[id]`            | `src/app/api/lessons/[id]/route.ts:34-72`            | Dùng `getLessonContext(id)` (`src/lib/course-access.ts:75-102`) để lấy `ownerId` xuyên qua `lesson → module → course`, rồi mới `requirePermission(..., "lesson", { ownerId: ctx.ownerId })`.                |
+| PUT / DELETE   | `/api/lessons/[id]/quiz`       | `src/app/api/lessons/[id]/quiz/route.ts:100-167`     | Cùng pattern, resource `"quiz"`. GET không qua `requirePermission` (đọc public/gated bằng `getLessonGate`), chỉ PUT/DELETE mới cần quyền teacher/owner.                                                     |
+| PATCH          | `/api/admin/users/[id]/role`   | `src/app/api/admin/users/[id]/role/route.ts:18-54`   | Không dùng `requirePermission` (không có resource "admin-only" trong capability matrix) mà dùng `requireAdmin(req)` — guard chặt hơn, chỉ role `admin` mới qua; ghi `AdminAuditLog` qua `logAdminAction`.   |
+| POST           | `/api/lessons/[id]/discussion` | `src/app/api/lessons/[id]/discussion/route.ts:59-93` | Dùng `requireAuth(req)` (bất kỳ role nào đã đăng nhập đều được post) thay vì `requirePermission`, vì capability không phân biệt theo role ở hành động này — vẫn qua `getLessonGate` để chặn module bị khoá. |
 
 ## Best practice đã áp dụng
 

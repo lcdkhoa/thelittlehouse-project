@@ -21,32 +21,32 @@ Toàn bộ model khai báo `@@schema("littlehouse")` + `@@map("<tên_bảng_snak
 
 Nhóm theo domain (field liệt kê chỉ những cái quan trọng nhất, không đầy đủ):
 
-| Domain | Model | Field chính | Path |
-|---|---|---|---|
-| Auth | `User` | `id`, `email`, `role` (admin\|teacher\|student), `tier`, `tierExpiresAt` | `prisma/schema.prisma:32` |
-| Auth | `Account`, `Session`, `Verification` | theo convention Better Auth | `prisma/schema.prisma:190,211,228` |
-| Billing | `Plan` | `key` (free\|premium\|ultra), `rank` | `prisma/schema.prisma:79` |
-| Billing | `Feature` | `key`, `valueType` (boolean\|number\|enum) | `prisma/schema.prisma:97` |
-| Billing | `PlanFeature` | `planId+featureId` unique, `enabled`, `value` | `prisma/schema.prisma:116` |
-| Billing | `PlanPrice` | `planId+interval` unique, `amount` | `prisma/schema.prisma:132` |
-| Billing | `Order` | `orderCode` unique, `status` (PENDING→PAID\|FAILED\|EXPIRED\|CANCELED), `provider` | `prisma/schema.prisma:148` |
-| Billing | `SubscriptionEvent` | `type` (GRANT\|RENEW\|UPGRADE\|DOWNGRADE\|EXPIRE\|ADMIN) | `prisma/schema.prisma:174` |
-| Course | `Category` | `slug`, `name` (Json localized), `group` | `prisma/schema.prisma:308` |
-| Course | `Course` | `slug`, `visibility` (DRAFT\|PRIVATE\|PUBLIC), `categoryId`, `level`, `ownerId` | `prisma/schema.prisma:323` |
-| Course | `CourseInvite` | `courseId+email` unique | `prisma/schema.prisma:360` |
-| Course | `Module` | `passwordHash`, `availableFrom/Until` (gating) | `prisma/schema.prisma:417` |
-| Course | `Section` | nhóm bài trong module (tuỳ chọn) | `prisma/schema.prisma:484` |
-| Course | `Lesson` | `type` (READING\|VIDEO\|QUIZ\|DISCUSSION), `completionRule` | `prisma/schema.prisma:439` |
-| Course | `Quiz`, `Question`, `QuestionOption` | | `prisma/schema.prisma:499,517,542` |
-| Progress | `Enrollment` | `userId+courseId` unique, `lastLessonId`, `certUrl` | `prisma/schema.prisma:555` |
-| Progress | `LessonProgress` | `userId+lessonId` unique, `status`, `score` | `prisma/schema.prisma:575` |
-| Progress | `QuizAttempt` | `score`, `passed` | `prisma/schema.prisma:594` |
-| Progress | `DiscussionMessage` | self-relation `parentId` (reply) | `prisma/schema.prisma:609` |
-| Progress | `ModuleUnlock` | `moduleId+userId` unique | `prisma/schema.prisma:630` |
-| Ops | `CourseSetting` | tuỳ chỉnh hiển thị/khoá học per-user | `prisma/schema.prisma:394` |
-| Ops | `AdminAuditLog` | append-only, `action`, `detail` (Json) | `prisma/schema.prisma:376` |
-| Ops | `Notification`, `NotificationReceipt`, `NotificationPreference` | fan-out-on-read | `prisma/schema.prisma:668,700,720` |
-| Ops | `DeviceLoginRequest` | QR cross-device login | `prisma/schema.prisma:737` |
+| Domain   | Model                                                           | Field chính                                                                        | Path                               |
+| -------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------- |
+| Auth     | `User`                                                          | `id`, `email`, `role` (admin\|teacher\|student), `tier`, `tierExpiresAt`           | `prisma/schema.prisma:32`          |
+| Auth     | `Account`, `Session`, `Verification`                            | theo convention Better Auth                                                        | `prisma/schema.prisma:190,211,228` |
+| Billing  | `Plan`                                                          | `key` (free\|premium\|ultra), `rank`                                               | `prisma/schema.prisma:79`          |
+| Billing  | `Feature`                                                       | `key`, `valueType` (boolean\|number\|enum)                                         | `prisma/schema.prisma:97`          |
+| Billing  | `PlanFeature`                                                   | `planId+featureId` unique, `enabled`, `value`                                      | `prisma/schema.prisma:116`         |
+| Billing  | `PlanPrice`                                                     | `planId+interval` unique, `amount`                                                 | `prisma/schema.prisma:132`         |
+| Billing  | `Order`                                                         | `orderCode` unique, `status` (PENDING→PAID\|FAILED\|EXPIRED\|CANCELED), `provider` | `prisma/schema.prisma:148`         |
+| Billing  | `SubscriptionEvent`                                             | `type` (GRANT\|RENEW\|UPGRADE\|DOWNGRADE\|EXPIRE\|ADMIN)                           | `prisma/schema.prisma:174`         |
+| Course   | `Category`                                                      | `slug`, `name` (Json localized), `group`                                           | `prisma/schema.prisma:308`         |
+| Course   | `Course`                                                        | `slug`, `visibility` (DRAFT\|PRIVATE\|PUBLIC), `categoryId`, `level`, `ownerId`    | `prisma/schema.prisma:323`         |
+| Course   | `CourseInvite`                                                  | `courseId+email` unique                                                            | `prisma/schema.prisma:360`         |
+| Course   | `Module`                                                        | `passwordHash`, `availableFrom/Until` (gating)                                     | `prisma/schema.prisma:417`         |
+| Course   | `Section`                                                       | nhóm bài trong module (tuỳ chọn)                                                   | `prisma/schema.prisma:484`         |
+| Course   | `Lesson`                                                        | `type` (READING\|VIDEO\|QUIZ\|DISCUSSION), `completionRule`                        | `prisma/schema.prisma:439`         |
+| Course   | `Quiz`, `Question`, `QuestionOption`                            |                                                                                    | `prisma/schema.prisma:499,517,542` |
+| Progress | `Enrollment`                                                    | `userId+courseId` unique, `lastLessonId`, `certUrl`                                | `prisma/schema.prisma:555`         |
+| Progress | `LessonProgress`                                                | `userId+lessonId` unique, `status`, `score`                                        | `prisma/schema.prisma:575`         |
+| Progress | `QuizAttempt`                                                   | `score`, `passed`                                                                  | `prisma/schema.prisma:594`         |
+| Progress | `DiscussionMessage`                                             | self-relation `parentId` (reply)                                                   | `prisma/schema.prisma:609`         |
+| Progress | `ModuleUnlock`                                                  | `moduleId+userId` unique                                                           | `prisma/schema.prisma:630`         |
+| Ops      | `CourseSetting`                                                 | tuỳ chỉnh hiển thị/khoá học per-user                                               | `prisma/schema.prisma:394`         |
+| Ops      | `AdminAuditLog`                                                 | append-only, `action`, `detail` (Json)                                             | `prisma/schema.prisma:376`         |
+| Ops      | `Notification`, `NotificationReceipt`, `NotificationPreference` | fan-out-on-read                                                                    | `prisma/schema.prisma:668,700,720` |
+| Ops      | `DeviceLoginRequest`                                            | QR cross-device login                                                              | `prisma/schema.prisma:737`         |
 
 Enum quan trọng: `LessonType`, `QuestionType`, `ProgressStatus`, `Visibility`, `CourseLevel`, `NotificationType`, `NotificationAudience` (`prisma/schema.prisma:247-303`, `653-666`).
 
@@ -121,14 +121,14 @@ Các bước, kèm file:dòng xử lý:
 
 Chủ đề này không có route HTTP riêng (nó là hạ tầng), nhưng có "điểm vào" ở tầng script/CLI:
 
-| Lệnh | File cấu hình | Mô tả |
-|---|---|---|
-| `npm run db:generate` | `prisma/schema.prisma` | Sinh lại Prisma Client (`@prisma/client`) sau khi sửa schema — bắt buộc trước khi TypeScript thấy field mới. |
-| `npm run db:migrate` | `prisma.config.ts` | `prisma migrate dev` — tương tác (interactive), tạo + áp dụng migration mới, từ chối chạy non-interactive nếu sẽ làm mất dữ liệu ở bảng không rỗng. |
-| `npm run db:migrate:deploy` | `prisma.config.ts` | `prisma migrate deploy` — áp dụng migration đã có sẵn, non-interactive (dùng cho CI/production, và cho migration viết tay). |
-| `npm run db:seed` | `prisma/seed.ts` (qua `tsx`, khai báo `migrations.seed` trong `prisma.config.ts:13`) | Seed dữ liệu (ví dụ promote `ADMIN_EMAIL` thành admin). |
-| `npm run db:studio` | `prisma.config.ts` | Mở Prisma Studio (GUI xem/sửa data) qua `DIRECT_URL`. |
-| `npm run db:reset` | `prisma.config.ts` | `prisma migrate reset` — xoá sạch DB, chạy lại toàn bộ migration + seed. **Phá huỷ dữ liệu**, chỉ dùng ở dev/staging. |
+| Lệnh                        | File cấu hình                                                                        | Mô tả                                                                                                                                               |
+| --------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run db:generate`       | `prisma/schema.prisma`                                                               | Sinh lại Prisma Client (`@prisma/client`) sau khi sửa schema — bắt buộc trước khi TypeScript thấy field mới.                                        |
+| `npm run db:migrate`        | `prisma.config.ts`                                                                   | `prisma migrate dev` — tương tác (interactive), tạo + áp dụng migration mới, từ chối chạy non-interactive nếu sẽ làm mất dữ liệu ở bảng không rỗng. |
+| `npm run db:migrate:deploy` | `prisma.config.ts`                                                                   | `prisma migrate deploy` — áp dụng migration đã có sẵn, non-interactive (dùng cho CI/production, và cho migration viết tay).                         |
+| `npm run db:seed`           | `prisma/seed.ts` (qua `tsx`, khai báo `migrations.seed` trong `prisma.config.ts:13`) | Seed dữ liệu (ví dụ promote `ADMIN_EMAIL` thành admin).                                                                                             |
+| `npm run db:studio`         | `prisma.config.ts`                                                                   | Mở Prisma Studio (GUI xem/sửa data) qua `DIRECT_URL`.                                                                                               |
+| `npm run db:reset`          | `prisma.config.ts`                                                                   | `prisma migrate reset` — xoá sạch DB, chạy lại toàn bộ migration + seed. **Phá huỷ dữ liệu**, chỉ dùng ở dev/staging.                               |
 
 Tất cả script khai báo tại `package.json:13-18`.
 

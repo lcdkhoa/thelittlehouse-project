@@ -113,8 +113,6 @@ export function computeDowngrade(input: DowngradeInput): DowngradeResult {
   // Integer-exact ratio (see computeGrant): the /30 daily rate cancels.
   const rem = remainingDays(input.currentExpiresAt, input.now);
   const days =
-    input.targetMonthly > 0
-      ? Math.floor((rem * input.currentMonthly) / input.targetMonthly)
-      : 0;
+    input.targetMonthly > 0 ? Math.floor((rem * input.currentMonthly) / input.targetMonthly) : 0;
   return { tier: input.targetTier, expiresAt: addDays(input.now, days) };
 }

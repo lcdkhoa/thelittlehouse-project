@@ -17,12 +17,12 @@ Liên quan trực tiếp: **06-goi-cuoc-va-tinh-nang** (nguồn `PlanPrice`, `ef
 
 File nguồn: `prisma/schema.prisma`. Cả 3 provider (`MOMO`/`VNPAY`/`VIETQR`) dùng chung 1 bảng `Order` — provider chỉ là 1 cột string.
 
-| Model | Field chính | Ghi chú |
-|---|---|---|
-| `Order` | `orderCode` (unique, `LH<timestamp><4 số ngẫu nhiên>`), `provider` ("MOMO"\|"VNPAY"\|"VIETQR"), `status` (PENDING→PAID\|FAILED\|EXPIRED\|CANCELED), `amount`/`currency`, `gatewayTxnRef`, `rawPayload` (Json — lưu nguyên payload IPN để đối soát), `paidAt`, `appliedAt` (chốt idempotency), `expiresAt` (nullable — 15 phút cho MoMo/VNPay, `null` cho VietQR theo D-117) | `prisma/schema.prisma` (model Order, xem `01-co-so-du-lieu.md`) |
-| `SubscriptionEvent` | `type` (GRANT\|RENEW\|UPGRADE\|DOWNGRADE\|EXPIRE\|ADMIN), `fromTier`/`toTier`, `fromExpiresAt`/`toExpiresAt`, `orderId` (null cho downgrade/expire) | Audit log mọi lần đổi tier |
-| `PlanPrice` | `planId+interval` unique, `amount` (VND, giá tháng dùng làm "giá quy đổi ngày") | Nguồn giá server tính — checkout **không bao giờ tin `amount` từ client** |
-| `User` | `tierExpiresAt`, `expiryReminderFor` (chống gửi trùng thông báo 7 ngày) | |
+| Model               | Field chính                                                                                                                                                                                                                                                                                                                                                                 | Ghi chú                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `Order`             | `orderCode` (unique, `LH<timestamp><4 số ngẫu nhiên>`), `provider` ("MOMO"\|"VNPAY"\|"VIETQR"), `status` (PENDING→PAID\|FAILED\|EXPIRED\|CANCELED), `amount`/`currency`, `gatewayTxnRef`, `rawPayload` (Json — lưu nguyên payload IPN để đối soát), `paidAt`, `appliedAt` (chốt idempotency), `expiresAt` (nullable — 15 phút cho MoMo/VNPay, `null` cho VietQR theo D-117) | `prisma/schema.prisma` (model Order, xem `01-co-so-du-lieu.md`)           |
+| `SubscriptionEvent` | `type` (GRANT\|RENEW\|UPGRADE\|DOWNGRADE\|EXPIRE\|ADMIN), `fromTier`/`toTier`, `fromExpiresAt`/`toExpiresAt`, `orderId` (null cho downgrade/expire)                                                                                                                                                                                                                         | Audit log mọi lần đổi tier                                                |
+| `PlanPrice`         | `planId+interval` unique, `amount` (VND, giá tháng dùng làm "giá quy đổi ngày")                                                                                                                                                                                                                                                                                             | Nguồn giá server tính — checkout **không bao giờ tin `amount` từ client** |
+| `User`              | `tierExpiresAt`, `expiryReminderFor` (chống gửi trùng thông báo 7 ngày)                                                                                                                                                                                                                                                                                                     |                                                                           |
 
 ## Luồng xử lý chính
 
@@ -112,16 +112,17 @@ Công thức lõi tại `src/lib/subscription-core.ts`:
   ```
 
   (dòng 99-103 — tính trực tiếp trên số nguyên VND, **không** chia `/30` trước rồi nhân lại, để tránh sai số float — sửa trong D-116, comment "tránh IEEE float drift" ngay tại dòng 97-98).
+
 - `computeDowngrade()` (dòng 112-120): công thức đối xứng, `days = floor(remainingDays × giá_tháng_gói_cũ / giá_tháng_gói_mới)`, gói mới rẻ hơn nên `days` luôn ≥ `remainingDays` (đổi ít ngày mắc thành nhiều ngày rẻ).
 - `effectiveTier()` (dòng 55-64) là "lazy guard": một user còn `tier="premium"` trong DB nhưng `tierExpiresAt` đã qua thì mọi nơi đọc quyền lợi đều thấy họ là `"free"` — không cần đợi cron chạy mới mất quyền.
 
 **Ví dụ số cụ thể** (giá seed: Premium 99.000đ/tháng, Ultra 199.000đ/tháng — `prisma/seed-content/plans.ts`):
 
-| Kịch bản | Input | Tính toán | Kết quả |
-|---|---|---|---|
-| Nâng cấp Premium → Ultra, còn 10 ngày Premium | `rem=10`, `currentMonthly=99000`, `purchasedMonthly=199000`, mua thêm 1 tháng (30 ngày) | `bonusDays = floor(10×99000/199000) = floor(4.97) = 4` | Hạn Ultra mới = hôm nay + 30 + 4 = **34 ngày**, tức được "lời" 4 ngày Ultra từ 10 ngày Premium còn dư |
-| Hạ cấp Ultra → Premium, còn 10 ngày Ultra | `rem=10`, `currentMonthly=199000`, `targetMonthly=99000` | `days = floor(10×199000/99000) = floor(20.1) = 20` | Hạn Premium mới = hôm nay + **20 ngày** (đổi ít ngày gói mắc thành nhiều ngày gói rẻ — value-preserving) |
-| Gia hạn Premium khi còn 15 ngày | `rem=15` (không đụng tới, chỉ cộng dồn) | `expiresAt_mới = expiresAt_cũ + 30 ngày` | Hạn mới = hôm nay + **45 ngày** |
+| Kịch bản                                      | Input                                                                                   | Tính toán                                              | Kết quả                                                                                                  |
+| --------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Nâng cấp Premium → Ultra, còn 10 ngày Premium | `rem=10`, `currentMonthly=99000`, `purchasedMonthly=199000`, mua thêm 1 tháng (30 ngày) | `bonusDays = floor(10×99000/199000) = floor(4.97) = 4` | Hạn Ultra mới = hôm nay + 30 + 4 = **34 ngày**, tức được "lời" 4 ngày Ultra từ 10 ngày Premium còn dư    |
+| Hạ cấp Ultra → Premium, còn 10 ngày Ultra     | `rem=10`, `currentMonthly=199000`, `targetMonthly=99000`                                | `days = floor(10×199000/99000) = floor(20.1) = 20`     | Hạn Premium mới = hôm nay + **20 ngày** (đổi ít ngày gói mắc thành nhiều ngày gói rẻ — value-preserving) |
+| Gia hạn Premium khi còn 15 ngày               | `rem=15` (không đụng tới, chỉ cộng dồn)                                                 | `expiresAt_mới = expiresAt_cũ + 30 ngày`               | Hạn mới = hôm nay + **45 ngày**                                                                          |
 
 Mọi phép chia đều `Math.floor` — làm tròn **xuống**, luôn có lợi cho nhà cung cấp một phần ngày lẻ chứ không làm tròn lên (tài liệu hoá rõ trong spec §6, chấp nhận được vì sai số tối đa < 1 ngày).
 
@@ -145,14 +146,14 @@ Mọi phép chia đều `Math.floor` — làm tròn **xuống**, luôn có lợi
 
 ## Điểm vào API / route liên quan
 
-| Method | Path | File | Mô tả |
-|---|---|---|---|
-| POST | `/api/payments/checkout` | `src/app/api/payments/checkout/route.ts:17` | Tạo `Order(PENDING)`, trả URL redirect có ký (MoMo/VNPay) hoặc chuyển hướng `/order` (VietQR) |
-| GET/POST | `/api/payments/[provider]/ipn` | `src/app/api/payments/[provider]/ipn/route.ts:129,143,147` | Webhook async từ cổng — nguồn sự thật, atomic claim PENDING→PAID |
-| GET | `/api/payments/orders/[orderCode]/status` | `src/app/api/payments/orders/[orderCode]/status/route.ts:11` | Client poll trạng thái đơn (owner-only) — dùng ở `/payment/result` |
-| GET | `/api/payments/orders/by-id/[orderId]` | `src/app/api/payments/orders/by-id/[orderId]/route.ts` | Đọc đơn theo id nội bộ (owner hoặc admin bypass), dùng ở `/order` và admin deep-link (D-115) |
-| POST | `/api/payments/downgrade` | `src/app/api/payments/downgrade/route.ts:10` | Hạ cấp ngay, quy đổi ngày còn lại thành credit — không cần thanh toán |
-| GET | `/api/cron/subscriptions` | `src/app/api/cron/subscriptions/route.ts:10` | Cron ngày: hết hạn tier + nhắc trước 7 ngày, guard bằng `CRON_SECRET` |
+| Method   | Path                                      | File                                                         | Mô tả                                                                                         |
+| -------- | ----------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| POST     | `/api/payments/checkout`                  | `src/app/api/payments/checkout/route.ts:17`                  | Tạo `Order(PENDING)`, trả URL redirect có ký (MoMo/VNPay) hoặc chuyển hướng `/order` (VietQR) |
+| GET/POST | `/api/payments/[provider]/ipn`            | `src/app/api/payments/[provider]/ipn/route.ts:129,143,147`   | Webhook async từ cổng — nguồn sự thật, atomic claim PENDING→PAID                              |
+| GET      | `/api/payments/orders/[orderCode]/status` | `src/app/api/payments/orders/[orderCode]/status/route.ts:11` | Client poll trạng thái đơn (owner-only) — dùng ở `/payment/result`                            |
+| GET      | `/api/payments/orders/by-id/[orderId]`    | `src/app/api/payments/orders/by-id/[orderId]/route.ts`       | Đọc đơn theo id nội bộ (owner hoặc admin bypass), dùng ở `/order` và admin deep-link (D-115)  |
+| POST     | `/api/payments/downgrade`                 | `src/app/api/payments/downgrade/route.ts:10`                 | Hạ cấp ngay, quy đổi ngày còn lại thành credit — không cần thanh toán                         |
+| GET      | `/api/cron/subscriptions`                 | `src/app/api/cron/subscriptions/route.ts:10`                 | Cron ngày: hết hạn tier + nhắc trước 7 ngày, guard bằng `CRON_SECRET`                         |
 
 ## Best practice đã áp dụng
 

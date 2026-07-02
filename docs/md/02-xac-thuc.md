@@ -15,13 +15,13 @@ Toàn site là **login-only** (trừ `/`, `/login`, `/signup`, `/forgot-password
 
 Bảng thuộc schema `littlehouse` (`prisma/schema.prisma`), đúng shape Better Auth yêu cầu:
 
-| Model | Field quan trọng | Ghi chú |
-| --- | --- | --- |
-| `User` (`prisma/schema.prisma:32`) | `id, name, email (unique), emailVerified, image, username, phone, dateOfBirth, gender, role: String? @default("student"), tier: String? @default("free"), tierExpiresAt, banned, banReason, banExpires` | `role`/`tier` là 2 cột tách biệt — không phải enum cứng ở DB (kiểm soát giá trị bằng code, không phải Prisma enum). |
-| `Account` (`prisma/schema.prisma:190`) | `userId, providerId ("credential"|"google"|"microsoft"), accessToken/refreshToken/idToken, password (hashed)` | OAuth + credential trong cùng 1 bảng. |
-| `Session` (`prisma/schema.prisma:211`) | `userId, token (unique), expiresAt, ipAddress, userAgent, impersonatedBy` | `impersonatedBy` phục vụ admin-impersonation (xem `03-phan-quyen-rbac.md`). `ipAddress`/`userAgent` phục vụ liệt kê thiết bị. |
-| `Verification` (`prisma/schema.prisma:228`) | `identifier, value, expiresAt` | Dùng chung cho email-verify, magic-link, reset-password token. |
-| `DeviceLoginRequest` (`prisma/schema.prisma:737`) | `requestId (unique), pollSecret, status (PENDING→APPROVED→CONSUMED|EXPIRED), token, approvedById, userAgent, ipAddress, expiresAt` | Hỗ trợ đăng nhập bằng QR (scan-to-approve), xem mục Luồng bên dưới. |
+| Model                                             | Field quan trọng                                                                                                                                                                                        | Ghi chú                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------- |
+| `User` (`prisma/schema.prisma:32`)                | `id, name, email (unique), emailVerified, image, username, phone, dateOfBirth, gender, role: String? @default("student"), tier: String? @default("free"), tierExpiresAt, banned, banReason, banExpires` | `role`/`tier` là 2 cột tách biệt — không phải enum cứng ở DB (kiểm soát giá trị bằng code, không phải Prisma enum).           |
+| `Account` (`prisma/schema.prisma:190`)            | `userId, providerId ("credential"                                                                                                                                                                       | "google"                                                                                                                      | "microsoft"), accessToken/refreshToken/idToken, password (hashed)`  | OAuth + credential trong cùng 1 bảng. |
+| `Session` (`prisma/schema.prisma:211`)            | `userId, token (unique), expiresAt, ipAddress, userAgent, impersonatedBy`                                                                                                                               | `impersonatedBy` phục vụ admin-impersonation (xem `03-phan-quyen-rbac.md`). `ipAddress`/`userAgent` phục vụ liệt kê thiết bị. |
+| `Verification` (`prisma/schema.prisma:228`)       | `identifier, value, expiresAt`                                                                                                                                                                          | Dùng chung cho email-verify, magic-link, reset-password token.                                                                |
+| `DeviceLoginRequest` (`prisma/schema.prisma:737`) | `requestId (unique), pollSecret, status (PENDING→APPROVED→CONSUMED                                                                                                                                      | EXPIRED), token, approvedById, userAgent, ipAddress, expiresAt`                                                               | Hỗ trợ đăng nhập bằng QR (scan-to-approve), xem mục Luồng bên dưới. |
 
 So với `docs/auth.md` §2: doc mô tả `role: Role @default(student)` (enum Prisma) — **đã lệch với code thật**, code hiện dùng `role: String? @default("student")` (không có Prisma enum `Role`), và có thêm các field `username/phone/dateOfBirth/gender/tier/tierExpiresAt/expiryReminderFor` chưa nằm trong doc gốc (được thêm ở giai đoạn billing sau). Coi code là nguồn sự thật.
 
@@ -100,13 +100,13 @@ flowchart LR
 
 ## Điểm vào API / route liên quan
 
-| Method | Path | File | Mô tả |
-| --- | --- | --- | --- |
-| * | `/api/auth/[...all]` | Better Auth catch-all handler (tạo bởi `nextCookies()` plugin qua Next.js route export chuẩn của Better Auth) | Toàn bộ endpoint chuẩn: sign-up, sign-in, sign-out, session, verify-email, forget/reset-password, magic-link, social callback, admin plugin, one-time-token. |
-| POST | `/api/account/role` | `src/app/api/account/role/route.ts:16` | Đổi role student↔teacher cho user đang đăng nhập; no-op với admin; validate bằng `selfRoleSchema` (`src/lib/validation.ts`). |
-| POST | `/api/device-link` | `src/app/api/device-link/route.ts:18` | Không cần đăng nhập; tạo `DeviceLoginRequest`, set cookie `pollSecret`. |
-| GET | `/api/device-link/[requestId]` | `src/app/api/device-link/[requestId]/route.ts:18` | Poll trạng thái + claim one-time token (chỉ thiết bị tạo request). |
-| POST | `/api/device-link/[requestId]/approve` | `src/app/api/device-link/[requestId]/approve/route.ts:15` | Yêu cầu đăng nhập; approve yêu cầu, gắn one-time token. |
+| Method | Path                                   | File                                                                                                          | Mô tả                                                                                                                                                        |
+| ------ | -------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| \*     | `/api/auth/[...all]`                   | Better Auth catch-all handler (tạo bởi `nextCookies()` plugin qua Next.js route export chuẩn của Better Auth) | Toàn bộ endpoint chuẩn: sign-up, sign-in, sign-out, session, verify-email, forget/reset-password, magic-link, social callback, admin plugin, one-time-token. |
+| POST   | `/api/account/role`                    | `src/app/api/account/role/route.ts:16`                                                                        | Đổi role student↔teacher cho user đang đăng nhập; no-op với admin; validate bằng `selfRoleSchema` (`src/lib/validation.ts`).                                 |
+| POST   | `/api/device-link`                     | `src/app/api/device-link/route.ts:18`                                                                         | Không cần đăng nhập; tạo `DeviceLoginRequest`, set cookie `pollSecret`.                                                                                      |
+| GET    | `/api/device-link/[requestId]`         | `src/app/api/device-link/[requestId]/route.ts:18`                                                             | Poll trạng thái + claim one-time token (chỉ thiết bị tạo request).                                                                                           |
+| POST   | `/api/device-link/[requestId]/approve` | `src/app/api/device-link/[requestId]/approve/route.ts:15`                                                     | Yêu cầu đăng nhập; approve yêu cầu, gắn one-time token.                                                                                                      |
 
 ## Best practice đã áp dụng
 

@@ -235,16 +235,16 @@ CRON_SECRET=$(openssl rand -hex 32)
 
 Adapter thanh toán ở `src/lib/payments/` (đọc env qua `config.ts` với `req()` — thiếu sẽ throw). Luồng **đang chạy là VietQR** (chuyển khoản thủ công + admin duyệt); MoMo/VNPay có adapter nhưng đang ẩn UI, chờ đăng ký doanh nghiệp (Decision Log D-114).
 
-| Biến               | Bắt buộc                | Ghi chú                                                                 |
-| ------------------ | ----------------------- | ---------------------------------------------------------------------- |
-| `ADMIN_EMAIL`      | ✅ (VietQR)             | Nơi nhận email thông báo đơn mới để duyệt. Thiếu → đơn VietQR không tới admin. |
-| `MOMO_PARTNER_CODE`| khi bật MoMo            | MoMo AIO credentials.                                                  |
-| `MOMO_ACCESS_KEY`  | khi bật MoMo            |                                                                        |
-| `MOMO_SECRET_KEY`  | khi bật MoMo            | Ký HMAC-SHA256.                                                        |
-| `MOMO_ENDPOINT`    | khi bật MoMo            | URL create-payment.                                                    |
-| `VNPAY_TMN_CODE`   | khi bật VNPay           | VNPay merchant code.                                                   |
-| `VNPAY_HASH_SECRET`| khi bật VNPay           | Ký HMAC-SHA512.                                                        |
-| `VNPAY_PAY_URL`    | khi bật VNPay           | URL redirect thanh toán.                                               |
+| Biến                | Bắt buộc      | Ghi chú                                                                        |
+| ------------------- | ------------- | ------------------------------------------------------------------------------ |
+| `ADMIN_EMAIL`       | ✅ (VietQR)   | Nơi nhận email thông báo đơn mới để duyệt. Thiếu → đơn VietQR không tới admin. |
+| `MOMO_PARTNER_CODE` | khi bật MoMo  | MoMo AIO credentials.                                                          |
+| `MOMO_ACCESS_KEY`   | khi bật MoMo  |                                                                                |
+| `MOMO_SECRET_KEY`   | khi bật MoMo  | Ký HMAC-SHA256.                                                                |
+| `MOMO_ENDPOINT`     | khi bật MoMo  | URL create-payment.                                                            |
+| `VNPAY_TMN_CODE`    | khi bật VNPay | VNPay merchant code.                                                           |
+| `VNPAY_HASH_SECRET` | khi bật VNPay | Ký HMAC-SHA512.                                                                |
+| `VNPAY_PAY_URL`     | khi bật VNPay | URL redirect thanh toán.                                                       |
 
 > Số tài khoản nhận VietQR (VCB `1033229653`) hiện **hardcode** trong `src/app/order/page.tsx` — cân nhắc chuyển ra env khi cần đổi.
 
@@ -252,10 +252,10 @@ Adapter thanh toán ở `src/lib/payments/` (đọc env qua `config.ts` với `r
 
 ## 12. Khác
 
-| Biến             | Bắt buộc            | Ghi chú                                                                        |
-| ---------------- | ------------------- | ------------------------------------------------------------------------------ |
-| `YTB_API_KEY`    | khi dùng auto-fill  | YouTube Data API key cho `GET /api/media/video-duration` (tự điền thời lượng video). |
-| `CERT_FONT_PATH` | khi tạo chứng chỉ   | Đường dẫn font cho `src/lib/cert-generator.ts` (sinh PDF chứng chỉ).            |
+| Biến             | Bắt buộc           | Ghi chú                                                                              |
+| ---------------- | ------------------ | ------------------------------------------------------------------------------------ |
+| `YTB_API_KEY`    | khi dùng auto-fill | YouTube Data API key cho `GET /api/media/video-duration` (tự điền thời lượng video). |
+| `CERT_FONT_PATH` | khi tạo chứng chỉ  | Đường dẫn font cho `src/lib/cert-generator.ts` (sinh PDF chứng chỉ).                 |
 
 ---
 

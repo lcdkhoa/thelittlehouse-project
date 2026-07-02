@@ -262,8 +262,7 @@ export default function CoursesIndexClient({
                       px: 2,
                       borderRadius: "10px",
                       border: "1px solid",
-                      borderColor: (theme) =>
-                        theme.palette.divider,
+                      borderColor: (theme) => theme.palette.divider,
                       backgroundColor: (theme) =>
                         theme.palette.mode === "dark"
                           ? "rgba(255, 255, 255, 0.02)"
@@ -403,8 +402,7 @@ export default function CoursesIndexClient({
                       px: 2,
                       borderRadius: "10px",
                       border: "1px solid",
-                      borderColor: (theme) =>
-                        theme.palette.divider,
+                      borderColor: (theme) => theme.palette.divider,
                       backgroundColor: (theme) =>
                         theme.palette.mode === "dark"
                           ? "rgba(255, 255, 255, 0.02)"
@@ -623,8 +621,7 @@ export default function CoursesIndexClient({
                       display: "flex",
                       flexDirection: "column",
                       border: "1px solid",
-                      borderColor: (theme) =>
-                        theme.palette.divider,
+                      borderColor: (theme) => theme.palette.divider,
                       bgcolor: (theme) => (theme.palette.mode === "dark" ? "#181A2E" : "#ffffff"),
                       transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                       "&:hover": {

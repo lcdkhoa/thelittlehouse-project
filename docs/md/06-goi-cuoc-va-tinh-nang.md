@@ -12,6 +12,7 @@ Entitlements trả lời câu hỏi **"gói cước của user này mở khoá �
 Một `admin` vẫn có thể có `tier = "free"` trên DB, nhưng entitlement resolver luôn cho admin giá trị hào phóng nhất (xem mục Resolver) — **admin bypass tier check**, không phải vì admin có tier cao mà vì luật nghiệp vụ nói admin không nên bị khoá tính năng.
 
 Module này là nền tảng cho:
+
 - `07-thanh-toan-thu-cong.md` (VietQR) và `08-thanh-toan-tu-dong.md` (MoMo/VNPay) — chúng chỉ đổi `user.tier`/`tierExpiresAt`; **cách tier đó biến thành quyền dùng tính năng nằm ở đây**, hai doc kia sẽ link sang thay vì lặp lại.
 - `02-xac-thuc.md` — hook `session.create.after` dùng `getLimitForTier` để giới hạn số thiết bị đăng nhập (`device_limit`).
 - `04-ghi-danh-hoc.md` — cap sĩ số lớp học (`max_students_per_course`) theo tier của **chủ khoá học**, không phải người học.
@@ -20,13 +21,13 @@ Module này là nền tảng cho:
 
 Tất cả thuộc schema `littlehouse` (`prisma/schema.prisma`):
 
-| Model | Field quan trọng | Ghi chú |
-| --- | --- | --- |
-| `Plan` (`prisma/schema.prisma:79-95`) | `key` (unique, `"free"\|"premium"\|"ultra"`), `name`, `rank` (0/1/2 — chọn plan rẻ nhất mở khoá 1 tính năng), `priceAmount` (cũ, VNĐ, null=free), `isActive` | `rank` là cơ sở để `resolveRequiredPlan` tìm plan rẻ nhất unlock 1 feature. |
-| `Feature` (`prisma/schema.prisma:97-114`) | `key` (unique, đối chiếu `FEATURES` trong code), `enabled` (soft-disable toàn cục cho MỌI plan), `valueType` (`"boolean"\|"number"\|"enum"`), `enumOptions: String[]`, `unit` (hiển thị `/pricing`) | `enabled=false` khoá tính năng cho tất cả plan kể cả admin — dùng khi cần tắt khẩn cấp một tính năng lỗi. |
-| `PlanFeature` (`prisma/schema.prisma:116-128`) | `planId`, `featureId`, `enabled`, `value: String?` (số/enum theo plan; null nếu boolean) | Bảng "ô" của ma trận plan×feature; `@@unique([planId, featureId])`. Admin sửa qua UI, không code. |
-| `PlanPrice` (`prisma/schema.prisma:130-145`) | `planId`, `interval` (`"MONTH"\|"YEAR"`), `amount` (VNĐ), `isActive` | Nguồn giá thật cho checkout & daily-rate proration (xem `08-thanh-toan-tu-dong.md` §6); `PricingTable` (`src/app/pricing/PricingTable.tsx:29,75`) chỉ đọc `MONTH`. |
-| `User` (`prisma/schema.prisma:41-46`) | `role: String? @default("student")`, `tier: String? @default("free")`, `tierExpiresAt: DateTime?` | Tier "hết hạn" (`tierExpiresAt` đã qua) phải được quy về `"free"` bằng `effectiveTier()` (`src/lib/subscription-core.ts:55-64`) — **không đọc `user.tier` thô**. |
+| Model                                          | Field quan trọng                                                                                                                                                                                    | Ghi chú                                                                                                                                                            |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Plan` (`prisma/schema.prisma:79-95`)          | `key` (unique, `"free"\|"premium"\|"ultra"`), `name`, `rank` (0/1/2 — chọn plan rẻ nhất mở khoá 1 tính năng), `priceAmount` (cũ, VNĐ, null=free), `isActive`                                        | `rank` là cơ sở để `resolveRequiredPlan` tìm plan rẻ nhất unlock 1 feature.                                                                                        |
+| `Feature` (`prisma/schema.prisma:97-114`)      | `key` (unique, đối chiếu `FEATURES` trong code), `enabled` (soft-disable toàn cục cho MỌI plan), `valueType` (`"boolean"\|"number"\|"enum"`), `enumOptions: String[]`, `unit` (hiển thị `/pricing`) | `enabled=false` khoá tính năng cho tất cả plan kể cả admin — dùng khi cần tắt khẩn cấp một tính năng lỗi.                                                          |
+| `PlanFeature` (`prisma/schema.prisma:116-128`) | `planId`, `featureId`, `enabled`, `value: String?` (số/enum theo plan; null nếu boolean)                                                                                                            | Bảng "ô" của ma trận plan×feature; `@@unique([planId, featureId])`. Admin sửa qua UI, không code.                                                                  |
+| `PlanPrice` (`prisma/schema.prisma:130-145`)   | `planId`, `interval` (`"MONTH"\|"YEAR"`), `amount` (VNĐ), `isActive`                                                                                                                                | Nguồn giá thật cho checkout & daily-rate proration (xem `08-thanh-toan-tu-dong.md` §6); `PricingTable` (`src/app/pricing/PricingTable.tsx:29,75`) chỉ đọc `MONTH`. |
+| `User` (`prisma/schema.prisma:41-46`)          | `role: String? @default("student")`, `tier: String? @default("free")`, `tierExpiresAt: DateTime?`                                                                                                   | Tier "hết hạn" (`tierExpiresAt` đã qua) phải được quy về `"free"` bằng `effectiveTier()` (`src/lib/subscription-core.ts:55-64`) — **không đọc `user.tier` thô**.   |
 
 ## Luồng xử lý chính
 
@@ -81,14 +82,14 @@ flowchart TD
 
 ## Điểm vào API / route liên quan
 
-| Method | Path | File | Mô tả |
-| --- | --- | --- | --- |
-| GET | `/pricing` | `src/app/pricing/page.tsx:23-86` | Trang public, đọc `Plan`+`PlanFeature`+`PlanPrice` trực tiếp (không qua cache 60s của `getCatalog`) để hiển thị bảng so sánh; đánh dấu plan hiện tại của user đăng nhập qua `effectiveTier`. |
-| POST | `/api/courses` | `src/app/api/courses/route.ts:32-45` | Chỉ RBAC (`requirePermission(create, course)`) — **không** còn gate theo gói; cap tổng số khoá học (`max_courses`) đã được bỏ. |
-| POST | `/api/courses/[id]/enroll` | `src/app/api/courses/[id]/enroll/route.ts:19-83` | Gate `getLimitForTier(ownerTier, FEATURES.MAX_STUDENTS_PER_COURSE)` — cap sĩ số theo tier chủ khoá học, trả 403 thường (không upsell). |
-| PATCH/POST | `/api/lessons/[id]/quiz/submit` | `src/app/api/lessons/[id]/quiz/submit/route.ts:152-166` | Gate `requireWithin(FEATURES.QUIZ_RETRIES, used)` chỉ áp dụng cho lesson type `QUIZ` (không áp dụng câu hỏi checkpoint trong VIDEO); re-check trong transaction. |
-| POST | `/api/lessons/[id]/quiz/import-docx` | `src/app/api/lessons/[id]/quiz/import-docx/route.ts:25-27` | Gate tĩnh qua `withFeature(FEATURES.QUIZ_IMPORT_DOCX, handler)`. |
-| (Better Auth hook, không phải route) | `session.create.after` | `src/lib/auth-server.ts:153-186` | Dùng `getLimitForTier(tier, FEATURES.DEVICE_LIMIT)` để evict session vượt hạn mức thiết bị. |
+| Method                               | Path                                 | File                                                       | Mô tả                                                                                                                                                                                        |
+| ------------------------------------ | ------------------------------------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET                                  | `/pricing`                           | `src/app/pricing/page.tsx:23-86`                           | Trang public, đọc `Plan`+`PlanFeature`+`PlanPrice` trực tiếp (không qua cache 60s của `getCatalog`) để hiển thị bảng so sánh; đánh dấu plan hiện tại của user đăng nhập qua `effectiveTier`. |
+| POST                                 | `/api/courses`                       | `src/app/api/courses/route.ts:32-45`                       | Chỉ RBAC (`requirePermission(create, course)`) — **không** còn gate theo gói; cap tổng số khoá học (`max_courses`) đã được bỏ.                                                               |
+| POST                                 | `/api/courses/[id]/enroll`           | `src/app/api/courses/[id]/enroll/route.ts:19-83`           | Gate `getLimitForTier(ownerTier, FEATURES.MAX_STUDENTS_PER_COURSE)` — cap sĩ số theo tier chủ khoá học, trả 403 thường (không upsell).                                                       |
+| PATCH/POST                           | `/api/lessons/[id]/quiz/submit`      | `src/app/api/lessons/[id]/quiz/submit/route.ts:152-166`    | Gate `requireWithin(FEATURES.QUIZ_RETRIES, used)` chỉ áp dụng cho lesson type `QUIZ` (không áp dụng câu hỏi checkpoint trong VIDEO); re-check trong transaction.                             |
+| POST                                 | `/api/lessons/[id]/quiz/import-docx` | `src/app/api/lessons/[id]/quiz/import-docx/route.ts:25-27` | Gate tĩnh qua `withFeature(FEATURES.QUIZ_IMPORT_DOCX, handler)`.                                                                                                                             |
+| (Better Auth hook, không phải route) | `session.create.after`               | `src/lib/auth-server.ts:153-186`                           | Dùng `getLimitForTier(tier, FEATURES.DEVICE_LIMIT)` để evict session vượt hạn mức thiết bị.                                                                                                  |
 
 ## Best practice đã áp dụng
 

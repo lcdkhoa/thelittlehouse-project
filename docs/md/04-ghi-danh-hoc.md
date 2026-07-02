@@ -16,15 +16,15 @@ Liên quan trực tiếp: **02-xac-thuc** (ai là `viewer`), **03-phan-quyen-rba
 
 File nguồn: `prisma/schema.prisma`.
 
-| Model | Field chính | Path |
-|---|---|---|
-| `Course` | `visibility` (`DRAFT`\|`PRIVATE`\|`PUBLIC`), `ownerId` | `prisma/schema.prisma:340` (field), enum tại `prisma/schema.prisma:277-283` |
-| `CourseInvite` | `courseId+email` unique, `invitedBy`, **không có field hết hạn** | `prisma/schema.prisma:360-372` |
-| `Module` | `passwordHash`, `availableFrom`, `availableUntil` (gating, null = mở) | `prisma/schema.prisma:424-427` |
-| `ModuleUnlock` | `moduleId+userId` unique, `unlockedAt` | `prisma/schema.prisma:630-642` |
-| `Enrollment` | `userId+courseId` unique, `lastLessonId` (resume), `certUrl`/`certIssuedAt` | `prisma/schema.prisma:555-573` |
-| `LessonProgress` | `userId+lessonId` unique, `status` (`IN_PROGRESS`\|`COMPLETED` — **không có `NOT_STARTED` trong enum**, đó là giá trị suy ra ở tầng đọc khi thiếu row), `score` | `prisma/schema.prisma:575-592`, enum `ProgressStatus` tại `266-271` |
-| `QuizAttempt` | `score`, `passed` — lịch sử mỗi lần nộp quiz (dùng cho `quiz_retries`, xem 06) | `prisma/schema.prisma:594-607` |
+| Model            | Field chính                                                                                                                                                     | Path                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `Course`         | `visibility` (`DRAFT`\|`PRIVATE`\|`PUBLIC`), `ownerId`                                                                                                          | `prisma/schema.prisma:340` (field), enum tại `prisma/schema.prisma:277-283` |
+| `CourseInvite`   | `courseId+email` unique, `invitedBy`, **không có field hết hạn**                                                                                                | `prisma/schema.prisma:360-372`                                              |
+| `Module`         | `passwordHash`, `availableFrom`, `availableUntil` (gating, null = mở)                                                                                           | `prisma/schema.prisma:424-427`                                              |
+| `ModuleUnlock`   | `moduleId+userId` unique, `unlockedAt`                                                                                                                          | `prisma/schema.prisma:630-642`                                              |
+| `Enrollment`     | `userId+courseId` unique, `lastLessonId` (resume), `certUrl`/`certIssuedAt`                                                                                     | `prisma/schema.prisma:555-573`                                              |
+| `LessonProgress` | `userId+lessonId` unique, `status` (`IN_PROGRESS`\|`COMPLETED` — **không có `NOT_STARTED` trong enum**, đó là giá trị suy ra ở tầng đọc khi thiếu row), `score` | `prisma/schema.prisma:575-592`, enum `ProgressStatus` tại `266-271`         |
+| `QuizAttempt`    | `score`, `passed` — lịch sử mỗi lần nộp quiz (dùng cho `quiz_retries`, xem 06)                                                                                  | `prisma/schema.prisma:594-607`                                              |
 
 **Lưu ý khác biệt với `docs/enrollment.md`:** doc gốc mô tả `Enrollment` chỉ có `id/userId/courseId/enrolledAt/lastLessonId`. Schema hiện tại đã thêm `certUrl`/`certIssuedAt` (chứng chỉ hoàn thành, Phase 9/D-46) — doc gốc chưa cập nhật mục này. `ProgressStatus` cũng không có giá trị `NOT_STARTED` như doc ngụ ý ở bảng "Điều khiển UI" — `NOT_STARTED` chỉ là default suy ra khi không tìm thấy `LessonProgress` row (`src/utils/get-course-player.ts:159`), không phải giá trị lưu trong DB.
 
@@ -117,17 +117,17 @@ Mở khoá mật khẩu: `POST /api/modules/[id]/unlock` (`src/app/api/modules/[
 
 ## Điểm vào API / route liên quan
 
-| Method | Path | File | Mô tả |
-|---|---|---|---|
-| POST | `/api/courses/[id]/enroll` | `src/app/api/courses/[id]/enroll/route.ts:19` | Ghi danh thủ công; áp `max_students_per_course` cho lần ghi danh đầu tiên (không áp cho owner/admin/re-enroll) |
-| GET | `/api/courses/[id]/invites` | `src/app/api/courses/[id]/invites/route.ts:19` | Danh sách email đã mời (PRIVATE course) — owner/admin only |
-| POST | `/api/courses/[id]/invites` | `src/app/api/courses/[id]/invites/route.ts:39` | Thêm email vào allowlist (idempotent), gửi notification nếu email đã có tài khoản |
-| DELETE | `/api/courses/[id]/invites/[inviteId]` | `src/app/api/courses/[id]/invites/[inviteId]/route.ts:15` | Thu hồi 1 lời mời (không thu hồi enrollment đã có) |
-| POST | `/api/modules/[id]/unlock` | `src/app/api/modules/[id]/unlock/route.ts:19` | Xác thực mật khẩu module → tạo `ModuleUnlock` |
-| POST | `/api/lessons/[id]/resume` | `src/app/api/lessons/[id]/resume/route.ts:17` | Auto-enroll nhẹ + cập nhật `lastLessonId` khi mở bài |
-| POST | `/api/lessons/[id]/progress` | `src/app/api/lessons/[id]/progress/route.ts:17` | Ghi `LessonProgress`, auto-enroll, trigger cấp chứng chỉ |
-| GET | `/api/account/courses` | `src/app/api/account/courses/route.ts:12` | Danh sách khoá đã ghi danh + trạng thái chứng chỉ (tab Certificates/`/account`) |
-| POST | `/api/admin/courses/[id]/reset-progress` | `src/app/api/admin/courses/[id]/reset-progress/route.ts:17` | Admin xoá `LessonProgress` (giữ nguyên `Enrollment`), scope theo `userId`/`lessonId` |
+| Method | Path                                     | File                                                        | Mô tả                                                                                                          |
+| ------ | ---------------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| POST   | `/api/courses/[id]/enroll`               | `src/app/api/courses/[id]/enroll/route.ts:19`               | Ghi danh thủ công; áp `max_students_per_course` cho lần ghi danh đầu tiên (không áp cho owner/admin/re-enroll) |
+| GET    | `/api/courses/[id]/invites`              | `src/app/api/courses/[id]/invites/route.ts:19`              | Danh sách email đã mời (PRIVATE course) — owner/admin only                                                     |
+| POST   | `/api/courses/[id]/invites`              | `src/app/api/courses/[id]/invites/route.ts:39`              | Thêm email vào allowlist (idempotent), gửi notification nếu email đã có tài khoản                              |
+| DELETE | `/api/courses/[id]/invites/[inviteId]`   | `src/app/api/courses/[id]/invites/[inviteId]/route.ts:15`   | Thu hồi 1 lời mời (không thu hồi enrollment đã có)                                                             |
+| POST   | `/api/modules/[id]/unlock`               | `src/app/api/modules/[id]/unlock/route.ts:19`               | Xác thực mật khẩu module → tạo `ModuleUnlock`                                                                  |
+| POST   | `/api/lessons/[id]/resume`               | `src/app/api/lessons/[id]/resume/route.ts:17`               | Auto-enroll nhẹ + cập nhật `lastLessonId` khi mở bài                                                           |
+| POST   | `/api/lessons/[id]/progress`             | `src/app/api/lessons/[id]/progress/route.ts:17`             | Ghi `LessonProgress`, auto-enroll, trigger cấp chứng chỉ                                                       |
+| GET    | `/api/account/courses`                   | `src/app/api/account/courses/route.ts:12`                   | Danh sách khoá đã ghi danh + trạng thái chứng chỉ (tab Certificates/`/account`)                                |
+| POST   | `/api/admin/courses/[id]/reset-progress` | `src/app/api/admin/courses/[id]/reset-progress/route.ts:17` | Admin xoá `LessonProgress` (giữ nguyên `Enrollment`), scope theo `userId`/`lessonId`                           |
 
 ## Best practice đã áp dụng
 

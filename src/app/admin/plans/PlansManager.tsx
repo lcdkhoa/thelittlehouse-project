@@ -8,10 +8,8 @@ import DeleteIcon from "@mui/icons-material/DeleteOutlined";
 import {
   Box,
   Button,
+  Chip,
   IconButton,
-  List,
-  ListItem,
-  ListItemText,
   MenuItem,
   Paper,
   Stack,
@@ -26,6 +24,7 @@ import {
 } from "@/configs/features";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { formatVnd } from "@/utils/format";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernToggle from "@/components/ModernToggle";
 import ConfirmDialog from "./ConfirmDialog";
@@ -61,7 +60,7 @@ export default function PlansManager({
   enabledCells: string[];
   cellValues: Record<string, string>;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const snackbar = useSnackbar();
   const router = useRouter();
   const [cells, setCells] = useState<Set<string>>(new Set(enabledCells));
@@ -223,6 +222,64 @@ export default function PlansManager({
     );
   }
 
+  // Plans list columns: name/key, rank, live monthly price (PlanPrice), status, actions.
+  const planColumns: ModernTableColumn<PlanData>[] = [
+    {
+      key: "name",
+      title: t("admin.plans.colName"),
+      renderFn: (p) => (
+        <>
+          <Typography variant="body2">{p.name}</Typography>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {p.key}
+          </Typography>
+        </>
+      ),
+    },
+    { key: "rank", title: t("admin.plans.colRank"), align: "center" },
+    {
+      key: "price",
+      title: t("admin.plans.colPrice"),
+      align: "right",
+      renderFn: (p) =>
+        p.monthlyAmount == null ? t("admin.plans.freePrice") : formatVnd(p.monthlyAmount, locale),
+    },
+    {
+      key: "status",
+      title: t("admin.plans.colStatus"),
+      align: "center",
+      renderFn: (p) =>
+        p.isActive ? (
+          <Chip size="small" variant="outlined" color="success" label={t("admin.plans.pActive")} />
+        ) : (
+          <Chip size="small" color="warning" label={t("admin.plans.inactive")} />
+        ),
+    },
+    {
+      key: "actions",
+      title: t("admin.plans.colActions"),
+      align: "right",
+      renderFn: (p) => (
+        <>
+          <IconButton
+            size="small"
+            aria-label={t("admin.plans.edit")}
+            onClick={() => setPlanDialog({ open: true, initial: p })}
+          >
+            <EditIcon fontSize="small" />
+          </IconButton>
+          <IconButton
+            size="small"
+            aria-label={t("admin.plans.delete")}
+            onClick={() => setConfirm({ id: p.id, message: t("admin.plans.confirmDeletePlan") })}
+          >
+            <DeleteIcon fontSize="small" />
+          </IconButton>
+        </>
+      ),
+    },
+  ];
+
   // Feature-name column + one value column per plan (columns are data-driven).
   const matrixColumns: ModernTableColumn<MatrixRow>[] = [
     {
@@ -258,36 +315,13 @@ export default function PlansManager({
             {t("admin.plans.newPlan")}
           </Button>
         </Box>
-        <List dense>
-          {plans.map((p) => (
-            <ListItem
-              key={p.id}
-              secondaryAction={
-                <>
-                  <IconButton
-                    aria-label={t("admin.plans.edit")}
-                    onClick={() => setPlanDialog({ open: true, initial: p })}
-                  >
-                    <EditIcon />
-                  </IconButton>
-                  <IconButton
-                    aria-label={t("admin.plans.delete")}
-                    onClick={() =>
-                      setConfirm({ id: p.id, message: t("admin.plans.confirmDeletePlan") })
-                    }
-                  >
-                    <DeleteIcon />
-                  </IconButton>
-                </>
-              }
-            >
-              <ListItemText
-                primary={`${p.name} (${p.key})`}
-                secondary={t("admin.plans.rankLabel", { rank: p.rank })}
-              />
-            </ListItem>
-          ))}
-        </List>
+        <ModernTable<PlanData>
+          columns={planColumns}
+          data={plans}
+          rowKey={(p) => p.id}
+          paginated={false}
+          emptyMessage={t("admin.plans.emptyPlans")}
+        />
       </Paper>
 
       {/* Feature-plan value matrix. Features come from code (FEATURE_REGISTRY),

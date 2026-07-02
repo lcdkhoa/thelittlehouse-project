@@ -1,60 +1,73 @@
 <!doctype html>
 <html lang="vi">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Gói cước &amp; quản lý tính năng — Blueprint kỹ thuật Littlehouse</title>
-<link rel="stylesheet" href="assets/style.css" />
-<script type="module">
-  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
-  mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
-</script>
-</head>
-<body>
-<header class="doc-header">
-  <div class="inner">
-    <p class="eyebrow">Blueprint kỹ thuật Littlehouse · Phần 06/08</p>
-    <h1>Gói cước &amp; quản lý tính năng (Subscription / Entitlements)</h1>
-    <p class="lede">Cơ chế quyết định "gói cước của bạn dùng được những gì" — tách bạch hoàn toàn với "công việc của bạn được phép làm gì". Đây là nền tảng cho toàn bộ hệ thống thanh toán ở hai phần tiếp theo.</p>
-  </div>
-</header>
-<nav class="breadcrumb"><div class="inner"><a href="00-tong-quan.html">← Quay lại Mục lục</a></div></nav>
-<main class="container">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Gói cước &amp; quản lý tính năng — Blueprint kỹ thuật Littlehouse</title>
+    <link rel="stylesheet" href="assets/style.css" />
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+    </script>
+  </head>
+  <body>
+    <header class="doc-header">
+      <div class="inner">
+        <p class="eyebrow">Blueprint kỹ thuật Littlehouse · Phần 06/08</p>
+        <h1>Gói cước &amp; quản lý tính năng (Subscription / Entitlements)</h1>
+        <p class="lede">
+          Cơ chế quyết định "gói cước của bạn dùng được những gì" — tách bạch hoàn toàn với "công
+          việc của bạn được phép làm gì". Đây là nền tảng cho toàn bộ hệ thống thanh toán ở hai phần
+          tiếp theo.
+        </p>
+      </div>
+    </header>
+    <nav class="breadcrumb">
+      <div class="inner"><a href="00-tong-quan.html">← Quay lại Mục lục</a></div>
+    </nav>
+    <main class="container">
+      <h2>1. Tóm tắt</h2>
+      <p>
+        Hãy tưởng tượng Littlehouse như một toà nhà văn phòng. <strong>Vai trò (role)</strong> giống
+        như chức danh của bạn — bạn là lễ tân, nhân viên hay giám đốc quyết định bạn được mở cửa
+        phòng nào, ký duyệt giấy tờ gì. Còn <strong>gói cước (tier)</strong> giống như hạng thẻ
+        thành viên của một phòng gym trong cùng toà nhà đó — thẻ thường, thẻ vàng hay thẻ kim cương
+        quyết định bạn được dùng máy tập nào, tối đa mấy buổi PT một tháng, có được ưu tiên đặt lịch
+        hay không. Hai thứ này độc lập nhau: một quản lý cấp cao (role cao) hoàn toàn có thể chỉ mua
+        thẻ gym thường (tier thấp) — dù ở Littlehouse, quản trị viên (admin) luôn được đối xử như
+        đang cầm thẻ kim cương, để họ không bao giờ bị chặn khi cần kiểm tra hay hỗ trợ hệ thống.
+      </p>
+      <p>
+        Toàn bộ "menu tính năng nào thuộc hạng thẻ nào" được khai báo tập trung ở một chỗ duy nhất
+        trong code (<span class="file-ref">src/configs/features.ts</span>), rồi giá trị cụ thể cho
+        từng hạng thẻ (bật/tắt, hay một con số như "tối đa 30 học sinh mỗi lớp") được lưu trong cơ
+        sở dữ liệu để đội vận hành có thể chỉnh mà không cần lập trình viên sửa code và deploy lại.
+      </p>
 
-<h2>1. Tóm tắt</h2>
-<p>
-Hãy tưởng tượng Littlehouse như một toà nhà văn phòng. <strong>Vai trò (role)</strong> giống như chức danh của bạn —
-bạn là lễ tân, nhân viên hay giám đốc quyết định bạn được mở cửa phòng nào, ký duyệt giấy tờ gì. Còn
-<strong>gói cước (tier)</strong> giống như hạng thẻ thành viên của một phòng gym trong cùng toà nhà đó — thẻ thường,
-thẻ vàng hay thẻ kim cương quyết định bạn được dùng máy tập nào, tối đa mấy buổi PT một tháng, có được ưu tiên đặt
-lịch hay không. Hai thứ này độc lập nhau: một quản lý cấp cao (role cao) hoàn toàn có thể chỉ mua thẻ gym thường
-(tier thấp) — dù ở Littlehouse, quản trị viên (admin) luôn được đối xử như đang cầm thẻ kim cương, để họ không bao giờ
-bị chặn khi cần kiểm tra hay hỗ trợ hệ thống.
-</p>
-<p>
-Toàn bộ "menu tính năng nào thuộc hạng thẻ nào" được khai báo tập trung ở một chỗ duy nhất trong code
-(<span class="file-ref">src/configs/features.ts</span>), rồi giá trị cụ thể cho từng hạng thẻ (bật/tắt, hay một con số
-như "tối đa 30 học sinh mỗi lớp") được lưu trong cơ sở dữ liệu để đội vận hành có thể chỉnh mà không cần lập trình viên sửa code
-và deploy lại.
-</p>
+      <h2>2. Vấn đề cần giải quyết / bối cảnh</h2>
+      <p>
+        Một nền tảng có thu phí luôn cần trả lời câu hỏi: "user này được dùng tính năng X hay không,
+        và nếu được thì tối đa bao nhiêu?". Nếu không có một cơ chế thống nhất, mỗi lập trình viên
+        sẽ tự viết kiểm tra kiểu
+        <code>if (user.tier === "premium")</code> rải rác khắp nơi — rất dễ gõ sai tên gói, khó tìm
+        lại khi cần đổi giá, và không có cách nào cho đội vận hành tự điều chỉnh mà không đụng vào
+        code.
+      </p>
+      <p>
+        Littlehouse giải quyết bằng ba lớp tách bạch: (1) một
+        <strong>danh mục (registry)</strong> trong code định nghĩa tính năng nào tồn tại và kiểu dữ
+        liệu của nó, (2) một <strong>ma trận trong database</strong> cho biết plan nào bật/tắt/giới
+        hạn tính năng đó bao nhiêu — admin sửa được qua giao diện quản trị, và (3) một tập
+        <strong>hàm truy cập chuẩn</strong> mà mọi route/component phải đi qua, không được tự ý đọc
+        thẳng cột <code>tier</code>.
+      </p>
 
-<h2>2. Vấn đề cần giải quyết / bối cảnh</h2>
-<p>
-Một nền tảng có thu phí luôn cần trả lời câu hỏi: "user này được dùng tính năng X hay không, và nếu được thì tối đa
-bao nhiêu?". Nếu không có một cơ chế thống nhất, mỗi lập trình viên sẽ tự viết kiểm tra kiểu
-<code>if (user.tier === "premium")</code> rải rác khắp nơi — rất dễ gõ sai tên gói, khó tìm lại khi cần đổi giá,
-và không có cách nào cho đội vận hành tự điều chỉnh mà không đụng vào code.
-</p>
-<p>
-Littlehouse giải quyết bằng ba lớp tách bạch: (1) một <strong>danh mục (registry)</strong> trong code định nghĩa tính
-năng nào tồn tại và kiểu dữ liệu của nó, (2) một <strong>ma trận trong database</strong> cho biết plan nào bật/tắt/giới
-hạn tính năng đó bao nhiêu — admin sửa được qua giao diện quản trị, và (3) một tập <strong>hàm truy cập chuẩn</strong>
-mà mọi route/component phải đi qua, không được tự ý đọc thẳng cột <code>tier</code>.
-</p>
-
-<h2>3. Kiến trúc &amp; luồng hoạt động</h2>
-<p>Luồng tổng quát: registry trong code → dữ liệu ma trận plan trong DB → bộ nhớ đệm 60 giây → hàm giải quyết (resolver) → các "cổng" (gate) dùng ở API và giao diện.</p>
-<pre class="mermaid">
+      <h2>3. Kiến trúc &amp; luồng hoạt động</h2>
+      <p>
+        Luồng tổng quát: registry trong code → dữ liệu ma trận plan trong DB → bộ nhớ đệm 60 giây →
+        hàm giải quyết (resolver) → các "cổng" (gate) dùng ở API và giao diện.
+      </p>
+      <pre class="mermaid">
 flowchart LR
     A["FEATURE_REGISTRY (code)\nkey + kiểu dữ liệu + giá trị mặc định an toàn"] -->|đối chiếu key| B["Feature (DB)\nadmin bật/tắt, đặt kiểu"]
     B --> C["PlanFeature (DB)\nma trận: plan nào bật gì, giới hạn bao nhiêu"]
@@ -65,177 +78,462 @@ flowchart LR
     F --> H["requireFeature / getLimit / requireWithin\n(server, chặn hoặc cho qua)"]
     G --> H
     H --> I["useFeature / FeatureGate\n(client, ẩn/hiện + hiện nút nâng cấp)"]
-</pre>
-<p>Giải thích từng bước:</p>
-<ol>
-<li><strong>Khai báo tính năng trong code</strong> (<span class="file-ref">src/configs/features.ts:25-73</span>) — mỗi tính năng có một khoá ổn định (ví dụ <code>device_limit</code>), một kiểu dữ liệu (đúng/sai, số, hoặc lựa chọn cố định), và một giá trị mặc định "an toàn" dùng khi thiếu cấu hình.</li>
-<li><strong>Admin cấu hình trong DB</strong> — tạo dòng <code>Feature</code> trùng khoá với registry, rồi với mỗi <code>Plan</code> (free/premium/ultra) đặt giá trị tương ứng trong bảng <code>PlanFeature</code> (bật/tắt, hoặc một con số cụ thể).</li>
-<li><strong>Nạp và cache</strong> (<span class="file-ref">src/lib/entitlements.ts:31-79</span>) — mỗi 60 giây, hệ thống mới đọc lại DB một lần cho toàn bộ ma trận plan×tính năng, tránh việc mỗi request đều phải truy vấn 2 bảng.</li>
-<li><strong>Giải quyết giá trị cho một user cụ thể</strong> (<span class="file-ref">src/lib/entitlements-core.ts:101-110</span>) — hàm thuần <code>resolveValue</code> không đụng DB, chỉ tra trong "ảnh chụp" catalog đã cache: user thường lấy đúng ô của plan mình đang có; admin luôn lấy giá trị tốt nhất trong mọi plan.</li>
-<li><strong>Chặn ở phía server</strong> — các route API gọi một trong các hàm chuẩn (<code>requireFeature</code>, <code>getLimit</code>, <code>requireWithin</code>...) để quyết định cho qua hay trả lỗi 403.</li>
-<li><strong>Hiển thị ở phía client</strong> — giao diện dùng snapshot đã tính sẵn để ẩn/khoá nút bấm và hiện đúng "bạn cần nâng cấp lên gói X" mà không phải gọi thêm API.</li>
-</ol>
+</pre
+      >
+      <p>Giải thích từng bước:</p>
+      <ol>
+        <li>
+          <strong>Khai báo tính năng trong code</strong> (<span class="file-ref"
+            >src/configs/features.ts:25-73</span
+          >) — mỗi tính năng có một khoá ổn định (ví dụ <code>device_limit</code>), một kiểu dữ liệu
+          (đúng/sai, số, hoặc lựa chọn cố định), và một giá trị mặc định "an toàn" dùng khi thiếu
+          cấu hình.
+        </li>
+        <li>
+          <strong>Admin cấu hình trong DB</strong> — tạo dòng <code>Feature</code> trùng khoá với
+          registry, rồi với mỗi <code>Plan</code> (free/premium/ultra) đặt giá trị tương ứng trong
+          bảng <code>PlanFeature</code> (bật/tắt, hoặc một con số cụ thể).
+        </li>
+        <li>
+          <strong>Nạp và cache</strong> (<span class="file-ref">src/lib/entitlements.ts:31-79</span
+          >) — mỗi 60 giây, hệ thống mới đọc lại DB một lần cho toàn bộ ma trận plan×tính năng,
+          tránh việc mỗi request đều phải truy vấn 2 bảng.
+        </li>
+        <li>
+          <strong>Giải quyết giá trị cho một user cụ thể</strong> (<span class="file-ref"
+            >src/lib/entitlements-core.ts:101-110</span
+          >) — hàm thuần <code>resolveValue</code> không đụng DB, chỉ tra trong "ảnh chụp" catalog
+          đã cache: user thường lấy đúng ô của plan mình đang có; admin luôn lấy giá trị tốt nhất
+          trong mọi plan.
+        </li>
+        <li>
+          <strong>Chặn ở phía server</strong> — các route API gọi một trong các hàm chuẩn
+          (<code>requireFeature</code>, <code>getLimit</code>, <code>requireWithin</code>...) để
+          quyết định cho qua hay trả lỗi 403.
+        </li>
+        <li>
+          <strong>Hiển thị ở phía client</strong> — giao diện dùng snapshot đã tính sẵn để ẩn/khoá
+          nút bấm và hiện đúng "bạn cần nâng cấp lên gói X" mà không phải gọi thêm API.
+        </li>
+      </ol>
 
-<h2>4. Chi tiết triển khai</h2>
+      <h2>4. Chi tiết triển khai</h2>
 
-<h3>4.1 Danh mục tính năng — một nguồn sự thật duy nhất</h3>
-<p>
-<span class="file-ref">src/configs/features.ts:25-73</span> khai báo từng tính năng đã trả phí trong hệ thống. Ví dụ,
-giới hạn số thiết bị đăng nhập cùng lúc:
-</p>
-<pre><code>device_limit: {
+      <h3>4.1 Danh mục tính năng — một nguồn sự thật duy nhất</h3>
+      <p>
+        <span class="file-ref">src/configs/features.ts:25-73</span> khai báo từng tính năng đã trả
+        phí trong hệ thống. Ví dụ, giới hạn số thiết bị đăng nhập cùng lúc:
+      </p>
+      <pre><code>device_limit: {
   key: "device_limit",
   type: "number",
   default: 2,                          // fail-closed: bằng đúng hạn mức của gói Free
   unit: "device",
   category: FeatureCategory.Account,   // nhóm là một enum có kiểu, để tham chiếu
 },</code></pre>
-<p>
-<code>category</code> là một <strong>enum có kiểu</strong> (<code>FeatureCategory</code>: Teaching/Authoring/Learning/Account/Customize/Support).
-Tên hiển thị của tính năng và tên nhóm không còn lưu trong cơ sở dữ liệu mà lấy từ <strong>code + đa ngôn ngữ</strong>
-(<span class="file-ref">src/i18n/messages/*.ts</span>, khoá <code>features.names.*</code> và <code>features.category.*</code>).
-Vì tính năng được khai báo hoàn toàn trong code, màn hình quản trị <code>/admin/plans</code> <strong>không còn nút "Thêm/Sửa/Xoá tính năng"</strong> —
-nó chỉ là một bảng gom nhóm theo lĩnh vực để admin chỉnh <em>giá trị từng gói</em>.
-</p>
-<p>
-Từ danh mục này, hệ thống tự sinh ra một tập hằng số <code>FEATURES.DEVICE_LIMIT</code> để dùng trong code — nếu gõ sai
-tên, chương trình sẽ báo lỗi ngay lúc biên dịch thay vì âm thầm chạy sai lúc người dùng thật đang dùng thử.
-</p>
+      <p>
+        <code>category</code> là một <strong>enum có kiểu</strong> (<code>FeatureCategory</code>:
+        Teaching/Authoring/Learning/Account/Customize/Support). Tên hiển thị của tính năng và tên
+        nhóm không còn lưu trong cơ sở dữ liệu mà lấy từ <strong>code + đa ngôn ngữ</strong> (<span
+          class="file-ref"
+          >src/i18n/messages/*.ts</span
+        >, khoá <code>features.names.*</code> và <code>features.category.*</code>). Vì tính năng
+        được khai báo hoàn toàn trong code, màn hình quản trị <code>/admin/plans</code>
+        <strong>không còn nút "Thêm/Sửa/Xoá tính năng"</strong> — nó chỉ là một bảng gom nhóm theo
+        lĩnh vực để admin chỉnh <em>giá trị từng gói</em>.
+      </p>
+      <p>
+        Từ danh mục này, hệ thống tự sinh ra một tập hằng số <code>FEATURES.DEVICE_LIMIT</code> để
+        dùng trong code — nếu gõ sai tên, chương trình sẽ báo lỗi ngay lúc biên dịch thay vì âm thầm
+        chạy sai lúc người dùng thật đang dùng thử.
+      </p>
 
-<h3>4.2 Bảng dữ liệu — nơi admin điều chỉnh mà không cần code</h3>
-<p>Bốn bảng trong cơ sở dữ liệu (schema <code>littlehouse</code>, <span class="file-ref">prisma/schema.prisma:79-145</span>) tạo nên ma trận này:</p>
-<table>
-<thead><tr><th>Bảng</th><th>Vai trò</th></tr></thead>
-<tbody>
-<tr><td><code>Plan</code></td><td>Danh sách gói (free/premium/ultra) và thứ hạng (<code>rank</code>) để so sánh "gói nào cao hơn".</td></tr>
-<tr><td><code>Feature</code></td><td>Danh sách tính năng có thể gate, đối chiếu 1-1 với khoá trong registry code; có công tắc tắt khẩn cấp toàn cục.</td></tr>
-<tr><td><code>PlanFeature</code></td><td>"Ô" của ma trận: gói X có bật tính năng Y không, nếu là số/lựa chọn thì giá trị là bao nhiêu.</td></tr>
-<tr><td><code>PlanPrice</code></td><td>Giá tiền thật theo tháng/năm cho mỗi gói — nguồn giá duy nhất cho trang <code>/pricing</code> và cho việc tính tiền khi thanh toán.</td></tr>
-</tbody>
-</table>
+      <h3>4.2 Bảng dữ liệu — nơi admin điều chỉnh mà không cần code</h3>
+      <p>
+        Bốn bảng trong cơ sở dữ liệu (schema <code>littlehouse</code>,
+        <span class="file-ref">prisma/schema.prisma:79-145</span>) tạo nên ma trận này:
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Bảng</th>
+            <th>Vai trò</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>Plan</code></td>
+            <td>
+              Danh sách gói (free/premium/ultra) và thứ hạng (<code>rank</code>) để so sánh "gói nào
+              cao hơn".
+            </td>
+          </tr>
+          <tr>
+            <td><code>Feature</code></td>
+            <td>
+              Danh sách tính năng có thể gate, đối chiếu 1-1 với khoá trong registry code; có công
+              tắc tắt khẩn cấp toàn cục.
+            </td>
+          </tr>
+          <tr>
+            <td><code>PlanFeature</code></td>
+            <td>
+              "Ô" của ma trận: gói X có bật tính năng Y không, nếu là số/lựa chọn thì giá trị là bao
+              nhiêu.
+            </td>
+          </tr>
+          <tr>
+            <td><code>PlanPrice</code></td>
+            <td>
+              Giá tiền thật theo tháng/năm cho mỗi gói — nguồn giá duy nhất cho trang
+              <code>/pricing</code> và cho việc tính tiền khi thanh toán.
+            </td>
+          </tr>
+        </tbody>
+      </table>
 
-<h3>4.3 Ba cách "gate" một tính năng ở server</h3>
-<p>Không phải tính năng nào cũng chặn theo cùng một kiểu. Littlehouse phân biệt rõ ba tình huống:</p>
-<table>
-<thead><tr><th>Tình huống</th><th>Hàm dùng</th><th>Ví dụ thực tế</th></tr></thead>
-<tbody>
-<tr><td>Bật/tắt cố định (đúng/sai), không cần đếm gì</td><td><code>withFeature(key, handler)</code> — bọc cả route</td><td>Nhập câu hỏi trắc nghiệm từ file Word: <span class="file-ref">src/app/api/lessons/[id]/quiz/import-docx/route.ts:25-27</span></td></tr>
-<tr><td>Có hạn mức, phải đếm số lượng hiện tại trước khi biết còn được dùng hay không</td><td><code>requireWithin(req, key, current)</code> — gọi ngay trong thân hàm xử lý</td><td>Số lần làm lại một bài quiz: <span class="file-ref">src/app/api/lessons/[id]/quiz/submit/route.ts:153-156</span></td></tr>
-<tr><td>Hạn mức áp theo tier của MỘT NGƯỜI KHÁC, không phải người gọi request</td><td><code>getLimitForTier(tier, key)</code> rồi tự so sánh, trả lỗi 403 thường</td><td>Sĩ số lớp học giới hạn theo gói của giáo viên chủ khoá học, không phải của học viên đang ghi danh: <span class="file-ref">src/app/api/courses/[id]/enroll/route.ts:43-70</span></td></tr>
-</tbody>
-</table>
-<p>
-Điểm khác biệt cốt lõi giữa hai hàm chính: <code>requireFeature</code> chỉ hỏi "có/không", còn <code>requireWithin</code>
-cần cung cấp thêm "số hiện tại là bao nhiêu" — vì vậy nó luôn phải nằm ngay cạnh chỗ đếm dữ liệu thật (ví dụ đếm số
-khoá học đã tạo), không thể đóng gói sẵn thành một lớp bọc chung như <code>withFeature</code>.
-</p>
+      <h3>4.3 Ba cách "gate" một tính năng ở server</h3>
+      <p>
+        Không phải tính năng nào cũng chặn theo cùng một kiểu. Littlehouse phân biệt rõ ba tình
+        huống:
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th>Tình huống</th>
+            <th>Hàm dùng</th>
+            <th>Ví dụ thực tế</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Bật/tắt cố định (đúng/sai), không cần đếm gì</td>
+            <td><code>withFeature(key, handler)</code> — bọc cả route</td>
+            <td>
+              Nhập câu hỏi trắc nghiệm từ file Word:
+              <span class="file-ref">src/app/api/lessons/[id]/quiz/import-docx/route.ts:25-27</span>
+            </td>
+          </tr>
+          <tr>
+            <td>Có hạn mức, phải đếm số lượng hiện tại trước khi biết còn được dùng hay không</td>
+            <td><code>requireWithin(req, key, current)</code> — gọi ngay trong thân hàm xử lý</td>
+            <td>
+              Số lần làm lại một bài quiz:
+              <span class="file-ref">src/app/api/lessons/[id]/quiz/submit/route.ts:153-156</span>
+            </td>
+          </tr>
+          <tr>
+            <td>Hạn mức áp theo tier của MỘT NGƯỜI KHÁC, không phải người gọi request</td>
+            <td><code>getLimitForTier(tier, key)</code> rồi tự so sánh, trả lỗi 403 thường</td>
+            <td>
+              Sĩ số lớp học giới hạn theo gói của giáo viên chủ khoá học, không phải của học viên
+              đang ghi danh:
+              <span class="file-ref">src/app/api/courses/[id]/enroll/route.ts:43-70</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Điểm khác biệt cốt lõi giữa hai hàm chính: <code>requireFeature</code> chỉ hỏi "có/không",
+        còn <code>requireWithin</code> cần cung cấp thêm "số hiện tại là bao nhiêu" — vì vậy nó luôn
+        phải nằm ngay cạnh chỗ đếm dữ liệu thật (ví dụ đếm số khoá học đã tạo), không thể đóng gói
+        sẵn thành một lớp bọc chung như <code>withFeature</code>.
+      </p>
 
-<h3>4.4 Phía giao diện</h3>
-<p>
-Server tính sẵn một "ảnh chụp" (snapshot) toàn bộ giá trị tính năng của user ngay khi render trang, đưa vào
-<code>EntitlementProvider</code> (<span class="file-ref">src/contexts/EntitlementContext.tsx:43-156</span>). Từ đó,
-các component chỉ cần gọi hook như <code>useFeature(FEATURES.AUTOSAVE)</code> để biết ẩn/hiện, không cần gọi thêm API
-nào. Component <code>&lt;FeatureGate&gt;</code> (<span class="file-ref">src/components/FeatureGate/index.tsx:14-45</span>)
-đóng gói sẵn hành vi phổ biến: được phép thì hiện nội dung, bị khoá thì hiện một nhãn ổ khoá bấm vào mở hộp thoại mời
-nâng cấp gói.
-</p>
-<p>
-Có một lưới an toàn thứ hai: nếu vì lý do nào đó giao diện quên gate mà server vẫn trả lỗi khoá tính năng, lớp gọi API
-dùng chung của toàn site (<span class="file-ref">src/lib/api-fetch.ts:16-20</span>) tự động bắt lỗi đó và bật hộp thoại
-mời nâng cấp lên — người dùng không bao giờ thấy một lỗi kỹ thuật khó hiểu.
-</p>
+      <h3>4.4 Phía giao diện</h3>
+      <p>
+        Server tính sẵn một "ảnh chụp" (snapshot) toàn bộ giá trị tính năng của user ngay khi render
+        trang, đưa vào
+        <code>EntitlementProvider</code> (<span class="file-ref"
+          >src/contexts/EntitlementContext.tsx:43-156</span
+        >). Từ đó, các component chỉ cần gọi hook như <code>useFeature(FEATURES.AUTOSAVE)</code> để
+        biết ẩn/hiện, không cần gọi thêm API nào. Component <code>&lt;FeatureGate&gt;</code> (<span
+          class="file-ref"
+          >src/components/FeatureGate/index.tsx:14-45</span
+        >) đóng gói sẵn hành vi phổ biến: được phép thì hiện nội dung, bị khoá thì hiện một nhãn ổ
+        khoá bấm vào mở hộp thoại mời nâng cấp gói.
+      </p>
+      <p>
+        Có một lưới an toàn thứ hai: nếu vì lý do nào đó giao diện quên gate mà server vẫn trả lỗi
+        khoá tính năng, lớp gọi API dùng chung của toàn site (<span class="file-ref"
+          >src/lib/api-fetch.ts:16-20</span
+        >) tự động bắt lỗi đó và bật hộp thoại mời nâng cấp lên — người dùng không bao giờ thấy một
+        lỗi kỹ thuật khó hiểu.
+      </p>
 
-<h3>4.5 Các tính năng đã gate trong thực tế</h3>
-<table>
-<thead><tr><th>Tính năng</th><th>Áp dụng ở đâu</th></tr></thead>
-<tbody>
-<tr><td><code>device_limit</code></td><td>Hook đăng nhập của Better Auth tự đăng xuất bớt thiết bị cũ nhất khi vượt hạn mức — <span class="file-ref">src/lib/auth-server.ts:153-186</span></td></tr>
-<tr><td><code>max_students_per_course</code></td><td>Giới hạn sĩ số lớp theo gói của chủ khoá học — <span class="file-ref">src/app/api/courses/[id]/enroll/route.ts:43-70</span></td></tr>
-<tr><td><code>quiz_retries</code></td><td>Số lần làm lại một bài quiz — <span class="file-ref">src/app/api/lessons/[id]/quiz/submit/route.ts:152-166</span></td></tr>
-<tr><td><code>autosave</code></td><td>Tự động lưu nháp trong trình soạn bài giảng — <span class="file-ref">src/app/teach/components/LessonEditor.tsx:166</span></td></tr>
-<tr><td><code>quiz_import_docx</code></td><td>Nhập câu hỏi trắc nghiệm từ file Word — <span class="file-ref">src/app/api/lessons/[id]/quiz/import-docx/route.ts:25-27</span></td></tr>
-<tr><td><code>rich_editor_math</code></td><td>Chèn công thức toán/ký hiệu trong trình soạn bài giảng — <span class="file-ref">src/components/BlockEditor/richText/MathButton.tsx:19</span></td></tr>
-<tr><td><code>max_private_courses</code></td><td>Số khoá học để chế độ <em>Riêng tư</em> mà một người được sở hữu (Free 0 / Premium 30 / Ultra 1000). Chặn khi đổi hiển thị <strong>sang</strong> PRIVATE, đếm số khoá riêng tư hiện có — <span class="file-ref">src/app/api/courses/route.ts:41-49</span>, <span class="file-ref">src/app/api/courses/[id]/route.ts:52-61</span></td></tr>
-<tr><td><code>module_access_lock</code></td><td>Cho phép khoá một chương bằng mật khẩu và/hoặc lịch mở–đóng (Premium+). Chỉ gate khi <em>đặt</em> khoá; gỡ khoá luôn được phép — <span class="file-ref">src/app/api/courses/[id]/modules/route.ts:29-33</span>, <span class="file-ref">src/app/api/modules/[id]/route.ts:78-86</span></td></tr>
-<tr><td><code>customize_appearance</code></td><td>Nhóm "Tùy biến" chung; hiện khoá phần <em>màu nền nội dung</em> (màu/ảnh) trong trình phát khoá học (Premium+) — <span class="file-ref">src/app/api/courses/[id]/settings/route.ts:44-48</span></td></tr>
-<tr><td><code>priority_support</code></td><td>Chỉ hiển thị trên bảng so sánh <code>/pricing</code>, chưa có nơi nào trong code gate hành vi thật.</td></tr>
-</tbody>
-</table>
-<p>
-Ba tính năng mới ở trên <strong>không cần đổi cơ sở dữ liệu</strong> — chúng dùng lại các cột sẵn có
-(<code>Course.visibility</code>; <code>Module.passwordHash/availableFrom/availableUntil</code>; <code>CourseSetting.bgType/bgColor/bgImage</code>);
-chỉ cần chạy <code>npm run db:seed</code> để tạo các dòng <code>Feature</code>/<code>PlanFeature</code> tương ứng.
-Ở giao diện, ổ khoá dùng chung component <code>ModernPremiumFeature</code> (<span class="file-ref">src/components/ModernPremiumFeature/index.tsx</span>):
-thẻ "Riêng tư" khi chọn khoá học, mục "Khoá quyền truy cập" của chương, và các nút màu nền trong cài đặt trình phát.
-</p>
+      <h3>4.5 Các tính năng đã gate trong thực tế</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Tính năng</th>
+            <th>Áp dụng ở đâu</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>device_limit</code></td>
+            <td>
+              Hook đăng nhập của Better Auth tự đăng xuất bớt thiết bị cũ nhất khi vượt hạn mức —
+              <span class="file-ref">src/lib/auth-server.ts:153-186</span>
+            </td>
+          </tr>
+          <tr>
+            <td><code>max_students_per_course</code></td>
+            <td>
+              Giới hạn sĩ số lớp theo gói của chủ khoá học —
+              <span class="file-ref">src/app/api/courses/[id]/enroll/route.ts:43-70</span>
+            </td>
+          </tr>
+          <tr>
+            <td><code>quiz_retries</code></td>
+            <td>
+              Số lần làm lại một bài quiz —
+              <span class="file-ref">src/app/api/lessons/[id]/quiz/submit/route.ts:152-166</span>
+            </td>
+          </tr>
+          <tr>
+            <td><code>autosave</code></td>
+            <td>
+              Tự động lưu nháp trong trình soạn bài giảng —
+              <span class="file-ref">src/app/teach/components/LessonEditor.tsx:166</span>
+            </td>
+          </tr>
+          <tr>
+            <td><code>quiz_import_docx</code></td>
+            <td>
+              Nhập câu hỏi trắc nghiệm từ file Word —
+              <span class="file-ref">src/app/api/lessons/[id]/quiz/import-docx/route.ts:25-27</span>
+            </td>
+          </tr>
+          <tr>
+            <td><code>rich_editor_math</code></td>
+            <td>
+              Chèn công thức toán/ký hiệu trong trình soạn bài giảng —
+              <span class="file-ref">src/components/BlockEditor/richText/MathButton.tsx:19</span>
+            </td>
+          </tr>
+          <tr>
+            <td><code>max_private_courses</code></td>
+            <td>
+              Số khoá học để chế độ <em>Riêng tư</em> mà một người được sở hữu (Free 0 / Premium 30
+              / Ultra 1000). Chặn khi đổi hiển thị <strong>sang</strong> PRIVATE, đếm số khoá riêng
+              tư hiện có — <span class="file-ref">src/app/api/courses/route.ts:41-49</span>,
+              <span class="file-ref">src/app/api/courses/[id]/route.ts:52-61</span>
+            </td>
+          </tr>
+          <tr>
+            <td><code>module_access_lock</code></td>
+            <td>
+              Cho phép khoá một chương bằng mật khẩu và/hoặc lịch mở–đóng (Premium+). Chỉ gate khi
+              <em>đặt</em> khoá; gỡ khoá luôn được phép —
+              <span class="file-ref">src/app/api/courses/[id]/modules/route.ts:29-33</span>,
+              <span class="file-ref">src/app/api/modules/[id]/route.ts:78-86</span>
+            </td>
+          </tr>
+          <tr>
+            <td><code>customize_appearance</code></td>
+            <td>
+              Nhóm "Tùy biến" chung; hiện khoá phần <em>màu nền nội dung</em> (màu/ảnh) trong trình
+              phát khoá học (Premium+) —
+              <span class="file-ref">src/app/api/courses/[id]/settings/route.ts:44-48</span>
+            </td>
+          </tr>
+          <tr>
+            <td><code>priority_support</code></td>
+            <td>
+              Chỉ hiển thị trên bảng so sánh <code>/pricing</code>, chưa có nơi nào trong code gate
+              hành vi thật.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        Ba tính năng mới ở trên <strong>không cần đổi cơ sở dữ liệu</strong> — chúng dùng lại các
+        cột sẵn có (<code>Course.visibility</code>;
+        <code>Module.passwordHash/availableFrom/availableUntil</code>;
+        <code>CourseSetting.bgType/bgColor/bgImage</code>); chỉ cần chạy
+        <code>npm run db:seed</code> để tạo các dòng <code>Feature</code>/<code>PlanFeature</code>
+        tương ứng. Ở giao diện, ổ khoá dùng chung component <code>ModernPremiumFeature</code> (<span
+          class="file-ref"
+          >src/components/ModernPremiumFeature/index.tsx</span
+        >): thẻ "Riêng tư" khi chọn khoá học, mục "Khoá quyền truy cập" của chương, và các nút màu
+        nền trong cài đặt trình phát.
+      </p>
 
-<h2>5. Best practice đã áp dụng</h2>
-<div class="callout callout-best-practice">
-<div class="callout-title">✅ Best practice</div>
-<p>Một danh mục tập trung (<code>FEATURE_REGISTRY</code>) cho mọi tính năng trả phí — tránh chuỗi ký tự rải rác khắp code, và gõ sai tên sẽ báo lỗi ngay khi build thay vì âm thầm sai lúc chạy thật.</p>
-</div>
-<div class="callout callout-best-practice">
-<div class="callout-title">✅ Best practice</div>
-<p>Tính năng được "kiểu hoá" (đúng/sai, số, hoặc lựa chọn cố định) thay vì chỉ là cờ bật/tắt — cho phép biểu diễn tự nhiên các hạn mức như "tối đa 30 học sinh mỗi lớp" chứ không chỉ có/không.</p>
-</div>
-<div class="callout callout-best-practice">
-<div class="callout-title">✅ Best practice</div>
-<p>Danh mục tính năng (danh sách tính năng nào tồn tại, kiểu gì, mặc định ra sao) được dựng từ <strong>registry trong code</strong>, không phải từ các dòng trong DB. Nhờ vậy nếu admin lỡ xoá/tắt/đổi tên một dòng tính năng trong DB, tính năng đó vẫn rơi về giá trị mặc định an toàn trong code thay vì "biến mất" — tránh đúng lỗi từng gặp: một hạn mức dạng số bị tụt về 0 và khoá sạch mọi người thay vì rơi về mức mặc định.</p>
-</div>
-<div class="callout callout-best-practice">
-<div class="callout-title">✅ Best practice</div>
-<p>Không cho xoá một tính năng đang được code tham chiếu — nút xoá trong giao diện quản trị sẽ bị từ chối nếu khoá tính năng đó có trong registry, để admin không vô tình bỏ mất một "cổng" đang chạy. Kèm theo một bước kiểm tra tự động (<code>npm run test:features</code>) cảnh báo khi danh mục trong code và dữ liệu mẫu bị lệch nhau.</p>
-</div>
-<div class="callout callout-best-practice">
-<div class="callout-title">✅ Best practice</div>
-<p>Bộ nhớ đệm ngắn hạn (60 giây) — cân bằng giữa tốc độ (không phải dò DB ở mọi request) và độ mới của dữ liệu (thay đổi của admin có hiệu lực gần như ngay lập tức).</p>
-</div>
-<div class="callout callout-best-practice">
-<div class="callout-title">✅ Best practice</div>
-<p>Một lớp bọc chung (<code>withFeature</code>) cho các tính năng chỉ cần bật/tắt cố định — route xử lý gọn hơn, và mọi lỗi khoá tính năng trả về đúng một định dạng nhất quán cho giao diện xử lý.</p>
-</div>
+      <h2>5. Best practice đã áp dụng</h2>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Best practice</div>
+        <p>
+          Một danh mục tập trung (<code>FEATURE_REGISTRY</code>) cho mọi tính năng trả phí — tránh
+          chuỗi ký tự rải rác khắp code, và gõ sai tên sẽ báo lỗi ngay khi build thay vì âm thầm sai
+          lúc chạy thật.
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Best practice</div>
+        <p>
+          Tính năng được "kiểu hoá" (đúng/sai, số, hoặc lựa chọn cố định) thay vì chỉ là cờ bật/tắt
+          — cho phép biểu diễn tự nhiên các hạn mức như "tối đa 30 học sinh mỗi lớp" chứ không chỉ
+          có/không.
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Best practice</div>
+        <p>
+          Danh mục tính năng (danh sách tính năng nào tồn tại, kiểu gì, mặc định ra sao) được dựng
+          từ <strong>registry trong code</strong>, không phải từ các dòng trong DB. Nhờ vậy nếu
+          admin lỡ xoá/tắt/đổi tên một dòng tính năng trong DB, tính năng đó vẫn rơi về giá trị mặc
+          định an toàn trong code thay vì "biến mất" — tránh đúng lỗi từng gặp: một hạn mức dạng số
+          bị tụt về 0 và khoá sạch mọi người thay vì rơi về mức mặc định.
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Best practice</div>
+        <p>
+          Không cho xoá một tính năng đang được code tham chiếu — nút xoá trong giao diện quản trị
+          sẽ bị từ chối nếu khoá tính năng đó có trong registry, để admin không vô tình bỏ mất một
+          "cổng" đang chạy. Kèm theo một bước kiểm tra tự động (<code>npm run test:features</code>)
+          cảnh báo khi danh mục trong code và dữ liệu mẫu bị lệch nhau.
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Best practice</div>
+        <p>
+          Bộ nhớ đệm ngắn hạn (60 giây) — cân bằng giữa tốc độ (không phải dò DB ở mọi request) và
+          độ mới của dữ liệu (thay đổi của admin có hiệu lực gần như ngay lập tức).
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Best practice</div>
+        <p>
+          Một lớp bọc chung (<code>withFeature</code>) cho các tính năng chỉ cần bật/tắt cố định —
+          route xử lý gọn hơn, và mọi lỗi khoá tính năng trả về đúng một định dạng nhất quán cho
+          giao diện xử lý.
+        </p>
+      </div>
 
-<h2>6. Cạm bẫy / lưu ý khi tự xây lại</h2>
-<div class="callout callout-danger">⚠️ Nguy hiểm — Khoá tính năng phải đi qua đúng lớp trung gian
-<p>Tuyệt đối không được đọc thẳng cột <code>tier</code> của user hoặc so sánh chuỗi ký tự tuỳ tiện (<code>if (tier === "premium")</code>) ở bất cứ đâu ngoài lớp entitlements này. Làm vậy sẽ bỏ qua: việc kiểm tra tier đã hết hạn hay chưa, quyền bypass của admin, và khả năng đội vận hành đổi cấu hình mà không cần sửa code.</p>
-</div>
-<div class="callout callout-warning">⚠️ Lưu ý — Bộ nhớ đệm nằm riêng trên từng máy chủ
-<p>Trên hạ tầng có nhiều máy chủ chạy song song, mỗi máy giữ bộ nhớ đệm 60 giây của riêng nó. Khi admin sửa cấu hình, các máy chủ khác nhau có thể "thấy" thay đổi ở thời điểm hơi khác nhau (chênh lệch tối đa 60 giây) — chấp nhận được với hầu hết trường hợp, nhưng cần biết trước nếu định dùng cơ chế này để khoá khẩn cấp một tính năng đang gây sự cố nghiêm trọng.</p>
-</div>
-<div class="callout callout-warning">⚠️ Lưu ý — Đếm trước rồi mới ghi có thể có khoảng hở đua nhau (race condition)
-<p>Với hạn mức "số lần làm lại quiz" và "sĩ số lớp học", hệ thống đã tự kiểm tra lại một lần nữa ngay trong giao dịch ghi dữ liệu để tránh hai yêu cầu cùng lúc vượt hạn mức. Nếu tự xây một hạn mức đếm-được mới, hãy luôn đếm lại lần cuối bên trong giao dịch ghi dữ liệu, không chỉ đếm một lần ở đầu — nếu không, hai yêu cầu gửi cùng lúc có thể cùng lọt qua.</p>
-</div>
-<div class="callout callout-warning">⚠️ Lưu ý — Tính năng trong database nên khớp với danh mục trong code
-<p>Một dòng tính năng trong DB có khoá <em>không</em> nằm trong danh mục code là "mồ côi": nó vẫn hiện trong giao diện quản trị nhưng không bao giờ khoá được hành vi nào (bộ giải mã bỏ qua vì danh mục dựng từ code). Bước kiểm tra <code>npm run test:features</code> sẽ cảnh báo các khoá mồ côi này. Chiều ngược lại thì an toàn: một tính năng có trong code nhưng thiếu dòng DB vẫn chạy (rơi về mặc định), chỉ là chưa chỉnh được giá trị theo từng gói qua giao diện cho tới khi tạo dòng đó.</p>
-</div>
+      <h2>6. Cạm bẫy / lưu ý khi tự xây lại</h2>
+      <div class="callout callout-danger">
+        ⚠️ Nguy hiểm — Khoá tính năng phải đi qua đúng lớp trung gian
+        <p>
+          Tuyệt đối không được đọc thẳng cột <code>tier</code> của user hoặc so sánh chuỗi ký tự tuỳ
+          tiện (<code>if (tier === "premium")</code>) ở bất cứ đâu ngoài lớp entitlements này. Làm
+          vậy sẽ bỏ qua: việc kiểm tra tier đã hết hạn hay chưa, quyền bypass của admin, và khả năng
+          đội vận hành đổi cấu hình mà không cần sửa code.
+        </p>
+      </div>
+      <div class="callout callout-warning">
+        ⚠️ Lưu ý — Bộ nhớ đệm nằm riêng trên từng máy chủ
+        <p>
+          Trên hạ tầng có nhiều máy chủ chạy song song, mỗi máy giữ bộ nhớ đệm 60 giây của riêng nó.
+          Khi admin sửa cấu hình, các máy chủ khác nhau có thể "thấy" thay đổi ở thời điểm hơi khác
+          nhau (chênh lệch tối đa 60 giây) — chấp nhận được với hầu hết trường hợp, nhưng cần biết
+          trước nếu định dùng cơ chế này để khoá khẩn cấp một tính năng đang gây sự cố nghiêm trọng.
+        </p>
+      </div>
+      <div class="callout callout-warning">
+        ⚠️ Lưu ý — Đếm trước rồi mới ghi có thể có khoảng hở đua nhau (race condition)
+        <p>
+          Với hạn mức "số lần làm lại quiz" và "sĩ số lớp học", hệ thống đã tự kiểm tra lại một lần
+          nữa ngay trong giao dịch ghi dữ liệu để tránh hai yêu cầu cùng lúc vượt hạn mức. Nếu tự
+          xây một hạn mức đếm-được mới, hãy luôn đếm lại lần cuối bên trong giao dịch ghi dữ liệu,
+          không chỉ đếm một lần ở đầu — nếu không, hai yêu cầu gửi cùng lúc có thể cùng lọt qua.
+        </p>
+      </div>
+      <div class="callout callout-warning">
+        ⚠️ Lưu ý — Tính năng trong database nên khớp với danh mục trong code
+        <p>
+          Một dòng tính năng trong DB có khoá <em>không</em> nằm trong danh mục code là "mồ côi": nó
+          vẫn hiện trong giao diện quản trị nhưng không bao giờ khoá được hành vi nào (bộ giải mã bỏ
+          qua vì danh mục dựng từ code). Bước kiểm tra <code>npm run test:features</code> sẽ cảnh
+          báo các khoá mồ côi này. Chiều ngược lại thì an toàn: một tính năng có trong code nhưng
+          thiếu dòng DB vẫn chạy (rơi về mặc định), chỉ là chưa chỉnh được giá trị theo từng gói qua
+          giao diện cho tới khi tạo dòng đó.
+        </p>
+      </div>
 
-<h2>7. Câu hỏi thường gặp (FAQ)</h2>
-<p><strong>Vì sao vai trò (role) và gói cước (tier) phải tách rời nhau?</strong><br/>
-Vì chúng trả lời hai câu hỏi khác nhau: role là "công việc của bạn cho phép làm gì" (một quyết định về mặt tổ chức/an toàn), còn tier là "bạn đã trả tiền để mở khoá gì" (một quyết định về mặt kinh doanh). Gộp chung sẽ dẫn tới tình huống vô lý như một giáo viên miễn phí không thể bật tính năng tự động lưu khi soạn bài, dù về mặt vai trò họ hoàn toàn có quyền soạn bài.</p>
-<p><strong>Loại tính năng đúng/sai, số, và lựa chọn cố định khác nhau thế nào, ví dụ?</strong><br/>
-Đúng/sai (boolean) dùng cho tính năng chỉ có bật hoặc tắt, ví dụ "được chèn công thức toán hay không". Số (number) dùng cho hạn mức đếm được, ví dụ "tối đa 30 học sinh mỗi lớp". Lựa chọn cố định (enum) dùng khi có vài mức cấu hình rời rạc chứ không phải một dải số liên tục — hiện tại registry chưa có ví dụ enum nào được dùng thật, nhưng cơ chế đã sẵn sàng cho trường hợp đó (ví dụ tương lai: "chất lượng video xuất bản: thấp/trung bình/cao").</p>
-<p><strong>Khi nào dùng cổng bật/tắt cố định, khi nào dùng cổng đếm hạn mức?</strong><br/>
-Dùng cổng bật/tắt cố định khi câu trả lời chỉ phụ thuộc vào gói cước của user, không phụ thuộc dữ liệu hiện tại (ví dụ "được nhập câu hỏi từ Word hay không"). Dùng cổng đếm hạn mức khi câu trả lời còn phụ thuộc vào một con số phải đếm lúc đó (ví dụ "đã làm lại bài quiz này bao nhiêu lần rồi") — vì phải đếm trước, loại này không thể đóng gói sẵn thành một lớp bọc chung được.</p>
-<p><strong>Tại sao giá trị mặc định phải "an toàn khi thiếu cấu hình" thay vì "mở khi thiếu cấu hình"?</strong><br/>
-Vì hậu quả của hai hướng sai là không cân xứng. Nếu mặc định là "khoá" mà lẽ ra phải "mở", người dùng chỉ bị phiền một chút và có thể báo lỗi để sửa. Nhưng nếu mặc định là "mở" mà lẽ ra phải "khoá", tất cả mọi người (kể cả người chưa trả tiền) sẽ dùng miễn phí một tính năng đáng lẽ phải trả phí — một lỗi cấu hình nhỏ có thể gây thất thoát doanh thu trên diện rộng trước khi bị phát hiện.</p>
+      <h2>7. Câu hỏi thường gặp (FAQ)</h2>
+      <p>
+        <strong>Vì sao vai trò (role) và gói cước (tier) phải tách rời nhau?</strong><br />
+        Vì chúng trả lời hai câu hỏi khác nhau: role là "công việc của bạn cho phép làm gì" (một
+        quyết định về mặt tổ chức/an toàn), còn tier là "bạn đã trả tiền để mở khoá gì" (một quyết
+        định về mặt kinh doanh). Gộp chung sẽ dẫn tới tình huống vô lý như một giáo viên miễn phí
+        không thể bật tính năng tự động lưu khi soạn bài, dù về mặt vai trò họ hoàn toàn có quyền
+        soạn bài.
+      </p>
+      <p>
+        <strong>Loại tính năng đúng/sai, số, và lựa chọn cố định khác nhau thế nào, ví dụ?</strong
+        ><br />
+        Đúng/sai (boolean) dùng cho tính năng chỉ có bật hoặc tắt, ví dụ "được chèn công thức toán
+        hay không". Số (number) dùng cho hạn mức đếm được, ví dụ "tối đa 30 học sinh mỗi lớp". Lựa
+        chọn cố định (enum) dùng khi có vài mức cấu hình rời rạc chứ không phải một dải số liên tục
+        — hiện tại registry chưa có ví dụ enum nào được dùng thật, nhưng cơ chế đã sẵn sàng cho
+        trường hợp đó (ví dụ tương lai: "chất lượng video xuất bản: thấp/trung bình/cao").
+      </p>
+      <p>
+        <strong>Khi nào dùng cổng bật/tắt cố định, khi nào dùng cổng đếm hạn mức?</strong><br />
+        Dùng cổng bật/tắt cố định khi câu trả lời chỉ phụ thuộc vào gói cước của user, không phụ
+        thuộc dữ liệu hiện tại (ví dụ "được nhập câu hỏi từ Word hay không"). Dùng cổng đếm hạn mức
+        khi câu trả lời còn phụ thuộc vào một con số phải đếm lúc đó (ví dụ "đã làm lại bài quiz này
+        bao nhiêu lần rồi") — vì phải đếm trước, loại này không thể đóng gói sẵn thành một lớp bọc
+        chung được.
+      </p>
+      <p>
+        <strong
+          >Tại sao giá trị mặc định phải "an toàn khi thiếu cấu hình" thay vì "mở khi thiếu cấu
+          hình"?</strong
+        ><br />
+        Vì hậu quả của hai hướng sai là không cân xứng. Nếu mặc định là "khoá" mà lẽ ra phải "mở",
+        người dùng chỉ bị phiền một chút và có thể báo lỗi để sửa. Nhưng nếu mặc định là "mở" mà lẽ
+        ra phải "khoá", tất cả mọi người (kể cả người chưa trả tiền) sẽ dùng miễn phí một tính năng
+        đáng lẽ phải trả phí — một lỗi cấu hình nhỏ có thể gây thất thoát doanh thu trên diện rộng
+        trước khi bị phát hiện.
+      </p>
 
-<h2>8. Tài liệu liên quan</h2>
-<div class="doc-grid">
-  <a class="doc-card" href="02-xac-thuc.html"><span class="doc-card-num">02</span><h4>Xác thực</h4><p>Nơi role/tier được thiết lập lần đầu; giới hạn thiết bị đăng nhập dùng entitlements.</p></a>
-  <a class="doc-card" href="03-phan-quyen-rbac.html"><span class="doc-card-num">03</span><h4>Phân quyền (RBAC)</h4><p>Trục quyền song song với gói cước — vai trò công việc quyết định hành động, không phải tiền.</p></a>
-  <a class="doc-card" href="04-ghi-danh-hoc.html"><span class="doc-card-num">04</span><h4>Ghi danh học</h4><p>Nơi hạn mức sĩ số lớp học theo gói của giáo viên được áp dụng thực tế.</p></a>
-  <a class="doc-card" href="07-thanh-toan-thu-cong.html"><span class="doc-card-num">07</span><h4>Thanh toán thủ công (VietQR)</h4><p>Cách gói cước thật sự được nâng cấp — nơi cột tier bị thay đổi.</p></a>
-  <a class="doc-card" href="08-thanh-toan-tu-dong.html"><span class="doc-card-num">08</span><h4>Thanh toán tự động (MoMo/VNPay)</h4><p>Luồng thanh toán qua cổng, dùng chung nền tảng gói cước với trang này.</p></a>
-</div>
-<p style="margin-top:16px;font-size:14px;color:var(--text-secondary);">Tài liệu gốc trong repo: <code>docs/superpowers/specs/2026-06-30-centralized-feature-management-design.md</code>.</p>
-
-</main>
-<footer class="page-footer">
-  <div class="inner">
-    <a href="05-block-editor.html">← Trình soạn thảo nội dung</a>
-    <a href="00-tong-quan.html">Mục lục</a>
-    <a href="07-thanh-toan-thu-cong.html">Thanh toán thủ công →</a>
-  </div>
-</footer>
-</body>
+      <h2>8. Tài liệu liên quan</h2>
+      <div class="doc-grid">
+        <a class="doc-card" href="02-xac-thuc.html"
+          ><span class="doc-card-num">02</span>
+          <h4>Xác thực</h4>
+          <p>
+            Nơi role/tier được thiết lập lần đầu; giới hạn thiết bị đăng nhập dùng entitlements.
+          </p></a
+        >
+        <a class="doc-card" href="03-phan-quyen-rbac.html"
+          ><span class="doc-card-num">03</span>
+          <h4>Phân quyền (RBAC)</h4>
+          <p>
+            Trục quyền song song với gói cước — vai trò công việc quyết định hành động, không phải
+            tiền.
+          </p></a
+        >
+        <a class="doc-card" href="04-ghi-danh-hoc.html"
+          ><span class="doc-card-num">04</span>
+          <h4>Ghi danh học</h4>
+          <p>Nơi hạn mức sĩ số lớp học theo gói của giáo viên được áp dụng thực tế.</p></a
+        >
+        <a class="doc-card" href="07-thanh-toan-thu-cong.html"
+          ><span class="doc-card-num">07</span>
+          <h4>Thanh toán thủ công (VietQR)</h4>
+          <p>Cách gói cước thật sự được nâng cấp — nơi cột tier bị thay đổi.</p></a
+        >
+        <a class="doc-card" href="08-thanh-toan-tu-dong.html"
+          ><span class="doc-card-num">08</span>
+          <h4>Thanh toán tự động (MoMo/VNPay)</h4>
+          <p>Luồng thanh toán qua cổng, dùng chung nền tảng gói cước với trang này.</p></a
+        >
+      </div>
+      <p style="margin-top: 16px; font-size: 14px; color: var(--text-secondary)">
+        Tài liệu gốc trong repo:
+        <code>docs/superpowers/specs/2026-06-30-centralized-feature-management-design.md</code>.
+      </p>
+    </main>
+    <footer class="page-footer">
+      <div class="inner">
+        <a href="05-block-editor.html">← Trình soạn thảo nội dung</a>
+        <a href="00-tong-quan.html">Mục lục</a>
+        <a href="07-thanh-toan-thu-cong.html">Thanh toán thủ công →</a>
+      </div>
+    </footer>
+  </body>
 </html>

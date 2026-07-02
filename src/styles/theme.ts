@@ -194,108 +194,108 @@ function withRamp<T extends object>(base: T, ramp: Record<number, string>): T {
 const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => {
   const c = mode === "light" ? color.light : color.dark;
   return {
-  palette: {
-    mode,
-    ...c,
-    primary: withRamp(c.primary, tokens.indigo),
-    secondary: withRamp(c.secondary, tokens.amber),
-    success: withRamp(c.success, tokens.mint),
-    error: withRamp(c.error, tokens.rose),
-    warning: withRamp(c.warning, tokens.gold),
-    info: withRamp(c.info, tokens.sky),
-    // `neutral` is a custom palette color (not one of MUI's defaults) so the
-    // many `neutral.50/100/…/900` sx references resolve to the brand grays.
-    neutral: { ...tokens.neutral, main: tokens.neutral[500], contrastText: tokens.neutral[0] },
-    table: mode === "light" ? color.light.table : color.dark.table,
-  },
-  typography: typographyConfig,
-  shape: {
-    borderRadius: tokens.radius.md, // 14px — soft, premium default
-  },
-  shadows: buildShadows(mode),
-  components: {
-    MuiCssBaseline: {
-      styleOverrides: {
-        // Editor rich-text color palette as theme-flipping CSS vars. Stored
-        // lesson bodies reference `var(--rc-*)`, so they render with correct
-        // contrast in both modes without the server renderer knowing the theme.
-        // See docs/editor-rich-content.md (decision A1).
-        ":root": richColorVars(mode),
-        body: {
-          // Smooth font rendering for the webfonts.
-          WebkitFontSmoothing: "antialiased",
-          MozOsxFontSmoothing: "grayscale",
-        },
-        // Visible, on-brand keyboard focus ring everywhere.
-        "*:focus-visible": {
-          outline: `2px solid ${mode === "light" ? color.light.primary.main : color.dark.primary.main}`,
-          outlineOffset: "2px",
-        },
-        "::selection": {
-          background: mode === "light" ? tokens.indigo[100] : "rgba(139,143,247,0.30)",
-        },
-      },
+    palette: {
+      mode,
+      ...c,
+      primary: withRamp(c.primary, tokens.indigo),
+      secondary: withRamp(c.secondary, tokens.amber),
+      success: withRamp(c.success, tokens.mint),
+      error: withRamp(c.error, tokens.rose),
+      warning: withRamp(c.warning, tokens.gold),
+      info: withRamp(c.info, tokens.sky),
+      // `neutral` is a custom palette color (not one of MUI's defaults) so the
+      // many `neutral.50/100/…/900` sx references resolve to the brand grays.
+      neutral: { ...tokens.neutral, main: tokens.neutral[500], contrastText: tokens.neutral[0] },
+      table: mode === "light" ? color.light.table : color.dark.table,
     },
-    MuiButton: {
-      defaultProps: { disableElevation: true },
-      styleOverrides: {
-        root: {
-          textTransform: "none",
-          borderRadius: tokens.radius.sm, // 10px
-          fontWeight: 600,
-          paddingInline: 18,
-        },
-      },
+    typography: typographyConfig,
+    shape: {
+      borderRadius: tokens.radius.md, // 14px — soft, premium default
     },
-    MuiChip: {
-      styleOverrides: {
-        root: { borderRadius: tokens.radius.xs, fontWeight: 500 }, // 6px
-      },
-    },
-    MuiFormLabel: {
-      styleOverrides: {
-        asterisk: {
-          color: mode === "light" ? color.light.error.main : color.dark.error.main,
-        },
-      },
-    },
-    MuiPaper: {
-      styleOverrides: {
-        rounded: { borderRadius: tokens.radius.md },
-      },
-    },
-    // Unified tooltip surface across the app. Light: a near-black indigo-ink
-    // panel with white text (classic tooltip). Dark: a lighter elevated panel
-    // with a hairline border so it separates from the dark page instead of
-    // blending in. Supports rich HTML bodies (links/bold) — see ModernHelpTooltip.
-    MuiTooltip: {
-      styleOverrides: {
-        tooltip: {
-          backgroundColor: mode === "light" ? tokens.neutral[900] : tokens.neutral[800],
-          color: mode === "light" ? color.white : color.dark.text.primary,
-          border: mode === "dark" ? `1px solid ${alpha(color.white, 0.14)}` : "none",
-          borderRadius: tokens.radius.sm,
-          fontSize: "0.78rem",
-          fontWeight: 500,
-          lineHeight: 1.5,
-          paddingInline: 10,
-          paddingBlock: 7,
-          maxWidth: 300,
-          boxShadow: buildShadows(mode)[3],
-          "& a": {
-            color: mode === "light" ? color.light.info.light : color.dark.info.light,
-            textDecoration: "underline",
-            fontWeight: 600,
+    shadows: buildShadows(mode),
+    components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          // Editor rich-text color palette as theme-flipping CSS vars. Stored
+          // lesson bodies reference `var(--rc-*)`, so they render with correct
+          // contrast in both modes without the server renderer knowing the theme.
+          // See docs/editor-rich-content.md (decision A1).
+          ":root": richColorVars(mode),
+          body: {
+            // Smooth font rendering for the webfonts.
+            WebkitFontSmoothing: "antialiased",
+            MozOsxFontSmoothing: "grayscale",
           },
-          "& a:hover": { textDecoration: "none" },
-          "& b, & strong": { fontWeight: 700 },
+          // Visible, on-brand keyboard focus ring everywhere.
+          "*:focus-visible": {
+            outline: `2px solid ${mode === "light" ? color.light.primary.main : color.dark.primary.main}`,
+            outlineOffset: "2px",
+          },
+          "::selection": {
+            background: mode === "light" ? tokens.indigo[100] : "rgba(139,143,247,0.30)",
+          },
         },
-        arrow: {
-          color: mode === "light" ? tokens.neutral[900] : tokens.neutral[800],
+      },
+      MuiButton: {
+        defaultProps: { disableElevation: true },
+        styleOverrides: {
+          root: {
+            textTransform: "none",
+            borderRadius: tokens.radius.sm, // 10px
+            fontWeight: 600,
+            paddingInline: 18,
+          },
+        },
+      },
+      MuiChip: {
+        styleOverrides: {
+          root: { borderRadius: tokens.radius.xs, fontWeight: 500 }, // 6px
+        },
+      },
+      MuiFormLabel: {
+        styleOverrides: {
+          asterisk: {
+            color: mode === "light" ? color.light.error.main : color.dark.error.main,
+          },
+        },
+      },
+      MuiPaper: {
+        styleOverrides: {
+          rounded: { borderRadius: tokens.radius.md },
+        },
+      },
+      // Unified tooltip surface across the app. Light: a near-black indigo-ink
+      // panel with white text (classic tooltip). Dark: a lighter elevated panel
+      // with a hairline border so it separates from the dark page instead of
+      // blending in. Supports rich HTML bodies (links/bold) — see ModernHelpTooltip.
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: {
+            backgroundColor: mode === "light" ? tokens.neutral[900] : tokens.neutral[800],
+            color: mode === "light" ? color.white : color.dark.text.primary,
+            border: mode === "dark" ? `1px solid ${alpha(color.white, 0.14)}` : "none",
+            borderRadius: tokens.radius.sm,
+            fontSize: "0.78rem",
+            fontWeight: 500,
+            lineHeight: 1.5,
+            paddingInline: 10,
+            paddingBlock: 7,
+            maxWidth: 300,
+            boxShadow: buildShadows(mode)[3],
+            "& a": {
+              color: mode === "light" ? color.light.info.light : color.dark.info.light,
+              textDecoration: "underline",
+              fontWeight: 600,
+            },
+            "& a:hover": { textDecoration: "none" },
+            "& b, & strong": { fontWeight: 700 },
+          },
+          arrow: {
+            color: mode === "light" ? tokens.neutral[900] : tokens.neutral[800],
+          },
         },
       },
     },
-  },
   };
 };
 

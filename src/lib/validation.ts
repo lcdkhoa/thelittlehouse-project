@@ -375,7 +375,9 @@ export const planCreateSchema = z.object({
   name: z.string().trim().min(1, "name is required"),
   rank: z.number().int().min(0),
   description: z.string().trim().min(1).nullable().optional(),
-  priceAmount: z.number().int().min(0).nullable().optional(),
+  // Monthly price written to PlanPrice (interval MONTH) — the row /pricing and
+  // checkout read. null deactivates the price (plan becomes free).
+  monthlyAmount: z.number().int().min(0).nullable().optional(),
   badge: z.string().trim().min(1).nullable().optional(),
   order: z.number().int().optional(),
   isActive: z.boolean().optional(),

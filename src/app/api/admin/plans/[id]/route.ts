@@ -15,13 +15,30 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
-    const data = planUpdateSchema.parse(await req.json());
-    const plan = await prisma.plan.update({ where: { id }, data });
+    const { monthlyAmount, ...data } = planUpdateSchema.parse(await req.json());
+    const plan = await prisma.$transaction(async (tx) => {
+      const updated = await tx.plan.update({ where: { id }, data });
+      // monthlyAmount lives in PlanPrice (the row /pricing + checkout read):
+      // undefined = untouched, null = deactivate (free), number = upsert.
+      if (monthlyAmount === null) {
+        await tx.planPrice.updateMany({
+          where: { planId: id, interval: "MONTH" },
+          data: { isActive: false },
+        });
+      } else if (monthlyAmount !== undefined) {
+        await tx.planPrice.upsert({
+          where: { planId_interval: { planId: id, interval: "MONTH" } },
+          create: { planId: id, interval: "MONTH", amount: monthlyAmount },
+          update: { amount: monthlyAmount, isActive: true },
+        });
+      }
+      return updated;
+    });
     invalidateEntitlements();
     await logAdminAction({
       actor: admin,
       action: "plan.update",
-      detail: { plan: plan.key, changed: data },
+      detail: { plan: plan.key, changed: { ...data, monthlyAmount } },
     });
     return jsonOk(plan);
   } catch (error) {

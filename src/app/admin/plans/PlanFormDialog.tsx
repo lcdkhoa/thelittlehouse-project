@@ -13,7 +13,8 @@ export interface PlanData {
   name: string;
   rank: number;
   description: string | null;
-  priceAmount: number | null;
+  /** Active monthly PlanPrice amount (VND); null = no active price (free). */
+  monthlyAmount: number | null;
   badge: string | null;
   order: number;
   isActive: boolean;
@@ -56,7 +57,7 @@ export default function PlanFormDialog({
             key: initial.key,
             name: initial.name,
             rank: initial.rank,
-            price: initial.priceAmount == null ? "" : String(initial.priceAmount),
+            price: initial.monthlyAmount == null ? "" : String(initial.monthlyAmount),
             badge: initial.badge ?? "",
             description: initial.description ?? "",
             order: initial.order,
@@ -73,7 +74,7 @@ export default function PlanFormDialog({
       const payload: Record<string, unknown> = {
         name: form.name.trim(),
         rank: Number(form.rank) || 0,
-        priceAmount: priceStr === "" ? null : Number(priceStr),
+        monthlyAmount: priceStr === "" ? null : Number(priceStr),
         badge: form.badge.trim() || null,
         description: form.description.trim() || null,
         order: Number(form.order) || 0,

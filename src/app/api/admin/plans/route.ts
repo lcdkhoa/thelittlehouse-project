@@ -22,8 +22,16 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const admin = await requireAdmin(req);
-    const data = planCreateSchema.parse(await req.json());
-    const plan = await prisma.plan.create({ data });
+    const { monthlyAmount, ...data } = planCreateSchema.parse(await req.json());
+    const plan = await prisma.$transaction(async (tx) => {
+      const created = await tx.plan.create({ data });
+      if (monthlyAmount != null) {
+        await tx.planPrice.create({
+          data: { planId: created.id, interval: "MONTH", amount: monthlyAmount },
+        });
+      }
+      return created;
+    });
     invalidateEntitlements();
     await logAdminAction({ actor: admin, action: "plan.create", detail: { plan: plan.key } });
     return jsonOk(plan, 201);

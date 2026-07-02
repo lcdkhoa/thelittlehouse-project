@@ -75,4 +75,3 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return handleApiError(error, "DELETE /api/admin/users/[id]");
   }
 }
-

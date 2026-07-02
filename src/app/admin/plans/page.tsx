@@ -18,7 +18,13 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AdminPlansPage() {
   const t = await getT();
   const [plans, features] = await Promise.all([
-    prisma.plan.findMany({ orderBy: { rank: "asc" }, include: { features: true } }),
+    prisma.plan.findMany({
+      orderBy: { rank: "asc" },
+      include: {
+        features: true,
+        prices: { where: { interval: "MONTH", isActive: true } },
+      },
+    }),
     prisma.feature.findMany({ orderBy: { order: "asc" } }),
   ]);
 
@@ -42,7 +48,7 @@ export default async function AdminPlansPage() {
           name: p.name,
           rank: p.rank,
           description: p.description,
-          priceAmount: p.priceAmount,
+          monthlyAmount: p.prices[0]?.amount ?? null,
           badge: p.badge,
           order: p.order,
           isActive: p.isActive,
