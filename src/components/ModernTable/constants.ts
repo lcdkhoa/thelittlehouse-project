@@ -17,3 +17,6 @@ export function parsePageSize(raw: string | null | undefined): number {
 
 /** Number of skeleton rows shown during the loading state. */
 export const SKELETON_ROW_COUNT = 5;
+
+/** Default row height for table cells to provide comfortable spacing. */
+export const DEFAULT_ROW_HEIGHT = 65;

@@ -15,7 +15,12 @@ import type { ReactNode } from "react";
 
 import ModernPagination from "@/components/ModernPagination";
 
-import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS, SKELETON_ROW_COUNT } from "./constants";
+import {
+  DEFAULT_PAGE_SIZE,
+  DEFAULT_ROW_HEIGHT,
+  PAGE_SIZE_OPTIONS,
+  SKELETON_ROW_COUNT,
+} from "./constants";
 import type { ModernTableColumn, ModernTableProps } from "./types";
 
 // ── Helpers ────────────────────────────────────────────────────────────
@@ -112,7 +117,7 @@ export default function ModernTable<T>({
             </TableHead>
             <TableBody>
               {Array.from({ length: SKELETON_ROW_COUNT }).map((_, rowIdx) => (
-                <TableRow key={rowIdx}>
+                <TableRow key={rowIdx} sx={{ height: DEFAULT_ROW_HEIGHT }}>
                   {columns.map((col) => (
                     <TableCell key={col.key}>
                       <Skeleton variant="text" width="80%" />
@@ -211,7 +216,10 @@ export default function ModernTable<T>({
                 key={getRowKey(row, rowKey)}
                 hover
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
-                sx={onRowClick ? { cursor: "pointer" } : undefined}
+                sx={{
+                  height: DEFAULT_ROW_HEIGHT,
+                  ...(onRowClick ? { cursor: "pointer" } : {}),
+                }}
               >
                 {columns.map((col) => (
                   <TableCell key={col.key} align={col.align ?? "left"}>
