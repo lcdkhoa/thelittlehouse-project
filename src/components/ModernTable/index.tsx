@@ -222,6 +222,19 @@ export default function ModernTable<T>({
                 key={getRowKey(row, rowKey)}
                 hover
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
+                // Keyboard access for clickable rows: focusable + Enter/Space
+                // activate, matching the pointer affordance.
+                tabIndex={onRowClick ? 0 : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          onRowClick(row);
+                        }
+                      }
+                    : undefined
+                }
                 sx={{
                   height: DEFAULT_ROW_HEIGHT,
                   ...(onRowClick ? { cursor: "pointer" } : {}),

@@ -1200,6 +1200,13 @@ export const vi = {
     cancel: "Để sau",
   },
   payment: {
+    statuses: {
+      pending: "CHỜ XỬ LÝ",
+      paid: "ĐÃ THANH TOÁN",
+      canceled: "ĐÃ HỦY",
+      expired: "HẾT HẠN",
+      failed: "THẤT BẠI",
+    },
     result: {
       title: "Kết quả thanh toán",
       successTitle: "Thanh toán thành công",
