@@ -88,6 +88,7 @@ export default function ModernTable<T>({
             borderColor: "divider",
             borderRadius: 2,
             overflowX: "auto",
+            backgroundColor: (theme) => theme.palette.table.rowBg,
           }}
         >
           <Table size="small">
@@ -100,6 +101,8 @@ export default function ModernTable<T>({
                     sx={{
                       fontWeight: 600,
                       width: col.width,
+                      backgroundColor: (theme) => theme.palette.table.headerBg,
+                      color: (theme) => theme.palette.table.headerText,
                     }}
                   >
                     {col.title}
@@ -134,6 +137,7 @@ export default function ModernTable<T>({
             borderColor: "divider",
             borderRadius: 2,
             overflowX: "auto",
+            backgroundColor: (theme) => theme.palette.table.rowBg,
           }}
         >
           <Table size="small">
@@ -143,7 +147,12 @@ export default function ModernTable<T>({
                   <TableCell
                     key={col.key}
                     align={col.align ?? "left"}
-                    sx={{ fontWeight: 600, width: col.width }}
+                    sx={{
+                      fontWeight: 600,
+                      width: col.width,
+                      backgroundColor: (theme) => theme.palette.table.headerBg,
+                      color: (theme) => theme.palette.table.headerText,
+                    }}
                   >
                     {col.title}
                   </TableCell>
@@ -174,6 +183,7 @@ export default function ModernTable<T>({
           borderColor: "divider",
           borderRadius: 2,
           overflowX: "auto",
+          backgroundColor: (theme) => theme.palette.table.rowBg,
         }}
       >
         <Table size="small" stickyHeader={stickyHeader}>
@@ -186,6 +196,8 @@ export default function ModernTable<T>({
                   sx={{
                     fontWeight: 600,
                     width: col.width,
+                    backgroundColor: (theme) => theme.palette.table.headerBg,
+                    color: (theme) => theme.palette.table.headerText,
                   }}
                 >
                   {col.title}
