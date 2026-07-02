@@ -306,6 +306,21 @@ export const deviceApproveSchema = z.object({
   token: z.string().min(1, "token is required"),
 });
 
+// ─── Payments ─────────────────────────────────────────────────────────────────
+export const checkoutSchema = z.object({
+  planKey: z.string(),
+  interval: z.enum(["MONTH", "YEAR"]),
+  provider: z.enum(["MOMO", "VNPAY", "VIETQR"]),
+});
+
+export const downgradeSchema = z.object({
+  planKey: z.string(),
+});
+
+export const adminOrderStatusSchema = z.object({
+  status: z.enum(["PAID", "CANCELED"]),
+});
+
 // ─── Admin orders listing (server-side filter + pagination) ────────────────────
 const emptyToUndef = (v: unknown) => (v === "" ? undefined : v);
 export const adminOrdersQuerySchema = z.object({

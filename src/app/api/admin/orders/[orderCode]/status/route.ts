@@ -1,26 +1,21 @@
 import { NextRequest } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { logAdminAction } from "@/lib/admin-audit";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { adminOrderStatusSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ orderCode: string }> };
 
-const patchStatusSchema = z.object({
-  status: z.enum(["PAID", "CANCELED"]),
-});
-
 export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const admin = await requireAdmin(req);
     const { orderCode } = await params;
-    const body = await req.json();
-    const { status } = patchStatusSchema.parse(body);
+    const { status } = adminOrderStatusSchema.parse(await req.json());
 
     const order = await prisma.order.findUnique({
       where: { orderCode },

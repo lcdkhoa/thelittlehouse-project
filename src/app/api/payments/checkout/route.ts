@@ -1,5 +1,4 @@
 import { NextRequest } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -10,15 +9,10 @@ import { effectiveTier } from "@/lib/subscription-core";
 import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
 import { sendEmail } from "@/lib/email";
 import { adminOrderNotificationEmail } from "@/lib/email/templates";
+import { checkoutSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const checkoutSchema = z.object({
-  planKey: z.string(),
-  interval: z.enum(["MONTH", "YEAR"]),
-  provider: z.enum(["MOMO", "VNPAY", "VIETQR"]),
-});
 
 export async function POST(req: NextRequest) {
   try {

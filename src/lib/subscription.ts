@@ -1,4 +1,5 @@
 import "server-only";
+import { DomainError } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { computeDowngrade, computeGrant, effectiveTier } from "@/lib/subscription-core";
@@ -89,9 +90,9 @@ export async function downgradeByCredit(
     const now = new Date();
     const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
 
-    if (curTier === "free") throw new Error("DOWNGRADE_NO_ACTIVE_PLAN");
+    if (curTier === "free") throw new DomainError("DOWNGRADE_NO_ACTIVE_PLAN");
     if ((ranks[targetPlanKey] ?? -1) >= (ranks[curTier] ?? 0))
-      throw new Error("DOWNGRADE_NOT_LOWER");
+      throw new DomainError("DOWNGRADE_NOT_LOWER");
 
     const result = computeDowngrade({
       now,
