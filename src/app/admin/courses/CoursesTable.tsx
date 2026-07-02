@@ -50,9 +50,9 @@ export default function CoursesTable({
     {
       key: "actions",
       title: "",
-      align: "right",
+      align: "center",
       renderFn: (row) => (
-        <Stack direction="row" spacing={1} sx={{ justifyContent: "flex-end" }}>
+        <Stack direction="row" spacing={1} sx={{ justifyContent: "center" }}>
           <Button component={Link} href={`/courses/${row.slug}`} size="small">
             {t("admin.courses.open")}
           </Button>
