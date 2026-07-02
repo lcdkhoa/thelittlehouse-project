@@ -43,7 +43,7 @@ const variantSx: Record<ActionButtonVariant, SxProps<Theme>> = {
   secondary: (theme) => ({
     color: theme.palette.text.secondary,
     background: "transparent",
-    border: `1px solid ${theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5"}`,
+    border: `1px solid ${theme.palette.divider}`,
     "&:hover": {
       background: theme.palette.action.hover,
       borderColor: theme.palette.text.disabled,

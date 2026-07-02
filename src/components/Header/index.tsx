@@ -31,7 +31,7 @@ const Header = () => {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
   const brand = theme.palette.primary.main;
-  const border = isDark ? "#30363D" : "#DDE4F5";
+  const border = theme.palette.divider;
   const isLoginPage = pathname === "/login" || pathname === "/signup";
 
   const [isScrolled, setIsScrolled] = useState(false);

@@ -9,6 +9,7 @@ import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFetch } from "@/lib/api-fetch";
 import { authClient } from "@/lib/auth-client";
+import { bcp47, formatVnd } from "@/utils/format";
 
 interface ProrationPreview {
   isDowngrade: boolean;
@@ -36,7 +37,6 @@ export default function UpgradeForm({
 }: UpgradeFormProps) {
   const { t, locale } = useTranslation();
   const router = useRouter();
-  const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
   const provider = "VIETQR";
   const [submitting, setSubmitting] = useState(false);
@@ -128,7 +128,7 @@ export default function UpgradeForm({
 
   const formatDate = (isoString: string) => {
     if (!mounted) return "";
-    return new Date(isoString).toLocaleDateString(bcp47, {
+    return new Date(isoString).toLocaleDateString(bcp47(locale), {
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -202,7 +202,8 @@ export default function UpgradeForm({
                   {planName}
                 </Typography>
                 <Typography variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
-                  {amount.toLocaleString(bcp47)} ₫{t("pricing.perMonth").toLowerCase()}
+                  {formatVnd(amount, locale)}
+                  {t("pricing.perMonth").toLowerCase()}
                 </Typography>
               </Box>
 

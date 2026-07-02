@@ -14,7 +14,7 @@ export default function HeaderWeatherWidget() {
   const { timeStr } = useClockTick();
 
   const textPrimary = isDark ? "#E6EDF3" : "#1C2B45";
-  const border = isDark ? "#30363D" : "#DDE4F5";
+  const border = muiTheme.palette.divider;
 
   return (
     <Box

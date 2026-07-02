@@ -5,6 +5,7 @@
 "use client";
 
 import { Box, Tooltip } from "@mui/material";
+import { useTheme as useMuiTheme } from "@mui/material/styles";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { LOCALES } from "@/i18n/config";
@@ -13,7 +14,7 @@ export default function HeaderLanguageToggle() {
   const { locale, setLocale, t } = useLocale();
   const { theme } = useTheme();
   const isDark = theme === "dark";
-  const border = isDark ? "#30363D" : "#DDE4F5";
+  const border = useMuiTheme().palette.divider;
   const idle = isDark ? "#8B949E" : "#3D5A8A";
 
   return (

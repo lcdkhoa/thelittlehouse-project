@@ -36,7 +36,7 @@ export default function ModernDialog({
 }: ModernDialogProps) {
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
-  const border = isDark ? "#30363D" : "#DDE4F5";
+  const border = theme.palette.divider;
 
   return (
     <Dialog

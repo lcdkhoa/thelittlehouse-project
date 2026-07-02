@@ -57,7 +57,7 @@ export default function SearchFilterBar({
     "& .MuiOutlinedInput-root": {
       borderRadius: "12px",
       backgroundColor: theme.palette.background.paper,
-      border: `1px solid ${theme.palette.mode === "light" ? "#DDE4F5" : "#30363D"}`,
+      border: `1px solid ${theme.palette.divider}`,
       boxShadow:
         theme.palette.mode === "light"
           ? "0 2px 8px rgba(30,136,229,0.06)"
@@ -212,7 +212,7 @@ export default function SearchFilterBar({
                   fontWeight: 600,
                   fontSize: "0.8rem",
                   height: 30,
-                  border: `1px solid ${active ? theme.palette.primary.main : theme.palette.mode === "light" ? "#DDE4F5" : "#30363D"}`,
+                  border: `1px solid ${active ? theme.palette.primary.main : theme.palette.divider}`,
                   backgroundColor: active ? `${theme.palette.primary.main}18` : "transparent",
                   color: active ? theme.palette.primary.main : theme.palette.text.secondary,
                   transition: "all 0.18s ease",
