@@ -25,13 +25,23 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (gate.lock.locked) return jsonError(403, "This module is locked");
 
     const { status, score } = lessonProgressSchema.parse(await req.json());
+
+    // QUIZ lessons are graded server-side in `quiz/submit`. A client must never
+    // be able to self-declare a passing/completed state here — doing so would
+    // bypass the grader, passingScore, quiz_retries cap, and (via
+    // checkAndIssueCert) mint a certificate without answering anything.
+    if (gate.type === "QUIZ" && status === "COMPLETED") {
+      return jsonError(400, "Quiz completion is recorded by submitting the quiz");
+    }
+    // Never trust a client-supplied score outside the quiz grader.
+    const safeScore = gate.type === "QUIZ" ? undefined : (score ?? undefined);
     const completedAt = status === "COMPLETED" ? new Date() : null;
 
     const [progress] = await prisma.$transaction([
       prisma.lessonProgress.upsert({
         where: { userId_lessonId: { userId: user.id, lessonId } },
-        update: { status, score: score ?? undefined, completedAt },
-        create: { userId: user.id, lessonId, status, score: score ?? undefined, completedAt },
+        update: { status, score: safeScore, completedAt },
+        create: { userId: user.id, lessonId, status, score: safeScore, completedAt },
         select: { lessonId: true, status: true, score: true, completedAt: true },
       }),
       // Auto-enroll + move the resume pointer to this lesson.

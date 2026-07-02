@@ -33,9 +33,11 @@ export async function PATCH(req: NextRequest) {
       }
     }
 
-    // Update using Better Auth API to invalidate/update session cache (Redis)
+    // Update using Better Auth API to invalidate/update session cache (Redis).
+    // Pass the zod-validated `data` (never the raw body) so unknown/protected
+    // fields — tier, tierExpiresAt, role — can never be mass-assigned here.
     await auth.api.updateUser({
-      body,
+      body: data,
       headers: req.headers,
     });
 

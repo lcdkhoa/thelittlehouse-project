@@ -17,7 +17,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   const user = await getCurrentUser();
-  const course = await getCourseDetailById(id);
+  const course = await getCourseDetailById(id, user);
   if (!course) return {};
 
   const allowed = user && (user.role === "admin" || user.id === course.ownerId);
@@ -29,7 +29,7 @@ export async function generateMetadata({
 export default async function CourseEditorPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getCurrentUser();
-  const course = await getCourseDetailById(id);
+  const course = await getCourseDetailById(id, user);
   if (!course) notFound();
 
   const allowed = user && (user.role === "admin" || user.id === course.ownerId);

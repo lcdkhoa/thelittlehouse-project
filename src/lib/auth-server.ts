@@ -78,8 +78,12 @@ export const auth = betterAuth({
       dateOfBirth: { type: "date", required: false, defaultValue: null },
       gender: { type: "string", required: false, defaultValue: null },
       role: { type: "string", required: false, defaultValue: "student" },
-      tier: { type: "string", required: false, defaultValue: "free" },
-      tierExpiresAt: { type: "date", required: false, defaultValue: null },
+      // tier / tierExpiresAt are billing-controlled: they must never be
+      // settable by the account owner via the public update-user endpoint.
+      // Only server billing code (applySubscriptionForOrder, admin APIs) may
+      // mutate them. input:false makes Better Auth reject them as write input.
+      tier: { type: "string", required: false, defaultValue: "free", input: false },
+      tierExpiresAt: { type: "date", required: false, defaultValue: null, input: false },
     },
   },
 

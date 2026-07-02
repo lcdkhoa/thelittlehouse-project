@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
+import { computeModuleLock } from "@/lib/module-gating";
 import { hashModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
 import { moduleUpdateSchema } from "@/lib/validation";
@@ -19,17 +20,42 @@ type Params = { params: Promise<{ id: string }> };
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
+    const ctx = await getAuthContext(req);
     const mod = await prisma.module.findUnique({
       where: { id },
-      include: { lessons: { orderBy: { sortOrder: "asc" } } },
+      include: {
+        lessons: { orderBy: { sortOrder: "asc" } },
+        course: { select: { ownerId: true } },
+        unlocks: { where: { userId: ctx.user?.id ?? "" }, select: { id: true } },
+      },
     });
     if (!mod) return jsonError(404, "Module not found");
 
-    const ctx = await getAuthContext(req);
     const access = await getCourseViewAccess(mod.courseId, ctx.user);
     if (!access?.canView) return jsonError(404, "Module not found");
 
-    return jsonOk(serializeModule(mod));
+    // Server-enforce module gating: strip lesson videoUrl when the module is
+    // locked for this (non-owner/admin) viewer. Mirrors get-course.ts.
+    const isOwnerOrAdmin =
+      !!ctx.user && (ctx.user.role === "admin" || ctx.user.id === mod.course.ownerId);
+    const lock = computeModuleLock({
+      passwordHash: mod.passwordHash,
+      availableFrom: mod.availableFrom,
+      availableUntil: mod.availableUntil,
+      isUnlocked: mod.unlocks.length > 0,
+      isOwnerOrAdmin,
+    });
+    const { course: _course, unlocks: _unlocks, lessons, ...flat } = mod;
+    const safeLessons = lock.locked
+      ? lessons.map((l) => ({ ...l, videoUrl: null }))
+      : lessons;
+
+    return jsonOk({
+      ...serializeModule(flat),
+      locked: lock.locked,
+      lockReasons: lock.reasons,
+      lessons: safeLessons,
+    });
   } catch (error) {
     return handleApiError(error, "GET /api/modules/[id]");
   }
