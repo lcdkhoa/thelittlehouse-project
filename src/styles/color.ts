@@ -197,6 +197,11 @@ export const color = {
       selected: "rgba(79,70,229,0.10)",
       focus: "rgba(79,70,229,0.18)",
     },
+    table: {
+      headerBg: "#FFF5EC",      // tokens.amber[50]
+      headerText: "#8A4214",    // tokens.amber[800]
+      rowBg: "#FFFFFF",
+    },
   },
 
   dark: {
@@ -253,6 +258,11 @@ export const color = {
       hover: "rgba(139,143,247,0.10)",
       selected: "rgba(139,143,247,0.16)",
       focus: "rgba(139,143,247,0.24)",
+    },
+    table: {
+      headerBg: "#2C2018",      // custom dark amber
+      headerText: "#FFE7D2",    // tokens.amber[100]
+      rowBg: "#181A2E",
     },
   },
 } as const;

@@ -186,6 +186,7 @@ const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => ({
   palette: {
     mode,
     ...(mode === "light" ? color.light : color.dark),
+    table: mode === "light" ? color.light.table : color.dark.table,
   },
   typography: typographyConfig,
   shape: {
@@ -279,3 +280,21 @@ const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => ({
 
 export const lightTheme = createTheme(createCustomTheme("light"));
 export const darkTheme = createTheme(createCustomTheme("dark"));
+
+declare module "@mui/material/styles" {
+  interface Palette {
+    table: {
+      headerBg: string;
+      headerText: string;
+      rowBg: string;
+    };
+  }
+  interface PaletteOptions {
+    table?: {
+      headerBg?: string;
+      headerText?: string;
+      rowBg?: string;
+    };
+  }
+}
+
