@@ -12,7 +12,7 @@ export default function HeaderSearchBar() {
   const searchParams = useSearchParams();
   const theme = useTheme();
   const isDark = theme.palette.mode === "dark";
-  const border = isDark ? "#30363D" : "#DDE4F5";
+  const border = theme.palette.divider;
 
   const [value, setValue] = useState("");
 

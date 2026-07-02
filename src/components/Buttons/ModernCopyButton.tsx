@@ -45,6 +45,7 @@ export default function ModernCopyButton({
     <Tooltip title={copied ? t("common.copied") : tooltipText || t("common.copy")} placement="top">
       <IconButton
         onClick={handleCopy}
+        aria-label={tooltipText || t("common.copy")}
         className={className}
         size={size}
         sx={{

@@ -9,8 +9,10 @@ import PendingOutlinedIcon from "@mui/icons-material/PendingOutlined";
 
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import OrderStatusChip from "@/components/OrderStatusChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
+import { formatVnd } from "@/utils/format";
 
 interface OrderStatusData {
   status: string;
@@ -23,7 +25,6 @@ function PaymentResultInner() {
   const { t, locale } = useTranslation();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
   const orderCode =
     searchParams.get("orderCode") || searchParams.get("vnp_TxnRef") || searchParams.get("orderId");
@@ -281,7 +282,7 @@ function PaymentResultInner() {
                         {t("payment.result.amount")}
                       </Typography>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {orderData.amount.toLocaleString(bcp47)} ₫
+                        {formatVnd(orderData.amount, locale)}
                       </Typography>
                     </Box>
 
@@ -310,15 +311,7 @@ function PaymentResultInner() {
                       <Typography variant="body2" color="text.secondary">
                         {t("payment.result.status")}
                       </Typography>
-                      <Typography
-                        variant="body2"
-                        sx={{
-                          fontWeight: 700,
-                          color: isPaid ? "success.main" : isFailed ? "error.main" : "warning.main",
-                        }}
-                      >
-                        {status}
-                      </Typography>
+                      <OrderStatusChip status={status} />
                     </Box>
                   </>
                 )}

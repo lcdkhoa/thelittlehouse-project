@@ -26,7 +26,8 @@ export default function HeaderThemeToggle() {
           borderRadius: "10px",
           color: isDark ? "#8B949E" : "#3D5A8A",
           backgroundColor: "transparent",
-          border: `1px solid ${isDark ? "#30363D" : "#DDE4F5"}`,
+          border: "1px solid",
+          borderColor: "divider",
           transition: "all 0.2s ease",
           "&:hover": {
             backgroundColor: isDark ? "#21262D" : "#E8EEFF",

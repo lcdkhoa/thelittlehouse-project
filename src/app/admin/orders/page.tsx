@@ -6,7 +6,6 @@ import {
   Box,
   Typography,
   Button,
-  Chip,
   CircularProgress,
   Stack,
   MenuItem,
@@ -23,6 +22,8 @@ import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable";
 import { parsePageSize } from "@/components/ModernTable";
+import OrderStatusChip from "@/components/OrderStatusChip";
+import { formatDate, formatVnd } from "@/utils/format";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
@@ -267,20 +268,6 @@ function AdminOrdersInner() {
     }
   };
 
-  const getStatusChipColor = (status: string) => {
-    switch (status) {
-      case "PAID":
-        return "success";
-      case "PENDING":
-        return "warning";
-      case "CANCELED":
-      case "FAILED":
-        return "error";
-      default:
-        return "default";
-    }
-  };
-
   // Filtering + pagination are server-side (see the fetch effect above); `orders`
   // is already the current page and `total` the filtered count.
 
@@ -323,7 +310,7 @@ function AdminOrdersInner() {
       title: t("admin.orders.colAmount"),
       renderFn: (order) => (
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
-          {order.amount.toLocaleString(bcp47)} ₫
+          {formatVnd(order.amount, locale)}
         </Typography>
       ),
     },
@@ -336,21 +323,14 @@ function AdminOrdersInner() {
       title: t("admin.orders.colCreatedAt"),
       renderFn: (order) => (
         <Typography variant="body2" sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
-          {new Date(order.createdAt).toLocaleString(bcp47)}
+          {formatDate(order.createdAt, locale, { withTime: true })}
         </Typography>
       ),
     },
     {
       key: "status",
       title: t("admin.orders.colStatus"),
-      renderFn: (order) => (
-        <Chip
-          label={order.status}
-          size="small"
-          color={getStatusChipColor(order.status)}
-          sx={{ fontWeight: 600, fontSize: "0.75rem", width: "90px" }}
-        />
-      ),
+      renderFn: (order) => <OrderStatusChip status={order.status} />,
     },
   ];
 
@@ -507,12 +487,7 @@ function AdminOrdersInner() {
                   {t("admin.orders.colStatus")}
                 </Typography>
                 <Box sx={{ mt: 0.5 }}>
-                  <Chip
-                    label={detailOrder.status}
-                    size="small"
-                    color={getStatusChipColor(detailOrder.status)}
-                    sx={{ fontWeight: 600, fontSize: "0.75rem" }}
-                  />
+                  <OrderStatusChip status={detailOrder.status} />
                 </Box>
               </Box>
 
@@ -541,7 +516,7 @@ function AdminOrdersInner() {
                   {t("admin.orders.colAmount")}
                 </Typography>
                 <Typography variant="body2" sx={{ fontWeight: 700, mt: 0.5 }}>
-                  {detailOrder.amount.toLocaleString(bcp47)} ₫
+                  {formatVnd(detailOrder.amount, locale)}
                 </Typography>
               </Box>
 
@@ -567,7 +542,7 @@ function AdminOrdersInner() {
                   {t("admin.orders.colCreatedAt")}
                 </Typography>
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                  {new Date(detailOrder.createdAt).toLocaleString(bcp47)}
+                  {formatDate(detailOrder.createdAt, locale, { withTime: true })}
                 </Typography>
               </Box>
             </Box>

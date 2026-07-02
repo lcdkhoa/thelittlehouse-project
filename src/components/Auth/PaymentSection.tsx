@@ -2,9 +2,6 @@
 
 import { useState, useEffect } from "react";
 import CreditCardOutlinedIcon from "@mui/icons-material/CreditCardOutlined";
-import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
-import DiamondOutlinedIcon from "@mui/icons-material/DiamondOutlined";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import {
   Box,
   Button,
@@ -19,10 +16,12 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  Chip,
 } from "@mui/material";
+import OrderStatusChip from "@/components/OrderStatusChip";
+import PlanIcon from "@/components/PlanIcon";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
+import { formatDate, formatVnd } from "@/utils/format";
 
 interface OrderData {
   id: string;
@@ -43,25 +42,11 @@ interface PaymentSectionProps {
 
 export default function PaymentSection({ userTier, tierExpiresAt, orders }: PaymentSectionProps) {
   const { t, locale } = useTranslation();
-  const bcp47 = locale === "en" ? "en-US" : "vi-VN";
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
-
-  const getPlanIcon = (tier: string) => {
-    switch (tier) {
-      case "free":
-        return <SchoolOutlinedIcon sx={{ fontSize: 40, color: "text.secondary" }} />;
-      case "premium":
-        return <AutoAwesomeOutlinedIcon sx={{ fontSize: 40, color: "primary.main" }} />;
-      case "ultra":
-        return <DiamondOutlinedIcon sx={{ fontSize: 40, color: "secondary.main" }} />;
-      default:
-        return <SchoolOutlinedIcon sx={{ fontSize: 40, color: "text.secondary" }} />;
-    }
-  };
 
   const remainingDays = () => {
     if (!mounted || !tierExpiresAt) return 0;
@@ -69,31 +54,9 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
     return ms <= 0 ? 0 : Math.floor(ms / 86400000);
   };
 
-  const formatOrderDate = (isoString: string) => {
-    if (!mounted) return "";
-    return new Date(isoString).toLocaleDateString(bcp47, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  };
-
-  const getStatusChipColor = (status: string) => {
-    switch (status) {
-      case "PAID":
-        return "success";
-      case "PENDING":
-        return "warning";
-      case "FAILED":
-      case "EXPIRED":
-      case "CANCELED":
-        return "error";
-      default:
-        return "default";
-    }
-  };
+  // Guarded by `mounted` to avoid a server/client hydration mismatch on dates.
+  const formatOrderDate = (isoString: string) =>
+    mounted ? formatDate(isoString, locale, { withTime: true }) : "";
 
   const daysLeft = remainingDays();
 
@@ -118,7 +81,7 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
                   justifyContent: "center",
                 }}
               >
-                {getPlanIcon(userTier)}
+                <PlanIcon tier={userTier} size={40} />
               </Box>
               <Stack spacing={0.5}>
                 <Typography
@@ -137,7 +100,7 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
                 {mounted && userTier !== "free" && tierExpiresAt && (
                   <Typography variant="body2" color="text.secondary">
                     {t("account.payment.expiresOn", {
-                      date: new Date(tierExpiresAt).toLocaleDateString(bcp47),
+                      date: formatDate(tierExpiresAt, locale),
                     })}{" "}
                     ({t("account.payment.daysLeft", { n: daysLeft })})
                   </Typography>
@@ -211,16 +174,11 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
                     {o.planKey.toUpperCase()}
                   </TableCell>
                   <TableCell variant="body" align="right" sx={{ fontWeight: 600 }}>
-                    {o.amount.toLocaleString(bcp47)} ₫
+                    {formatVnd(o.amount, locale)}
                   </TableCell>
                   <TableCell variant="body">{o.provider}</TableCell>
                   <TableCell variant="body">
-                    <Chip
-                      label={o.status}
-                      size="small"
-                      color={getStatusChipColor(o.status)}
-                      sx={{ fontWeight: 600, borderRadius: `${tokens.radius.xs}px` }}
-                    />
+                    <OrderStatusChip status={o.status} />
                   </TableCell>
                 </TableRow>
               ))}

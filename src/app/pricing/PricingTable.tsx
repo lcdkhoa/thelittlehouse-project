@@ -3,9 +3,7 @@
 import { useRouter } from "next/navigation";
 import CheckIcon from "@mui/icons-material/Check";
 import RemoveIcon from "@mui/icons-material/Remove";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
-import DiamondOutlinedIcon from "@mui/icons-material/DiamondOutlined";
+import PlanIcon from "@/components/PlanIcon";
 import {
   Box,
   Button,
@@ -60,19 +58,6 @@ export default function PricingTable({
   const currentRank = plans.find((p) => p.key === currentPlanKey)?.rank ?? 0;
 
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
-
-  function getPlanIcon(key: string) {
-    switch (key) {
-      case "free":
-        return <SchoolOutlinedIcon sx={{ fontSize: 28, color: "text.secondary" }} />;
-      case "premium":
-        return <AutoAwesomeOutlinedIcon sx={{ fontSize: 28, color: "primary.main" }} />;
-      case "ultra":
-        return <DiamondOutlinedIcon sx={{ fontSize: 28, color: "secondary.main" }} />;
-      default:
-        return <SchoolOutlinedIcon sx={{ fontSize: 28, color: "text.secondary" }} />;
-    }
-  }
 
   return (
     <Box sx={{ width: "100%", mx: "auto" }}>
@@ -157,7 +142,7 @@ export default function PricingTable({
                       }),
                     })}
                   >
-                    {getPlanIcon(p.key)}
+                    <PlanIcon tier={p.key} size={28} />
                   </Box>
                 </Box>
 

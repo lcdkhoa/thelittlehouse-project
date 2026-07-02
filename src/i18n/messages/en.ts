@@ -1156,6 +1156,13 @@ export const en: Messages = {
     cancel: "Maybe later",
   },
   payment: {
+    statuses: {
+      pending: "PENDING",
+      paid: "PAID",
+      canceled: "CANCELED",
+      expired: "EXPIRED",
+      failed: "FAILED",
+    },
     result: {
       title: "Payment Result",
       successTitle: "Payment Successful",

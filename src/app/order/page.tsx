@@ -10,6 +10,7 @@ import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
+import { formatVnd } from "@/utils/format";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
 
 interface OrderData {
@@ -26,7 +27,6 @@ function OrderDetailInner() {
   const { t, locale } = useTranslation();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
   const paramId = searchParams.get("id");
 
@@ -349,7 +349,7 @@ function OrderDetailInner() {
                       {t("payment.order.amount")}
                     </Typography>
                     <Typography sx={{ fontWeight: 800, color: "primary.main", fontSize: "1.1rem" }}>
-                      {order.amount.toLocaleString(bcp47)} ₫
+                      {formatVnd(order.amount, locale)}
                     </Typography>
                   </Stack>
                   <ModernCopyButton

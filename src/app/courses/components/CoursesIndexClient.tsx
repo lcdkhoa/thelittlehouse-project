@@ -10,7 +10,6 @@ import {
   LinearProgress,
   Stack,
   Typography,
-  type Theme,
 } from "@mui/material";
 import Link from "next/link";
 import {
@@ -181,8 +180,7 @@ export default function CoursesIndexClient({
     py: 2,
     fontWeight: 600,
     border: "1px solid",
-    borderColor: (theme: Theme) =>
-      active ? "primary.main" : theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5",
+    borderColor: active ? "primary.main" : "divider",
   });
 
   return (
@@ -203,7 +201,7 @@ export default function CoursesIndexClient({
             position: "relative",
             overflow: "hidden",
             border: "1px solid",
-            borderColor: (theme) => (theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5"),
+            borderColor: "divider",
             background: (theme) =>
               theme.palette.mode === "dark"
                 ? "linear-gradient(135deg, #181A2E 0%, #0F1020 100%)"
@@ -265,7 +263,7 @@ export default function CoursesIndexClient({
                       borderRadius: "10px",
                       border: "1px solid",
                       borderColor: (theme) =>
-                        theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5",
+                        theme.palette.divider,
                       backgroundColor: (theme) =>
                         theme.palette.mode === "dark"
                           ? "rgba(255, 255, 255, 0.02)"
@@ -406,7 +404,7 @@ export default function CoursesIndexClient({
                       borderRadius: "10px",
                       border: "1px solid",
                       borderColor: (theme) =>
-                        theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5",
+                        theme.palette.divider,
                       backgroundColor: (theme) =>
                         theme.palette.mode === "dark"
                           ? "rgba(255, 255, 255, 0.02)"
@@ -558,7 +556,7 @@ export default function CoursesIndexClient({
             py: 8,
             textAlign: "center",
             border: "1px dashed",
-            borderColor: (theme) => (theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5"),
+            borderColor: "divider",
             borderRadius: "16px",
             bgcolor: (theme) =>
               theme.palette.mode === "dark" ? "rgba(255,255,255,0.01)" : "rgba(0,0,0,0.005)",
@@ -626,7 +624,7 @@ export default function CoursesIndexClient({
                       flexDirection: "column",
                       border: "1px solid",
                       borderColor: (theme) =>
-                        theme.palette.mode === "dark" ? "#30363D" : "#DDE4F5",
+                        theme.palette.divider,
                       bgcolor: (theme) => (theme.palette.mode === "dark" ? "#181A2E" : "#ffffff"),
                       transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                       "&:hover": {
