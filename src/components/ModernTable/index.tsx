@@ -122,7 +122,7 @@ export default function ModernTable<T>({
                     <TableCell
                       key={col.key}
                       sx={{
-                        borderBottom: "1px solid",
+                        borderBottom: rowIdx === SKELETON_ROW_COUNT - 1 ? "none" : "1px solid",
                         borderColor: "divider",
                       }}
                     >
@@ -217,7 +217,7 @@ export default function ModernTable<T>({
             </TableRow>
           </TableHead>
           <TableBody>
-            {data.map((row) => (
+            {data.map((row, rowIdx) => (
               <TableRow
                 key={getRowKey(row, rowKey)}
                 hover
@@ -232,7 +232,7 @@ export default function ModernTable<T>({
                     key={col.key}
                     align={col.align ?? "left"}
                     sx={{
-                      borderBottom: "1px solid",
+                      borderBottom: rowIdx === data.length - 1 ? "none" : "1px solid",
                       borderColor: "divider",
                     }}
                   >
