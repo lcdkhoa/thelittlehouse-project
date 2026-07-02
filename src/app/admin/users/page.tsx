@@ -15,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("admin.users.title");
 }
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 type SearchParams = Promise<{ q?: string; role?: string; status?: string; page?: string }>;
 

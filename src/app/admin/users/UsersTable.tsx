@@ -1,17 +1,9 @@
 "use client";
 
-import {
-  Box,
-  Chip,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Typography,
-} from "@mui/material";
+import { Chip } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
-import ModernPagination from "@/components/ModernPagination";
+import ModernTable from "@/components/ModernTable";
+import type { ModernTableColumn } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface Row {
@@ -66,63 +58,40 @@ export default function UsersTable({
     ...(status ? { status } : {}),
   };
 
-  return (
-    <>
-      <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, overflowX: "auto" }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>{t("admin.users.colName")}</TableCell>
-              <TableCell>{t("admin.users.colEmail")}</TableCell>
-              <TableCell>{t("admin.users.colRole")}</TableCell>
-              <TableCell>{t("admin.users.colStatus")}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {users.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4}>
-                  <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-                    {t("admin.users.empty")}
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            ) : (
-              users.map((u) => (
-                <TableRow
-                  key={u.id}
-                  hover
-                  onClick={() => router.push(`/admin/users/${u.id}`)}
-                  sx={{ cursor: "pointer" }}
-                >
-                  <TableCell>{u.name}</TableCell>
-                  <TableCell>{u.email}</TableCell>
-                  <TableCell>
-                    <Chip size="small" color={roleColor(u.role)} label={roleLabel(u.role)} />
-                  </TableCell>
-                  <TableCell>
-                    {u.banned ? (
-                      <Chip size="small" color="warning" label={t("admin.users.banned")} />
-                    ) : (
-                      <Chip size="small" variant="outlined" label={t("admin.users.active")} />
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </Box>
+  const columns: ModernTableColumn<Row>[] = [
+    { key: "name", title: t("admin.users.colName") },
+    { key: "email", title: t("admin.users.colEmail") },
+    {
+      key: "role",
+      title: t("admin.users.colRole"),
+      renderFn: (row) => (
+        <Chip size="small" color={roleColor(row.role)} label={roleLabel(row.role)} />
+      ),
+    },
+    {
+      key: "banned",
+      title: t("admin.users.colStatus"),
+      renderFn: (row) =>
+        row.banned ? (
+          <Chip size="small" color="warning" label={t("admin.users.banned")} />
+        ) : (
+          <Chip size="small" variant="outlined" label={t("admin.users.active")} />
+        ),
+    },
+  ];
 
-      <Box sx={{ mt: 2 }}>
-        <ModernPagination
-          page={page}
-          pageSize={pageSize}
-          total={total}
-          basePath="/admin/users"
-          params={pageParams}
-        />
-      </Box>
-    </>
+  return (
+    <ModernTable
+      columns={columns}
+      data={users}
+      rowKey="id"
+      page={page}
+      total={total}
+      pageSize={pageSize}
+      basePath="/admin/users"
+      params={pageParams}
+      onRowClick={(u) => router.push(`/admin/users/${u.id}`)}
+      emptyMessage={t("admin.users.empty")}
+    />
   );
 }

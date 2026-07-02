@@ -1,0 +1,64 @@
+import type { ReactNode } from "react";
+import type { SxProps, Theme } from "@mui/material";
+
+/**
+ * Column definition for ModernTable.
+ *
+ * Inspired by the CustomTable `Column` type from the 360f-port-control reference,
+ * but simplified for the littlehouse project (no inline editing, no status/date
+ * magic fields). Custom rendering is done via `renderFn`.
+ */
+export interface ModernTableColumn<T> {
+  /** Field key in the data object. Used to auto-render `row[key]` when no `renderFn` is provided. */
+  key: string;
+  /** Header label displayed in the table head. */
+  title: string;
+  /** Optional column width, e.g. "15%", "200px". */
+  width?: string;
+  /** Optional text alignment. Defaults to "left". */
+  align?: "left" | "center" | "right";
+  /** Custom render function. Receives the full row and returns a ReactNode. */
+  renderFn?: (row: T) => ReactNode;
+}
+
+/**
+ * Props for the ModernTable component.
+ *
+ * Pagination is URL-driven (uses ModernPagination internally with Next.js Links),
+ * matching the existing littlehouse server-side rendering pattern.
+ */
+export interface ModernTableProps<T> {
+  /** Column definitions. */
+  columns: ModernTableColumn<T>[];
+  /** Row data array. */
+  data: T[];
+  /**
+   * Unique key for each row — either a property name of T (e.g. "id")
+   * or a function that extracts a unique string from each row.
+   */
+  rowKey: keyof T | ((row: T) => string);
+
+  // ── Pagination (URL-driven) ─────────────────────────────────────────
+  /** Current page number (1-based). */
+  page: number;
+  /** Total item count (not page count). */
+  total: number;
+  /** Items per page. Defaults to `DEFAULT_PAGE_SIZE` (10). */
+  pageSize?: number;
+  /** Base route path for pagination links, e.g. "/admin/users". */
+  basePath: string;
+  /** Extra query params to preserve across page links (exclude the page param). */
+  params?: Record<string, string>;
+
+  // ── Optional features ───────────────────────────────────────────────
+  /** Show loading skeleton rows instead of data. */
+  loading?: boolean;
+  /** Message shown when `data` is empty. */
+  emptyMessage?: string;
+  /** Callback when a row is clicked. Adds pointer cursor to rows. */
+  onRowClick?: (row: T) => void;
+  /** Stick the table header when scrolling. Defaults to false. */
+  stickyHeader?: boolean;
+  /** Extra sx overrides for the outer container Box. */
+  sx?: SxProps<Theme>;
+}

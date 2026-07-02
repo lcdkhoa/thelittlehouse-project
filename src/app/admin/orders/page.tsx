@@ -4,13 +4,6 @@ import { useEffect, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
   Box,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Typography,
   Button,
   Chip,
@@ -27,6 +20,8 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
+import ModernTable from "@/components/ModernTable";
+import type { ModernTableColumn } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
@@ -240,6 +235,85 @@ function AdminOrdersInner() {
     return true;
   });
 
+  // ── Client-side pagination ──────────────────────────────────────────
+  const PAGE_SIZE = 10;
+  const currentPage = Math.max(1, Number(searchParams.get("page")) || 1);
+  const totalFiltered = filteredOrders.length;
+  const paginatedOrders = filteredOrders.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
+  // ── Column definitions ─────────────────────────────────────────────
+  const columns: ModernTableColumn<Order>[] = [
+    {
+      key: "orderCode",
+      title: t("admin.orders.colCode"),
+      renderFn: (order) => (
+        <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
+          {order.orderCode}
+        </Typography>
+      ),
+    },
+    {
+      key: "user",
+      title: t("admin.orders.colCustomer"),
+      renderFn: (order) => (
+        <>
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            {order.user.name || "—"}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">
+            {order.user.email}
+          </Typography>
+        </>
+      ),
+    },
+    {
+      key: "planKey",
+      title: t("admin.orders.colPlan"),
+      renderFn: (order) => (
+        <Typography variant="body2" sx={{ textTransform: "uppercase", fontWeight: 600 }}>
+          {order.planKey}
+        </Typography>
+      ),
+    },
+    {
+      key: "amount",
+      title: t("admin.orders.colAmount"),
+      renderFn: (order) => (
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          {order.amount.toLocaleString(bcp47)} ₫
+        </Typography>
+      ),
+    },
+    {
+      key: "provider",
+      title: t("admin.orders.colMethod"),
+    },
+    {
+      key: "createdAt",
+      title: t("admin.orders.colCreatedAt"),
+      renderFn: (order) => (
+        <Typography variant="body2" sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
+          {new Date(order.createdAt).toLocaleString(bcp47)}
+        </Typography>
+      ),
+    },
+    {
+      key: "status",
+      title: t("admin.orders.colStatus"),
+      renderFn: (order) => (
+        <Chip
+          label={order.status}
+          size="small"
+          color={getStatusChipColor(order.status)}
+          sx={{ fontWeight: 600, fontSize: "0.75rem", width: "90px" }}
+        />
+      ),
+    },
+  ];
+
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("admin.orders.title")} subtitle={t("admin.orders.subtitle")} />
@@ -326,75 +400,18 @@ function AdminOrdersInner() {
         </ModernAlert>
       )}
 
-      {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 8 }}>
-          <CircularProgress />
-        </Box>
-      ) : (
-        <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCode")}</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCustomer")}</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colPlan")}</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colAmount")}</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colMethod")}</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colCreatedAt")}</TableCell>
-                <TableCell sx={{ fontWeight: 600 }}>{t("admin.orders.colStatus")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {filteredOrders.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
-                    {t("admin.orders.empty")}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filteredOrders.map((order) => (
-                  <TableRow
-                    key={order.id}
-                    hover
-                    onClick={() => openDetail(order)}
-                    sx={{ cursor: "pointer" }}
-                  >
-                    <TableCell sx={{ fontFamily: "var(--font-mono)", fontWeight: 500 }}>
-                      {order.orderCode}
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                        {order.user.name || "—"}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {order.user.email}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={{ textTransform: "uppercase", fontWeight: 600 }}>
-                      {order.planKey}
-                    </TableCell>
-                    <TableCell sx={{ fontWeight: 600 }}>
-                      {order.amount.toLocaleString(bcp47)} ₫
-                    </TableCell>
-                    <TableCell sx={{ fontSize: "0.85rem" }}>{order.provider}</TableCell>
-                    <TableCell sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
-                      {new Date(order.createdAt).toLocaleString(bcp47)}
-                    </TableCell>
-                    <TableCell>
-                      <Chip
-                        label={order.status}
-                        size="small"
-                        color={getStatusChipColor(order.status)}
-                        sx={{ fontWeight: 600, fontSize: "0.75rem", width: "90px" }}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      )}
+      <ModernTable
+        columns={columns}
+        data={paginatedOrders}
+        rowKey="id"
+        loading={loading}
+        page={currentPage}
+        total={totalFiltered}
+        pageSize={PAGE_SIZE}
+        basePath="/admin/orders"
+        onRowClick={openDetail}
+        emptyMessage={t("admin.orders.empty")}
+      />
 
       {/* Order Details Dialog */}
       <ModernDialog
