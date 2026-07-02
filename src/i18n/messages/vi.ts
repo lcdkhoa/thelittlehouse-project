@@ -422,6 +422,10 @@ export const vi = {
       impersonateConfirmBody:
         "Bạn sẽ duyệt trang web với tư cách của họ cho đến khi bạn chọn dừng thao tác này.",
       confirm: "Xác nhận",
+      deleteUser: "Xóa tài khoản",
+      deleteUserConfirmTitle: "Xóa tài khoản này?",
+      deleteUserConfirmBody: "Hành động này là vĩnh viễn và không thể hoàn tác. Toàn bộ các dữ liệu liên quan đến tài khoản này (tiến độ học tập, đăng ký học, đơn hàng...) sẽ bị xóa.",
+      deleted: "Đã xóa người dùng thành công",
     },
     impersonating: {
       banner: "Bạn đang duyệt web với tư cách của {email}.",

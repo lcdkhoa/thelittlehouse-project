@@ -416,6 +416,10 @@ export const en: Messages = {
       impersonateConfirmTitle: "Impersonate this user?",
       impersonateConfirmBody: "You'll browse the site as them until you stop impersonating.",
       confirm: "Confirm",
+      deleteUser: "Delete account",
+      deleteUserConfirmTitle: "Delete this user?",
+      deleteUserConfirmBody: "This action is permanent and cannot be undone. All data related to this user (lesson progress, enrollments, orders, etc.) will be deleted.",
+      deleted: "User deleted successfully",
     },
     impersonating: {
       banner: "You are impersonating {email}.",
