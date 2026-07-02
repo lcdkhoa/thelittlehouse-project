@@ -39,3 +39,40 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return handleApiError(error, "PATCH /api/admin/users/[id]");
   }
 }
+
+// ─── DELETE /api/admin/users/[id] ─────────────────────────────────────────────
+// Delete a user account. Admin-only; audited.
+export async function DELETE(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const admin = await requireAdmin(req);
+
+    // Prevent self-deletion
+    if (id === admin.id) {
+      return jsonError(400, "Cannot delete your own admin account");
+    }
+
+    const target = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, email: true, name: true },
+    });
+    if (!target) return jsonError(404, "User not found");
+
+    // Deletes user from DB (Prisma cascade onDelete deletes referencing rows)
+    // and cleans up Better Auth session caches
+    await auth.api.removeUser({ body: { userId: id }, headers: req.headers });
+
+    await logAdminAction({
+      actor: admin,
+      action: "user.delete",
+      targetUserId: id,
+      targetEmail: target.email,
+      detail: { email: target.email, name: target.name },
+    });
+
+    return jsonOk({ id, deleted: true });
+  } catch (error) {
+    return handleApiError(error, "DELETE /api/admin/users/[id]");
+  }
+}
+
