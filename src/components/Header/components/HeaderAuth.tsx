@@ -11,6 +11,7 @@ import {
 import {
   Avatar,
   Badge,
+  Box,
   Button,
   IconButton,
   ListItemIcon,
@@ -63,6 +64,9 @@ export default function HeaderAuth() {
 
   const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
   const ring = TIER_RING[planKey];
+  const planText = planKey === "premium" ? "PREM" : planKey === "ultra" ? "ULTRA" : null;
+  const badgeColor = planKey === "premium" ? "#E3B341" : "#39C0E0";
+  const badgeBg = planKey === "premium" ? "rgba(227, 179, 65, 0.08)" : "rgba(57, 192, 224, 0.08)";
 
   const close = () => setAnchor(null);
   const handleSignOut = async () => {
@@ -76,7 +80,34 @@ export default function HeaderAuth() {
     <>
       <Tooltip title={user.name || user.email}>
         <IconButton onClick={(e) => setAnchor(e.currentTarget)} size="small" sx={{ p: 0.25 }}>
-          <Badge overlap="circular" anchorOrigin={{ vertical: "top", horizontal: "right" }}>
+          <Badge
+            overlap="circular"
+            anchorOrigin={{ vertical: "top", horizontal: "right" }}
+            badgeContent={
+              planText ? (
+                <Box
+                  component="span"
+                  sx={{
+                    fontSize: "8px",
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    color: badgeColor,
+                    border: `1px solid ${badgeColor}`,
+                    bgcolor: "white",
+                    borderRadius: "10px",
+                    px: 0.5,
+                    py: 0.2,
+                    letterSpacing: "0.03em",
+                    whiteSpace: "nowrap",
+                    transform: "translate(2px, -2px)",
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+                  }}
+                >
+                  {planText}
+                </Box>
+              ) : null
+            }
+          >
             <Avatar
               src={user.image || undefined}
               sx={{
