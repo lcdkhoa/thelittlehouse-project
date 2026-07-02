@@ -75,10 +75,14 @@ export const auth = betterAuth({
   },
 
   // Disable Better Auth's default cookie cache (it freezes user fields into the
-  // session cookie at sign-in time). Without this, tier changes made via
-  // `applySubscriptionForOrder` would not be visible until the user signs out
-  // and back in. Refetching user from the DB on each getSession is cheap and
-  // keeps tier / role / additionalFields in sync. See PR-fix discussion.
+  // session cookie at sign-in time). NOTE: this alone is NOT enough to keep
+  // tier fresh — when Upstash secondary storage is configured (below), getSession
+  // is served from a `{ session, user }` snapshot in Redis, not from Postgres.
+  // Any code that mutates session-visible user fields (tier, tierExpiresAt, …)
+  // via Prisma directly must call `refreshUserSessionCache` (src/lib/session-cache.ts)
+  // after commit, or every active session keeps the stale value until it expires.
+  // Updates that go through Better Auth itself (e.g. auth.api.adminUpdateUser)
+  // refresh the snapshot automatically.
   session: {
     cookieCache: {
       enabled: false,

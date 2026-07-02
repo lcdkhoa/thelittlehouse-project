@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getProvider, type PaymentProviderName } from "@/lib/payments";
 import { applySubscriptionForOrder } from "@/lib/subscription";
+import { refreshUserSessionCache } from "@/lib/session-cache";
 import { handleApiError, jsonError } from "@/lib/api-helpers";
 
 export const runtime = "nodejs";
@@ -74,8 +75,10 @@ async function processIpn(req: NextRequest, providerName: string) {
 
   // 4. Handle idempotency (order already PAID/applied)
   if (order.status === "PAID" || order.appliedAt !== null) {
-    return ipnResponse(providerKey, { RspCode: "02", Message: "Order already confirmed" }, () =>
-      new NextResponse(null, { status: 204 }),
+    return ipnResponse(
+      providerKey,
+      { RspCode: "02", Message: "Order already confirmed" },
+      () => new NextResponse(null, { status: 204 }),
     );
   }
 
@@ -89,8 +92,10 @@ async function processIpn(req: NextRequest, providerName: string) {
       },
     });
 
-    return ipnResponse(providerKey, { RspCode: "00", Message: "Confirm success" }, () =>
-      new NextResponse(null, { status: 204 }),
+    return ipnResponse(
+      providerKey,
+      { RspCode: "00", Message: "Confirm success" },
+      () => new NextResponse(null, { status: 204 }),
     );
   }
 
@@ -98,7 +103,7 @@ async function processIpn(req: NextRequest, providerName: string) {
   const paidAt = new Date();
   const gatewayTxnRef = ipnResult.gatewayTxnRef;
 
-  await prisma.$transaction(async (tx) => {
+  const claimed = await prisma.$transaction(async (tx) => {
     // Atomic check-and-update to status="PAID"
     const updateRes = await tx.order.updateMany({
       where: {
@@ -116,12 +121,20 @@ async function processIpn(req: NextRequest, providerName: string) {
     // If updateRes.count is 1, it means we are the ones who claimed the transition
     if (updateRes.count === 1) {
       await applySubscriptionForOrder(order.id, tx);
+      return true;
     }
+    return false;
   });
 
+  // The buyer's sessions cache the old tier (Redis snapshot) — refresh so
+  // their next getSession reflects the grant immediately.
+  if (claimed) await refreshUserSessionCache(order.userId);
+
   // 6. Success & Pending path
-  return ipnResponse(providerKey, { RspCode: "00", Message: "Confirm success" }, () =>
-    new NextResponse(null, { status: 204 }),
+  return ipnResponse(
+    providerKey,
+    { RspCode: "00", Message: "Confirm success" },
+    () => new NextResponse(null, { status: 204 }),
   );
 }
 

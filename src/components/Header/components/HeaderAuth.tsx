@@ -66,7 +66,6 @@ export default function HeaderAuth() {
   const ring = TIER_RING[planKey];
   const planText = planKey === "premium" ? "PREM" : planKey === "ultra" ? "ULTRA" : null;
   const badgeColor = planKey === "premium" ? "#E3B341" : "#39C0E0";
-  const badgeBg = planKey === "premium" ? "rgba(227, 179, 65, 0.08)" : "rgba(57, 192, 224, 0.08)";
 
   const close = () => setAnchor(null);
   const handleSignOut = async () => {

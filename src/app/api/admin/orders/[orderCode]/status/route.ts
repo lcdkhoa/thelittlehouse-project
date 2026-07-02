@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/lib/auth";
 import { applySubscriptionForOrder } from "@/lib/subscription";
+import { refreshUserSessionCache } from "@/lib/session-cache";
 import { logAdminAction } from "@/lib/admin-audit";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { adminOrderStatusSchema } from "@/lib/validation";
@@ -55,6 +56,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         // Grant subscription entitlement
         await applySubscriptionForOrder(order.id, tx);
       });
+
+      // The buyer's sessions cache the old tier (Redis snapshot) — refresh so
+      // their next getSession reflects the grant immediately.
+      await refreshUserSessionCache(order.userId);
 
       await logAdminAction({
         actor: admin,

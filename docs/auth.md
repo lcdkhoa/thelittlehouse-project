@@ -126,6 +126,10 @@ A request can pass RBAC (correct role/ownership) but fail entitlement (plan does
 
 Client-side equivalents: `requirePermission` → `useAuth()` / `AuthGuard`; `requireFeature` → `useFeature()` / `<FeatureGate>` (`src/components/FeatureGate/`). The `admin` role bypasses tier checks entirely. See **D-97** in `docs/learning-platform-redesign.md`.
 
+### Session cache & direct-DB user mutations (D-122)
+
+With Upstash secondary storage configured, Better Auth serves `getSession` from a `{ session, user }` snapshot in Redis written at sign-in (`internalAdapter.findSession` never re-reads Postgres; disabling `cookieCache` does not change this). Consequence: **any code that mutates session-visible user fields (`tier`, `tierExpiresAt`, `role`, …) via Prisma directly must call `refreshUserSessionCache(userId)` (`src/lib/session-cache.ts`) after its transaction commits**, or every active session of that user keeps returning the stale value until the session expires (up to 7 days), even across full page reloads. Updates that go through Better Auth's own APIs (e.g. `auth.api.adminUpdateUser`) refresh the snapshot automatically. Current callers: the admin order-confirm route, the MoMo/VNPay IPN route, `downgradeByCredit`, and the subscription-expiry cron.
+
 ## 4. Flows
 
 - **Sign up:** name, email, password, **role radio (student/teacher)** → create user with chosen role → send verification email (adapter) → unverified users blocked from gated content until verified.

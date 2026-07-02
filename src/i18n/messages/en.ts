@@ -325,7 +325,7 @@ export const en: Messages = {
     },
     requestFailed: "Request failed.",
     roles: { admin: "Admin", teacher: "Teacher", student: "Student" },
-    tiers: { free: "Free", premium: "Premium", ultra: "Ultra" },
+    tiers: { free: "Basic", premium: "Premium", ultra: "Ultra" },
     users: {
       title: "Users",
       subtitle: "Manage teachers and students.",

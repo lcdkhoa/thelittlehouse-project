@@ -2,6 +2,7 @@ import "server-only";
 import { DomainError } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { invalidateEntitlements } from "@/lib/entitlements";
+import { refreshUserSessionCache } from "@/lib/session-cache";
 import { computeDowngrade, computeGrant, effectiveTier } from "@/lib/subscription-core";
 
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
@@ -33,6 +34,11 @@ export async function getPlanContext(db: Db = prisma): Promise<{
  * atomically claimed the PENDING→PAID transition (Phase 2 IPN route), inside the
  * same transaction. Idempotency is the caller's responsibility; this function
  * computes + writes once.
+ *
+ * Because this runs inside the caller's transaction, it cannot refresh the
+ * Better Auth session cache itself — the caller MUST call
+ * `refreshUserSessionCache(order.userId)` after the transaction commits, or
+ * getSession keeps serving the old tier from the Redis snapshot.
  */
 export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): Promise<void> {
   const order = await tx.order.findUniqueOrThrow({ where: { id: orderId } });
@@ -81,7 +87,7 @@ export async function downgradeByCredit(
   userId: string,
   targetPlanKey: string,
 ): Promise<{ tier: string; expiresAt: Date }> {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const user = await tx.user.findUniqueOrThrow({
       where: { id: userId },
       select: { id: true, tier: true, tierExpiresAt: true },
@@ -119,6 +125,8 @@ export async function downgradeByCredit(
     invalidateEntitlements();
     return result;
   });
+  await refreshUserSessionCache(userId);
+  return result;
 }
 
 /** Flip expired paid users to free. Returns how many were expired. */
@@ -130,7 +138,7 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
   let expiredCount = 0;
   for (const u of due) {
     try {
-      await prisma.$transaction(async (tx) => {
+      const didExpire = await prisma.$transaction(async (tx) => {
         // Conditional update: only expire if the user is STILL on a paid tier
         // that is STILL past its expiry. This guards the read-then-write race
         // where an IPN renews/extends the subscription between the findMany
@@ -140,7 +148,7 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
           where: { id: u.id, tier: { not: "free" }, tierExpiresAt: { lt: now } },
           data: { tier: "free", tierExpiresAt: null, expiryReminderFor: null },
         });
-        if (count === 0) return;
+        if (count === 0) return false;
         await tx.subscriptionEvent.create({
           data: {
             userId: u.id,
@@ -151,8 +159,12 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
             toExpiresAt: null,
           },
         });
-        expiredCount++;
+        return true;
       });
+      if (didExpire) {
+        expiredCount++;
+        await refreshUserSessionCache(u.id);
+      }
     } catch (err) {
       console.error(`[subscription] Failed to expire subscription for user ${u.id}:`, err);
     }

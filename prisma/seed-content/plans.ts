@@ -3,7 +3,7 @@
 export const SEED_PLANS = [
   {
     key: "free",
-    name: "Gói Miễn phí",
+    name: "Gói Cơ bản",
     rank: 0,
     priceAmount: null,
     badge: null,
@@ -13,7 +13,7 @@ export const SEED_PLANS = [
   },
   {
     key: "premium",
-    name: "Gói Premium",
+    name: "Gói Nâng Cao",
     rank: 1,
     priceAmount: 99000,
     badge: "Phổ biến",
@@ -23,7 +23,7 @@ export const SEED_PLANS = [
   },
   {
     key: "ultra",
-    name: "Gói Ultra",
+    name: "Gói Cao Cấp",
     rank: 2,
     priceAmount: 199000,
     badge: "Tốt nhất",
