@@ -18,7 +18,8 @@
         <p class="lede">
           Cách hệ thống thu tiền thật ngay hôm nay: người học quét mã QR chuyển khoản, còn admin là
           "cổng thanh toán" đóng vai trò xác nhận cuối cùng — nhanh để ra mắt, nhưng có cái giá phải
-          trả.
+          trả. Từ bản nâng cấp D-134, một webhook nhận thông báo ngân hàng từ điện thoại của chủ hệ
+          thống đã tự động hóa phần lớn bước xác nhận này.
         </p>
       </div>
     </header>
@@ -195,7 +196,104 @@ const order = await prisma.order.create({
         >), lấy 10 đơn gần nhất kèm gói/hạn dùng hiện tại.
       </p>
 
-      <h2>5. Best practice đã áp dụng</h2>
+      <h2>5. Webhook tự động xác nhận (nâng cấp D-134)</h2>
+      <p>
+        Quay lại phép so sánh cửa hàng chưa có máy POS: bước tiến tiếp theo không phải là lắp máy
+        POS (cổng thanh toán — vẫn chờ giấy tờ), mà là lắp một <strong>chuông báo tiền về</strong>.
+        Điện thoại của chủ hệ thống vốn đã nhận thông báo từ app ngân hàng VCB mỗi khi có tiền vào
+        tài khoản ("Số dư TK VCB … +99,000 VND … Ref …LH1783100275…"). Một ứng dụng Android nhỏ
+        <em>do chính chủ hệ thống tự viết</em> đọc các thông báo đó và gửi ("forward") chúng lên một
+        địa chỉ webhook của Littlehouse (<span class="file-ref"
+          >src/app/api/payments/vietqr/webhook/route.ts</span
+        >). Webhook đọc thông báo, tìm mã đơn hàng trong nội dung chuyển khoản, đối chiếu số tiền —
+        nếu khớp <em>chính xác</em> một đơn đang chờ, gói được kích hoạt ngay lập tức, không cần
+        admin bấm gì. Admin chuyển từ vai trò "người duyệt" sang "người soát lại": mỗi lần tự kích
+        hoạt, hệ thống gửi một email thông báo kèm lời nhắc đối chiếu sao kê.
+      </p>
+      <pre class="mermaid">
+sequenceDiagram
+    participant Bank as App VCB (điện thoại chủ)
+    participant Fw as App forward (tự viết)
+    participant WH as Webhook Littlehouse
+    participant DB as Cơ sở dữ liệu (Order)
+    participant Admin as Admin (email)
+
+    Bank->>Fw: Thông báo "+99,000 VND ... LH17831..."
+    Fw->>WH: POST kèm chữ ký HMAC (dấu niêm phong)
+    WH->>WH: Kiểm tra chữ ký + thời gian (chống giả mạo/replay)
+    WH->>WH: Đọc số tiền TỪ PHẦN NGÂN HÀNG SINH RA, tìm mã LH...
+    WH->>DB: Khớp đơn PENDING + đúng số tiền? Kích hoạt (giao dịch nguyên tử)
+    WH->>Admin: Email "đơn đã tự kích hoạt, hãy đối chiếu sao kê"
+</pre
+      >
+      <p>Hai rủi ro bảo mật nghiêm trọng đã định hình toàn bộ thiết kế của webhook này:</p>
+      <div class="callout callout-danger">
+        <div class="callout-title">🚨 Rủi ro 1: ai biết địa chỉ webhook đều gửi tin giả được</div>
+        <p>
+          Khác với webhook của MoMo/VNPay (có chữ ký số của cổng thanh toán), thông báo ngân hàng
+          forward từ điện thoại <strong>không có con dấu nào của ngân hàng</strong> — kẻ xấu chỉ cần
+          biết địa chỉ webhook là tự bịa được một tin "+99.000đ kèm mã đơn của chính hắn" để nhận
+          gói miễn phí. Vì vậy mỗi request phải mang một <strong>chữ ký HMAC</strong> — hãy hình
+          dung là một dấu niêm phong làm từ khóa bí mật chỉ có hai bên giữ (app điện thoại và
+          server, biến môi trường <code>VIETQR_WEBHOOK_SECRET</code>): nội dung tin + thời điểm gửi
+          được "niêm phong" lại, server kiểm phong trước khi tin bất kỳ điều gì bên trong. Tin gửi
+          quá 15 phút bị từ chối (chặn việc "phát lại" tin cũ), so sánh chữ ký dùng phép so
+          thời-gian-cố-định (chống dò từng ký tự), và thiếu khóa bí mật thì webhook tự tắt (trả 503)
+          chứ không bao giờ mở toang.
+        </p>
+      </div>
+      <div class="callout callout-danger">
+        <div class="callout-title">🚨 Rủi ro 2: nội dung chuyển khoản là do NGƯỜI GỬI viết</div>
+        <p>
+          Đây là bẫy tinh vi nhất. Trong câu thông báo của VCB, phần <code>Ref …</code> chứa nội
+          dung chuyển khoản do <em>người gửi tiền tự gõ</em>. Kẻ xấu có thể chuyển
+          <strong>1.000đ thật</strong> với nội dung giả dạng: "+99,000 VND … LH&lt;mã đơn của
+          hắn&gt;" — thế là một thông báo VCB <em>hoàn toàn thật</em> (vượt qua mọi kiểm tra chữ ký)
+          lại chứa hai con số tiền: +1.000đ thật do ngân hàng ghi, và +99.000đ giả nằm trong phần
+          nội dung. Nếu webhook chỉ "tìm cụm +xxx VND ở đâu đó trong tin" thì sẽ vồ nhầm con số giả
+          và bán gói 99.000đ với giá 1.000đ. Cách chống: số tiền <strong>chỉ</strong> được đọc từ
+          phần mở đầu cố định do ngân hàng sinh ra ("Số dư TK VCB &lt;số tài khoản&gt; +… VND lúc"),
+          neo chặt ở đầu câu — mọi thứ phía sau chữ "Ref" đều bị coi là dữ liệu không đáng tin, chỉ
+          dùng để tìm mã đơn <code>LH…</code>. Nếu sau này có ai sửa webhook, tuyệt đối không được
+          nới lỏng quy tắc này.
+        </p>
+      </div>
+      <p>Các lớp bảo vệ còn lại, xếp theo thứ tự kiểm tra trong code:</p>
+      <ol>
+        <li>
+          <strong>Giới hạn tần suất theo địa chỉ IP</strong> (30 request/phút) trước khi làm bất kỳ
+          phép toán mật mã nào — chặn việc dò chữ ký bằng vét cạn.
+        </li>
+        <li>
+          <strong>Chỉ khớp khi số tiền đúng bằng tuyệt đối</strong> giá của đơn hàng. Chuyển thiếu
+          hay thừa đều <em>không</em> tự kích hoạt — đơn nằm lại hàng chờ cho admin xử lý tay như
+          trước (lựa chọn có chủ đích của chủ hệ thống: máy chỉ xử lý ca chuẩn, ca lệch để con người
+          quyết).
+        </li>
+        <li>
+          <strong>Kích hoạt bằng đúng cơ chế "cập nhật có điều kiện" + giao dịch nguyên tử</strong>
+          như đường admin duyệt tay (mục 6) — nên nếu webhook và admin cùng xử lý một đơn trong tích
+          tắc, chỉ một bên thắng, không bao giờ cấp gói hai lần.
+        </li>
+        <li>
+          <strong>Ghi vết + báo động:</strong> mỗi lần tự kích hoạt đều ghi vào nhật ký quản trị
+          (hành động <code>order.auto-activate</code>, tác nhân hệ thống) và gửi email cho admin.
+          Email này là "dây bẫy" (tripwire): nếu admin nhận được email kích hoạt mà đối chiếu sao kê
+          không thấy tiền về, đó là dấu hiệu khóa bí mật đã lộ — cần thay ngay.
+        </li>
+      </ol>
+      <div class="callout callout-note">
+        <div class="callout-title">📌 Đánh đổi chấp nhận có chủ đích</div>
+        <p>
+          Toàn bộ "chuông báo tiền về" phụ thuộc một chiếc điện thoại luôn bật mạng và app forward
+          không bị Android tắt nền — vì thế đường admin duyệt tay <strong>không bị gỡ bỏ</strong>,
+          nó là phương án dự phòng khi chuông im lặng. Và nếu VCB đổi câu chữ thông báo, webhook chỉ
+          "điếc" đi (không khớp được gì, mọi đơn quay về duyệt tay) chứ không bao giờ kích hoạt sai
+          — degrade an toàn.
+        </p>
+      </div>
+
+      <h2>6. Best practice đã áp dụng</h2>
       <div class="callout callout-best-practice">
         <div class="callout-title">✅ Best practice</div>
         <p>
@@ -249,21 +347,21 @@ const order = await prisma.order.create({
         </p>
       </div>
 
-      <h2>6. Cạm bẫy / lưu ý khi tự xây lại</h2>
+      <h2>7. Cạm bẫy / lưu ý khi tự xây lại</h2>
       <div class="callout callout-danger">
         <div class="callout-title">🚨 Rủi ro nghiêm trọng</div>
         <p>
           <strong
-            >Điểm yếu lớn nhất của mọi quy trình duyệt tay: con người có thể bấm nhầm hoặc bị
-            lừa.</strong
+            >Điểm yếu cố hữu của nhánh duyệt tay: con người có thể bấm nhầm hoặc bị lừa.</strong
           >
-          Hệ thống không có cách nào tự động xác minh rằng tiền thật sự đã về tài khoản ngân hàng —
-          nó hoàn toàn tin tưởng vào việc admin đã tự kiểm tra sao kê trước khi bấm "Kích hoạt". Nếu
-          ai đó gửi cho admin một ảnh chụp màn hình chuyển khoản giả mạo (đã có nhiều vụ lừa đảo
-          kiểu này ở Việt Nam), và admin không đối chiếu kỹ với ứng dụng ngân hàng thật, gói trả phí
-          sẽ bị cấp miễn phí cho kẻ gian. Khi mở rộng quy mô, nên tích hợp API đối soát sao kê ngân
-          hàng tự động (nhiều ngân hàng Việt Nam có dịch vụ open-banking/webhook) thay vì dựa hoàn
-          toàn vào mắt người.
+          Ở nhánh admin duyệt tay, hệ thống hoàn toàn tin tưởng vào việc admin đã tự kiểm tra sao kê
+          trước khi bấm "Kích hoạt". Nếu ai đó gửi cho admin một ảnh chụp màn hình chuyển khoản giả
+          mạo (đã có nhiều vụ lừa đảo kiểu này ở Việt Nam), và admin không đối chiếu kỹ với ứng dụng
+          ngân hàng thật, gói trả phí sẽ bị cấp miễn phí cho kẻ gian. Webhook D-134 (mục 5) đã thu
+          hẹp đáng kể rủi ro này — các đơn chuẩn (đúng mã, đúng tiền) giờ được xác minh bằng dữ liệu
+          thông báo ngân hàng thật thay vì mắt người — nhưng nhánh tay vẫn tồn tại cho các ca lệch
+          (sai số tiền, thiếu mã đơn, điện thoại mất mạng), nên rủi ro chỉ giảm tần suất chứ chưa
+          biến mất.
         </p>
       </div>
       <div class="callout callout-warning">
@@ -281,7 +379,7 @@ const order = await prisma.order.create({
         <div class="callout-title">⚠️ Lưu ý</div>
         <p>
           <strong>Làm sao biết admin không xác nhận nhầm/hai lần cho cùng một đơn?</strong> Về mặt
-          kỹ thuật, cơ chế "cập nhật có điều kiện" ở mục 5 đã đảm bảo lần bấm thứ hai (dù vô tình
+          kỹ thuật, cơ chế "cập nhật có điều kiện" ở mục 6 đã đảm bảo lần bấm thứ hai (dù vô tình
           hay cố ý) sẽ bị từ chối với lỗi "đơn không còn ở trạng thái chờ duyệt" — hệ thống tự bảo
           vệ khỏi lỗi thao tác trùng lặp. Cái hệ thống <em>không</em> tự bảo vệ được là việc admin
           duyệt nhầm đơn A thay vì đơn B, hoặc duyệt một đơn chưa thực sự nhận được tiền — đó vẫn là
@@ -300,7 +398,7 @@ const order = await prisma.order.create({
         </p>
       </div>
 
-      <h2>7. Câu hỏi thường gặp (FAQ)</h2>
+      <h2>8. Câu hỏi thường gặp (FAQ)</h2>
       <h3>VietQR là gì, khác gì quét mã QR ngân hàng thông thường?</h3>
       <p>
         VietQR là một chuẩn mã QR chuyển khoản dùng chung cho hầu hết ngân hàng tại Việt Nam — mã QR
@@ -319,7 +417,7 @@ const order = await prisma.order.create({
       <h3>Làm sao biết admin không xác nhận nhầm/hai lần cho cùng một đơn?</h3>
       <p>
         Về mặt kỹ thuật là không thể xảy ra hai lần cấp gói cho cùng một đơn — cơ chế "cập nhật có
-        điều kiện" (mục 5) đảm bảo điều đó ở tầng cơ sở dữ liệu. Về mặt "duyệt nhầm đơn/duyệt khi
+        điều kiện" (mục 6) đảm bảo điều đó ở tầng cơ sở dữ liệu. Về mặt "duyệt nhầm đơn/duyệt khi
         chưa nhận tiền", hệ thống chỉ ghi vết lại (ai duyệt, khi nào) để có thể truy vết và xử lý
         sau, chứ không ngăn được hành động sai của con người.
       </p>
@@ -329,6 +427,15 @@ const order = await prisma.order.create({
         trình chuyển đổi gần như tức thời vì code đã sẵn sàng — xem
         <a href="08-thanh-toan-tu-dong.html">phần 08</a>.
       </p>
+      <h3>Webhook tự kích hoạt rồi thì còn cần admin không?</h3>
+      <p>
+        Còn, nhưng vai trò đổi từ "duyệt" sang "soát". Webhook chỉ xử lý ca chuẩn: đúng mã đơn, đúng
+        tuyệt đối số tiền. Mọi ca lệch — người dùng chuyển thiếu/thừa, quên nội dung chuyển khoản,
+        hoặc điện thoại forward mất mạng — đơn vẫn nằm hàng chờ như trước và cần admin đối chiếu,
+        quyết định bằng tay. Ngoài ra mỗi lần webhook tự kích hoạt, admin nhận một email để đối
+        chiếu lại với sao kê — nếu thấy kích hoạt mà không thấy tiền, cần thay khóa bí mật
+        (<code>VIETQR_WEBHOOK_SECRET</code>) ngay vì có thể nó đã lộ.
+      </p>
       <h3>Tại sao trang chờ QR lại tự dừng hỏi khi mình chuyển sang tab khác?</h3>
       <p>
         Đây là một tối ưu nhỏ nhưng quan trọng: hỏi server liên tục mỗi 5 giây kể cả khi người dùng
@@ -337,7 +444,7 @@ const order = await prisma.order.create({
         thống tận dụng nó để tạm dừng hỏi cho tới khi người dùng quay lại xem trang.
       </p>
 
-      <h2>8. Tài liệu liên quan</h2>
+      <h2>9. Tài liệu liên quan</h2>
       <div class="doc-grid">
         <a class="doc-card" href="08-thanh-toan-tu-dong.html">
           <p class="doc-card-num">08</p>
@@ -373,8 +480,9 @@ const order = await prisma.order.create({
         Tài liệu gốc trong mã nguồn:
         <code>docs/superpowers/specs/2026-06-30-payment-integration-design.md</code>,
         <code>docs/superpowers/specs/2026-07-01-vietqr-payment-integration-design.md</code>,
+        <code>docs/superpowers/specs/2026-07-04-vietqr-webhook-auto-confirm.md</code>,
         <code>docs/learning-platform-redesign.md</code> (Decision Log D-107, D-108, D-114, D-115,
-        D-117, D-118, D-120).
+        D-117, D-118, D-120, D-134).
       </p>
     </main>
     <footer class="page-footer">

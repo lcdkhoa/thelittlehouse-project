@@ -325,6 +325,15 @@ export const adminOrderStatusSchema = z.object({
   status: z.enum(["PAID", "CANCELED"]),
 });
 
+// Bank-notification payload forwarded by the owner's phone app (D-134). Only
+// package_name/text drive matching; title/timestamp are kept for the audit trail.
+export const vietqrWebhookSchema = z.object({
+  package_name: z.string(),
+  text: z.string().max(2000),
+  title: z.string().optional(),
+  timestamp: z.number().optional(),
+});
+
 // ─── Admin orders listing (server-side filter + pagination) ────────────────────
 const emptyToUndef = (v: unknown) => (v === "" ? undefined : v);
 export const adminOrdersQuerySchema = z.object({

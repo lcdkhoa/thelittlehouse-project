@@ -1,0 +1,184 @@
+import crypto from "node:crypto";
+import { NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { applySubscriptionForOrder } from "@/lib/subscription";
+import { refreshUserSessionCache } from "@/lib/session-cache";
+import { logAdminAction } from "@/lib/admin-audit";
+import { sendEmail } from "@/lib/email";
+import { adminOrderAutoActivatedEmail } from "@/lib/email/templates";
+import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
+import { vietqrWebhookSchema } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * VietQR auto-confirm webhook (D-134). The owner's phone app forwards VCB
+ * balance notifications here; a notification that matches a PENDING VietQR
+ * order (exact amount + orderCode in the transfer memo) activates it, so the
+ * admin audits activations instead of approving each one. The manual admin
+ * route stays as the fallback — the atomic PENDING→PAID claim makes the two
+ * paths race-safe.
+ *
+ * The payload carries no bank signature, so authentication rests entirely on
+ * an HMAC shared with the phone app:
+ *   X-LH-Signature: t=<unix seconds>,v1=hex(HMAC_SHA256(secret, `${t}.${rawBody}`))
+ * Stale timestamps (>15 min skew) are rejected to bound replay.
+ */
+
+// Must match the receiving account rendered on /order (src/app/order/page.tsx).
+const VIETQR_ACCOUNT = "1033229653";
+const FRESHNESS_WINDOW_SEC = 15 * 60;
+
+// The amount is parsed ONLY from the bank-generated prefix of the notification.
+// The trailing `Ref …` segment contains the SENDER's free-text memo — an
+// attacker can transfer 1,000 VND with a memo faking "+99,000 VND … LHxxx"
+// inside a genuine notification, so a global "+xxx VND" scan would be spoofable.
+const AMOUNT_ANCHOR = /^Số dư TK VCB (\d+) \+([\d.,]+) VND lúc /u;
+// LH + Date.now() (13 digits) + 4 random digits (checkout route). Searched
+// anywhere in the text: the memo's position inside `Ref` varies by sending bank.
+const ORDER_CODE = /LH\d{17}/;
+
+function verifySignature(header: string | null, rawBody: string, secret: string): boolean {
+  const match = header?.match(/^t=(\d{1,12}),v1=([0-9a-f]{64})$/);
+  if (!match) return false;
+  const t = Number(match[1]);
+  if (Math.abs(Date.now() / 1000 - t) > FRESHNESS_WINDOW_SEC) return false;
+  const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest();
+  const provided = Buffer.from(match[2], "hex");
+  return expected.length === provided.length && crypto.timingSafeEqual(expected, provided);
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const secret = process.env.VIETQR_WEBHOOK_SECRET;
+    if (!secret) {
+      // Never fail open: without a secret the endpoint is disabled, not public.
+      return jsonError(503, "Webhook not configured");
+    }
+
+    // Per-IP brake before any crypto — bounds signature brute force.
+    const clientIp =
+      req.headers.get("x-forwarded-for")?.split(",")[0] ||
+      req.headers.get("x-real-ip") ||
+      "unknown";
+    await enforceRateLimit(clientIp, { name: "vietqr-webhook", limit: 30, windowSec: 60 });
+
+    const rawBody = await req.text();
+    if (!verifySignature(req.headers.get("x-lh-signature"), rawBody, secret)) {
+      return jsonError(401, "Invalid signature");
+    }
+
+    let parsedBody: unknown;
+    try {
+      parsedBody = JSON.parse(rawBody);
+    } catch {
+      return jsonError(400, "Invalid JSON body");
+    }
+    const payload = vietqrWebhookSchema.parse(parsedBody);
+
+    // From here on the caller is authenticated (the owner's own app), so
+    // non-matches return a descriptive ack for debugging instead of an error.
+    if (payload.package_name !== "com.VCB") {
+      return jsonOk({ matched: false, reason: "IGNORED_PACKAGE" });
+    }
+
+    const anchor = payload.text.match(AMOUNT_ANCHOR);
+    if (!anchor || anchor[1] !== VIETQR_ACCOUNT) {
+      // Debits, other accounts, or a reworded VCB template all land here —
+      // degrade to the manual admin flow, never guess.
+      return jsonOk({ matched: false, reason: "NO_CREDIT_ANCHOR" });
+    }
+    const amount = Number(anchor[2].replace(/[^\d]/g, ""));
+
+    const codeMatch = payload.text.match(ORDER_CODE);
+    if (!codeMatch) {
+      return jsonOk({ matched: false, reason: "NO_ORDER_CODE" });
+    }
+    const orderCode = codeMatch[0];
+
+    const order = await prisma.order.findUnique({
+      where: { orderCode },
+      include: { user: true },
+    });
+    if (!order || order.provider !== "VIETQR") {
+      return jsonOk({ matched: false, reason: "ORDER_NOT_FOUND" });
+    }
+    if (order.status === "PAID" || order.appliedAt !== null) {
+      return jsonOk({ matched: false, reason: "ALREADY_PAID" });
+    }
+    if (order.status !== "PENDING") {
+      return jsonOk({ matched: false, reason: "ORDER_NOT_PENDING" });
+    }
+    if (order.amount !== amount) {
+      // Exact match only (owner decision): under/overpayment stays PENDING
+      // for the admin to resolve manually.
+      return jsonOk({ matched: false, reason: "AMOUNT_MISMATCH" });
+    }
+
+    const prevPayload =
+      order.rawPayload && typeof order.rawPayload === "object" && !Array.isArray(order.rawPayload)
+        ? (order.rawPayload as Record<string, unknown>)
+        : {};
+
+    // Atomic claim PENDING → PAID + grant tier — same pattern as the gateway
+    // IPN route; a concurrent admin confirmation loses the claim harmlessly.
+    const claimed = await prisma.$transaction(async (tx) => {
+      const updateRes = await tx.order.updateMany({
+        where: { id: order.id, status: "PENDING" },
+        data: {
+          status: "PAID",
+          paidAt: new Date(),
+          rawPayload: {
+            ...prevPayload,
+            autoActivatedBy: "vietqr-webhook",
+            bankNotification: payload,
+          },
+        },
+      });
+      if (updateRes.count === 1) {
+        await applySubscriptionForOrder(order.id, tx);
+        return true;
+      }
+      return false;
+    });
+
+    if (!claimed) {
+      return jsonOk({ matched: false, reason: "ORDER_NOT_PENDING" });
+    }
+
+    // The buyer's sessions cache the old tier — refresh post-commit (D-122).
+    await refreshUserSessionCache(order.userId);
+
+    await logAdminAction({
+      actor: { id: "system:vietqr-webhook", email: "vietqr-webhook@system" },
+      action: "order.auto-activate",
+      targetUserId: order.userId,
+      targetEmail: order.user.email,
+      detail: { orderCode, orderId: order.id, amount },
+    });
+
+    // Tripwire: the admin hears about every auto-activation. Best-effort —
+    // an email failure must not undo a correct activation.
+    try {
+      const adminEmail = process.env.ADMIN_EMAIL;
+      if (adminEmail) {
+        await sendEmail(
+          adminOrderAutoActivatedEmail(adminEmail, order, {
+            name: order.user.name,
+            email: order.user.email,
+          }),
+        );
+      } else {
+        console.warn("[vietqr-webhook] process.env.ADMIN_EMAIL is not configured");
+      }
+    } catch (emailErr) {
+      console.error("[vietqr-webhook] failed to send admin email alert:", emailErr);
+    }
+
+    return jsonOk({ matched: true, orderCode });
+  } catch (err) {
+    return handleApiError(err, "payments:vietqr-webhook");
+  }
+}

@@ -318,3 +318,46 @@ export function adminOrderNotificationEmail(
     text: `Đơn hàng mới: ${order.orderCode}\nKhách hàng: ${user.email}\nSố tiền: ${order.amount.toLocaleString("vi-VN")} ₫\nGói: ${order.planKey}\nXem và duyệt tại: ${adminUrl}`,
   };
 }
+
+/**
+ * Auto-activation tripwire (D-134): sent every time the VietQR webhook matches
+ * a bank notification and activates an order without an admin. The admin's job
+ * flips from approving to auditing — this mail is the audit signal, so it asks
+ * for a bank-statement cross-check instead of an action.
+ */
+export function adminOrderAutoActivatedEmail(
+  to: string,
+  order: { orderCode: string; amount: number; planKey: string; interval: string },
+  user: { name?: string | null; email: string },
+): EmailMessage {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const adminUrl = `${appUrl}/admin/orders?q=${order.orderCode}`;
+  const subject = `[Ngôi Nhà Nhỏ] Đơn hàng ${order.orderCode} đã tự động kích hoạt`;
+  const heading = "Đơn hàng đã tự động kích hoạt";
+  const safeName = escapeHtml(user.name || "Chưa đặt tên");
+  const safeEmail = escapeHtml(user.email);
+  const intro = `Hệ thống nhận được thông báo chuyển khoản VCB khớp mã đơn và số tiền, nên đã <strong>tự động kích hoạt</strong> gói cho khách hàng <strong>${safeName}</strong> (${safeEmail}). Không cần thao tác duyệt.`;
+
+  const detailsHtml = `
+    <div style="background-color: ${C.page}; border: 1px solid ${C.border}; border-radius: 8px; padding: 20px; margin: 20px 0; font-size: 14px; line-height: 1.5; color: ${C.strong};">
+      <div style="margin-bottom: 8px;"><strong>Mã đơn hàng:</strong> <code style="background-color: ${C.borderFaint}; padding: 2px 6px; border-radius: 4px; font-family: monospace;">${order.orderCode}</code></div>
+      <div style="margin-bottom: 8px;"><strong>Gói học:</strong> ${order.planKey.toUpperCase()} (${order.interval === "MONTH" ? "Tháng" : "Năm"})</div>
+      <div style="margin-bottom: 8px;"><strong>Số tiền:</strong> ${order.amount.toLocaleString("vi-VN")} ₫</div>
+    </div>
+  `;
+
+  return {
+    to,
+    subject,
+    html: layout({
+      heading,
+      intro: intro + detailsHtml,
+      cta: { label: "Xem Đơn Hàng", url: adminUrl },
+      outro:
+        "🔍 Hãy đối chiếu giao dịch này với sao kê ngân hàng. Nếu bạn KHÔNG thấy khoản tiền tương ứng, kiểm tra lại webhook ngay — có thể secret đã bị lộ.",
+      footnote: "© Ngôi Nhà Nhỏ Admin System",
+      fallbackLabel: "Nếu nút trên không hoạt động, bạn có thể truy cập link trực tiếp dưới đây:",
+    }),
+    text: `Đơn hàng ${order.orderCode} đã TỰ ĐỘNG kích hoạt qua webhook VietQR.\nKhách hàng: ${user.email}\nSố tiền: ${order.amount.toLocaleString("vi-VN")} ₫\nGói: ${order.planKey}\nĐối chiếu sao kê và xem chi tiết tại: ${adminUrl}`,
+  };
+}
