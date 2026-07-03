@@ -1,117 +1,159 @@
 import "server-only";
-import path from "path";
 import fs from "fs";
-import { PDFDocument, rgb } from "pdf-lib";
+import path from "path";
+import { PDFDocument, PDFFont, PDFImage, PDFPage, rgb } from "pdf-lib";
 import fontkit from "pdf-fontkit";
+import QRCode from "qrcode";
+import { drawClassic } from "./cert-templates/classic";
+import { drawModern } from "./cert-templates/modern";
+import { drawElegant } from "./cert-templates/elegant";
 
 /**
- * Certificate generator (Phase 9 — D-46).
+ * Certificate generator. Renders a chosen built-in template (layout drawn in
+ * code) with branding + a verification QR, or overlays fields onto a
+ * teacher-uploaded template (custom mode — Phase B). Fonts are embedded from
+ * public/fonts so the server never calls out at render time.
  *
- * Flow: sample_cert.jpg → pdf-lib embedJpg → pdf-lib drawText (custom TTF)
- *       → PDF Buffer.
- *
- * The font is Dancing Script Bold (TTF) shipped with the app at
- * `public/fonts/DancingScript-Bold.ttf` so the server never calls an external
- * service at generation time.
- *
- * Config is intentionally centralised here so admins can tune placement
- * without touching business logic:
- *   CERT_NAME_X      horizontal centre of the name line (pixels, default 515)
- *   CERT_NAME_Y      vertical baseline of the name line (pixels, default 300)
- *   CERT_NAME_SIZE   font size in pixels (default 65)
- *   CERT_FONT_PATH   absolute path to the TTF (overrides the default)
- *
- * Coordinates are dynamically scaled from the 1030x722 reference canvas
- * (which they were originally designed for) to the actual dimensions of the
- * loaded certificate template image.
+ * Font set (all Vietnamese-capable except `script`):
+ *   script  = Dancing Script Bold (Latin display only — no full VI diacritics)
+ *   sans    = Be Vietnam Pro Regular
+ *   sansBold= Be Vietnam Pro Bold  (also used for headings)
+ * Use `pickNameFont` for the recipient name so Vietnamese names never render in
+ * the script font.
  */
 
-// ─── Config ──────────────────────────────────────────────────────────────────
-
-const CERT_TEMPLATE_PATH = path.join(process.cwd(), "public", "images", "certs", "sample_cert.jpg");
-const DEFAULT_FONT_PATH = path.join(process.cwd(), "public", "fonts", "DancingScript-Bold.ttf");
-
-function cfg(envKey: string, fallback: number): number {
-  const v = process.env[envKey];
-  const n = v ? parseInt(v, 10) : NaN;
-  return Number.isFinite(n) ? n : fallback;
-}
-
-function certConfig() {
-  return {
-    nameX: cfg("CERT_NAME_X", 515),
-    nameY: cfg("CERT_NAME_Y", 340),
-    fontSize: cfg("CERT_NAME_SIZE", 65),
-    fontPath: process.env.CERT_FONT_PATH?.trim() || DEFAULT_FONT_PATH,
-  };
-}
-
-// ─── Public API ───────────────────────────────────────────────────────────────
-
-export interface GenerateCertOptions {
-  /** Full name of the student as it will appear on the certificate. */
+export interface CertRenderData {
   studentName: string;
+  courseTitle: string;
+  issuerName?: string | null;
+  issuerTitle?: string | null;
+  completionDate: Date;
+  code: string;
+  verifyUrl: string;
+  language: "vi" | "en";
 }
 
-/**
- * Generates a PDF certificate with the student's name drawn onto the standard
- * cert template. Returns a PDF Buffer ready to upload to R2.
- *
- * Throws if the template image or font file cannot be read.
- */
-export async function generateCertPdf(opts: GenerateCertOptions): Promise<Buffer> {
-  const { studentName } = opts;
-  const config = certConfig();
+export interface CertAnchor {
+  field: "studentName" | "completionDate" | "courseTitle" | "credentialId" | "qr";
+  x: number; // 0..1
+  y: number; // 0..1 (top-down)
+  fontSize: number; // 0..1 (fraction of page height)
+  color: string; // hex
+  align: "left" | "center" | "right";
+  font: "serif" | "sans" | "script";
+}
 
-  // 1. Read resources.
-  if (!fs.existsSync(CERT_TEMPLATE_PATH)) {
-    throw new Error(`Cert template not found at: ${CERT_TEMPLATE_PATH}`);
+export interface CertRenderConfig {
+  mode: "builtin" | "custom";
+  templateId?: string | null;
+  accentColor?: string | null;
+  logoBytes?: Buffer | null;
+  signatureBytes?: Buffer | null;
+  uploadBytes?: Buffer | null;
+  uploadType?: "image" | "pdf" | null;
+  anchors?: CertAnchor[] | null;
+}
+
+const FONT_PATHS = {
+  script: path.join(process.cwd(), "public", "fonts", "DancingScript-Bold.ttf"),
+  sans: path.join(process.cwd(), "public", "fonts", "BeVietnamPro-Regular.ttf"),
+  sansBold: path.join(process.cwd(), "public", "fonts", "BeVietnamPro-Bold.ttf"),
+} as const;
+
+export type FontKey = keyof typeof FONT_PATHS;
+
+/** Loaded, embeddable fonts for a document. */
+export interface CertFonts {
+  script: PDFFont;
+  sans: PDFFont;
+  sansBold: PDFFont;
+}
+
+export async function embedFonts(pdf: PDFDocument): Promise<CertFonts> {
+  const entries = await Promise.all(
+    (Object.keys(FONT_PATHS) as FontKey[]).map(async (k) => {
+      const bytes = fs.readFileSync(FONT_PATHS[k]);
+      return [k, await pdf.embedFont(bytes, { subset: true })] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as unknown as CertFonts;
+}
+
+/** Recipient-name font: script for Latin (en), Be Vietnam Pro Bold for vi. */
+export function pickNameFont(fonts: CertFonts, language: "vi" | "en"): PDFFont {
+  return language === "en" ? fonts.script : fonts.sansBold;
+}
+
+export function hexToRgb(hex: string) {
+  const h = hex.replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  const n = parseInt(full, 16);
+  return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+}
+
+export function drawCenteredText(
+  page: PDFPage,
+  text: string,
+  opts: { cx: number; y: number; size: number; font: PDFFont; color: ReturnType<typeof rgb> },
+) {
+  const w = opts.font.widthOfTextAtSize(text, opts.size);
+  page.drawText(text, {
+    x: opts.cx - w / 2,
+    y: opts.y,
+    size: opts.size,
+    font: opts.font,
+    color: opts.color,
+  });
+}
+
+/** Embed a PNG or JPG buffer, detected by magic bytes. */
+export async function embedImageAuto(pdf: PDFDocument, bytes: Buffer): Promise<PDFImage> {
+  return bytes[0] === 0x89 ? pdf.embedPng(bytes) : pdf.embedJpg(bytes);
+}
+
+/** QR PNG bytes pointing at the verify URL. */
+export async function generateQrPng(url: string): Promise<Buffer> {
+  return QRCode.toBuffer(url, { type: "png", margin: 1, width: 240, errorCorrectionLevel: "M" });
+}
+
+const BUILTIN = {
+  classic: drawClassic,
+  modern: drawModern,
+  elegant: drawElegant,
+} as const;
+
+export const CERT_TEMPLATE_IDS = Object.keys(BUILTIN) as readonly (keyof typeof BUILTIN)[];
+export function isValidTemplateId(id: string): boolean {
+  return (CERT_TEMPLATE_IDS as readonly string[]).includes(id);
+}
+
+export async function renderCertificate(
+  config: CertRenderConfig,
+  data: CertRenderData,
+): Promise<Buffer> {
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+
+  if (config.mode === "custom") {
+    // Wired in Phase B (Task B3 replaces this with ./cert-custom).
+    throw new Error("Custom certificate templates are not available yet");
   }
-  if (!fs.existsSync(config.fontPath)) {
-    throw new Error(`Cert font not found at: ${config.fontPath}`);
-  }
 
-  const templateBuffer = fs.readFileSync(CERT_TEMPLATE_PATH);
-  const fontBytes = fs.readFileSync(config.fontPath);
+  const templateId = (config.templateId ?? "classic") as keyof typeof BUILTIN;
+  const draw = BUILTIN[templateId] ?? BUILTIN.classic;
+  const fonts = await embedFonts(pdf);
+  const qrImage = await pdf.embedPng(await generateQrPng(data.verifyUrl));
+  const logo = config.logoBytes ? await embedImageAuto(pdf, config.logoBytes) : null;
+  const signature = config.signatureBytes ? await embedImageAuto(pdf, config.signatureBytes) : null;
 
-  // 2. Create PDF and register fontkit.
-  const pdfDoc = await PDFDocument.create();
-  pdfDoc.registerFontkit(fontkit);
-
-  // 3. Embed background image and custom font.
-  // Use subset: true to bypass fontkit parsing issues for this font.
-  const bgImage = await pdfDoc.embedJpg(templateBuffer);
-  const { width, height } = bgImage.scale(1);
-  const customFont = await pdfDoc.embedFont(fontBytes, { subset: true });
-
-  // 4. Add page and draw template background.
-  const page = pdfDoc.addPage([width, height]);
-  page.drawImage(bgImage, { x: 0, y: 0, width, height });
-
-  // 5. Dynamically scale default coordinates (based on 1030x722 reference canvas)
-  // to support varying template sizes without breaking layout.
-  const scaleX = width / 1030;
-  const scaleY = height / 722;
-
-  const finalNameX = config.nameX * scaleX;
-  const finalNameY = config.nameY * scaleY;
-  const finalFontSize = config.fontSize * scaleX;
-
-  // 6. Draw student name centered horizontally.
-  const textWidth = customFont.widthOfTextAtSize(studentName, finalFontSize);
-  const drawX = finalNameX - textWidth / 2;
-
-  // Drawing baseline at height - finalNameY positions the text baseline perfectly on the name line.
-  const drawY = height - finalNameY;
-
-  page.drawText(studentName, {
-    x: drawX,
-    y: drawY,
-    size: finalFontSize,
-    font: customFont,
-    color: rgb(0x5a / 255, 0x1a / 255, 0x1a / 255),
+  await draw(pdf, {
+    fonts,
+    qrImage,
+    logo,
+    signature,
+    accent: hexToRgb(config.accentColor || "#1e6091"),
+    data,
   });
 
-  const pdfBytes = await pdfDoc.save();
-  return Buffer.from(pdfBytes);
+  return Buffer.from(await pdf.save());
 }
