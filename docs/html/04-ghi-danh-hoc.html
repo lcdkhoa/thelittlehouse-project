@@ -182,9 +182,11 @@ if (!enrollment) return jsonError(403, "This class has reached its capacity");</
         Khi một bài học được đánh dấu hoàn thành, hệ thống gọi
         <code>checkAndIssueCert()</code> (<span class="file-ref">src/lib/cert-service.ts:61</span>)
         để kiểm tra: học viên đã hoàn thành <em>100% các bài học bắt buộc</em> (không tính bài tuỳ
-        chọn) của khoá học đó chưa? Nếu đủ, hệ thống tự sinh file PDF chứng chỉ, lưu lên kho R2, và
-        gửi thông báo cho học viên — tất cả tính toán lại từ dữ liệu server, không tin số liệu nào
-        từ trình duyệt gửi lên.
+        chọn) của khoá học đó chưa? Nếu đủ (và khoá đã bật cấp chứng chỉ, chủ khoá còn gói Ultra),
+        hệ thống tự sinh file PDF chứng chỉ, lưu lên kho R2, và gửi thông báo cho học viên — tất cả
+        tính toán lại từ dữ liệu server, không tin số liệu nào từ trình duyệt gửi lên. Toàn bộ hệ
+        thống chứng chỉ (mẫu dựng sẵn/tự tải lên, mã QR xác thực, thu hồi) được mô tả riêng ở
+        <a href="09-chung-chi.html">bài 09 — Chứng chỉ hoàn thành</a>.
       </p>
 
       <h2>5. Best practice đã áp dụng</h2>
