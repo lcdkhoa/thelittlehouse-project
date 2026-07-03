@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { Box, Tooltip, useTheme } from "@mui/material";
+import { Box, Tooltip } from "@mui/material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HOME, SITE_NAME } from "@/configs/constants";
@@ -29,10 +29,6 @@ import { useTranslation } from "@/contexts/LocaleContext";
  */
 const Header = () => {
   const pathname = usePathname();
-  const theme = useTheme();
-  const isDark = theme.palette.mode === "dark";
-  const brand = theme.palette.primary.main;
-  const border = theme.palette.divider;
   const isLoginPage = pathname === "/login" || pathname === "/signup";
   const { t } = useTranslation();
 
@@ -59,7 +55,7 @@ const Header = () => {
   return (
     <Box
       component="header"
-      sx={{
+      sx={(theme) => ({
         position: "fixed",
         top: 0,
         left: 0,
@@ -74,26 +70,17 @@ const Header = () => {
         // events, so clicks pass through the empty middle to the content below.
         pointerEvents: "none",
 
-        // Dynamic background styling when scrolled
+        // Dynamic background styling when scrolled (glassy chrome per scheme).
         transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-        backgroundColor: isScrolled
-          ? isDark
-            ? "rgba(15, 16, 32, 0.9)"
-            : "rgba(247, 248, 252, 0.9)"
-          : "transparent",
+        backgroundColor: isScrolled ? "background.header" : "transparent",
         backdropFilter: isScrolled ? "blur(12px)" : "none",
         borderBottom: "1px solid",
-        borderColor: isScrolled
-          ? isDark
-            ? "rgba(44, 48, 82, 0.6)"
-            : "rgba(221, 228, 245, 0.8)"
-          : "transparent",
-        boxShadow: isScrolled
-          ? isDark
-            ? "0 4px 20px rgba(0, 0, 0, 0.4)"
-            : "0 4px 20px rgba(35, 33, 92, 0.03)"
-          : "none",
-      }}
+        borderColor: isScrolled ? "divider" : "transparent",
+        boxShadow: isScrolled ? "0 4px 20px rgba(var(--lh-shadow-rgb),0.08)" : "none",
+        ...theme.applyStyles("dark", {
+          boxShadow: isScrolled ? "0 4px 20px rgba(0,0,0,0.4)" : "none",
+        }),
+      })}
     >
       {/* ── Left — logo + weather/clock ── */}
       <Box
@@ -117,21 +104,28 @@ const Header = () => {
             }}
           >
             <Box
-              sx={{
+              sx={(theme) => ({
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 width: 35,
                 height: 35,
                 borderRadius: "10px",
-                color: brand,
-                border: `1px solid ${border}`,
+                color: "primary.main",
+                border: "1px solid",
+                borderColor: "divider",
                 transition: "all 0.2s ease",
                 "&:hover": {
-                  borderColor: brand,
-                  color: isDark ? theme.palette.primary.light : theme.palette.primary.dark,
+                  borderColor: "primary.main",
+                  color: "primary.dark",
                 },
-              }}
+                ...theme.applyStyles("dark", {
+                  "&:hover": {
+                    borderColor: "primary.main",
+                    color: "primary.light",
+                  },
+                }),
+              })}
             >
               <Image
                 src="/icon.ico"

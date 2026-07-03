@@ -2,7 +2,6 @@
 
 import { CheckCircle, Cancel, TimerOutlined } from "@mui/icons-material";
 import {
-  alpha,
   Box,
   Button,
   Checkbox,
@@ -387,7 +386,8 @@ export default function QuizRunner({
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              bgcolor: (theme) => alpha(theme.palette.background.paper, 0.8),
+              bgcolor: (theme) =>
+                `rgba(${(theme.vars || theme).palette.background.paperChannel} / 0.8)`,
               backdropFilter: "blur(2px)",
               p: 4,
               textAlign: "center",

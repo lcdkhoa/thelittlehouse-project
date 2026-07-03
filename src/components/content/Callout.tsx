@@ -4,7 +4,6 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { Box } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import type { ReactNode } from "react";
 
 /**
@@ -53,14 +52,19 @@ export default function Callout({
   const cfg = CONFIG[type] ?? CONFIG.info;
   return (
     <Box
-      sx={{
-        my: 3,
-        borderLeft: (theme) => `4px solid ${theme.palette[cfg.paletteKey].main}`,
-        borderRadius: "0 8px 8px 0",
-        px: 2.5,
-        py: 2,
-        background: (theme) =>
-          alpha(theme.palette[cfg.paletteKey].main, theme.palette.mode === "light" ? 0.08 : 0.12),
+      sx={(theme) => {
+        const channel = (theme.vars || theme).palette[cfg.paletteKey].mainChannel;
+        return {
+          my: 3,
+          borderLeft: `4px solid ${(theme.vars || theme).palette[cfg.paletteKey].main}`,
+          borderRadius: "0 8px 8px 0",
+          px: 2.5,
+          py: 2,
+          background: `rgba(${channel} / 0.08)`,
+          ...theme.applyStyles("dark", {
+            background: `rgba(${channel} / 0.12)`,
+          }),
+        };
       }}
     >
       <Box

@@ -1,7 +1,7 @@
 "use client";
 
 import { CloseOutlined, SearchOutlined } from "@mui/icons-material";
-import { Box, IconButton, InputBase, useTheme } from "@mui/material";
+import { Box, IconButton, InputBase } from "@mui/material";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -10,9 +10,6 @@ export default function HeaderSearchBar() {
   const { t } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const theme = useTheme();
-  const isDark = theme.palette.mode === "dark";
-  const border = theme.palette.divider;
 
   const [value, setValue] = useState("");
 
@@ -44,26 +41,39 @@ export default function HeaderSearchBar() {
     <Box
       component="form"
       onSubmit={handleSubmit}
-      sx={{
+      sx={(theme) => ({
         display: { xs: "none", sm: "flex" },
         alignItems: "center",
         height: 36,
         px: 1.5,
         width: { sm: 180, md: 260, lg: 320 },
         borderRadius: "10px",
-        border: `1px solid ${border}`,
-        backgroundColor: isDark ? "rgba(255, 255, 255, 0.02)" : "rgba(0, 0, 0, 0.01)",
+        border: "1px solid",
+        borderColor: "divider",
+        backgroundColor: "rgba(0, 0, 0, 0.01)",
         transition: "all 0.2s ease",
         "&:hover": {
           borderColor: "primary.main",
-          backgroundColor: isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.02)",
+          backgroundColor: "rgba(0, 0, 0, 0.02)",
         },
         "&:focus-within": {
           borderColor: "primary.main",
-          backgroundColor: isDark ? "rgba(255, 255, 255, 0.05)" : "background.paper",
-          boxShadow: `0 0 0 2px ${theme.palette.primary.main}1a`,
+          backgroundColor: "background.paper",
+          boxShadow: `0 0 0 2px rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
         },
-      }}
+        ...theme.applyStyles("dark", {
+          backgroundColor: "rgba(255, 255, 255, 0.02)",
+          "&:hover": {
+            borderColor: "primary.main",
+            backgroundColor: "rgba(255, 255, 255, 0.04)",
+          },
+          "&:focus-within": {
+            borderColor: "primary.main",
+            backgroundColor: "rgba(255, 255, 255, 0.05)",
+            boxShadow: `0 0 0 2px rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
+          },
+        }),
+      })}
     >
       <SearchOutlined
         sx={{
@@ -72,7 +82,7 @@ export default function HeaderSearchBar() {
           cursor: "pointer",
           transition: "color 0.2s ease",
           "&:hover": {
-            color: theme.palette.primary.main,
+            color: "primary.main",
           },
         }}
         onClick={handleSubmit}

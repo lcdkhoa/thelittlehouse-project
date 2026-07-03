@@ -230,12 +230,14 @@ export default function MatchingField({
       height: 16,
       borderRadius: "50%",
       border: "2px solid",
-      borderColor: c ?? theme.palette.divider,
-      bgcolor: active ? c : c ? alpha(c, 0.35) : theme.palette.background.paper,
+      borderColor: c ?? (theme.vars || theme).palette.divider,
+      bgcolor: active ? c : c ? alpha(c, 0.35) : (theme.vars || theme).palette.background.paper,
       cursor: disabled ? "default" : "pointer",
       touchAction: "none",
       zIndex: 4,
-      boxShadow: active ? `0 0 0 4px ${alpha(theme.palette.primary.main, 0.18)}` : "none",
+      boxShadow: active
+        ? `0 0 0 4px rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`
+        : "none",
       transition: "all .12s",
       "&:hover": disabled ? {} : { borderColor: "primary.main" },
     };

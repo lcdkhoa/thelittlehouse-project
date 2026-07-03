@@ -1,7 +1,6 @@
 "use client";
 
 import { Button, type ButtonProps, type SxProps, type Theme } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 
 export type ActionButtonVariant = "primary" | "secondary" | "danger";
 
@@ -23,33 +22,42 @@ const baseSx: SxProps<Theme> = {
 };
 
 const variantSx: Record<ActionButtonVariant, SxProps<Theme>> = {
-  primary: (theme) => ({
-    color: theme.palette.primary.contrastText,
-    background: `linear-gradient(90deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
-    "&:hover": {
-      background: `linear-gradient(90deg, ${theme.palette.primary.main} 0%, ${theme.palette.primary.dark} 100%)`,
-      boxShadow: `0 6px 20px ${alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.5 : 0.4)}`,
-    },
-    "&.Mui-disabled": { opacity: 0.55, color: theme.palette.primary.contrastText },
-  }),
-  secondary: (theme) => ({
-    color: theme.palette.text.secondary,
-    background: "transparent",
-    border: `1px solid ${theme.palette.divider}`,
-    "&:hover": {
-      background: theme.palette.action.hover,
-      borderColor: theme.palette.text.disabled,
-    },
-  }),
-  danger: (theme) => ({
-    color: theme.palette.error.contrastText,
-    background: `linear-gradient(90deg, ${theme.palette.error.main} 0%, ${theme.palette.error.dark} 100%)`,
-    "&:hover": {
-      background: `linear-gradient(90deg, ${theme.palette.error.dark} 0%, ${theme.palette.error.dark} 100%)`,
-      boxShadow: `0 6px 20px ${alpha(theme.palette.error.main, 0.4)}`,
-    },
-    "&.Mui-disabled": { opacity: 0.55, color: theme.palette.error.contrastText },
-  }),
+  primary: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.primary.contrastText,
+      background: `linear-gradient(90deg, ${p.primary.main} 0%, ${p.primary.dark} 100%)`,
+      "&:hover": {
+        background: `linear-gradient(90deg, ${p.primary.main} 0%, ${p.primary.dark} 100%)`,
+        boxShadow: `0 6px 20px rgba(${p.primary.mainChannel} / 0.4)`,
+      },
+      "&.Mui-disabled": { opacity: 0.55, color: p.primary.contrastText },
+    };
+  },
+  secondary: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.text.secondary,
+      background: "transparent",
+      border: `1px solid ${p.divider}`,
+      "&:hover": {
+        background: p.action.hover,
+        borderColor: p.text.disabled,
+      },
+    };
+  },
+  danger: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.error.contrastText,
+      background: `linear-gradient(90deg, ${p.error.main} 0%, ${p.error.dark} 100%)`,
+      "&:hover": {
+        background: `linear-gradient(90deg, ${p.error.dark} 0%, ${p.error.dark} 100%)`,
+        boxShadow: `0 6px 20px rgba(${p.error.mainChannel} / 0.4)`,
+      },
+      "&.Mui-disabled": { opacity: 0.55, color: p.error.contrastText },
+    };
+  },
 };
 
 export default function ActionButton({

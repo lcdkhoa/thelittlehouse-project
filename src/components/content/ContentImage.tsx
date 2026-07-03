@@ -95,21 +95,23 @@ export default function ContentImage({
     <Box sx={{ position: "relative", width: "100%" }}>
       <Box
         ref={slotRef}
-        sx={{
-          position: "relative",
-          width: "100%",
-          height: slotHeight,
-          borderRadius: 3,
-          overflow: "hidden",
-          outline: selected ? "2px solid" : "none",
-          outlineColor: "primary.main",
-          transition: "outline-color 120ms ease",
-          border: (theme) =>
-            `1px solid ${theme.palette.mode === "light" ? "rgba(79,70,229,0.15)" : "rgba(165,180,252,0.2)"}`,
-          boxShadow: (theme) =>
-            theme.palette.mode === "light"
-              ? "0 10px 30px rgba(79,70,229,0.06)"
-              : "0 10px 30px rgba(0,0,0,0.3)",
+        sx={(theme) => {
+          const channel = (theme.vars || theme).palette.primary.mainChannel;
+          return {
+            position: "relative",
+            width: "100%",
+            height: slotHeight,
+            borderRadius: 3,
+            overflow: "hidden",
+            outline: selected ? "2px solid" : "none",
+            outlineColor: "primary.main",
+            transition: "outline-color 120ms ease",
+            border: `1px solid rgba(${channel} / 0.18)`,
+            boxShadow: `0 10px 30px rgba(${channel} / 0.06)`,
+            ...theme.applyStyles("dark", {
+              boxShadow: "0 10px 30px rgba(0,0,0,0.3)",
+            }),
+          };
         }}
       >
         <Box

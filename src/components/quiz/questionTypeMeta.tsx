@@ -7,7 +7,7 @@ import {
   RuleOutlined,
   ShortTextOutlined,
 } from "@mui/icons-material";
-import { Box, alpha, type SvgIconProps } from "@mui/material";
+import { Box, type SvgIconProps } from "@mui/material";
 import type { ReactNode } from "react";
 import { tokens } from "@/styles/color";
 
@@ -41,11 +41,11 @@ export function QuestionTypeIcon({ type, size = 34 }: { type: string; size?: num
         display: "grid",
         placeItems: "center",
         flexShrink: 0,
-        bgcolor: alpha(
-          theme.palette[meta.palette].main,
-          theme.palette.mode === "dark" ? 0.24 : 0.12,
-        ),
-        color: theme.palette[meta.palette].main,
+        bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.12)`,
+        color: `${meta.palette}.main`,
+        ...theme.applyStyles("dark", {
+          bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.24)`,
+        }),
       })}
     >
       {meta.icon({ sx: { fontSize: Math.round(size * 0.55) } })}

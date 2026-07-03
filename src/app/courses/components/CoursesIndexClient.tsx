@@ -21,12 +21,10 @@ import {
   BookOutlined,
   AccessTimeOutlined,
 } from "@mui/icons-material";
-import { alpha } from "@mui/material/styles";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import { COURSE_LEVELS } from "@/lib/validation";
-import { tokens } from "@/styles/color";
 import React from "react";
 
 interface ClientModule {
@@ -202,10 +200,7 @@ export default function CoursesIndexClient({
             overflow: "hidden",
             border: "1px solid",
             borderColor: "divider",
-            background: (theme) =>
-              theme.palette.mode === "dark"
-                ? `linear-gradient(135deg, ${tokens.neutral[900]} 0%, ${tokens.neutral[950]} 100%)`
-                : `linear-gradient(135deg, ${tokens.primary[50]} 0%, ${tokens.accent[50]} 100%)`,
+            background: "var(--lh-hero-gradient)",
           }}
         >
           <Box
@@ -263,10 +258,7 @@ export default function CoursesIndexClient({
                       borderRadius: "10px",
                       border: "1px solid",
                       borderColor: (theme) => theme.palette.divider,
-                      backgroundColor: (theme) =>
-                        theme.palette.mode === "dark"
-                          ? "rgba(255, 255, 255, 0.02)"
-                          : "rgba(0, 0, 0, 0.01)",
+                      backgroundColor: "var(--lh-overlay-faint)",
                       width: "100%",
                       maxWidth: 400,
                     }}
@@ -301,10 +293,7 @@ export default function CoursesIndexClient({
                       borderRadius: "16px",
                       border: "1px solid",
                       borderColor: "primary.main",
-                      bgcolor: (theme) =>
-                        theme.palette.mode === "dark"
-                          ? alpha(theme.palette.background.paper, 0.6)
-                          : theme.palette.background.paper,
+                      bgcolor: "var(--lh-card-glass)",
                     }}
                   >
                     <CardContent sx={{ p: 3 }}>
@@ -343,10 +332,7 @@ export default function CoursesIndexClient({
                           sx={{
                             height: 6,
                             borderRadius: 3,
-                            bgcolor: (theme) =>
-                              theme.palette.mode === "dark"
-                                ? "rgba(255,255,255,0.08)"
-                                : "rgba(0,0,0,0.05)",
+                            bgcolor: "var(--lh-track)",
                             "& .MuiLinearProgress-bar": {
                               borderRadius: 3,
                             },
@@ -404,10 +390,7 @@ export default function CoursesIndexClient({
                       borderRadius: "10px",
                       border: "1px solid",
                       borderColor: (theme) => theme.palette.divider,
-                      backgroundColor: (theme) =>
-                        theme.palette.mode === "dark"
-                          ? "rgba(255, 255, 255, 0.02)"
-                          : "rgba(0, 0, 0, 0.01)",
+                      backgroundColor: "var(--lh-overlay-faint)",
                       width: "100%",
                       maxWidth: 420,
                     }}
@@ -557,8 +540,7 @@ export default function CoursesIndexClient({
             border: "1px dashed",
             borderColor: "divider",
             borderRadius: "16px",
-            bgcolor: (theme) =>
-              theme.palette.mode === "dark" ? "rgba(255,255,255,0.01)" : "rgba(0,0,0,0.005)",
+            bgcolor: "var(--lh-overlay-faint)",
           }}
         >
           <Typography variant="h5" sx={{ mb: 1, color: "text.secondary" }}>
@@ -655,10 +637,7 @@ export default function CoursesIndexClient({
                           sx={{
                             width: "100%",
                             height: "100%",
-                            background: (theme) =>
-                              theme.palette.mode === "dark"
-                                ? `linear-gradient(135deg, ${tokens.neutral[900]} 0%, ${tokens.primary[900]} 100%)`
-                                : `linear-gradient(135deg, ${tokens.primary[50]} 0%, ${tokens.primary[100]} 100%)`,
+                            background: "var(--lh-media-gradient)",
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
@@ -741,10 +720,7 @@ export default function CoursesIndexClient({
                             mb: enrollment ? 2 : 0,
                             pt: 1.5,
                             borderTop: "1px solid",
-                            borderColor: (theme) =>
-                              theme.palette.mode === "dark"
-                                ? "rgba(255,255,255,0.06)"
-                                : "rgba(0,0,0,0.05)",
+                            borderColor: "var(--lh-hairline)",
                             alignItems: "center",
                             justifyContent: "space-between",
                           }}
@@ -790,10 +766,7 @@ export default function CoursesIndexClient({
                             sx={{
                               pt: 1.5,
                               borderTop: "1px solid",
-                              borderColor: (theme) =>
-                                theme.palette.mode === "dark"
-                                  ? "rgba(255,255,255,0.06)"
-                                  : "rgba(0,0,0,0.05)",
+                              borderColor: "var(--lh-hairline)",
                             }}
                           >
                             {progress.percent === 100 ? (
@@ -834,10 +807,7 @@ export default function CoursesIndexClient({
                                   sx={{
                                     height: 4,
                                     borderRadius: 2,
-                                    bgcolor: (theme) =>
-                                      theme.palette.mode === "dark"
-                                        ? "rgba(255,255,255,0.08)"
-                                        : "rgba(0,0,0,0.05)",
+                                    bgcolor: "var(--lh-track)",
                                   }}
                                 />
                               </Stack>

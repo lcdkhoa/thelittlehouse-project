@@ -171,5 +171,29 @@ export function semanticCssVars(mode: "light" | "dark"): Record<string, string> 
     // Course-accent hook (D-125 §12): defaults to the brand action color; the
     // player will override this var (whitelisted values only) in Phase 4.
     "--lh-course-accent": s.primary.main,
+    // Chrome details consumed by theme.ts component overrides (they must be
+    // vars because the single cssVariables theme has no per-mode closure).
+    "--lh-selection-bg": mode === "light" ? ramps.primary[100] : "rgba(140,195,164,0.30)",
+    "--lh-tooltip-bg": mode === "light" ? neutral[900] : neutral[800],
+    "--lh-tooltip-text": mode === "light" ? neutral[0] : s.text.primary,
+    "--lh-tooltip-border": mode === "light" ? "transparent" : "rgba(255,255,255,0.14)",
+    // r,g,b triple for the elevation ramp: forest-tinted in light, black in dark.
+    "--lh-shadow-rgb": mode === "light" ? "28,36,28" : "0,0,0",
+    // Neutral overlays/hairlines that used to be mode ternaries in sx.
+    "--lh-overlay-faint": mode === "light" ? "rgba(0,0,0,0.01)" : "rgba(255,255,255,0.02)",
+    "--lh-overlay-soft": mode === "light" ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.04)",
+    "--lh-track": mode === "light" ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.08)",
+    "--lh-hairline": mode === "light" ? "rgba(0,0,0,0.05)" : "rgba(255,255,255,0.06)",
+    // Brand gradients (hero band, media placeholder) per scheme.
+    "--lh-hero-gradient":
+      mode === "light"
+        ? `linear-gradient(135deg, ${ramps.primary[50]} 0%, ${ramps.accent[50]} 100%)`
+        : `linear-gradient(135deg, ${neutral[900]} 0%, ${neutral[950]} 100%)`,
+    "--lh-media-gradient":
+      mode === "light"
+        ? `linear-gradient(135deg, ${ramps.primary[50]} 0%, ${ramps.primary[100]} 100%)`
+        : `linear-gradient(135deg, ${neutral[900]} 0%, ${ramps.primary[900]} 100%)`,
+    // Translucent card surface (solid paper in light, glassy paper in dark).
+    "--lh-card-glass": mode === "light" ? neutral[0] : "rgba(31,36,30,0.6)",
   };
 }

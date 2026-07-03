@@ -16,6 +16,7 @@ import ActionButton from "@/components/Buttons/ActionButton";
 import UtilityControls from "@/components/Header/components/UtilityControls";
 import { AUTH } from "@/configs/constants";
 import { useLocale } from "@/contexts/LocaleContext";
+import { useTheme as useColorMode } from "@/contexts/ThemeContext";
 import MascotVideo from "./MascotVideo";
 import WeatherScene from "./WeatherScene";
 import { DEFAULT_CLIP, greetingFor, LANDING_COPY } from "./content";
@@ -26,7 +27,10 @@ function pad(n: number): string {
 
 export default function Landing() {
   const muiTheme = useTheme();
-  const dark = muiTheme.palette.mode === "dark";
+  // Resolved color scheme from the app ThemeContext (theme.palette.mode is
+  // frozen to "light" under the CSS-variables theme).
+  const { theme: colorMode } = useColorMode();
+  const dark = colorMode === "dark";
   const { locale } = useLocale();
 
   // Live clock — null until mounted to avoid an SSR hydration mismatch.
@@ -235,10 +239,7 @@ export default function Landing() {
                   width: "78%",
                   aspectRatio: "1 / 1",
                   borderRadius: "50%",
-                  background: `radial-gradient(circle, ${alpha(
-                    muiTheme.palette.primary.main,
-                    dark ? 0.3 : 0.22,
-                  )} 0%, transparent 62%)`,
+                  background: `radial-gradient(circle, rgba(${(muiTheme.vars || muiTheme).palette.primary.mainChannel} / ${dark ? 0.3 : 0.22}) 0%, transparent 62%)`,
                 }}
               />
               {/* ground shadow under her feet */}

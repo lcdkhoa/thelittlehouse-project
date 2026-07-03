@@ -5,15 +5,7 @@ import CloseIcon from "@mui/icons-material/Close";
 import ErrorRoundedIcon from "@mui/icons-material/ErrorRounded";
 import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
 import WarningRoundedIcon from "@mui/icons-material/WarningRounded";
-import {
-  Box,
-  IconButton,
-  useTheme,
-  type SvgIconProps,
-  type SxProps,
-  type Theme,
-} from "@mui/material";
-import { alpha } from "@mui/material/styles";
+import { Box, IconButton, type SvgIconProps, type SxProps, type Theme } from "@mui/material";
 import type { ComponentType, ReactNode } from "react";
 
 export type ModernAlertSeverity = "success" | "error" | "warning" | "info";
@@ -45,32 +37,36 @@ export default function ModernAlert({
   onClose,
   sx,
 }: ModernAlertProps) {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === "dark";
-  const palette = theme.palette[severity];
   const Icon = SEVERITY_ICON[severity];
 
   return (
     <Box
       role="alert"
       sx={[
-        {
-          display: "flex",
-          alignItems: "flex-start",
-          gap: 1,
-          px: 1.5,
-          py: 1,
-          borderRadius: "12px",
-          border: `1px solid ${alpha(palette.main, 0.3)}`,
-          backgroundColor: alpha(palette.main, isDark ? 0.16 : 0.1),
-          color: isDark ? palette.light : palette.dark,
-          fontSize: "0.875rem",
-          lineHeight: 1.5,
+        (theme) => {
+          const channel = (theme.vars || theme).palette[severity].mainChannel;
+          return {
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 1,
+            px: 1.5,
+            py: 1,
+            borderRadius: "12px",
+            border: `1px solid rgba(${channel} / 0.3)`,
+            backgroundColor: `rgba(${channel} / 0.1)`,
+            color: `${severity}.dark`,
+            fontSize: "0.875rem",
+            lineHeight: 1.5,
+            ...theme.applyStyles("dark", {
+              backgroundColor: `rgba(${channel} / 0.16)`,
+              color: `${severity}.light`,
+            }),
+          };
         },
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      <Icon fontSize="small" sx={{ color: palette.main, mt: "1px", flexShrink: 0 }} />
+      <Icon fontSize="small" sx={{ color: `${severity}.main`, mt: "1px", flexShrink: 0 }} />
       <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
       {onClose && (
         <IconButton

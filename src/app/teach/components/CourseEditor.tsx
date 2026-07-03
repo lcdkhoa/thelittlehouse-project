@@ -47,7 +47,6 @@ import {
   Switch,
   Tooltip,
   Typography,
-  alpha,
   Badge,
   type SvgIconProps,
 } from "@mui/material";
@@ -149,11 +148,11 @@ function LessonTypeIcon({ type, size = 32 }: { type: LessonType; size?: number }
         display: "grid",
         placeItems: "center",
         flexShrink: 0,
-        bgcolor: alpha(
-          theme.palette[meta.palette].main,
-          theme.palette.mode === "dark" ? 0.24 : 0.12,
-        ),
-        color: theme.palette[meta.palette].main,
+        bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.12)`,
+        color: `${meta.palette}.main`,
+        ...theme.applyStyles("dark", {
+          bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.24)`,
+        }),
       })}
     >
       {meta.icon({ sx: { fontSize: Math.round(size * 0.55) } })}
@@ -1619,11 +1618,14 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
                 sx={{
                   "& .MuiChip-icon": { ml: 0.75 },
                   fontWeight: 600,
-                  bgcolor: (theme) => alpha(theme.palette[colorKey].main, 0.04),
-                  borderColor: (theme) => alpha(theme.palette[colorKey].main, 0.25),
+                  bgcolor: (theme) =>
+                    `rgba(${(theme.vars || theme).palette[colorKey].mainChannel} / 0.04)`,
+                  borderColor: (theme) =>
+                    `rgba(${(theme.vars || theme).palette[colorKey].mainChannel} / 0.25)`,
                   "&:hover": {
-                    bgcolor: (theme) => alpha(theme.palette[colorKey].main, 0.08),
-                    borderColor: (theme) => theme.palette[colorKey].main,
+                    bgcolor: (theme) =>
+                      `rgba(${(theme.vars || theme).palette[colorKey].mainChannel} / 0.08)`,
+                    borderColor: `${colorKey}.main`,
                   },
                 }}
               />
@@ -1918,11 +1920,16 @@ function VisibilitySelector({
               border: "1.5px solid",
               borderColor: active ? `${m.palette}.main` : "divider",
               bgcolor: active
-                ? alpha(theme.palette[m.palette].main, theme.palette.mode === "dark" ? 0.16 : 0.08)
+                ? `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.08)`
                 : "transparent",
               boxShadow: active
-                ? `0 0 0 3px ${alpha(theme.palette[m.palette].main, 0.16)}`
+                ? `0 0 0 3px rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.16)`
                 : "none",
+              ...theme.applyStyles("dark", {
+                bgcolor: active
+                  ? `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.16)`
+                  : "transparent",
+              }),
               transition: "all .14s",
               "&:hover": { borderColor: `${m.palette}.main` },
               "&:focus-visible": {
@@ -1940,11 +1947,11 @@ function VisibilitySelector({
                 display: "grid",
                 placeItems: "center",
                 flexShrink: 0,
-                bgcolor: alpha(
-                  theme.palette[m.palette].main,
-                  theme.palette.mode === "dark" ? 0.24 : 0.12,
-                ),
-                color: theme.palette[m.palette].main,
+                bgcolor: `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.12)`,
+                color: `${m.palette}.main`,
+                ...theme.applyStyles("dark", {
+                  bgcolor: `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.24)`,
+                }),
               })}
             >
               <ModernPremiumFeature allowed={!locked} icon={m.icon({ sx: { fontSize: 21 } })} />
@@ -2355,14 +2362,16 @@ function LessonDialog({
                     border: "1.5px solid",
                     borderColor: active ? `${palette}.main` : "divider",
                     bgcolor: active
-                      ? alpha(
-                          theme.palette[palette].main,
-                          theme.palette.mode === "dark" ? 0.16 : 0.08,
-                        )
+                      ? `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.08)`
                       : "transparent",
                     boxShadow: active
-                      ? `0 0 0 3px ${alpha(theme.palette[palette].main, 0.16)}`
+                      ? `0 0 0 3px rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.16)`
                       : "none",
+                    ...theme.applyStyles("dark", {
+                      bgcolor: active
+                        ? `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.16)`
+                        : "transparent",
+                    }),
                     transition: "all .14s",
                     "&:hover": { borderColor: `${palette}.main` },
                     "&:focus-visible": {

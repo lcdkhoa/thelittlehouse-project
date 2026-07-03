@@ -11,7 +11,6 @@ import {
   Typography,
   Fade,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
@@ -546,7 +545,7 @@ export default function VideoLessonPlayer({
             borderRadius: 3,
             backgroundColor: "common.black",
             border: (theme) =>
-              `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === "light" ? 0.15 : 0.2)}`,
+              `1px solid rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`,
           }}
         />
       ) : (
@@ -558,7 +557,7 @@ export default function VideoLessonPlayer({
             borderRadius: 3,
             overflow: "hidden",
             border: (theme) =>
-              `1px solid ${theme.palette.mode === "light" ? "rgba(79,70,229,0.15)" : "rgba(165,180,252,0.2)"}`,
+              `1px solid rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`,
             "& iframe": {
               position: "absolute",
               inset: 0,

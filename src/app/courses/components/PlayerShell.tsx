@@ -1,8 +1,8 @@
 "use client";
 
 import { MenuOutlined, SettingsOutlined, TimerOutlined } from "@mui/icons-material";
-import { alpha, Box, Drawer, IconButton, Tooltip, Typography } from "@mui/material";
-import { ThemeProvider as MUIThemeProvider, type Theme } from "@mui/material/styles";
+import { Box, Drawer, IconButton, Tooltip, Typography } from "@mui/material";
+import type { Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
 import HeaderWeatherWidget from "@/components/Header/components/HeadeClockWidget";
@@ -12,7 +12,6 @@ import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts
 import { useTheme } from "@/contexts/ThemeContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { CourseSettings } from "@/lib/course-settings";
-import { darkTheme, lightTheme } from "@/styles/theme";
 import CourseSettingsDialog from "./CourseSettingsDialog";
 
 /**
@@ -116,33 +115,24 @@ function Chrome({
   const timerActive = isActive && isStarted && remainingSeconds > 0;
 
   const getTimerColors = (theme: Theme) => {
-    if (isRed) {
-      return {
-        color: theme.palette.error.main,
-        bgcolor: alpha(theme.palette.error.main, 0.08),
-        borderColor: theme.palette.error.light,
-      };
-    }
-    if (isYellow) {
-      return {
-        color: theme.palette.warning.main,
-        bgcolor: alpha(theme.palette.warning.main, 0.08),
-        borderColor: theme.palette.warning.light,
-      };
-    }
+    const p = (theme.vars || theme).palette;
+    const key = isRed ? ("error" as const) : isYellow ? ("warning" as const) : ("success" as const);
     return {
-      color: theme.palette.success.main,
-      bgcolor: alpha(theme.palette.success.main, 0.08),
-      borderColor: theme.palette.success.light,
+      color: p[key].main,
+      bgcolor: `rgba(${p[key].mainChannel} / 0.08)`,
+      borderColor: p[key].light,
     };
   };
 
-  // Per-course theme override; null = follow the global theme.
+  // Per-course theme override; null = follow the global theme. Under the
+  // CSS-variables theme, forcing a scheme = scoping the data-color-scheme
+  // attribute to this subtree — the vars cascade, no second ThemeProvider.
   const effective = settings.theme ?? globalTheme;
 
   return (
-    <MUIThemeProvider theme={effective === "dark" ? darkTheme : lightTheme}>
+    <Fragment>
       <Box
+        data-color-scheme={effective}
         sx={{
           height: "100%",
           display: "flex",
@@ -255,13 +245,12 @@ function Chrome({
                       zIndex: 100,
                       minWidth: "max-content",
                       bgcolor: (theme) =>
-                        effective === "dark"
-                          ? alpha(theme.palette.background.paper, 0.9)
-                          : alpha(theme.palette.background.paper, 0.95),
+                        `rgba(${(theme.vars || theme).palette.background.paperChannel} / ${
+                          effective === "dark" ? 0.9 : 0.95
+                        })`,
                       backdropFilter: "blur(8px)",
                       color: "text.primary",
-                      boxShadow: (theme) =>
-                        `0 4px 20px ${alpha(theme.palette.common.black, 0.08)}, 0 2px 6px ${alpha(theme.palette.common.black, 0.04)}`,
+                      boxShadow: "0 4px 20px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
                       border: "1px solid",
                       borderColor: "divider",
                       borderRadius: "10px",
@@ -313,7 +302,14 @@ function Chrome({
         <Drawer
           open={isMobile && railOpen}
           onClose={() => setRailOpen(false)}
-          slotProps={{ paper: { sx: { width: 320, maxWidth: "86vw" } } }}
+          // Portals render outside the scoped wrapper — re-apply the forced
+          // scheme on the drawer paper so it matches the player.
+          slotProps={{
+            paper: {
+              sx: { width: 320, maxWidth: "86vw" },
+              "data-color-scheme": effective,
+            } as never,
+          }}
         >
           <Box
             onClick={(e) => {
@@ -334,6 +330,6 @@ function Chrome({
       ) : null}
 
       <CourseSettingsDialog open={open} onClose={() => setOpen(false)} />
-    </MUIThemeProvider>
+    </Fragment>
   );
 }

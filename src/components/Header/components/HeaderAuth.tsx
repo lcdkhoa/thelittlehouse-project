@@ -19,7 +19,7 @@ import {
   MenuItem,
   Tooltip,
 } from "@mui/material";
-import { alpha, useTheme as useMuiTheme } from "@mui/material/styles";
+import { useTheme as useMuiTheme } from "@mui/material/styles";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { AUTH, HOME } from "@/configs/constants";
@@ -61,15 +61,18 @@ export default function HeaderAuth() {
   }
 
   const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
-  const tierColor =
+  const paletteVars = (muiTheme.vars || muiTheme).palette;
+  const tier =
     planKey === "premium"
-      ? muiTheme.palette.primary.main
+      ? paletteVars.primary
       : planKey === "ultra"
-        ? muiTheme.palette.warning.main
+        ? paletteVars.warning
         : null;
-  const ring = tierColor ? { border: tierColor, glow: alpha(tierColor, 0.55) } : undefined;
+  const ring = tier
+    ? { border: tier.main, glow: `rgba(${tier.mainChannel} / 0.55)` }
+    : undefined;
   const planText = planKey === "premium" ? "PREM" : planKey === "ultra" ? "ULTRA" : null;
-  const badgeColor = tierColor ?? muiTheme.palette.warning.main;
+  const badgeColor = tier?.main ?? paletteVars.warning.main;
 
   const close = () => setAnchor(null);
   const handleSignOut = async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Paper, Stack, Typography, alpha } from "@mui/material";
+import { Box, Paper, Stack, Typography } from "@mui/material";
 import type { ReactNode } from "react";
 import { tokens } from "@/styles/color";
 
@@ -51,9 +51,12 @@ export function Stat({
           borderRadius: `${tokens.radius.sm}px`,
           display: "grid",
           placeItems: "center",
-          bgcolor: alpha(theme.palette[palette].main, theme.palette.mode === "dark" ? 0.24 : 0.12),
-          color: theme.palette[palette].main,
+          bgcolor: `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.12)`,
+          color: `${palette}.main`,
           "& svg": { fontSize: 20 },
+          ...theme.applyStyles("dark", {
+            bgcolor: `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.24)`,
+          }),
         })}
       >
         {icon}

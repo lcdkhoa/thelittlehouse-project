@@ -1,3 +1,4 @@
+import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import { IBM_Plex_Mono, Lora, Nunito_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -52,6 +53,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="icon" href="/icon.ico" />
       </head>
       <body>
+        {/* Sets data-color-scheme on <html> from localStorage/OS before paint —
+            the CSS-variables theme flips schemes without an SSR flash. */}
+        <InitColorSchemeScript attribute="data-color-scheme" defaultMode="system" />
         <NextTopLoader showSpinner={false} />
         <Providers initialLocale={locale} entitlements={entitlements}>
           {children}

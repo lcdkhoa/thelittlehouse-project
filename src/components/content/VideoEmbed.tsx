@@ -2,7 +2,6 @@
 
 import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutlined";
 import { Box, Typography } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 
 /**
  * Shared video block — YouTube / Vimeo / direct file. Used by the editor
@@ -72,7 +71,7 @@ export default function VideoEmbed({
           borderRadius: 3,
           overflow: "hidden",
           border: (theme) =>
-            `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === "light" ? 0.15 : 0.2)}`,
+            `1px solid rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`,
         }}
       >
         {type === "direct" ? (
