@@ -1,7 +1,7 @@
 import "server-only";
 import { FEATURES } from "@/configs/features";
 import { generateCertCode } from "./cert-code";
-import { renderCertificate, type CertRenderData } from "./cert-generator";
+import { renderCertificate, type CertAnchor, type CertRenderData } from "./cert-generator";
 import { hasFeatureForTier } from "./entitlements";
 import { createTransactionalNotification } from "./notifications";
 import { prisma } from "./prisma";
@@ -90,20 +90,24 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
       language,
     };
 
-    const [logoBytes, signatureBytes] = await Promise.all([
+    const isCustom = config.mode === "custom";
+    const [logoBytes, signatureBytes, uploadBytes] = await Promise.all([
       fetchAsset(config.logoKey),
       fetchAsset(config.signatureKey),
+      isCustom ? fetchAsset(config.uploadKey) : Promise.resolve(null),
     ]);
 
-    // 7. Render PDF (built-in only in Phase A; custom mode ships in Phase B).
+    // 7. Render PDF (built-in template, or custom uploaded template + anchors).
     const pdf = await renderCertificate(
       {
-        mode: config.mode === "custom" ? "custom" : "builtin",
+        mode: isCustom ? "custom" : "builtin",
         templateId: config.templateId,
         accentColor: config.accentColor,
         logoBytes,
         signatureBytes,
-        anchors: null,
+        uploadBytes,
+        uploadType: config.uploadType as "image" | "pdf" | null,
+        anchors: (config.anchors as unknown as CertAnchor[] | null) ?? null,
       },
       renderData,
     );

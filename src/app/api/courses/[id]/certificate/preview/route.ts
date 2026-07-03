@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError } from "@/lib/api-helpers";
 import { requireCertOwner } from "@/lib/cert-config";
-import { renderCertificate, type CertRenderData } from "@/lib/cert-generator";
+import { renderCertificate, type CertAnchor, type CertRenderData } from "@/lib/cert-generator";
 import { getCertAssetUrl } from "@/utils/cert-storage";
 import { certConfigSchema } from "@/lib/validation";
 
@@ -27,9 +27,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     await requireCertOwner(req, courseId);
     const c = certConfigSchema.parse(await req.json());
     const language = c.language === "en" ? "en" : "vi";
-    const [logoBytes, signatureBytes] = await Promise.all([
+    const isCustom = c.mode === "custom";
+    const [logoBytes, signatureBytes, uploadBytes] = await Promise.all([
       fetchAsset(c.logoKey),
       fetchAsset(c.signatureKey),
+      isCustom ? fetchAsset(c.uploadKey) : Promise.resolve(null),
     ]);
     const data: CertRenderData = {
       studentName: language === "en" ? "Jane Doe" : "Nguyễn Văn A",
@@ -43,12 +45,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     };
     const pdf = await renderCertificate(
       {
-        mode: c.mode === "custom" ? "custom" : "builtin",
+        mode: isCustom ? "custom" : "builtin",
         templateId: c.templateId ?? "classic",
         accentColor: c.accentColor ?? "#1e6091",
         logoBytes,
         signatureBytes,
-        anchors: null,
+        uploadBytes,
+        uploadType: (c.uploadType as "image" | "pdf" | null) ?? null,
+        anchors: (c.anchors as unknown as CertAnchor[] | null) ?? null,
       },
       data,
     );

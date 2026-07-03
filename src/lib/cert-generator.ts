@@ -135,8 +135,8 @@ export async function renderCertificate(
   pdf.registerFontkit(fontkit);
 
   if (config.mode === "custom") {
-    // Wired in Phase B (Task B3 replaces this with ./cert-custom).
-    throw new Error("Custom certificate templates are not available yet");
+    const { drawCustom } = await import("./cert-custom");
+    return Buffer.from(await drawCustom(pdf, config, data));
   }
 
   const templateId = (config.templateId ?? "classic") as keyof typeof BUILTIN;
