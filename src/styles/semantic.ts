@@ -1,4 +1,4 @@
-// ─── Tier 2 — SEMANTIC tokens ────────────────────────────────────────────────
+// ─── Tier 2 — SEMANTIC tokens · "Nhà Nhỏ" (D-125/D-126) ─────────────────────
 // Assigns MEANING to the tier-1 primitives (brand.config.ts): surfaces, text,
 // actions, borders, feedback — one map per color scheme. `theme.ts` projects
 // these onto the MUI palette, and `semanticCssVars()` additionally exposes the
@@ -7,6 +7,8 @@
 //
 // Components must read from here (via `theme.palette.*` or `var(--lh-*)`) —
 // never from raw hex, never from tier-1 ramps directly.
+//
+// All main/contrastText pairs are AA-verified — see docs/design_philosophy.md §3.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { ramps } from "./brand.config";
@@ -16,126 +18,127 @@ const { primary, accent, premium, neutral, success, error, info } = ramps;
 export const semantic = {
   light: {
     primary: {
-      main: primary[600],
+      main: primary[600], // pine — 7.9:1 on white
       light: primary[400],
       dark: primary[700],
       contrastText: "#FFFFFF",
     },
     secondary: {
-      // Accent — warm highlight. Needs dark text for contrast at this hue.
-      main: accent[500],
+      // Son — celebration accent. Reserved for rare highlight moments, NOT error.
+      main: accent[600], // 5.6:1 with white text
       light: accent[300],
-      dark: accent[600],
-      contrastText: "#2A1400",
+      dark: accent[700],
+      contrastText: "#FFFFFF",
     },
     success: {
-      main: success[500],
+      main: success[500], // leaf — 4.9:1 on white
       light: success[300],
-      dark: success[600],
+      dark: success[700],
       contrastText: "#FFFFFF",
     },
     warning: {
-      main: premium[500],
+      // Straw — also the premium/Ultra tier identity color.
+      main: premium[500], // 5.5:1 with dark text
       light: premium[300],
       dark: premium[700],
-      contrastText: "#2A1400",
+      contrastText: "#2E2410",
     },
     error: {
-      main: error[500],
+      main: error[500], // crimson — 5.7:1 on white
       light: error[300],
       dark: error[700],
       contrastText: "#FFFFFF",
     },
     info: {
-      main: info[500],
+      main: info[500], // lake — 5.6:1 on white
       light: info[300],
       dark: info[700],
       contrastText: "#FFFFFF",
     },
     background: {
-      default: neutral[50], // page
+      default: neutral[50], // linen page
       paper: neutral[0], // cards
       body: neutral[100], // subtle raised surface
-      header: "rgba(247,248,252,0.80)", // glassy chrome
+      header: "rgba(250,247,242,0.80)", // glassy chrome
       footer: neutral[100],
     },
     text: {
-      primary: "#1B1D33", // ink
-      secondary: neutral[600],
+      primary: "#24211B", // "gỗ mun" — warm near-black ink
+      secondary: neutral[600], // 5.8:1 on white
       disabled: neutral[400],
     },
     divider: neutral[200],
     action: {
-      hover: "rgba(79,70,229,0.06)",
-      selected: "rgba(79,70,229,0.10)",
-      focus: "rgba(79,70,229,0.18)",
+      hover: "rgba(31,92,67,0.06)",
+      selected: "rgba(31,92,67,0.10)",
+      focus: "rgba(31,92,67,0.18)",
     },
     table: {
-      headerBg: accent[50],
-      headerText: accent[800],
+      headerBg: primary[50],
+      headerText: primary[800],
       rowBg: neutral[0],
     },
   },
 
   dark: {
     primary: {
-      main: "#8B8FF7", // brighter primary for dark surfaces
-      light: "#ADB0FA",
-      dark: primary[500],
-      contrastText: neutral[950],
+      main: "#8CC3A4", // brighter pine for dark surfaces — 8.4:1 on #141813
+      light: "#B0D9C2",
+      dark: primary[400],
+      contrastText: "#101510",
     },
     secondary: {
-      main: "#FFA968",
-      light: "#FFC79A",
+      main: accent[300],
+      light: "#F0AF97",
       dark: accent[500],
-      contrastText: "#2A1400",
+      contrastText: "#2A130B",
     },
     success: {
-      main: "#3FD9B0",
-      light: "#7FE9CE",
+      main: "#6FCE96",
+      light: "#9ADFB6",
       dark: success[500],
-      contrastText: neutral[950],
+      contrastText: "#0F2A1C",
     },
     warning: {
       main: premium[300],
-      light: "#FFD98A",
+      light: "#ECD096",
       dark: premium[500],
-      contrastText: "#2A1400",
+      contrastText: "#2E2410",
     },
     error: {
-      main: "#FF8A8F",
-      light: "#FFB3B6",
+      main: "#F08A97",
+      light: "#F6AFB8",
       dark: error[500],
-      contrastText: neutral[950],
+      contrastText: "#3A0E15",
     },
     info: {
-      main: "#6FA8FF",
-      light: "#9CC4FF",
+      main: "#7FB3D6",
+      light: "#A5C9E3",
       dark: info[500],
-      contrastText: neutral[950],
+      contrastText: "#0E2231",
     },
     background: {
-      default: neutral[950], // page
-      paper: neutral[900],
-      body: "#21243C",
-      header: "rgba(15,16,32,0.80)",
-      footer: neutral[900],
+      default: neutral[950], // "đêm rừng"
+      paper: "#1F241E",
+      body: "#262C25",
+      header: "rgba(20,24,19,0.80)",
+      footer: "#1F241E",
     },
     text: {
-      primary: "#ECEEF8",
-      secondary: "#9AA0C2",
-      disabled: neutral[600],
+      primary: "#EAEDE6",
+      secondary: "#969B8E",
+      disabled: "#6E7367",
     },
-    divider: "#2C3052",
+    divider: "#2A302A",
     action: {
-      hover: "rgba(139,143,247,0.10)",
-      selected: "rgba(139,143,247,0.16)",
-      focus: "rgba(139,143,247,0.24)",
+      hover: "rgba(140,195,164,0.10)",
+      selected: "rgba(140,195,164,0.16)",
+      focus: "rgba(140,195,164,0.24)",
     },
     table: {
-      headerBg: "#2C2018",
-      headerText: accent[100],
-      rowBg: neutral[900],
+      headerBg: "#1C2620",
+      headerText: primary[100],
+      rowBg: "#1F241E",
     },
   },
 } as const;

@@ -54,49 +54,50 @@ const typographyConfig: TypographyConfig = {
   fontWeightMedium: 500,
   fontWeightBold: 700,
 
-  // Display — Be Vietnam Pro, tight tracking, confident weights.
+  // Display — Lora (serif), h1–h4 ONLY per the "Nhà Nhỏ" discipline: serif
+  // loses its crispness below ~22px, so h5/h6 hand over to the body sans.
   h1: {
     fontFamily: DISPLAY_FONT_FAMILY,
-    fontSize: "3rem", // 48px
-    fontWeight: 800,
-    lineHeight: 1.1,
-    letterSpacing: "-0.02em",
+    fontSize: "2.75rem", // 44px
+    fontWeight: 700,
+    lineHeight: 1.15,
+    letterSpacing: "-0.015em",
   },
   h2: {
     fontFamily: DISPLAY_FONT_FAMILY,
-    fontSize: "2.25rem", // 36px
-    fontWeight: 800,
-    lineHeight: 1.15,
-    letterSpacing: "-0.02em",
-  },
-  h3: {
-    fontFamily: DISPLAY_FONT_FAMILY,
-    fontSize: "1.75rem", // 28px
+    fontSize: "2.125rem", // 34px
     fontWeight: 700,
     lineHeight: 1.2,
     letterSpacing: "-0.01em",
   },
+  h3: {
+    fontFamily: DISPLAY_FONT_FAMILY,
+    fontSize: "1.6875rem", // 27px
+    fontWeight: 700,
+    lineHeight: 1.25,
+    letterSpacing: "-0.005em",
+  },
   h4: {
     fontFamily: DISPLAY_FONT_FAMILY,
     fontSize: "1.375rem", // 22px
-    fontWeight: 700,
+    fontWeight: 600,
     lineHeight: 1.3,
-    letterSpacing: "-0.01em",
   },
   h5: {
-    fontFamily: DISPLAY_FONT_FAMILY,
+    fontFamily: BODY_FONT_FAMILY,
     fontSize: "1.125rem", // 18px
-    fontWeight: 700,
+    fontWeight: 800,
     lineHeight: 1.4,
   },
   h6: {
     fontFamily: BODY_FONT_FAMILY,
     fontSize: "1rem", // 16px
-    fontWeight: 700,
+    fontWeight: 800,
     lineHeight: 1.5,
   },
 
-  // Body — Lexend, generous line-height for sustained reading.
+  // Body — Nunito Sans, generous line-height for sustained reading. Nunito
+  // Sans is lighter than Lexend at equal weight, so labels/buttons run 600–800.
   body1: {
     fontFamily: BODY_FONT_FAMILY,
     fontSize: "1.0625rem", // 17px — reading size for lessons
@@ -121,14 +122,14 @@ const typographyConfig: TypographyConfig = {
   subtitle1: {
     fontFamily: BODY_FONT_FAMILY,
     fontSize: "1.0625rem", // 17px
-    fontWeight: 500,
+    fontWeight: 600,
     lineHeight: 1.6,
   },
 
   button: {
     fontFamily: BODY_FONT_FAMILY,
     fontSize: "0.9375rem",
-    fontWeight: 600,
+    fontWeight: 800,
     lineHeight: 1.4,
     letterSpacing: "0.01em",
   },
@@ -137,20 +138,20 @@ const typographyConfig: TypographyConfig = {
   caption: {
     fontFamily: BODY_FONT_FAMILY,
     fontSize: "0.8125rem",
-    fontWeight: 500,
+    fontWeight: 600,
     lineHeight: 1.4,
   },
   caption1: {
     fontFamily: BODY_FONT_FAMILY,
     fontSize: "0.8125rem",
-    fontWeight: 600,
+    fontWeight: 700,
     lineHeight: 1.4,
     letterSpacing: "0.02em",
   },
   caption2: {
     fontFamily: BODY_FONT_FAMILY,
     fontSize: "0.6875rem", // 11px
-    fontWeight: 500,
+    fontWeight: 600,
     lineHeight: 1.4,
     letterSpacing: "0.04em",
   },
@@ -163,15 +164,15 @@ const typographyConfig: TypographyConfig = {
   },
 };
 
-// ── Soft, indigo-tinted elevation (premium, light-first) ─────────────────────
+// ── Soft, forest-tinted elevation (warm, premium) ────────────────────────────
 // MUI requires exactly 25 entries (index 0 = "none"). We synthesize a gentle,
 // brand-tinted ramp instead of MUI's default neutral-gray shadows.
 function buildShadows(mode: "light" | "dark"): Shadows {
   const base =
     mode === "light"
       ? (level: number) =>
-          `0px ${level}px ${level * 2.2}px rgba(35,33,92,${0.04 + level * 0.012}), ` +
-          `0px ${Math.round(level / 2)}px ${level}px rgba(35,33,92,${0.03 + level * 0.006})`
+          `0px ${level}px ${level * 2.2}px rgba(28,36,28,${0.04 + level * 0.012}), ` +
+          `0px ${Math.round(level / 2)}px ${level}px rgba(28,36,28,${0.03 + level * 0.006})`
       : (level: number) =>
           `0px ${level}px ${level * 2.2}px rgba(0,0,0,${0.32 + level * 0.02}), ` +
           `0px ${Math.round(level / 2)}px ${level}px rgba(0,0,0,${0.24 + level * 0.012})`;
@@ -233,7 +234,7 @@ const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => {
             outlineOffset: "2px",
           },
           "::selection": {
-            background: mode === "light" ? tokens.indigo[100] : "rgba(139,143,247,0.30)",
+            background: mode === "light" ? tokens.primary[100] : "rgba(140,195,164,0.30)",
           },
         },
       },
@@ -243,14 +244,14 @@ const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => {
           root: {
             textTransform: "none",
             borderRadius: tokens.radius.sm, // 10px
-            fontWeight: 600,
+            fontWeight: 800, // Nunito Sans needs the heavier cut to feel solid
             paddingInline: 18,
           },
         },
       },
       MuiChip: {
         styleOverrides: {
-          root: { borderRadius: tokens.radius.xs, fontWeight: 500 }, // 6px
+          root: { borderRadius: tokens.radius.xs, fontWeight: 600 }, // 6px
         },
       },
       MuiFormLabel: {
