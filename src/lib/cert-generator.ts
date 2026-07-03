@@ -4,6 +4,7 @@ import path from "path";
 import { PDFDocument, PDFFont, PDFImage, PDFPage, rgb } from "pdf-lib";
 import fontkit from "pdf-fontkit";
 import QRCode from "qrcode";
+import { tokens } from "@/styles/color";
 import { drawClassic } from "./cert-templates/classic";
 import { drawModern } from "./cert-templates/modern";
 import { drawElegant } from "./cert-templates/elegant";
@@ -151,7 +152,7 @@ export async function renderCertificate(
     qrImage,
     logo,
     signature,
-    accent: hexToRgb(config.accentColor || "#1e6091"),
+    accent: hexToRgb(config.accentColor || tokens.primary[600]),
     data,
   });
 
