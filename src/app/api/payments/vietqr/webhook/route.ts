@@ -42,12 +42,26 @@ const ORDER_CODE = /LH\d{17}/;
 
 function verifySignature(header: string | null, rawBody: string, secret: string): boolean {
   const match = header?.match(/^t=(\d{1,12}),v1=([0-9a-f]{64})$/);
-  if (!match) return false;
+  if (!match) {
+    // TEMP DEBUG (D-134 rollout) — remove once the webhook is verified on Vercel.
+    console.log("[vietqr-webhook][debug] sig: missing or bad header format:", header);
+    return false;
+  }
   const t = Number(match[1]);
-  if (Math.abs(Date.now() / 1000 - t) > FRESHNESS_WINDOW_SEC) return false;
+  if (Math.abs(Date.now() / 1000 - t) > FRESHNESS_WINDOW_SEC) {
+    console.log(
+      "[vietqr-webhook][debug] sig: stale timestamp t=",
+      t,
+      "server now=",
+      Math.floor(Date.now() / 1000),
+    );
+    return false;
+  }
   const expected = crypto.createHmac("sha256", secret).update(`${t}.${rawBody}`).digest();
   const provided = Buffer.from(match[2], "hex");
-  return expected.length === provided.length && crypto.timingSafeEqual(expected, provided);
+  const ok = expected.length === provided.length && crypto.timingSafeEqual(expected, provided);
+  if (!ok) console.log("[vietqr-webhook][debug] sig: hmac mismatch (secret or body bytes differ)");
+  return ok;
 }
 
 export async function POST(req: NextRequest) {
@@ -66,6 +80,21 @@ export async function POST(req: NextRequest) {
     await enforceRateLimit(clientIp, { name: "vietqr-webhook", limit: 30, windowSec: 60 });
 
     const rawBody = await req.text();
+
+    // TEMP DEBUG (D-134 rollout) — remove once the webhook is verified on Vercel.
+    // Dumps exactly what the phone app sends so parse failures are diagnosable
+    // from the Vercel function logs. The secret itself is never logged.
+    console.log(
+      "[vietqr-webhook][debug] headers:",
+      JSON.stringify({
+        "x-lh-signature": req.headers.get("x-lh-signature"),
+        "content-type": req.headers.get("content-type"),
+        "user-agent": req.headers.get("user-agent"),
+        "content-length": req.headers.get("content-length"),
+      }),
+    );
+    console.log("[vietqr-webhook][debug] raw body:", JSON.stringify(rawBody));
+
     if (!verifySignature(req.headers.get("x-lh-signature"), rawBody, secret)) {
       return jsonError(401, "Invalid signature");
     }
@@ -74,27 +103,42 @@ export async function POST(req: NextRequest) {
     try {
       parsedBody = JSON.parse(rawBody);
     } catch {
+      console.log("[vietqr-webhook][debug] body is not valid JSON");
       return jsonError(400, "Invalid JSON body");
     }
     const payload = vietqrWebhookSchema.parse(parsedBody);
 
+    // TEMP DEBUG helper — logs why a notification did not activate anything.
+    const noMatch = (reason: string, extra?: Record<string, unknown>) => {
+      console.log("[vietqr-webhook][debug] no-match:", reason, extra ? JSON.stringify(extra) : "");
+      return jsonOk({ matched: false, reason });
+    };
+
+    // Android sources may emit decomposed Unicode (NFD) for Vietnamese
+    // diacritics, which would silently miss the anchor regex — normalize first.
+    const text = payload.text.normalize("NFC");
+
     // From here on the caller is authenticated (the owner's own app), so
     // non-matches return a descriptive ack for debugging instead of an error.
     if (payload.package_name !== "com.VCB") {
-      return jsonOk({ matched: false, reason: "IGNORED_PACKAGE" });
+      return noMatch("IGNORED_PACKAGE", { package_name: payload.package_name });
     }
 
-    const anchor = payload.text.match(AMOUNT_ANCHOR);
+    const anchor = text.match(AMOUNT_ANCHOR);
     if (!anchor || anchor[1] !== VIETQR_ACCOUNT) {
       // Debits, other accounts, or a reworded VCB template all land here —
       // degrade to the manual admin flow, never guess.
-      return jsonOk({ matched: false, reason: "NO_CREDIT_ANCHOR" });
+      return noMatch("NO_CREDIT_ANCHOR", {
+        anchorMatched: Boolean(anchor),
+        account: anchor?.[1],
+        textStart: text.slice(0, 60),
+      });
     }
     const amount = Number(anchor[2].replace(/[^\d]/g, ""));
 
-    const codeMatch = payload.text.match(ORDER_CODE);
+    const codeMatch = text.match(ORDER_CODE);
     if (!codeMatch) {
-      return jsonOk({ matched: false, reason: "NO_ORDER_CODE" });
+      return noMatch("NO_ORDER_CODE", { textEnd: text.slice(-80) });
     }
     const orderCode = codeMatch[0];
 
@@ -103,18 +147,18 @@ export async function POST(req: NextRequest) {
       include: { user: true },
     });
     if (!order || order.provider !== "VIETQR") {
-      return jsonOk({ matched: false, reason: "ORDER_NOT_FOUND" });
+      return noMatch("ORDER_NOT_FOUND", { orderCode, provider: order?.provider });
     }
     if (order.status === "PAID" || order.appliedAt !== null) {
-      return jsonOk({ matched: false, reason: "ALREADY_PAID" });
+      return noMatch("ALREADY_PAID", { orderCode });
     }
     if (order.status !== "PENDING") {
-      return jsonOk({ matched: false, reason: "ORDER_NOT_PENDING" });
+      return noMatch("ORDER_NOT_PENDING", { orderCode, status: order.status });
     }
     if (order.amount !== amount) {
       // Exact match only (owner decision): under/overpayment stays PENDING
       // for the admin to resolve manually.
-      return jsonOk({ matched: false, reason: "AMOUNT_MISMATCH" });
+      return noMatch("AMOUNT_MISMATCH", { orderCode, parsed: amount, expected: order.amount });
     }
 
     const prevPayload =
@@ -145,8 +189,10 @@ export async function POST(req: NextRequest) {
     });
 
     if (!claimed) {
-      return jsonOk({ matched: false, reason: "ORDER_NOT_PENDING" });
+      return noMatch("ORDER_NOT_PENDING", { orderCode, lostRace: true });
     }
+
+    console.log("[vietqr-webhook][debug] activated:", orderCode, "amount:", amount);
 
     // The buyer's sessions cache the old tier — refresh post-commit (D-122).
     await refreshUserSessionCache(order.userId);
