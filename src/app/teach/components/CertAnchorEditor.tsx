@@ -183,7 +183,7 @@ export default function CertAnchorEditor({
           <Box
             component="img"
             src={bgUrl}
-            alt="template"
+            alt={t("certs.uploadTemplate")}
             sx={{ display: "block", width: "100%", height: "auto" }}
           />
         ) : (
@@ -248,9 +248,9 @@ export default function CertAnchorEditor({
                 onChange={(e) => setAnchor(selected, { align: e.target.value as Anchor["align"] })}
                 sx={{ minWidth: 120 }}
               >
-                <MenuItem value="left">left</MenuItem>
-                <MenuItem value="center">center</MenuItem>
-                <MenuItem value="right">right</MenuItem>
+                <MenuItem value="left">{t("certs.alignOpt.left")}</MenuItem>
+                <MenuItem value="center">{t("certs.alignOpt.center")}</MenuItem>
+                <MenuItem value="right">{t("certs.alignOpt.right")}</MenuItem>
               </TextField>
               <TextField
                 select
@@ -260,9 +260,9 @@ export default function CertAnchorEditor({
                 onChange={(e) => setAnchor(selected, { font: e.target.value as Anchor["font"] })}
                 sx={{ minWidth: 120 }}
               >
-                <MenuItem value="sans">sans</MenuItem>
-                <MenuItem value="serif">serif</MenuItem>
-                <MenuItem value="script">script</MenuItem>
+                <MenuItem value="sans">{t("certs.fontOpt.sans")}</MenuItem>
+                <MenuItem value="serif">{t("certs.fontOpt.serif")}</MenuItem>
+                <MenuItem value="script">{t("certs.fontOpt.script")}</MenuItem>
               </TextField>
               <Box>
                 <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>

@@ -303,6 +303,8 @@ export const en: Messages = {
       credentialId: "Credential ID",
       qr: "QR code",
     },
+    alignOpt: { left: "Left", center: "Center", right: "Right" },
+    fontOpt: { sans: "Sans", serif: "Serif", script: "Script" },
   },
   verify: {
     pageTitle: "Verify certificate",

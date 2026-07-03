@@ -305,6 +305,8 @@ export const vi = {
       credentialId: "Mã chứng chỉ",
       qr: "Mã QR",
     },
+    alignOpt: { left: "Trái", center: "Giữa", right: "Phải" },
+    fontOpt: { sans: "Không chân", serif: "Có chân", script: "Chữ viết tay" },
   },
   verify: {
     pageTitle: "Xác thực chứng chỉ",
