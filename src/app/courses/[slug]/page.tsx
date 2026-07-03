@@ -109,6 +109,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   return (
     <PlayerShell
       courseId={data.course.id}
+      accentKey={data.course.accentKey}
       initialSettings={initialSettings}
       resetDefaults={resetDefaults}
       progress={

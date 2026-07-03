@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
 
 /**
  * Input validation schemas (zod) for the content CRUD API.
@@ -73,6 +74,9 @@ const courseCreateShape = {
   tags,
   visibility: z.enum(VISIBILITY).default("DRAFT"),
   sortOrder: z.number().int().optional(),
+  // Per-course brand accent (whitelist only — see src/configs/course-accents.ts).
+  // Setting a non-null value is plan-gated (customize_appearance); null clears.
+  accentKey: z.enum(COURSE_ACCENT_KEYS).nullable().optional(),
 };
 export const courseCreateSchema = z.object(courseCreateShape);
 export const courseUpdateSchema = z.object(courseCreateShape).partial();

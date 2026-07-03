@@ -338,6 +338,9 @@ model Course {
   // Level / target audience (cấp học) — orthogonal axis to `category`.
   level       CourseLevel  @default(MOI_CAP)
   tags        String[]     @default([])
+  // Per-course brand accent chosen by the teacher (plan-gated: customize_appearance).
+  // One of the whitelisted keys in src/configs/course-accents.ts; null = brand default.
+  accentKey   String?
   visibility  Visibility   @default(DRAFT)
   sortOrder   Int          @default(0)
   ownerId     String?

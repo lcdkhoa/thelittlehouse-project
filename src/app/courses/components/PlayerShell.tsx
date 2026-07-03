@@ -12,6 +12,7 @@ import type { Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
 import HeaderWeatherWidget from "@/components/Header/components/HeadeClockWidget";
+import { courseAccentCssVars, isCourseAccentKey } from "@/configs/course-accents";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useDevice } from "@/contexts/DeviceContext";
 import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
@@ -29,6 +30,7 @@ import CourseSettingsDialog from "./CourseSettingsDialog";
  */
 export default function PlayerShell({
   courseId,
+  accentKey = null,
   initialSettings,
   resetDefaults,
   progress,
@@ -36,6 +38,8 @@ export default function PlayerShell({
   pane,
 }: {
   courseId: string;
+  /** Teacher-chosen course accent (whitelist key); null = brand default. */
+  accentKey?: string | null;
   initialSettings: CourseSettings;
   resetDefaults: CourseSettings;
   progress: ReactNode;
@@ -49,17 +53,19 @@ export default function PlayerShell({
       resetDefaults={resetDefaults}
     >
       <QuizTimerProvider>
-        <Chrome progress={progress} rail={rail} pane={pane} />
+        <Chrome accentKey={accentKey} progress={progress} rail={rail} pane={pane} />
       </QuizTimerProvider>
     </CourseSettingsProvider>
   );
 }
 
 function Chrome({
+  accentKey,
   progress,
   rail,
   pane,
 }: {
+  accentKey: string | null;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
@@ -146,6 +152,13 @@ function Chrome({
   // attribute to this subtree — the vars cascade, no second ThemeProvider.
   const effective = settings.theme ?? globalTheme;
 
+  // Teacher-chosen course accent (customize_appearance): a scoped CSS-variable
+  // override that re-points the primary slot + --lh action roles for this
+  // subtree. Whitelist-only — see src/configs/course-accents.ts.
+  const accentVars = isCourseAccentKey(accentKey)
+    ? (courseAccentCssVars(accentKey, effective) as React.CSSProperties)
+    : undefined;
+
   // Quiz countdown chip (+ milestone toast). Rendered in the top bar, and in
   // the floating cluster while focus mode hides the bar — a running countdown
   // must never disappear.
@@ -224,6 +237,7 @@ function Chrome({
     <Fragment>
       <Box
         data-color-scheme={effective}
+        style={accentVars}
         sx={{
           height: "100%",
           display: "flex",
@@ -373,6 +387,7 @@ function Chrome({
           slotProps={{
             paper: {
               sx: { width: 320, maxWidth: "86vw" },
+              style: accentVars,
               "data-color-scheme": effective,
             } as never,
           }}

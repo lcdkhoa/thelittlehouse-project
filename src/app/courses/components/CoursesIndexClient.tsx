@@ -21,6 +21,7 @@ import {
   BookOutlined,
   AccessTimeOutlined,
 } from "@mui/icons-material";
+import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
@@ -70,6 +71,7 @@ interface ClientCourse {
   category: ClientCourseCategory | null;
   level: string;
   tags: string[];
+  accentKey?: string | null;
   visibility: string;
   sortOrder: number;
   createdAt: string;
@@ -689,6 +691,10 @@ function CourseCard({
         ? { color: "info" as const, label: t("courses.visibility.private") }
         : null;
 
+  // Teacher-chosen course accent (customize_appearance): a slim top trim so
+  // the course carries its color from the catalog into the player.
+  const accent = isCourseAccentKey(course.accentKey) ? COURSE_ACCENTS[course.accentKey] : null;
+
   return (
     <Link
       href={`/courses/${course.slug}`}
@@ -701,25 +707,37 @@ function CourseCard({
     >
       <Card
         elevation={1}
-        sx={{
+        style={
+          accent
+            ? ({
+                "--card-accent": accent.light.main,
+                "--card-accent-dark": accent.dark.main,
+              } as React.CSSProperties)
+            : undefined
+        }
+        sx={(theme) => ({
           borderRadius: "16px",
           overflow: "hidden",
           height: "100%",
           display: "flex",
           flexDirection: "column",
           border: "1px solid",
-          borderColor: (theme) => theme.palette.divider,
+          borderColor: "divider",
+          borderTop: accent ? "3px solid var(--card-accent)" : undefined,
+          ...theme.applyStyles("dark", {
+            borderTopColor: accent ? "var(--card-accent-dark)" : undefined,
+          }),
           bgcolor: "background.paper",
           transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
           "&:hover": {
             boxShadow: 8,
             transform: "translateY(-4px)",
-            borderColor: "primary.main",
+            borderColor: accent ? "var(--card-accent)" : "primary.main",
             "& .course-cover-image": {
               transform: "scale(1.05)",
             },
           },
-        }}
+        })}
       >
         {/* Cover image container */}
         <Box sx={{ overflow: "hidden", position: "relative", aspectRatio: "16/9" }}>

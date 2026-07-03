@@ -917,7 +917,20 @@ export const vi = {
         cover:
           "Ảnh biểu ngữ trên thẻ khóa học. Nên sử dụng hình ảnh có tỉ lệ 16:9 để hiển thị tốt nhất.",
         visibility: "Kiểm soát những ai có thể tìm thấy và truy cập vào khóa học này.",
+        accent:
+          "Màu nhấn riêng của khóa học — áp dụng cho nút, tiến độ và điểm nhấn trong trình học, cùng viền thẻ khóa học. Tính năng của gói Premium.",
       },
+      accentLabel: "Màu nhấn của khóa học",
+    },
+    accent: {
+      default: "Mặc định (xanh thông)",
+      son: "Đỏ son",
+      straw: "Vàng rơm",
+      lake: "Xanh hồ",
+      plum: "Tím mận",
+      moss: "Xanh rêu",
+      rose: "Hồng",
+      slate: "Xám đá",
     },
     lessonType: {
       reading: {
@@ -987,6 +1000,7 @@ export const vi = {
       sectionCover: "Ảnh bìa khóa học",
       sectionTaxonomy: "Phân loại danh mục",
       sectionVisibility: "Chế độ hiển thị",
+      sectionAppearance: "Giao diện khóa học",
       coverReposition:
         "Kéo thả hình ảnh để điều chỉnh vùng hiển thị sẽ xuất hiện trên thẻ khóa học.",
       coverEmpty:

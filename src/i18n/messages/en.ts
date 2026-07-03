@@ -909,7 +909,20 @@ export const en: Messages = {
         tags: "Keywords for search and related courses. Separate with commas.",
         cover: "The banner on the course card. A 16:9 image fits best.",
         visibility: "Controls who can find and open this course.",
+        accent:
+          "This course's own accent color — applied to buttons, progress and highlights in the player, plus the course-card trim. A Premium feature.",
       },
+      accentLabel: "Course accent color",
+    },
+    accent: {
+      default: "Default (pine)",
+      son: "Vermillion",
+      straw: "Straw gold",
+      lake: "Lake blue",
+      plum: "Plum",
+      moss: "Moss green",
+      rose: "Rose",
+      slate: "Slate",
     },
     lessonType: {
       reading: { label: "Reading", desc: "Text, images and callouts in the block editor." },
@@ -966,6 +979,7 @@ export const en: Messages = {
       sectionCover: "Cover image",
       sectionTaxonomy: "Classification",
       sectionVisibility: "Visibility",
+      sectionAppearance: "Course appearance",
       coverReposition: "Drag the image to set the area shown on the course card.",
       coverEmpty: "No cover yet — add one so the course card stands out.",
       addCover: "Add cover",

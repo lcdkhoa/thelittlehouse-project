@@ -88,7 +88,9 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import CertificateSettings from "./CertificateSettings";
+import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
+import type { CourseAccentKey } from "@/configs/course-accents";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -255,6 +257,7 @@ export default function CourseEditor({
     level: course.level,
     tags: course.tags.join(", "),
     visibility: course.visibility,
+    accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
   });
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
@@ -287,6 +290,7 @@ export default function CourseEditor({
     if (meta.level !== course.level) changes.push("level");
     if (meta.tags !== course.tags.join(", ")) changes.push("tags");
     if (meta.visibility !== course.visibility) changes.push("visibility");
+    if (meta.accentKey !== (course.accentKey ?? null)) changes.push("accent");
     return changes;
   };
 
@@ -331,6 +335,7 @@ export default function CourseEditor({
           .map((t) => t.trim())
           .filter(Boolean),
         visibility: meta.visibility,
+        accentKey: meta.accentKey,
       });
     }, t("teach.course.metaSaved"));
 
@@ -838,6 +843,17 @@ export default function CourseEditor({
               <InvitesManager courseId={course.id} />
             </Box>
           ) : null}
+        </DrawerSection>
+
+        {/* Course appearance — accent color (plan-gated, whitelist only) */}
+        <DrawerSection title={t("teach.course.sectionAppearance")}>
+          <FieldLabel label={t("teach.fields.accentLabel")} hint={t("teach.fields.tips.accent")} />
+          <Box sx={meta.accentKey !== (course.accentKey ?? null) ? dirtyContainerSx : undefined}>
+            <CourseAccentPicker
+              value={meta.accentKey}
+              onChange={(v) => setMeta((m) => ({ ...m, accentKey: v }))}
+            />
+          </Box>
         </DrawerSection>
       </ModernFormDrawer>
 

@@ -101,6 +101,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
       category: { select: { slug: true, name: true } },
       level: true,
       tags: true,
+      accentKey: true,
       visibility: true,
       sortOrder: true,
       createdAt: true,
