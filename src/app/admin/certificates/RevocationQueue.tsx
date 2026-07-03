@@ -1,0 +1,133 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import BlockIcon from "@mui/icons-material/Block";
+import CloseIcon from "@mui/icons-material/Close";
+import { Box, Button, Divider, Paper, Stack, Typography } from "@mui/material";
+import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { formatDate } from "@/utils/format";
+
+interface RevocationItem {
+  id: string;
+  reason: string;
+  createdAt: string;
+  code: string;
+  studentName: string;
+  courseTitle: string;
+}
+
+export default function RevocationQueue({
+  items,
+  title,
+  subtitle,
+}: {
+  items: RevocationItem[];
+  title: string;
+  subtitle: string;
+}) {
+  const { t, locale } = useTranslation();
+  const snackbar = useSnackbar();
+  const router = useRouter();
+  const [busyCode, setBusyCode] = useState<string | null>(null);
+
+  async function resolve(code: string, action: "approve" | "reject") {
+    setBusyCode(code);
+    try {
+      const res = await fetch(`/api/admin/certificates/${code}/revoke`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error || "failed");
+      snackbar.success(
+        action === "approve" ? t("admin.certificates.approved") : t("admin.certificates.rejected"),
+      );
+      router.refresh();
+    } catch {
+      snackbar.error(t("admin.certificates.error"));
+    } finally {
+      setBusyCode(null);
+    }
+  }
+
+  return (
+    <PageContainer tier="wide">
+      <PageHeader title={title} subtitle={subtitle} />
+
+      {items.length === 0 ? (
+        <Paper
+          elevation={0}
+          sx={{ p: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider", textAlign: "center" }}
+        >
+          <Typography variant="body2" color="text.secondary">
+            {t("admin.certificates.empty")}
+          </Typography>
+        </Paper>
+      ) : (
+        <Stack spacing={2}>
+          {items.map((item) => (
+            <Paper
+              key={item.id}
+              elevation={0}
+              sx={{ p: 2.5, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+            >
+              <Stack
+                direction={{ xs: "column", md: "row" }}
+                spacing={2}
+                sx={{ alignItems: { md: "center" }, justifyContent: "space-between" }}
+              >
+                <Box sx={{ minWidth: 0, flex: 1 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                    {item.studentName}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary">
+                    {item.courseTitle}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    sx={{ fontFamily: "var(--font-mono)", color: "text.secondary", display: "block", mt: 0.5 }}
+                  >
+                    {t("admin.certificates.colCode")}: {item.code}
+                  </Typography>
+                  <Divider sx={{ my: 1 }} />
+                  <Typography variant="body2">
+                    <strong>{t("admin.certificates.colReason")}:</strong> {item.reason}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("admin.certificates.colRequested")}: {formatDate(item.createdAt, locale, { withTime: true })}
+                  </Typography>
+                </Box>
+                <Stack direction="row" spacing={1.5} sx={{ flexShrink: 0 }}>
+                  <Button
+                    variant="contained"
+                    color="error"
+                    startIcon={<BlockIcon />}
+                    disabled={busyCode === item.code}
+                    onClick={() => resolve(item.code, "approve")}
+                    sx={{ textTransform: "none", fontWeight: 600 }}
+                  >
+                    {t("admin.certificates.approve")}
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    startIcon={<CloseIcon />}
+                    disabled={busyCode === item.code}
+                    onClick={() => resolve(item.code, "reject")}
+                    sx={{ textTransform: "none", fontWeight: 600 }}
+                  >
+                    {t("admin.certificates.reject")}
+                  </Button>
+                </Stack>
+              </Stack>
+            </Paper>
+          ))}
+        </Stack>
+      )}
+    </PageContainer>
+  );
+}
