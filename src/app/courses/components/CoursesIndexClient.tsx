@@ -20,7 +20,9 @@ import {
   Search,
   BookOutlined,
   AccessTimeOutlined,
+  Favorite,
 } from "@mui/icons-material";
+import ModernFavoriteButton from "@/components/ModernFavoriteButton";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
@@ -107,6 +109,8 @@ interface CoursesIndexClientProps {
   query: string;
   categoryFilter: string;
   levelFilter: string;
+  favFilter: boolean;
+  isSignedIn: boolean;
   categories: ClientCategory[];
   levels: string[];
   courses: ClientCourse[];
@@ -117,6 +121,7 @@ interface CoursesIndexClientProps {
     percent: number;
   } | null;
   completedLessonIds: string[];
+  favoritedCourseIds: string[];
 }
 
 export default function CoursesIndexClient({
@@ -124,12 +129,15 @@ export default function CoursesIndexClient({
   query,
   categoryFilter,
   levelFilter,
+  favFilter,
+  isSignedIn,
   categories,
   levels,
   courses,
   activeEnrollment,
   activeProgress,
   completedLessonIds,
+  favoritedCourseIds,
 }: CoursesIndexClientProps) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -142,13 +150,15 @@ export default function CoursesIndexClient({
     computeCourseProgress(courseModules, completedLessonIdsSet);
 
   // Build a /courses link preserving the other active filters; pass "all" to clear an axis.
-  const buildFilterLink = (patch: { category?: string; level?: string }) => {
+  const buildFilterLink = (patch: { category?: string; level?: string; fav?: boolean }) => {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     const cat = patch.category ?? categoryFilter;
     const lvl = patch.level ?? levelFilter;
+    const fav = patch.fav ?? favFilter;
     if (cat && cat !== "all") params.set("category", cat);
     if (lvl && lvl !== "all") params.set("level", lvl);
+    if (fav) params.set("fav", "1");
     return `/courses?${params.toString()}`;
   };
 
@@ -172,7 +182,8 @@ export default function CoursesIndexClient({
     [levels],
   );
 
-  const hasFilters = !!(query || categoryFilter || levelFilter);
+  const hasFilters = !!(query || categoryFilter || levelFilter || favFilter);
+  const favoritedSet = React.useMemo(() => new Set(favoritedCourseIds), [favoritedCourseIds]);
 
   // Netflix/Coursera-style browse: when NOT filtering, group courses into one
   // horizontal rail per category group. Falls back to the flat grid when there
@@ -450,8 +461,30 @@ export default function CoursesIndexClient({
         </Box>
       </Box>
 
-      {(categories.length > 0 || levelOptions.length > 1) && (
+      {(categories.length > 0 || levelOptions.length > 1 || isSignedIn) && (
         <Stack sx={{ mb: 4, gap: 2 }}>
+          {/* Favorites — signed-in only; server-filtered via ?fav=1 (D-87). */}
+          {isSignedIn && (
+            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
+              <Link href={buildFilterLink({ fav: !favFilter })} style={{ textDecoration: "none" }}>
+                <Chip
+                  icon={<Favorite sx={{ fontSize: 15 }} />}
+                  label={t("courses.index.favFilter")}
+                  clickable
+                  color={favFilter ? "secondary" : "default"}
+                  variant={favFilter ? "filled" : "outlined"}
+                  sx={{
+                    borderRadius: "20px",
+                    px: 1,
+                    py: 2,
+                    fontWeight: 600,
+                    border: "1px solid",
+                    borderColor: favFilter ? "secondary.main" : "divider",
+                  }}
+                />
+              </Link>
+            </Stack>
+          )}
           {/* Subject (lĩnh vực) — grouped chip rows, each group prefixed by its label */}
           {categories.length > 0 && (
             <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
@@ -631,6 +664,8 @@ export default function CoursesIndexClient({
                       course={course}
                       progress={getCourseProgress(course.modules)}
                       levelLabel={levelLabel}
+                      favorited={favoritedSet.has(course.id)}
+                      canFavorite={isSignedIn}
                     />
                   </Box>
                 ))}
@@ -657,6 +692,8 @@ export default function CoursesIndexClient({
                 course={course}
                 progress={getCourseProgress(course.modules)}
                 levelLabel={levelLabel}
+                favorited={favoritedSet.has(course.id)}
+                canFavorite={isSignedIn}
               />
             </Box>
           ))}
@@ -671,10 +708,14 @@ function CourseCard({
   course,
   progress,
   levelLabel,
+  favorited = false,
+  canFavorite = false,
 }: {
   course: ClientCourse;
   progress: { total: number; completed: number; percent: number };
   levelLabel: (lvl: string) => string;
+  favorited?: boolean;
+  canFavorite?: boolean;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -770,6 +811,22 @@ function CourseCard({
               <SchoolOutlined sx={{ fontSize: 44, opacity: 0.5 }} />
             </Box>
           )}
+
+          {/* Favorite heart — glass circle over the cover, top-right. */}
+          {canFavorite ? (
+            <Box sx={{ position: "absolute", top: 8, right: 8 }}>
+              <ModernFavoriteButton
+                courseId={course.id}
+                initialFavorited={favorited}
+                sx={{
+                  bgcolor: "rgba(0,0,0,0.35)",
+                  color: "common.white",
+                  backdropFilter: "blur(4px)",
+                  "&:hover": { bgcolor: "rgba(0,0,0,0.5)" },
+                }}
+              />
+            </Box>
+          ) : null}
 
           {/* Overlaid Badges */}
           <Stack direction="row" spacing={1} sx={{ position: "absolute", top: 12, left: 12 }}>

@@ -6,6 +6,13 @@ import type { Messages } from "../index";
 export const en: Messages = {
   common: {
     appName: "Ngoi Nha Nho",
+    share: "Share",
+    linkCopied: "Link copied",
+    sharePrivateNotice:
+      "This course is private — recipients need an invite or enrollment to view its content.",
+    favorite: "Add to favorites",
+    unfavorite: "Remove from favorites",
+    favoriteError: "Couldn't save the favorite. Please try again.",
     signIn: "Sign in",
     signOut: "Sign out",
     signUp: "Sign up",
@@ -676,6 +683,7 @@ export const en: Messages = {
       otherGroup: "Other",
       groupCount: "{n} courses",
       browseByGroup: "Browse by field",
+      favFilter: "Favorites",
     },
     draft: "Draft",
     visibility: {

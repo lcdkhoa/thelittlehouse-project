@@ -110,6 +110,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     <PlayerShell
       courseId={data.course.id}
       accentKey={data.course.accentKey}
+      shareTitle={data.course.title}
+      sharePrivate={data.course.visibility !== "PUBLIC"}
       initialSettings={initialSettings}
       resetDefaults={resetDefaults}
       progress={

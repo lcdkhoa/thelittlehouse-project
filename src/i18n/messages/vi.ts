@@ -5,6 +5,13 @@
 export const vi = {
   common: {
     appName: "Ngôi Nhà Nhỏ",
+    share: "Chia sẻ",
+    linkCopied: "Đã sao chép liên kết",
+    sharePrivateNotice:
+      "Khoá học này ở chế độ riêng tư — người nhận cần được mời hoặc ghi danh mới xem được nội dung.",
+    favorite: "Thêm vào yêu thích",
+    unfavorite: "Bỏ yêu thích",
+    favoriteError: "Không lưu được yêu thích. Vui lòng thử lại.",
     signIn: "Đăng nhập",
     signOut: "Đăng xuất",
     signUp: "Đăng ký",
@@ -682,6 +689,7 @@ export const vi = {
       otherGroup: "Khác",
       groupCount: "{n} khoá học",
       browseByGroup: "Khám phá theo lĩnh vực",
+      favFilter: "Yêu thích",
     },
     draft: "Bản nháp",
     visibility: {

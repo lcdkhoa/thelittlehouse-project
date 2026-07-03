@@ -12,6 +12,7 @@ import type { Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
 import HeaderWeatherWidget from "@/components/Header/components/HeadeClockWidget";
+import ModernShareButton from "@/components/ModernShareButton";
 import { courseAccentCssVars, isCourseAccentKey } from "@/configs/course-accents";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useDevice } from "@/contexts/DeviceContext";
@@ -31,6 +32,8 @@ import CourseSettingsDialog from "./CourseSettingsDialog";
 export default function PlayerShell({
   courseId,
   accentKey = null,
+  shareTitle,
+  sharePrivate = false,
   initialSettings,
   resetDefaults,
   progress,
@@ -40,6 +43,10 @@ export default function PlayerShell({
   courseId: string;
   /** Teacher-chosen course accent (whitelist key); null = brand default. */
   accentKey?: string | null;
+  /** Share-sheet title (course title). Omit to hide the share button. */
+  shareTitle?: string;
+  /** Course is not PUBLIC — remind the sharer that recipients need access. */
+  sharePrivate?: boolean;
   initialSettings: CourseSettings;
   resetDefaults: CourseSettings;
   progress: ReactNode;
@@ -53,7 +60,14 @@ export default function PlayerShell({
       resetDefaults={resetDefaults}
     >
       <QuizTimerProvider>
-        <Chrome accentKey={accentKey} progress={progress} rail={rail} pane={pane} />
+        <Chrome
+          accentKey={accentKey}
+          shareTitle={shareTitle}
+          sharePrivate={sharePrivate}
+          progress={progress}
+          rail={rail}
+          pane={pane}
+        />
       </QuizTimerProvider>
     </CourseSettingsProvider>
   );
@@ -61,11 +75,15 @@ export default function PlayerShell({
 
 function Chrome({
   accentKey,
+  shareTitle,
+  sharePrivate,
   progress,
   rail,
   pane,
 }: {
   accentKey: string | null;
+  shareTitle?: string;
+  sharePrivate?: boolean;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
@@ -309,6 +327,9 @@ function Chrome({
               }}
             >
               {timerChip}
+              {shareTitle ? (
+                <ModernShareButton title={shareTitle} privateNotice={sharePrivate} />
+              ) : null}
               <Tooltip title={t("courses.player.focusMode")}>
                 <IconButton
                   onClick={() => update({ focusMode: true })}
