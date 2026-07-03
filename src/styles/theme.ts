@@ -1,7 +1,9 @@
 import { alpha, createTheme, type Shadows, type ThemeOptions } from "@mui/material/styles";
 
 import { richColorVars } from "@/components/BlockEditor/richText/palette";
+import { fonts } from "./brand.config";
 import { color, tokens } from "./color";
+import { semanticCssVars } from "./semantic";
 
 interface TypographyVariant extends Record<string, string | number | undefined> {
   fontFamily: string;
@@ -37,12 +39,9 @@ interface TypographyConfig {
 // Loaded via next/font in src/app/layout.tsx, exposed as CSS variables so both
 // MUI and plain CSS resolve the same self-hosted fonts. Fallbacks keep text
 // readable (incl. Vietnamese) before the webfont swaps in.
-export const DISPLAY_FONT_FAMILY =
-  "var(--font-display), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif";
-export const BODY_FONT_FAMILY =
-  "var(--font-body), 'Lexend', -apple-system, 'Segoe UI', system-ui, sans-serif";
-export const MONO_FONT_FAMILY =
-  "var(--font-mono), 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace";
+export const DISPLAY_FONT_FAMILY = fonts.display;
+export const BODY_FONT_FAMILY = fonts.body;
+export const MONO_FONT_FAMILY = fonts.mono;
 
 // Back-compat aliases (older imports referenced these names).
 export const MONT_FONT_FAMILY = BODY_FONT_FAMILY;
@@ -220,7 +219,9 @@ const createCustomTheme = (mode: "light" | "dark"): ThemeOptions => {
           // lesson bodies reference `var(--rc-*)`, so they render with correct
           // contrast in both modes without the server renderer knowing the theme.
           // See docs/editor-rich-content.md (decision A1).
-          ":root": richColorVars(mode),
+          // `--lh-*` semantic role vars sit next to them for plain-CSS surfaces
+          // and future scoped theming (per-course accents, D-125 §12).
+          ":root": { ...richColorVars(mode), ...semanticCssVars(mode) },
           body: {
             // Smooth font rendering for the webfonts.
             WebkitFontSmoothing: "antialiased",
