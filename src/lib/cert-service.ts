@@ -1,111 +1,140 @@
 import "server-only";
-import { generateCertPdf } from "./cert-generator";
+import { FEATURES } from "@/configs/features";
+import { generateCertCode } from "./cert-code";
+import { renderCertificate, type CertRenderData } from "./cert-generator";
+import { hasFeatureForTier } from "./entitlements";
 import { createTransactionalNotification } from "./notifications";
 import { prisma } from "./prisma";
-import { uploadCert } from "@/utils/cert-storage";
+import { effectiveTier } from "./subscription-core";
+import { getCertAssetUrl, uploadCertPdf } from "@/utils/cert-storage";
 
 /**
- * Certificate service (Phase 9 — D-46).
- *
- * `checkAndIssueCert` is called after every lesson-completion write. It checks
- * whether the user has now completed ALL required lessons in the course; if so,
- * it generates the PDF, stores it in R2, persists the URL on the Enrollment row,
- * and sends the learner a TRANSACTIONAL notification with a download CTA.
- *
- * The function is idempotent: if `Enrollment.certUrl` is already set it returns
- * immediately without re-generating.
+ * Certificate service. `checkAndIssueCert` runs after every lesson-completion
+ * write. It issues a certificate only when: no cert exists yet (idempotent), the
+ * course has cert issuance enabled, the course OWNER is still Ultra-entitled, and
+ * the learner has completed 100% of required lessons. It snapshots the data,
+ * renders a PDF, stores it in R2, persists a `Certificate` row, and notifies the
+ * learner. Never throws into the completion response.
  */
 
-// ─── Progress check ──────────────────────────────────────────────────────────
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "";
 
-/**
- * Returns true when the user has completed every required (non-optional) lesson
- * in the course, i.e. the course is 100% done. Uses only server-side Prisma
- * queries — never trusts the client-supplied progress count.
- */
 async function isCourseComplete(userId: string, courseId: string): Promise<boolean> {
-  // Count required lessons in the course.
   const requiredTotal = await prisma.lesson.count({
-    where: {
-      module: { courseId },
-      optional: false,
-    },
+    where: { module: { courseId }, optional: false },
   });
-
-  if (requiredTotal === 0) return false; // no lessons → never auto-issue
-
-  // Count how many of those the user has completed.
+  if (requiredTotal === 0) return false;
   const completedCount = await prisma.lessonProgress.count({
-    where: {
-      userId,
-      status: "COMPLETED",
-      lesson: {
-        optional: false,
-        module: { courseId },
-      },
-    },
+    where: { userId, status: "COMPLETED", lesson: { optional: false, module: { courseId } } },
   });
-
   return completedCount >= requiredTotal;
 }
 
-// ─── Public API ───────────────────────────────────────────────────────────────
+/** Fetch remote asset bytes (branding logo/signature) for rendering, or null. */
+async function fetchAsset(key: string | null): Promise<Buffer | null> {
+  if (!key) return null;
+  const url = await getCertAssetUrl(key);
+  if (!url) return null;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  return Buffer.from(await res.arrayBuffer());
+}
 
-/**
- * Called after any lesson-progress write that sets status = COMPLETED.
- * Safe to call from both the reading-progress route and the quiz-submit route.
- *
- * @param userId   The learner who just completed a lesson.
- * @param courseId The course the lesson belongs to.
- */
 export async function checkAndIssueCert(userId: string, courseId: string): Promise<void> {
   try {
-    // 1. Guard: check if cert already issued (idempotent).
-    const enrollment = await prisma.enrollment.findUnique({
+    // 1. Idempotent: already issued?
+    const existing = await prisma.certificate.findUnique({
       where: { userId_courseId: { userId, courseId } },
-      select: { certUrl: true },
+      select: { id: true },
     });
+    if (existing) return;
 
-    if (!enrollment) return; // not enrolled — shouldn't happen but guard anyway
-    if (enrollment.certUrl) return; // cert already generated
+    // 2. Config present + enabled?
+    const config = await prisma.courseCertConfig.findUnique({ where: { courseId } });
+    if (!config || !config.enabled) return;
 
-    // 2. Check 100% completion.
-    const done = await isCourseComplete(userId, courseId);
-    if (!done) return;
+    // 3. Owner still entitled (Ultra)?
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { title: true, owner: { select: { tier: true, tierExpiresAt: true } } },
+    });
+    if (!course) return;
+    const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
+    if (!(await hasFeatureForTier(ownerTier, FEATURES.COURSE_CERTIFICATE))) return;
 
-    // 3. Fetch user name and course title for the cert.
-    const [user, course] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
-      prisma.course.findUnique({ where: { id: courseId }, select: { title: true } }),
+    // 4. 100% complete?
+    if (!(await isCourseComplete(userId, courseId))) return;
+
+    // 5. Snapshot data.
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } });
+    const studentName = user?.name?.trim() || "Học viên";
+    const courseTitle = course.title?.trim() || "Khóa học";
+    const language = config.language === "en" ? "en" : "vi";
+
+    // 6. Unique code (retry on collision).
+    let code = generateCertCode();
+    for (let i = 0; i < 5; i++) {
+      const clash = await prisma.certificate.findUnique({ where: { code }, select: { id: true } });
+      if (!clash) break;
+      code = generateCertCode();
+    }
+
+    const renderData: CertRenderData = {
+      studentName,
+      courseTitle,
+      issuerName: config.issuerName,
+      issuerTitle: config.issuerTitle,
+      completionDate: new Date(),
+      code,
+      verifyUrl: `${APP_URL}/verify/${code}`,
+      language,
+    };
+
+    const [logoBytes, signatureBytes] = await Promise.all([
+      fetchAsset(config.logoKey),
+      fetchAsset(config.signatureKey),
     ]);
 
-    const studentName = user?.name?.trim() || "Học viên";
-    const courseTitle = course?.title?.trim() || "Khóa học";
+    // 7. Render PDF (built-in only in Phase A; custom mode ships in Phase B).
+    const pdf = await renderCertificate(
+      {
+        mode: config.mode === "custom" ? "custom" : "builtin",
+        templateId: config.templateId,
+        accentColor: config.accentColor,
+        logoBytes,
+        signatureBytes,
+        anchors: null,
+      },
+      renderData,
+    );
 
-    // 4. Generate PDF.
-    const pdfBuffer = await generateCertPdf({ studentName });
-
-    // 5. Upload to R2 and get the object key.
-    const certKey = await uploadCert(userId, courseId, pdfBuffer);
-
-    // 6. Persist the R2 key on the Enrollment row.
-    await prisma.enrollment.update({
-      where: { userId_courseId: { userId, courseId } },
-      data: { certUrl: certKey, certIssuedAt: new Date() },
+    // 8. Create the row first (need the id for the file key), then upload + patch.
+    const cert = await prisma.certificate.create({
+      data: {
+        code,
+        userId,
+        courseId,
+        studentName,
+        courseTitle,
+        issuerName: config.issuerName,
+        language,
+        fileKey: "",
+      },
+      select: { id: true },
     });
+    const fileKey = await uploadCertPdf(cert.id, pdf);
+    await prisma.certificate.update({ where: { id: cert.id }, data: { fileKey } });
 
-    // 7. Notify the learner.
+    // 9. Notify the learner.
     await createTransactionalNotification({
       userId,
       title: "🎓 Chứng chỉ của bạn đã sẵn sàng!",
       body: `Chúc mừng! Bạn đã hoàn thành khóa học "${courseTitle}". Nhấn vào đây để tải chứng chỉ.`,
       ctaUrl: `/my-learning/certificates`,
       icon: "EmojiEvents",
-      data: { courseId },
+      data: { courseId, code },
     });
   } catch (err) {
-    // Never let cert generation crash the lesson-completion response.
-    // Log the error but don't re-throw.
     console.error("[cert-service] Failed to issue certificate:", err);
   }
 }
