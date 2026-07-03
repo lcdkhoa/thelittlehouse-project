@@ -287,6 +287,17 @@ export const en: Messages = {
     revoked: "Revoked",
     requestPending: "Pending review",
   },
+  verify: {
+    pageTitle: "Verify certificate",
+    valid: "Valid",
+    revoked: "Revoked",
+    notFound: "Certificate not found",
+    notFoundDesc: "No certificate matches this code.",
+    completed: "has completed the course",
+    issuedOn: "Issued on",
+    issuedBy: "Issued by",
+    credential: "Credential ID",
+  },
   header: {
     switchToLight: "Switch to light mode",
     switchToDark: "Switch to dark mode",

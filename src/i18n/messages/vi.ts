@@ -289,6 +289,17 @@ export const vi = {
     revoked: "Đã thu hồi",
     requestPending: "Đang chờ duyệt",
   },
+  verify: {
+    pageTitle: "Xác thực chứng chỉ",
+    valid: "Hợp lệ",
+    revoked: "Đã thu hồi",
+    notFound: "Không tìm thấy chứng chỉ",
+    notFoundDesc: "Không có chứng chỉ nào ứng với mã này.",
+    completed: "đã hoàn thành khóa học",
+    issuedOn: "Cấp ngày",
+    issuedBy: "Cấp bởi",
+    credential: "Mã chứng chỉ",
+  },
   header: {
     switchToLight: "Chuyển sang chế độ nền sáng",
     switchToDark: "Chuyển sang chế độ nền tối",
