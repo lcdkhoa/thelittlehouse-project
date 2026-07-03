@@ -25,6 +25,7 @@ import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import { COURSE_LEVELS } from "@/lib/validation";
+import { tokens } from "@/styles/color";
 import React from "react";
 
 interface ClientModule {
@@ -184,9 +185,9 @@ export default function CoursesIndexClient({
   return (
     <Box
       sx={{
-        maxWidth: 1600, // expanded from 1200 for a much more spacious feel
+        maxWidth: tokens.layout.wide, // shared shell width (design system §7)
         mx: "auto",
-        px: { xs: 2, md: 6 }, // generous padding to feel open
+        px: { xs: 2, md: 3 },
         py: 4,
       }}
     >
@@ -663,6 +664,20 @@ export default function CoursesIndexClient({
                             sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
                           />
                         )}
+                        {course.level && course.level !== "MOI_CAP" && (
+                          <Chip
+                            size="small"
+                            label={levelLabel(course.level)}
+                            sx={{
+                              fontWeight: 600,
+                              fontSize: "0.75rem",
+                              borderRadius: "6px",
+                              bgcolor: "var(--lh-card-glass)",
+                              color: "text.primary",
+                              backdropFilter: "blur(4px)",
+                            }}
+                          />
+                        )}
                         {visChip && (
                           <Chip
                             size="small"
@@ -700,7 +715,7 @@ export default function CoursesIndexClient({
                         variant="body2"
                         color="text.secondary"
                         sx={{
-                          mb: 2.5,
+                          mb: 1.5,
                           fontSize: "0.85rem",
                           display: "-webkit-box",
                           WebkitLineClamp: 2,
@@ -711,6 +726,34 @@ export default function CoursesIndexClient({
                       >
                         {course.excerpt}
                       </Typography>
+
+                      {/* Instructor */}
+                      {course.owner && (
+                        <Stack
+                          direction="row"
+                          spacing={0.75}
+                          sx={{ alignItems: "center", mb: 1.5, minWidth: 0 }}
+                        >
+                          <Avatar
+                            src={course.owner.image ?? undefined}
+                            sx={{ width: 20, height: 20, fontSize: "0.65rem" }}
+                          >
+                            {course.owner.name?.trim().charAt(0).toUpperCase()}
+                          </Avatar>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{
+                              fontWeight: 600,
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {course.owner.name}
+                          </Typography>
+                        </Stack>
+                      )}
 
                       <Box sx={{ mt: "auto" }}>
                         {/* Modules/Lessons count & Instructor */}
