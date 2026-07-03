@@ -868,8 +868,15 @@ export const en: Messages = {
       title: "My courses",
       subtitle: "Create and manage courses, modules, and lessons.",
       empty: "You don't have any courses yet. Click “Create course” to get started.",
+      noResults: "No courses match your search.",
+      searchPlaceholder: "Search your courses...",
       published: "Published",
       draft: "Draft",
+      stats: {
+        courses: "Courses",
+        students: "Learners",
+        published: "Public",
+      },
     },
     createCourse: {
       button: "Create course",
@@ -941,6 +948,9 @@ export const en: Messages = {
     },
     course: {
       metaSaved: "Course details saved",
+      studentsCount: "{n} learners",
+      updatedOn: "Updated {date}",
+      preview: "Preview as learner",
       info: "Course details",
       settings: "Settings",
       publish: "Publish",

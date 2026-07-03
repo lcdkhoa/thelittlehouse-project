@@ -875,8 +875,15 @@ export const vi = {
       title: "Khóa học của tôi",
       subtitle: "Tạo và quản lý các khóa học, chương và bài học.",
       empty: "Bạn chưa tạo khóa học nào. Nhấn vào “Tạo khóa học” để bắt đầu nhé.",
+      noResults: "Không tìm thấy khoá học nào khớp với từ khoá.",
+      searchPlaceholder: "Tìm khoá học của bạn...",
       published: "Đã xuất bản",
       draft: "Bản nháp",
+      stats: {
+        courses: "Khoá học",
+        students: "Học viên",
+        published: "Công khai",
+      },
     },
     createCourse: {
       button: "Tạo khóa học",
@@ -962,6 +969,9 @@ export const vi = {
     },
     course: {
       metaSaved: "Đã lưu chi tiết thông tin khóa học thành công",
+      studentsCount: "{n} học viên",
+      updatedOn: "Cập nhật {date}",
+      preview: "Xem thử với vai trò học viên",
       info: "Chi tiết khóa học",
       settings: "Cài đặt",
       publish: "Xuất bản",
