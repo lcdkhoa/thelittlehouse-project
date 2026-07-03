@@ -609,6 +609,46 @@ export const vi = {
       endDate: "Đến ngày",
     },
   },
+  landing: {
+    features: {
+      heading: "Một ngôi trường trong ngôi nhà nhỏ",
+      subheading: "Mọi thứ bạn cần để học sâu và dạy tốt — trong một không gian ấm áp.",
+      interactive: {
+        title: "Bài học tương tác",
+        desc: "Video, bài đọc, quiz và thảo luận — kèm công thức toán, hoá ngay trong bài.",
+      },
+      progress: {
+        title: "Lộ trình & tiến độ",
+        desc: "Theo dõi từng chương, từng bài; học tiếp đúng chỗ bạn đã dừng lại.",
+      },
+      certificate: {
+        title: "Chứng chỉ xác thực",
+        desc: "Hoàn thành khoá học để nhận chứng chỉ có mã QR xác minh công khai.",
+      },
+      bilingual: {
+        title: "Song ngữ Việt – Anh",
+        desc: "Toàn bộ trải nghiệm học chuyển đổi tiếng Việt / English trong một chạm.",
+      },
+    },
+    featured: {
+      heading: "Khoá học nổi bật",
+      subheading: "Được nhiều học viên tin chọn nhất.",
+      students: "{n} học viên",
+      viewAll: "Xem tất cả khoá học",
+    },
+    pricing: {
+      heading: "Chọn gói phù hợp với bạn",
+      subheading: "Bắt đầu miễn phí, nâng cấp khi bạn cần thêm sức mạnh.",
+      free: "Miễn phí",
+      perMonth: "/tháng",
+      compare: "So sánh chi tiết các gói",
+    },
+    cta: {
+      heading: "Sẵn sàng viết tiếp trang của bạn?",
+      body: "Tạo tài khoản miễn phí và bắt đầu bài học đầu tiên ngay hôm nay.",
+      button: "Bắt đầu miễn phí",
+    },
+  },
   courses: {
     index: {
       title: "Khóa học",

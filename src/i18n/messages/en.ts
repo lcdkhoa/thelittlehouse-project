@@ -603,6 +603,46 @@ export const en: Messages = {
       endDate: "End date",
     },
   },
+  landing: {
+    features: {
+      heading: "A school inside a little house",
+      subheading: "Everything you need to learn deeply and teach well — in one warm place.",
+      interactive: {
+        title: "Interactive lessons",
+        desc: "Video, readings, quizzes and discussions — with math & chemistry right in the page.",
+      },
+      progress: {
+        title: "Paths & progress",
+        desc: "Track every module and lesson; resume exactly where you left off.",
+      },
+      certificate: {
+        title: "Verifiable certificates",
+        desc: "Finish a course to earn a certificate with a publicly verifiable QR code.",
+      },
+      bilingual: {
+        title: "Vietnamese – English",
+        desc: "The whole learning experience switches between Tiếng Việt and English in one tap.",
+      },
+    },
+    featured: {
+      heading: "Featured courses",
+      subheading: "The courses learners trust most.",
+      students: "{n} learners",
+      viewAll: "Browse all courses",
+    },
+    pricing: {
+      heading: "Pick the plan that fits",
+      subheading: "Start free — upgrade whenever you need more power.",
+      free: "Free",
+      perMonth: "/month",
+      compare: "Compare plans in detail",
+    },
+    cta: {
+      heading: "Ready to write your next page?",
+      body: "Create a free account and start your first lesson today.",
+      button: "Start for free",
+    },
+  },
   courses: {
     index: {
       title: "Courses",
