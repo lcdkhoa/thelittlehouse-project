@@ -38,7 +38,8 @@ Nhóm theo domain (field liệt kê chỉ những cái quan trọng nhất, khô
 | Course   | `Section`                                                       | nhóm bài trong module (tuỳ chọn)                                                   | `prisma/schema.prisma:484`         |
 | Course   | `Lesson`                                                        | `type` (READING\|VIDEO\|QUIZ\|DISCUSSION), `completionRule`                        | `prisma/schema.prisma:439`         |
 | Course   | `Quiz`, `Question`, `QuestionOption`                            |                                                                                    | `prisma/schema.prisma:499,517,542` |
-| Progress | `Enrollment`                                                    | `userId+courseId` unique, `lastLessonId`, `certUrl`                                | `prisma/schema.prisma:555`         |
+| Progress | `Enrollment`                                                    | `userId+courseId` unique, `lastLessonId` (cert đã tách sang model `Certificate`)   | `prisma/schema.prisma:555`         |
+| Cert     | `CourseCertConfig`, `Certificate`, `CertRevocationRequest`      | cấu hình cert per-khoá / bản cert đã cấp (mã công khai) / hàng đợi thu hồi — xem **09** | `prisma/schema.prisma:423,449,477` |
 | Progress | `LessonProgress`                                                | `userId+lessonId` unique, `status`, `score`                                        | `prisma/schema.prisma:575`         |
 | Progress | `QuizAttempt`                                                   | `score`, `passed`                                                                  | `prisma/schema.prisma:594`         |
 | Progress | `DiscussionMessage`                                             | self-relation `parentId` (reply)                                                   | `prisma/schema.prisma:609`         |

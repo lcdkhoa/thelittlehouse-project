@@ -149,8 +149,8 @@ export const SEED_FEATURES = [
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
 export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; value?: string }>> = {
   free: {
-    device_limit: { enabled: true, value: "2" },
-    max_students_per_course: { enabled: true, value: "30" },
+    device_limit: { enabled: true, value: "1" },
+    max_students_per_course: { enabled: true, value: "25" },
     quiz_retries: { enabled: true, value: "3" },
     max_private_courses: { enabled: true, value: "0" },
   },
@@ -168,12 +168,12 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
   ultra: {
     rich_editor_math: { enabled: true },
     device_limit: { enabled: true, value: "10" },
-    max_students_per_course: { enabled: true, value: "2000" },
-    quiz_retries: { enabled: true, value: "999" },
+    max_students_per_course: { enabled: true, value: "999999" },
+    quiz_retries: { enabled: true, value: "999999" },
     autosave: { enabled: true },
     quiz_import_docx: { enabled: true },
     priority_support: { enabled: true },
-    max_private_courses: { enabled: true, value: "1000" },
+    max_private_courses: { enabled: true, value: "999999" },
     module_access_lock: { enabled: true },
     customize_appearance: { enabled: true },
     course_certificate: { enabled: true },

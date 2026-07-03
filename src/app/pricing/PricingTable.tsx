@@ -344,7 +344,14 @@ export default function PricingTable({
                         ) : (
                           <Typography variant="body2" sx={{ fontWeight: 500 }}>
                             {cellValues[cellKey]
-                              ? `${cellValues[cellKey]}${f.unit ? ` ${f.unit}` : ""}`
+                              ? (() => {
+                                  const val = cellValues[cellKey];
+                                  const num = Number(val);
+                                  if (!isNaN(num) && num >= 999999) {
+                                    return t("pricing.unlimited");
+                                  }
+                                  return `${val}${f.unit ? ` ${f.unit}` : ""}`;
+                                })()
                               : "—"}
                           </Typography>
                         )}

@@ -22,11 +22,11 @@ File nguồn: `prisma/schema.prisma`.
 | `CourseInvite`   | `courseId+email` unique, `invitedBy`, **không có field hết hạn**                                                                                                | `prisma/schema.prisma:360-372`                                              |
 | `Module`         | `passwordHash`, `availableFrom`, `availableUntil` (gating, null = mở)                                                                                           | `prisma/schema.prisma:424-427`                                              |
 | `ModuleUnlock`   | `moduleId+userId` unique, `unlockedAt`                                                                                                                          | `prisma/schema.prisma:630-642`                                              |
-| `Enrollment`     | `userId+courseId` unique, `lastLessonId` (resume), `certUrl`/`certIssuedAt`                                                                                     | `prisma/schema.prisma:555-573`                                              |
+| `Enrollment`     | `userId+courseId` unique, `lastLessonId` (resume). **Cert đã tách khỏi đây** — xem model `Certificate` và **09-chung-chi**                                       | `prisma/schema.prisma` (model `Enrollment`)                                |
 | `LessonProgress` | `userId+lessonId` unique, `status` (`IN_PROGRESS`\|`COMPLETED` — **không có `NOT_STARTED` trong enum**, đó là giá trị suy ra ở tầng đọc khi thiếu row), `score` | `prisma/schema.prisma:575-592`, enum `ProgressStatus` tại `266-271`         |
 | `QuizAttempt`    | `score`, `passed` — lịch sử mỗi lần nộp quiz (dùng cho `quiz_retries`, xem 06)                                                                                  | `prisma/schema.prisma:594-607`                                              |
 
-**Lưu ý khác biệt với `docs/enrollment.md`:** doc gốc mô tả `Enrollment` chỉ có `id/userId/courseId/enrolledAt/lastLessonId`. Schema hiện tại đã thêm `certUrl`/`certIssuedAt` (chứng chỉ hoàn thành, Phase 9/D-46) — doc gốc chưa cập nhật mục này. `ProgressStatus` cũng không có giá trị `NOT_STARTED` như doc ngụ ý ở bảng "Điều khiển UI" — `NOT_STARTED` chỉ là default suy ra khi không tìm thấy `LessonProgress` row (`src/utils/get-course-player.ts:159`), không phải giá trị lưu trong DB.
+**Lưu ý khác biệt với `docs/enrollment.md`:** doc gốc mô tả `Enrollment` chỉ có `id/userId/courseId/enrolledAt/lastLessonId`. Bản demo cũ từng thêm `certUrl`/`certIssuedAt` (Phase 9/D-46), nhưng **hệ thống chứng chỉ đã được làm lại (D-124)**: hai cột đó đã bị bỏ, cert nay là model riêng `Certificate` (xem **09-chung-chi**). `ProgressStatus` cũng không có giá trị `NOT_STARTED` như doc ngụ ý ở bảng "Điều khiển UI" — `NOT_STARTED` chỉ là default suy ra khi không tìm thấy `LessonProgress` row (`src/utils/get-course-player.ts:159`), không phải giá trị lưu trong DB.
 
 ## Luồng xử lý chính
 
@@ -91,7 +91,7 @@ flowchart TD
 1. `src/app/api/lessons/[id]/resume/route.ts:17` — gọi `getLessonGate()` (`src/lib/course-access.ts:139`), nếu `gate.isOwnerOrAdmin` thì **không** auto-enroll (owner/admin xem preview khoá của mình không bị tính là học viên) — `src/app/api/lessons/[id]/resume/route.ts:26`.
 2. `src/app/api/lessons/[id]/progress/route.ts:17` — chặn client tự khai `status: COMPLETED` cho lesson `QUIZ` (phải qua `quiz/submit` để tránh bỏ qua chấm điểm/`passingScore`/giới hạn `quiz_retries`) — dòng 33-34.
 3. Ghi `LessonProgress` + cập nhật `Enrollment.lastLessonId` atomic trong 1 `$transaction` (`src/app/api/lessons/[id]/progress/route.ts:40-54`).
-4. Nếu `status === COMPLETED` → gọi `checkAndIssueCert(user.id, courseId)` (`src/lib/cert-service.ts:61`) — kiểm tra học viên đã hoàn thành 100% lesson bắt buộc (`optional: false`) chưa (`src/lib/cert-service.ts:26-50`), nếu đủ thì sinh PDF, upload R2, ghi `certUrl`/`certIssuedAt` lên `Enrollment`, gửi thông báo TRANSACTIONAL. Idempotent (return sớm nếu `certUrl` đã có).
+4. Nếu `status === COMPLETED` → gọi `checkAndIssueCert(user.id, courseId)` (`src/lib/cert-service.ts:43`) — ngoài kiểm tra 100% lesson bắt buộc (`optional: false`) còn thêm guard: khoá đã bật cert + chủ khoá còn tier Ultra; nếu đủ thì tạo bản ghi `Certificate` (snapshot + mã công khai), sinh PDF, upload R2, gửi thông báo TRANSACTIONAL. Idempotent (return sớm nếu đã có `Certificate`). Chi tiết đầy đủ ở **09-chung-chi**.
 
 ### 4.3 Module gating (mật khẩu / lịch) — tách khỏi logic ghi danh
 

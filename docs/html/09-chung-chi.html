@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chứng chỉ hoàn thành (Certificates) — Blueprint kỹ thuật Littlehouse</title>
+    <link rel="stylesheet" href="assets/style.css" />
+    <script type="module">
+      import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+      mermaid.initialize({ startOnLoad: true, theme: "neutral", securityLevel: "loose" });
+    </script>
+  </head>
+  <body>
+    <header class="doc-header">
+      <div class="inner">
+        <p class="eyebrow">Blueprint kỹ thuật Littlehouse · Phần 09/09</p>
+        <h1>Chứng chỉ hoàn thành (Certificates)</h1>
+        <p class="lede">
+          Cấp cho học viên một tấm chứng chỉ có thương hiệu và <strong>tra cứu được thật giả</strong>
+          khi họ hoàn thành khoá học — một quyền lợi chỉ mở cho giáo viên gói cao cấp nhất (Ultra).
+        </p>
+      </div>
+    </header>
+    <nav class="breadcrumb">
+      <div class="inner"><a href="00-tong-quan.html">← Quay lại Mục lục</a></div>
+    </nav>
+    <main class="container">
+      <h2>1. Tóm tắt</h2>
+      <p>
+        Hãy hình dung chứng chỉ ở đây giống một <strong>tấm bằng tốt nghiệp có tem chống giả</strong>.
+        Khi học viên học xong toàn bộ bài bắt buộc của một khoá, hệ thống <strong>tự in</strong> cho
+        họ một tấm bằng PDF đẹp — có tên, tên khoá, ngày hoàn thành, tên đơn vị cấp, và một
+        <strong>mã QR</strong> ở góc. Nhà tuyển dụng quét mã QR đó (hoặc mở đường link
+        <code>/verify/&lt;mã&gt;</code>) sẽ ra một trang công khai xác nhận "tấm bằng này là thật,
+        cấp cho ai, khoá nào, ngày nào" — không ai Photoshop giả được, vì trang xác thực đọc thẳng từ
+        cơ sở dữ liệu.
+      </p>
+      <p>
+        Giáo viên có hai cách làm mẫu bằng. Cách <strong>dễ</strong>: chọn một trong ba mẫu dựng sẵn
+        (nền tảng đã thiết kế sẵn, đẹp, đủ tiếng Việt), chỉ cần đổi logo, chữ ký, màu, tên đơn vị.
+        Cách <strong>nâng cao</strong>: tự tải lên tấm nền của riêng mình (ảnh hoặc PDF thiết kế sẵn)
+        rồi <strong>kéo–thả</strong> các nhãn (tên, ngày, mã, QR) vào đúng chỗ. Việc "cấp bằng" là
+        một quyền lợi tính phí — chỉ giáo viên gói <strong>Ultra</strong> mới bật được.
+      </p>
+
+      <h2>2. Vấn đề cần giải quyết / bối cảnh</h2>
+      <p>
+        Bản cũ chỉ là demo: một tấm nền cứng duy nhất, chỉ điền được mỗi tên, vị trí chỉnh bằng biến
+        môi trường của cả hệ thống — không cá nhân hoá được, và quan trọng hơn:
+        <strong>không kiểm chứng được</strong>. Một chứng chỉ không tra cứu được thì chỉ là một tấm
+        ảnh, ai cũng chế ra được. Bản mới giải ba bài toán:
+      </p>
+      <ul>
+        <li>
+          <strong>Chất lượng đồng đều nhưng vẫn cho tuỳ biến</strong> — số đông giáo viên không có
+          sẵn file thiết kế; ép họ tự làm sẽ ra sản phẩm xấu và tốn hỗ trợ. Nên nền tảng
+          <em>sở hữu bố cục</em> (mẫu dựng sẵn) là đường chính, còn "tự tải lên" là lối phụ cho ai
+          muốn toàn quyền.
+        </li>
+        <li>
+          <strong>Xác thực được</strong> — mỗi bằng có mã định danh duy nhất + trang công khai + QR,
+          đúng chuẩn ngành (Coursera, Credly).
+        </li>
+        <li>
+          <strong>Cấp tự động nhưng có kiểm soát</strong> — tự in khi đủ 100%, nhưng chỉ khi giáo
+          viên đã bật và còn quyền lợi (tier Ultra); thu hồi thì chỉ admin được quyết định.
+        </li>
+      </ul>
+
+      <h2>3. Kiến trúc &amp; luồng hoạt động</h2>
+      <h3>3.1 Tự động cấp chứng chỉ khi hoàn thành 100%</h3>
+      <pre class="mermaid">
+flowchart TD
+  A[Hoàn thành 1 bài học / nộp quiz] --> B["checkAndIssueCert()"]
+  B --> C{Đã có chứng chỉ rồi?}
+  C -- Rồi --> Z[Dừng — không cấp trùng]
+  C -- Chưa --> D{Khoá đã bật cấp chứng chỉ?}
+  D -- Chưa --> Z
+  D -- Rồi --> E{Chủ khoá còn gói Ultra?}
+  E -- Không --> Z
+  E -- Còn --> F{Đã đủ 100% bài bắt buộc?}
+  F -- Chưa --> Z
+  F -- Rồi --> G[Chụp thông tin + sinh mã + in PDF]
+  G --> H[Lưu R2 + tạo bản ghi + báo học viên]
+</pre
+      >
+      <p>
+        Việc cấp bằng "móc" vào đúng thời điểm học viên đánh dấu hoàn thành bài học (hoặc nộp quiz đậu)
+        — cùng cái hook đã có trong <a href="04-ghi-danh-hoc.html">bài 04</a>. Mọi điều kiện được kiểm
+        <strong>theo thứ tự rẻ trước, đắt sau</strong> (kiểm tra đã cấp chưa trước khi tính tiến độ), và
+        toàn bộ nằm trong một khối "nuốt lỗi" — nếu in bằng lỗi, học viên vẫn hoàn thành bài bình
+        thường, không bao giờ vỡ luồng học.
+      </p>
+
+      <h3>3.2 Hai đường tạo mẫu: dựng sẵn vs tự tải lên</h3>
+      <pre class="mermaid">
+flowchart LR
+  CFG[Cấu hình khoá: mode?] --> B1{builtin}
+  CFG --> C1{custom}
+  B1 --> B2[Vẽ 1 trong 3 mẫu bằng code<br/>+ logo/chữ ký/màu/đơn vị]
+  C1 --> C2[Nền do giáo viên tải<br/>ảnh hoặc PDF]
+  C2 --> C3[Overlay chữ + QR theo anchor<br/>toạ độ chuẩn hoá 0..1]
+  B2 --> OUT[PDF + QR trỏ /verify]
+  C3 --> OUT
+</pre
+      >
+      <p>
+        Với mẫu dựng sẵn, nền tảng vẽ toàn bộ bố cục bằng mã (viền, tiêu đề, dòng tên chữ ký tay, khoá
+        học, ngày, ô QR) và nhúng sẵn phông chữ có đủ dấu tiếng Việt — giáo viên chỉ đổi phần thương
+        hiệu. Với lối tự tải lên, hệ thống dựng lại đúng file gốc (giữ nét vector nếu là PDF) rồi
+        <em>chồng</em> chữ và QR lên các vị trí giáo viên đã kéo–thả. Toạ độ lưu ở dạng
+        <strong>tỉ lệ 0..1</strong> nên co giãn đúng dù tấm nền kích thước bao nhiêu.
+      </p>
+
+      <h3>3.3 Thu hồi: giáo viên đề nghị, admin quyết định</h3>
+      <pre class="mermaid">
+sequenceDiagram
+  participant T as Giáo viên
+  participant AD as Admin
+  participant DB as Hệ thống
+
+  T->>DB: Gửi yêu cầu thu hồi (kèm lý do)
+  DB->>AD: Email + thông báo cho tất cả admin
+  AD->>DB: Duyệt (thu hồi) hoặc Từ chối
+  alt Duyệt
+    DB->>DB: Đánh dấu "đã thu hồi" + ghi nhật ký + báo học viên
+    Note over DB: /verify hiện "Đã thu hồi", tải về bị chặn (410)
+  else Từ chối
+    DB->>DB: Đóng yêu cầu + ghi nhật ký
+  end
+</pre
+      >
+
+      <h2>4. Chi tiết triển khai</h2>
+      <p>
+        Điều kiện gate quan trọng nhất là <strong>tier của chủ khoá</strong>, không phải người đang
+        học. Hàm <code>checkAndIssueCert()</code> (<span class="file-ref">src/lib/cert-service.ts:43</span>)
+        giải tier hiệu lực của chủ khoá rồi hỏi hệ thống gói cước:
+      </p>
+      <pre><code>// src/lib/cert-service.ts (rút gọn)
+const ownerTier = effectiveTier(course.owner.tier, course.owner.tierExpiresAt, new Date());
+if (!(await hasFeatureForTier(ownerTier, FEATURES.COURSE_CERTIFICATE))) return; // hết Ultra → ngừng cấp mới
+if (!(await isCourseComplete(userId, courseId))) return;                        // đếm lại từ server
+const cert = await prisma.certificate.create({ data: { code, userId, courseId, /* snapshot */ } });
+const fileKey = await uploadCertPdf(cert.id, pdf);</code></pre>
+      <p>
+        Bộ sinh (<span class="file-ref">src/lib/cert-generator.ts:130</span>) rẽ nhánh builtin/custom;
+        ba mẫu dựng sẵn nằm ở <code>src/lib/cert-templates/</code>, còn lối tự tải lên vẽ ở
+        <span class="file-ref">src/lib/cert-custom.ts:36</span>. Mã QR luôn trỏ về
+        <code>/verify/&lt;mã&gt;</code>, và trang xác thực đó
+        (<span class="file-ref">src/app/verify/[code]/page.tsx</span>) là công khai, không cần đăng
+        nhập.
+      </p>
+      <p>
+        Chi tiết vì sao "cấp chứng chỉ" là một cờ bật/tắt gắn với gói cước, và gate theo tier của bên
+        sở hữu tài nguyên hoạt động ra sao, xem
+        <a href="06-goi-cuoc-va-tinh-nang.html">bài 06 — Gói cước &amp; quản lý tính năng</a>.
+      </p>
+
+      <h2>5. Best practice đã áp dụng</h2>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Chứng chỉ là ảnh chụp bất biến tại thời điểm cấp</div>
+        <p>
+          Tên học viên, tên khoá, đơn vị cấp, ngôn ngữ đều được "đóng băng" vào bản ghi lúc cấp. Giáo
+          viên sửa mẫu hay đổi tên khoá về sau không làm sai lệch những tấm bằng đã phát.
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Xác thực công khai + QR = chuẩn ngành</div>
+        <p>
+          Mỗi bằng có mã định danh duy nhất và một trang tra cứu công khai. Đây mới là thứ biến tấm
+          bằng thành tài sản có giá trị, thay vì một tấm ảnh ai cũng chế được.
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Gate theo tier của chủ khoá, không phải học viên</div>
+        <p>
+          Quyền "cấp chứng chỉ" là quyền lợi của giáo viên (Ultra). Chủ khoá tụt gói thì hệ thống
+          ngừng cấp bằng <em>mới</em>, nhưng những bằng đã phát vẫn hợp lệ vĩnh viễn.
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Toạ độ theo tỉ lệ, không theo pixel cứng</div>
+        <p>
+          Vị trí các nhãn trên tấm nền tự tải lưu ở dạng tỉ lệ 0..1, nên hiển thị đúng dù tấm nền to
+          nhỏ khác nhau — khắc phục điểm yếu "toạ độ cứng" của bản demo cũ.
+        </p>
+      </div>
+      <div class="callout callout-best-practice">
+        <div class="callout-title">✅ Tách quyền thu hồi</div>
+        <p>
+          Giáo viên chỉ <em>đề nghị</em> thu hồi (kèm lý do), admin mới <em>quyết định</em> và mọi
+          hành động đều ghi nhật ký (audit log) — tránh lạm quyền, giữ dấu vết.
+        </p>
+      </div>
+
+      <h2>6. Cạm bẫy / lưu ý khi tự xây lại</h2>
+      <div class="callout callout-warning">
+        <div class="callout-title">⚠️ Khoá toàn bài "tuỳ chọn" sẽ không bao giờ được cấp bằng</div>
+        <p>
+          Hệ thống tính hoàn thành dựa trên số bài <strong>bắt buộc</strong>. Nếu một khoá không có
+          bài bắt buộc nào (số đó = 0), điều kiện 100% không bao giờ đạt và chứng chỉ không bao giờ
+          được cấp.
+        </p>
+      </div>
+      <div class="callout callout-warning">
+        <div class="callout-title">⚠️ Cảnh báo "tracing" khi build (không phải lỗi)</div>
+        <p>
+          Bộ sinh đọc phông chữ từ thư mục <code>public/fonts</code> theo đường dẫn động, khiến trình
+          build phát một cảnh báo. Nó không làm hỏng build; nhưng nếu triển khai lên máy chủ mà phông
+          chữ "biến mất", cần khai báo đưa thư mục phông vào gói hàm (outputFileTracingIncludes).
+        </p>
+      </div>
+      <div class="callout callout-danger">
+        <div class="callout-title">⛔ Đổi mẫu không phát lại bằng cũ</div>
+        <p>
+          Vì bằng đã cấp là ảnh chụp bất biến, đổi mẫu/branding chỉ áp dụng cho bằng cấp
+          <em>về sau</em>. Muốn phát lại bằng cũ theo mẫu mới phải xoá bản ghi cũ — hiện chưa có chức
+          năng "cấp lại".
+        </p>
+      </div>
+
+      <h2>7. Câu hỏi thường gặp (FAQ)</h2>
+      <h3>Học viên có phải làm gì để nhận chứng chỉ không?</h3>
+      <p>
+        Không. Ngay khi bài bắt buộc cuối cùng được đánh dấu hoàn thành (và giáo viên đã bật tính năng
+        này cho khoá), hệ thống tự in bằng, lưu lại và gửi thông báo kèm nút tải về. Học viên cũng
+        thấy nó trong mục "Khoá học của tôi → Chứng chỉ".
+      </p>
+      <h3>Vì sao chỉ giáo viên gói Ultra mới cấp được chứng chỉ?</h3>
+      <p>
+        Đây là một quyền lợi cao cấp gắn với gói cước của giáo viên (giống giới hạn số học viên/lớp).
+        Học viên không cần trả gì thêm; điều kiện nằm ở phía giáo viên. Nếu giáo viên tụt khỏi Ultra,
+        các bằng đã cấp vẫn còn giá trị, chỉ là không cấp thêm bằng mới.
+      </p>
+      <h3>Nhà tuyển dụng kiểm tra bằng thật/giả thế nào?</h3>
+      <p>
+        Quét mã QR trên bằng, hoặc mở đường link <code>/verify/&lt;mã&gt;</code>. Trang đó hiển thị
+        tên người được cấp, tên khoá, ngày cấp, đơn vị cấp — hoặc báo "không tìm thấy" / "đã thu hồi"
+        nếu mã sai hoặc bằng bị thu hồi.
+      </p>
+      <h3>Tôi (giáo viên) không có sẵn mẫu bằng đẹp thì sao?</h3>
+      <p>
+        Dùng một trong ba mẫu dựng sẵn — nền tảng đã thiết kế sẵn, chỉ cần đổi logo, chữ ký, màu nhấn
+        và tên đơn vị. Không cần biết thiết kế. Lối "tự tải lên" chỉ dành cho ai đã có file riêng và
+        muốn toàn quyền bố cục.
+      </p>
+      <h3>Giáo viên có tự thu hồi bằng đã cấp nhầm được không?</h3>
+      <p>
+        Không trực tiếp. Giáo viên gửi <em>yêu cầu thu hồi</em> kèm lý do; hệ thống email và thông báo
+        cho admin; admin xem xét rồi mới thực sự thu hồi (hoặc từ chối). Cách này tránh việc thu hồi
+        tuỳ tiện và luôn có người chịu trách nhiệm cuối.
+      </p>
+
+      <h2>8. Tài liệu liên quan</h2>
+      <div class="doc-grid">
+        <a class="doc-card" href="04-ghi-danh-hoc.html">
+          <p class="doc-card-num">04</p>
+          <h4>Ghi danh học (Enrollment)</h4>
+          <p>Hook hoàn thành bài học/quiz là nơi kích hoạt việc cấp chứng chỉ.</p>
+        </a>
+        <a class="doc-card" href="06-goi-cuoc-va-tinh-nang.html">
+          <p class="doc-card-num">06</p>
+          <h4>Gói cước &amp; quản lý tính năng</h4>
+          <p>Cờ course_certificate và cách gate theo tier của chủ khoá học.</p>
+        </a>
+        <a class="doc-card" href="03-phan-quyen-rbac.html">
+          <p class="doc-card-num">03</p>
+          <h4>Phân quyền (RBAC)</h4>
+          <p>Vì sao chỉ admin mới thực sự thu hồi được chứng chỉ, và nhật ký hành động.</p>
+        </a>
+        <a class="doc-card" href="01-co-so-du-lieu.html">
+          <p class="doc-card-num">01</p>
+          <h4>Cơ sở dữ liệu &amp; Prisma</h4>
+          <p>Ba model mới: CourseCertConfig, Certificate, CertRevocationRequest.</p>
+        </a>
+      </div>
+      <p style="margin-top: 16px; font-size: 14px; color: var(--text-secondary)">
+        Tài liệu gốc trong repo:
+        <code>docs/superpowers/specs/2026-07-03-course-certificates-design.md</code>,
+        <code>docs/superpowers/plans/2026-07-03-course-certificates.md</code>, và
+        <code>docs/learning-platform-redesign.md</code> (Decision Log D-124).
+      </p>
+    </main>
+    <footer class="page-footer">
+      <div class="inner">
+        <a href="08-thanh-toan-tu-dong.html">← Thanh toán tự động (MoMo/VNPay)</a>
+        <a href="00-tong-quan.html">Mục lục</a>
+        <a href="00-tong-quan.html">Mục lục →</a>
+      </div>
+    </footer>
+  </body>
+</html>

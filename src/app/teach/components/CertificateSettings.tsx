@@ -425,7 +425,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
         <Box
           component="iframe"
           src={previewUrl}
-          title="preview"
+          title={t("certs.preview")}
           sx={{ width: "100%", height: 420, border: "1px solid", borderColor: "divider", borderRadius: "10px" }}
         />
       )}

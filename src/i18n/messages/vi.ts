@@ -305,6 +305,8 @@ export const vi = {
       credentialId: "Mã chứng chỉ",
       qr: "Mã QR",
     },
+    alignOpt: { left: "Trái", center: "Giữa", right: "Phải" },
+    fontOpt: { sans: "Không chân", serif: "Có chân", script: "Chữ viết tay" },
   },
   verify: {
     pageTitle: "Xác thực chứng chỉ",
@@ -1271,6 +1273,7 @@ export const vi = {
     upgrade: "Nâng cấp gói",
     downgrade: "Hạ cấp gói",
     currentFree: "Đang sử dụng",
+    unlimited: "không giới hạn",
   },
   subscription: {
     locked: "Tính năng nâng cao",
@@ -1304,6 +1307,7 @@ export const vi = {
       quiz_import_docx: "Nhập đề từ file Word (.docx)",
       customize_appearance: "Tùy biến giao diện (màu nền nội dung)",
       priority_support: "Hỗ trợ ưu tiên",
+      course_certificate: "Cấp chứng chỉ hoàn thành khóa học",
     },
     gate: {
       privateCourse: "Nâng cấp để đặt khóa học ở chế độ Riêng tư",

@@ -303,6 +303,8 @@ export const en: Messages = {
       credentialId: "Credential ID",
       qr: "QR code",
     },
+    alignOpt: { left: "Left", center: "Center", right: "Right" },
+    fontOpt: { sans: "Sans", serif: "Serif", script: "Script" },
   },
   verify: {
     pageTitle: "Verify certificate",
@@ -1227,6 +1229,7 @@ export const en: Messages = {
     upgrade: "Upgrade",
     downgrade: "Downgrade",
     currentFree: "Current Plan",
+    unlimited: "unlimited",
   },
   subscription: {
     locked: "Premium feature",
@@ -1260,6 +1263,7 @@ export const en: Messages = {
       quiz_import_docx: "Import questions from Word (.docx)",
       customize_appearance: "Appearance customization (content background)",
       priority_support: "Priority support",
+      course_certificate: "Issue completion certificates for courses",
     },
     gate: {
       privateCourse: "Upgrade to make a course Private",
