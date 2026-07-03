@@ -1,271 +1,236 @@
-# 🌅 Lumen Design System
+# 🏡 Nhà Nhỏ Design System (v2)
 
-> **"Learning as illumination."** — Một hệ thiết kế **tươi sáng, premium** cho nền tảng học tập song ngữ (vi/en).
+> **"Ngôi trường trong ngôi nhà nhỏ."** — Hệ thiết kế **ấm áp, premium** cho nền tảng học tập song ngữ (vi/en), thay thế Lumen v1 (Decision Log D-125/D-126).
 
-Tài liệu này là nguồn chân lý cho ngôn ngữ thị giác của sản phẩm. Token được implement tại:
+Bản sắc: **xanh thông** của mái ấm làm màu hành động, **giấy linen** ấm làm nền, **đỏ son** truyền thống làm điểm nhấn hiếm, **rơm vàng** dành riêng cho tier Ultra. Display là serif **Lora** — "risk" có chủ đích kiểu MasterClass, tách hẳn khỏi SaaS sans chung chung.
 
-| Lớp           | File                                       | Vai trò                                                                 |
-| ------------- | ------------------------------------------ | ----------------------------------------------------------------------- |
-| Color tokens  | `src/styles/color.ts`                      | Ramp màu + palette light/dark + scales (`tokens`)                       |
-| Theme         | `src/styles/theme.ts`                      | Map token → MUI theme: typography, shadows, radius, component overrides |
-| Fonts         | `src/app/layout.tsx`                       | Nạp 3 font qua `next/font/google`, expose CSS variables                 |
-| Editor chrome | `src/components/MdxEditor/editorTokens.ts` | Token riêng cho MDX editor, đồng bộ với palette chính                   |
+Token được implement tại (trạng thái đích — Phase 1 của D-125 sẽ dựng các file này):
 
-> Quy tắc: **không hardcode màu/size rời rạc** trong component. Lấy từ `theme.palette.*`, `theme.typography.*`, hoặc import `tokens` từ `@/styles/color`.
+| Lớp             | File                          | Vai trò                                                                       |
+| --------------- | ----------------------------- | ----------------------------------------------------------------------------- |
+| **Tầng 1** Primitive | `src/styles/brand.config.ts` | Ramp màu 50→950 + font + scale. **File duy nhất owner sửa khi đổi thương hiệu.** |
+| **Tầng 2** Semantic  | `src/styles/semantic.ts`     | surface/text/action/border/feedback (light+dark) → CSS variables qua MUI 9 `cssVariables`/`colorSchemes` |
+| Theme           | `src/styles/theme.ts`         | Map semantic → MUI theme: typography, shadows, radius, component overrides     |
+| Fonts           | `src/app/layout.tsx`          | Nạp 3 font qua `next/font/google` (subset `vietnamese`), expose CSS variables  |
+
+> **Quy tắc số 0:** component chỉ được đọc **tầng semantic** (`theme.palette.*` / `theme.vars.*` / token export) — không hex rời, không gọi thẳng ramp primitive. Dark mode = tráo giá trị tầng 2 (attribute `data-color-scheme`), không re-render.
 
 ---
 
 ## 1. Triết lý
 
-Sản phẩm là một nền tảng **giáo dục (EdTech)**, nội dung là các bài học song ngữ Việt/Anh. Ba định hướng cốt lõi:
-
-| Nguyên tắc                 | Diễn giải                                                                                                                                                              |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Light-first**            | Nền sáng, thoáng, ít nhiễu — "ban ngày" tạo cảm giác tỉnh táo, dễ tập trung học. Dark mode là "học đêm", nền indigo-navy gắn với thương hiệu chứ không phải đen phẳng. |
-| **Reading is the product** | Bài học là trải nghiệm cốt lõi → typography và line-height được tối ưu cho đọc lâu, không mỏi.                                                                         |
-| **Premium qua kỷ luật**    | Sang trọng đến từ sự tiết chế: bảng màu kiểm soát, neutral có sắc tinh tế, bóng đổ mềm — không phải từ việc nhồi hiệu ứng.                                             |
-| **Bản sắc Việt**           | Là nền tảng học tập của người Việt → chọn typeface gốc Việt làm "giọng nói" thay vì font SaaS chung chung.                                                             |
-
-**Một "risk" có chủ đích:** font body là **Lexend** — typeface được thiết kế trên cơ sở nghiên cứu để _cải thiện khả năng đọc_ (reading proficiency). Với một sản phẩm giáo dục, chọn font phục vụ chính việc đọc là quyết định bám sát chủ đề, không phải trang trí.
+| Nguyên tắc                 | Diễn giải                                                                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ấm trước, sáng sau**     | Nền linen ấm thay cho trắng-xanh SaaS; dark mode là "đêm rừng" ám xanh-nâu gắn thương hiệu, không phải đen phẳng.                        |
+| **Reading is the product** | Bài học là trải nghiệm cốt lõi → body 17px/1.75, cột đọc 720px giữ nguyên từ v1 (quyết định đã được kiểm chứng).                          |
+| **Premium qua thủ công**   | Sang trọng đến từ serif display + neutral có sắc + son/rơm dùng cực tiết chế — không nhồi hiệu ứng.                                       |
+| **Bản sắc Việt**           | Đỏ son, rơm vàng, và cái tên "nhà nhỏ" — chất liệu Việt trong hệ màu; typeface phủ dấu tiếng Việt chuẩn.                                  |
+| **Theming là kiến trúc**   | Đổi thương hiệu = sửa `brand.config.ts`; giáo viên premium tùy biến khoá học qua whitelist biến CSS (mục 12) — không bao giờ sửa component. |
 
 ---
 
 ## 2. Typography
 
-Ba vai trò, ba typeface — tất cả đều phủ **subset `vietnamese`** (trừ mono, vì code là latin/ASCII).
+Ba vai trò — tất cả phủ **subset `vietnamese`** trên Google Fonts.
 
-| Vai trò                              | Typeface           | Vì sao                                                                                        | CSS var          |
-| ------------------------------------ | ------------------ | --------------------------------------------------------------------------------------------- | ---------------- |
-| **Display** (tiêu đề, hero)          | **Be Vietnam Pro** | Geometric sans **gốc Việt**, premium, dấu tiếng Việt chuẩn xác — "giọng nói" của thương hiệu. | `--font-display` |
-| **Body / UI** (toàn bộ chữ đọc)      | **Lexend**         | Tối ưu khả năng đọc, hình chữ mở rộng, giảm mỏi mắt khi đọc dài.                              | `--font-body`    |
-| **Mono** (code, ID, eyebrow số liệu) | **JetBrains Mono** | Code trong bài học, nhãn dữ liệu, mã version.                                                 | `--font-mono`    |
+| Vai trò                              | Typeface           | Vì sao                                                                              | CSS var          |
+| ------------------------------------ | ------------------ | ------------------------------------------------------------------------------------ | ---------------- |
+| **Display** (h1–h4, hero)            | **Lora**           | Serif ấm, uy tín, dấu Việt đẹp — "giọng nói" của một ngôi trường có gu.               | `--font-display` |
+| **Body / UI** (toàn bộ chữ đọc, h5–h6) | **Nunito Sans**  | Humanist tròn trịa, dễ gần, đọc dài không mỏi; cân bằng lại sự trang trọng của serif. | `--font-body`    |
+| **Mono** (code, ID, eyebrow số liệu)  | **IBM Plex Mono**  | Có subset vietnamese (hơn JetBrains Mono); nét kỹ thuật ấm.                           | `--font-mono`    |
 
-Sự tương phản thứ bậc đến từ **độ đậm** (Be Vietnam Pro 800 cho tiêu đề vs Lexend 400 cho body) chứ không phải trộn nhiều họ chữ rối rắm.
+**Kỷ luật serif:** Lora **chỉ dùng h1–h4** (≥22px). Từ h5 trở xuống là Nunito Sans đậm — serif ở size nhỏ mất nét và rối. Tương phản thứ bậc = đổi *họ chữ + độ đậm* giữa display/body, không trộn thêm font.
 
 ### Type scale
 
-Anchor 16px, tỉ lệ ~1.2 (minor third) — êm, dễ đọc cho giáo dục.
+Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration là drop-in.
 
-| Variant     | Font     | Size                 | Weight | Line-height | Tracking | Dùng cho               |
-| ----------- | -------- | -------------------- | ------ | ----------- | -------- | ---------------------- |
-| `h1`        | Display  | 48px (3rem)          | 800    | 1.1         | -0.02em  | Hero title             |
-| `h2`        | Display  | 36px (2.25rem)       | 800    | 1.15        | -0.02em  | Tiêu đề trang          |
-| `h3`        | Display  | 28px (1.75rem)       | 700    | 1.2         | -0.01em  | Section                |
-| `h4`        | Display  | 22px (1.375rem)      | 700    | 1.3         | -0.01em  | Tiêu đề bài/card       |
-| `h5`        | Display  | 18px (1.125rem)      | 700    | 1.4         | —        | Sub-section            |
-| `h6`        | Body     | 16px (1rem)          | 700    | 1.5         | —        | Nhãn mạnh              |
-| `subtitle1` | Body     | 17px (1.0625rem)     | 500    | 1.6         | —        | Lead / mô tả           |
-| **`body1`** | Body     | **17px** (1.0625rem) | 400    | **1.75**    | 0        | **Nội dung bài học**   |
-| `body2`     | Body     | 15px (0.9375rem)     | 400    | 1.7         | 0        | Văn bản phụ            |
-| `body3`     | Body     | 13px (0.8125rem)     | 400    | 1.6         | —        | Meta nhỏ               |
-| `button`    | Body     | 15px                 | 600    | 1.4         | 0.01em   | Nút (không UPPERCASE)  |
-| `caption`   | Body     | 13px                 | 500    | 1.4         | —        | Chú thích              |
-| `caption1`  | Body     | 13px                 | 600    | 1.4         | 0.02em   | Nhãn nhấn              |
-| `caption2`  | Body     | 11px                 | 500    | 1.4         | 0.04em   | Nhãn nhỏ               |
-| `caption3`  | **Mono** | 10px                 | 500    | 1.4         | 0.06em   | Eyebrow / ID / số liệu |
+| Variant     | Font       | Size            | Weight | Line-height | Tracking | Dùng cho             |
+| ----------- | ---------- | ---------------- | ------ | ----------- | -------- | -------------------- |
+| `h1`        | Lora       | 44px (2.75rem)   | 700    | 1.15        | -0.015em | Hero title           |
+| `h2`        | Lora       | 34px (2.125rem)  | 700    | 1.2         | -0.01em  | Tiêu đề trang        |
+| `h3`        | Lora       | 27px (1.6875rem) | 700    | 1.25        | -0.005em | Section              |
+| `h4`        | Lora       | 22px (1.375rem)  | 600    | 1.3         | 0        | Tiêu đề bài/card     |
+| `h5`        | Body       | 18px (1.125rem)  | 800    | 1.4         | —        | Sub-section          |
+| `h6`        | Body       | 16px (1rem)      | 800    | 1.5         | —        | Nhãn mạnh            |
+| `subtitle1` | Body       | 17px (1.0625rem) | 600    | 1.6         | —        | Lead / mô tả         |
+| **`body1`** | Body       | **17px**         | 400    | **1.75**    | 0        | **Nội dung bài học** |
+| `body2`     | Body       | 15px             | 400    | 1.7         | 0        | Văn bản phụ          |
+| `body3`     | Body       | 13px             | 400    | 1.6         | —        | Meta nhỏ             |
+| `button`    | Body       | 15px             | 800    | 1.4         | 0.01em   | Nút (không UPPERCASE) |
+| `caption`   | Body       | 13px             | 600    | 1.4         | —        | Chú thích            |
+| `caption1`  | Body       | 13px             | 700    | 1.4         | 0.02em   | Nhãn nhấn            |
+| `caption2`  | Body       | 11px             | 600    | 1.4         | 0.04em   | Nhãn nhỏ             |
+| `caption3`  | **Mono**   | 10px             | 500    | 1.4         | 0.06em   | Eyebrow / ID / số liệu |
 
-> **body1 ở 17px + line-height 1.75** là quyết định có chủ đích cho việc đọc lâu — lớn hơn mức 16px thường thấy để giảm tải thị giác.
+> Nunito Sans mảnh hơn Lexend ở cùng weight → nhãn/nút dùng 600–800 (v1 dùng 500–600) để giữ độ chắc.
 
 ---
 
-## 3. Color Palette
+## 3. Color
 
-### Concept màu
+### Concept
 
-| Token   | Tên                     | Hex       | Ý nghĩa                                                         |
-| ------- | ----------------------- | --------- | --------------------------------------------------------------- |
-| Primary | **Focus** (Indigo)      | `#4F46E5` | Chiều sâu tư duy, sự tập trung, "hành động".                    |
-| Accent  | **Spark** (Amber-coral) | `#FB8C3C` | Khoảnh khắc "hiểu ra", năng lượng, khích lệ. Dùng **tiết chế**. |
-| Support | **Growth** (Mint)       | `#10A37A` | Tiến bộ, hoàn thành, đúng.                                      |
-| Ground  | Daylight                | `#F7F8FC` | Nền sáng phớt indigo.                                           |
-| Ink     | —                       | `#1B1D33` | Chữ chính: indigo-charcoal sâu (không phải đen thuần).          |
+| Token    | Tên                | Light main | Ý nghĩa                                                              |
+| -------- | ------------------ | ---------- | --------------------------------------------------------------------- |
+| Primary  | **Thông** (pine)   | `#1F5C43`  | Mái ấm, sự bền bỉ, hành động chính.                                    |
+| Accent   | **Son** (vermillion) | `#B93E22` | Điểm nhấn truyền thống — huy hiệu, khoảnh khắc đặc biệt. Dùng **cực tiết chế**. |
+| Tier     | **Rơm** (straw)    | `#C99339`  | **Dành riêng nhận diện Ultra/premium** (badge gói, khoá premium).      |
+| Ground   | **Linen**          | `#FAF7F2`  | Nền giấy ấm.                                                           |
+| Ink      | **Gỗ mun**         | `#24211B`  | Chữ chính: nâu-đen ấm (không phải đen thuần).                          |
 
-### Ramps (50 → 900)
+### Ramps (tầng 1 — `brand.config.ts`)
 
-**Indigo — "Focus" (primary)**
-`50 #EEF0FF` · `100 #E0E3FF` · `200 #C7CBFF` · `300 #A5A8FB` · `400 #7C7CF6` · `500 #5B5BF6` · **`600 #4F46E5` (primary.main)** · `700 #3F37C2` · `800 #312B94` · `900 #23215C`
+**Pine — "Thông" (primary)**
+`50 #EEF5F0` · `100 #D9EAE0` · `200 #B5D6C4` · `300 #8ABBA1` · `400 #5C9C7C` · `500 #38795B` · **`600 #1F5C43` (main)** · `700 #174935` · `800 #113828` · `900 #0C2A1E` · `950 #071D14`
 
-**Amber — "Spark" (secondary)**
-`50 #FFF5EC` · `100 #FFE7D2` · `200 #FFCEA6` · `300 #FFB179` · `400 #FD9A53` · **`500 #FB8C3C`** · `600 #E0701F` · `700 #B85716` · `800 #8A4214` · `900 #5C2D10`
+**Son — accent (secondary)**
+`50 #FBEEE9` · `100 #F7D9CE` · `200 #EFB4A0` · `300 #E68D6F` · `400 #DD6A47` · `500 #D34A2F` · **`600 #B93E22` (main)** · `700 #96311B` · `800 #732715` · `900 #521D10`
 
-**Mint — "Growth" (success)**
-`50 #E7FAF3` · `100 #C8F3E4` · `200 #92E6CA` · `300 #5BD4AC` · `400 #27BC8F` · **`500 #10A37A`** · `600 #0B7C5C` · `700 #0A6149` · `800 #0A4A39` · `900 #08332A`
+**Straw — "Rơm" (Ultra/premium)**
+`50 #FBF4E4` · `100 #F6E7C6` · `200 #EDD298` · `300 #E1B966` · `400 #D5A44A` · **`500 #C99339` (main)** · `600 #A67526` · `700 #82591D` · `800 #604214` · `900 #422D0E`
 
-**Neutral** (sắc indigo/lavender rất nhẹ — UI không bao giờ "xám phẳng")
-`0 #FFFFFF` · `50 #F7F8FC` · `100 #EEF0F8` · `200 #E2E5F1` · `300 #CBD0E3` · `400 #A6ADC8` · `500 #7E86A6` · `600 #5A6184` · `700 #3F4566` · `800 #282C46` · `900 #181A2E` · `950 #0F1020`
+**Linen — neutral** (ấm, phớt xanh-be — UI không bao giờ "xám lạnh")
+`0 #FFFFFF` · `50 #FAF7F2` · `100 #F2EEE6` · `200 #E7E1D6` · `300 #D3CCBD` · `400 #B0A997` · `500 #8A8371` · `600 #6B6557` · `700 #4E4A3F` · `800 #33302A` · `900 #211F1B` · `950 #141813`
 
-### Semantic mapping (MUI palette)
+**Feedback** (tách bạch khỏi màu thương hiệu — success ≠ pine, error ≠ son):
+- **Leaf (success):** `50 #E9F6EE` · `100 #CDEBD9` · `300 #6FBE8F` · **`500 #23814B`** · `700 #1A5E38` — xanh lá tươi, sáng-bão-hoà hơn hẳn pine trầm.
+- **Crimson (error):** `50 #FAEBEE` · `100 #F4CFD6` · `300 #DE7387` · **`500 #BE2E44`** · `700 #8F2334` — đỏ lạnh, tách khỏi son cam-đỏ.
+- **Straw = warning** (dùng chung ramp Rơm; contrastText nâu sẫm `#2E2410`).
+- **Lake (info):** `50 #EAF2F8` · `100 #CFE2EF` · `300 #78A9C8` · **`500 #2E6D95`** · `700 #22526F`.
 
-| MUI role            | Light     | Dark      | Ghi chú                                                                                                     |
-| ------------------- | --------- | --------- | ----------------------------------------------------------------------------------------------------------- |
-| `primary`           | `#4F46E5` | `#8B8FF7` | Text trắng đạt AA.                                                                                          |
-| `secondary` (Spark) | `#FB8C3C` | `#FFA968` | **contrastText tối** (`#2A1400`) — amber cần chữ tối. Dùng cho badge/nhấn nhỏ, không cho nút lớn full-fill. |
-| `success`           | `#10A37A` | `#3FD9B0` | Tiến độ, trạng thái đúng.                                                                                   |
-| `warning`           | `#F5A524` | `#FFC65C` | Gold, tách biệt với Spark.                                                                                  |
-| `error`             | `#E5484D` | `#FF8A8F` | Rose.                                                                                                       |
-| `info`              | `#3E8BFF` | `#6FA8FF` | Sky, tách khỏi indigo của primary.                                                                          |
+### Semantic mapping (tầng 2 → MUI palette)
 
-### Surfaces
-
-|                             | Light     | Dark      |
-| --------------------------- | --------- | --------- |
-| `background.default` (page) | `#F7F8FC` | `#0F1020` |
-| `background.paper` (card)   | `#FFFFFF` | `#181A2E` |
-| `background.body` (raised)  | `#EEF0F8` | `#21243C` |
-| `divider`                   | `#E2E5F1` | `#2C3052` |
-| `text.primary`              | `#1B1D33` | `#ECEEF8` |
-| `text.secondary`            | `#5A6184` | `#9AA0C2` |
+| Vai trò                     | Light                          | Dark                             | Contrast (đã kiểm) |
+| --------------------------- | ------------------------------ | -------------------------------- | ------------------- |
+| `primary.main`              | `#1F5C43` (chữ trắng)          | `#8CC3A4` (chữ `#101510`)        | 7.9:1 / 8.4:1 ✓     |
+| `secondary.main` (Son)      | `#B93E22` (chữ trắng)          | `#E68D6F` (chữ `#2A130B`)        | 5.6:1 ✓             |
+| `success.main`              | `#23814B`                      | `#6FCE96` (chữ tối)              | 4.9:1 ✓             |
+| `warning.main` (Rơm)        | `#C99339` (chữ `#2E2410`)      | `#E1B966` (chữ tối)              | 5.5:1 ✓             |
+| `error.main`                | `#BE2E44`                      | `#F08A97` (chữ tối)              | 5.7:1 ✓             |
+| `info.main`                 | `#2E6D95`                      | `#7FB3D6` (chữ tối)              | 5.6:1 ✓             |
+| `background.default` (page) | `#FAF7F2` linen                | `#141813` đêm rừng               |                     |
+| `background.paper` (card)   | `#FFFFFF`                      | `#1F241E`                        |                     |
+| `background.body` (raised)  | `#F2EEE6`                      | `#262C25`                        |                     |
+| `divider` / border.subtle   | `#E7E1D6`                      | `#2A302A`                        |                     |
+| `text.primary`              | `#24211B`                      | `#EAEDE6`                        | ~14:1 ✓             |
+| `text.secondary`            | `#6B6557`                      | `#969B8E`                        | 5.8:1 ✓             |
+| `text.disabled`             | `#B0A997`                      | `#6E7367`                        |                     |
+| action.hover/selected/focus | `rgba(31,92,67,.06/.10/.18)`   | `rgba(140,195,164,.10/.16/.24)`  |                     |
+| Ultra badge (`plan.ultra`)  | bg `#F6E7C6` / chữ `#82591D`   | bg `#38301D` / chữ `#E4C87E`     |                     |
 
 ### Quy tắc dùng màu
 
-- **Indigo (primary)** dẫn dắt mọi hành động chính, link, focus ring, trạng thái active.
-- **Spark (amber)** chỉ cho điểm nhấn nhỏ: highlight "đã hiểu", badge nổi bật, progress spark. **Tối đa một điểm Spark "ở cường độ cao" mỗi màn hình** — đó là nơi tiêu xài sự táo bạo.
-- **Mint** dành cho tiến bộ/đúng; đừng dùng như màu trang trí chung.
-- Nền lớn luôn là neutral/surface; màu thương hiệu xuất hiện trên chi tiết, không phủ kín.
+- **Pine (primary)** dẫn dắt mọi hành động chính, link, focus ring, trạng thái active, progress.
+- **Son** chỉ cho điểm nhấn hiếm: huy hiệu thành tích, dấu hoàn thành đặc biệt, khoảnh khắc "chúc mừng". **Tối đa một điểm Son cường độ cao mỗi màn hình.** Son KHÔNG phải màu lỗi — lỗi dùng Crimson.
+- **Rơm** là **màu định danh tier premium/Ultra** (badge gói, lock icon, pricing highlight) — không dùng trang trí chung; ngoài ngữ cảnh tier thì Rơm = warning.
+- **Leaf** chỉ cho tiến bộ/đúng; **Crimson** chỉ cho lỗi/nguy hiểm.
+- Nền lớn luôn là linen/surface; màu thương hiệu xuất hiện trên chi tiết, không phủ kín.
 
 ---
 
-## 4. Spacing Scale
+## 4. Spacing — cơ sở 4px (giữ nguyên v1)
 
-Cơ sở **4px**. (Lưu ý kỹ thuật: MUI `spacing(1)` giữ mặc định **8px** để không rescale các `sx` đang có — scale dưới đây là tham chiếu thiết kế, expose qua `tokens.space`.)
+`0 · px=1 · 2 · 4 · 6 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48 · 64 · 80 · 96 · 128`
+(MUI `spacing(1)` giữ mặc định **8px** — không rescale `sx` hiện có.) Nhịp: trong component 4–8–12–16; giữa block 24–48; section lớn 64–96.
 
-`0` · `px=1` · `2` · `4` · `6` · `8` · `12` · `16` · `20` · `24` · `32` · `40` · `48` · `64` · `80` · `96` · `128`
+## 5. Border radius (giữ nguyên v1)
 
-Nhịp khuyến nghị: trong component dùng 4–8–12–16; giữa các block dùng 24–48; section lớn 64–96.
+`xs 6` (chip) · `sm 10` (button, input) · `md 14` (card — theme default) · `lg 20` (modal) · `xl 28` (hero) · `pill 9999`.
 
----
+## 6. Elevation
 
-## 5. Border Radius
-
-Mềm, thân thiện, premium. (`tokens.radius`; MUI `shape.borderRadius` = **14px**.)
-
-| Token  | px   | Dùng cho                 |
-| ------ | ---- | ------------------------ |
-| `xs`   | 6    | chip, tag, control nhỏ   |
-| `sm`   | 10   | button, input            |
-| `md`   | 14   | **card (default theme)** |
-| `lg`   | 20   | modal, panel lớn         |
-| `xl`   | 28   | hero, feature block      |
-| `pill` | 9999 | pill, avatar, toggle     |
+Bóng **mềm, ám nâu-xanh rừng** `rgba(28,36,28,…)` (light) thay bóng indigo của v1; dark dùng đen sâu. Sinh 25 cấp trong `theme.ts` (`buildShadows`). Elevation 1–3 card/chip · 6–8 popover · 12+ modal/drawer.
 
 ---
 
-## 6. Elevation (Shadows)
+## 7. Layout (giữ nguyên v1 — các quyết định D-83/D-84/D-87 vẫn hiệu lực)
 
-Bóng **mềm, ám indigo** (`rgba(35,33,92,…)`) thay cho bóng xám mặc định của MUI → cảm giác "ánh sáng ban ngày" và premium. Sinh tự động 25 cấp trong `theme.ts` (`buildShadows`). Dark mode dùng bóng đen sâu hơn.
+| Token     | px   | Dùng cho                                |
+| --------- | ---- | ---------------------------------------- |
+| `reading` | 720  | Cột đọc bài học (~70 ký tự/dòng)         |
+| `content` | 1080 | Cột nội dung chuẩn                       |
+| `wide`    | 1280 | Khung shell tối đa                       |
+| `gutter`  | 24   | Khoảng cách lưới                         |
 
-Dùng `elevation` thấp (1–3) cho card/chip, 6–8 cho popover/menu, 12+ cho modal/drawer.
+- Breakpoints mặc định MUI. Bài học giới hạn `reading`; ảnh/quote có thể tràn rộng hơn.
+- Header là **overlay trong suốt** (fixed, không nền/viền riêng); logo trái, `UtilityControls` phải; shell chừa `padding-top = 64px`. Ẩn ở `/` và `/courses/<slug>` (player tự dựng chrome).
 
----
+### 7.1 Page-shell chuẩn — bắt buộc cho mọi page quản lý
 
-## 7. Layout
+Áp dụng `/admin`, `/teach`, `/account` và mọi khu quản lý sau này (D-83/D-84):
 
-| Token     | px   | Dùng cho                                              |
-| --------- | ---- | ----------------------------------------------------- |
-| `reading` | 720  | **Cột đọc bài học** (~70 ký tự/dòng — measure tối ưu) |
-| `content` | 1080 | Cột nội dung chuẩn (list, grid)                       |
-| `wide`    | 1280 | Khung shell tối đa                                    |
-| `gutter`  | 24   | Khoảng cách lưới                                      |
+1. **Global Header** (overlay).
+2. **Area SectionNav** (`src/components/SectionNav`) trong `layout.tsx` của khu — không phải breadcrumb; mục active = pill primary (contained), active theo longest-prefix; mỗi mục là một route thật.
+3. **`PageContainer tier`** — `reading 720` / `content 1080` / `wide 1280`; khu quản lý mặc định `wide`.
+4. **`PageHeader`** — (eyebrow mono) → title `h3` trái · action chính phải → subtitle render `ModernAlert severity="info"`.
+5. **Content** — stack dọc, gap 24.
 
-- Breakpoints giữ mặc định MUI: `xs 0 · sm 600 · md 900 · lg 1200 · xl 1536`.
-- Bài học giới hạn ở `reading` (720px) để giữ độ dài dòng dễ đọc; ảnh/quote có thể "tràn" rộng hơn để tạo nhịp.
-- Header là **overlay trong suốt** (`position: fixed`, không nền/viền/blur riêng) nổi trên nội dung — page background liền mạch edge-to-edge, không tạo "vùng surface" thứ hai. Logo bên trái, cụm control (`UtilityControls`: weather/clock · ngôn ngữ · theme · noti · account) bên phải. Shell chừa `padding-top = HEADER_HEIGHT (64px)` để nội dung bắt đầu dưới header và cuộn xuyên qua. Cụm control là **một component dùng chung** — Landing & course player compose lại (bật/tắt từng item) thay vì code lại. Ẩn ở `/` (Landing) và `/courses/<slug>` (player tự dựng chrome riêng).
+URL: mỗi mục nav = route con; refactor từ tab-state giữ link cũ bằng redirect. Ngoại lệ: Landing `/` và player `/courses/<slug>` tự dựng chrome.
 
-### 7.1 Page-shell chuẩn — **bắt buộc cho mọi page quản lý**
+### 7.2 Tìm kiếm & phân trang — luôn server-side, URL-driven (D-87)
 
-> Áp dụng cho `/admin`, `/teach`, `/account` và **mọi khu quản lý thêm về sau**. Không tự dựng `maxWidth`/`Container`/header rời rạc — dùng đúng 3 component dùng chung dưới đây. (Quyết định: Decision Log D-83/D-84 ở north star.)
-
-**Cấu trúc một khu quản lý (xếp từ trên xuống):**
-
-1. **Global Header** (overlay trong suốt, đã có — §7).
-2. **Area SectionNav** — `src/components/SectionNav` đặt trong `layout.tsx` của khu, **không phải breadcrumb**. Một wrapper mỏng bind nhãn i18n (mẫu: `AdminNav` / `TeachNav` / `AccountNav`). Thanh full-bleed trong suốt + divider dưới, inner căn `wide`; mục active = pill indigo (contained); active theo **longest-prefix** của URL. Mỗi mục là **một route thật** (vd `/account/payment`), không phải tab-state. Scope = tên khu (mono, in hoa).
-3. **`PageContainer tier`** — `src/components/PageContainer`. Ba tier đọc thẳng từ `tokens.layout`: `reading 720` (form/đọc một cột) · `content 1080` (detail/editor) · `wide 1280` (list/bảng/dashboard). Gutter cố định `px {16,24}` + `py 40`. **Mặc định khu quản lý dùng `wide`** để cả 3 khu đồng bộ chiều rộng.
-4. **`PageHeader`** — `src/components/PageHeader`. Anatomy: (eyebrow mono tuỳ chọn) → hàng **title (luôn `h3`) bên trái · action chính bên phải** → **subtitle** ngay dưới. **Subtitle render dạng `ModernAlert severity="info"`** (banner info full-width, không phải `Typography` xám nữa) để mọi trang có cùng một kiểu mô tả. **Mỗi trang chính nên truyền `subtitle`** mô tả ngắn mục đích trang. **Không dùng breadcrumb cho khu quản lý** (SectionNav lo điều hướng); breadcrumb chỉ còn cho trang detail sâu nếu thật sự cần.
-5. **Content** — stack dọc, `gap 24`.
-
-**Quy ước URL:** mỗi mục nav = một route con. Nếu refactor từ tab-state sang route, **giữ link cũ sống** bằng redirect (vd `/account?tab=certificates` → `/account/certificates`).
-
-**Ngoại lệ có chủ đích:** Landing (`/`) full-bleed tự dựng chrome; course player (`/courses/<slug>`) tự dựng chrome riêng.
-
-### 7.2 Tìm kiếm & phân trang — **luôn server-side, URL-driven**
-
-> Bắt buộc cho **mọi page có danh sách/bảng**. **Không** `.filter()`/`.slice()` toàn bộ dataset ở client. Reference: `/admin/users` + `/teach/students`. (Quyết định: Decision Log D-87.)
-
-Một list page chuẩn gồm 3 mảnh:
-
-1. **Server page** đọc `searchParams` (`q`, các filter, `page`), dựng Prisma `where`, query với **`skip`/`take` + một `count`**, rồi truyền **dữ liệu đã serialize** + `page`/`total`/`pageSize` xuống view. Page hit DB giữ `runtime = "nodejs"` + `dynamic = "force-dynamic"`.
-2. **Client toolbar** (vd `UsersToolbar`/`StudentsToolbar`) chứa ô tìm kiếm + select filter; mọi thay đổi **đẩy URL** bằng `router.push("/path?…")`. Đổi search/filter thì **bỏ `page`** (tự về trang 1). Search text thường commit khi Enter / clear.
-3. **`<ModernPagination>`** (`src/components/ModernPagination`) — pager dùng chung, **href-driven**: mỗi trang là một `<Link>` (props serializable, render được thẳng từ Server Component), tự **giữ lại các query param khác** (search, filter); trang 1 bỏ param cho URL gọn. Caption "x–y / z" qua `common.pageInfo`. Mặc định page size do page quyết định (vd roster giáo viên = 5).
-
-**Vì sao:** scale với dataset lớn (DB lo lọc/cắt trang, không ship cả bảng xuống client), URL chia sẻ/bookmark được, SSR đúng, và đồng nhất một pattern cho mọi khu.
-
-**Ngoại lệ:** danh sách **nhỏ, có trần tự nhiên** và không phân trang (vd lưới category ở `/courses`) có thể lọc bằng form GET server-side mà không cần `ModernPagination` — nhưng vẫn **không lọc ở client**.
+Bắt buộc cho mọi page danh sách/bảng — không `.filter()`/`.slice()` cả dataset ở client. 3 mảnh: **server page** đọc `searchParams` → Prisma `where` + `skip/take` + `count`; **client toolbar** đẩy URL bằng `router.push` (đổi filter thì bỏ `page`); **`<ModernPagination>`** href-driven, giữ query param khác. Ngoại lệ: danh sách nhỏ có trần tự nhiên có thể lọc bằng form GET server-side, vẫn không lọc client.
 
 ---
 
-## 8. Motion
+## 8. Motion (giữ nguyên v1)
 
-Nhẹ, có chủ đích — chuyển động để hỗ trợ hiểu, không để "cho đẹp" (`tokens.motion`).
+`fast 120ms` (hover) · `base 200ms` (fade) · `slow 320ms` (panel) · ease `cubic-bezier(0.2, 0.8, 0.2, 1)`. Luôn tôn trọng `prefers-reduced-motion`; ưu tiên một chuyển động dàn dựng tốt.
 
-| Token  | Giá trị                                                               |
-| ------ | --------------------------------------------------------------------- |
-| `fast` | 120ms (hover, nhấn)                                                   |
-| `base` | 200ms (chuyển trạng thái, fade)                                       |
-| `slow` | 320ms (panel, drawer)                                                 |
-| `ease` | `cubic-bezier(0.2, 0.8, 0.2, 1)` — overshoot nhẹ, cảm giác thân thiện |
+## 9. Component conventions (set trong theme)
 
-Luôn tôn trọng `prefers-reduced-motion`. Ưu tiên **một** chuyển động được dàn dựng tốt hơn nhiều hiệu ứng rải rác.
-
----
-
-## 9. Component conventions (đã set trong theme)
-
-- **Button**: `textTransform: none` (không UPPERCASE), radius 10px, weight 600, `disableElevation`.
-- **Chip**: radius 6px, weight 500.
-- **Paper/Card**: radius 14px.
-- **Focus ring**: viền 2px màu primary + offset 2px trên mọi `:focus-visible` (a11y).
-- **Selection**: nền indigo nhạt.
-- Bo `WebkitFontSmoothing: antialiased` cho webfont mượt.
+- **Button**: `textTransform: none`, radius 10px, weight **800**, `disableElevation`.
+- **Chip**: radius 6px, weight 600.
+- **Paper/Card**: radius 14px; card mặc định trắng trên nền linen + border `divider` mảnh (thay vì chỉ dựa bóng).
+- **Focus ring**: 2px primary + offset 2px trên `:focus-visible`.
+- **Selection**: nền pine 100 (`#D9EAE0`) / dark `rgba(140,195,164,.30)`.
+- `WebkitFontSmoothing: antialiased`.
 
 ---
 
-## 10. Shared primitives & patterns (reuse-first)
+## 10. Shared primitives & patterns (reuse-first — giữ nguyên v1)
 
-> **Quy tắc số 1:** trước khi tạo component chung mới dưới `src/components/`, **tìm xem đã có chưa**.
-> Nếu gần đúng → **mở rộng (thêm prop) và hỏi user**, không fork bản gần-trùng (xem CLAUDE.md).
+> Trước khi tạo component chung mới dưới `src/components/`, **tìm xem đã có chưa**; gần đúng → mở rộng (thêm prop) và hỏi user, không fork (CLAUDE.md).
 
-**Primitive dùng chung — luôn ưu tiên:**
+Primitive ưu tiên: `ModernFormDrawer` (+`DrawerSection`, `FieldLabel`) · `ModernHelpTooltip` (tooltip duy nhất) · `StatStrip`/`Stat` · `SaveStatus` · `ModernDialog`/`ModernAlert`/`ModernTextField` · `ModernTable` (không hand-roll `<Table>`) · `ModernPagination` · `ModernPremiumFeature` (lock badge — dùng màu **Rơm**) · `QUESTION_TYPE_META`+`QuestionTypeIcon`.
 
-| Primitive                                                      | Dùng cho                                                                                                                           |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `ModernFormDrawer` (+ `DrawerSection`, `FieldLabel`)           | Drawer form bên phải (thông tin khoá học, bài học): header · body cuộn · footer                                                    |
-| `FieldLabel`                                                   | Nhãn field trong drawer: tên + `*` bắt buộc + tooltip; dùng **trên** input (không dùng floating label)                             |
-| `ModernHelpTooltip`                                            | **Tooltip duy nhất** (variant help/info/warning/error; `bare` cho hint cạnh nhãn; `html` cho nội dung giàu). Không tạo tooltip mới |
-| `StatStrip` (+ `Stat`)                                         | Thanh thống kê/tóm tắt (course editor, lesson editor)                                                                              |
-| `SaveStatus`                                                   | Chỉ báo trạng thái lưu: chấm cam "chưa lưu" / check xanh "đã đồng bộ/đã lưu"                                                       |
-| `ModernDialog`, `ModernAlert`, `ModernTextField`               | Dialog / alert / input chuẩn                                                                                                       |
-| `QUESTION_TYPE_META` + `QuestionTypeIcon` (`components/quiz/`) | Bản sắc màu + icon theo loại câu hỏi (dùng chung editor card & thống kê)                                                           |
+Pattern bắt buộc:
 
-**Pattern bắt buộc bám theo:**
-
-- **Bản sắc màu theo "loại" (typed entity):** mọi thực thể có phân loại (loại bài học, loại câu hỏi) định nghĩa **một** map `*_META = { palette, icon }` dùng chung mọi nơi (card, thống kê, breakdown). Render = **viền màu trái 4px** (`&::before`) + **ô icon tô nền nhạt** (`alpha(main, .12/.24)`) + **nhãn in màu**.
-  - Loại bài học: READING=primary · VIDEO=error · QUIZ=secondary · DISCUSSION=success.
-  - Loại câu hỏi: SINGLE=primary · MULTIPLE=info · TRUE_FALSE=secondary · FILL_BLANK=success · MATCHING=error.
-- **Thanh thống kê:** `StatStrip` chứa các `Stat` (ô icon nền nhạt + số + nhãn). Phần mở rộng (progress, phân bố) là child `flexBasis: "100%"`.
-- **Breakdown = thanh phân đoạn + chú giải chấm màu**, KHÔNG phải dãy chip có khung. Dải tỉ lệ theo số lượng + legend `● nhãn số`.
-- **Form drawer:** chia `DrawerSection` theo nhóm; field nào cũng có `FieldLabel` (+ tooltip) phía trên; footer ghim nút Lưu/Đóng.
-- **Trạng thái lưu:** luôn hiện `SaveStatus`; **chặn lưu** khi input không hợp lệ kèm thông báo inline rõ ràng.
-- **Card có header:** badge số/icon + tiêu đề màu; hành động phụ (sửa/xoá) ẩn, hiện khi hover; sắp xếp bằng kéo–thả (dnd-kit) cho danh sách.
+- **Bản sắc màu theo "loại"**: map `*_META = { palette, icon }` dùng chung; render = viền trái 4px + ô icon nền nhạt `alpha(main,.12/.24)` + nhãn in màu. Loại bài học: READING=primary · VIDEO=error · QUIZ=secondary · DISCUSSION=success. Loại câu hỏi: SINGLE=primary · MULTIPLE=info · TRUE_FALSE=secondary · FILL_BLANK=success · MATCHING=error.
+- **Breakdown** = thanh phân đoạn + chú giải chấm màu, không phải dãy chip.
+- **Form drawer**: `DrawerSection` theo nhóm; mọi field có `FieldLabel` phía trên; footer ghim Lưu/Đóng; luôn hiện `SaveStatus`; chặn lưu khi invalid.
+- **Card có header**: badge số/icon + tiêu đề màu; hành động phụ hiện khi hover; sort bằng dnd-kit.
 
 ---
 
 ## 11. Checklist khi thêm UI mới
 
-- [ ] **Tìm primitive sẵn có** (mục 10) trước khi tự dựng; không tạo component chung trùng.
-- [ ] Màu lấy từ `theme.palette.*` / `tokens`, **không** hex rời.
-- [ ] Chữ dùng `variant` có sẵn; nội dung đọc dùng `body1` (17px).
-- [ ] Spacing theo nhịp 4/8/12/16/24/48.
-- [ ] Radius theo thang `tokens.radius`.
-- [ ] Hoạt động ở cả light & dark; kiểm contrast (AA cho text).
-- [ ] Tôn trọng `prefers-reduced-motion`.
-- [ ] Tiếng Việt hiển thị đúng dấu (Be Vietnam Pro / Lexend đều phủ `vietnamese`).
+- [ ] Tìm primitive sẵn có (mục 10) trước khi tự dựng.
+- [ ] Màu lấy từ **tầng semantic** (`theme.palette.*` / `theme.vars.*`), không hex rời, không gọi ramp primitive trực tiếp.
+- [ ] Lora chỉ ở h1–h4; nội dung đọc dùng `body1` (17px).
+- [ ] Spacing 4/8/12/16/24/48; radius theo `tokens.radius`.
+- [ ] Hoạt động cả light & dark; contrast AA cho text.
+- [ ] Tôn trọng `prefers-reduced-motion`; mọi chữ qua i18n (vi/en).
+- [ ] Rơm chỉ dùng cho tier premium/Ultra hoặc warning — không trang trí.
+
+---
+
+## 12. Theming 2 cấp (mới trong v2 — D-125)
+
+### Cấp 1 — Owner re-theme (một file)
+
+Toàn bộ ramp + font khai báo trong `src/styles/brand.config.ts`. Đổi thương hiệu = sửa file này; semantic layer, MUI theme, email templates (`src/lib/email/templates.ts`) và cert generator (`src/lib/cert-generator.ts`) đều đọc từ đây — không sửa component nào.
+
+### Cấp 2 — Giáo viên tùy biến khoá học (feature bán gói)
+
+Gate bằng feature **`customize_appearance`** (premium+) hiện có; lưu trong `CourseSetting` (mở rộng). Giáo viên chọn:
+
+- **Màu nhấn khoá học** từ **whitelist 8 accent** đã kiểm AA (không nhập hex tự do): `pine` (mặc định) · `son #B93E22` · `straw #A67526` · `lake #2E6D95` · `plum #6D4396` · `moss #5B7C34` · `rose #B14E63` · `slate #5A6470` (mỗi accent có cặp light/dark).
+- **Banner** + **nền player** (bgType color/image — đã có từ D-121).
+
+Kỹ thuật: player root set các biến `--lh-course-accent-*` (scoped, chỉ nhóm biến whitelist) — validate server-side theo danh sách trên, không inject CSS tự do, không đổi layout. Ngoài player, accent xuất hiện ở course card (viền/chip) để khoá "có màu riêng" ngay từ catalog.
+
+### Hiệu năng
+
+Font self-host qua `next/font` (subset `vietnamese` — build fail nếu khai sai, safety net); CSS variables đổi theme không re-create Emotion theme; dark mode qua `data-color-scheme` không SSR flash; không thêm dependency ngoài font.
