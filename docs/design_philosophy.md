@@ -193,7 +193,7 @@ Bắt buộc cho mọi page danh sách/bảng — không `.filter()`/`.slice()` 
 
 > Trước khi tạo component chung mới dưới `src/components/`, **tìm xem đã có chưa**; gần đúng → mở rộng (thêm prop) và hỏi user, không fork (CLAUDE.md).
 
-Primitive ưu tiên: `ModernFormDrawer` (+`DrawerSection`, `FieldLabel`) · `ModernHelpTooltip` (tooltip duy nhất) · `StatStrip`/`Stat` · `SaveStatus` · `ModernDialog`/`ModernAlert`/`ModernTextField` · `ModernTable` (không hand-roll `<Table>`) · `ModernPagination` · `ModernPremiumFeature` (lock badge — dùng màu **Rơm**) · `QUESTION_TYPE_META`+`QuestionTypeIcon`.
+Primitive ưu tiên: `ModernFormDrawer` (+`DrawerSection`, `FieldLabel`) · `ModernHelpTooltip` (tooltip duy nhất) · `StatStrip`/`Stat` · `SaveStatus` · `ModernDialog`/`ModernAlert`/`ModernTextField` · `ModernTable` (không hand-roll `<Table>`) · `ModernPagination` · `ModernPremiumFeature` (lock badge — dùng màu **Rơm**) · `ModernFavoriteButton` (tim yêu thích — tim đầy màu **Son**, optimistic, an toàn trong card có Link) · `ModernShareButton` (share sheet / copy link + toast, có `privateNotice` cho khoá riêng tư) · `QUESTION_TYPE_META`+`QuestionTypeIcon`.
 
 Pattern bắt buộc:
 
