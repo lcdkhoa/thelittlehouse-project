@@ -405,3 +405,52 @@ export const planFeatureSetSchema = z.object({
   enabled: z.boolean(),
   value: z.string().trim().min(1).nullable().optional(),
 });
+
+// ─── Certificates ─────────────────────────────────────────────────────────────
+const hexColor = z
+  .string()
+  .trim()
+  .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "must be a hex color");
+
+export const CERT_LANGS = ["vi", "en"] as const;
+export const CERT_MODES = ["builtin", "custom"] as const;
+
+// PUT /api/courses/[id]/certificate. All optional so the client can patch.
+export const certConfigSchema = z
+  .object({
+    enabled: z.boolean(),
+    language: z.enum(CERT_LANGS),
+    mode: z.enum(CERT_MODES),
+    templateId: z.string().trim().min(1).nullable(),
+    accentColor: hexColor.nullable(),
+    logoKey: z.string().trim().min(1).nullable(),
+    signatureKey: z.string().trim().min(1).nullable(),
+    issuerName: z.string().trim().max(120).nullable(),
+    issuerTitle: z.string().trim().max(120).nullable(),
+    // Phase B (accepted but unused until B ships):
+    uploadKey: z.string().trim().min(1).nullable(),
+    uploadType: z.enum(["image", "pdf"]).nullable(),
+    anchors: z
+      .array(
+        z.object({
+          field: z.enum(["studentName", "completionDate", "courseTitle", "credentialId", "qr"]),
+          x: z.number().min(0).max(1),
+          y: z.number().min(0).max(1),
+          fontSize: z.number().min(0).max(1),
+          color: hexColor,
+          align: z.enum(["left", "center", "right"]),
+          font: z.enum(["serif", "sans", "script"]),
+        }),
+      )
+      .nullable(),
+  })
+  .partial();
+
+export const certRevokeRequestSchema = z.object({
+  certificateId: z.string().trim().min(1),
+  reason: z.string().trim().min(3).max(1000),
+});
+
+export const certRevokeResolveSchema = z.object({
+  action: z.enum(["approve", "reject"]),
+});

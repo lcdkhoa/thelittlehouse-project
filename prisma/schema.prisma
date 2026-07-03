@@ -62,6 +62,7 @@ model User {
   notificationPreference NotificationPreference?
   orders            Order[]
   subscriptionEvents SubscriptionEvent[]
+  certificates  Certificate[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -345,6 +346,8 @@ model Course {
   enrollments Enrollment[]
   invites     CourseInvite[]
   settings    CourseSetting[]
+  certConfig   CourseCertConfig?
+  certificates Certificate[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -411,6 +414,80 @@ model CourseSetting {
   @@unique([userId, courseId])
   @@index([courseId])
   @@map("course_settings")
+  @@schema("littlehouse")
+}
+
+// Per-course certificate configuration (1:1 with Course). The `enabled` toggle
+// is gated on the course OWNER's Ultra tier (feature course_certificate). See
+// docs/superpowers/specs/2026-07-03-course-certificates-design.md.
+model CourseCertConfig {
+  id           String   @id @default(cuid())
+  courseId     String   @unique
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enabled      Boolean  @default(false)
+  language     String   @default("vi") // "vi" | "en"
+  mode         String   @default("builtin") // "builtin" | "custom"
+  // Built-in branding
+  templateId   String?
+  accentColor  String?
+  logoKey      String?
+  signatureKey String?
+  issuerName   String?
+  issuerTitle  String?
+  // Custom upload (Phase B)
+  uploadKey    String?
+  uploadType   String? // "image" | "pdf"
+  anchors      Json?   // [{ field, x, y, fontSize, color, align, font }] normalized 0..1
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("course_cert_configs")
+  @@schema("littlehouse")
+}
+
+// An issued certificate — an immutable snapshot for download + public verify.
+model Certificate {
+  id          String    @id @default(cuid())
+  code        String    @unique // public credential code, e.g. LH-7K3D-9QX2
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // Snapshots frozen at issue time.
+  studentName String
+  courseTitle String
+  issuerName  String?
+  language    String    @default("vi")
+  fileKey     String // R2 object key of the PDF
+  issuedAt    DateTime  @default(now())
+  revoked     Boolean   @default(false)
+  revokedAt   DateTime?
+  revokedById String?
+  revocationRequests CertRevocationRequest[]
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@map("certificates")
+  @@schema("littlehouse")
+}
+
+// Teacher-submitted request to revoke a certificate; resolved by an admin.
+// requestedById / resolvedById are plain user ids (no relation, mirrors
+// AdminAuditLog.actorId).
+model CertRevocationRequest {
+  id            String      @id @default(cuid())
+  certificateId String
+  certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+  requestedById String
+  reason        String
+  status        String      @default("pending") // "pending" | "approved" | "rejected"
+  resolvedById  String?
+  resolvedAt    DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([certificateId])
+  @@index([status])
+  @@map("cert_revocation_requests")
   @@schema("littlehouse")
 }
 
@@ -560,9 +637,6 @@ model Enrollment {
   course        Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
   // Resume pointer — last lesson the learner opened.
   lastLessonId String?
-  // Completion certificate: R2 URL (null = not yet earned).
-  certUrl      String?
-  certIssuedAt DateTime?
   enrolledAt   DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
 

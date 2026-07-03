@@ -130,7 +130,6 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
             select: {
               id: true,
               enrolledAt: true,
-              certUrl: true,
               lastLessonId: true,
             },
           }
@@ -139,16 +138,14 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
 
-  // 4. Fetch user's most recently active in-progress course (for Resume Hero section)
-  const activeEnrollment = user
-    ? await prisma.enrollment.findFirst({
-        where: {
-          userId: user.id,
-          certUrl: null, // in progress (no certificate yet)
-        },
-        orderBy: {
-          updatedAt: "desc",
-        },
+  // 4. Fetch the user's most recent enrollments and pick the most recent one that
+  //    is not yet 100% complete (for the Resume Hero section). Completion is now
+  //    derived from lesson progress, not certificate presence.
+  const recentEnrollments = user
+    ? await prisma.enrollment.findMany({
+        where: { userId: user.id },
+        orderBy: { updatedAt: "desc" },
+        take: 8,
         include: {
           course: {
             select: {
@@ -176,7 +173,11 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
           },
         },
       })
-    : null;
+    : [];
+  const activeEnrollment =
+    recentEnrollments.find(
+      (e) => computeCourseProgress(e.course.modules, completedLessonIdsSet).percent < 100,
+    ) ?? null;
 
   // Calculate active enrollment progress if exists
   const activeProgress = activeEnrollment

@@ -1,51 +1,79 @@
 import "server-only";
+import { randomUUID } from "crypto";
 import { GetObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { deleteObject, getR2Bucket, getR2Client } from "./cloudflare-bucket";
 
 /**
- * R2 storage helpers for completion certificates.
- *
- * Certs are stored under `certs/{userId}/{courseId}.pdf` — the same bucket
- * used for lesson bodies. Access is always via presigned URLs (1-hour TTL)
- * so the bucket never needs to be public.
+ * R2 storage helpers for certificates. Two families of objects, both in the
+ * shared bucket used for lesson bodies:
+ *   - issued PDFs:     certs/issued/<certId>.pdf
+ *   - branding assets: certs/branding/<courseId>/<kind>-<uuid>.<ext>
+ *   - custom templates: certs/templates/<courseId>/template-<uuid>.<ext> (Phase B)
+ * Access is always via short-lived presigned URLs (bucket is never public).
  */
 
-export function certObjectKey(userId: string, courseId: string): string {
-  return `certs/${userId}/${courseId}.pdf`;
+export function certFileKey(certId: string): string {
+  return `certs/issued/${certId}.pdf`;
 }
 
-/**
- * Uploads a PDF buffer to R2 and returns the object key.
- * Overwrites any existing cert for this user+course (idempotent).
- */
-export async function uploadCert(
-  userId: string,
+export function brandingKey(
   courseId: string,
-  pdfBuffer: Buffer,
-): Promise<string> {
-  const key = certObjectKey(userId, courseId);
+  kind: "logo" | "signature",
+  ext: string,
+): string {
+  return `certs/branding/${courseId}/${kind}-${randomUUID()}.${ext}`;
+}
+
+export function templateKey(courseId: string, ext: string): string {
+  return `certs/templates/${courseId}/template-${randomUUID()}.${ext}`;
+}
+
+/** Upload an issued cert PDF; returns the object key stored on Certificate.fileKey. */
+export async function uploadCertPdf(certId: string, pdf: Buffer): Promise<string> {
+  const key = certFileKey(certId);
   await getR2Client().send(
     new PutObjectCommand({
       Bucket: getR2Bucket(),
       Key: key,
-      Body: pdfBuffer,
+      Body: pdf,
       ContentType: "application/pdf",
-      ContentDisposition: `attachment; filename="certificate-${courseId}.pdf"`,
     }),
   );
   return key;
 }
 
-/**
- * Returns a presigned download URL for the cert (valid for 1 hour).
- * Returns null when the object does not exist.
- */
-export async function getCertPresignedUrl(
-  userId: string,
-  courseId: string,
+/** Upload an arbitrary cert asset (branding logo/signature, or a template file). */
+export async function uploadCertAsset(
+  key: string,
+  body: Buffer,
+  contentType: string,
+): Promise<void> {
+  await getR2Client().send(
+    new PutObjectCommand({ Bucket: getR2Bucket(), Key: key, Body: body, ContentType: contentType }),
+  );
+}
+
+/** Presigned download URL for an issued PDF (1h). Returns null when missing. */
+export async function getCertDownloadUrl(
+  fileKey: string,
+  downloadName: string,
 ): Promise<string | null> {
-  const key = certObjectKey(userId, courseId);
+  try {
+    const command = new GetObjectCommand({
+      Bucket: getR2Bucket(),
+      Key: fileKey,
+      ResponseContentDisposition: `attachment; filename="${downloadName}"`,
+    });
+    return await getSignedUrl(getR2Client(), command, { expiresIn: 3600 });
+  } catch (err) {
+    if (err instanceof Error && err.name === "NoSuchKey") return null;
+    throw err;
+  }
+}
+
+/** Presigned inline URL for a branding/template asset (1h). */
+export async function getCertAssetUrl(key: string): Promise<string | null> {
   try {
     const command = new GetObjectCommand({ Bucket: getR2Bucket(), Key: key });
     return await getSignedUrl(getR2Client(), command, { expiresIn: 3600 });
@@ -55,10 +83,6 @@ export async function getCertPresignedUrl(
   }
 }
 
-/**
- * Deletes the cert object from R2. Idempotent — safe to call even when no
- * cert exists yet (e.g. on enrollment deletion).
- */
-export async function deleteCert(userId: string, courseId: string): Promise<void> {
-  await deleteObject(certObjectKey(userId, courseId));
+export async function deleteCertFile(fileKey: string): Promise<void> {
+  await deleteObject(fileKey);
 }

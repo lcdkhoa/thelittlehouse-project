@@ -29,6 +29,7 @@ import {
   SettingsOutlined,
   SmartDisplayOutlined,
   ViewModuleOutlined,
+  WorkspacePremiumOutlined,
 } from "@mui/icons-material";
 import {
   Box,
@@ -87,6 +88,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
+import CertificateSettings from "./CertificateSettings";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
@@ -335,6 +337,7 @@ export default function CourseEditor({
 
   // ── UI state ──
   const [infoOpen, setInfoOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
   const [coverPicker, setCoverPicker] = useState(false);
   const [moduleDialog, setModuleDialog] = useState<null | {
     mode: "create" | "edit";
@@ -548,6 +551,14 @@ export default function CourseEditor({
             onClick={() => setInfoOpen(true)}
           >
             {t("teach.course.settings")}
+          </Button>
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<WorkspacePremiumOutlined />}
+            onClick={() => setCertOpen(true)}
+          >
+            {t("certs.sectionTitle")}
           </Button>
           <Button
             component={Link}
@@ -829,6 +840,22 @@ export default function CourseEditor({
             </Box>
           ) : null}
         </DrawerSection>
+      </ModernFormDrawer>
+
+      {/* ── Certificate settings drawer ── */}
+      <ModernFormDrawer
+        open={certOpen}
+        onClose={() => setCertOpen(false)}
+        title={t("certs.sectionTitle")}
+        footer={
+          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" onClick={() => setCertOpen(false)}>
+              {t("common.close")}
+            </Button>
+          </Stack>
+        }
+      >
+        <CertificateSettings courseId={course.id} />
       </ModernFormDrawer>
 
       <ImagePickerDialog

@@ -120,6 +120,14 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Support,
   },
+  // Whether a course OWNER may issue branded completion certificates for a
+  // course (per-course toggle in Course Settings). Gated on the owner's tier.
+  course_certificate: {
+    key: "course_certificate",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Teaching,
+  },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;

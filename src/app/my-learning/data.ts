@@ -25,7 +25,6 @@ export async function getMyLearning(): Promise<{
       where: { userId: user.id },
       orderBy: { updatedAt: "desc" },
       select: {
-        certUrl: true,
         lastLessonId: true,
         course: {
           select: {
@@ -57,7 +56,6 @@ export async function getMyLearning(): Promise<{
 }
 
 export interface SerializedEnrollment {
-  certUrl: string | null;
   lastLessonId: string | null;
   course: {
     id: string;

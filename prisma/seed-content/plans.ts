@@ -134,6 +134,16 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "course_certificate",
+    name: "Cấp chứng chỉ hoàn thành khóa học",
+    category: "Giảng dạy",
+    icon: "WorkspacePremiumOutlined",
+    order: 10,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -166,6 +176,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     max_private_courses: { enabled: true, value: "1000" },
     module_access_lock: { enabled: true },
     customize_appearance: { enabled: true },
+    course_certificate: { enabled: true },
   },
 };
 

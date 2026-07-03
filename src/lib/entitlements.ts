@@ -133,6 +133,15 @@ export async function getLimitForTier(
   return typeof v === "number" ? v : 0;
 }
 
+/** Boolean value resolved from a tier string directly (no request; e.g. owner-tier gates). */
+export async function hasFeatureForTier(
+  tier: string | null | undefined,
+  featureKey: string,
+): Promise<boolean> {
+  const { catalog } = await getCatalog();
+  return hasFeature(catalog, featureKey, { planKey: tier ?? "free", isAdmin: false });
+}
+
 /** Enum/string value for the requesting user's plan. */
 export async function getFeatureValue(req: NextRequest, featureKey: string): Promise<string> {
   const { user } = await getAuthContext(req);

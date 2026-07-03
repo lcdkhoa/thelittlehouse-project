@@ -1,0 +1,99 @@
+import type { Metadata } from "next";
+import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
+import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
+import { Box, Chip, Container, Paper, Stack, Typography } from "@mui/material";
+import { getLocale, getT } from "@/i18n/server";
+import { prisma } from "@/lib/prisma";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code } = await params;
+  const t = await getT();
+  return { title: `${t("verify.pageTitle")} ${code}` };
+}
+
+export default async function VerifyPage({ params }: { params: Promise<{ code: string }> }) {
+  const { code } = await params;
+  const t = await getT();
+  const locale = await getLocale();
+
+  const cert = await prisma.certificate.findUnique({
+    where: { code },
+    select: {
+      studentName: true,
+      courseTitle: true,
+      issuerName: true,
+      issuedAt: true,
+      revoked: true,
+    },
+  });
+
+  const dateFmt = new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", { dateStyle: "long" });
+
+  return (
+    <Container maxWidth="sm" sx={{ py: 6 }}>
+      <Paper
+        elevation={0}
+        sx={{ p: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+      >
+        {!cert ? (
+          <Stack spacing={1} sx={{ alignItems: "center" }}>
+            <BlockOutlinedIcon color="error" sx={{ fontSize: 48 }} />
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+              {t("verify.notFound")}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {t("verify.notFoundDesc")}
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              {t("verify.credential")}: {code}
+            </Typography>
+          </Stack>
+        ) : cert.revoked ? (
+          <Stack spacing={1.5} sx={{ alignItems: "center" }}>
+            <BlockOutlinedIcon color="error" sx={{ fontSize: 48 }} />
+            <Chip color="error" label={t("verify.revoked")} />
+            <Typography variant="h5" sx={{ fontWeight: 700 }}>
+              {cert.studentName}
+            </Typography>
+            <Typography color="text.secondary">{cert.courseTitle}</Typography>
+            <Typography variant="caption" color="text.secondary">
+              {t("verify.credential")}: {code}
+            </Typography>
+          </Stack>
+        ) : (
+          <Stack spacing={1.5} sx={{ alignItems: "center" }}>
+            <VerifiedOutlinedIcon color="success" sx={{ fontSize: 48 }} />
+            <Chip color="success" label={t("verify.valid")} />
+            <Typography variant="h5" sx={{ fontWeight: 700, textAlign: "center" }}>
+              {cert.studentName}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {t("verify.completed")}
+            </Typography>
+            <Typography sx={{ fontWeight: 600, textAlign: "center" }}>{cert.courseTitle}</Typography>
+            <Box sx={{ textAlign: "center", mt: 1 }}>
+              <Typography variant="body2" color="text.secondary">
+                {t("verify.issuedOn")} {dateFmt.format(cert.issuedAt)}
+              </Typography>
+              {cert.issuerName && (
+                <Typography variant="body2" color="text.secondary">
+                  {t("verify.issuedBy")} {cert.issuerName}
+                </Typography>
+              )}
+              <Typography variant="caption" color="text.secondary">
+                {t("verify.credential")}: {code}
+              </Typography>
+            </Box>
+          </Stack>
+        )}
+      </Paper>
+    </Container>
+  );
+}
