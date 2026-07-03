@@ -280,6 +280,7 @@ export const vi = {
     saveError: "Lưu thất bại",
     lockedTitle: "Nâng cấp để cấp chứng chỉ",
     lockedBody: "Tính năng cấp chứng chỉ có trong gói Cao Cấp.",
+    upgradeCta: "Xem các gói",
     issued: "Chứng chỉ đã cấp",
     issuedEmpty: "Chưa cấp chứng chỉ nào cho khóa học này.",
     requestRevoke: "Yêu cầu thu hồi",

@@ -43,7 +43,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
         sx={{ p: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
       >
         {!cert ? (
-          <Stack alignItems="center" spacing={1}>
+          <Stack spacing={1} sx={{ alignItems: "center" }}>
             <BlockOutlinedIcon color="error" sx={{ fontSize: 48 }} />
             <Typography variant="h6" sx={{ fontWeight: 700 }}>
               {t("verify.notFound")}
@@ -56,7 +56,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
             </Typography>
           </Stack>
         ) : cert.revoked ? (
-          <Stack alignItems="center" spacing={1.5}>
+          <Stack spacing={1.5} sx={{ alignItems: "center" }}>
             <BlockOutlinedIcon color="error" sx={{ fontSize: 48 }} />
             <Chip color="error" label={t("verify.revoked")} />
             <Typography variant="h5" sx={{ fontWeight: 700 }}>
@@ -68,7 +68,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
             </Typography>
           </Stack>
         ) : (
-          <Stack alignItems="center" spacing={1.5}>
+          <Stack spacing={1.5} sx={{ alignItems: "center" }}>
             <VerifiedOutlinedIcon color="success" sx={{ fontSize: 48 }} />
             <Chip color="success" label={t("verify.valid")} />
             <Typography variant="h5" sx={{ fontWeight: 700, textAlign: "center" }}>

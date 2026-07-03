@@ -278,6 +278,7 @@ export const en: Messages = {
     saveError: "Save failed",
     lockedTitle: "Upgrade to issue certificates",
     lockedBody: "Certificate issuance is available on the Ultra plan.",
+    upgradeCta: "View plans",
     issued: "Issued certificates",
     issuedEmpty: "No certificates issued for this course yet.",
     requestRevoke: "Request revocation",
