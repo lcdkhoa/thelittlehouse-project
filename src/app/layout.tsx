@@ -48,7 +48,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const entitlements = await getEntitlementSnapshot(user);
 
   return (
-    <html lang={locale} className={fontVariables}>
+    // suppressHydrationWarning: InitColorSchemeScript mutates <html> (the
+    // data-color-scheme attribute) BEFORE hydration by design — React must not
+    // treat that attribute diff as a mismatch. Scoped to this tag only.
+    <html lang={locale} className={fontVariables} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/icon.ico" />
       </head>
