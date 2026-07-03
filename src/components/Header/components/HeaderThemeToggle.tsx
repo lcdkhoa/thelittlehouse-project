@@ -24,15 +24,15 @@ export default function HeaderThemeToggle() {
           width: 36,
           height: 36,
           borderRadius: "10px",
-          color: isDark ? "#8B949E" : "#3D5A8A",
+          color: "text.secondary",
           backgroundColor: "transparent",
           border: "1px solid",
           borderColor: "divider",
           transition: "all 0.2s ease",
           "&:hover": {
-            backgroundColor: isDark ? "#21262D" : "#E8EEFF",
-            color: isDark ? "#E6EDF3" : "#1E88E5",
-            borderColor: isDark ? "#388ED1" : "#1E88E5",
+            backgroundColor: "action.hover",
+            color: "primary.main",
+            borderColor: "primary.main",
           },
         }}
       >

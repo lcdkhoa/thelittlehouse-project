@@ -3,8 +3,10 @@
 import { mergeAttributes, Node } from "@tiptap/core";
 import { NodeViewWrapper, type NodeViewProps, ReactNodeViewRenderer } from "@tiptap/react";
 import type { MathfieldElement } from "mathlive";
+import { alpha } from "@mui/material/styles";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { tokens } from "@/styles/color";
 import MathStructureToolbar from "../richText/MathStructureToolbar";
 
 // Configured once across all math-fields (idempotent).
@@ -109,10 +111,12 @@ function MathView({ node, updateAttributes, selected, extension }: NodeViewProps
         justifyContent: display ? "center" : "flex-start",
         margin: display ? "12px 0" : undefined,
         verticalAlign: display ? undefined : "middle",
-        backgroundColor: "#FFFFFF",
-        border: focused ? "1px solid #4F46E5" : "1px solid #E2E8F0",
-        boxShadow: focused ? "0 0 0 2px rgba(79, 70, 229, 0.2)" : "none",
-        outline: selected && !focused ? "2px solid #4F46E5" : "none",
+        backgroundColor: tokens.neutral[0],
+        border: focused
+          ? `1px solid ${tokens.primary[600]}`
+          : `1px solid ${tokens.neutral[200]}`,
+        boxShadow: focused ? `0 0 0 2px ${alpha(tokens.primary[600], 0.2)}` : "none",
+        outline: selected && !focused ? `2px solid ${tokens.primary[600]}` : "none",
         borderRadius: 6,
         padding: "4px 8px",
         transition: "border-color 120ms, box-shadow 120ms",
@@ -139,7 +143,7 @@ function MathView({ node, updateAttributes, selected, extension }: NodeViewProps
         <span
           contentEditable={false}
           style={{
-            color: "#9AA0C2",
+            color: tokens.neutral[500],
             fontSize: 13,
             marginLeft: 4,
             pointerEvents: "none",

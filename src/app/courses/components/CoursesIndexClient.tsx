@@ -21,10 +21,12 @@ import {
   BookOutlined,
   AccessTimeOutlined,
 } from "@mui/icons-material";
+import { alpha } from "@mui/material/styles";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import { COURSE_LEVELS } from "@/lib/validation";
+import { tokens } from "@/styles/color";
 import React from "react";
 
 interface ClientModule {
@@ -202,8 +204,8 @@ export default function CoursesIndexClient({
             borderColor: "divider",
             background: (theme) =>
               theme.palette.mode === "dark"
-                ? "linear-gradient(135deg, #181A2E 0%, #0F1020 100%)"
-                : "linear-gradient(135deg, #EEF0FF 0%, #FFF5EC 100%)",
+                ? `linear-gradient(135deg, ${tokens.neutral[900]} 0%, ${tokens.neutral[950]} 100%)`
+                : `linear-gradient(135deg, ${tokens.primary[50]} 0%, ${tokens.accent[50]} 100%)`,
           }}
         >
           <Box
@@ -298,10 +300,11 @@ export default function CoursesIndexClient({
                     sx={{
                       borderRadius: "16px",
                       border: "1px solid",
-                      borderColor: (theme) =>
-                        theme.palette.mode === "dark" ? "#388ED1" : "#1E88E5",
+                      borderColor: "primary.main",
                       bgcolor: (theme) =>
-                        theme.palette.mode === "dark" ? "rgba(35, 38, 59, 0.6)" : "#fff",
+                        theme.palette.mode === "dark"
+                          ? alpha(theme.palette.background.paper, 0.6)
+                          : theme.palette.background.paper,
                     }}
                   >
                     <CardContent sx={{ p: 3 }}>
@@ -620,7 +623,7 @@ export default function CoursesIndexClient({
                       flexDirection: "column",
                       border: "1px solid",
                       borderColor: (theme) => theme.palette.divider,
-                      bgcolor: (theme) => (theme.palette.mode === "dark" ? "#181A2E" : "#ffffff"),
+                      bgcolor: "background.paper",
                       transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                       "&:hover": {
                         boxShadow: 8,
@@ -654,8 +657,8 @@ export default function CoursesIndexClient({
                             height: "100%",
                             background: (theme) =>
                               theme.palette.mode === "dark"
-                                ? "linear-gradient(135deg, #181A2E 0%, #23215C 100%)"
-                                : "linear-gradient(135deg, #EEF0FF 0%, #E0E3FF 100%)",
+                                ? `linear-gradient(135deg, ${tokens.neutral[900]} 0%, ${tokens.primary[900]} 100%)`
+                                : `linear-gradient(135deg, ${tokens.primary[50]} 0%, ${tokens.primary[100]} 100%)`,
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",

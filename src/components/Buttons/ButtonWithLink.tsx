@@ -19,10 +19,10 @@ export default function ButtonWithLink({
   return (
     <IconButton
       sx={{
-        background: "transparent",
+        backgroundColor: "transparent",
         transition: "background 0.2s",
         "&:hover": {
-          background: "#e6eefc",
+          backgroundColor: "action.hover",
         },
         borderRadius: "12px",
         p: 1.2,

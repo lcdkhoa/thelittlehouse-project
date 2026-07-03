@@ -536,8 +536,8 @@ export default function CourseEditor({
                 color="warning"
                 sx={{
                   "& .MuiBadge-badge": {
-                    backgroundColor: "#f57c00",
-                    color: "#fff",
+                    backgroundColor: "warning.main",
+                    color: "warning.contrastText",
                     fontSize: 10,
                     height: 16,
                     minWidth: 16,
@@ -1320,7 +1320,7 @@ function SortableModuleCard({
             borderRadius: `${tokens.radius.sm}px`,
             display: "grid",
             placeItems: "center",
-            color: "#fff",
+            color: "common.white",
             fontFamily: "var(--font-display)",
             fontWeight: 700,
             background: (theme) =>
@@ -1559,7 +1559,7 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
           borderRadius: `${tokens.radius.md}px`,
           display: "grid",
           placeItems: "center",
-          color: "#fff",
+          color: "common.white",
           background: (theme) =>
             `linear-gradient(135deg, ${theme.palette.primary.light}, ${theme.palette.primary.dark})`,
           "& svg": { fontSize: 28 },
@@ -2091,8 +2091,8 @@ function CoverReposition({
             alignItems: "center",
             justifyContent: "center",
             gap: 0.75,
-            color: "#fff",
-            bgcolor: "rgba(15,16,32,0.32)",
+            color: "common.white",
+            bgcolor: "rgba(20,24,19,0.32)",
             opacity: 0,
             transition: "opacity .18s",
             pointerEvents: "none",

@@ -55,12 +55,12 @@ export default function HeaderSearchBar() {
         backgroundColor: isDark ? "rgba(255, 255, 255, 0.02)" : "rgba(0, 0, 0, 0.01)",
         transition: "all 0.2s ease",
         "&:hover": {
-          borderColor: isDark ? "#388ED1" : "#1E88E5",
+          borderColor: "primary.main",
           backgroundColor: isDark ? "rgba(255, 255, 255, 0.04)" : "rgba(0, 0, 0, 0.02)",
         },
         "&:focus-within": {
           borderColor: "primary.main",
-          backgroundColor: isDark ? "rgba(255, 255, 255, 0.05)" : "#fff",
+          backgroundColor: isDark ? "rgba(255, 255, 255, 0.05)" : "background.paper",
           boxShadow: `0 0 0 2px ${theme.palette.primary.main}1a`,
         },
       }}
@@ -68,7 +68,7 @@ export default function HeaderSearchBar() {
       <SearchOutlined
         sx={{
           fontSize: 18,
-          color: isDark ? "#8B949E" : "#3D5A8A",
+          color: "text.secondary",
           cursor: "pointer",
           transition: "color 0.2s ease",
           "&:hover": {
@@ -88,7 +88,7 @@ export default function HeaderSearchBar() {
           fontFamily: "var(--font-body)",
           color: "text.primary",
           "& input::placeholder": {
-            color: isDark ? "#8B949E" : "#7E86A6",
+            color: "text.disabled",
             opacity: 1,
           },
         }}
@@ -99,7 +99,7 @@ export default function HeaderSearchBar() {
           size="small"
           sx={{
             p: 0.25,
-            color: isDark ? "#8B949E" : "#7E86A6",
+            color: "text.secondary",
             "&:hover": {
               color: "error.main",
             },

@@ -305,6 +305,12 @@ export const lightTheme = createTheme(createCustomTheme("light"));
 export const darkTheme = createTheme(createCustomTheme("dark"));
 
 declare module "@mui/material/styles" {
+  // Custom surfaces carried by the semantic layer (semantic.ts).
+  interface TypeBackground {
+    body: string;
+    header: string;
+    footer: string;
+  }
   interface Palette {
     table: {
       headerBg: string;

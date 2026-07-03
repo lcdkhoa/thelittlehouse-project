@@ -28,6 +28,7 @@ import { FEATURES } from "@/configs/features";
 import { useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { tokens } from "@/styles/color";
 import CertAnchorEditor, { type Anchor } from "./CertAnchorEditor";
 
 interface CertConfig {
@@ -59,7 +60,7 @@ const DEFAULTS: CertConfig = {
   language: "vi",
   mode: "builtin",
   templateId: "classic",
-  accentColor: "#1e6091",
+  accentColor: tokens.primary[600], // brand pine — default accent for new certs
   logoKey: null,
   signatureKey: null,
   issuerName: null,
@@ -357,7 +358,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
             </Typography>
             <input
               type="color"
-              value={cfg.accentColor ?? "#1e6091"}
+              value={cfg.accentColor ?? tokens.primary[600]}
               onChange={(e) => patch({ accentColor: e.target.value })}
               style={{ width: 56, height: 36, border: "none", background: "none", cursor: "pointer" }}
             />

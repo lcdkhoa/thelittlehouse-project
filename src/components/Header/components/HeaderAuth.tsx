@@ -19,6 +19,7 @@ import {
   MenuItem,
   Tooltip,
 } from "@mui/material";
+import { alpha, useTheme as useMuiTheme } from "@mui/material/styles";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { AUTH, HOME } from "@/configs/constants";
@@ -26,13 +27,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 
-// Tier accent for the header avatar: a gold ring for premium, a diamond-blue
-// ring for ultra (free → no ring). The small corner badge reuses PlanIcon so it
-// matches the tier icons on /pricing.
-const TIER_RING: Record<string, { border: string; glow: string }> = {
-  premium: { border: "#E3B341", glow: "rgba(227, 179, 65, 0.55)" },
-  ultra: { border: "#39C0E0", glow: "rgba(57, 192, 224, 0.55)" },
-};
+// Tier accent for the header avatar: pine ring for premium, straw-gold ring for
+// ultra (free → no ring) — same tier colors as PlanIcon on /pricing (premium =
+// primary, ultra = warning/straw, the paid-tier identity color).
 
 /**
  * Header auth control: a sign-in button when anonymous, an account menu when
@@ -43,6 +40,7 @@ export default function HeaderAuth() {
   const { t } = useTranslation();
   const { user, isLoading, isAuthenticated, signOut } = useAuth();
   const { planKey } = useEntitlements();
+  const muiTheme = useMuiTheme();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
 
   if (isLoading) return null;
@@ -63,9 +61,15 @@ export default function HeaderAuth() {
   }
 
   const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
-  const ring = TIER_RING[planKey];
+  const tierColor =
+    planKey === "premium"
+      ? muiTheme.palette.primary.main
+      : planKey === "ultra"
+        ? muiTheme.palette.warning.main
+        : null;
+  const ring = tierColor ? { border: tierColor, glow: alpha(tierColor, 0.55) } : undefined;
   const planText = planKey === "premium" ? "PREM" : planKey === "ultra" ? "ULTRA" : null;
-  const badgeColor = planKey === "premium" ? "#E3B341" : "#39C0E0";
+  const badgeColor = tierColor ?? muiTheme.palette.warning.main;
 
   const close = () => setAnchor(null);
   const handleSignOut = async () => {
@@ -92,7 +96,7 @@ export default function HeaderAuth() {
                     lineHeight: 1,
                     color: badgeColor,
                     border: `1px solid ${badgeColor}`,
-                    bgcolor: "white",
+                    bgcolor: "background.paper",
                     borderRadius: "10px",
                     px: 0.5,
                     py: 0.2,

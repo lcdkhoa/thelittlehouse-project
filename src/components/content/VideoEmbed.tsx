@@ -2,6 +2,7 @@
 
 import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutlined";
 import { Box, Typography } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 
 /**
  * Shared video block — YouTube / Vimeo / direct file. Used by the editor
@@ -40,8 +41,8 @@ export default function VideoEmbed({
   caption?: string;
 }) {
   const { type, embedUrl } = parseVideoUrl(url);
-  const accent = (theme: { palette: { mode: string } }) =>
-    theme.palette.mode === "light" ? "#4F46E5" : "#A5B4FC";
+  const accent = (theme: { palette: { primary: { main: string } } }) =>
+    theme.palette.primary.main;
 
   return (
     <Box
@@ -71,7 +72,7 @@ export default function VideoEmbed({
           borderRadius: 3,
           overflow: "hidden",
           border: (theme) =>
-            `1px solid ${theme.palette.mode === "light" ? "rgba(79,70,229,0.15)" : "rgba(165,180,252,0.2)"}`,
+            `1px solid ${alpha(theme.palette.primary.main, theme.palette.mode === "light" ? 0.15 : 0.2)}`,
         }}
       >
         {type === "direct" ? (
@@ -87,7 +88,7 @@ export default function VideoEmbed({
               width: "100%",
               height: "100%",
               objectFit: "contain",
-              backgroundColor: "#000",
+              backgroundColor: "common.black",
             }}
           />
         ) : (

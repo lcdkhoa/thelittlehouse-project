@@ -2,6 +2,7 @@
 
 import CloseIcon from "@mui/icons-material/Close";
 import { Box, Dialog, IconButton, Typography, useTheme, type Breakpoint } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 
 interface ModernDialogProps {
   open: boolean;
@@ -54,10 +55,10 @@ export default function ModernDialog({
             maxHeight: "calc(100% - 64px)",
             border: `1px solid ${border}`,
             backgroundImage: "none",
-            background: isDark
-              ? "linear-gradient(145deg, #161B22 0%, #1a2030 100%)"
-              : "linear-gradient(145deg, #FAFBFF 0%, #F0F4FF 100%)",
-            boxShadow: isDark ? "0 16px 48px rgba(0,0,0,0.55)" : "0 12px 40px rgba(79,70,229,0.18)",
+            background: `linear-gradient(145deg, ${theme.palette.background.paper} 0%, ${theme.palette.background.body} 100%)`,
+            boxShadow: isDark
+              ? "0 16px 48px rgba(0,0,0,0.55)"
+              : `0 12px 40px ${alpha(theme.palette.primary.main, 0.18)}`,
           },
         },
       }}
