@@ -664,6 +664,11 @@ export const vi = {
       nextItem: "Nội dung kế tiếp",
       progressCount: "{completed}/{total} mục học tập",
       progressTitle: "Tiến độ của bạn",
+      focusMode: "Chế độ tập trung",
+      exitFocus: "Thoát chế độ tập trung (Esc)",
+      lockOpensAt: "Mở ngày {date}",
+      lockClosedAt: "Đã đóng ngày {date}",
+      lockPassword: "Cần mật khẩu để mở",
       previewBanner: "Chế độ xem trước — hoạt động học tập của bạn sẽ không được lưu lại.",
       congratsTitle: "Chúc mừng bạn đã hoàn thành xuất sắc khóa học!",
       congratsBody:

@@ -658,6 +658,11 @@ export const en: Messages = {
       nextItem: "Next item",
       progressCount: "{completed}/{total} learning items",
       progressTitle: "Your progress",
+      focusMode: "Focus mode",
+      exitFocus: "Exit focus mode (Esc)",
+      lockOpensAt: "Opens {date}",
+      lockClosedAt: "Closed {date}",
+      lockPassword: "Password required",
       previewBanner: "Preview mode — your learning activity won't be saved.",
       congratsTitle: "Congratulations on completing the course!",
       congratsBody:

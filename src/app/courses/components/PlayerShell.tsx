@@ -1,6 +1,12 @@
 "use client";
 
-import { MenuOutlined, SettingsOutlined, TimerOutlined } from "@mui/icons-material";
+import {
+  FullscreenExitOutlined,
+  FullscreenOutlined,
+  MenuOutlined,
+  SettingsOutlined,
+  TimerOutlined,
+} from "@mui/icons-material";
 import { Box, Drawer, IconButton, Tooltip, Typography } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
@@ -58,7 +64,7 @@ function Chrome({
   rail: ReactNode;
   pane: ReactNode;
 }) {
-  const { settings } = useCourseSettings();
+  const { settings, update } = useCourseSettings();
   const { theme: globalTheme } = useTheme();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -71,6 +77,17 @@ function Chrome({
   const [notification, setNotification] = useState<string | null>(null);
   // The rail (mobile drawer) is hidden in focus mode just like on desktop.
   const showRail = !settings.focusMode;
+
+  // Focus mode: hide ALL chrome (top bar + rail); Esc exits. The quiz timer
+  // stays visible in the floating cluster so a countdown is never hidden.
+  useEffect(() => {
+    if (!settings.focusMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") update({ focusMode: false });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [settings.focusMode, update]);
 
   // Monitor remaining seconds to trigger milestone notifications (1/4, 2/4, 3/4)
   useEffect(() => {
@@ -129,6 +146,80 @@ function Chrome({
   // attribute to this subtree — the vars cascade, no second ThemeProvider.
   const effective = settings.theme ?? globalTheme;
 
+  // Quiz countdown chip (+ milestone toast). Rendered in the top bar, and in
+  // the floating cluster while focus mode hides the bar — a running countdown
+  // must never disappear.
+  const timerChip = timerActive ? (
+    <Box sx={{ position: "relative", display: "inline-flex" }}>
+      <Box
+        sx={(theme) => {
+          const colors = getTimerColors(theme);
+          return {
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            color: colors.color,
+            bgcolor: colors.bgcolor,
+            border: "1px solid",
+            borderColor: colors.borderColor,
+            borderRadius: "20px",
+            px: 1.5,
+            py: 0.5,
+            animation: isRed ? "pulse 1s infinite alternate" : "none",
+            "@keyframes pulse": {
+              "0%": { opacity: 0.6 },
+              "100%": { opacity: 1 },
+            },
+          };
+        }}
+      >
+        <TimerOutlined sx={{ fontSize: 18 }} />
+        <Typography variant="body2" sx={{ fontWeight: 700 }}>
+          {(() => {
+            const m = Math.floor(remainingSeconds / 60);
+            const s = remainingSeconds % 60;
+            return `${m}:${s < 10 ? "0" : ""}${s}`;
+          })()}
+        </Typography>
+      </Box>
+
+      {/* Micro-Notification Tooltip */}
+      {notification && (
+        <Box
+          sx={{
+            position: "absolute",
+            top: "calc(100% + 8px)",
+            right: 0,
+            zIndex: 100,
+            minWidth: "max-content",
+            bgcolor: (theme) =>
+              `rgba(${(theme.vars || theme).palette.background.paperChannel} / ${
+                effective === "dark" ? 0.9 : 0.95
+              })`,
+            backdropFilter: "blur(8px)",
+            color: "text.primary",
+            boxShadow: "0 4px 20px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: "10px",
+            px: 2,
+            py: 1,
+            transformOrigin: "top right",
+            animation: "slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
+            "@keyframes slideIn": {
+              "0%": { opacity: 0, transform: "translateY(-8px) scale(0.95)" },
+              "100%": { opacity: 1, transform: "translateY(0) scale(1)" },
+            },
+          }}
+        >
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {t(`courses.quiz.milestoneElapsed`, { fraction: notification })}
+          </Typography>
+        </Box>
+      )}
+    </Box>
+  ) : null;
+
   return (
     <Fragment>
       <Box
@@ -140,144 +231,119 @@ function Chrome({
           bgcolor: "background.default",
         }}
       >
-        {/* Top bar: clock/weather · progress (centered) · settings.
+        {/* Top bar: clock/weather · progress (centered) · settings. Hidden
+            entirely in focus mode (a floating exit cluster replaces it).
             On mobile only the progress pill flexes — the menu/clock/timer/settings
             stay at their content width so the pill can't overlap them. */}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: { xs: 1, md: 1.5 },
-            px: { xs: 1.5, md: 3 },
-            py: 0.75,
-            borderBottom: "1px solid",
-            borderColor: "divider",
-            bgcolor: "background.paper",
-            flexShrink: 0,
-          }}
-        >
+        {!settings.focusMode ? (
           <Box
             sx={{
-              flex: { xs: "0 0 auto", md: 1 },
               display: "flex",
-              minWidth: 0,
+              alignItems: "center",
+              gap: { xs: 1, md: 1.5 },
+              px: { xs: 1.5, md: 3 },
+              py: 0.75,
+              borderBottom: "1px solid",
+              borderColor: "divider",
+              bgcolor: "background.paper",
+              flexShrink: 0,
+            }}
+          >
+            <Box
+              sx={{
+                flex: { xs: "0 0 auto", md: 1 },
+                display: "flex",
+                minWidth: 0,
+                alignItems: "center",
+                gap: 1,
+              }}
+            >
+              {isMobile && showRail ? (
+                <Tooltip title={t("courses.player.lessonsMenu")}>
+                  <IconButton
+                    onClick={() => setRailOpen(true)}
+                    size="small"
+                    edge="start"
+                    aria-label={t("courses.player.lessonsMenu")}
+                  >
+                    <MenuOutlined />
+                  </IconButton>
+                </Tooltip>
+              ) : null}
+              {/* Mobile keeps a compact clock-only chip; desktop shows the full
+                weather/clock widget. While the quiz countdown is up, the mobile
+                clock is hidden (the countdown replaces it). */}
+              {!settings.hideWidgets && !(isMobile && timerActive) ? <HeaderWeatherWidget /> : null}
+            </Box>
+            <Box
+              sx={{
+                flex: { xs: 1, md: "0 1 560px" },
+                display: "flex",
+                justifyContent: "center",
+                minWidth: 0,
+              }}
+            >
+              {progress}
+            </Box>
+            <Box
+              sx={{
+                flex: { xs: "0 0 auto", md: 1 },
+                display: "flex",
+                justifyContent: "flex-end",
+                alignItems: "center",
+                gap: { xs: 1, md: 1.5 },
+              }}
+            >
+              {timerChip}
+              <Tooltip title={t("courses.player.focusMode")}>
+                <IconButton
+                  onClick={() => update({ focusMode: true })}
+                  size="small"
+                  aria-label={t("courses.player.focusMode")}
+                >
+                  <FullscreenOutlined />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title={t("courses.settings.title")}>
+                <IconButton onClick={() => setOpen(true)} size="small">
+                  <SettingsOutlined />
+                </IconButton>
+              </Tooltip>
+            </Box>
+          </Box>
+        ) : (
+          /* Focus mode: frosted floating cluster — quiz timer (if running) +
+             exit button. Esc also exits (see the keydown effect above). */
+          <Box
+            sx={{
+              position: "fixed",
+              top: 12,
+              right: 16,
+              zIndex: 1200,
+              display: "flex",
               alignItems: "center",
               gap: 1,
             }}
           >
-            {isMobile && showRail ? (
-              <Tooltip title={t("courses.player.lessonsMenu")}>
-                <IconButton
-                  onClick={() => setRailOpen(true)}
-                  size="small"
-                  edge="start"
-                  aria-label={t("courses.player.lessonsMenu")}
-                >
-                  <MenuOutlined />
-                </IconButton>
-              </Tooltip>
-            ) : null}
-            {/* Mobile keeps a compact clock-only chip; desktop shows the full
-                weather/clock widget. While the quiz countdown is up, the mobile
-                clock is hidden (the countdown replaces it). */}
-            {!settings.hideWidgets && !(isMobile && timerActive) ? <HeaderWeatherWidget /> : null}
-          </Box>
-          <Box
-            sx={{
-              flex: { xs: 1, md: "0 1 560px" },
-              display: "flex",
-              justifyContent: "center",
-              minWidth: 0,
-            }}
-          >
-            {progress}
-          </Box>
-          <Box
-            sx={{
-              flex: { xs: "0 0 auto", md: 1 },
-              display: "flex",
-              justifyContent: "flex-end",
-              alignItems: "center",
-              gap: { xs: 1, md: 1.5 },
-            }}
-          >
-            {timerActive && (
-              <Box sx={{ position: "relative", display: "inline-flex" }}>
-                <Box
-                  sx={(theme) => {
-                    const colors = getTimerColors(theme);
-                    return {
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 1,
-                      color: colors.color,
-                      bgcolor: colors.bgcolor,
-                      border: "1px solid",
-                      borderColor: colors.borderColor,
-                      borderRadius: "20px",
-                      px: 1.5,
-                      py: 0.5,
-                      animation: isRed ? "pulse 1s infinite alternate" : "none",
-                      "@keyframes pulse": {
-                        "0%": { opacity: 0.6 },
-                        "100%": { opacity: 1 },
-                      },
-                    };
-                  }}
-                >
-                  <TimerOutlined sx={{ fontSize: 18 }} />
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                    {(() => {
-                      const m = Math.floor(remainingSeconds / 60);
-                      const s = remainingSeconds % 60;
-                      return `${m}:${s < 10 ? "0" : ""}${s}`;
-                    })()}
-                  </Typography>
-                </Box>
-
-                {/* Micro-Notification Tooltip */}
-                {notification && (
-                  <Box
-                    sx={{
-                      position: "absolute",
-                      top: "calc(100% + 8px)",
-                      right: 0,
-                      zIndex: 100,
-                      minWidth: "max-content",
-                      bgcolor: (theme) =>
-                        `rgba(${(theme.vars || theme).palette.background.paperChannel} / ${
-                          effective === "dark" ? 0.9 : 0.95
-                        })`,
-                      backdropFilter: "blur(8px)",
-                      color: "text.primary",
-                      boxShadow: "0 4px 20px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
-                      border: "1px solid",
-                      borderColor: "divider",
-                      borderRadius: "10px",
-                      px: 2,
-                      py: 1,
-                      transformOrigin: "top right",
-                      animation: "slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1)",
-                      "@keyframes slideIn": {
-                        "0%": { opacity: 0, transform: "translateY(-8px) scale(0.95)" },
-                        "100%": { opacity: 1, transform: "translateY(0) scale(1)" },
-                      },
-                    }}
-                  >
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                      {t(`courses.quiz.milestoneElapsed`, { fraction: notification })}
-                    </Typography>
-                  </Box>
-                )}
-              </Box>
-            )}
-            <Tooltip title={t("courses.settings.title")}>
-              <IconButton onClick={() => setOpen(true)} size="small">
-                <SettingsOutlined />
+            {timerChip}
+            <Tooltip title={t("courses.player.exitFocus")}>
+              <IconButton
+                onClick={() => update({ focusMode: false })}
+                size="small"
+                aria-label={t("courses.player.exitFocus")}
+                sx={(theme) => ({
+                  bgcolor: `rgba(${(theme.vars || theme).palette.background.paperChannel} / 0.7)`,
+                  border: "1px solid",
+                  borderColor: "divider",
+                  backdropFilter: "blur(10px)",
+                  "&:hover": { bgcolor: "background.paper" },
+                })}
+              >
+                <FullscreenExitOutlined />
               </IconButton>
             </Tooltip>
           </Box>
-        </Box>
+        )}
 
         {/* Content: rail (desktop, unless focus mode) + lesson pane. On mobile the
             rail moves into the drawer below, so the pane gets the full width. */}
