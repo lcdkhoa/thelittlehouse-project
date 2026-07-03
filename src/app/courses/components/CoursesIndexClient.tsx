@@ -43,7 +43,6 @@ interface ClientCourseOwner {
 interface ClientEnrollment {
   id: string;
   enrolledAt: string;
-  certUrl: string | null;
   lastLessonId: string | null;
 }
 
@@ -98,7 +97,6 @@ interface ClientActiveEnrollment {
   enrolledAt: string;
   updatedAt: string;
   lastLessonId: string | null;
-  certUrl: string | null;
   course: ClientActiveCourse;
 }
 
@@ -795,7 +793,7 @@ export default function CoursesIndexClient({
                                   : "rgba(0,0,0,0.05)",
                             }}
                           >
-                            {enrollment.certUrl ? (
+                            {progress.percent === 100 ? (
                               <Stack
                                 direction="row"
                                 spacing={0.75}

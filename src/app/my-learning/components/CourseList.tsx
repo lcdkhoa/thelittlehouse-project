@@ -62,7 +62,7 @@ export default function CourseList({
     <Stack spacing={2}>
       {enrollments.map((e) => {
         const progress = computeCourseProgress(e.course.modules, completedSet);
-        const done = Boolean(e.certUrl);
+        const done = progress.total > 0 && progress.percent === 100;
         return (
           <Card
             key={e.course.id}

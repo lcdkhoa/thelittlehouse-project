@@ -25,8 +25,9 @@ interface EnrolledCourse {
   slug: string;
   coverImage: string | null;
   excerpt: string;
-  certUrl: string | null;
-  certIssuedAt: string | null;
+  code: string | null;
+  issuedAt: string | null;
+  revoked: boolean;
   enrolledAt: string;
 }
 
@@ -70,8 +71,8 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
     }
   }
 
-  const earned = courses.filter((c) => c.certUrl !== null);
-  const inProgress = courses.filter((c) => c.certUrl === null);
+  const earned = courses.filter((c) => c.code !== null);
+  const inProgress = courses.filter((c) => c.code === null);
 
   if (loading) {
     return (
@@ -164,13 +165,27 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
                   >
                     {course.title}
                   </Typography>
-                  {course.certIssuedAt && (
+                  {course.issuedAt && (
                     <Typography variant="caption" color="text.secondary">
                       {t("account.certificates.issuedOn")}{" "}
-                      {format(new Date(course.certIssuedAt), "dd MMMM yyyy", { locale: vi })}
+                      {format(new Date(course.issuedAt), "dd MMMM yyyy", { locale: vi })}
                     </Typography>
                   )}
                 </Box>
+
+                {/* Verify link */}
+                {course.code && (
+                  <Button
+                    href={`/verify/${course.code}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    variant="text"
+                    size="small"
+                    sx={{ flexShrink: 0, borderRadius: "8px", textTransform: "none" }}
+                  >
+                    {t("account.certificates.verify")}
+                  </Button>
+                )}
 
                 {/* Download button */}
                 <Button

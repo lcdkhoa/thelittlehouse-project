@@ -3,6 +3,7 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
+import { computeCourseProgress } from "@/utils/course-progress";
 import CourseList from "./components/CourseList";
 import ResumeHero from "./components/ResumeHero";
 import { getMyLearning } from "./data";
@@ -19,7 +20,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MyLearningInProgressPage() {
   const t = await getT();
   const { completedLessonIds, enrollments } = await getMyLearning();
-  const inProgress = enrollments.filter((e) => !e.certUrl);
+  const completedSet = new Set(completedLessonIds);
+  const inProgress = enrollments.filter(
+    (e) => computeCourseProgress(e.course.modules, completedSet).percent < 100,
+  );
   // Enrollments come ordered by updatedAt desc, so the first is the resume target.
   const resume = inProgress[0] ?? null;
 

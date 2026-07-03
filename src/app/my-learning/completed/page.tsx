@@ -3,6 +3,7 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
+import { computeCourseProgress } from "@/utils/course-progress";
 import CourseList from "../components/CourseList";
 import { getMyLearning } from "../data";
 
@@ -17,7 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MyLearningCompletedPage() {
   const t = await getT();
   const { completedLessonIds, enrollments } = await getMyLearning();
-  const completed = enrollments.filter((e) => e.certUrl);
+  const completedSet = new Set(completedLessonIds);
+  const completed = enrollments.filter((e) => {
+    const p = computeCourseProgress(e.course.modules, completedSet);
+    return p.total > 0 && p.percent === 100;
+  });
 
   return (
     <PageContainer tier="wide">
