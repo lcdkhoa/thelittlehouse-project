@@ -25,8 +25,19 @@ import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { LOCALES } from "@/i18n/config";
 import { FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP } from "@/lib/course-settings";
+import { tokens } from "@/styles/color";
 
-const SWATCHES = ["#FFF7ED", "#FEF2F2", "#F0FDF4", "#EFF6FF", "#FAF5FF", "#F8FAFC", "#1E293B"];
+// Curated reading-background swatches, drawn from the brand's 50-tints so they
+// stay on-identity: linen, straw, pine, lake, son, plain white, and one dark.
+const SWATCHES = [
+  tokens.neutral[50],
+  tokens.premium[50],
+  tokens.primary[50],
+  tokens.info[50],
+  tokens.accent[50],
+  tokens.neutral[0],
+  tokens.neutral[900],
+];
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -206,7 +217,7 @@ export default function CourseSettingsDialog({
                 component="input"
                 ref={colorInputRef}
                 type="color"
-                value={settings.bgColor ?? "#ffffff"}
+                value={settings.bgColor ?? tokens.neutral[0]}
                 onChange={(e) =>
                   update({ bgType: "color", bgColor: (e.target as HTMLInputElement).value })
                 }

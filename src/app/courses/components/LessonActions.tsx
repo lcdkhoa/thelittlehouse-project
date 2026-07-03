@@ -7,6 +7,7 @@ import { useRouter } from "nextjs-toploader/app";
 import { useState, useEffect } from "react";
 import { AUTH } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { tokens } from "@/styles/color";
 
 /**
  * Per-lesson actions for the player: enroll, mark-complete, and login prompt.
@@ -246,7 +247,16 @@ export default function LessonActions({
               const distance = 60 + Math.random() * 40;
               const delay = Math.random() * 0.1;
               const size = 6 + Math.random() * 6;
-              const colors = ["#4caf50", "#2196f3", "#ffeb3b", "#ff9800", "#e91e63", "#9c27b0"];
+              // Celebration confetti drawn from the brand ramps (leaf, lake,
+              // straw, son, crimson, pine) so it re-themes with the identity.
+              const colors = [
+                tokens.success[400],
+                tokens.info[400],
+                tokens.premium[300],
+                tokens.accent[400],
+                tokens.error[300],
+                tokens.primary[400],
+              ];
               const color = colors[i % colors.length];
 
               return (

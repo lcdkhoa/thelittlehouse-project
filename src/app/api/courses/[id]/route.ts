@@ -3,7 +3,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess } from "@/lib/course-access";
-import { requireWithin } from "@/lib/entitlements";
+import { requireFeature, requireWithin } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
 import { courseUpdateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, getCourseDetailById } from "@/utils/get-course";
@@ -42,7 +42,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const existing = await prisma.course.findUnique({
       where: { id },
-      select: { ownerId: true, visibility: true },
+      select: { ownerId: true, visibility: true, accentKey: true },
     });
     if (!existing) return jsonError(404, "Course not found");
 
@@ -57,6 +57,13 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         where: { ownerId: existing.ownerId, visibility: "PRIVATE", id: { not: id } },
       });
       await requireWithin(req, FEATURES.MAX_PRIVATE_COURSES, current);
+    }
+
+    // Gate SETTING a course accent by the owner's plan (customize_appearance,
+    // same umbrella as the player background — D-121). Clearing (null) and
+    // saves that don't touch the accent are never gated.
+    if (data.accentKey != null && data.accentKey !== existing.accentKey) {
+      await requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE);
     }
 
     const updated = await prisma.course.update({ where: { id }, data, select: COURSE_CARD_SELECT });

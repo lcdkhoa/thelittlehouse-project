@@ -532,8 +532,8 @@ export default function LessonEditor({
                 color="warning"
                 sx={{
                   "& .MuiBadge-badge": {
-                    backgroundColor: "#f57c00",
-                    color: "#fff",
+                    backgroundColor: "warning.main",
+                    color: "warning.contrastText",
                     fontSize: 10,
                     height: 16,
                     minWidth: 16,
@@ -1242,7 +1242,7 @@ function VideoPreview({
           overflow: "hidden",
           border: "1px solid",
           borderColor: "divider",
-          bgcolor: "#000",
+          bgcolor: "common.black",
         }}
       >
         {yt ? (

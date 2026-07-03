@@ -10,10 +10,9 @@ import { Box, Typography } from "@mui/material";
 
 export default function HeaderWeatherWidget() {
   const muiTheme = useTheme();
-  const isDark = muiTheme.palette.mode === "dark";
   const { timeStr } = useClockTick();
 
-  const textPrimary = isDark ? "#E6EDF3" : "#1C2B45";
+  const textPrimary = muiTheme.palette.text.primary;
   const border = muiTheme.palette.divider;
 
   return (

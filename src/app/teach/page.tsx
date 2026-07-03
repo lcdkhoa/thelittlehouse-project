@@ -1,33 +1,76 @@
 import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
-import { Stack, Typography } from "@mui/material";
+import { GroupsOutlined, MenuBookOutlined, PublicOutlined, Search } from "@mui/icons-material";
+import { Box, Stack, Typography } from "@mui/material";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import { COURSE_CARD_SELECT } from "@/utils/get-course";
+import ModernPagination from "@/components/ModernPagination";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import StatStrip, { Stat } from "@/components/StatStrip";
 import CreateCourseButton from "./components/CreateCourseButton";
 import TeachCourseCard from "./components/TeachCourseCard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const PAGE_SIZE = 10;
+
 export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("teach.dashboard.title");
 }
 
-export default async function TeachDashboard() {
+// Search + pagination are server-side and URL-driven (design system §7.2 /
+// D-87): `q` filters by title/slug, `page` slices in Prisma.
+export default async function TeachDashboard({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; page?: string }>;
+}) {
   const user = await getCurrentUser();
   const t = await getT();
+
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim();
+  const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
+
   // Layout guard guarantees a teacher/admin; admins see all courses.
-  const where: Prisma.CourseWhereInput = user?.role === "admin" ? {} : { ownerId: user?.id };
-  const courses = await prisma.course.findMany({
-    where,
-    select: COURSE_CARD_SELECT,
-    orderBy: [{ updatedAt: "desc" }],
-  });
+  const ownerScope: Prisma.CourseWhereInput = user?.role === "admin" ? {} : { ownerId: user?.id };
+  const where: Prisma.CourseWhereInput = {
+    ...ownerScope,
+    ...(q
+      ? {
+          OR: [
+            { title: { contains: q, mode: "insensitive" } },
+            { slug: { contains: q, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+  };
+
+  const [courses, total, courseCount, studentCount, publicCount] = await Promise.all([
+    prisma.course.findMany({
+      where,
+      orderBy: [{ updatedAt: "desc" }],
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        visibility: true,
+        coverImage: true,
+        updatedAt: true,
+        _count: { select: { enrollments: true, modules: true } },
+      },
+    }),
+    prisma.course.count({ where }),
+    prisma.course.count({ where: ownerScope }),
+    prisma.enrollment.count({ where: { course: ownerScope } }),
+    prisma.course.count({ where: { ...ownerScope, visibility: "PUBLIC" } }),
+  ]);
 
   return (
     <PageContainer tier="wide">
@@ -37,13 +80,71 @@ export default async function TeachDashboard() {
         action={<CreateCourseButton />}
       />
 
+      {/* Teaching at a glance. */}
+      <StatStrip>
+        <Stat
+          icon={<MenuBookOutlined />}
+          value={courseCount}
+          label={t("teach.dashboard.stats.courses")}
+          palette="primary"
+        />
+        <Stat
+          icon={<GroupsOutlined />}
+          value={studentCount}
+          label={t("teach.dashboard.stats.students")}
+          palette="info"
+        />
+        <Stat
+          icon={<PublicOutlined />}
+          value={publicCount}
+          label={t("teach.dashboard.stats.published")}
+          palette="success"
+        />
+      </StatStrip>
+
+      {/* Server-side search (GET form) — no client-side filtering. */}
+      <Box
+        component="form"
+        action="/teach"
+        method="GET"
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          height: 44,
+          px: 2,
+          mb: 3,
+          maxWidth: 420,
+          borderRadius: "10px",
+          border: "1px solid",
+          borderColor: "divider",
+          backgroundColor: "var(--lh-overlay-faint)",
+          "&:focus-within": { borderColor: "primary.main" },
+        }}
+      >
+        <Search sx={{ fontSize: 20, color: "text.secondary", mr: 1 }} />
+        <input
+          name="q"
+          defaultValue={q}
+          placeholder={t("teach.dashboard.searchPlaceholder")}
+          style={{
+            border: 0,
+            background: "transparent",
+            outline: "none",
+            width: "100%",
+            fontSize: "0.9rem",
+            fontFamily: "var(--font-body)",
+            color: "inherit",
+          }}
+        />
+      </Box>
+
       {courses.length === 0 ? (
         <Typography variant="body1" color="text.secondary">
-          {t("teach.dashboard.empty")}
+          {q ? t("teach.dashboard.noResults") : t("teach.dashboard.empty")}
         </Typography>
       ) : (
         <Stack spacing={2}>
-          {courses.map((course: Prisma.CourseGetPayload<{ select: typeof COURSE_CARD_SELECT }>) => (
+          {courses.map((course) => (
             <TeachCourseCard
               key={course.id}
               course={{
@@ -51,11 +152,25 @@ export default async function TeachDashboard() {
                 title: course.title,
                 slug: course.slug,
                 visibility: course.visibility,
+                coverImage: course.coverImage,
+                updatedAt: course.updatedAt.toISOString(),
+                students: course._count.enrollments,
+                modules: course._count.modules,
               }}
             />
           ))}
         </Stack>
       )}
+
+      <Box sx={{ mt: 2 }}>
+        <ModernPagination
+          page={page}
+          pageSize={PAGE_SIZE}
+          total={total}
+          basePath="/teach"
+          params={q ? { q } : {}}
+        />
+      </Box>
     </PageContainer>
   );
 }

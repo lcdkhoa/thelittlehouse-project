@@ -1,7 +1,6 @@
 "use client";
 
 import { Backdrop, Box, CircularProgress, Typography } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface LoadingOverlayProps {
@@ -26,8 +25,8 @@ export default function LoadingOverlay({ open, label }: LoadingOverlayProps) {
       sx={(theme) => ({
         position: "fixed",
         zIndex: theme.zIndex.modal + 1,
-        color: theme.palette.primary.main,
-        backgroundColor: alpha(theme.palette.background.default, 0.55),
+        color: "primary.main",
+        backgroundColor: `rgba(${(theme.vars || theme).palette.background.defaultChannel} / 0.55)`,
         backdropFilter: "blur(2px)",
       })}
     >

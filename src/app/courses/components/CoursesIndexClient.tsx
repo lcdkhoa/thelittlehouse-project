@@ -20,7 +20,10 @@ import {
   Search,
   BookOutlined,
   AccessTimeOutlined,
+  Favorite,
 } from "@mui/icons-material";
+import ModernFavoriteButton from "@/components/ModernFavoriteButton";
+import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
@@ -70,6 +73,7 @@ interface ClientCourse {
   category: ClientCourseCategory | null;
   level: string;
   tags: string[];
+  accentKey?: string | null;
   visibility: string;
   sortOrder: number;
   createdAt: string;
@@ -105,6 +109,8 @@ interface CoursesIndexClientProps {
   query: string;
   categoryFilter: string;
   levelFilter: string;
+  favFilter: boolean;
+  isSignedIn: boolean;
   categories: ClientCategory[];
   levels: string[];
   courses: ClientCourse[];
@@ -115,6 +121,7 @@ interface CoursesIndexClientProps {
     percent: number;
   } | null;
   completedLessonIds: string[];
+  favoritedCourseIds: string[];
 }
 
 export default function CoursesIndexClient({
@@ -122,12 +129,15 @@ export default function CoursesIndexClient({
   query,
   categoryFilter,
   levelFilter,
+  favFilter,
+  isSignedIn,
   categories,
   levels,
   courses,
   activeEnrollment,
   activeProgress,
   completedLessonIds,
+  favoritedCourseIds,
 }: CoursesIndexClientProps) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -140,13 +150,15 @@ export default function CoursesIndexClient({
     computeCourseProgress(courseModules, completedLessonIdsSet);
 
   // Build a /courses link preserving the other active filters; pass "all" to clear an axis.
-  const buildFilterLink = (patch: { category?: string; level?: string }) => {
+  const buildFilterLink = (patch: { category?: string; level?: string; fav?: boolean }) => {
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     const cat = patch.category ?? categoryFilter;
     const lvl = patch.level ?? levelFilter;
+    const fav = patch.fav ?? favFilter;
     if (cat && cat !== "all") params.set("category", cat);
     if (lvl && lvl !== "all") params.set("level", lvl);
+    if (fav) params.set("fav", "1");
     return `/courses?${params.toString()}`;
   };
 
@@ -170,7 +182,32 @@ export default function CoursesIndexClient({
     [levels],
   );
 
-  const hasFilters = !!(query || categoryFilter || levelFilter);
+  const hasFilters = !!(query || categoryFilter || levelFilter || favFilter);
+  const favoritedSet = React.useMemo(() => new Set(favoritedCourseIds), [favoritedCourseIds]);
+
+  // Netflix/Coursera-style browse: when NOT filtering, group courses into one
+  // horizontal rail per category group. Falls back to the flat grid when there
+  // is only one (or zero) populated group — a single rail reads worse than a grid.
+  const groupBySlug = React.useMemo(() => {
+    const m = new Map<string, string>();
+    for (const c of categories) m.set(c.slug, c.group);
+    return m;
+  }, [categories]);
+
+  const courseSections = React.useMemo(() => {
+    if (hasFilters) return null;
+    const sections: { key: string; label: LocalizedString | null; items: ClientCourse[] }[] =
+      categoryGroups
+        .map((g) => ({
+          key: g.group,
+          label: g.groupName as LocalizedString | null,
+          items: courses.filter((c) => c.category && groupBySlug.get(c.category.slug) === g.group),
+        }))
+        .filter((s) => s.items.length > 0);
+    const other = courses.filter((c) => !c.category || !groupBySlug.has(c.category.slug));
+    if (other.length > 0) sections.push({ key: "__other", label: null, items: other });
+    return sections.length > 1 ? sections : null;
+  }, [hasFilters, categoryGroups, courses, groupBySlug]);
 
   const chipSx = (active: boolean) => ({
     borderRadius: "20px",
@@ -184,9 +221,11 @@ export default function CoursesIndexClient({
   return (
     <Box
       sx={{
-        maxWidth: 1600, // expanded from 1200 for a much more spacious feel
+        // Owner-approved exception to tokens.layout.wide (D-129 follow-up):
+        // the catalog keeps its extra-spacious 1600px shell.
+        maxWidth: 1600,
         mx: "auto",
-        px: { xs: 2, md: 6 }, // generous padding to feel open
+        px: { xs: 2, md: 6 },
         py: 4,
       }}
     >
@@ -200,10 +239,7 @@ export default function CoursesIndexClient({
             overflow: "hidden",
             border: "1px solid",
             borderColor: "divider",
-            background: (theme) =>
-              theme.palette.mode === "dark"
-                ? "linear-gradient(135deg, #181A2E 0%, #0F1020 100%)"
-                : "linear-gradient(135deg, #EEF0FF 0%, #FFF5EC 100%)",
+            background: "var(--lh-hero-gradient)",
           }}
         >
           <Box
@@ -261,10 +297,7 @@ export default function CoursesIndexClient({
                       borderRadius: "10px",
                       border: "1px solid",
                       borderColor: (theme) => theme.palette.divider,
-                      backgroundColor: (theme) =>
-                        theme.palette.mode === "dark"
-                          ? "rgba(255, 255, 255, 0.02)"
-                          : "rgba(0, 0, 0, 0.01)",
+                      backgroundColor: "var(--lh-overlay-faint)",
                       width: "100%",
                       maxWidth: 400,
                     }}
@@ -298,10 +331,8 @@ export default function CoursesIndexClient({
                     sx={{
                       borderRadius: "16px",
                       border: "1px solid",
-                      borderColor: (theme) =>
-                        theme.palette.mode === "dark" ? "#388ED1" : "#1E88E5",
-                      bgcolor: (theme) =>
-                        theme.palette.mode === "dark" ? "rgba(35, 38, 59, 0.6)" : "#fff",
+                      borderColor: "primary.main",
+                      bgcolor: "var(--lh-card-glass)",
                     }}
                   >
                     <CardContent sx={{ p: 3 }}>
@@ -340,10 +371,7 @@ export default function CoursesIndexClient({
                           sx={{
                             height: 6,
                             borderRadius: 3,
-                            bgcolor: (theme) =>
-                              theme.palette.mode === "dark"
-                                ? "rgba(255,255,255,0.08)"
-                                : "rgba(0,0,0,0.05)",
+                            bgcolor: "var(--lh-track)",
                             "& .MuiLinearProgress-bar": {
                               borderRadius: 3,
                             },
@@ -401,10 +429,7 @@ export default function CoursesIndexClient({
                       borderRadius: "10px",
                       border: "1px solid",
                       borderColor: (theme) => theme.palette.divider,
-                      backgroundColor: (theme) =>
-                        theme.palette.mode === "dark"
-                          ? "rgba(255, 255, 255, 0.02)"
-                          : "rgba(0, 0, 0, 0.01)",
+                      backgroundColor: "var(--lh-overlay-faint)",
                       width: "100%",
                       maxWidth: 420,
                     }}
@@ -436,8 +461,30 @@ export default function CoursesIndexClient({
         </Box>
       </Box>
 
-      {(categories.length > 0 || levelOptions.length > 1) && (
+      {(categories.length > 0 || levelOptions.length > 1 || isSignedIn) && (
         <Stack sx={{ mb: 4, gap: 2 }}>
+          {/* Favorites — signed-in only; server-filtered via ?fav=1 (D-87). */}
+          {isSignedIn && (
+            <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
+              <Link href={buildFilterLink({ fav: !favFilter })} style={{ textDecoration: "none" }}>
+                <Chip
+                  icon={<Favorite sx={{ fontSize: 15 }} />}
+                  label={t("courses.index.favFilter")}
+                  clickable
+                  color={favFilter ? "secondary" : "default"}
+                  variant={favFilter ? "filled" : "outlined"}
+                  sx={{
+                    borderRadius: "20px",
+                    px: 1,
+                    py: 2,
+                    fontWeight: 600,
+                    border: "1px solid",
+                    borderColor: favFilter ? "secondary.main" : "divider",
+                  }}
+                />
+              </Link>
+            </Stack>
+          )}
           {/* Subject (lĩnh vực) — grouped chip rows, each group prefixed by its label */}
           {categories.length > 0 && (
             <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
@@ -545,7 +592,7 @@ export default function CoursesIndexClient({
         </Stack>
       )}
 
-      {/* ─── Courses Grid ─── */}
+      {/* ─── Courses: group rails (browse) or flat grid (filtered/single group) ─── */}
       {courses.length === 0 ? (
         <Box
           sx={{
@@ -554,8 +601,7 @@ export default function CoursesIndexClient({
             border: "1px dashed",
             borderColor: "divider",
             borderRadius: "16px",
-            bgcolor: (theme) =>
-              theme.palette.mode === "dark" ? "rgba(255,255,255,0.01)" : "rgba(0,0,0,0.005)",
+            bgcolor: "var(--lh-overlay-faint)",
           }}
         >
           <Typography variant="h5" sx={{ mb: 1, color: "text.secondary" }}>
@@ -570,6 +616,60 @@ export default function CoursesIndexClient({
             </Button>
           </Link>
         </Box>
+      ) : courseSections ? (
+        <Stack sx={{ gap: 5 }}>
+          <Typography
+            variant="caption"
+            sx={{
+              fontFamily: "var(--font-mono)",
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              color: "text.secondary",
+              fontWeight: 600,
+              mb: -3,
+            }}
+          >
+            {t("courses.index.browseByGroup")}
+          </Typography>
+          {courseSections.map((sec) => (
+            <Box key={sec.key}>
+              <Stack direction="row" sx={{ alignItems: "baseline", gap: 1.5, mb: 2 }}>
+                <Typography variant="h4">
+                  {sec.label ? resolveLocale(sec.label, locale) : t("courses.index.otherGroup")}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
+                  {t("courses.index.groupCount", { n: sec.items.length })}
+                </Typography>
+              </Stack>
+              <Box
+                sx={{
+                  display: "flex",
+                  gap: 2.5,
+                  overflowX: "auto",
+                  pb: 1.5,
+                  scrollSnapType: "x proximity",
+                  "&::-webkit-scrollbar": { height: 8 },
+                  "&::-webkit-scrollbar-thumb": {
+                    backgroundColor: "var(--lh-track)",
+                    borderRadius: 4,
+                  },
+                }}
+              >
+                {sec.items.map((course) => (
+                  <Box key={course.id} sx={{ width: 345, flexShrink: 0, scrollSnapAlign: "start" }}>
+                    <CourseCard
+                      course={course}
+                      progress={getCourseProgress(course.modules)}
+                      levelLabel={levelLabel}
+                      favorited={favoritedSet.has(course.id)}
+                      canFavorite={isSignedIn}
+                    />
+                  </Box>
+                ))}
+              </Box>
+            </Box>
+          ))}
+        </Stack>
       ) : (
         <Box
           sx={{
@@ -583,273 +683,341 @@ export default function CoursesIndexClient({
             },
           }}
         >
-          {courses.map((course) => {
-            const progress = getCourseProgress(course.modules);
-            const enrollment = course.enrollments?.[0];
-            const totalMinutes = course.modules.reduce(
-              (total, m) =>
-                total + m.lessons.reduce((sum, l) => sum + (l.estimatedMinutes || 0), 0),
-              0,
-            );
-
-            const visChip =
-              course.visibility === "DRAFT"
-                ? { color: "warning" as const, label: t("courses.visibility.draft") }
-                : course.visibility === "PRIVATE"
-                  ? { color: "info" as const, label: t("courses.visibility.private") }
-                  : null;
-
-            return (
-              <Box key={course.id}>
-                <Link
-                  href={`/courses/${course.slug}`}
-                  style={{
-                    textDecoration: "none",
-                    color: "inherit",
-                    height: "100%",
-                    display: "block",
-                  }}
-                >
-                  <Card
-                    elevation={1}
-                    sx={{
-                      borderRadius: "16px",
-                      overflow: "hidden",
-                      height: "100%",
-                      display: "flex",
-                      flexDirection: "column",
-                      border: "1px solid",
-                      borderColor: (theme) => theme.palette.divider,
-                      bgcolor: (theme) => (theme.palette.mode === "dark" ? "#181A2E" : "#ffffff"),
-                      transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-                      "&:hover": {
-                        boxShadow: 8,
-                        transform: "translateY(-4px)",
-                        borderColor: "primary.main",
-                        "& .course-cover-image": {
-                          transform: "scale(1.05)",
-                        },
-                      },
-                    }}
-                  >
-                    {/* Cover image container */}
-                    <Box sx={{ overflow: "hidden", position: "relative", aspectRatio: "16/9" }}>
-                      {course.coverImage ? (
-                        <Box
-                          className="course-cover-image"
-                          sx={{
-                            width: "100%",
-                            height: "100%",
-                            backgroundImage: `url(${course.coverImage})`,
-                            backgroundSize: "cover",
-                            backgroundPosition: course.coverPosition ?? "center",
-                            transition: "transform 0.5s ease",
-                          }}
-                        />
-                      ) : (
-                        <Box
-                          className="course-cover-image"
-                          sx={{
-                            width: "100%",
-                            height: "100%",
-                            background: (theme) =>
-                              theme.palette.mode === "dark"
-                                ? "linear-gradient(135deg, #181A2E 0%, #23215C 100%)"
-                                : "linear-gradient(135deg, #EEF0FF 0%, #E0E3FF 100%)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            color: "primary.main",
-                            transition: "transform 0.5s ease",
-                          }}
-                        >
-                          <SchoolOutlined sx={{ fontSize: 44, opacity: 0.5 }} />
-                        </Box>
-                      )}
-
-                      {/* Overlaid Badges */}
-                      <Stack
-                        direction="row"
-                        spacing={1}
-                        sx={{ position: "absolute", top: 12, left: 12 }}
-                      >
-                        {course.category && (
-                          <Chip
-                            size="small"
-                            color="primary"
-                            label={resolveLocale(course.category.name, locale)}
-                            sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
-                          />
-                        )}
-                        {visChip && (
-                          <Chip
-                            size="small"
-                            color={visChip.color}
-                            label={visChip.label}
-                            sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
-                          />
-                        )}
-                      </Stack>
-                    </Box>
-
-                    <CardContent
-                      sx={{ p: 2.5, flexGrow: 1, display: "flex", flexDirection: "column" }}
-                    >
-                      {/* Course Title */}
-                      <Typography
-                        variant="h5"
-                        sx={{
-                          mb: 1,
-                          fontSize: "1.1rem",
-                          fontWeight: 700,
-                          lineHeight: 1.4,
-                          display: "-webkit-box",
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: "vertical",
-                          overflow: "hidden",
-                          height: "3.08rem", // strict line height for grid alignment
-                        }}
-                      >
-                        {course.title}
-                      </Typography>
-
-                      {/* Course Excerpt */}
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{
-                          mb: 2.5,
-                          fontSize: "0.85rem",
-                          display: "-webkit-box",
-                          WebkitLineClamp: 2,
-                          WebkitBoxOrient: "vertical",
-                          overflow: "hidden",
-                          height: "2.6rem", // strict line height for grid alignment
-                        }}
-                      >
-                        {course.excerpt}
-                      </Typography>
-
-                      <Box sx={{ mt: "auto" }}>
-                        {/* Modules/Lessons count & Instructor */}
-                        <Stack
-                          direction="row"
-                          sx={{
-                            mb: enrollment ? 2 : 0,
-                            pt: 1.5,
-                            borderTop: "1px solid",
-                            borderColor: (theme) =>
-                              theme.palette.mode === "dark"
-                                ? "rgba(255,255,255,0.06)"
-                                : "rgba(0,0,0,0.05)",
-                            alignItems: "center",
-                            justifyContent: "space-between",
-                          }}
-                        >
-                          <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
-                            <Stack
-                              direction="row"
-                              spacing={0.5}
-                              sx={{ alignItems: "center", color: "text.secondary" }}
-                            >
-                              <MenuBookOutlined sx={{ fontSize: 16 }} />
-                              <Typography variant="caption">
-                                {t("courses.index.modulesCount", { n: course.modules.length })}
-                              </Typography>
-                            </Stack>
-                            <Stack
-                              direction="row"
-                              spacing={0.5}
-                              sx={{ alignItems: "center", color: "text.secondary" }}
-                            >
-                              <BookOutlined sx={{ fontSize: 16 }} />
-                              <Typography variant="caption">
-                                {t("courses.index.lessonsCount", { n: progress.total })}
-                              </Typography>
-                            </Stack>
-                          </Stack>
-
-                          <Stack
-                            direction="row"
-                            spacing={0.5}
-                            sx={{ alignItems: "center", color: "text.secondary" }}
-                          >
-                            <AccessTimeOutlined sx={{ fontSize: 16 }} />
-                            <Typography variant="caption">
-                              {t("courses.player.minutes", { n: totalMinutes })}
-                            </Typography>
-                          </Stack>
-                        </Stack>
-
-                        {/* Progress Bar (Enrolled States) */}
-                        {enrollment && (
-                          <Box
-                            sx={{
-                              pt: 1.5,
-                              borderTop: "1px solid",
-                              borderColor: (theme) =>
-                                theme.palette.mode === "dark"
-                                  ? "rgba(255,255,255,0.06)"
-                                  : "rgba(0,0,0,0.05)",
-                            }}
-                          >
-                            {progress.percent === 100 ? (
-                              <Stack
-                                direction="row"
-                                spacing={0.75}
-                                sx={{ alignItems: "center", color: "success.main" }}
-                              >
-                                <CheckCircle sx={{ fontSize: 16 }} />
-                                <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                                  {t("courses.index.completed")}
-                                </Typography>
-                              </Stack>
-                            ) : (
-                              <Stack sx={{ width: "100%" }}>
-                                <Stack
-                                  direction="row"
-                                  sx={{ mb: 0.5, justifyContent: "space-between" }}
-                                >
-                                  <Typography
-                                    variant="caption"
-                                    color="primary.main"
-                                    sx={{ fontWeight: 600 }}
-                                  >
-                                    {t("courses.index.enrolled")}
-                                  </Typography>
-                                  <Typography
-                                    variant="caption"
-                                    color="primary.main"
-                                    sx={{ fontWeight: 700 }}
-                                  >
-                                    {progress.percent}%
-                                  </Typography>
-                                </Stack>
-                                <LinearProgress
-                                  variant="determinate"
-                                  value={progress.percent}
-                                  sx={{
-                                    height: 4,
-                                    borderRadius: 2,
-                                    bgcolor: (theme) =>
-                                      theme.palette.mode === "dark"
-                                        ? "rgba(255,255,255,0.08)"
-                                        : "rgba(0,0,0,0.05)",
-                                  }}
-                                />
-                              </Stack>
-                            )}
-                          </Box>
-                        )}
-                      </Box>
-                    </CardContent>
-                  </Card>
-                </Link>
-              </Box>
-            );
-          })}
+          {courses.map((course) => (
+            <Box key={course.id}>
+              <CourseCard
+                course={course}
+                progress={getCourseProgress(course.modules)}
+                levelLabel={levelLabel}
+                favorited={favoritedSet.has(course.id)}
+                canFavorite={isSignedIn}
+              />
+            </Box>
+          ))}
         </Box>
       )}
     </Box>
+  );
+}
+
+/** One course tile — shared by the flat grid and the horizontal group rails. */
+function CourseCard({
+  course,
+  progress,
+  levelLabel,
+  favorited = false,
+  canFavorite = false,
+}: {
+  course: ClientCourse;
+  progress: { total: number; completed: number; percent: number };
+  levelLabel: (lvl: string) => string;
+  favorited?: boolean;
+  canFavorite?: boolean;
+}) {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const enrollment = course.enrollments?.[0];
+  const totalMinutes = course.modules.reduce(
+    (total, m) => total + m.lessons.reduce((sum, l) => sum + (l.estimatedMinutes || 0), 0),
+    0,
+  );
+
+  const visChip =
+    course.visibility === "DRAFT"
+      ? { color: "warning" as const, label: t("courses.visibility.draft") }
+      : course.visibility === "PRIVATE"
+        ? { color: "info" as const, label: t("courses.visibility.private") }
+        : null;
+
+  // Teacher-chosen course accent (customize_appearance): a slim top trim so
+  // the course carries its color from the catalog into the player.
+  const accent = isCourseAccentKey(course.accentKey) ? COURSE_ACCENTS[course.accentKey] : null;
+
+  return (
+    <Link
+      href={`/courses/${course.slug}`}
+      style={{
+        textDecoration: "none",
+        color: "inherit",
+        height: "100%",
+        display: "block",
+      }}
+    >
+      <Card
+        elevation={1}
+        style={
+          accent
+            ? ({
+                "--card-accent": accent.light.main,
+                "--card-accent-dark": accent.dark.main,
+              } as React.CSSProperties)
+            : undefined
+        }
+        sx={(theme) => ({
+          borderRadius: "16px",
+          overflow: "hidden",
+          height: "100%",
+          display: "flex",
+          flexDirection: "column",
+          border: "1px solid",
+          borderColor: "divider",
+          borderTop: accent ? "3px solid var(--card-accent)" : undefined,
+          ...theme.applyStyles("dark", {
+            borderTopColor: accent ? "var(--card-accent-dark)" : undefined,
+          }),
+          bgcolor: "background.paper",
+          transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+          "&:hover": {
+            boxShadow: 8,
+            transform: "translateY(-4px)",
+            borderColor: accent ? "var(--card-accent)" : "primary.main",
+            "& .course-cover-image": {
+              transform: "scale(1.05)",
+            },
+          },
+        })}
+      >
+        {/* Cover image container */}
+        <Box sx={{ overflow: "hidden", position: "relative", aspectRatio: "16/9" }}>
+          {course.coverImage ? (
+            <Box
+              className="course-cover-image"
+              sx={{
+                width: "100%",
+                height: "100%",
+                backgroundImage: `url(${course.coverImage})`,
+                backgroundSize: "cover",
+                backgroundPosition: course.coverPosition ?? "center",
+                transition: "transform 0.5s ease",
+              }}
+            />
+          ) : (
+            <Box
+              className="course-cover-image"
+              sx={{
+                width: "100%",
+                height: "100%",
+                background: "var(--lh-media-gradient)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "primary.main",
+                transition: "transform 0.5s ease",
+              }}
+            >
+              <SchoolOutlined sx={{ fontSize: 44, opacity: 0.5 }} />
+            </Box>
+          )}
+
+          {/* Favorite heart — glass circle over the cover, top-right. */}
+          {canFavorite ? (
+            <Box sx={{ position: "absolute", top: 8, right: 8 }}>
+              <ModernFavoriteButton
+                courseId={course.id}
+                initialFavorited={favorited}
+                sx={{
+                  bgcolor: "rgba(0,0,0,0.35)",
+                  color: "common.white",
+                  backdropFilter: "blur(4px)",
+                  "&:hover": { bgcolor: "rgba(0,0,0,0.5)" },
+                }}
+              />
+            </Box>
+          ) : null}
+
+          {/* Overlaid Badges */}
+          <Stack direction="row" spacing={1} sx={{ position: "absolute", top: 12, left: 12 }}>
+            {course.category && (
+              <Chip
+                size="small"
+                color="primary"
+                label={resolveLocale(course.category.name, locale)}
+                sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
+              />
+            )}
+            {course.level && course.level !== "MOI_CAP" && (
+              <Chip
+                size="small"
+                label={levelLabel(course.level)}
+                sx={{
+                  fontWeight: 600,
+                  fontSize: "0.75rem",
+                  borderRadius: "6px",
+                  bgcolor: "var(--lh-card-glass)",
+                  color: "text.primary",
+                  backdropFilter: "blur(4px)",
+                }}
+              />
+            )}
+            {visChip && (
+              <Chip
+                size="small"
+                color={visChip.color}
+                label={visChip.label}
+                sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
+              />
+            )}
+          </Stack>
+        </Box>
+
+        <CardContent sx={{ p: 2.5, flexGrow: 1, display: "flex", flexDirection: "column" }}>
+          {/* Course Title */}
+          <Typography
+            variant="h5"
+            sx={{
+              mb: 1,
+              fontSize: "1.1rem",
+              fontWeight: 700,
+              lineHeight: 1.4,
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+              height: "3.08rem", // strict line height for grid alignment
+            }}
+          >
+            {course.title}
+          </Typography>
+
+          {/* Course Excerpt */}
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{
+              mb: 1.5,
+              fontSize: "0.85rem",
+              display: "-webkit-box",
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+              height: "2.6rem", // strict line height for grid alignment
+            }}
+          >
+            {course.excerpt}
+          </Typography>
+
+          {/* Instructor */}
+          {course.owner && (
+            <Stack
+              direction="row"
+              spacing={0.75}
+              sx={{ alignItems: "center", mb: 1.5, minWidth: 0 }}
+            >
+              <Avatar
+                src={course.owner.image ?? undefined}
+                sx={{ width: 20, height: 20, fontSize: "0.65rem" }}
+              >
+                {course.owner.name?.trim().charAt(0).toUpperCase()}
+              </Avatar>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{
+                  fontWeight: 600,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                {course.owner.name}
+              </Typography>
+            </Stack>
+          )}
+
+          <Box sx={{ mt: "auto" }}>
+            {/* Modules/Lessons count & Instructor */}
+            <Stack
+              direction="row"
+              sx={{
+                mb: enrollment ? 2 : 0,
+                pt: 1.5,
+                borderTop: "1px solid",
+                borderColor: "var(--lh-hairline)",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                <Stack
+                  direction="row"
+                  spacing={0.5}
+                  sx={{ alignItems: "center", color: "text.secondary" }}
+                >
+                  <MenuBookOutlined sx={{ fontSize: 16 }} />
+                  <Typography variant="caption">
+                    {t("courses.index.modulesCount", { n: course.modules.length })}
+                  </Typography>
+                </Stack>
+                <Stack
+                  direction="row"
+                  spacing={0.5}
+                  sx={{ alignItems: "center", color: "text.secondary" }}
+                >
+                  <BookOutlined sx={{ fontSize: 16 }} />
+                  <Typography variant="caption">
+                    {t("courses.index.lessonsCount", { n: progress.total })}
+                  </Typography>
+                </Stack>
+              </Stack>
+
+              <Stack
+                direction="row"
+                spacing={0.5}
+                sx={{ alignItems: "center", color: "text.secondary" }}
+              >
+                <AccessTimeOutlined sx={{ fontSize: 16 }} />
+                <Typography variant="caption">
+                  {t("courses.player.minutes", { n: totalMinutes })}
+                </Typography>
+              </Stack>
+            </Stack>
+
+            {/* Progress Bar (Enrolled States) */}
+            {enrollment && (
+              <Box
+                sx={{
+                  pt: 1.5,
+                  borderTop: "1px solid",
+                  borderColor: "var(--lh-hairline)",
+                }}
+              >
+                {progress.percent === 100 ? (
+                  <Stack
+                    direction="row"
+                    spacing={0.75}
+                    sx={{ alignItems: "center", color: "success.main" }}
+                  >
+                    <CheckCircle sx={{ fontSize: 16 }} />
+                    <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                      {t("courses.index.completed")}
+                    </Typography>
+                  </Stack>
+                ) : (
+                  <Stack sx={{ width: "100%" }}>
+                    <Stack direction="row" sx={{ mb: 0.5, justifyContent: "space-between" }}>
+                      <Typography variant="caption" color="primary.main" sx={{ fontWeight: 600 }}>
+                        {t("courses.index.enrolled")}
+                      </Typography>
+                      <Typography variant="caption" color="primary.main" sx={{ fontWeight: 700 }}>
+                        {progress.percent}%
+                      </Typography>
+                    </Stack>
+                    <LinearProgress
+                      variant="determinate"
+                      value={progress.percent}
+                      sx={{
+                        height: 4,
+                        borderRadius: 2,
+                        bgcolor: "var(--lh-track)",
+                      }}
+                    />
+                  </Stack>
+                )}
+              </Box>
+            )}
+          </Box>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }

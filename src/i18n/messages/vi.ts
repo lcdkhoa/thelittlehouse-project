@@ -5,6 +5,13 @@
 export const vi = {
   common: {
     appName: "Ngôi Nhà Nhỏ",
+    share: "Chia sẻ",
+    linkCopied: "Đã sao chép liên kết",
+    sharePrivateNotice:
+      "Khoá học này ở chế độ riêng tư — người nhận cần được mời hoặc ghi danh mới xem được nội dung.",
+    favorite: "Thêm vào yêu thích",
+    unfavorite: "Bỏ yêu thích",
+    favoriteError: "Không lưu được yêu thích. Vui lòng thử lại.",
     signIn: "Đăng nhập",
     signOut: "Đăng xuất",
     signUp: "Đăng ký",
@@ -609,6 +616,46 @@ export const vi = {
       endDate: "Đến ngày",
     },
   },
+  landing: {
+    features: {
+      heading: "Một ngôi trường trong ngôi nhà nhỏ",
+      subheading: "Mọi thứ bạn cần để học sâu và dạy tốt — trong một không gian ấm áp.",
+      interactive: {
+        title: "Bài học tương tác",
+        desc: "Video, bài đọc, quiz và thảo luận — kèm công thức toán, hoá ngay trong bài.",
+      },
+      progress: {
+        title: "Lộ trình & tiến độ",
+        desc: "Theo dõi từng chương, từng bài; học tiếp đúng chỗ bạn đã dừng lại.",
+      },
+      certificate: {
+        title: "Chứng chỉ xác thực",
+        desc: "Hoàn thành khoá học để nhận chứng chỉ có mã QR xác minh công khai.",
+      },
+      bilingual: {
+        title: "Song ngữ Việt – Anh",
+        desc: "Toàn bộ trải nghiệm học chuyển đổi tiếng Việt / English trong một chạm.",
+      },
+    },
+    featured: {
+      heading: "Khoá học nổi bật",
+      subheading: "Được nhiều học viên tin chọn nhất.",
+      students: "{n} học viên",
+      viewAll: "Xem tất cả khoá học",
+    },
+    pricing: {
+      heading: "Chọn gói phù hợp với bạn",
+      subheading: "Bắt đầu miễn phí, nâng cấp khi bạn cần thêm sức mạnh.",
+      free: "Miễn phí",
+      perMonth: "/tháng",
+      compare: "So sánh chi tiết các gói",
+    },
+    cta: {
+      heading: "Sẵn sàng viết tiếp trang của bạn?",
+      body: "Tạo tài khoản miễn phí và bắt đầu bài học đầu tiên ngay hôm nay.",
+      button: "Bắt đầu miễn phí",
+    },
+  },
   courses: {
     index: {
       title: "Khóa học",
@@ -639,6 +686,10 @@ export const vi = {
       lessonsCount: "{n} bài học",
       enrolled: "Đã tham gia",
       completed: "Đã hoàn thành",
+      otherGroup: "Khác",
+      groupCount: "{n} khoá học",
+      browseByGroup: "Khám phá theo lĩnh vực",
+      favFilter: "Yêu thích",
     },
     draft: "Bản nháp",
     visibility: {
@@ -661,6 +712,11 @@ export const vi = {
       nextItem: "Nội dung kế tiếp",
       progressCount: "{completed}/{total} mục học tập",
       progressTitle: "Tiến độ của bạn",
+      focusMode: "Chế độ tập trung",
+      exitFocus: "Thoát chế độ tập trung (Esc)",
+      lockOpensAt: "Mở ngày {date}",
+      lockClosedAt: "Đã đóng ngày {date}",
+      lockPassword: "Cần mật khẩu để mở",
       previewBanner: "Chế độ xem trước — hoạt động học tập của bạn sẽ không được lưu lại.",
       congratsTitle: "Chúc mừng bạn đã hoàn thành xuất sắc khóa học!",
       congratsBody:
@@ -827,8 +883,15 @@ export const vi = {
       title: "Khóa học của tôi",
       subtitle: "Tạo và quản lý các khóa học, chương và bài học.",
       empty: "Bạn chưa tạo khóa học nào. Nhấn vào “Tạo khóa học” để bắt đầu nhé.",
+      noResults: "Không tìm thấy khoá học nào khớp với từ khoá.",
+      searchPlaceholder: "Tìm khoá học của bạn...",
       published: "Đã xuất bản",
       draft: "Bản nháp",
+      stats: {
+        courses: "Khoá học",
+        students: "Học viên",
+        published: "Công khai",
+      },
     },
     createCourse: {
       button: "Tạo khóa học",
@@ -862,7 +925,20 @@ export const vi = {
         cover:
           "Ảnh biểu ngữ trên thẻ khóa học. Nên sử dụng hình ảnh có tỉ lệ 16:9 để hiển thị tốt nhất.",
         visibility: "Kiểm soát những ai có thể tìm thấy và truy cập vào khóa học này.",
+        accent:
+          "Màu nhấn riêng của khóa học — áp dụng cho nút, tiến độ và điểm nhấn trong trình học, cùng viền thẻ khóa học. Tính năng của gói Premium.",
       },
+      accentLabel: "Màu nhấn của khóa học",
+    },
+    accent: {
+      default: "Mặc định (xanh thông)",
+      son: "Đỏ son",
+      straw: "Vàng rơm",
+      lake: "Xanh hồ",
+      plum: "Tím mận",
+      moss: "Xanh rêu",
+      rose: "Hồng",
+      slate: "Xám đá",
     },
     lessonType: {
       reading: {
@@ -914,6 +990,9 @@ export const vi = {
     },
     course: {
       metaSaved: "Đã lưu chi tiết thông tin khóa học thành công",
+      studentsCount: "{n} học viên",
+      updatedOn: "Cập nhật {date}",
+      preview: "Xem thử với vai trò học viên",
       info: "Chi tiết khóa học",
       settings: "Cài đặt",
       publish: "Xuất bản",
@@ -929,6 +1008,7 @@ export const vi = {
       sectionCover: "Ảnh bìa khóa học",
       sectionTaxonomy: "Phân loại danh mục",
       sectionVisibility: "Chế độ hiển thị",
+      sectionAppearance: "Giao diện khóa học",
       coverReposition:
         "Kéo thả hình ảnh để điều chỉnh vùng hiển thị sẽ xuất hiện trên thẻ khóa học.",
       coverEmpty:

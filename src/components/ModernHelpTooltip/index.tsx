@@ -8,13 +8,11 @@ import {
   Box,
   IconButton,
   Tooltip,
-  useTheme,
   type SvgIconProps,
   type SxProps,
   type Theme,
   type TooltipProps,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
 import type { ComponentType, ReactNode } from "react";
 
 export type ModernHelpTooltipVariant = "help" | "info" | "warning" | "error";
@@ -81,9 +79,7 @@ export default function ModernHelpTooltip({
   ariaLabel = "More information",
   sx,
 }: ModernHelpTooltipProps) {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === "dark";
-  const palette = theme.palette[VARIANT_PALETTE[variant]];
+  const paletteKey = VARIANT_PALETTE[variant];
   const Icon = VARIANT_ICON[variant];
   const dim = size === "small" ? 24 : 32;
   const iconSize = bare ? 14 : size === "small" ? 16 : 20;
@@ -110,18 +106,27 @@ export default function ModernHelpTooltip({
       <IconButton
         aria-label={ariaLabel}
         sx={[
-          {
-            width: bare ? "auto" : dim,
-            height: bare ? "auto" : dim,
-            p: bare ? 0.25 : undefined,
-            color: palette.main,
-            // Pure informational affordance — keep the default arrow cursor, not
-            // the pointer/hand, so it doesn't read as a clickable action.
-            cursor: "default",
-            backgroundColor: bare ? "transparent" : alpha(palette.main, isDark ? 0.16 : 0.1),
-            "&:hover": {
-              backgroundColor: bare ? "transparent" : alpha(palette.main, isDark ? 0.26 : 0.18),
-            },
+          (theme) => {
+            const channel = (theme.vars || theme).palette[paletteKey].mainChannel;
+            return {
+              width: bare ? "auto" : dim,
+              height: bare ? "auto" : dim,
+              p: bare ? 0.25 : undefined,
+              color: `${paletteKey}.main`,
+              // Pure informational affordance — keep the default arrow cursor, not
+              // the pointer/hand, so it doesn't read as a clickable action.
+              cursor: "default",
+              backgroundColor: bare ? "transparent" : `rgba(${channel} / 0.1)`,
+              "&:hover": {
+                backgroundColor: bare ? "transparent" : `rgba(${channel} / 0.18)`,
+              },
+              ...theme.applyStyles("dark", {
+                backgroundColor: bare ? "transparent" : `rgba(${channel} / 0.16)`,
+                "&:hover": {
+                  backgroundColor: bare ? "transparent" : `rgba(${channel} / 0.26)`,
+                },
+              }),
+            };
           },
           ...(Array.isArray(sx) ? sx : [sx]),
         ]}

@@ -7,15 +7,11 @@
 import { Box, Tooltip } from "@mui/material";
 import { useTheme as useMuiTheme } from "@mui/material/styles";
 import { useLocale } from "@/contexts/LocaleContext";
-import { useTheme } from "@/contexts/ThemeContext";
 import { LOCALES } from "@/i18n/config";
 
 export default function HeaderLanguageToggle() {
   const { locale, setLocale, t } = useLocale();
-  const { theme } = useTheme();
-  const isDark = theme === "dark";
   const border = useMuiTheme().palette.divider;
-  const idle = isDark ? "#8B949E" : "#3D5A8A";
 
   return (
     <Tooltip title={t("header.language")}>
@@ -54,10 +50,10 @@ export default function HeaderLanguageToggle() {
                 fontSize: "0.7rem",
                 fontWeight: 700,
                 letterSpacing: "0.04em",
-                color: active ? (isDark ? "#0F1020" : "#fff") : idle,
+                color: active ? "primary.contrastText" : "text.secondary",
                 backgroundColor: active ? "primary.main" : "transparent",
                 transition: "all 0.2s ease",
-                "&:hover": active ? undefined : { color: isDark ? "#E6EDF3" : "#1E88E5" },
+                "&:hover": active ? undefined : { color: "primary.main" },
               }}
             >
               {l.toUpperCase()}

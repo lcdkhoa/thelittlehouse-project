@@ -11,7 +11,6 @@ import {
   ScheduleOutlined,
 } from "@mui/icons-material";
 import {
-  alpha,
   Box,
   Button,
   Chip,
@@ -605,8 +604,8 @@ function RequirementHint({ text }: { text: string }) {
         mb: 2.5,
         borderRadius: "12px",
         border: "1px solid",
-        borderColor: (theme) => alpha(theme.palette.primary.main, 0.2),
-        bgcolor: (theme) => alpha(theme.palette.primary.main, 0.06),
+        borderColor: (theme) => `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.2)`,
+        bgcolor: (theme) => `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.06)`,
       }}
     >
       <LockOutlined sx={{ fontSize: 20, color: "primary.main", flexShrink: 0 }} />

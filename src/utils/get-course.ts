@@ -49,6 +49,7 @@ export const COURSE_CARD_SELECT = {
   category: { select: { slug: true, name: true, group: true, groupName: true } },
   level: true,
   tags: true,
+  accentKey: true,
   visibility: true,
   sortOrder: true,
   ownerId: true,

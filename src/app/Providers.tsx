@@ -32,8 +32,8 @@ export default function Providers({
 }) {
   return (
     <AppRouterCacheProvider options={{ key: "mui" }}>
-      <ThemeProvider>
-        <ThemeRegistry>
+      <ThemeRegistry>
+        <ThemeProvider>
           <SnackbarProvider>
             <DeviceProvider>
               <AuthProvider>
@@ -54,8 +54,8 @@ export default function Providers({
               </AuthProvider>
             </DeviceProvider>
           </SnackbarProvider>
-        </ThemeRegistry>
-      </ThemeProvider>
+        </ThemeProvider>
+      </ThemeRegistry>
     </AppRouterCacheProvider>
   );
 }

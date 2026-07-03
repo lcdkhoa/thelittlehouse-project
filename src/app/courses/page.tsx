@@ -10,7 +10,7 @@ import CoursesIndexClient from "./components/CoursesIndexClient";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ q?: string; category?: string; level?: string }>;
+type SearchParams = Promise<{ q?: string; category?: string; level?: string; fav?: string }>;
 
 export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("courses.index.title");
@@ -29,9 +29,15 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
   const query = sp.q || "";
   const categoryFilter = sp.category || "";
   const levelFilter = sp.level || "";
+  // Favorites filter (?fav=1) — signed-in only; anonymous visitors have none.
+  const favFilter = !!user && sp.fav === "1";
 
   const baseWhere = courseListWhere(user);
   const andConditions: Prisma.CourseWhereInput[] = [baseWhere];
+
+  if (favFilter && user) {
+    andConditions.push({ favorites: { some: { userId: user.id } } });
+  }
 
   if (query) {
     andConditions.push({
@@ -101,6 +107,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
       category: { select: { slug: true, name: true } },
       level: true,
       tags: true,
+      accentKey: true,
       visibility: true,
       sortOrder: true,
       createdAt: true,
@@ -184,6 +191,16 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
     ? computeCourseProgress(activeEnrollment.course.modules, completedLessonIdsSet)
     : null;
 
+  // The user's bookmarked course ids (drives the card hearts + fav chip badge).
+  const favoritedCourseIds = user
+    ? (
+        await prisma.courseFavorite.findMany({
+          where: { userId: user.id },
+          select: { courseId: true },
+        })
+      ).map((f) => f.courseId)
+    : [];
+
   // Serialize date objects safely (and widen Prisma's Json `name`/`groupName` to
   // the client's LocalizedString shape — the seed guarantees the { en, vi } form).
   const serializedCourses = JSON.parse(JSON.stringify(courses));
@@ -198,12 +215,15 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
       query={query}
       categoryFilter={categoryFilter}
       levelFilter={levelFilter}
+      favFilter={favFilter}
+      isSignedIn={!!user}
       categories={serializedCategories}
       levels={levels}
       courses={serializedCourses}
       activeEnrollment={serializedActiveEnrollment}
       activeProgress={activeProgress}
       completedLessonIds={completedLessonIds}
+      favoritedCourseIds={favoritedCourseIds}
     />
   );
 }

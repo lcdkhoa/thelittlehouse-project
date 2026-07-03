@@ -6,6 +6,13 @@ import type { Messages } from "../index";
 export const en: Messages = {
   common: {
     appName: "Ngoi Nha Nho",
+    share: "Share",
+    linkCopied: "Link copied",
+    sharePrivateNotice:
+      "This course is private — recipients need an invite or enrollment to view its content.",
+    favorite: "Add to favorites",
+    unfavorite: "Remove from favorites",
+    favoriteError: "Couldn't save the favorite. Please try again.",
     signIn: "Sign in",
     signOut: "Sign out",
     signUp: "Sign up",
@@ -603,6 +610,46 @@ export const en: Messages = {
       endDate: "End date",
     },
   },
+  landing: {
+    features: {
+      heading: "A school inside a little house",
+      subheading: "Everything you need to learn deeply and teach well — in one warm place.",
+      interactive: {
+        title: "Interactive lessons",
+        desc: "Video, readings, quizzes and discussions — with math & chemistry right in the page.",
+      },
+      progress: {
+        title: "Paths & progress",
+        desc: "Track every module and lesson; resume exactly where you left off.",
+      },
+      certificate: {
+        title: "Verifiable certificates",
+        desc: "Finish a course to earn a certificate with a publicly verifiable QR code.",
+      },
+      bilingual: {
+        title: "Vietnamese – English",
+        desc: "The whole learning experience switches between Tiếng Việt and English in one tap.",
+      },
+    },
+    featured: {
+      heading: "Featured courses",
+      subheading: "The courses learners trust most.",
+      students: "{n} learners",
+      viewAll: "Browse all courses",
+    },
+    pricing: {
+      heading: "Pick the plan that fits",
+      subheading: "Start free — upgrade whenever you need more power.",
+      free: "Free",
+      perMonth: "/month",
+      compare: "Compare plans in detail",
+    },
+    cta: {
+      heading: "Ready to write your next page?",
+      body: "Create a free account and start your first lesson today.",
+      button: "Start for free",
+    },
+  },
   courses: {
     index: {
       title: "Courses",
@@ -633,6 +680,10 @@ export const en: Messages = {
       lessonsCount: "{n} lessons",
       enrolled: "Enrolled",
       completed: "Completed",
+      otherGroup: "Other",
+      groupCount: "{n} courses",
+      browseByGroup: "Browse by field",
+      favFilter: "Favorites",
     },
     draft: "Draft",
     visibility: {
@@ -655,6 +706,11 @@ export const en: Messages = {
       nextItem: "Next item",
       progressCount: "{completed}/{total} learning items",
       progressTitle: "Your progress",
+      focusMode: "Focus mode",
+      exitFocus: "Exit focus mode (Esc)",
+      lockOpensAt: "Opens {date}",
+      lockClosedAt: "Closed {date}",
+      lockPassword: "Password required",
       previewBanner: "Preview mode — your learning activity won't be saved.",
       congratsTitle: "Congratulations on completing the course!",
       congratsBody:
@@ -820,8 +876,15 @@ export const en: Messages = {
       title: "My courses",
       subtitle: "Create and manage courses, modules, and lessons.",
       empty: "You don't have any courses yet. Click “Create course” to get started.",
+      noResults: "No courses match your search.",
+      searchPlaceholder: "Search your courses...",
       published: "Published",
       draft: "Draft",
+      stats: {
+        courses: "Courses",
+        students: "Learners",
+        published: "Public",
+      },
     },
     createCourse: {
       button: "Create course",
@@ -854,7 +917,20 @@ export const en: Messages = {
         tags: "Keywords for search and related courses. Separate with commas.",
         cover: "The banner on the course card. A 16:9 image fits best.",
         visibility: "Controls who can find and open this course.",
+        accent:
+          "This course's own accent color — applied to buttons, progress and highlights in the player, plus the course-card trim. A Premium feature.",
       },
+      accentLabel: "Course accent color",
+    },
+    accent: {
+      default: "Default (pine)",
+      son: "Vermillion",
+      straw: "Straw gold",
+      lake: "Lake blue",
+      plum: "Plum",
+      moss: "Moss green",
+      rose: "Rose",
+      slate: "Slate",
     },
     lessonType: {
       reading: { label: "Reading", desc: "Text, images and callouts in the block editor." },
@@ -893,6 +969,9 @@ export const en: Messages = {
     },
     course: {
       metaSaved: "Course details saved",
+      studentsCount: "{n} learners",
+      updatedOn: "Updated {date}",
+      preview: "Preview as learner",
       info: "Course details",
       settings: "Settings",
       publish: "Publish",
@@ -908,6 +987,7 @@ export const en: Messages = {
       sectionCover: "Cover image",
       sectionTaxonomy: "Classification",
       sectionVisibility: "Visibility",
+      sectionAppearance: "Course appearance",
       coverReposition: "Drag the image to set the area shown on the course card.",
       coverEmpty: "No cover yet — add one so the course card stands out.",
       addCover: "Add cover",

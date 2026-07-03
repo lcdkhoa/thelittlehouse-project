@@ -1,7 +1,7 @@
 "use client";
 
 import CloseIcon from "@mui/icons-material/Close";
-import { Box, Dialog, IconButton, Typography, useTheme, type Breakpoint } from "@mui/material";
+import { Box, Dialog, IconButton, Typography, type Breakpoint } from "@mui/material";
 
 interface ModernDialogProps {
   open: boolean;
@@ -34,10 +34,6 @@ export default function ModernDialog({
   showClose = false,
   maxWidth = "xs",
 }: ModernDialogProps) {
-  const theme = useTheme();
-  const isDark = theme.palette.mode === "dark";
-  const border = theme.palette.divider;
-
   return (
     <Dialog
       open={open}
@@ -46,18 +42,22 @@ export default function ModernDialog({
       fullWidth
       slotProps={{
         paper: {
-          sx: {
-            position: "relative",
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-            maxHeight: "calc(100% - 64px)",
-            border: `1px solid ${border}`,
-            backgroundImage: "none",
-            background: isDark
-              ? "linear-gradient(145deg, #161B22 0%, #1a2030 100%)"
-              : "linear-gradient(145deg, #FAFBFF 0%, #F0F4FF 100%)",
-            boxShadow: isDark ? "0 16px 48px rgba(0,0,0,0.55)" : "0 12px 40px rgba(79,70,229,0.18)",
+          sx: (theme) => {
+            const p = (theme.vars || theme).palette;
+            return {
+              position: "relative",
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+              maxHeight: "calc(100% - 64px)",
+              border: `1px solid ${p.divider}`,
+              backgroundImage: "none",
+              background: `linear-gradient(145deg, ${p.background.paper} 0%, ${p.background.body} 100%)`,
+              boxShadow: `0 12px 40px rgba(${p.primary.mainChannel} / 0.18)`,
+              ...theme.applyStyles("dark", {
+                boxShadow: "0 16px 48px rgba(0,0,0,0.55)",
+              }),
+            };
           },
         },
       }}
@@ -72,7 +72,8 @@ export default function ModernDialog({
           pt: 2.5,
           pb: 1.75,
           flexShrink: 0,
-          borderBottom: `1px solid ${border}`,
+          borderBottom: "1px solid",
+          borderColor: "divider",
         }}
       >
         {icon && (
@@ -90,7 +91,7 @@ export default function ModernDialog({
             aria-label="close"
             onClick={onClose}
             size="small"
-            sx={{ color: theme.palette.text.secondary, mr: -0.5 }}
+            sx={{ color: "text.secondary", mr: -0.5 }}
           >
             <CloseIcon sx={{ fontSize: 18 }} />
           </IconButton>
@@ -113,7 +114,8 @@ export default function ModernDialog({
             px: { xs: 2, sm: 3 },
             py: 2,
             flexShrink: 0,
-            borderTop: `1px solid ${border}`,
+            borderTop: "1px solid",
+            borderColor: "divider",
           }}
         >
           {footer}

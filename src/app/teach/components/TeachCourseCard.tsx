@@ -1,6 +1,12 @@
 "use client";
 
-import { DeleteOutlined } from "@mui/icons-material";
+import {
+  DeleteOutlined,
+  GroupsOutlined,
+  MenuBookOutlined,
+  SchoolOutlined,
+  VisibilityOutlined,
+} from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -13,6 +19,7 @@ import {
   Typography,
 } from "@mui/material";
 import type { Visibility } from "@prisma/client";
+import { format } from "date-fns";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
@@ -26,6 +33,11 @@ interface CourseCard {
   title: string;
   slug: string;
   visibility: Visibility;
+  coverImage: string | null;
+  /** ISO string (serialized by the server page). */
+  updatedAt: string;
+  students: number;
+  modules: number;
 }
 
 /**
@@ -68,18 +80,83 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
       <LoadingOverlay open={busy} />
       <Card elevation={1} sx={{ borderRadius: "14px", "&:hover": { boxShadow: 4 } }}>
         <CardContent>
-          <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
+            {/* Cover thumbnail (media gradient placeholder when absent). */}
+            <Box
+              component={Link}
+              href={`/teach/courses/${course.id}`}
+              sx={{
+                width: 96,
+                height: 54,
+                flexShrink: 0,
+                borderRadius: "8px",
+                overflow: "hidden",
+                display: { xs: "none", sm: "block" },
+                ...(course.coverImage
+                  ? {
+                      backgroundImage: `url(${course.coverImage})`,
+                      backgroundSize: "cover",
+                      backgroundPosition: "center",
+                    }
+                  : {
+                      background: "var(--lh-media-gradient)",
+                      display: { xs: "none", sm: "grid" },
+                      placeItems: "center",
+                      color: "primary.main",
+                    }),
+              }}
+            >
+              {!course.coverImage ? <SchoolOutlined sx={{ fontSize: 22, opacity: 0.5 }} /> : null}
+            </Box>
+
             <Box
               component={Link}
               href={`/teach/courses/${course.id}`}
               sx={{ flex: 1, minWidth: 0, textDecoration: "none", color: "inherit" }}
             >
-              <Typography variant="h5">{course.title}</Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                /{course.slug}
+              <Typography variant="h5" sx={{ fontSize: "1.05rem" }}>
+                {course.title}
               </Typography>
+              <Stack
+                direction="row"
+                sx={{ mt: 0.5, gap: 2, flexWrap: "wrap", alignItems: "center" }}
+              >
+                <Stack
+                  direction="row"
+                  sx={{ gap: 0.5, alignItems: "center", color: "text.secondary" }}
+                >
+                  <GroupsOutlined sx={{ fontSize: 15 }} />
+                  <Typography variant="caption">
+                    {t("teach.course.studentsCount", { n: course.students })}
+                  </Typography>
+                </Stack>
+                <Stack
+                  direction="row"
+                  sx={{ gap: 0.5, alignItems: "center", color: "text.secondary" }}
+                >
+                  <MenuBookOutlined sx={{ fontSize: 15 }} />
+                  <Typography variant="caption">
+                    {t("courses.index.modulesCount", { n: course.modules })}
+                  </Typography>
+                </Stack>
+                <Typography variant="caption" color="text.secondary">
+                  {t("teach.course.updatedOn", {
+                    date: format(new Date(course.updatedAt), "dd/MM/yyyy"),
+                  })}
+                </Typography>
+              </Stack>
             </Box>
             <Chip size="small" color={vis.color} label={vis.label} />
+            <Tooltip title={t("teach.course.preview")}>
+              <IconButton
+                size="small"
+                component={Link}
+                href={`/courses/${course.slug}?preview=1`}
+                aria-label={t("teach.course.preview")}
+              >
+                <VisibilityOutlined fontSize="small" />
+              </IconButton>
+            </Tooltip>
             <Tooltip title={t("teach.course.delete")}>
               <IconButton size="small" color="error" onClick={() => setConfirm(true)}>
                 <DeleteOutlined fontSize="small" />

@@ -9,7 +9,7 @@
  */
 "use client";
 
-import { Box, alpha, type SxProps, type Theme } from "@mui/material";
+import { Box, type SxProps, type Theme } from "@mui/material";
 import HeaderAuth from "./HeaderAuth";
 import HeaderLanguageToggle from "./HeaderLanguageToggle";
 import HeaderNotificationBell from "./HeaderNotificationBell";
@@ -55,7 +55,7 @@ export default function UtilityControls({
           borderRadius: 9999,
           border: "1px solid",
           borderColor: "divider",
-          backgroundColor: (t) => alpha(t.palette.background.paper, 0.55),
+          backgroundColor: (t) => `rgba(${(t.vars || t).palette.background.paperChannel} / 0.55)`,
           backdropFilter: "blur(14px)",
           WebkitBackdropFilter: "blur(14px)",
         }),

@@ -1,12 +1,29 @@
+import { tokens } from "@/styles/color";
 import type { EmailMessage } from "./types";
 
 /**
- * Transactional email templates (bilingual vi/en, Lumen-styled inline so they
+ * Transactional email templates (bilingual vi/en, brand-styled inline so they
  * render in any mail client). Each returns a full {@link EmailMessage}; the auth
  * server passes the result to `sendEmail`. Keep copy short — these are functional.
  */
 
 const BRAND = "Ngôi Nhà Nhỏ";
+
+// Email palette resolved from brand.config.ts at render time, so a re-brand
+// re-colors transactional mail without touching this file. Emails are always
+// light-scheme (see <meta name="color-scheme">), so only light values apply.
+const C = {
+  primary: tokens.primary[600],
+  page: tokens.neutral[50],
+  card: tokens.neutral[0],
+  border: tokens.neutral[200],
+  borderFaint: tokens.neutral[100],
+  heading: tokens.neutral[900],
+  body: tokens.neutral[600],
+  muted: tokens.neutral[500],
+  strong: tokens.neutral[700],
+  faint: tokens.neutral[400],
+} as const;
 
 /**
  * Escape HTML metacharacters before interpolating user-controlled values into
@@ -40,14 +57,14 @@ function layout(opts: {
   <meta name="supported-color-schemes" content="light">
   <title>${heading}</title>
 </head>
-<body style="margin: 0; padding: 0; width: 100%; background-color: #F9FAFB; -webkit-font-smoothing: antialiased; -text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
-  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #F9FAFB; width: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+<body style="margin: 0; padding: 0; width: 100%; background-color: ${C.page}; -webkit-font-smoothing: antialiased; -text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
+  <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: ${C.page}; width: 100%; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
     <tr>
       <td align="center" style="padding: 40px 16px;">
-        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 540px; background-color: #ffffff; border: 1px solid #E5E7EB; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03); overflow: hidden;">
+        <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 540px; background-color: ${C.card}; border: 1px solid ${C.border}; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03); overflow: hidden;">
           <!-- Top Accent Bar -->
           <tr>
-            <td height="4" style="background-color: #4F46E5; line-height: 4px; font-size: 4px;">&nbsp;</td>
+            <td height="4" style="background-color: ${C.primary}; line-height: 4px; font-size: 4px;">&nbsp;</td>
           </tr>
           <!-- Main Content Body -->
           <tr>
@@ -56,16 +73,16 @@ function layout(opts: {
               <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 32px;">
                 <tr>
                   <td>
-                    <span style="font-size: 20px; font-weight: 800; color: #4F46E5; letter-spacing: -0.5px;">${BRAND}</span>
+                    <span style="font-size: 20px; font-weight: 800; color: ${C.primary}; letter-spacing: -0.5px;">${BRAND}</span>
                   </td>
                 </tr>
               </table>
               
               <!-- Heading -->
-              <h1 style="font-size: 22px; font-weight: 700; color: #111827; margin: 0 0 16px 0; line-height: 1.3; letter-spacing: -0.2px;">${heading}</h1>
+              <h1 style="font-size: 22px; font-weight: 700; color: ${C.heading}; margin: 0 0 16px 0; line-height: 1.3; letter-spacing: -0.2px;">${heading}</h1>
               
               <!-- Intro text -->
-              <p style="font-size: 15px; line-height: 1.6; color: #4B5563; margin: 0 0 24px 0;">${intro}</p>
+              <p style="font-size: 15px; line-height: 1.6; color: ${C.body}; margin: 0 0 24px 0;">${intro}</p>
               
               <!-- CTA Button Section -->
               ${
@@ -76,8 +93,8 @@ function layout(opts: {
                   <td align="center">
                     <table border="0" cellspacing="0" cellpadding="0">
                       <tr>
-                        <td align="center" bgcolor="#4F46E5" style="border-radius: 8px;">
-                          <a href="${cta.url}" target="_blank" style="display: inline-block; padding: 14px 32px; font-size: 15px; font-weight: 600; color: #ffffff; text-decoration: none; border-radius: 8px; border: 1px solid #4F46E5;">
+                        <td align="center" bgcolor="${C.primary}" style="border-radius: 8px;">
+                          <a href="${cta.url}" target="_blank" style="display: inline-block; padding: 14px 32px; font-size: 15px; font-weight: 600; color: ${C.card}; text-decoration: none; border-radius: 8px; border: 1px solid ${C.primary};">
                             ${cta.label}
                           </a>
                         </td>
@@ -88,11 +105,11 @@ function layout(opts: {
               </table>
               
               <!-- Fallback Link Details -->
-              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 28px; background-color: #F9FAFB; border: 1px solid #F3F4F6; border-radius: 10px; table-layout: fixed; width: 100%;">
+              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-top: 28px; background-color: ${C.page}; border: 1px solid ${C.borderFaint}; border-radius: 10px; table-layout: fixed; width: 100%;">
                 <tr>
-                  <td style="padding: 16px; font-size: 12px; line-height: 1.5; color: #6B7280; word-break: break-all;">
-                    <div style="margin-bottom: 6px; font-weight: 500; color: #374151;">${fallbackLabel || "If the button above does not work, copy and paste this URL into your browser:"}</div>
-                    <a href="${cta.url}" target="_blank" style="color: #4F46E5; text-decoration: underline; word-wrap: break-word; word-break: break-all;">${cta.url}</a>
+                  <td style="padding: 16px; font-size: 12px; line-height: 1.5; color: ${C.muted}; word-break: break-all;">
+                    <div style="margin-bottom: 6px; font-weight: 500; color: ${C.strong};">${fallbackLabel || "If the button above does not work, copy and paste this URL into your browser:"}</div>
+                    <a href="${cta.url}" target="_blank" style="color: ${C.primary}; text-decoration: underline; word-wrap: break-word; word-break: break-all;">${cta.url}</a>
                   </td>
                 </tr>
               </table>
@@ -101,7 +118,7 @@ function layout(opts: {
               }
               
               <!-- Outro text -->
-              <p style="font-size: 13px; line-height: 1.6; color: #6B7280; margin: 24px 0 0 0; border-top: 1px solid #F3F4F6; padding-top: 24px;">${outro}</p>
+              <p style="font-size: 13px; line-height: 1.6; color: ${C.muted}; margin: 24px 0 0 0; border-top: 1px solid ${C.borderFaint}; padding-top: 24px;">${outro}</p>
             </td>
           </tr>
         </table>
@@ -109,7 +126,7 @@ function layout(opts: {
         <!-- Footnote / Footer -->
         <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 540px; margin-top: 24px;">
           <tr>
-            <td align="center" style="font-size: 12px; color: #9CA3AF;">
+            <td align="center" style="font-size: 12px; color: ${C.faint};">
               ${footnote}
             </td>
           </tr>
@@ -279,8 +296,8 @@ export function adminOrderNotificationEmail(
   const intro = `Khách hàng <strong>${safeName}</strong> (${safeEmail}) vừa tạo một đơn hàng thanh toán chuyển khoản qua VietQR. Vui lòng kiểm tra tài khoản ngân hàng của bạn và phê duyệt giao dịch.`;
 
   const detailsHtml = `
-    <div style="background-color: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 8px; padding: 20px; margin: 20px 0; font-size: 14px; line-height: 1.5; color: #374151;">
-      <div style="margin-bottom: 8px;"><strong>Mã đơn hàng:</strong> <code style="background-color: #F3F4F6; padding: 2px 6px; border-radius: 4px; font-family: monospace;">${order.orderCode}</code></div>
+    <div style="background-color: ${C.page}; border: 1px solid ${C.border}; border-radius: 8px; padding: 20px; margin: 20px 0; font-size: 14px; line-height: 1.5; color: ${C.strong};">
+      <div style="margin-bottom: 8px;"><strong>Mã đơn hàng:</strong> <code style="background-color: ${C.borderFaint}; padding: 2px 6px; border-radius: 4px; font-family: monospace;">${order.orderCode}</code></div>
       <div style="margin-bottom: 8px;"><strong>Gói học:</strong> ${order.planKey.toUpperCase()} (${order.interval === "MONTH" ? "Tháng" : "Năm"})</div>
       <div style="margin-bottom: 8px;"><strong>Số tiền:</strong> ${order.amount.toLocaleString("vi-VN")} ₫</div>
     </div>

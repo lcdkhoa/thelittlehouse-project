@@ -1,4 +1,5 @@
-import { Be_Vietnam_Pro, JetBrains_Mono, Lexend } from "next/font/google";
+import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
+import { IBM_Plex_Mono, Lora, Nunito_Sans } from "next/font/google";
 import { Suspense } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import NextTopLoader from "nextjs-toploader";
@@ -15,23 +16,24 @@ import "katex/dist/katex.min.css";
 
 export const metadata = rootMetadata;
 
-// ── Lumen type system (self-hosted via next/font) ──
-// Display: Be Vietnam Pro (vi-native, premium voice).
-// Body:    Lexend (reading-proficiency optimized — the EdTech thesis).
-// Mono:    JetBrains Mono (code in lessons, data labels).
-const displayFont = Be_Vietnam_Pro({
+// ── "Nhà Nhỏ" type system (self-hosted via next/font) — D-126 ──
+// Display: Lora (warm serif, h1–h4 only — the premium voice).
+// Body:    Nunito Sans (rounded humanist, sustained reading).
+// Mono:    IBM Plex Mono (code, IDs, data labels — has a vietnamese subset).
+const displayFont = Lora({
   subsets: ["latin", "vietnamese"],
-  weight: ["600", "700", "800"],
+  weight: ["600", "700"],
   variable: "--font-display",
   display: "swap",
 });
-const bodyFont = Lexend({
+const bodyFont = Nunito_Sans({
   subsets: ["latin", "vietnamese"],
   variable: "--font-body",
   display: "swap",
 });
-const monoFont = JetBrains_Mono({
-  subsets: ["latin"],
+const monoFont = IBM_Plex_Mono({
+  subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600"],
   variable: "--font-mono",
   display: "swap",
 });
@@ -46,11 +48,17 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const entitlements = await getEntitlementSnapshot(user);
 
   return (
-    <html lang={locale} className={fontVariables}>
+    // suppressHydrationWarning: InitColorSchemeScript mutates <html> (the
+    // data-color-scheme attribute) BEFORE hydration by design — React must not
+    // treat that attribute diff as a mismatch. Scoped to this tag only.
+    <html lang={locale} className={fontVariables} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/icon.ico" />
       </head>
       <body>
+        {/* Sets data-color-scheme on <html> from localStorage/OS before paint —
+            the CSS-variables theme flips schemes without an SSR flash. */}
+        <InitColorSchemeScript attribute="data-color-scheme" defaultMode="system" />
         <NextTopLoader showSpinner={false} />
         <Providers initialLocale={locale} entitlements={entitlements}>
           {children}

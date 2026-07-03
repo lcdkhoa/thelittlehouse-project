@@ -53,27 +53,26 @@ export default function SearchFilterBar({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
 
+  const paletteVars = (theme.vars || theme).palette;
   const inputSx = {
     "& .MuiOutlinedInput-root": {
       borderRadius: "12px",
-      backgroundColor: theme.palette.background.paper,
-      border: `1px solid ${theme.palette.divider}`,
-      boxShadow:
-        theme.palette.mode === "light"
-          ? "0 2px 8px rgba(30,136,229,0.06)"
-          : "0 2px 8px rgba(0,0,0,0.20)",
+      backgroundColor: paletteVars.background.paper,
+      border: `1px solid ${paletteVars.divider}`,
+      boxShadow: `0 2px 8px rgba(${paletteVars.primary.mainChannel} / 0.06)`,
       transition: "all 0.2s ease",
       "& fieldset": { border: "none" },
       "&:hover": {
-        boxShadow:
-          theme.palette.mode === "light"
-            ? "0 4px 16px rgba(30,136,229,0.12)"
-            : "0 4px 16px rgba(0,0,0,0.35)",
+        boxShadow: `0 4px 16px rgba(${paletteVars.primary.mainChannel} / 0.12)`,
       },
       "&.Mui-focused": {
-        boxShadow: `0 0 0 2px ${theme.palette.primary.main}30`,
-        borderColor: theme.palette.primary.main,
+        boxShadow: `0 0 0 2px rgba(${paletteVars.primary.mainChannel} / 0.19)`,
+        borderColor: paletteVars.primary.main,
       },
+      ...theme.applyStyles("dark", {
+        boxShadow: "0 2px 8px rgba(0,0,0,0.20)",
+        "&:hover": { boxShadow: "0 4px 16px rgba(0,0,0,0.35)" },
+      }),
     },
     "& .MuiInputBase-input": {
       py: 1.5,

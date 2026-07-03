@@ -3,15 +3,21 @@
 import {
   ArrowBack,
   CheckCircle,
+  EventBusyOutlined,
+  ExpandMore,
   ForumOutlined,
+  KeyOutlined,
   LockOutlined,
   MenuBookOutlined,
   PlayCircleOutlined,
   QuizOutlined,
   RadioButtonUnchecked,
+  ScheduleOutlined,
 } from "@mui/icons-material";
-import { Box, Chip, Stack, Typography } from "@mui/material";
+import { Box, Chip, LinearProgress, Stack, Typography } from "@mui/material";
+import { format } from "date-fns";
 import Link from "next/link";
+import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { PlayerModule } from "@/utils/get-course-player";
 
@@ -22,7 +28,12 @@ const TYPE_ICON: Record<string, typeof MenuBookOutlined> = {
   DISCUSSION: ForumOutlined,
 };
 
-/** Left rail: module tree with per-lesson status + lock state (Coursera-style). */
+/**
+ * Left rail: collapsible module tree with per-module progress, per-lesson
+ * status and an explicit lock state (password / schedule window). Fully
+ * completed modules start collapsed; the module holding the current lesson
+ * always starts open.
+ */
 export default function PlayerRail({
   modules,
   currentLessonId,
@@ -40,6 +51,21 @@ export default function PlayerRail({
   // Preserve preview mode when navigating between lessons so the visit isn't
   // tracked as real progress.
   const previewSuffix = preview ? "&preview=1" : "";
+
+  // Collapse state, keyed by module id. Initial: completed modules collapsed,
+  // except the one holding the current lesson.
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    for (const mod of modules) {
+      const total = mod.lessons.length;
+      const done = mod.lessons.filter((l) => l.status === "COMPLETED").length;
+      const holdsCurrent = mod.lessons.some((l) => l.id === currentLessonId);
+      init[mod.id] = total > 0 && done === total && !holdsCurrent;
+    }
+    return init;
+  });
+  const toggle = (id: string) => setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
+
   return (
     <Box
       component="nav"
@@ -77,104 +103,206 @@ export default function PlayerRail({
         {courseTitle}
       </Typography>
 
-      {modules.map((mod, i) => (
-        <Box key={mod.id} sx={{ mb: 1 }}>
-          <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 2.5, py: 1 }}>
-            <Typography variant="caption" sx={{ color: "text.secondary", flex: 1 }}>
-              {mod.title}
-            </Typography>
-            {mod.lock.locked ? (
-              <LockOutlined sx={{ fontSize: 16, color: "text.secondary" }} />
-            ) : null}
-          </Stack>
+      {modules.map((mod, i) => {
+        const total = mod.lessons.length;
+        const done = mod.lessons.filter((l) => l.status === "COMPLETED").length;
+        const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+        const isCollapsed = !!collapsed[mod.id];
 
-          <Stack>
-            {mod.groups.map((group, gi) => (
-              <Box key={group.id ?? `ungrouped-${gi}`}>
-                {/* Sub-module heading (Coursera-style). Ungrouped lessons have none. */}
-                {group.title ? (
+        return (
+          <Box key={mod.id} sx={{ mb: 1 }}>
+            {/* Module header — a real button: toggles collapse, shows progress + lock. */}
+            <Box
+              component="button"
+              type="button"
+              aria-expanded={!isCollapsed}
+              onClick={() => toggle(mod.id)}
+              sx={{
+                width: "100%",
+                textAlign: "left",
+                border: 0,
+                background: "transparent",
+                cursor: "pointer",
+                px: 2.5,
+                py: 1,
+                "&:hover": { bgcolor: "action.hover" },
+              }}
+            >
+              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                <ExpandMore
+                  sx={{
+                    fontSize: 18,
+                    color: "text.secondary",
+                    transition: "transform 160ms",
+                    transform: isCollapsed ? "rotate(-90deg)" : "none",
+                    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+                  }}
+                />
+                <Typography
+                  variant="caption"
+                  sx={{ color: "text.primary", fontWeight: 700, flex: 1, lineHeight: 1.3 }}
+                >
+                  {mod.title}
+                </Typography>
+                {mod.lock.locked ? (
+                  mod.lock.reasons.includes("password") ? (
+                    <KeyOutlined sx={{ fontSize: 15, color: "warning.dark" }} />
+                  ) : (
+                    <LockOutlined sx={{ fontSize: 15, color: "text.secondary" }} />
+                  )
+                ) : null}
+                {total > 0 ? (
                   <Typography
                     variant="caption"
                     sx={{
-                      display: "block",
-                      px: 2.5,
-                      pt: 1.5,
-                      pb: 0.5,
-                      fontWeight: 700,
-                      color: "text.secondary",
+                      color: done === total ? "success.main" : "text.secondary",
+                      fontWeight: 600,
+                      fontVariantNumeric: "tabular-nums",
                     }}
                   >
-                    {group.title}
+                    {done}/{total}
                   </Typography>
                 ) : null}
-                {group.lessons.map((lesson) => {
-                  const TypeIcon = TYPE_ICON[lesson.type] ?? MenuBookOutlined;
-                  const active = lesson.id === currentLessonId;
-                  const done = lesson.status === "COMPLETED";
-                  return (
-                    <Box
-                      key={lesson.id}
-                      component={Link}
-                      href={`/courses/${courseSlug}?lesson=${lesson.id}${previewSuffix}`}
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1.25,
-                        px: 2.5,
-                        py: 1.25,
-                        textDecoration: "none",
-                        color: "text.primary",
-                        borderLeft: "3px solid",
-                        borderColor: active ? "primary.main" : "transparent",
-                        bgcolor: active ? "action.selected" : "transparent",
-                        "&:hover": { bgcolor: "action.hover" },
-                      }}
-                    >
-                      {mod.lock.locked ? (
-                        <LockOutlined sx={{ fontSize: 18, color: "text.disabled" }} />
-                      ) : done ? (
-                        <CheckCircle sx={{ fontSize: 18, color: "success.main" }} />
-                      ) : (
-                        <RadioButtonUnchecked sx={{ fontSize: 18, color: "text.disabled" }} />
-                      )}
-                      <Box sx={{ flex: 1, minWidth: 0 }}>
-                        <Typography
-                          variant="body2"
-                          sx={{ fontWeight: active ? 600 : 400, lineHeight: 1.3 }}
+              </Stack>
+              {total > 0 && !mod.lock.locked ? (
+                <LinearProgress
+                  variant="determinate"
+                  value={percent}
+                  color={done === total ? "success" : "primary"}
+                  sx={{
+                    mt: 0.75,
+                    ml: "26px",
+                    height: 3,
+                    borderRadius: 2,
+                    bgcolor: "var(--lh-track)",
+                  }}
+                />
+              ) : null}
+              {/* Lock detail: why + when. */}
+              {mod.lock.locked ? (
+                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mt: 0.5, ml: "26px" }}>
+                  {mod.lock.reasons.includes("schedule_before") && mod.lock.availableFrom ? (
+                    <>
+                      <ScheduleOutlined sx={{ fontSize: 13, color: "text.secondary" }} />
+                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                        {t("courses.player.lockOpensAt", {
+                          date: format(new Date(mod.lock.availableFrom), "dd/MM/yyyy"),
+                        })}
+                      </Typography>
+                    </>
+                  ) : mod.lock.reasons.includes("schedule_after") && mod.lock.availableUntil ? (
+                    <>
+                      <EventBusyOutlined sx={{ fontSize: 13, color: "text.secondary" }} />
+                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                        {t("courses.player.lockClosedAt", {
+                          date: format(new Date(mod.lock.availableUntil), "dd/MM/yyyy"),
+                        })}
+                      </Typography>
+                    </>
+                  ) : mod.lock.reasons.includes("password") ? (
+                    <Typography variant="caption" sx={{ color: "warning.dark", fontWeight: 600 }}>
+                      {t("courses.player.lockPassword")}
+                    </Typography>
+                  ) : null}
+                </Stack>
+              ) : null}
+            </Box>
+
+            {!isCollapsed ? (
+              <Stack>
+                {mod.groups.map((group, gi) => (
+                  <Box key={group.id ?? `ungrouped-${gi}`}>
+                    {/* Sub-module heading (Coursera-style). Ungrouped lessons have none. */}
+                    {group.title ? (
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          display: "block",
+                          px: 2.5,
+                          pt: 1.5,
+                          pb: 0.5,
+                          fontWeight: 700,
+                          color: "text.secondary",
+                        }}
+                      >
+                        {group.title}
+                      </Typography>
+                    ) : null}
+                    {group.lessons.map((lesson) => {
+                      const TypeIcon = TYPE_ICON[lesson.type] ?? MenuBookOutlined;
+                      const active = lesson.id === currentLessonId;
+                      const lessonDone = lesson.status === "COMPLETED";
+                      return (
+                        <Box
+                          key={lesson.id}
+                          component={Link}
+                          href={`/courses/${courseSlug}?lesson=${lesson.id}${previewSuffix}`}
+                          sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 1.25,
+                            px: 2.5,
+                            py: 1.25,
+                            textDecoration: "none",
+                            color: "text.primary",
+                            borderLeft: "3px solid",
+                            borderColor: active ? "primary.main" : "transparent",
+                            bgcolor: active ? "action.selected" : "transparent",
+                            "&:hover": { bgcolor: "action.hover" },
+                          }}
                         >
-                          {lesson.optional ? `${t("courses.player.optionalPrefix")} ` : ""}
-                          {lesson.title}
-                        </Typography>
-                        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mt: 0.25 }}>
-                          <TypeIcon sx={{ fontSize: 13, color: "text.secondary" }} />
-                          <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                            {labelForType(lesson.type, t)}
-                            {lesson.estimatedMinutes
-                              ? ` · ${t("courses.player.minutes", { n: lesson.estimatedMinutes })}`
-                              : ""}
-                          </Typography>
-                        </Stack>
-                      </Box>
-                    </Box>
-                  );
-                })}
-                {/* Divider between groups, matching the Coursera section breaks. */}
-                {gi < mod.groups.length - 1 ? (
-                  <Box sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, my: 1 }} />
+                          {mod.lock.locked ? (
+                            <LockOutlined sx={{ fontSize: 18, color: "text.disabled" }} />
+                          ) : lessonDone ? (
+                            <CheckCircle sx={{ fontSize: 18, color: "success.main" }} />
+                          ) : (
+                            <RadioButtonUnchecked sx={{ fontSize: 18, color: "text.disabled" }} />
+                          )}
+                          <Box sx={{ flex: 1, minWidth: 0 }}>
+                            <Typography
+                              variant="body2"
+                              sx={{ fontWeight: active ? 600 : 400, lineHeight: 1.3 }}
+                            >
+                              {lesson.optional ? `${t("courses.player.optionalPrefix")} ` : ""}
+                              {lesson.title}
+                            </Typography>
+                            <Stack
+                              direction="row"
+                              sx={{ alignItems: "center", gap: 0.5, mt: 0.25 }}
+                            >
+                              <TypeIcon sx={{ fontSize: 13, color: "text.secondary" }} />
+                              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                                {labelForType(lesson.type, t)}
+                                {lesson.estimatedMinutes
+                                  ? ` · ${t("courses.player.minutes", { n: lesson.estimatedMinutes })}`
+                                  : ""}
+                              </Typography>
+                            </Stack>
+                          </Box>
+                        </Box>
+                      );
+                    })}
+                    {/* Divider between groups, matching the Coursera section breaks. */}
+                    {gi < mod.groups.length - 1 ? (
+                      <Box
+                        sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, my: 1 }}
+                      />
+                    ) : null}
+                  </Box>
+                ))}
+                {mod.groups.length === 0 ? (
+                  <Typography variant="caption" sx={{ px: 2.5, py: 1, color: "text.disabled" }}>
+                    {t("courses.player.noLessons")}
+                  </Typography>
                 ) : null}
-              </Box>
-            ))}
-            {mod.groups.length === 0 ? (
-              <Typography variant="caption" sx={{ px: 2.5, py: 1, color: "text.disabled" }}>
-                {t("courses.player.noLessons")}
-              </Typography>
+              </Stack>
             ) : null}
-          </Stack>
-          {i < modules.length - 1 ? (
-            <Box sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, mt: 1 }} />
-          ) : null}
-        </Box>
-      ))}
+            {i < modules.length - 1 ? (
+              <Box sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, mt: 1 }} />
+            ) : null}
+          </Box>
+        );
+      })}
 
       {modules.length === 0 ? (
         <Chip label={t("courses.player.noContent")} sx={{ mx: 2.5 }} />

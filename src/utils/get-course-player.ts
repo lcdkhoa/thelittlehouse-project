@@ -62,6 +62,8 @@ export interface CoursePlayerData {
     tags: string[];
     visibility: Visibility;
     ownerId: string | null;
+    /** Teacher-chosen accent (whitelist key) — re-skins the player chrome. */
+    accentKey: string | null;
   };
   isOwnerOrAdmin: boolean;
   enrolled: boolean;
@@ -216,6 +218,7 @@ export async function getCoursePlayerData(
       tags: course.tags,
       visibility: course.visibility,
       ownerId: course.ownerId,
+      accentKey: course.accentKey,
     },
     isOwnerOrAdmin,
     enrolled,

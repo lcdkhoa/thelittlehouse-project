@@ -543,9 +543,9 @@ export default function VideoLessonPlayer({
           sx={{
             width: "100%",
             borderRadius: 3,
-            backgroundColor: "#000",
+            backgroundColor: "common.black",
             border: (theme) =>
-              `1px solid ${theme.palette.mode === "light" ? "rgba(79,70,229,0.15)" : "rgba(165,180,252,0.2)"}`,
+              `1px solid rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`,
           }}
         />
       ) : (
@@ -557,7 +557,7 @@ export default function VideoLessonPlayer({
             borderRadius: 3,
             overflow: "hidden",
             border: (theme) =>
-              `1px solid ${theme.palette.mode === "light" ? "rgba(79,70,229,0.15)" : "rgba(165,180,252,0.2)"}`,
+              `1px solid rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`,
             "& iframe": {
               position: "absolute",
               inset: 0,

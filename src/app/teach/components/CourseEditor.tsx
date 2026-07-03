@@ -47,7 +47,6 @@ import {
   Switch,
   Tooltip,
   Typography,
-  alpha,
   Badge,
   type SvgIconProps,
 } from "@mui/material";
@@ -89,7 +88,9 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import CertificateSettings from "./CertificateSettings";
+import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
+import type { CourseAccentKey } from "@/configs/course-accents";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -149,11 +150,11 @@ function LessonTypeIcon({ type, size = 32 }: { type: LessonType; size?: number }
         display: "grid",
         placeItems: "center",
         flexShrink: 0,
-        bgcolor: alpha(
-          theme.palette[meta.palette].main,
-          theme.palette.mode === "dark" ? 0.24 : 0.12,
-        ),
-        color: theme.palette[meta.palette].main,
+        bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.12)`,
+        color: `${meta.palette}.main`,
+        ...theme.applyStyles("dark", {
+          bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.24)`,
+        }),
       })}
     >
       {meta.icon({ sx: { fontSize: Math.round(size * 0.55) } })}
@@ -256,6 +257,7 @@ export default function CourseEditor({
     level: course.level,
     tags: course.tags.join(", "),
     visibility: course.visibility,
+    accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
   });
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
@@ -288,6 +290,7 @@ export default function CourseEditor({
     if (meta.level !== course.level) changes.push("level");
     if (meta.tags !== course.tags.join(", ")) changes.push("tags");
     if (meta.visibility !== course.visibility) changes.push("visibility");
+    if (meta.accentKey !== (course.accentKey ?? null)) changes.push("accent");
     return changes;
   };
 
@@ -332,6 +335,7 @@ export default function CourseEditor({
           .map((t) => t.trim())
           .filter(Boolean),
         visibility: meta.visibility,
+        accentKey: meta.accentKey,
       });
     }, t("teach.course.metaSaved"));
 
@@ -536,8 +540,8 @@ export default function CourseEditor({
                 color="warning"
                 sx={{
                   "& .MuiBadge-badge": {
-                    backgroundColor: "#f57c00",
-                    color: "#fff",
+                    backgroundColor: "warning.main",
+                    color: "warning.contrastText",
                     fontSize: 10,
                     height: 16,
                     minWidth: 16,
@@ -839,6 +843,17 @@ export default function CourseEditor({
               <InvitesManager courseId={course.id} />
             </Box>
           ) : null}
+        </DrawerSection>
+
+        {/* Course appearance — accent color (plan-gated, whitelist only) */}
+        <DrawerSection title={t("teach.course.sectionAppearance")}>
+          <FieldLabel label={t("teach.fields.accentLabel")} hint={t("teach.fields.tips.accent")} />
+          <Box sx={meta.accentKey !== (course.accentKey ?? null) ? dirtyContainerSx : undefined}>
+            <CourseAccentPicker
+              value={meta.accentKey}
+              onChange={(v) => setMeta((m) => ({ ...m, accentKey: v }))}
+            />
+          </Box>
         </DrawerSection>
       </ModernFormDrawer>
 
@@ -1320,7 +1335,7 @@ function SortableModuleCard({
             borderRadius: `${tokens.radius.sm}px`,
             display: "grid",
             placeItems: "center",
-            color: "#fff",
+            color: "common.white",
             fontFamily: "var(--font-display)",
             fontWeight: 700,
             background: (theme) =>
@@ -1559,7 +1574,7 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
           borderRadius: `${tokens.radius.md}px`,
           display: "grid",
           placeItems: "center",
-          color: "#fff",
+          color: "common.white",
           background: (theme) =>
             `linear-gradient(135deg, ${theme.palette.primary.light}, ${theme.palette.primary.dark})`,
           "& svg": { fontSize: 28 },
@@ -1619,11 +1634,14 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
                 sx={{
                   "& .MuiChip-icon": { ml: 0.75 },
                   fontWeight: 600,
-                  bgcolor: (theme) => alpha(theme.palette[colorKey].main, 0.04),
-                  borderColor: (theme) => alpha(theme.palette[colorKey].main, 0.25),
+                  bgcolor: (theme) =>
+                    `rgba(${(theme.vars || theme).palette[colorKey].mainChannel} / 0.04)`,
+                  borderColor: (theme) =>
+                    `rgba(${(theme.vars || theme).palette[colorKey].mainChannel} / 0.25)`,
                   "&:hover": {
-                    bgcolor: (theme) => alpha(theme.palette[colorKey].main, 0.08),
-                    borderColor: (theme) => theme.palette[colorKey].main,
+                    bgcolor: (theme) =>
+                      `rgba(${(theme.vars || theme).palette[colorKey].mainChannel} / 0.08)`,
+                    borderColor: `${colorKey}.main`,
                   },
                 }}
               />
@@ -1918,11 +1936,16 @@ function VisibilitySelector({
               border: "1.5px solid",
               borderColor: active ? `${m.palette}.main` : "divider",
               bgcolor: active
-                ? alpha(theme.palette[m.palette].main, theme.palette.mode === "dark" ? 0.16 : 0.08)
+                ? `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.08)`
                 : "transparent",
               boxShadow: active
-                ? `0 0 0 3px ${alpha(theme.palette[m.palette].main, 0.16)}`
+                ? `0 0 0 3px rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.16)`
                 : "none",
+              ...theme.applyStyles("dark", {
+                bgcolor: active
+                  ? `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.16)`
+                  : "transparent",
+              }),
               transition: "all .14s",
               "&:hover": { borderColor: `${m.palette}.main` },
               "&:focus-visible": {
@@ -1940,11 +1963,11 @@ function VisibilitySelector({
                 display: "grid",
                 placeItems: "center",
                 flexShrink: 0,
-                bgcolor: alpha(
-                  theme.palette[m.palette].main,
-                  theme.palette.mode === "dark" ? 0.24 : 0.12,
-                ),
-                color: theme.palette[m.palette].main,
+                bgcolor: `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.12)`,
+                color: `${m.palette}.main`,
+                ...theme.applyStyles("dark", {
+                  bgcolor: `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.24)`,
+                }),
               })}
             >
               <ModernPremiumFeature allowed={!locked} icon={m.icon({ sx: { fontSize: 21 } })} />
@@ -2091,8 +2114,8 @@ function CoverReposition({
             alignItems: "center",
             justifyContent: "center",
             gap: 0.75,
-            color: "#fff",
-            bgcolor: "rgba(15,16,32,0.32)",
+            color: "common.white",
+            bgcolor: "rgba(20,24,19,0.32)",
             opacity: 0,
             transition: "opacity .18s",
             pointerEvents: "none",
@@ -2355,14 +2378,16 @@ function LessonDialog({
                     border: "1.5px solid",
                     borderColor: active ? `${palette}.main` : "divider",
                     bgcolor: active
-                      ? alpha(
-                          theme.palette[palette].main,
-                          theme.palette.mode === "dark" ? 0.16 : 0.08,
-                        )
+                      ? `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.08)`
                       : "transparent",
                     boxShadow: active
-                      ? `0 0 0 3px ${alpha(theme.palette[palette].main, 0.16)}`
+                      ? `0 0 0 3px rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.16)`
                       : "none",
+                    ...theme.applyStyles("dark", {
+                      bgcolor: active
+                        ? `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.16)`
+                        : "transparent",
+                    }),
                     transition: "all .14s",
                     "&:hover": { borderColor: `${palette}.main` },
                     "&:focus-visible": {

@@ -63,6 +63,7 @@ model User {
   orders            Order[]
   subscriptionEvents SubscriptionEvent[]
   certificates  Certificate[]
+  courseFavorites CourseFavorite[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -338,6 +339,9 @@ model Course {
   // Level / target audience (cấp học) — orthogonal axis to `category`.
   level       CourseLevel  @default(MOI_CAP)
   tags        String[]     @default([])
+  // Per-course brand accent chosen by the teacher (plan-gated: customize_appearance).
+  // One of the whitelisted keys in src/configs/course-accents.ts; null = brand default.
+  accentKey   String?
   visibility  Visibility   @default(DRAFT)
   sortOrder   Int          @default(0)
   ownerId     String?
@@ -348,12 +352,31 @@ model Course {
   settings    CourseSetting[]
   certConfig   CourseCertConfig?
   certificates Certificate[]
+  favorites   CourseFavorite[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
   @@index([ownerId])
   @@index([categoryId])
   @@map("courses")
+  @@schema("littlehouse")
+}
+
+// A learner's bookmarked courses (server-persisted favorites — D-133).
+// Favoriting requires view access to the course (enforced in the API route),
+// so a user can never bookmark — or probe the existence of — a course they
+// cannot open.
+model CourseFavorite {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+  @@map("course_favorites")
   @@schema("littlehouse")
 }
 
