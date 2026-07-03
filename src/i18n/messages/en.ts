@@ -633,6 +633,9 @@ export const en: Messages = {
       lessonsCount: "{n} lessons",
       enrolled: "Enrolled",
       completed: "Completed",
+      otherGroup: "Other",
+      groupCount: "{n} courses",
+      browseByGroup: "Browse by field",
     },
     draft: "Draft",
     visibility: {

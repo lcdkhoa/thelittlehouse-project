@@ -639,6 +639,9 @@ export const vi = {
       lessonsCount: "{n} bài học",
       enrolled: "Đã tham gia",
       completed: "Đã hoàn thành",
+      otherGroup: "Khác",
+      groupCount: "{n} khoá học",
+      browseByGroup: "Khám phá theo lĩnh vực",
     },
     draft: "Bản nháp",
     visibility: {
