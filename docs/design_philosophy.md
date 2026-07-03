@@ -222,14 +222,14 @@ Pattern bắt buộc:
 
 Toàn bộ ramp + font khai báo trong `src/styles/brand.config.ts`. Đổi thương hiệu = sửa file này; semantic layer, MUI theme, email templates (`src/lib/email/templates.ts`) và cert generator (`src/lib/cert-generator.ts`) đều đọc từ đây — không sửa component nào.
 
-### Cấp 2 — Giáo viên tùy biến khoá học (feature bán gói)
+### Cấp 2 — Giáo viên tùy biến khoá học (feature bán gói) — ĐÃ TRIỂN KHAI (D-132)
 
-Gate bằng feature **`customize_appearance`** (premium+) hiện có; lưu trong `CourseSetting` (mở rộng). Giáo viên chọn:
+Gate bằng feature **`customize_appearance`** (premium+); màu nhấn lưu ở cột **`Course.accentKey`** (thuộc về giáo viên/khoá học — khác với `CourseSetting` là tuỳ chọn đọc per-user của học viên, vốn đã gate nền player từ D-121). Giáo viên chọn:
 
-- **Màu nhấn khoá học** từ **whitelist 8 accent** đã kiểm AA (không nhập hex tự do): `pine` (mặc định) · `son #B93E22` · `straw #A67526` · `lake #2E6D95` · `plum #6D4396` · `moss #5B7C34` · `rose #B14E63` · `slate #5A6470` (mỗi accent có cặp light/dark).
-- **Banner** + **nền player** (bgType color/image — đã có từ D-121).
+- **Màu nhấn khoá học** từ **whitelist 7 accent + mặc định** đã kiểm AA (không nhập hex tự do — `src/configs/course-accents.ts`): `pine` (mặc định, không ghi đè) · `son` · `straw` · `lake` · `plum` · `moss` · `rose` · `slate` (mỗi accent có cặp light/dark đầy đủ main/dark/light/contrastText).
+- **Nền player** (bgType color/image — per-user, đã có từ D-121).
 
-Kỹ thuật: player root set các biến `--lh-course-accent-*` (scoped, chỉ nhóm biến whitelist) — validate server-side theo danh sách trên, không inject CSS tự do, không đổi layout. Ngoài player, accent xuất hiện ở course card (viền/chip) để khoá "có màu riêng" ngay từ catalog.
+Kỹ thuật: `courseAccentCssVars(key, scheme)` trả về bộ ghi đè biến CSS scoped — re-point `--mui-palette-primary-*` (main/dark/light/contrastText/mainChannel), `--mui-palette-action-*`, `--lh-action-*` và `--lh-selection-bg` — áp inline lên root player (`PlayerShell`, kèm drawer portal). Zod validate `accentKey` theo whitelist; `PATCH /api/courses/[id]` `requireFeature(customize_appearance)` khi set khác null (xoá không gate). Ngoài player, accent hiện ở course card qua viền trên 3px (`--card-accent`) để khoá "có màu riêng" ngay từ catalog. UI chọn màu: `CourseAccentPicker` trong drawer cài đặt của Course Editor (lock badge + UpgradeModal khi chưa đủ gói).
 
 ### Hiệu năng
 
