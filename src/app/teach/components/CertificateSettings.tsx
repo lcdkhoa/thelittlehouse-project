@@ -19,6 +19,8 @@ import {
   Stack,
   Switch,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { CERT_TEMPLATES } from "@/configs/cert-templates";
@@ -26,6 +28,7 @@ import { FEATURES } from "@/configs/features";
 import { useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import CertAnchorEditor, { type Anchor } from "./CertAnchorEditor";
 
 interface CertConfig {
   enabled: boolean;
@@ -37,6 +40,9 @@ interface CertConfig {
   signatureKey: string | null;
   issuerName: string | null;
   issuerTitle: string | null;
+  uploadKey: string | null;
+  uploadType: "image" | "pdf" | null;
+  anchors: Anchor[] | null;
 }
 
 interface IssuedCert {
@@ -58,6 +64,9 @@ const DEFAULTS: CertConfig = {
   signatureKey: null,
   issuerName: null,
   issuerTitle: null,
+  uploadKey: null,
+  uploadType: null,
+  anchors: null,
 };
 
 export default function CertificateSettings({ courseId }: { courseId: string }) {
@@ -158,6 +167,26 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
     }
   }
 
+  async function uploadTemplate(file: File) {
+    setUploading("logo"); // reuse busy flag
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("kind", "template");
+      const res = await fetch(`/api/courses/${courseId}/certificate/upload`, {
+        method: "POST",
+        body: fd,
+      });
+      const j = await res.json();
+      if (!res.ok || !j.data?.key) throw new Error();
+      patch({ uploadKey: j.data.key, uploadType: j.data.type });
+    } catch {
+      snackbar.error(t("certs.saveError"));
+    } finally {
+      setUploading(null);
+    }
+  }
+
   async function submitRevoke() {
     if (!revokeTarget || revokeReason.trim().length < 3) return;
     setRevoking(true);
@@ -226,7 +255,19 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
         label={t("certs.enable")}
       />
 
-      {/* Template picker */}
+      {/* Mode toggle */}
+      <ToggleButtonGroup
+        exclusive
+        size="small"
+        value={cfg.mode}
+        onChange={(_, v) => v && patch({ mode: v as "builtin" | "custom" })}
+      >
+        <ToggleButton value="builtin">{t("certs.modeBuiltin")}</ToggleButton>
+        <ToggleButton value="custom">{t("certs.modeCustom")}</ToggleButton>
+      </ToggleButtonGroup>
+
+      {/* Built-in: template picker */}
+      {cfg.mode === "builtin" && (
       <Box>
         <Typography variant="subtitle2" sx={{ mb: 1 }}>
           {t("certs.templatePick")}
@@ -265,6 +306,36 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
           })}
         </Stack>
       </Box>
+      )}
+
+      {/* Custom: upload template + anchor editor */}
+      {cfg.mode === "custom" && (
+        <Stack spacing={2}>
+          <Box>
+            <Button variant="outlined" component="label" disabled={uploading === "logo"}>
+              {uploading === "logo" ? <CircularProgress size={16} /> : t("certs.uploadTemplate")}
+              <input
+                hidden
+                type="file"
+                accept="image/png,image/jpeg,application/pdf"
+                onChange={(e) => e.target.files?.[0] && uploadTemplate(e.target.files[0])}
+              />
+            </Button>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
+              {t("certs.templateHint")}
+            </Typography>
+          </Box>
+          {cfg.uploadKey && cfg.uploadType && (
+            <CertAnchorEditor
+              courseId={courseId}
+              uploadKey={cfg.uploadKey}
+              uploadType={cfg.uploadType}
+              anchors={cfg.anchors ?? []}
+              onChange={(a) => patch({ anchors: a })}
+            />
+          )}
+        </Stack>
+      )}
 
       {/* Language + accent */}
       <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
@@ -279,38 +350,43 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
           <MenuItem value="vi">Tiếng Việt</MenuItem>
           <MenuItem value="en">English</MenuItem>
         </TextField>
-        <Box>
-          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
-            {t("certs.accentColor")}
-          </Typography>
-          <input
-            type="color"
-            value={cfg.accentColor ?? "#1e6091"}
-            onChange={(e) => patch({ accentColor: e.target.value })}
-            style={{ width: 56, height: 36, border: "none", background: "none", cursor: "pointer" }}
+        {cfg.mode === "builtin" && (
+          <Box>
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 0.5 }}>
+              {t("certs.accentColor")}
+            </Typography>
+            <input
+              type="color"
+              value={cfg.accentColor ?? "#1e6091"}
+              onChange={(e) => patch({ accentColor: e.target.value })}
+              style={{ width: 56, height: 36, border: "none", background: "none", cursor: "pointer" }}
+            />
+          </Box>
+        )}
+      </Stack>
+
+      {/* Issuer (built-in templates only) */}
+      {cfg.mode === "builtin" && (
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+          <TextField
+            label={t("certs.issuerName")}
+            value={cfg.issuerName ?? ""}
+            onChange={(e) => patch({ issuerName: e.target.value || null })}
+            size="small"
+            fullWidth
           />
-        </Box>
-      </Stack>
+          <TextField
+            label={t("certs.issuerTitle")}
+            value={cfg.issuerTitle ?? ""}
+            onChange={(e) => patch({ issuerTitle: e.target.value || null })}
+            size="small"
+            fullWidth
+          />
+        </Stack>
+      )}
 
-      {/* Issuer */}
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-        <TextField
-          label={t("certs.issuerName")}
-          value={cfg.issuerName ?? ""}
-          onChange={(e) => patch({ issuerName: e.target.value || null })}
-          size="small"
-          fullWidth
-        />
-        <TextField
-          label={t("certs.issuerTitle")}
-          value={cfg.issuerTitle ?? ""}
-          onChange={(e) => patch({ issuerTitle: e.target.value || null })}
-          size="small"
-          fullWidth
-        />
-      </Stack>
-
-      {/* Branding uploads */}
+      {/* Branding uploads (built-in templates only) */}
+      {cfg.mode === "builtin" && (
       <Stack direction="row" spacing={2}>
         <Button variant="outlined" component="label" disabled={uploading === "logo"}>
           {uploading === "logo" ? <CircularProgress size={16} /> : t("certs.logo")}
@@ -333,6 +409,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
         </Button>
         {cfg.signatureKey && <Chip size="small" color="success" label="✓" />}
       </Stack>
+      )}
 
       {/* Actions */}
       <Stack direction="row" spacing={2}>

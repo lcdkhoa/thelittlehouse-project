@@ -82,6 +82,7 @@
     "node-html-parser": "^8.0.3",
     "pdf-fontkit": "^1.8.9",
     "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.1.200",
     "pg": "^8.22.0",
     "qrcode": "^1.5.4",
     "qrcode.react": "^4.2.0",
