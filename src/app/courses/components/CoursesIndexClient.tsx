@@ -656,10 +656,7 @@ export default function CoursesIndexClient({
                 }}
               >
                 {sec.items.map((course) => (
-                  <Box
-                    key={course.id}
-                    sx={{ width: { xs: 264, sm: 300 }, flexShrink: 0, scrollSnapAlign: "start" }}
-                  >
+                  <Box key={course.id} sx={{ width: 345, flexShrink: 0, scrollSnapAlign: "start" }}>
                     <CourseCard
                       course={course}
                       progress={getCourseProgress(course.modules)}
