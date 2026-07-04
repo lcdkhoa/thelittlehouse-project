@@ -3,6 +3,7 @@
 import {
   CheckBoxOutlined,
   CompareArrowsOutlined,
+  PieChartOutlined,
   RadioButtonChecked,
   RuleOutlined,
   ShortTextOutlined,
@@ -11,7 +12,7 @@ import { Box, type SvgIconProps } from "@mui/material";
 import type { ReactNode } from "react";
 import { tokens } from "@/styles/color";
 
-type QPalette = "primary" | "info" | "secondary" | "success" | "error";
+type QPalette = "primary" | "info" | "secondary" | "success" | "error" | "warning";
 
 /**
  * Shared visual identity for each question type — a fixed palette + icon — so
@@ -27,6 +28,7 @@ export const QUESTION_TYPE_META: Record<
   TRUE_FALSE: { palette: "secondary", icon: (p) => <RuleOutlined {...p} /> },
   FILL_BLANK: { palette: "success", icon: (p) => <ShortTextOutlined {...p} /> },
   MATCHING: { palette: "error", icon: (p) => <CompareArrowsOutlined {...p} /> },
+  CHART: { palette: "warning", icon: (p) => <PieChartOutlined {...p} /> },
 };
 
 /** Soft-tinted square holding a question type's icon. */

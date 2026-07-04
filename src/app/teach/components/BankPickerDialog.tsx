@@ -1,6 +1,15 @@
 "use client";
 
-import { Box, Checkbox, Chip, CircularProgress, MenuItem, Pagination, Stack, Typography } from "@mui/material";
+import {
+  Box,
+  Checkbox,
+  Chip,
+  CircularProgress,
+  MenuItem,
+  Pagination,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { Button } from "@mui/material";
 import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
@@ -22,11 +31,17 @@ export interface BankQuestionFull {
   tags: string[];
   mediaUrl?: string | null;
   mediaKind?: string | null;
-  options: { text: string; isCorrect: boolean; mediaUrl?: string | null; mediaKind?: string | null }[];
+  options: {
+    text: string;
+    isCorrect: boolean;
+    mediaUrl?: string | null;
+    mediaKind?: string | null;
+  }[];
   data?: {
     blanks?: { accept: string[] }[];
     pairs?: { left: string; right: string; leftMedia?: BankMedia; rightMedia?: BankMedia }[];
     matchPartial?: boolean;
+    chart?: unknown;
   } | null;
 }
 
@@ -177,7 +192,12 @@ export default function BankPickerDialog({
                   {row.prompt.length > 140 ? `${row.prompt.slice(0, 140)}…` : row.prompt}
                 </Typography>
                 <Stack direction="row" sx={{ gap: 0.5, mt: 0.5, flexWrap: "wrap" }}>
-                  <Chip size="small" variant="outlined" label={t(`teach.quiz.types.${row.type}`)} sx={{ height: 20 }} />
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={t(`teach.quiz.types.${row.type}`)}
+                    sx={{ height: 20 }}
+                  />
                   {row.tags.map((tag) => (
                     <Chip key={tag} size="small" label={tag} sx={{ height: 20 }} />
                   ))}
@@ -187,7 +207,12 @@ export default function BankPickerDialog({
           ))}
           {pageCount > 1 ? (
             <Stack sx={{ alignItems: "center", pt: 1 }}>
-              <Pagination count={pageCount} page={page} onChange={(_, p) => setPage(p)} size="small" />
+              <Pagination
+                count={pageCount}
+                page={page}
+                onChange={(_, p) => setPage(p)}
+                size="small"
+              />
             </Stack>
           ) : null}
         </Stack>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CHART_KINDS } from "@/lib/chart-question";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
 
 /**
@@ -99,6 +100,7 @@ export const QUESTION_TYPES = [
   "TRUE_FALSE",
   "FILL_BLANK",
   "MATCHING",
+  "CHART",
 ] as const;
 // How a lesson is marked complete. See `src/lib/lesson-completion.ts` for which
 // rules apply to which lesson type + per-rule defaults.
@@ -220,6 +222,71 @@ const quizOptionSchema = z
   })
   .superRefine(mediaRefine);
 
+// ── CHART (interactive chart question, D-141) ──
+// Whole config lives in data.chart: kind + graded tasks + grading config + the
+// answer key (correct series). Kind-specific structure rules are enforced in
+// the superRefine below. See src/lib/chart-question.ts for the runtime types.
+const chartSeriesSchema = z.object({
+  label: z.string().trim().min(1),
+  values: z.array(z.number().min(0).max(100000)).min(1),
+});
+const chartDataSchema = z
+  .object({
+    kind: z.enum(CHART_KINDS),
+    tasks: z.object({ values: z.boolean(), labels: z.boolean() }),
+    tolerance: z.number().min(0).max(20).default(2),
+    partialCredit: z.boolean().default(true),
+    step: z.number().positive().max(50).default(1),
+    series: z.array(chartSeriesSchema).min(1).max(12),
+    xLabels: z.array(z.string().trim().min(1)).max(12).optional(),
+    axis: z
+      .object({ max: z.number().positive().max(100000), unit: z.string().trim().max(10) })
+      .optional(),
+    distractors: z.array(z.string().trim().min(1)).max(12).default([]),
+    initial: z.enum(["equal", "zero"]).default("equal"),
+  })
+  .superRefine((c, ctx) => {
+    const issue = (message: string, path: (string | number)[]) =>
+      ctx.addIssue({ code: "custom", message, path });
+    if (!c.tasks.values && !c.tasks.labels) issue("at least one task must be enabled", ["tasks"]);
+
+    const sums100 = (n: number) => Math.abs(n - 100) < 1e-6;
+    if (c.kind === "PIE") {
+      if (c.series.length < 2) issue("PIE needs at least 2 series", ["series"]);
+      if (!c.series.every((s) => s.values.length === 1))
+        issue("PIE series carry exactly 1 value", ["series"]);
+      if (!sums100(c.series.reduce((t, s) => t + (s.values[0] ?? 0), 0)))
+        issue("PIE values must sum to 100", ["series"]);
+    } else if (c.kind === "BAR") {
+      const max = c.axis?.max ?? 100;
+      if (!c.series.every((s) => s.values.length === 1))
+        issue("BAR series carry exactly 1 value", ["series"]);
+      if (!c.series.every((s) => (s.values[0] ?? 0) <= max))
+        issue("BAR values must be within axis.max", ["series"]);
+    } else if (c.kind === "AREA") {
+      const nx = c.xLabels?.length ?? 0;
+      if (c.series.length < 2) issue("AREA needs at least 2 series", ["series"]);
+      if (nx < 2) issue("AREA needs at least 2 xLabels", ["xLabels"]);
+      if (!c.series.every((s) => s.values.length === nx))
+        issue("each AREA series needs one value per xLabel", ["series"]);
+      else
+        for (let j = 0; j < nx; j++) {
+          if (!sums100(c.series.reduce((t, s) => t + (s.values[j] ?? 0), 0))) {
+            issue(`AREA column ${j + 1} must sum to 100`, ["series"]);
+            break;
+          }
+        }
+    }
+
+    // Labels must be unique across series[].label ∪ distractors (they become
+    // the chip tray; a duplicate would make label grading ambiguous).
+    const all = [...c.series.map((s) => s.label), ...c.distractors].map((s) =>
+      s.trim().toLowerCase(),
+    );
+    if (new Set(all).size !== all.length)
+      issue("labels must be unique across series and distractors", ["distractors"]);
+  });
+
 const questionDataSchema = z
   .object({
     blanks: z.array(z.object({ accept: z.array(z.string().trim().min(1)).min(1) })).optional(),
@@ -234,6 +301,7 @@ const questionDataSchema = z
       )
       .optional(),
     matchPartial: z.boolean().optional(),
+    chart: chartDataSchema.optional(),
   })
   .optional();
 
@@ -279,6 +347,13 @@ const quizQuestionSchema = z
           message: "at least 2 pairs required",
           path: ["data", "pairs"],
         });
+    } else if (q.type === "CHART") {
+      if (!q.data?.chart)
+        ctx.addIssue({
+          code: "custom",
+          message: "chart config required",
+          path: ["data", "chart"],
+        });
     } else if (q.options.length < 2) {
       ctx.addIssue({ code: "custom", message: "at least 2 options required", path: ["options"] });
     }
@@ -315,6 +390,14 @@ export function questionsUseMedia(
   );
 }
 
+// True when any question is an interactive CHART — used to gate saving behind
+// the interactive_chart feature (D-141, Ultra). Editing a quiz that keeps its
+// existing CHART questions still counts as "contains CHART" (same as media:
+// only a CHART-free save is ungated).
+export function questionsUseChart(questions: { type?: string }[]): boolean {
+  return questions.some((q) => q.type === "CHART");
+}
+
 // Student submission: map of questionId → selected optionId(s). `attemptId` is
 // sent for exam quizzes (finalizes the pending attempt started via /quiz/start).
 export const quizSubmitSchema = z.object({
@@ -335,14 +418,28 @@ const bankQuestionShape = {
   data: questionDataSchema,
   ...mediaFields,
 };
-const bankQuestionRefine = (q: { type: string; data?: unknown; options: unknown[] }, ctx: z.RefinementCtx) => {
-  const data = q.data as { blanks?: unknown[]; pairs?: unknown[] } | undefined;
+const bankQuestionRefine = (
+  q: { type: string; data?: unknown; options: unknown[] },
+  ctx: z.RefinementCtx,
+) => {
+  const data = q.data as { blanks?: unknown[]; pairs?: unknown[]; chart?: unknown } | undefined;
   if (q.type === "FILL_BLANK") {
     if (!data?.blanks || data.blanks.length < 1)
-      ctx.addIssue({ code: "custom", message: "at least 1 blank required", path: ["data", "blanks"] });
+      ctx.addIssue({
+        code: "custom",
+        message: "at least 1 blank required",
+        path: ["data", "blanks"],
+      });
   } else if (q.type === "MATCHING") {
     if (!data?.pairs || data.pairs.length < 2)
-      ctx.addIssue({ code: "custom", message: "at least 2 pairs required", path: ["data", "pairs"] });
+      ctx.addIssue({
+        code: "custom",
+        message: "at least 2 pairs required",
+        path: ["data", "pairs"],
+      });
+  } else if (q.type === "CHART") {
+    if (!data?.chart)
+      ctx.addIssue({ code: "custom", message: "chart config required", path: ["data", "chart"] });
   } else if (q.options.length < 2) {
     ctx.addIssue({ code: "custom", message: "at least 2 options required", path: ["options"] });
   }

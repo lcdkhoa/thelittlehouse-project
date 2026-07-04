@@ -7,6 +7,7 @@ import { checkAndIssueCert } from "@/lib/cert-service";
 import { getLimit, requireWithin } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
+import { gradeChart, type ChartData } from "@/lib/chart-question";
 import { isExamQuiz, parseServed } from "@/lib/quiz-exam";
 import { RateLimitError } from "@/lib/rate-limit";
 import { quizSubmitSchema } from "@/lib/validation";
@@ -45,7 +46,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     // attempt and restrict grading to its served question set.
     const exam = isExamQuiz(quiz);
     const preview0 = req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin;
-    let pendingAttempt: { id: string; startedAt: Date | null; servedQuestions: unknown } | null = null;
+    let pendingAttempt: { id: string; startedAt: Date | null; servedQuestions: unknown } | null =
+      null;
     let gradableQuestions = quiz.questions;
     if (exam && !preview0) {
       if (!attemptId) return jsonError(400, "Missing attemptId for a timed/pooled quiz");
@@ -54,7 +56,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         select: { id: true, startedAt: true, servedQuestions: true },
       });
       if (!pendingAttempt) return jsonError(409, "No active attempt — start the quiz again");
-      const servedIds = new Set(parseServed(pendingAttempt.servedQuestions).map((s) => s.questionId));
+      const servedIds = new Set(
+        parseServed(pendingAttempt.servedQuestions).map((s) => s.questionId),
+      );
       gradableQuestions = quiz.questions.filter((q) => servedIds.has(q.id));
     }
 
@@ -68,6 +72,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         blanks?: { accept: string[] }[];
         pairs?: { left: string; right: string }[];
         matchPartial?: boolean;
+        chart?: ChartData;
       };
 
       // Fill-in-the-blank: every blank must match one of its accepted answers
@@ -111,6 +116,30 @@ export async function POST(req: NextRequest, { params }: Params) {
           points: q.points,
           correctOptionIds: [] as string[],
           correctPairs: pairs,
+          explanation: q.explanation,
+        };
+      }
+
+      // Interactive chart (D-141): answers[qid][i] is a JSON-encoded part
+      // {"label","values"}. Cell-based grading (values ± tolerance, labels by
+      // content) lives in the pure helper; partial credit per the teacher config.
+      if (q.type === "CHART" && data.chart) {
+        const g = gradeChart(data.chart, given);
+        const got = q.points * g.fraction;
+        earned += got;
+        return {
+          questionId: q.id,
+          correct: g.correct,
+          earned: got,
+          points: q.points,
+          correctOptionIds: [] as string[],
+          // Answer key for the review overlay (correct vs given).
+          correctChart: {
+            kind: data.chart.kind,
+            series: data.chart.series,
+            xLabels: data.chart.xLabels ?? null,
+            tolerance: data.chart.tolerance ?? 2,
+          },
           explanation: q.explanation,
         };
       }

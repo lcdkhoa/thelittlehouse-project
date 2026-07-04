@@ -7,6 +7,7 @@ import { getLimit } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { RateLimitError } from "@/lib/rate-limit";
+import { stripChart, type ChartData } from "@/lib/chart-question";
 import { drawServed, isExamQuiz, type ServedEntry } from "@/lib/quiz-exam";
 
 export const runtime = "nodejs";
@@ -30,7 +31,12 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
-      include: { questions: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" } } } } },
+      include: {
+        questions: {
+          orderBy: { sortOrder: "asc" },
+          include: { options: { orderBy: { sortOrder: "asc" } } },
+        },
+      },
     });
     if (!quiz) return jsonError(404, "Quiz not found");
     if (!isExamQuiz(quiz)) return jsonError(400, "This quiz has no exam settings");
@@ -69,7 +75,15 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (q.type === "MATCHING") {
         const d = (q.data ?? {}) as { pairs?: { left: string; right: string }[] };
         const pairs = d.pairs ?? [];
-        return { ...base, options: [], data: { lefts: pairs.map((p) => p.left), rights: pairs.map((p) => p.right) } };
+        return {
+          ...base,
+          options: [],
+          data: { lefts: pairs.map((p) => p.left), rights: pairs.map((p) => p.right) },
+        };
+      }
+      if (q.type === "CHART") {
+        const d = (q.data ?? {}) as { chart?: ChartData };
+        return { ...base, options: [], data: d.chart ? { chart: stripChart(d.chart) } : null };
       }
       // Choice types: options in served order, answer key stripped.
       const opts = s.optionIds

@@ -6,7 +6,8 @@ import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeature } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
-import { questionsUseMedia, quizSchema } from "@/lib/validation";
+import { stripChart, type ChartData } from "@/lib/chart-question";
+import { questionsUseChart, questionsUseMedia, quizSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,9 +67,13 @@ export async function GET(req: NextRequest, { params }: Params) {
         const d = (q.data ?? {}) as {
           blanks?: { accept: string[] }[];
           pairs?: { left: string; right: string; leftMedia?: PairMedia; rightMedia?: PairMedia }[];
+          chart?: ChartData;
         };
         if (q.type === "FILL_BLANK") {
           return { ...base, data: { blankCount: d.blanks?.length ?? 0 } };
+        }
+        if (q.type === "CHART") {
+          return { ...base, data: d.chart ? { chart: stripChart(d.chart) } : null };
         }
         if (q.type === "MATCHING") {
           const pairs = d.pairs ?? [];
@@ -126,6 +131,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // Image/video on any question/answer/pair is premium+ (quiz_media). Only gate
     // when media is present; a media-free save (incl. clearing media) is free.
     if (questionsUseMedia(data.questions)) await requireFeature(req, FEATURES.QUIZ_MEDIA);
+
+    // Interactive chart questions are Ultra (interactive_chart, D-141). Only
+    // gate when the payload contains a CHART question; a CHART-free save is free.
+    if (questionsUseChart(data.questions)) await requireFeature(req, FEATURES.INTERACTIVE_CHART);
 
     const examFields = {
       timeLimitSeconds:

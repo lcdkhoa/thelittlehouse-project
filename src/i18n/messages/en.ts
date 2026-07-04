@@ -1260,7 +1260,8 @@ export const en: Messages = {
     },
     assignment: {
       instructionsTitle: "Prompt / Instructions",
-      instructionsHint: "Author the prompt like a reading — learners see it above the submission form.",
+      instructionsHint:
+        "Author the prompt like a reading — learners see it above the submission form.",
       configTitle: "Assignment settings",
       maxPoints: "Max points",
       dueAt: "Due date",
@@ -1289,7 +1290,8 @@ export const en: Messages = {
     },
     bank: {
       title: "Question bank",
-      subtitle: "A reusable pool of questions across courses. Add them to a quiz with \"Add from bank\".",
+      subtitle:
+        'A reusable pool of questions across courses. Add them to a quiz with "Add from bank".',
       link: "Question bank",
       usage: "{used}/{limit} questions",
       newQuestion: "New question",
@@ -1323,7 +1325,8 @@ export const en: Messages = {
       importDocxLocked: "Upgrade to import questions from Word",
       imported: "Imported {count} questions into the bank",
       importError: "Could not import the file",
-      complexTypeNote: "Fill-blank / matching questions: author them in the quiz editor or import from Word — here you can only edit the text and tags.",
+      complexTypeNote:
+        "Fill-blank / matching questions: author them in the quiz editor or import from Word — here you can only edit the text and tags.",
     },
     submissions: {
       title: "Submissions",
@@ -1354,9 +1357,9 @@ export const en: Messages = {
       returnForRevision: "Return for revision",
       graded: "Grade saved",
       gradedNotifTitle: "Your submission was graded",
-      gradedNotifBody: "Your assignment \"{title}\" has been graded.",
+      gradedNotifBody: 'Your assignment "{title}" has been graded.',
       returnedNotifTitle: "Your submission needs revision",
-      returnedNotifBody: "Your teacher returned the assignment \"{title}\" for revision.",
+      returnedNotifBody: 'Your teacher returned the assignment "{title}" for revision.',
     },
     gradebook: {
       title: "Gradebook",
@@ -1448,6 +1451,47 @@ export const en: Messages = {
         TRUE_FALSE: "True / False",
         FILL_BLANK: "Fill in the blank",
         MATCHING: "Matching",
+        CHART: "Interactive chart (pie / bar / area)",
+      },
+      chart: {
+        kind: "Chart type",
+        kinds: { PIE: "Pie", BAR: "Bar", AREA: "Stacked area" },
+        seriesLabel: "Parts & correct answers",
+        seriesHint:
+          "Each row is one chart part with its label and correct value. Students rebuild this chart. For pie/area charts, values must total 100% (per column).",
+        partLabelPlaceholder: "Part name (e.g. Agriculture)",
+        addSeries: "Add part",
+        xLabelsLabel: "X-axis points (area chart)",
+        xLabelPlaceholder: "e.g. 1990",
+        addXLabel: "Add point",
+        distractorsLabel: "Distractor labels",
+        distractorsHint:
+          "Wrong labels mixed into the chip tray to make labeling harder. Leave empty if not needed.",
+        distractorPlaceholder: "e.g. Tourism",
+        addDistractor: "Add distractor",
+        tasksLabel: "Student tasks",
+        taskValues: "Drag / enter values (%)",
+        taskLabels: "Assign labels on the chart",
+        tasksAtLeastOne: "Enable at least one task",
+        tolerance: "Tolerance (± % points)",
+        toleranceHint:
+          "A student's value counts as correct when within this distance of the answer (default ±2).",
+        partialCredit: "Partial credit",
+        partialCreditHint:
+          "On: each correct cell (value / label) earns proportional credit. Off: all-or-nothing.",
+        axisMax: "Y-axis maximum",
+        axisUnit: "Unit",
+        initial: "Starting state",
+        initialEqual: "Equal split",
+        initialZero: "Zero",
+        preview: "Interactive preview — this chart IS the answer key",
+        sumInvalid: "Values must total 100% (per column)",
+        labelsDuplicate: "Labels (including distractors) must be unique",
+        labelRequired: "Every part needs a label",
+        xLabelRequired: "An area chart needs at least 2 named x-axis points",
+        seriesMin: "At least 2 parts required",
+        locked: "Upgrade to Ultra to author interactive chart questions",
+        fixChart: "Complete the chart question before saving (labels / 100% total / tasks)",
       },
       true: "True",
       false: "False",
@@ -1455,7 +1499,8 @@ export const en: Messages = {
         title: "Exam settings",
         timeLimit: "Time limit",
         timeLimitUnit: "min",
-        timeLimitHint: "Empty = untimed. The player counts down and auto-submits when time runs out.",
+        timeLimitHint:
+          "Empty = untimed. The player counts down and auto-submits when time runs out.",
         poolSize: "Questions drawn per attempt",
         poolSizeHint: "Empty = show all questions. Set N to draw N random questions per attempt.",
         shuffleQuestions: "Shuffle question order",
@@ -1511,6 +1556,15 @@ export const en: Messages = {
       stay: "Stay",
       leave: "Leave",
     },
+  },
+  // Shared interactive-chart widget (teacher preview + player + review, D-141).
+  quizChart: {
+    currentSum: "Current total: {sum}%",
+    sumPerColumn: "Column totals: {sums} (%)",
+    trayHint: "Tap a label then tap a chart part, or drag the label onto the chart.",
+    trayEmpty: "All labels placed — tap a part to remove its label.",
+    unlabeled: "Part {n} (no label)",
+    reviewLegend: "Dashed lines on the chart show the correct answer.",
   },
   upgrade: {
     title: "Change Subscription Plan",
@@ -1604,6 +1658,7 @@ export const en: Messages = {
       question_bank_size: "Question bank size",
       quiz_random_pool: "Shuffle & random draw",
       quiz_media: "Attach images/videos to questions & answers",
+      interactive_chart: "Interactive chart questions (pie / bar / area)",
       announcement_email: "Email announcements to students",
       co_teachers_per_course: "Co-teachers per course",
       live_sessions: "Schedule live sessions",

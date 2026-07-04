@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import {
   bankListQuerySchema,
   bankQuestionCreateSchema,
+  questionsUseChart,
   questionsUseMedia,
 } from "@/lib/validation";
 
@@ -61,6 +62,9 @@ export async function POST(req: NextRequest) {
     // Image/video on the question/answers is premium+ (quiz_media). Only gate
     // when media is present.
     if (questionsUseMedia([data])) await requireFeature(req, FEATURES.QUIZ_MEDIA);
+
+    // Interactive chart questions are Ultra (interactive_chart, D-141).
+    if (questionsUseChart([data])) await requireFeature(req, FEATURES.INTERACTIVE_CHART);
 
     const created = await prisma.bankQuestion.create({
       data: {

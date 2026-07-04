@@ -180,6 +180,15 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Authoring,
   },
+  // Whether a teacher may author interactive CHART questions (pie/bar/area,
+  // D-141). Gated when saving a quiz/bank question of type CHART; players
+  // render existing CHART questions for all learners regardless of tier.
+  interactive_chart: {
+    key: "interactive_chart",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Authoring,
+  },
   // ── Phase 13: class & communication (owner-tier gates, D-139) ──
   // Whether a course announcement may ALSO be emailed to enrolled students (the
   // in-app bell announcement itself is free baseline). Gated when sendEmail=true.

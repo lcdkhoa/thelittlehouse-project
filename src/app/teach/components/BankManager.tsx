@@ -1,6 +1,12 @@
 "use client";
 
-import { AddOutlined, DeleteOutlined, EditOutlined, LockOutlined, UploadFileOutlined } from "@mui/icons-material";
+import {
+  AddOutlined,
+  DeleteOutlined,
+  EditOutlined,
+  LockOutlined,
+  UploadFileOutlined,
+} from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -25,8 +31,15 @@ import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import type { ChartData } from "@/lib/chart-question";
 import { QUESTION_TYPES } from "@/lib/validation";
 import { tokens } from "@/styles/color";
+import ChartQuestionFields, {
+  chartDraftIssues,
+  emptyChartData,
+  normalizeChartData,
+  toWireChart,
+} from "./ChartQuestionFields";
 
 interface Option {
   text: string;
@@ -40,6 +53,7 @@ interface BankQuestion {
   explanation: string | null;
   tags: string[];
   options: Option[];
+  data?: { chart?: unknown } | null;
 }
 const PAGE_SIZE = 20;
 const CHOICE_TYPES = ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"];
@@ -90,7 +104,19 @@ export default function BankManager() {
   }, [load]);
 
   const openCreate = () =>
-    setEditing({ id: "", prompt: "", type: "SINGLE_CHOICE", points: 1, explanation: "", tags: [], options: [{ text: "", isCorrect: true }, { text: "", isCorrect: false }] });
+    setEditing({
+      id: "",
+      prompt: "",
+      type: "SINGLE_CHOICE",
+      points: 1,
+      explanation: "",
+      tags: [],
+      options: [
+        { text: "", isCorrect: true },
+        { text: "", isCorrect: false },
+      ],
+      data: null,
+    });
   useEffect(() => {
     if (editing) setDialogOpen(true);
   }, [editing]);
@@ -171,7 +197,12 @@ export default function BankManager() {
           <IconButton size="small" onClick={() => setEditing(r)} aria-label="edit">
             <EditOutlined fontSize="small" />
           </IconButton>
-          <IconButton size="small" color="error" onClick={() => setDeleteId(r.id)} aria-label="delete">
+          <IconButton
+            size="small"
+            color="error"
+            onClick={() => setDeleteId(r.id)}
+            aria-label="delete"
+          >
             <DeleteOutlined fontSize="small" />
           </IconButton>
         </Stack>
@@ -182,7 +213,9 @@ export default function BankManager() {
   const pageCount = Math.ceil(total / PAGE_SIZE);
 
   return (
-    <Box sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}>
+    <Box
+      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
+    >
       <Stack
         direction={{ xs: "column", sm: "row" }}
         sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 1 }}
@@ -216,7 +249,12 @@ export default function BankManager() {
             hidden
             onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
           />
-          <Button variant="contained" startIcon={<AddOutlined />} onClick={openCreate} disabled={total >= limit}>
+          <Button
+            variant="contained"
+            startIcon={<AddOutlined />}
+            onClick={openCreate}
+            disabled={total >= limit}
+          >
             {t("teach.bank.newQuestion")}
           </Button>
         </Stack>
@@ -269,7 +307,12 @@ export default function BankManager() {
       />
       {pageCount > 1 ? (
         <Stack sx={{ alignItems: "center", mt: 2 }}>
-          <Pagination count={pageCount} page={page} onChange={(_, p) => setPage(p)} color="primary" />
+          <Pagination
+            count={pageCount}
+            page={page}
+            onChange={(_, p) => setPage(p)}
+            color="primary"
+          />
         </Stack>
       ) : null}
 
@@ -331,6 +374,8 @@ function QuestionDialog({
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
+  const { allowed: canChart } = useFeature(FEATURES.INTERACTIVE_CHART);
+  const { openUpgrade } = useEntitlements();
   const [prompt, setPrompt] = useState(question.prompt);
   const [type, setType] = useState(question.type);
   const [points, setPoints] = useState(question.points);
@@ -338,11 +383,20 @@ function QuestionDialog({
   const [tags, setTags] = useState<string[]>(question.tags);
   const [tagInput, setTagInput] = useState("");
   const [options, setOptions] = useState<Option[]>(
-    question.options.length ? question.options : [{ text: "", isCorrect: true }, { text: "", isCorrect: false }],
+    question.options.length
+      ? question.options
+      : [
+          { text: "", isCorrect: true },
+          { text: "", isCorrect: false },
+        ],
+  );
+  const [chart, setChart] = useState<ChartData>(() =>
+    question.data?.chart ? normalizeChartData(question.data.chart) : emptyChartData(),
   );
   const [err, setErr] = useState<string | null>(null);
 
   const isChoice = CHOICE_TYPES.includes(type);
+  const isChart = type === "CHART";
   const isEdit = !!question.id;
 
   const addTag = () => {
@@ -358,6 +412,8 @@ function QuestionDialog({
       if (filled.length < 2) return setErr(t("teach.bank.needTwoOptions"));
       if (!filled.some((o) => o.isCorrect)) return setErr(t("teach.bank.needCorrect"));
     }
+    if (isChart && chartDraftIssues(chart).length > 0)
+      return setErr(t("teach.quiz.chart.fixChart"));
     setBusy(true);
     try {
       const body: Record<string, unknown> = {
@@ -368,11 +424,18 @@ function QuestionDialog({
         tags,
       };
       if (isChoice) body.options = options.filter((o) => o.text.trim());
-      const res = await fetch(isEdit ? `/api/bank/questions/${question.id}` : "/api/bank/questions", {
-        method: isEdit ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+      if (isChart) {
+        body.options = [];
+        body.data = { chart: toWireChart(chart) };
+      }
+      const res = await fetch(
+        isEdit ? `/api/bank/questions/${question.id}` : "/api/bank/questions",
+        {
+          method: isEdit ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        },
+      );
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.bank.saveError"));
       snackbar.success(t("teach.bank.saved"));
@@ -388,7 +451,7 @@ function QuestionDialog({
     <ModernDialog
       open={open}
       onClose={onClose}
-      maxWidth="sm"
+      maxWidth={isChart ? "md" : "sm"}
       title={isEdit ? t("teach.bank.editTitle") : t("teach.bank.createTitle")}
       footer={
         <>
@@ -410,15 +473,41 @@ function QuestionDialog({
       <Stack spacing={2}>
         <Box>
           <FieldLabel label={t("teach.bank.prompt")} required />
-          <ModernTextField value={prompt} onChange={(e) => setPrompt(e.target.value)} fullWidth multiline minRows={2} />
+          <ModernTextField
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            fullWidth
+            multiline
+            minRows={2}
+          />
         </Box>
         <Stack direction="row" spacing={2}>
           <Box sx={{ flex: 1 }}>
             <FieldLabel label={t("teach.bank.type")} />
-            <ModernTextField select value={type} onChange={(e) => setType(e.target.value)} fullWidth>
+            <ModernTextField
+              select
+              value={type}
+              onChange={(e) => {
+                // CHART is Ultra-only (interactive_chart): open the upgrade
+                // modal instead of switching.
+                if (e.target.value === "CHART" && !canChart) {
+                  openUpgrade(FEATURES.INTERACTIVE_CHART);
+                  return;
+                }
+                setType(e.target.value);
+              }}
+              fullWidth
+            >
               {QUESTION_TYPES.map((qt) => (
                 <MenuItem key={qt} value={qt}>
-                  {t(`teach.quiz.types.${qt}`)}
+                  {qt === "CHART" && !canChart ? (
+                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
+                      <LockOutlined sx={{ fontSize: 15, color: "warning.main" }} />
+                      {t(`teach.quiz.types.${qt}`)}
+                    </Stack>
+                  ) : (
+                    t(`teach.quiz.types.${qt}`)
+                  )}
                 </MenuItem>
               ))}
             </ModernTextField>
@@ -447,7 +536,9 @@ function QuestionDialog({
                         checked={o.isCorrect}
                         onChange={(e) =>
                           setOptions((os) =>
-                            os.map((x, idx) => (idx === i ? { ...x, isCorrect: e.target.checked } : x)),
+                            os.map((x, idx) =>
+                              idx === i ? { ...x, isCorrect: e.target.checked } : x,
+                            ),
                           )
                         }
                       />
@@ -458,7 +549,9 @@ function QuestionDialog({
                     value={o.text}
                     placeholder={t("teach.bank.optionText")}
                     onChange={(e) =>
-                      setOptions((os) => os.map((x, idx) => (idx === i ? { ...x, text: e.target.value } : x)))
+                      setOptions((os) =>
+                        os.map((x, idx) => (idx === i ? { ...x, text: e.target.value } : x)),
+                      )
                     }
                     fullWidth
                     size="small"
@@ -482,19 +575,32 @@ function QuestionDialog({
               </Button>
             </Stack>
           </Box>
+        ) : isChart ? (
+          <ChartQuestionFields chart={chart} onChange={setChart} t={t} />
         ) : (
           <ModernAlert severity="info">{t("teach.bank.complexTypeNote")}</ModernAlert>
         )}
 
         <Box>
           <FieldLabel label={t("teach.bank.explanation")} />
-          <ModernTextField value={explanation} onChange={(e) => setExplanation(e.target.value)} fullWidth multiline minRows={1} />
+          <ModernTextField
+            value={explanation}
+            onChange={(e) => setExplanation(e.target.value)}
+            fullWidth
+            multiline
+            minRows={1}
+          />
         </Box>
 
         <DrawerSection title={t("teach.bank.tags")}>
           <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap", mb: 1 }}>
             {tags.map((tag) => (
-              <Chip key={tag} label={tag} size="small" onDelete={() => setTags(tags.filter((x) => x !== tag))} />
+              <Chip
+                key={tag}
+                label={tag}
+                size="small"
+                onDelete={() => setTags(tags.filter((x) => x !== tag))}
+              />
             ))}
           </Stack>
           <ModernTextField

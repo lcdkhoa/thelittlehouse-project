@@ -234,6 +234,16 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "interactive_chart",
+    name: "Câu hỏi biểu đồ tương tác (tròn / cột / miền)",
+    category: "Soạn thảo",
+    icon: "PieChartOutlined",
+    order: 20,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -286,6 +296,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     co_teachers_per_course: { enabled: true, value: "5" },
     live_sessions: { enabled: true },
     quiz_media: { enabled: true },
+    interactive_chart: { enabled: true },
   },
 };
 

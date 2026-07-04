@@ -50,7 +50,14 @@ import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
 import { QUESTION_TYPES } from "@/lib/validation";
+import type { ChartData } from "@/lib/chart-question";
 import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
+import ChartQuestionFields, {
+  chartDraftIssues,
+  emptyChartData,
+  normalizeChartData,
+  toWireChart,
+} from "./ChartQuestionFields";
 
 // One image/video attachment (quiz_media, D-140). url = Cloudinary image or
 // YouTube/Vimeo/direct video URL; kind drives how the player renders it.
@@ -115,6 +122,8 @@ type Question = {
   blanks: Blank[];
   pairs: Pair[];
   matchPartial: boolean;
+  // Interactive chart config incl. the answer key (CHART type, D-141).
+  chart: ChartData;
 };
 
 const emptyQuestion = (): Question => ({
@@ -134,6 +143,7 @@ const emptyQuestion = (): Question => ({
     { left: "", right: "", leftMedia: null, rightMedia: null },
   ],
   matchPartial: true,
+  chart: emptyChartData(),
 });
 
 /** Read a stored media pair (flat url+kind, or a nested object) into `Media | null`. */
@@ -215,15 +225,7 @@ function InsertMenu({
 }
 
 /** Compact preview of an attached image/video + a remove button. */
-function MediaThumb({
-  media,
-  onRemove,
-  t,
-}: {
-  media: Media | null;
-  onRemove: () => void;
-  t: TFn;
-}) {
+function MediaThumb({ media, onRemove, t }: { media: Media | null; onRemove: () => void; t: TFn }) {
   if (!media) return null;
   return (
     <Box
@@ -247,10 +249,7 @@ function MediaThumb({
           style={{ maxHeight: 120, maxWidth: 220, objectFit: "contain", display: "block" }}
         />
       ) : (
-        <Stack
-          direction="row"
-          sx={{ alignItems: "center", gap: 1, px: 1.5, py: 1, maxWidth: 260 }}
-        >
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 1.5, py: 1, maxWidth: 260 }}>
           <VideocamOutlined fontSize="small" sx={{ color: "primary.main", flexShrink: 0 }} />
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: "block" }}>
@@ -294,6 +293,8 @@ const QuestionEditorItem = memo(
     canMedia,
     onLockedMedia,
     onOpenMediaPicker,
+    canChart,
+    onLockedChart,
   }: {
     q: Question;
     qi: number;
@@ -311,6 +312,8 @@ const QuestionEditorItem = memo(
     canMedia: boolean;
     onLockedMedia: () => void;
     onOpenMediaPicker: OpenMediaPicker;
+    canChart: boolean;
+    onLockedChart: () => void;
   }) => {
     const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
     const promptRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
@@ -405,7 +408,11 @@ const QuestionEditorItem = memo(
               }}
             />
             <MathPreview text={q.prompt} />
-            <MediaThumb media={q.media} onRemove={() => updateQuestion(qi, { media: null })} t={t} />
+            <MediaThumb
+              media={q.media}
+              onRemove={() => updateQuestion(qi, { media: null })}
+              t={t}
+            />
           </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
             <ModernTextField
@@ -414,6 +421,12 @@ const QuestionEditorItem = memo(
               value={q.type}
               onChange={(e) => {
                 const newType = e.target.value;
+                // CHART is Ultra-only (interactive_chart): block the switch and
+                // open the upgrade modal instead.
+                if (newType === "CHART" && !canChart) {
+                  onLockedChart();
+                  return;
+                }
                 const patch: Partial<Question> = { type: newType };
                 if (newType === "TRUE_FALSE") {
                   patch.options = [
@@ -432,7 +445,14 @@ const QuestionEditorItem = memo(
             >
               {QUESTION_TYPES.map((type) => (
                 <MenuItem key={type} value={type}>
-                  {t(`teach.quiz.types.${type}`)}
+                  {type === "CHART" && !canChart ? (
+                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
+                      <LockOutlined sx={{ fontSize: 15, color: "warning.main" }} />
+                      {t(`teach.quiz.types.${type}`)}
+                    </Stack>
+                  ) : (
+                    t(`teach.quiz.types.${type}`)
+                  )}
                 </MenuItem>
               ))}
             </ModernTextField>
@@ -457,6 +477,12 @@ const QuestionEditorItem = memo(
 
           {q.type === "FILL_BLANK" ? (
             <FillBlankFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} />
+          ) : q.type === "CHART" ? (
+            <ChartQuestionFields
+              chart={q.chart}
+              onChange={(chart) => updateQuestion(qi, { chart })}
+              t={t}
+            />
           ) : q.type === "MATCHING" ? (
             <MatchingFields
               q={q}
@@ -998,8 +1024,10 @@ function QuizEditor({
   const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
   const { allowed: canRandomPool } = useFeature(FEATURES.QUIZ_RANDOM_POOL);
   const { allowed: canMedia } = useFeature(FEATURES.QUIZ_MEDIA);
+  const { allowed: canChart } = useFeature(FEATURES.INTERACTIVE_CHART);
   const { openUpgrade } = useEntitlements();
   const onLockedMedia = useCallback(() => openUpgrade(FEATURES.QUIZ_MEDIA), [openUpgrade]);
+  const onLockedChart = useCallback(() => openUpgrade(FEATURES.INTERACTIVE_CHART), [openUpgrade]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1154,6 +1182,7 @@ function QuizEditor({
                   blanks?: { accept: string[] }[];
                   pairs?: { left: string; right: string; leftMedia?: Media; rightMedia?: Media }[];
                   matchPartial?: boolean;
+                  chart?: unknown;
                 } | null;
               }) => ({
                 prompt: q.prompt,
@@ -1183,6 +1212,7 @@ function QuizEditor({
                         { left: "", right: "", leftMedia: null, rightMedia: null },
                       ],
                 matchPartial: q.data?.matchPartial ?? true,
+                chart: q.data?.chart ? normalizeChartData(q.data.chart) : emptyChartData(),
               }),
             );
 
@@ -1279,6 +1309,9 @@ function QuizEditor({
           if (!mediaEq(q1.pairs[j].rightMedia, q2.pairs[j].rightMedia)) return true;
         }
       }
+      if (q1.type === "CHART" && JSON.stringify(q1.chart) !== JSON.stringify(q2.chart)) {
+        return true;
+      }
     }
 
     return false;
@@ -1287,6 +1320,10 @@ function QuizEditor({
   const dirty = isDirty();
   // Block saving while any fill-blank question has mismatched <n> markers.
   const fillInvalid = questions.some((q) => q.type === "FILL_BLANK" && !fillBlankValid(q));
+  // Block saving while any chart question is incomplete (labels/sum/tasks).
+  const chartInvalid = questions.some(
+    (q) => q.type === "CHART" && chartDraftIssues(q.chart).length > 0,
+  );
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -1379,6 +1416,7 @@ function QuizEditor({
               { left: "", right: "", leftMedia: null, rightMedia: null },
             ],
             matchPartial: true,
+            chart: emptyChartData(),
           }),
         );
 
@@ -1432,10 +1470,14 @@ function QuizEditor({
               { left: "", right: "", leftMedia: null, rightMedia: null },
             ],
         matchPartial: q.data?.matchPartial ?? true,
+        chart: q.data?.chart ? normalizeChartData(q.data.chart) : emptyChartData(),
       }));
       // Replace a single empty starter question; otherwise append.
       setQuestions((qs) => {
-        const isStarter = qs.length === 1 && qs[0].prompt.trim() === "" && qs[0].options.every((o) => o.text.trim() === "");
+        const isStarter =
+          qs.length === 1 &&
+          qs[0].prompt.trim() === "" &&
+          qs[0].options.every((o) => o.text.trim() === "");
         return isStarter ? mapped : [...qs, ...mapped];
       });
       snackbar.success(t("teach.quiz.fromBank.added", { count: mapped.length }));
@@ -1486,7 +1528,7 @@ function QuizEditor({
             mediaUrl: q.media?.url ?? null,
             mediaKind: q.media?.kind ?? null,
             options:
-              q.type === "FILL_BLANK" || q.type === "MATCHING"
+              q.type === "FILL_BLANK" || q.type === "MATCHING" || q.type === "CHART"
                 ? []
                 : q.options.map((o) => ({
                     text: o.text,
@@ -1518,7 +1560,9 @@ function QuizEditor({
                         })),
                       matchPartial: q.matchPartial,
                     }
-                  : undefined,
+                  : q.type === "CHART"
+                    ? { chart: toWireChart(q.chart) }
+                    : undefined,
           })),
         }),
       });
@@ -1553,16 +1597,16 @@ function QuizEditor({
   const saveRef = useRef<(silent?: boolean) => void>(() => {});
   saveRef.current = save;
   useEffect(() => {
-    if (!autosaveEnabled || !dirty || fillInvalid || saving || loading) return;
+    if (!autosaveEnabled || !dirty || fillInvalid || chartInvalid || saving || loading) return;
     const id = setTimeout(() => saveRef.current(true), clampInterval(autosaveIntervalSec) * 1000);
     return () => clearTimeout(id);
-  }, [autosaveEnabled, autosaveIntervalSec, dirty, fillInvalid, saving, loading]);
+  }, [autosaveEnabled, autosaveIntervalSec, dirty, fillInvalid, chartInvalid, saving, loading]);
 
   // Ctrl+S key binding to save quiz
-  const saveStateRef = useRef({ saving, loading, dirty, fillInvalid });
+  const saveStateRef = useRef({ saving, loading, dirty, fillInvalid: fillInvalid || chartInvalid });
   useEffect(() => {
-    saveStateRef.current = { saving, loading, dirty, fillInvalid };
-  }, [saving, loading, dirty, fillInvalid]);
+    saveStateRef.current = { saving, loading, dirty, fillInvalid: fillInvalid || chartInvalid };
+  }, [saving, loading, dirty, fillInvalid, chartInvalid]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1648,7 +1692,11 @@ function QuizEditor({
                 e.target.value = ""; // allow re-selecting the same file
               }}
             />
-            <BankPickerDialog open={bankOpen} onClose={() => setBankOpen(false)} onAdd={addFromBank} />
+            <BankPickerDialog
+              open={bankOpen}
+              onClose={() => setBankOpen(false)}
+              onAdd={addFromBank}
+            />
           </Stack>
 
           {warnings.length > 0 ? (
@@ -1684,10 +1732,22 @@ function QuizEditor({
                       label={t("teach.quiz.exam.timeLimit")}
                       value={timeLimitMin}
                       onChange={(e) => setTimeLimitMin(e.target.value)}
-                      slotProps={{ input: { endAdornment: <InputAdornment position="end">{t("teach.quiz.exam.timeLimitUnit")}</InputAdornment> } }}
+                      slotProps={{
+                        input: {
+                          endAdornment: (
+                            <InputAdornment position="end">
+                              {t("teach.quiz.exam.timeLimitUnit")}
+                            </InputAdornment>
+                          ),
+                        },
+                      }}
                       sx={{ width: 200 }}
                     />
-                    <ModernHelpTooltip title={t("teach.quiz.exam.timeLimitHint")} variant="info" ariaLabel={t("teach.quiz.exam.timeLimit")} />
+                    <ModernHelpTooltip
+                      title={t("teach.quiz.exam.timeLimitHint")}
+                      variant="info"
+                      ariaLabel={t("teach.quiz.exam.timeLimit")}
+                    />
                   </Stack>
                 </Box>
 
@@ -1703,15 +1763,29 @@ function QuizEditor({
                           onChange={(e) => setPoolSize(e.target.value)}
                           sx={{ width: 200 }}
                         />
-                        <ModernHelpTooltip title={t("teach.quiz.exam.poolSizeHint")} variant="info" ariaLabel={t("teach.quiz.exam.poolSize")} />
+                        <ModernHelpTooltip
+                          title={t("teach.quiz.exam.poolSizeHint")}
+                          variant="info"
+                          ariaLabel={t("teach.quiz.exam.poolSize")}
+                        />
                       </Stack>
                     </Box>
                     <FormControlLabel
-                      control={<Switch checked={shuffleQuestions} onChange={(e) => setShuffleQuestions(e.target.checked)} />}
+                      control={
+                        <Switch
+                          checked={shuffleQuestions}
+                          onChange={(e) => setShuffleQuestions(e.target.checked)}
+                        />
+                      }
                       label={t("teach.quiz.exam.shuffleQuestions")}
                     />
                     <FormControlLabel
-                      control={<Switch checked={shuffleOptions} onChange={(e) => setShuffleOptions(e.target.checked)} />}
+                      control={
+                        <Switch
+                          checked={shuffleOptions}
+                          onChange={(e) => setShuffleOptions(e.target.checked)}
+                        />
+                      }
                       label={t("teach.quiz.exam.shuffleOptions")}
                     />
                   </>
@@ -1774,6 +1848,8 @@ function QuizEditor({
               canMedia={canMedia}
               onLockedMedia={onLockedMedia}
               onOpenMediaPicker={handleOpenMediaPicker}
+              canChart={canChart}
+              onLockedChart={onLockedChart}
             />
           ))}
 
@@ -1803,7 +1879,7 @@ function QuizEditor({
             <Button
               variant="contained"
               onClick={() => save()}
-              disabled={saving || loading || !dirty || fillInvalid}
+              disabled={saving || loading || !dirty || fillInvalid || chartInvalid}
             >
               {saving ? t("common.saving") : t("teach.quiz.save")}
             </Button>
@@ -1812,6 +1888,10 @@ function QuizEditor({
         {fillInvalid ? (
           <Typography variant="caption" sx={{ color: "warning.dark", fontWeight: 600 }}>
             {t("teach.quiz.fixBlanks")}
+          </Typography>
+        ) : chartInvalid ? (
+          <Typography variant="caption" sx={{ color: "warning.dark", fontWeight: 600 }}>
+            {t("teach.quiz.chart.fixChart")}
           </Typography>
         ) : (
           <SaveStatus dirty={dirty} savedAt={savedAt} />

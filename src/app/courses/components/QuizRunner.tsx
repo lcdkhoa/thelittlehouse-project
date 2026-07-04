@@ -19,7 +19,16 @@ import {
 import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import MathText from "@/components/BlockEditor/render/MathText";
+import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartInteractive";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
+import {
+  encodeChartAnswerPart,
+  parseChartAnswerPart,
+  stripChart,
+  type ChartData,
+  type ChartKind,
+  type PublicChartData,
+} from "@/lib/chart-question";
 import MatchingField from "./MatchingField";
 import { useRouter } from "nextjs-toploader/app";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -49,6 +58,9 @@ interface QuestionData {
   rightsMedia?: (Media | null)[];
   blanks?: { accept: string[] }[];
   pairs?: { left: string; right: string; leftMedia?: Media | null; rightMedia?: Media | null }[];
+  // CHART (D-141): learners get the stripped public shape; owner preview gets
+  // the full authoring payload (normalized by publicChart below).
+  chart?: PublicChartData | ChartData;
 }
 interface Question {
   id: string;
@@ -83,6 +95,12 @@ interface QResult {
   correctOptionIds: string[];
   correctBlanks?: string[][];
   correctPairs?: { left: string; right: string }[];
+  correctChart?: {
+    kind: ChartKind;
+    series: { label: string; values: number[] }[];
+    xLabels: string[] | null;
+    tolerance: number;
+  };
   explanation: string | null;
 }
 
@@ -99,6 +117,43 @@ function normalizeData(data: QuestionData | null | undefined) {
   const leftsMedia = data?.leftsMedia ?? data?.pairs?.map((p) => p.leftMedia ?? null) ?? [];
   const rightsMedia = data?.rightsMedia ?? data?.pairs?.map((p) => p.rightMedia ?? null) ?? [];
   return { blankCount, lefts, rights, leftsMedia, rightsMedia };
+}
+
+/** CHART data → public shape (owner preview carries the full authoring payload). */
+function publicChart(data: QuestionData | null | undefined): PublicChartData | null {
+  const c = data?.chart;
+  if (!c) return null;
+  if ("partCount" in c) return c;
+  return c.series?.length ? stripChart(c) : null;
+}
+
+/** Starting parts for an untouched CHART question (mirrors `initial`). */
+function initialChartParts(pub: PublicChartData): ChartPartState[] {
+  const nx = pub.kind === "AREA" ? Math.max(1, pub.xLabels?.length ?? 1) : 1;
+  const n = pub.partCount;
+  const startVal = (i: number): number => {
+    if (pub.initial === "zero") return 0;
+    if (pub.kind === "BAR") return 50;
+    // Equal split summing to exactly 100 (last part absorbs rounding drift).
+    const base = Math.floor(10000 / n) / 100;
+    return i === n - 1 ? Math.round((100 - base * (n - 1)) * 100) / 100 : base;
+  };
+  return Array.from({ length: n }, (_, i) => ({
+    label: pub.tasks.labels ? null : (pub.fixedLabels?.[i] ?? null),
+    values: pub.fixedValues?.[i] ?? Array.from({ length: nx }, () => startVal(i)),
+  }));
+}
+
+/** Current CHART parts from the wire answers (falls back to the initial state). */
+function chartPartsFrom(pub: PublicChartData, selected: string[]): ChartPartState[] {
+  const init = initialChartParts(pub);
+  if (!selected.length) return init;
+  return init.map((p, i) => {
+    const parsed = selected[i] != null ? parseChartAnswerPart(selected[i]) : null;
+    return parsed
+      ? { label: parsed.label ?? null, values: parsed.values?.length ? parsed.values : p.values }
+      : p;
+  });
 }
 interface SubmitResult {
   score: number;
@@ -237,6 +292,20 @@ export default function QuizRunner({
     [isActive, lessonId],
   );
 
+  // Replace a question's whole answer array (CHART serializes all parts at once).
+  const setWhole = useCallback(
+    (q: Question, values: string[]) => {
+      setAnswers((prev) => {
+        const updated = { ...prev, [q.id]: values };
+        if (isActive) {
+          localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
+        }
+        return updated;
+      });
+    },
+    [isActive, lessonId],
+  );
+
   const submit = useCallback(
     async (currentAnswers = answersRef.current, force = false) => {
       // Skip client-side validation when timer auto-submits (force=true)
@@ -268,6 +337,16 @@ export default function QuizRunner({
               setError(t("courses.quiz.unansweredError"));
               return;
             }
+          } else if (q.type === "CHART") {
+            // Values always carry a state; only an unfinished labels task blocks.
+            const pub = publicChart(q.data);
+            if (pub?.tasks.labels) {
+              const parts = chartPartsFrom(pub, selected);
+              if (parts.some((p) => !p.label)) {
+                setError(t("courses.quiz.unansweredError"));
+                return;
+              }
+            }
           } else {
             if (selected.length === 0) {
               setError(t("courses.quiz.unansweredError"));
@@ -284,6 +363,13 @@ export default function QuizRunner({
         const cleanedAnswers: Record<string, string[]> = {};
         for (const [qid, opts] of Object.entries(currentAnswers)) {
           cleanedAnswers[qid] = opts.filter((opt) => !opt.endsWith(":false"));
+        }
+        // An untouched CHART answer still IS an answer (the starting chart):
+        // serialize its current parts so grading sees them.
+        for (const q of gradeQuestions) {
+          if (q.type !== "CHART" || (cleanedAnswers[q.id] ?? []).length > 0) continue;
+          const pub = publicChart(q.data);
+          if (pub) cleanedAnswers[q.id] = initialChartParts(pub).map(encodeChartAnswerPart);
         }
 
         // Preview: grade on the server but don't persist (no progress recorded).
@@ -439,12 +525,16 @@ export default function QuizRunner({
             <TimerOutlined sx={{ fontSize: 56, color: "primary.main" }} />
             <Typography variant="h5" sx={{ fontWeight: 600 }}>
               {quiz.timeLimitSeconds
-                ? t("courses.quiz.timeLimitTitle", { minutes: Math.round(quiz.timeLimitSeconds / 60) })
+                ? t("courses.quiz.timeLimitTitle", {
+                    minutes: Math.round(quiz.timeLimitSeconds / 60),
+                  })
                 : t("courses.quiz.examStartTitle")}
             </Typography>
             <Typography variant="body2" color="text.secondary">
               {quiz.timeLimitSeconds
-                ? t("courses.quiz.quizTimeLimit", { minutes: Math.round(quiz.timeLimitSeconds / 60) })
+                ? t("courses.quiz.quizTimeLimit", {
+                    minutes: Math.round(quiz.timeLimitSeconds / 60),
+                  })
                 : t("courses.quiz.examStartBody")}
             </Typography>
             <Button
@@ -555,6 +645,7 @@ export default function QuizRunner({
                 disabled={!!result || !isAuthenticated || submitting}
                 select={select}
                 setIndexed={setIndexed}
+                setWhole={setWhole}
                 t={t}
                 result={result}
               />
@@ -667,6 +758,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   disabled,
   select,
   setIndexed,
+  setWhole,
   t,
   result,
 }: {
@@ -677,6 +769,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   disabled: boolean;
   select: (q: Question, optionId: string, trueFalseVal?: "true" | "false" | "") => void;
   setIndexed: (q: Question, index: number, value: string) => void;
+  setWhole: (q: Question, values: string[]) => void;
   t: (key: string, values?: Record<string, string | number>) => string;
   result: SubmitResult | null;
 }) {
@@ -789,6 +882,30 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               correctPairs={r?.correctPairs}
             />
           </Stack>
+        ) : q.type === "CHART" ? (
+          <Box sx={{ mt: 1 }}>
+            {(() => {
+              const pub = publicChart(q.data);
+              if (!pub) return null;
+              const parts = chartPartsFrom(pub, selected);
+              return (
+                <ChartInteractive
+                  mode={r ? "review" : "answer"}
+                  kind={pub.kind}
+                  tasks={pub.tasks}
+                  step={pub.step}
+                  tolerance={r?.correctChart?.tolerance ?? 2}
+                  xLabels={pub.xLabels}
+                  axis={pub.axis}
+                  parts={parts}
+                  labelChips={pub.labelChips}
+                  expected={r?.correctChart?.series ?? null}
+                  disabled={disabled}
+                  onChange={(next) => setWhole(q, next.map(encodeChartAnswerPart))}
+                />
+              );
+            })()}
+          </Box>
         ) : q.type === "TRUE_FALSE" ? (
           <Stack spacing={2} sx={{ mt: 1 }}>
             {q.options.map((o) => {

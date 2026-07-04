@@ -5,7 +5,7 @@ import { requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
-import { bankQuestionUpdateSchema, questionsUseMedia } from "@/lib/validation";
+import { bankQuestionUpdateSchema, questionsUseChart, questionsUseMedia } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,6 +31,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // media (payload carries none) stays free — the module_access_lock pattern.
     if (questionsUseMedia([{ mediaUrl: data.mediaUrl, options: data.options, data: data.data }]))
       await requireFeature(req, FEATURES.QUIZ_MEDIA);
+
+    // Interactive chart questions are Ultra (interactive_chart, D-141). Gate
+    // when this edit sets/keeps type CHART in the payload.
+    if (data.type !== undefined && questionsUseChart([{ type: data.type }]))
+      await requireFeature(req, FEATURES.INTERACTIVE_CHART);
 
     const updated = await prisma.$transaction(async (tx) => {
       const q = await tx.bankQuestion.update({

@@ -1292,7 +1292,8 @@ export const vi = {
     },
     assignment: {
       instructionsTitle: "Đề bài / Hướng dẫn",
-      instructionsHint: "Soạn đề bài như một bài đọc — học viên sẽ thấy nội dung này phía trên khung nộp bài.",
+      instructionsHint:
+        "Soạn đề bài như một bài đọc — học viên sẽ thấy nội dung này phía trên khung nộp bài.",
       configTitle: "Thiết lập bài tập",
       maxPoints: "Điểm tối đa",
       dueAt: "Hạn nộp",
@@ -1321,7 +1322,8 @@ export const vi = {
     },
     bank: {
       title: "Ngân hàng câu hỏi",
-      subtitle: "Kho câu hỏi dùng lại cho nhiều khóa. Thêm câu hỏi vào bài trắc nghiệm bằng nút \"Thêm từ ngân hàng\".",
+      subtitle:
+        'Kho câu hỏi dùng lại cho nhiều khóa. Thêm câu hỏi vào bài trắc nghiệm bằng nút "Thêm từ ngân hàng".',
       link: "Ngân hàng câu hỏi",
       usage: "{used}/{limit} câu hỏi",
       newQuestion: "Câu hỏi mới",
@@ -1355,7 +1357,8 @@ export const vi = {
       importDocxLocked: "Nâng cấp để nhập đề từ file Word",
       imported: "Đã nhập {count} câu hỏi vào ngân hàng",
       importError: "Không thể nhập file",
-      complexTypeNote: "Câu hỏi điền khuyết / nối cặp: soạn trong trình biên tập bài trắc nghiệm hoặc nhập từ Word — tại đây chỉ chỉnh sửa được nội dung và nhãn.",
+      complexTypeNote:
+        "Câu hỏi điền khuyết / nối cặp: soạn trong trình biên tập bài trắc nghiệm hoặc nhập từ Word — tại đây chỉ chỉnh sửa được nội dung và nhãn.",
     },
     submissions: {
       title: "Bài nộp",
@@ -1386,9 +1389,9 @@ export const vi = {
       returnForRevision: "Trả lại để sửa",
       graded: "Đã lưu điểm",
       gradedNotifTitle: "Bài của bạn đã được chấm",
-      gradedNotifBody: "Bài tập \"{title}\" đã được chấm điểm.",
+      gradedNotifBody: 'Bài tập "{title}" đã được chấm điểm.',
       returnedNotifTitle: "Bài của bạn cần chỉnh sửa",
-      returnedNotifBody: "Giáo viên đã trả lại bài tập \"{title}\" để bạn chỉnh sửa.",
+      returnedNotifBody: 'Giáo viên đã trả lại bài tập "{title}" để bạn chỉnh sửa.',
     },
     gradebook: {
       title: "Sổ điểm",
@@ -1485,6 +1488,47 @@ export const vi = {
         TRUE_FALSE: "Chọn câu trả lời Đúng / Sai",
         FILL_BLANK: "Điền vào chỗ trống (Fill in the blank)",
         MATCHING: "Câu hỏi nối cột phù hợp (Matching)",
+        CHART: "Biểu đồ tương tác (tròn / cột / miền)",
+      },
+      chart: {
+        kind: "Loại biểu đồ",
+        kinds: { PIE: "Tròn", BAR: "Cột", AREA: "Miền" },
+        seriesLabel: "Các thành phần & đáp án đúng",
+        seriesHint:
+          "Mỗi dòng là một thành phần của biểu đồ với nhãn và giá trị đúng. Học viên sẽ dựng lại biểu đồ này. Với biểu đồ tròn/miền, tổng các giá trị (mỗi cột) phải bằng 100%.",
+        partLabelPlaceholder: "Tên thành phần (vd: Nông nghiệp)",
+        addSeries: "Thêm thành phần",
+        xLabelsLabel: "Các mốc trục hoành (biểu đồ miền)",
+        xLabelPlaceholder: "vd: 1990",
+        addXLabel: "Thêm mốc",
+        distractorsLabel: "Nhãn gây nhiễu",
+        distractorsHint:
+          "Nhãn sai được trộn vào khay nhãn để tăng độ khó khi học viên phải gắn nhãn. Bỏ trống nếu không cần.",
+        distractorPlaceholder: "vd: Du lịch",
+        addDistractor: "Thêm nhãn nhiễu",
+        tasksLabel: "Yêu cầu học viên",
+        taskValues: "Kéo / điền giá trị (%)",
+        taskLabels: "Gắn nhãn vào biểu đồ",
+        tasksAtLeastOne: "Phải bật ít nhất một yêu cầu",
+        tolerance: "Sai số cho phép (± điểm %)",
+        toleranceHint:
+          "Giá trị học viên điền được tính đúng nếu lệch đáp án không quá sai số này (mặc định ±2).",
+        partialCredit: "Chấm điểm từng phần",
+        partialCreditHint:
+          "Bật: mỗi ô đúng (giá trị / nhãn) được cộng điểm theo tỷ lệ. Tắt: phải đúng toàn bộ mới có điểm.",
+        axisMax: "Giá trị tối đa trục tung",
+        axisUnit: "Đơn vị",
+        initial: "Trạng thái ban đầu",
+        initialEqual: "Chia đều",
+        initialZero: "Bằng 0",
+        preview: "Xem trước tương tác — biểu đồ này chính là đáp án",
+        sumInvalid: "Tổng các giá trị (mỗi cột) phải bằng 100%",
+        labelsDuplicate: "Nhãn (kể cả nhãn nhiễu) không được trùng nhau",
+        labelRequired: "Mỗi thành phần cần có tên nhãn",
+        xLabelRequired: "Biểu đồ miền cần ít nhất 2 mốc trục hoành, mỗi mốc có tên",
+        seriesMin: "Cần ít nhất 2 thành phần",
+        locked: "Nâng cấp gói Cao Cấp để tạo câu hỏi biểu đồ tương tác",
+        fixChart: "Hoàn thiện câu hỏi biểu đồ trước khi lưu (nhãn / tổng 100% / yêu cầu)",
       },
       true: "Đúng",
       false: "Sai",
@@ -1492,9 +1536,11 @@ export const vi = {
         title: "Thiết lập đề thi",
         timeLimit: "Giới hạn thời gian",
         timeLimitUnit: "phút",
-        timeLimitHint: "Để trống = không giới hạn thời gian. Hệ thống đếm ngược và tự nộp khi hết giờ.",
+        timeLimitHint:
+          "Để trống = không giới hạn thời gian. Hệ thống đếm ngược và tự nộp khi hết giờ.",
         poolSize: "Số câu rút ra mỗi lần",
-        poolSizeHint: "Để trống = hiển thị tất cả câu hỏi. Nếu đặt N, mỗi lần làm sẽ rút ngẫu nhiên N câu từ danh sách.",
+        poolSizeHint:
+          "Để trống = hiển thị tất cả câu hỏi. Nếu đặt N, mỗi lần làm sẽ rút ngẫu nhiên N câu từ danh sách.",
         shuffleQuestions: "Xáo trộn thứ tự câu hỏi",
         shuffleOptions: "Xáo trộn thứ tự phương án",
         locked: "Nâng cấp để trộn đề & rút câu hỏi ngẫu nhiên",
@@ -1555,6 +1601,15 @@ export const vi = {
       stay: "Ở lại trang",
       leave: "Rời khỏi trang",
     },
+  },
+  // Shared interactive-chart widget (teacher preview + player + review, D-141).
+  quizChart: {
+    currentSum: "Tổng hiện tại: {sum}%",
+    sumPerColumn: "Tổng mỗi cột: {sums} (%)",
+    trayHint: "Chạm để chọn nhãn rồi chạm vào phần biểu đồ, hoặc kéo nhãn thả vào biểu đồ.",
+    trayEmpty: "Đã gắn hết nhãn — chạm vào một phần để gỡ nhãn.",
+    unlabeled: "Phần {n} (chưa gắn nhãn)",
+    reviewLegend: "Đường nét đứt trên biểu đồ là đáp án đúng.",
   },
   upgrade: {
     title: "Thay đổi gói dịch vụ",
@@ -1648,6 +1703,7 @@ export const vi = {
       question_bank_size: "Số câu hỏi trong ngân hàng",
       quiz_random_pool: "Trộn đề & rút câu hỏi ngẫu nhiên",
       quiz_media: "Chèn ảnh/video vào câu hỏi & đáp án",
+      interactive_chart: "Câu hỏi biểu đồ tương tác (tròn / cột / miền)",
       announcement_email: "Gửi email thông báo cho học viên",
       co_teachers_per_course: "Số trợ giảng mỗi khóa",
       live_sessions: "Lên lịch buổi học trực tuyến",
