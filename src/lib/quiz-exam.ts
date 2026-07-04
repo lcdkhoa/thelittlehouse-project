@@ -72,5 +72,8 @@ export function parseServed(raw: unknown): ServedEntry[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((e): e is ServedEntry => !!e && typeof (e as ServedEntry).questionId === "string")
-    .map((e) => ({ questionId: e.questionId, optionIds: Array.isArray(e.optionIds) ? e.optionIds : [] }));
+    .map((e) => ({
+      questionId: e.questionId,
+      optionIds: Array.isArray(e.optionIds) ? e.optionIds : [],
+    }));
 }

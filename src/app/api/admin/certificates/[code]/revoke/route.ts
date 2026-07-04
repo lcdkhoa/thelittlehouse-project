@@ -21,7 +21,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     const cert = await prisma.certificate.findUnique({
       where: { code },
-      select: { id: true, userId: true, courseId: true, code: true, courseTitle: true, revoked: true },
+      select: {
+        id: true,
+        userId: true,
+        courseId: true,
+        code: true,
+        courseTitle: true,
+        revoked: true,
+      },
     });
     if (!cert) return jsonError(404, "Certificate not found");
 

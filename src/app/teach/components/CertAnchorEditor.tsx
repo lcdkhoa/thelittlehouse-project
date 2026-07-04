@@ -223,7 +223,10 @@ export default function CertAnchorEditor({
 
       {/* Selected anchor properties */}
       {sel && selected && (
-        <Stack spacing={1.5} sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: "8px" }}>
+        <Stack
+          spacing={1.5}
+          sx={{ p: 2, border: "1px solid", borderColor: "divider", borderRadius: "8px" }}
+        >
           <Typography variant="subtitle2">{t(`certs.field.${selected}`)}</Typography>
           <Box>
             <Typography variant="caption" color="text.secondary">
@@ -272,7 +275,13 @@ export default function CertAnchorEditor({
                   type="color"
                   value={sel.color}
                   onChange={(e) => setAnchor(selected, { color: e.target.value })}
-                  style={{ width: 48, height: 32, border: "none", background: "none", cursor: "pointer" }}
+                  style={{
+                    width: 48,
+                    height: 32,
+                    border: "none",
+                    background: "none",
+                    cursor: "pointer",
+                  }}
                 />
               </Box>
             </Stack>

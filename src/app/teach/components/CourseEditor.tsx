@@ -543,12 +543,7 @@ export default function CourseEditor({
             /courses/{course.slug}
           </Typography>
         </Box>
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          sx={{ flexWrap: "wrap" }}
-        >
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
           <Button
             size="small"
             variant="outlined"
@@ -953,15 +948,9 @@ export default function CourseEditor({
         </Tabs>
 
         <Box sx={{ mt: 2 }}>
-          {classroomTab === 0 && (
-            <AnnouncementsManager courseId={course.id} />
-          )}
-          {classroomTab === 1 && (
-            <CoTeachersManager courseId={course.id} isOwner={isOwner} />
-          )}
-          {classroomTab === 2 && (
-            <LiveSessionsPanel courseId={course.id} isTeacher={true} />
-          )}
+          {classroomTab === 0 && <AnnouncementsManager courseId={course.id} />}
+          {classroomTab === 1 && <CoTeachersManager courseId={course.id} isOwner={isOwner} />}
+          {classroomTab === 2 && <LiveSessionsPanel courseId={course.id} isTeacher={true} />}
         </Box>
       </ModernFormDrawer>
 

@@ -16,7 +16,7 @@
 - **All user-facing strings use i18n** (`src/i18n/messages/vi.ts` + `en.ts`) — never hardcode copy in components. Both locales required.
 - **API handlers**: set `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`; wrap the body in try/catch delegating to `handleApiError(err, context)`; return `jsonOk(data)` / `jsonError(status, msg)`. Route every write through `requirePermission`/`requireAuth`/`requireAdmin` from `src/lib/auth.ts`.
 - **Server-only modules** (`cert-service`, `cert-generator`, `cert-storage`, anything importing R2/prisma for server use) start with `import "server-only";`.
-- **Design system "Lumen"**: pull colors/spacing from `theme.palette.*` / `tokens` (`@/styles/color`); do not hardcode hex in components. (Cert *artwork* colors inside the PDF generator are the exception — those are document design, not app UI.)
+- **Design system "Lumen"**: pull colors/spacing from `theme.palette.*` / `tokens` (`@/styles/color`); do not hardcode hex in components. (Cert _artwork_ colors inside the PDF generator are the exception — those are document design, not app UI.)
 - **No test runner exists.** "Tests" are: standalone `tsx` check scripts under `scripts/` (pattern: `scripts/check-feature-sync.ts`, run via a `package.json` script), plus `npm run lint` and `npm run build` green, plus the manual verification steps each task specifies. After schema edits run `npm run db:generate`.
 - **Keep `npm run test:features`, `npm run lint`, `npm run build` green before finishing any task.**
 
@@ -33,11 +33,13 @@ Delivers: feature gating, 3 built-in templates, generator rewrite, per-course co
 Adds the `course_certificate` boolean feature (Ultra only) to the registry and seed.
 
 **Files:**
+
 - Modify: `src/configs/features.ts` (add registry entry)
 - Modify: `prisma/seed-content/plans.ts` (`SEED_FEATURES` + `SEED_MATRIX`)
 - Test: `npm run test:features` (existing `scripts/check-feature-sync.ts`)
 
 **Interfaces:**
+
 - Produces: `FEATURES.COURSE_CERTIFICATE === "course_certificate"` (boolean feature, `FeatureCategory.Teaching`, default `false`), enabled for `ultra` in the seed matrix.
 
 - [ ] **Step 1: Add the registry entry**
@@ -106,11 +108,13 @@ git commit -m "feat(certs): add course_certificate feature key (ultra)"
 Adds `CourseCertConfig`, `Certificate`, `CertRevocationRequest`; drops the demo `Enrollment` cert columns.
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (3 new models + back-relations on `User`, `Course`; remove 2 `Enrollment` columns)
 - Create: `prisma/migrations/20260703000000_course_certificates/migration.sql`
 - Test: `npm run db:migrate:deploy` then `npm run db:generate`
 
 **Interfaces:**
+
 - Produces Prisma models: `CourseCertConfig` (1:1 `Course`), `Certificate` (`code` unique, `(userId,courseId)` unique), `CertRevocationRequest`. Removes `Enrollment.certUrl` / `Enrollment.certIssuedAt`.
 
 - [ ] **Step 1: Remove the demo columns from `Enrollment`**
@@ -313,10 +317,12 @@ git commit -m "feat(certs): add cert config/certificate/revocation models"
 Rewrites `cert-storage.ts` for the new key layout (issued PDFs keyed by cert id; branding assets keyed by course).
 
 **Files:**
+
 - Rewrite: `src/utils/cert-storage.ts`
 - Test: `npx tsc --noEmit` (via `npm run build` later) — this file has no runtime test; verified by callers in A6/A8/A10.
 
 **Interfaces:**
+
 - Produces:
   - `certFileKey(certId: string): string` → `certs/issued/${certId}.pdf`
   - `brandingKey(courseId, kind: "logo" | "signature", ext: string): string` → `certs/branding/${courseId}/${kind}-${cuid}.${ext}` (unique per upload)
@@ -349,11 +355,7 @@ export function certFileKey(certId: string): string {
   return `certs/issued/${certId}.pdf`;
 }
 
-export function brandingKey(
-  courseId: string,
-  kind: "logo" | "signature",
-  ext: string,
-): string {
+export function brandingKey(courseId: string, kind: "logo" | "signature", ext: string): string {
   return `certs/branding/${courseId}/${kind}-${randomUUID()}.${ext}`;
 }
 
@@ -435,12 +437,14 @@ git commit -m "feat(certs): rewrite R2 storage helpers for new key layout"
 A collision-resistant public code and a DB-unique persistence helper.
 
 **Files:**
+
 - Create: `src/lib/cert-code.ts`
 - Create: `scripts/check-cert-code.ts`
 - Modify: `package.json` (add `"test:cert-code": "tsx scripts/check-cert-code.ts"`)
 - Test: `npm run test:cert-code`
 
 **Interfaces:**
+
 - Produces: `generateCertCode(): string` → `LH-XXXX-XXXX` using Crockford base32 (no I, L, O, U). Deterministic format; randomness from `crypto.randomInt`.
 
 - [ ] **Step 1: Write the pure module**
@@ -526,6 +530,7 @@ git commit -m "feat(certs): add credential code generator"
 Rewrites the generator to render a chosen built-in template with branding + QR. Ships 3 templates.
 
 **Files:**
+
 - Create: `src/configs/cert-templates.ts` (registry: ids, i18n label keys, draw fn refs)
 - Create: `src/lib/cert-templates/classic.ts`, `modern.ts`, `elegant.ts` (draw functions)
 - Rewrite: `src/lib/cert-generator.ts` (dispatch + shared helpers + `renderCertificate`)
@@ -536,6 +541,7 @@ Rewrites the generator to render a chosen built-in template with branding + QR. 
 - Test: `npm run test:cert-gen`
 
 **Interfaces:**
+
 - Consumes: `certFileKey`/`uploadCertPdf` (A3), template registry.
 - Produces:
   - `CertRenderData { studentName: string; courseTitle: string; issuerName?: string | null; issuerTitle?: string | null; completionDate: Date; code: string; verifyUrl: string; language: "vi" | "en" }`
@@ -629,7 +635,15 @@ export async function embedFonts(pdf: PDFDocument): Promise<CertFonts> {
 
 export function hexToRgb(hex: string) {
   const h = hex.replace("#", "");
-  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+  const n = parseInt(
+    h.length === 3
+      ? h
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : h,
+    16,
+  );
   return rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
 }
 
@@ -639,7 +653,13 @@ export function drawCenteredText(
   opts: { cx: number; y: number; size: number; font: PDFFont; color: ReturnType<typeof rgb> },
 ) {
   const w = opts.font.widthOfTextAtSize(text, opts.size);
-  page.drawText(text, { x: opts.cx - w / 2, y: opts.y, size: opts.size, font: opts.font, color: opts.color });
+  page.drawText(text, {
+    x: opts.cx - w / 2,
+    y: opts.y,
+    size: opts.size,
+    font: opts.font,
+    color: opts.color,
+  });
 }
 
 /** QR PNG bytes pointing at the verify URL. */
@@ -678,7 +698,9 @@ export async function renderCertificate(
   const qrPng = await generateQrPng(data.verifyUrl);
   const qrImage = await pdf.embedPng(qrPng);
   const logo = config.logoBytes ? await pdf.embedPng(await toPng(config.logoBytes)) : null;
-  const signature = config.signatureBytes ? await pdf.embedPng(await toPng(config.signatureBytes)) : null;
+  const signature = config.signatureBytes
+    ? await pdf.embedPng(await toPng(config.signatureBytes))
+    : null;
 
   await draw(pdf, {
     fonts,
@@ -768,47 +790,121 @@ export async function drawClassic(pdf: PDFDocument, ctx: DrawCtx) {
   const muted = rgb(0.42, 0.44, 0.48);
 
   // Outer + inner border in accent.
-  page.drawRectangle({ x: 24, y: 24, width: W - 48, height: H - 48, borderColor: ctx.accent, borderWidth: 3 });
-  page.drawRectangle({ x: 34, y: 34, width: W - 68, height: H - 68, borderColor: ctx.accent, borderWidth: 1 });
+  page.drawRectangle({
+    x: 24,
+    y: 24,
+    width: W - 48,
+    height: H - 48,
+    borderColor: ctx.accent,
+    borderWidth: 3,
+  });
+  page.drawRectangle({
+    x: 34,
+    y: 34,
+    width: W - 68,
+    height: H - 68,
+    borderColor: ctx.accent,
+    borderWidth: 1,
+  });
 
   // Logo (top center) if provided.
   if (ctx.logo) {
     const lw = 90;
     const scale = lw / ctx.logo.width;
-    page.drawImage(ctx.logo, { x: W / 2 - lw / 2, y: H - 130, width: lw, height: ctx.logo.height * scale });
+    page.drawImage(ctx.logo, {
+      x: W / 2 - lw / 2,
+      y: H - 130,
+      width: lw,
+      height: ctx.logo.height * scale,
+    });
   }
 
-  drawCenteredText(page, t.heading, { cx: W / 2, y: H - 175, size: 30, font: ctx.fonts.serifBold, color: ctx.accent });
-  drawCenteredText(page, t.intro, { cx: W / 2, y: H - 215, size: 14, font: ctx.fonts.sans, color: muted });
+  drawCenteredText(page, t.heading, {
+    cx: W / 2,
+    y: H - 175,
+    size: 30,
+    font: ctx.fonts.serifBold,
+    color: ctx.accent,
+  });
+  drawCenteredText(page, t.intro, {
+    cx: W / 2,
+    y: H - 215,
+    size: 14,
+    font: ctx.fonts.sans,
+    color: muted,
+  });
 
   // Recipient name — script font, large.
-  drawCenteredText(page, ctx.data.studentName, { cx: W / 2, y: H - 275, size: 46, font: ctx.fonts.script, color: ink });
+  drawCenteredText(page, ctx.data.studentName, {
+    cx: W / 2,
+    y: H - 275,
+    size: 46,
+    font: ctx.fonts.script,
+    color: ink,
+  });
 
-  drawCenteredText(page, t.completed, { cx: W / 2, y: H - 315, size: 14, font: ctx.fonts.sans, color: muted });
-  drawCenteredText(page, ctx.data.courseTitle, { cx: W / 2, y: H - 350, size: 22, font: ctx.fonts.sansBold, color: ink });
+  drawCenteredText(page, t.completed, {
+    cx: W / 2,
+    y: H - 315,
+    size: 14,
+    font: ctx.fonts.sans,
+    color: muted,
+  });
+  drawCenteredText(page, ctx.data.courseTitle, {
+    cx: W / 2,
+    y: H - 350,
+    size: 22,
+    font: ctx.fonts.sansBold,
+    color: ink,
+  });
   drawCenteredText(page, `${t.on} ${formatDate(ctx.data.completionDate, ctx.data.language)}`, {
-    cx: W / 2, y: H - 385, size: 13, font: ctx.fonts.sans, color: muted,
+    cx: W / 2,
+    y: H - 385,
+    size: 13,
+    font: ctx.fonts.sans,
+    color: muted,
   });
 
   // Signature block (bottom left).
   if (ctx.signature) {
     const sw = 130;
     const scale = sw / ctx.signature.width;
-    page.drawImage(ctx.signature, { x: 90, y: 95, width: sw, height: ctx.signature.height * scale });
+    page.drawImage(ctx.signature, {
+      x: 90,
+      y: 95,
+      width: sw,
+      height: ctx.signature.height * scale,
+    });
   }
   page.drawLine({ start: { x: 90, y: 90 }, end: { x: 260, y: 90 }, color: muted, thickness: 1 });
   if (ctx.data.issuerName) {
-    page.drawText(ctx.data.issuerName, { x: 90, y: 74, size: 12, font: ctx.fonts.sansBold, color: ink });
+    page.drawText(ctx.data.issuerName, {
+      x: 90,
+      y: 74,
+      size: 12,
+      font: ctx.fonts.sansBold,
+      color: ink,
+    });
   }
   if (ctx.data.issuerTitle) {
-    page.drawText(ctx.data.issuerTitle, { x: 90, y: 58, size: 10, font: ctx.fonts.sans, color: muted });
+    page.drawText(ctx.data.issuerTitle, {
+      x: 90,
+      y: 58,
+      size: 10,
+      font: ctx.fonts.sans,
+      color: muted,
+    });
   }
 
   // QR + credential id (bottom right).
   const qs = 78;
   page.drawImage(ctx.qrImage, { x: W - 90 - qs, y: 60, width: qs, height: qs });
   drawCenteredText(page, `${t.idLabel}: ${ctx.data.code}`, {
-    cx: W - 90 - qs / 2, y: 48, size: 8, font: ctx.fonts.sans, color: muted,
+    cx: W - 90 - qs / 2,
+    y: 48,
+    size: 8,
+    font: ctx.fonts.sans,
+    color: muted,
   });
 }
 ```
@@ -828,7 +924,13 @@ const outDir = process.env.SCRATCH || ".";
 async function main() {
   for (const id of CERT_TEMPLATE_IDS) {
     const pdf = await renderCertificate(
-      { mode: "builtin", templateId: id, accentColor: "#1e6091", logoBytes: null, signatureBytes: null },
+      {
+        mode: "builtin",
+        templateId: id,
+        accentColor: "#1e6091",
+        logoBytes: null,
+        signatureBytes: null,
+      },
       {
         studentName: "Nguyễn Văn A",
         courseTitle: "Lập trình Web cơ bản",
@@ -847,7 +949,10 @@ async function main() {
   }
   console.log("✓ all built-in templates render");
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
 ```
 
 - [ ] **Step 6: Add the npm script and run it**
@@ -885,11 +990,13 @@ Add lightweight SVG thumbnails at `public/images/certs/thumb-*.svg` (simple acce
 Rewrites `checkAndIssueCert` to gate on config + owner Ultra, snapshot, render, persist a `Certificate`, and notify.
 
 **Files:**
+
 - Modify: `src/lib/entitlements.ts` (add `hasFeatureForTier`)
 - Rewrite: `src/lib/cert-service.ts`
 - Test: `npm run build` (callers in `progress`/`quiz/submit` routes already call `checkAndIssueCert` with the same signature) + manual completion flow (Task A-final verification)
 
 **Interfaces:**
+
 - Consumes: `renderCertificate`/`CertRenderData` (A5), `uploadCertPdf`/`certFileKey` (A3), `generateCertCode` (A4), `effectiveTier` (`src/lib/subscription-core`), `getCatalog`+`hasFeature` core.
 - Produces:
   - `hasFeatureForTier(tier: string | null | undefined, featureKey: string): Promise<boolean>` in `entitlements.ts`.
@@ -1013,7 +1120,9 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
         logoBytes,
         signatureBytes,
         uploadType: config.uploadType as "image" | "pdf" | null,
-        anchors: (config.anchors as unknown as CertRenderData["language"] extends never ? never : never) ?? null,
+        anchors:
+          (config.anchors as unknown as CertRenderData["language"] extends never ? never : never) ??
+          null,
       },
       renderData,
     );
@@ -1075,10 +1184,12 @@ git commit -m "feat(certs): issue Certificate rows gated on owner Ultra tier"
 Zod schemas for the config write and the revoke request.
 
 **Files:**
+
 - Modify: `src/lib/validation.ts`
 - Test: type-check via `npm run build` (consumed in A8/A12)
 
 **Interfaces:**
+
 - Produces: `certConfigSchema` (partial-friendly for PUT), `certRevokeRequestSchema`.
 
 - [ ] **Step 1: Add the schemas**
@@ -1150,6 +1261,7 @@ git commit -m "feat(certs): add cert config + revoke validation schemas"
 Teacher endpoints for reading/saving config, a preview render, and branding uploads.
 
 **Files:**
+
 - Create: `src/app/api/courses/[id]/certificate/route.ts` (GET, PUT)
 - Create: `src/app/api/courses/[id]/certificate/preview/route.ts` (GET)
 - Create: `src/app/api/courses/[id]/certificate/upload/route.ts` (POST)
@@ -1157,6 +1269,7 @@ Teacher endpoints for reading/saving config, a preview render, and branding uplo
 - Test: `npm run build` + manual curl (Step 6)
 
 **Interfaces:**
+
 - Consumes: `certConfigSchema` (A7), `renderCertificate` (A5), storage (A3), `requireFeature`/`hasFeatureForTier`.
 - Produces: `requireCertOwner(req, courseId): Promise<{ user: AuthUser; ownerId: string }>` — 404 if course missing, throws `AuthError`/`FeatureError` if not owner or not Ultra.
 
@@ -1186,7 +1299,8 @@ export async function requireCertOwner(
   });
   if (!course) throw new AuthError(403, "Course not found");
   const isOwner = course.ownerId === user.id;
-  if (!isOwner && user.role !== "admin") throw new AuthError(403, "You can only modify your own content");
+  if (!isOwner && user.role !== "admin")
+    throw new AuthError(403, "You can only modify your own content");
 
   if (user.role !== "admin") {
     const tier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
@@ -1244,7 +1358,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
 - [ ] **Step 3: Preview route**
 
-Create `src/app/api/courses/[id]/certificate/preview/route.ts` — renders a sample PDF with dummy learner data using the *submitted* config (so the teacher previews unsaved edits). Returns the PDF bytes directly (`application/pdf`, inline).
+Create `src/app/api/courses/[id]/certificate/preview/route.ts` — renders a sample PDF with dummy learner data using the _submitted_ config (so the teacher previews unsaved edits). Returns the PDF bytes directly (`application/pdf`, inline).
 
 ```ts
 import type { NextRequest } from "next/server";
@@ -1299,7 +1413,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       data,
     );
     return new Response(new Uint8Array(pdf), {
-      headers: { "Content-Type": "application/pdf", "Content-Disposition": "inline; filename=preview.pdf" },
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": "inline; filename=preview.pdf",
+      },
     });
   } catch (error) {
     return handleApiError(error, "POST /api/courses/[id]/certificate/preview");
@@ -1353,6 +1470,7 @@ Expected: all four new files compile.
 - [ ] **Step 6: Manual smoke test**
 
 With the dev server (`npm run dev`) and an Ultra teacher session, from the browser devtools or a REST client:
+
 - `PUT /api/courses/<id>/certificate` with `{ "enabled": true, "mode": "builtin", "templateId": "classic", "language": "vi", "accentColor": "#1e6091", "issuerName": "Little House" }` → 200, returns the saved config.
 - `POST /api/courses/<id>/certificate/preview` with the same body → a PDF opens.
 - As a `free`/`premium` teacher → both return 403 (FeatureError).
@@ -1371,12 +1489,14 @@ git commit -m "feat(certs): cert config API (get/put/preview/upload)"
 A gated certificate panel inside the course editor: template picker, branding, language, live preview, enable toggle.
 
 **Files:**
+
 - Create: `src/app/teach/components/CertificateSettings.tsx`
 - Modify: `src/app/teach/components/CourseEditor.tsx` (mount the panel; pass `courseId`)
 - Modify: `src/i18n/messages/vi.ts` + `en.ts` (add `certs.*` keys)
 - Test: manual in the editor (Step 5)
 
 **Interfaces:**
+
 - Consumes: `/api/courses/[id]/certificate` (GET/PUT), `/preview`, `/upload` (A8); `CERT_TEMPLATES` (A5); `useFeature(FEATURES.COURSE_CERTIFICATE)` from `EntitlementProvider`; `ModernPremiumFeature` (`src/components/ModernPremiumFeature/`).
 - Produces: `<CertificateSettings courseId={string} />`.
 
@@ -1436,8 +1556,15 @@ interface CertConfig {
 }
 
 const DEFAULTS: CertConfig = {
-  enabled: false, language: "vi", mode: "builtin", templateId: "classic",
-  accentColor: "#1e6091", logoKey: null, signatureKey: null, issuerName: null, issuerTitle: null,
+  enabled: false,
+  language: "vi",
+  mode: "builtin",
+  templateId: "classic",
+  accentColor: "#1e6091",
+  logoKey: null,
+  signatureKey: null,
+  issuerName: null,
+  issuerTitle: null,
 };
 
 export default function CertificateSettings({ courseId }: { courseId: string }) {
@@ -1450,7 +1577,9 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
   useEffect(() => {
     fetch(`/api/courses/${courseId}/certificate`)
       .then((r) => r.json())
-      .then((j) => { if (j.data) setCfg({ ...DEFAULTS, ...j.data }); });
+      .then((j) => {
+        if (j.data) setCfg({ ...DEFAULTS, ...j.data });
+      });
   }, [courseId]);
 
   const patch = (p: Partial<CertConfig>) => setCfg((c) => ({ ...c, ...p }));
@@ -1463,7 +1592,9 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(cfg),
       });
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function preview() {
@@ -1480,19 +1611,31 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
     const fd = new FormData();
     fd.append("file", file);
     fd.append("kind", kind);
-    const res = await fetch(`/api/courses/${courseId}/certificate/upload`, { method: "POST", body: fd });
+    const res = await fetch(`/api/courses/${courseId}/certificate/upload`, {
+      method: "POST",
+      body: fd,
+    });
     const j = await res.json();
-    if (j.data?.key) patch(kind === "logo" ? { logoKey: j.data.key } : { signatureKey: j.data.key });
+    if (j.data?.key)
+      patch(kind === "logo" ? { logoKey: j.data.key } : { signatureKey: j.data.key });
   }
 
   if (!canUse) {
-    return <ModernPremiumFeature title={t("certs.lockedTitle")} description={t("certs.lockedBody")} requiredPlanKey="ultra" />;
+    return (
+      <ModernPremiumFeature
+        title={t("certs.lockedTitle")}
+        description={t("certs.lockedBody")}
+        requiredPlanKey="ultra"
+      />
+    );
   }
 
   return (
     <Stack spacing={2}>
       <Typography variant="h6">{t("certs.sectionTitle")}</Typography>
-      <Typography variant="body2" color="text.secondary">{t("certs.sectionDesc")}</Typography>
+      <Typography variant="body2" color="text.secondary">
+        {t("certs.sectionDesc")}
+      </Typography>
 
       <Stack direction="row" alignItems="center" spacing={1}>
         <Switch checked={cfg.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
@@ -1501,8 +1644,12 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
 
       {/* template picker (thumbnails from CERT_TEMPLATES), language select, issuer fields,
           accent color <input type="color">, logo/signature file inputs (accept image/png). */}
-      <TextField select label={t("certs.language")} value={cfg.language}
-        onChange={(e) => patch({ language: e.target.value as "vi" | "en" })}>
+      <TextField
+        select
+        label={t("certs.language")}
+        value={cfg.language}
+        onChange={(e) => patch({ language: e.target.value as "vi" | "en" })}
+      >
         <MenuItem value="vi">Tiếng Việt</MenuItem>
         <MenuItem value="en">English</MenuItem>
       </TextField>
@@ -1510,11 +1657,17 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
       {/* ...template thumbnails mapping CERT_TEMPLATES → clickable cards setting templateId... */}
 
       <Stack direction="row" spacing={2}>
-        <Button variant="outlined" onClick={preview}>{t("certs.preview")}</Button>
-        <Button variant="contained" onClick={save} disabled={saving}>{t("certs.save")}</Button>
+        <Button variant="outlined" onClick={preview}>
+          {t("certs.preview")}
+        </Button>
+        <Button variant="contained" onClick={save} disabled={saving}>
+          {t("certs.save")}
+        </Button>
       </Stack>
 
-      {previewUrl && <Box component="iframe" src={previewUrl} sx={{ width: "100%", height: 460, border: 0 }} />}
+      {previewUrl && (
+        <Box component="iframe" src={previewUrl} sx={{ width: "100%", height: 460, border: 0 }} />
+      )}
     </Stack>
   );
 }
@@ -1549,12 +1702,14 @@ git commit -m "feat(certs): teacher certificate settings panel (built-in)"
 Repoints the learner-facing surfaces from `Enrollment.certUrl` to the `Certificate` table; blocks revoked downloads.
 
 **Files:**
+
 - Rewrite: `src/app/api/account/certs/[courseId]/route.ts`
 - Modify: `src/app/api/account/courses/route.ts`
 - Modify: `src/components/Auth/CertificatesSection.tsx`
 - Test: `npm run build` + manual (Step 4)
 
 **Interfaces:**
+
 - Consumes: `getCertDownloadUrl` (A3), `Certificate` model.
 - Produces: `/api/account/courses` items now carry `{ code, issuedAt, revoked }` instead of `certUrl`/`certIssuedAt`; `/api/account/certs/[courseId]` returns a presigned URL from `Certificate.fileKey` (410 if revoked, 404 if none).
 
@@ -1629,6 +1784,7 @@ return jsonOk(courses);
 - [ ] **Step 3: Update `CertificatesSection`**
 
 In `src/components/Auth/CertificatesSection.tsx`:
+
 - Change the `EnrolledCourse` interface: replace `certUrl: string | null` / `certIssuedAt: string | null` with `code: string | null`, `issuedAt: string | null`, `revoked: boolean`.
 - `earned = courses.filter((c) => c.code !== null)`; `inProgress = courses.filter((c) => c.code === null)`.
 - Use `course.issuedAt` for the issued date.
@@ -1654,12 +1810,14 @@ git commit -m "feat(certs): source learner certificates from Certificate table"
 Public `/verify/<code>` page showing validity, recipient, course, issue date, issuer, preview, and revoked state.
 
 **Files:**
+
 - Create: `src/app/verify/[code]/page.tsx`
 - Create: `src/app/api/verify/[code]/preview/route.ts` (public presigned preview URL) — optional; the page can also render a static "valid" card without the PDF preview to avoid leaking a downloadable file publicly.
 - Modify: `src/i18n/messages/*` (`verify.*` keys)
 - Test: manual (Step 3)
 
 **Interfaces:**
+
 - Consumes: `Certificate` model (public read).
 - Produces: a server-rendered public page. Reads by `code`; shows `revoked` prominently. Does **not** require auth.
 
@@ -1679,7 +1837,11 @@ import { prisma } from "@/lib/prisma";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ code: string }> }): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
   const { code } = await params;
   return { title: `Xác thực chứng chỉ ${code}` };
 }
@@ -1688,17 +1850,29 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
   const { code } = await params;
   const cert = await prisma.certificate.findUnique({
     where: { code },
-    select: { studentName: true, courseTitle: true, issuerName: true, issuedAt: true, revoked: true, language: true },
+    select: {
+      studentName: true,
+      courseTitle: true,
+      issuerName: true,
+      issuedAt: true,
+      revoked: true,
+      language: true,
+    },
   });
 
   return (
     <Container maxWidth="sm" sx={{ py: 6 }}>
-      <Paper elevation={0} sx={{ p: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}>
+      <Paper
+        elevation={0}
+        sx={{ p: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+      >
         {!cert ? (
           <Stack alignItems="center" spacing={1}>
             <BlockOutlinedIcon color="error" sx={{ fontSize: 48 }} />
             <Typography variant="h6">Không tìm thấy chứng chỉ</Typography>
-            <Typography variant="body2" color="text.secondary">Mã: {code}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Mã: {code}
+            </Typography>
           </Stack>
         ) : cert.revoked ? (
           <Stack alignItems="center" spacing={1}>
@@ -1711,14 +1885,23 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
           <Stack alignItems="center" spacing={1.5}>
             <VerifiedOutlinedIcon color="success" sx={{ fontSize: 48 }} />
             <Chip color="success" label="Hợp lệ" />
-            <Typography variant="h5" sx={{ fontWeight: 700 }}>{cert.studentName}</Typography>
+            <Typography variant="h5" sx={{ fontWeight: 700 }}>
+              {cert.studentName}
+            </Typography>
             <Typography>{cert.courseTitle}</Typography>
             <Box sx={{ textAlign: "center" }}>
               <Typography variant="body2" color="text.secondary">
-                Cấp ngày {new Intl.DateTimeFormat("vi-VN", { dateStyle: "long" }).format(cert.issuedAt)}
+                Cấp ngày{" "}
+                {new Intl.DateTimeFormat("vi-VN", { dateStyle: "long" }).format(cert.issuedAt)}
               </Typography>
-              {cert.issuerName && <Typography variant="body2" color="text.secondary">Bởi {cert.issuerName}</Typography>}
-              <Typography variant="caption" color="text.secondary">Mã: {code}</Typography>
+              {cert.issuerName && (
+                <Typography variant="body2" color="text.secondary">
+                  Bởi {cert.issuerName}
+                </Typography>
+              )}
+              <Typography variant="caption" color="text.secondary">
+                Mã: {code}
+              </Typography>
             </Box>
           </Stack>
         )}
@@ -1753,6 +1936,7 @@ git commit -m "feat(certs): public certificate verification page"
 Teacher requests revocation (email + notify admins + queue row); admin approves/rejects with audit logging.
 
 **Files:**
+
 - Create: `src/app/api/courses/[id]/certificate/revoke-request/route.ts` (POST)
 - Create: `src/app/api/admin/certificates/[code]/revoke/route.ts` (PATCH)
 - Create: `src/app/api/courses/[id]/certificate/issued/route.ts` (GET — list issued certs for the teacher's course)
@@ -1762,6 +1946,7 @@ Teacher requests revocation (email + notify admins + queue row); admin approves/
 - Test: `npm run build` + manual (Step 6)
 
 **Interfaces:**
+
 - Consumes: `sendEmail` (`src/lib/email`), `createTransactionalNotification`, `requireAdmin`, `requireCertOwner`, `certRevokeRequestSchema`/`certRevokeResolveSchema` (A7), `AdminAuditLog`.
 - Produces: teacher can create `CertRevocationRequest`; admin flips `Certificate.revoked` and resolves the request.
 
@@ -1787,14 +1972,22 @@ export async function GET(req: NextRequest, { params }: Params) {
       where: { courseId },
       orderBy: { issuedAt: "desc" },
       select: {
-        id: true, code: true, studentName: true, issuedAt: true, revoked: true,
+        id: true,
+        code: true,
+        studentName: true,
+        issuedAt: true,
+        revoked: true,
         revocationRequests: { where: { status: "pending" }, select: { id: true } },
       },
     });
     return jsonOk(
       certs.map((c) => ({
-        id: c.id, code: c.code, studentName: c.studentName, issuedAt: c.issuedAt,
-        revoked: c.revoked, requestPending: c.revocationRequests.length > 0,
+        id: c.id,
+        code: c.code,
+        studentName: c.studentName,
+        issuedAt: c.issuedAt,
+        revoked: c.revoked,
+        requestPending: c.revocationRequests.length > 0,
       })),
     );
   } catch (error) {
@@ -1839,7 +2032,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
 
     // Notify all admins (in-app + email).
-    const admins = await prisma.user.findMany({ where: { role: "admin" }, select: { id: true, email: true } });
+    const admins = await prisma.user.findMany({
+      where: { role: "admin" },
+      select: { id: true, email: true },
+    });
     await Promise.all(
       admins.map((a) =>
         createTransactionalNotification({
@@ -1894,7 +2090,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     const cert = await prisma.certificate.findUnique({
       where: { code },
-      select: { id: true, userId: true, courseId: true, code: true, courseTitle: true, revoked: true },
+      select: {
+        id: true,
+        userId: true,
+        courseId: true,
+        code: true,
+        courseTitle: true,
+        revoked: true,
+      },
     });
     if (!cert) return jsonError(404, "Certificate not found");
 
@@ -1910,7 +2113,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         }),
         prisma.adminAuditLog.create({
           data: {
-            actorId: admin.id, actorEmail: admin.email, action: "cert.revoke",
+            actorId: admin.id,
+            actorEmail: admin.email,
+            action: "cert.revoke",
             detail: { code: cert.code, courseId: cert.courseId },
           },
         }),
@@ -1930,7 +2135,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         }),
         prisma.adminAuditLog.create({
           data: {
-            actorId: admin.id, actorEmail: admin.email, action: "cert.revoke.reject",
+            actorId: admin.id,
+            actorEmail: admin.email,
+            action: "cert.revoke.reject",
             detail: { code: cert.code },
           },
         }),
@@ -1954,7 +2161,10 @@ const requests = await prisma.certRevocationRequest.findMany({
   where: { status: "pending" },
   orderBy: { createdAt: "asc" },
   select: {
-    id: true, reason: true, createdAt: true, requestedById: true,
+    id: true,
+    reason: true,
+    createdAt: true,
+    requestedById: true,
     certificate: { select: { code: true, studentName: true, courseTitle: true } },
   },
 });
@@ -1983,6 +2193,7 @@ git commit -m "feat(certs): admin revocation with teacher request queue"
 Removes the dead demo asset/env and records the decision.
 
 **Files:**
+
 - Delete: `public/images/certs/sample_cert.jpg` (demo template, no longer referenced)
 - Modify: `docs/learning-platform-redesign.md` (Decision Log entry)
 - Test: `grep` for stale references; `npm run build`
@@ -2017,11 +2228,13 @@ Delivers the "advanced" path: a teacher uploads an image or PDF and places field
 Extend the upload route to accept a full template file (image or PDF) and persist `uploadKey`/`uploadType`.
 
 **Files:**
+
 - Modify: `src/app/api/courses/[id]/certificate/upload/route.ts` (accept `kind: "template"` with png/jpg/pdf)
 - Modify: `src/utils/cert-storage.ts` (add `templateKey(courseId, ext)`)
 - Test: `npm run build` + manual upload
 
 **Interfaces:**
+
 - Produces: `templateKey(courseId: string, ext: string): string` → `certs/templates/${courseId}/template-${uuid}.${ext}`; upload returns `{ key, type }` where `type ∈ "image" | "pdf"`.
 
 - [ ] **Step 1: Add the storage key helper**
@@ -2069,6 +2282,7 @@ git commit -m "feat(certs): upload custom template files (image/pdf)"
 A visual editor to render the uploaded template and drag field anchors; saves normalized anchors via the config PUT.
 
 **Files:**
+
 - Create: `src/app/teach/components/CertAnchorEditor.tsx`
 - Modify: `src/app/teach/components/CertificateSettings.tsx` (an "Advanced" mode switch that mounts the editor when `mode === "custom"`)
 - Modify: `next.config.ts` if needed for `pdfjs-dist` worker (see Step 2)
@@ -2077,6 +2291,7 @@ A visual editor to render the uploaded template and drag field anchors; saves no
 - Test: manual (Step 5)
 
 **Interfaces:**
+
 - Consumes: `getCertAssetUrl` presigned template URL (via a small GET route or reuse the config GET to return a presigned `uploadUrl`); `/certificate/upload` (B1); config PUT with `anchors`.
 - Produces: `<CertAnchorEditor courseId uploadKey uploadType anchors onChange />` emitting normalized `CertAnchor[]`.
 
@@ -2099,6 +2314,7 @@ If `?url` imports are not supported by the build, copy `pdf.worker.min.mjs` into
 - [ ] **Step 3: Build the editor**
 
 Create `src/app/teach/components/CertAnchorEditor.tsx`:
+
 - Fetch the presigned template URL (add `uploadUrl` to the config GET response, or a dedicated `GET /api/courses/[id]/certificate/template-url`).
 - Render the background into a sized container: for images, an `<img>`; for PDFs, render page 1 to a `<canvas>` via pdfjs at a fixed display width.
 - Overlay draggable chips for each `CertAnchor.field`. Dragging updates `x`/`y` as fractions of the rendered box (`clientX - boxLeft) / boxWidth`, clamped 0..1). A side panel edits `fontSize` (slider, 0..1 as fraction of height), `color`, `align`, `font`, and toggles each field on/off (absent field = not drawn).
@@ -2138,6 +2354,7 @@ git commit -m "feat(certs): anchor editor for custom templates"
 Implements `drawCustom` — overlay text + QR onto the uploaded image/PDF using normalized anchors.
 
 **Files:**
+
 - Create: `src/lib/cert-custom.ts`
 - Modify: `src/lib/cert-generator.ts` (already imports `./cert-custom` in `renderCertificate`)
 - Modify: `src/lib/cert-service.ts` (restore real `anchors` passthrough from config)
@@ -2145,6 +2362,7 @@ Implements `drawCustom` — overlay text + QR onto the uploaded image/PDF using 
 - Test: `npm run test:cert-gen` + manual preview
 
 **Interfaces:**
+
 - Consumes: `CertRenderConfig` (with `uploadBytes`, `uploadType`, `anchors`), `CertRenderData`, shared helpers (`embedFonts`, `hexToRgb`, `drawCenteredText`, `generateQrPng`) from `cert-generator`.
 - Produces: `drawCustom(pdf: PDFDocument, config: CertRenderConfig, data: CertRenderData): Promise<Uint8Array>`.
 
@@ -2160,18 +2378,29 @@ Create `src/lib/cert-custom.ts`:
 import "server-only";
 import { PDFDocument } from "pdf-lib";
 import {
-  drawCenteredText, embedFonts, generateQrPng, hexToRgb,
-  type CertAnchor, type CertRenderConfig, type CertRenderData,
+  drawCenteredText,
+  embedFonts,
+  generateQrPng,
+  hexToRgb,
+  type CertAnchor,
+  type CertRenderConfig,
+  type CertRenderData,
 } from "./cert-generator";
 
 function fieldText(field: CertAnchor["field"], data: CertRenderData): string {
   switch (field) {
-    case "studentName": return data.studentName;
-    case "courseTitle": return data.courseTitle;
+    case "studentName":
+      return data.studentName;
+    case "courseTitle":
+      return data.courseTitle;
     case "completionDate":
-      return new Intl.DateTimeFormat(data.language === "vi" ? "vi-VN" : "en-US", { dateStyle: "long" }).format(data.completionDate);
-    case "credentialId": return data.code;
-    case "qr": return "";
+      return new Intl.DateTimeFormat(data.language === "vi" ? "vi-VN" : "en-US", {
+        dateStyle: "long",
+      }).format(data.completionDate);
+    case "credentialId":
+      return data.code;
+    case "qr":
+      return "";
   }
 }
 
@@ -2187,14 +2416,17 @@ export async function drawCustom(
   let W: number, H: number;
   if (config.uploadType === "pdf") {
     const [embedded] = await pdf.embedPdf(config.uploadBytes, [0]);
-    W = embedded.width; H = embedded.height;
+    W = embedded.width;
+    H = embedded.height;
     page = pdf.addPage([W, H]);
     page.drawPage(embedded, { x: 0, y: 0, width: W, height: H });
   } else {
-    const img = config.uploadBytes[0] === 0x89
-      ? await pdf.embedPng(config.uploadBytes)
-      : await pdf.embedJpg(config.uploadBytes);
-    W = img.width; H = img.height;
+    const img =
+      config.uploadBytes[0] === 0x89
+        ? await pdf.embedPng(config.uploadBytes)
+        : await pdf.embedJpg(config.uploadBytes);
+    W = img.width;
+    H = img.height;
     page = pdf.addPage([W, H]);
     page.drawImage(img, { x: 0, y: 0, width: W, height: H });
   }
@@ -2246,6 +2478,7 @@ git commit -m "feat(certs): custom template renderer (image/pdf + anchors)"
 ### Task B4: Phase B docs + blueprint check
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md` (Decision Log: custom path shipped)
 - Consider: blueprint docs (`docs/md/05-*`, `docs/html/05-*` editor topic) — only if certificates warrant a new blueprint section per the CLAUDE.md update policy (a whole new gated capability class does qualify; a new blueprint topic `09-chung-chi` may be added). Decide with the user before writing both files.
 - Test: none (docs)
@@ -2259,6 +2492,7 @@ git commit -m "feat(certs): custom template renderer (image/pdf + anchors)"
 ## Self-Review
 
 **1. Spec coverage** (spec §1–8 + decisions):
+
 - Hybrid templates → A5 (built-in) + B1–B3 (custom). ✓
 - Full verification (code + `/verify` + QR) → A4 (code), A5 (QR in generator), A11 (page). ✓
 - Auto-issue, toggle in Course Settings, Ultra owner gate → A6 (issue+gate), A9 (toggle), A1 (feature). ✓
@@ -2279,6 +2513,7 @@ git commit -m "feat(certs): custom template renderer (image/pdf + anchors)"
 **3. Type consistency:** `CertRenderData`, `CertRenderConfig`, `CertAnchor` defined in A5 and reused verbatim in A6/A8/B3. `renderCertificate` signature stable across A5/A6/A8/B3. `checkAndIssueCert(userId, courseId)` unchanged from the existing callers. Storage fns (`certFileKey`, `uploadCertPdf`, `getCertDownloadUrl`, `getCertAssetUrl`, `brandingKey`, `templateKey`, `uploadCertAsset`) named consistently across A3/A6/A8/A10/B1. `hasFeatureForTier` defined A6, used A6/A8. Validation schema names (`certConfigSchema`, `certRevokeRequestSchema`, `certRevokeResolveSchema`) consistent A7/A8/A12.
 
 **Open items to confirm at execution time (flagged in-task, not blockers):**
+
 - Exact export name/path of `useFeature` and `ModernPremiumFeature` props (A9).
 - The app's server-side vs client-side locale resolution for the public verify page (A11).
 - `pdfjs-dist` worker wiring under Next 16 build (B2).

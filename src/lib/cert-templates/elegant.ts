@@ -12,17 +12,48 @@ export async function drawElegant(pdf: PDFDocument, ctx: DrawCtx) {
   const muted = rgb(0.45, 0.43, 0.4);
 
   // Thin double hairline frame.
-  page.drawRectangle({ x: 30, y: 30, width: W - 60, height: H - 60, borderColor: ctx.accent, borderWidth: 0.75 });
-  page.drawRectangle({ x: 38, y: 38, width: W - 76, height: H - 76, borderColor: ctx.accent, borderWidth: 0.75 });
+  page.drawRectangle({
+    x: 30,
+    y: 30,
+    width: W - 60,
+    height: H - 60,
+    borderColor: ctx.accent,
+    borderWidth: 0.75,
+  });
+  page.drawRectangle({
+    x: 38,
+    y: 38,
+    width: W - 76,
+    height: H - 76,
+    borderColor: ctx.accent,
+    borderWidth: 0.75,
+  });
 
   if (ctx.logo) {
     const lw = 78;
     const scale = lw / ctx.logo.width;
-    page.drawImage(ctx.logo, { x: W / 2 - lw / 2, y: H - 120, width: lw, height: ctx.logo.height * scale });
+    page.drawImage(ctx.logo, {
+      x: W / 2 - lw / 2,
+      y: H - 120,
+      width: lw,
+      height: ctx.logo.height * scale,
+    });
   }
 
-  drawCenteredText(page, t.heading, { cx: W / 2, y: H - 165, size: 24, font: ctx.fonts.sansBold, color: ctx.accent });
-  drawCenteredText(page, t.intro, { cx: W / 2, y: H - 205, size: 13, font: ctx.fonts.sans, color: muted });
+  drawCenteredText(page, t.heading, {
+    cx: W / 2,
+    y: H - 165,
+    size: 24,
+    font: ctx.fonts.sansBold,
+    color: ctx.accent,
+  });
+  drawCenteredText(page, t.intro, {
+    cx: W / 2,
+    y: H - 205,
+    size: 13,
+    font: ctx.fonts.sans,
+    color: muted,
+  });
 
   drawCenteredText(page, ctx.data.studentName, {
     cx: W / 2,
@@ -33,10 +64,27 @@ export async function drawElegant(pdf: PDFDocument, ctx: DrawCtx) {
   });
 
   // Ornamental divider under the name.
-  page.drawLine({ start: { x: W / 2 - 120, y: H - 288 }, end: { x: W / 2 + 120, y: H - 288 }, color: ctx.accent, thickness: 0.75 });
+  page.drawLine({
+    start: { x: W / 2 - 120, y: H - 288 },
+    end: { x: W / 2 + 120, y: H - 288 },
+    color: ctx.accent,
+    thickness: 0.75,
+  });
 
-  drawCenteredText(page, t.completed, { cx: W / 2, y: H - 320, size: 13, font: ctx.fonts.sans, color: muted });
-  drawCenteredText(page, ctx.data.courseTitle, { cx: W / 2, y: H - 353, size: 21, font: ctx.fonts.sansBold, color: ink });
+  drawCenteredText(page, t.completed, {
+    cx: W / 2,
+    y: H - 320,
+    size: 13,
+    font: ctx.fonts.sans,
+    color: muted,
+  });
+  drawCenteredText(page, ctx.data.courseTitle, {
+    cx: W / 2,
+    y: H - 353,
+    size: 21,
+    font: ctx.fonts.sansBold,
+    color: ink,
+  });
   drawCenteredText(page, `${t.on} ${formatCertDate(ctx.data.completionDate, ctx.data.language)}`, {
     cx: W / 2,
     y: H - 386,
@@ -48,13 +96,30 @@ export async function drawElegant(pdf: PDFDocument, ctx: DrawCtx) {
   if (ctx.signature) {
     const sw = 120;
     const scale = sw / ctx.signature.width;
-    page.drawImage(ctx.signature, { x: W / 2 - sw / 2, y: 92, width: sw, height: ctx.signature.height * scale });
+    page.drawImage(ctx.signature, {
+      x: W / 2 - sw / 2,
+      y: 92,
+      width: sw,
+      height: ctx.signature.height * scale,
+    });
   }
   if (ctx.data.issuerName) {
-    drawCenteredText(page, ctx.data.issuerName, { cx: W / 2, y: 76, size: 12, font: ctx.fonts.sansBold, color: ink });
+    drawCenteredText(page, ctx.data.issuerName, {
+      cx: W / 2,
+      y: 76,
+      size: 12,
+      font: ctx.fonts.sansBold,
+      color: ink,
+    });
   }
   if (ctx.data.issuerTitle) {
-    drawCenteredText(page, ctx.data.issuerTitle, { cx: W / 2, y: 60, size: 10, font: ctx.fonts.sans, color: muted });
+    drawCenteredText(page, ctx.data.issuerTitle, {
+      cx: W / 2,
+      y: 60,
+      size: 10,
+      font: ctx.fonts.sans,
+      color: muted,
+    });
   }
 
   // QR + credential id (bottom-right corner).

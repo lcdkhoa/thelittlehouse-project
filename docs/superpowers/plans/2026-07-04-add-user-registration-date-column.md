@@ -19,15 +19,18 @@
 ### Task 1: Add Translations
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts`
 - Modify: `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: None
 - Produces: `admin.users.colCreatedAt` translation key in English and Vietnamese locales.
 
 - [ ] **Step 1: Add translation key for Vietnamese locale**
-  Modify `src/i18n/messages/vi.ts` to add `colCreatedAt: "Ngày đăng ký"` under `admin.users` (around line 427).
+      Modify `src/i18n/messages/vi.ts` to add `colCreatedAt: "Ngày đăng ký"` under `admin.users` (around line 427).
+
   ```typescript
       users: {
         title: "Người dùng",
@@ -48,7 +51,8 @@
   ```
 
 - [ ] **Step 2: Add translation key for English locale**
-  Modify `src/i18n/messages/en.ts` to add `colCreatedAt: "Registration Date"` under `admin.users` (around line 424).
+      Modify `src/i18n/messages/en.ts` to add `colCreatedAt: "Registration Date"` under `admin.users` (around line 424).
+
   ```typescript
       users: {
         title: "Users",
@@ -69,7 +73,7 @@
   ```
 
 - [ ] **Step 3: Commit translations**
-  Run:
+      Run:
   ```bash
   git add src/i18n/messages/vi.ts src/i18n/messages/en.ts
   git commit -m "i18n: add registration date column translations"
@@ -80,14 +84,17 @@
 ### Task 2: Fetch and Serialize User Registration Date
 
 **Files:**
+
 - Modify: `src/app/admin/users/page.tsx`
 
 **Interfaces:**
+
 - Consumes: Prisma `User` schema
 - Produces: `createdAt: string` property inside the user records array passed to the client-side `UsersTable` component.
 
 - [ ] **Step 1: Update the query select statement and serialization mapping**
-  Modify `src/app/admin/users/page.tsx` (around lines 53-77) to include `createdAt: true` in the select query, and convert the retrieved Date object to an ISO string when passing users to `UsersTable`.
+      Modify `src/app/admin/users/page.tsx` (around lines 53-77) to include `createdAt: true` in the select query, and convert the retrieved Date object to an ISO string when passing users to `UsersTable`.
+
   ```typescript
     const [users, total] = await Promise.all([
       prisma.user.findMany({
@@ -123,7 +130,7 @@
   ```
 
 - [ ] **Step 2: Commit backend/page changes**
-  Run:
+      Run:
   ```bash
   git add src/app/admin/users/page.tsx
   git commit -m "feat(admin): fetch and serialize user createdAt in users page"
@@ -134,14 +141,17 @@
 ### Task 3: Render User Registration Date in Table
 
 **Files:**
+
 - Modify: `src/app/admin/users/UsersTable.tsx`
 
 **Interfaces:**
+
 - Consumes: `users` array where each element satisfies the updated `Row` interface containing `createdAt: string`.
 - Produces: A new column "Ngày đăng ký" / "Registration Date" rendered inside the users table.
 
 - [ ] **Step 1: Update Row interface and add imports**
-  Modify `src/app/admin/users/UsersTable.tsx` (around lines 3-15) to import `Typography` from `@mui/material`, `formatDate` from `@/utils/format`, and update the `Row` interface.
+      Modify `src/app/admin/users/UsersTable.tsx` (around lines 3-15) to import `Typography` from `@mui/material`, `formatDate` from `@/utils/format`, and update the `Row` interface.
+
   ```typescript
   import { Chip, Typography } from "@mui/material"; // <-- Added Typography
   import { useRouter } from "nextjs-toploader/app";
@@ -161,7 +171,8 @@
   ```
 
 - [ ] **Step 2: Add column definition in columns array**
-  Modify `src/app/admin/users/UsersTable.tsx` (around lines 60-85) to add a column rendering the registration date.
+      Modify `src/app/admin/users/UsersTable.tsx` (around lines 60-85) to add a column rendering the registration date.
+
   ```typescript
     const columns: ModernTableColumn<Row>[] = [
       { key: "name", title: t("admin.users.colName") },
@@ -196,7 +207,7 @@
   ```
 
 - [ ] **Step 3: Commit frontend/table changes**
-  Run:
+      Run:
   ```bash
   git add src/app/admin/users/UsersTable.tsx
   git commit -m "feat(admin): render registration date in users table"

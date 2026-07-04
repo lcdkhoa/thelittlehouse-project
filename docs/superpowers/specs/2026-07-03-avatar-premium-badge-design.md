@@ -1,9 +1,11 @@
 # Design Spec: Avatar Premium Badges
 
 ## Goal
+
 Add a clear but subtle visual badge (`PREM` or `ULTRA`) on the top-right corner of the user's avatar in the header to indicate their active subscription tier.
 
 ## Requirements
+
 - Render `PREM` badge when `planKey` is `premium`.
 - Render `ULTRA` badge when `planKey` is `ultra`.
 - Render nothing for other plan keys (e.g. `free` or guest).
@@ -15,7 +17,9 @@ Add a clear but subtle visual badge (`PREM` or `ULTRA`) on the top-right corner 
 - Position: Top-right overlap of the `Avatar` component inside the `<Badge>` wrapper.
 
 ## Proposed Changes
+
 ### Component: [HeaderAuth.tsx](file:///d:/personal_repo/littlehouse-project/src/components/Header/components/HeaderAuth.tsx)
+
 - Dynamically calculate the badge text, color, and background based on `planKey` from `useEntitlements()`.
 - Pass this custom JSX pill into the `badgeContent` prop of MUI's `<Badge>` component.
 - Apply custom styling to the custom JSX pill.

@@ -40,7 +40,10 @@ export async function GET(req: NextRequest, { params }: Params) {
     return jsonOk({
       role: "student",
       items: gb.items,
-      student: gb.students[0] ?? { user: { id: user.id, name: "", email: "", image: null }, cells: {} },
+      student: gb.students[0] ?? {
+        user: { id: user.id, name: "", email: "", image: null },
+        cells: {},
+      },
     });
   } catch (error) {
     return handleApiError(error, "GET /api/courses/[id]/gradebook");

@@ -20,7 +20,7 @@ export async function generateMetadata({
   const course = await getCourseDetailById(id, user);
   if (!course) return {};
 
-  const allowed = user && (user.role === "admin" || await isCourseTeacher(user.id, course.id));
+  const allowed = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
   if (!allowed) return {};
 
   return pageTitleFromLabel(course.title);
@@ -32,7 +32,7 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
   const course = await getCourseDetailById(id, user);
   if (!course) notFound();
 
-  const allowed = user && (user.role === "admin" || await isCourseTeacher(user.id, course.id));
+  const allowed = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
   if (!allowed) notFound();
 
   const readiness = await getCourseReadiness(course);

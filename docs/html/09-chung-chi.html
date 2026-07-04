@@ -16,7 +16,8 @@
         <p class="eyebrow">Blueprint kỹ thuật Littlehouse · Phần 09/09</p>
         <h1>Chứng chỉ hoàn thành (Certificates)</h1>
         <p class="lede">
-          Cấp cho học viên một tấm chứng chỉ có thương hiệu và <strong>tra cứu được thật giả</strong>
+          Cấp cho học viên một tấm chứng chỉ có thương hiệu và
+          <strong>tra cứu được thật giả</strong>
           khi họ hoàn thành khoá học — một quyền lợi chỉ mở cho giáo viên gói cao cấp nhất (Ultra).
         </p>
       </div>
@@ -27,20 +28,20 @@
     <main class="container">
       <h2>1. Tóm tắt</h2>
       <p>
-        Hãy hình dung chứng chỉ ở đây giống một <strong>tấm bằng tốt nghiệp có tem chống giả</strong>.
-        Khi học viên học xong toàn bộ bài bắt buộc của một khoá, hệ thống <strong>tự in</strong> cho
-        họ một tấm bằng PDF đẹp — có tên, tên khoá, ngày hoàn thành, tên đơn vị cấp, và một
-        <strong>mã QR</strong> ở góc. Nhà tuyển dụng quét mã QR đó (hoặc mở đường link
-        <code>/verify/&lt;mã&gt;</code>) sẽ ra một trang công khai xác nhận "tấm bằng này là thật,
-        cấp cho ai, khoá nào, ngày nào" — không ai Photoshop giả được, vì trang xác thực đọc thẳng từ
-        cơ sở dữ liệu.
+        Hãy hình dung chứng chỉ ở đây giống một
+        <strong>tấm bằng tốt nghiệp có tem chống giả</strong>. Khi học viên học xong toàn bộ bài bắt
+        buộc của một khoá, hệ thống <strong>tự in</strong> cho họ một tấm bằng PDF đẹp — có tên, tên
+        khoá, ngày hoàn thành, tên đơn vị cấp, và một <strong>mã QR</strong> ở góc. Nhà tuyển dụng
+        quét mã QR đó (hoặc mở đường link <code>/verify/&lt;mã&gt;</code>) sẽ ra một trang công khai
+        xác nhận "tấm bằng này là thật, cấp cho ai, khoá nào, ngày nào" — không ai Photoshop giả
+        được, vì trang xác thực đọc thẳng từ cơ sở dữ liệu.
       </p>
       <p>
         Giáo viên có hai cách làm mẫu bằng. Cách <strong>dễ</strong>: chọn một trong ba mẫu dựng sẵn
         (nền tảng đã thiết kế sẵn, đẹp, đủ tiếng Việt), chỉ cần đổi logo, chữ ký, màu, tên đơn vị.
-        Cách <strong>nâng cao</strong>: tự tải lên tấm nền của riêng mình (ảnh hoặc PDF thiết kế sẵn)
-        rồi <strong>kéo–thả</strong> các nhãn (tên, ngày, mã, QR) vào đúng chỗ. Việc "cấp bằng" là
-        một quyền lợi tính phí — chỉ giáo viên gói <strong>Ultra</strong> mới bật được.
+        Cách <strong>nâng cao</strong>: tự tải lên tấm nền của riêng mình (ảnh hoặc PDF thiết kế
+        sẵn) rồi <strong>kéo–thả</strong> các nhãn (tên, ngày, mã, QR) vào đúng chỗ. Việc "cấp bằng"
+        là một quyền lợi tính phí — chỉ giáo viên gói <strong>Ultra</strong> mới bật được.
       </p>
 
       <h2>2. Vấn đề cần giải quyết / bối cảnh</h2>
@@ -85,11 +86,11 @@ flowchart TD
 </pre
       >
       <p>
-        Việc cấp bằng "móc" vào đúng thời điểm học viên đánh dấu hoàn thành bài học (hoặc nộp quiz đậu)
-        — cùng cái hook đã có trong <a href="04-ghi-danh-hoc.html">bài 04</a>. Mọi điều kiện được kiểm
-        <strong>theo thứ tự rẻ trước, đắt sau</strong> (kiểm tra đã cấp chưa trước khi tính tiến độ), và
-        toàn bộ nằm trong một khối "nuốt lỗi" — nếu in bằng lỗi, học viên vẫn hoàn thành bài bình
-        thường, không bao giờ vỡ luồng học.
+        Việc cấp bằng "móc" vào đúng thời điểm học viên đánh dấu hoàn thành bài học (hoặc nộp quiz
+        đậu) — cùng cái hook đã có trong <a href="04-ghi-danh-hoc.html">bài 04</a>. Mọi điều kiện
+        được kiểm <strong>theo thứ tự rẻ trước, đắt sau</strong> (kiểm tra đã cấp chưa trước khi
+        tính tiến độ), và toàn bộ nằm trong một khối "nuốt lỗi" — nếu in bằng lỗi, học viên vẫn hoàn
+        thành bài bình thường, không bao giờ vỡ luồng học.
       </p>
 
       <h3>3.2 Hai đường tạo mẫu: dựng sẵn vs tự tải lên</h3>
@@ -102,12 +103,12 @@ flowchart LR
   C2 --> C3[Overlay chữ + QR theo anchor<br/>toạ độ chuẩn hoá 0..1]
   B2 --> OUT[PDF + QR trỏ /verify]
   C3 --> OUT
-</pre
-      >
+</pre>
       <p>
-        Với mẫu dựng sẵn, nền tảng vẽ toàn bộ bố cục bằng mã (viền, tiêu đề, dòng tên chữ ký tay, khoá
-        học, ngày, ô QR) và nhúng sẵn phông chữ có đủ dấu tiếng Việt — giáo viên chỉ đổi phần thương
-        hiệu. Với lối tự tải lên, hệ thống dựng lại đúng file gốc (giữ nét vector nếu là PDF) rồi
+        Với mẫu dựng sẵn, nền tảng vẽ toàn bộ bố cục bằng mã (viền, tiêu đề, dòng tên chữ ký tay,
+        khoá học, ngày, ô QR) và nhúng sẵn phông chữ có đủ dấu tiếng Việt — giáo viên chỉ đổi phần
+        thương hiệu. Với lối tự tải lên, hệ thống dựng lại đúng file gốc (giữ nét vector nếu là PDF)
+        rồi
         <em>chồng</em> chữ và QR lên các vị trí giáo viên đã kéo–thả. Toạ độ lưu ở dạng
         <strong>tỉ lệ 0..1</strong> nên co giãn đúng dù tấm nền kích thước bao nhiêu.
       </p>
@@ -134,8 +135,9 @@ sequenceDiagram
       <h2>4. Chi tiết triển khai</h2>
       <p>
         Điều kiện gate quan trọng nhất là <strong>tier của chủ khoá</strong>, không phải người đang
-        học. Hàm <code>checkAndIssueCert()</code> (<span class="file-ref">src/lib/cert-service.ts:43</span>)
-        giải tier hiệu lực của chủ khoá rồi hỏi hệ thống gói cước:
+        học. Hàm <code>checkAndIssueCert()</code> (<span class="file-ref"
+          >src/lib/cert-service.ts:43</span
+        >) giải tier hiệu lực của chủ khoá rồi hỏi hệ thống gói cước:
       </p>
       <pre><code>// src/lib/cert-service.ts (rút gọn)
 const ownerTier = effectiveTier(course.owner.tier, course.owner.tierExpiresAt, new Date());
@@ -144,16 +146,16 @@ if (!(await isCourseComplete(userId, courseId))) return;                        
 const cert = await prisma.certificate.create({ data: { code, userId, courseId, /* snapshot */ } });
 const fileKey = await uploadCertPdf(cert.id, pdf);</code></pre>
       <p>
-        Bộ sinh (<span class="file-ref">src/lib/cert-generator.ts:130</span>) rẽ nhánh builtin/custom;
-        ba mẫu dựng sẵn nằm ở <code>src/lib/cert-templates/</code>, còn lối tự tải lên vẽ ở
-        <span class="file-ref">src/lib/cert-custom.ts:36</span>. Mã QR luôn trỏ về
-        <code>/verify/&lt;mã&gt;</code>, và trang xác thực đó
-        (<span class="file-ref">src/app/verify/[code]/page.tsx</span>) là công khai, không cần đăng
-        nhập.
+        Bộ sinh (<span class="file-ref">src/lib/cert-generator.ts:130</span>) rẽ nhánh
+        builtin/custom; ba mẫu dựng sẵn nằm ở <code>src/lib/cert-templates/</code>, còn lối tự tải
+        lên vẽ ở <span class="file-ref">src/lib/cert-custom.ts:36</span>. Mã QR luôn trỏ về
+        <code>/verify/&lt;mã&gt;</code>, và trang xác thực đó (<span class="file-ref"
+          >src/app/verify/[code]/page.tsx</span
+        >) là công khai, không cần đăng nhập.
       </p>
       <p>
-        Chi tiết vì sao "cấp chứng chỉ" là một cờ bật/tắt gắn với gói cước, và gate theo tier của bên
-        sở hữu tài nguyên hoạt động ra sao, xem
+        Chi tiết vì sao "cấp chứng chỉ" là một cờ bật/tắt gắn với gói cước, và gate theo tier của
+        bên sở hữu tài nguyên hoạt động ra sao, xem
         <a href="06-goi-cuoc-va-tinh-nang.html">bài 06 — Gói cước &amp; quản lý tính năng</a>.
       </p>
 
@@ -161,8 +163,8 @@ const fileKey = await uploadCertPdf(cert.id, pdf);</code></pre>
       <div class="callout callout-best-practice">
         <div class="callout-title">✅ Chứng chỉ là ảnh chụp bất biến tại thời điểm cấp</div>
         <p>
-          Tên học viên, tên khoá, đơn vị cấp, ngôn ngữ đều được "đóng băng" vào bản ghi lúc cấp. Giáo
-          viên sửa mẫu hay đổi tên khoá về sau không làm sai lệch những tấm bằng đã phát.
+          Tên học viên, tên khoá, đơn vị cấp, ngôn ngữ đều được "đóng băng" vào bản ghi lúc cấp.
+          Giáo viên sửa mẫu hay đổi tên khoá về sau không làm sai lệch những tấm bằng đã phát.
         </p>
       </div>
       <div class="callout callout-best-practice">
@@ -206,50 +208,51 @@ const fileKey = await uploadCertPdf(cert.id, pdf);</code></pre>
       <div class="callout callout-warning">
         <div class="callout-title">⚠️ Cảnh báo "tracing" khi build (không phải lỗi)</div>
         <p>
-          Bộ sinh đọc phông chữ từ thư mục <code>public/fonts</code> theo đường dẫn động, khiến trình
-          build phát một cảnh báo. Nó không làm hỏng build; nhưng nếu triển khai lên máy chủ mà phông
-          chữ "biến mất", cần khai báo đưa thư mục phông vào gói hàm (outputFileTracingIncludes).
+          Bộ sinh đọc phông chữ từ thư mục <code>public/fonts</code> theo đường dẫn động, khiến
+          trình build phát một cảnh báo. Nó không làm hỏng build; nhưng nếu triển khai lên máy chủ
+          mà phông chữ "biến mất", cần khai báo đưa thư mục phông vào gói hàm
+          (outputFileTracingIncludes).
         </p>
       </div>
       <div class="callout callout-danger">
         <div class="callout-title">⛔ Đổi mẫu không phát lại bằng cũ</div>
         <p>
           Vì bằng đã cấp là ảnh chụp bất biến, đổi mẫu/branding chỉ áp dụng cho bằng cấp
-          <em>về sau</em>. Muốn phát lại bằng cũ theo mẫu mới phải xoá bản ghi cũ — hiện chưa có chức
-          năng "cấp lại".
+          <em>về sau</em>. Muốn phát lại bằng cũ theo mẫu mới phải xoá bản ghi cũ — hiện chưa có
+          chức năng "cấp lại".
         </p>
       </div>
 
       <h2>7. Câu hỏi thường gặp (FAQ)</h2>
       <h3>Học viên có phải làm gì để nhận chứng chỉ không?</h3>
       <p>
-        Không. Ngay khi bài bắt buộc cuối cùng được đánh dấu hoàn thành (và giáo viên đã bật tính năng
-        này cho khoá), hệ thống tự in bằng, lưu lại và gửi thông báo kèm nút tải về. Học viên cũng
-        thấy nó trong mục "Khoá học của tôi → Chứng chỉ".
+        Không. Ngay khi bài bắt buộc cuối cùng được đánh dấu hoàn thành (và giáo viên đã bật tính
+        năng này cho khoá), hệ thống tự in bằng, lưu lại và gửi thông báo kèm nút tải về. Học viên
+        cũng thấy nó trong mục "Khoá học của tôi → Chứng chỉ".
       </p>
       <h3>Vì sao chỉ giáo viên gói Ultra mới cấp được chứng chỉ?</h3>
       <p>
-        Đây là một quyền lợi cao cấp gắn với gói cước của giáo viên (giống giới hạn số học viên/lớp).
-        Học viên không cần trả gì thêm; điều kiện nằm ở phía giáo viên. Nếu giáo viên tụt khỏi Ultra,
-        các bằng đã cấp vẫn còn giá trị, chỉ là không cấp thêm bằng mới.
+        Đây là một quyền lợi cao cấp gắn với gói cước của giáo viên (giống giới hạn số học
+        viên/lớp). Học viên không cần trả gì thêm; điều kiện nằm ở phía giáo viên. Nếu giáo viên tụt
+        khỏi Ultra, các bằng đã cấp vẫn còn giá trị, chỉ là không cấp thêm bằng mới.
       </p>
       <h3>Nhà tuyển dụng kiểm tra bằng thật/giả thế nào?</h3>
       <p>
         Quét mã QR trên bằng, hoặc mở đường link <code>/verify/&lt;mã&gt;</code>. Trang đó hiển thị
-        tên người được cấp, tên khoá, ngày cấp, đơn vị cấp — hoặc báo "không tìm thấy" / "đã thu hồi"
-        nếu mã sai hoặc bằng bị thu hồi.
+        tên người được cấp, tên khoá, ngày cấp, đơn vị cấp — hoặc báo "không tìm thấy" / "đã thu
+        hồi" nếu mã sai hoặc bằng bị thu hồi.
       </p>
       <h3>Tôi (giáo viên) không có sẵn mẫu bằng đẹp thì sao?</h3>
       <p>
-        Dùng một trong ba mẫu dựng sẵn — nền tảng đã thiết kế sẵn, chỉ cần đổi logo, chữ ký, màu nhấn
-        và tên đơn vị. Không cần biết thiết kế. Lối "tự tải lên" chỉ dành cho ai đã có file riêng và
-        muốn toàn quyền bố cục.
+        Dùng một trong ba mẫu dựng sẵn — nền tảng đã thiết kế sẵn, chỉ cần đổi logo, chữ ký, màu
+        nhấn và tên đơn vị. Không cần biết thiết kế. Lối "tự tải lên" chỉ dành cho ai đã có file
+        riêng và muốn toàn quyền bố cục.
       </p>
       <h3>Giáo viên có tự thu hồi bằng đã cấp nhầm được không?</h3>
       <p>
-        Không trực tiếp. Giáo viên gửi <em>yêu cầu thu hồi</em> kèm lý do; hệ thống email và thông báo
-        cho admin; admin xem xét rồi mới thực sự thu hồi (hoặc từ chối). Cách này tránh việc thu hồi
-        tuỳ tiện và luôn có người chịu trách nhiệm cuối.
+        Không trực tiếp. Giáo viên gửi <em>yêu cầu thu hồi</em> kèm lý do; hệ thống email và thông
+        báo cho admin; admin xem xét rồi mới thực sự thu hồi (hoặc từ chối). Cách này tránh việc thu
+        hồi tuỳ tiện và luôn có người chịu trách nhiệm cuối.
       </p>
 
       <h2>8. Tài liệu liên quan</h2>

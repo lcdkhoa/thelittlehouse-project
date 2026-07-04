@@ -6,12 +6,12 @@ Bản sắc: **xanh thông** của mái ấm làm màu hành động, **giấy l
 
 Token được implement tại (trạng thái đích — Phase 1 của D-125 sẽ dựng các file này):
 
-| Lớp             | File                          | Vai trò                                                                       |
-| --------------- | ----------------------------- | ----------------------------------------------------------------------------- |
-| **Tầng 1** Primitive | `src/styles/brand.config.ts` | Ramp màu 50→950 + font + scale. **File duy nhất owner sửa khi đổi thương hiệu.** |
+| Lớp                  | File                         | Vai trò                                                                                                  |
+| -------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------- |
+| **Tầng 1** Primitive | `src/styles/brand.config.ts` | Ramp màu 50→950 + font + scale. **File duy nhất owner sửa khi đổi thương hiệu.**                         |
 | **Tầng 2** Semantic  | `src/styles/semantic.ts`     | surface/text/action/border/feedback (light+dark) → CSS variables qua MUI 9 `cssVariables`/`colorSchemes` |
-| Theme           | `src/styles/theme.ts`         | Map semantic → MUI theme: typography, shadows, radius, component overrides     |
-| Fonts           | `src/app/layout.tsx`          | Nạp 3 font qua `next/font/google` (subset `vietnamese`), expose CSS variables  |
+| Theme                | `src/styles/theme.ts`        | Map semantic → MUI theme: typography, shadows, radius, component overrides                               |
+| Fonts                | `src/app/layout.tsx`         | Nạp 3 font qua `next/font/google` (subset `vietnamese`), expose CSS variables                            |
 
 > **Quy tắc số 0:** component chỉ được đọc **tầng semantic** (`theme.palette.*` / `theme.vars.*` / token export) — không hex rời, không gọi thẳng ramp primitive. Dark mode = tráo giá trị tầng 2 (attribute `data-color-scheme`), không re-render.
 
@@ -19,12 +19,12 @@ Token được implement tại (trạng thái đích — Phase 1 của D-125 s�
 
 ## 1. Triết lý
 
-| Nguyên tắc                 | Diễn giải                                                                                                                              |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| **Ấm trước, sáng sau**     | Nền linen ấm thay cho trắng-xanh SaaS; dark mode là "đêm rừng" ám xanh-nâu gắn thương hiệu, không phải đen phẳng.                        |
-| **Reading is the product** | Bài học là trải nghiệm cốt lõi → body 17px/1.75, cột đọc 720px giữ nguyên từ v1 (quyết định đã được kiểm chứng).                          |
-| **Premium qua thủ công**   | Sang trọng đến từ serif display + neutral có sắc + son/rơm dùng cực tiết chế — không nhồi hiệu ứng.                                       |
-| **Bản sắc Việt**           | Đỏ son, rơm vàng, và cái tên "nhà nhỏ" — chất liệu Việt trong hệ màu; typeface phủ dấu tiếng Việt chuẩn.                                  |
+| Nguyên tắc                 | Diễn giải                                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Ấm trước, sáng sau**     | Nền linen ấm thay cho trắng-xanh SaaS; dark mode là "đêm rừng" ám xanh-nâu gắn thương hiệu, không phải đen phẳng.                           |
+| **Reading is the product** | Bài học là trải nghiệm cốt lõi → body 17px/1.75, cột đọc 720px giữ nguyên từ v1 (quyết định đã được kiểm chứng).                            |
+| **Premium qua thủ công**   | Sang trọng đến từ serif display + neutral có sắc + son/rơm dùng cực tiết chế — không nhồi hiệu ứng.                                         |
+| **Bản sắc Việt**           | Đỏ son, rơm vàng, và cái tên "nhà nhỏ" — chất liệu Việt trong hệ màu; typeface phủ dấu tiếng Việt chuẩn.                                    |
 | **Theming là kiến trúc**   | Đổi thương hiệu = sửa `brand.config.ts`; giáo viên premium tùy biến khoá học qua whitelist biến CSS (mục 12) — không bao giờ sửa component. |
 
 ---
@@ -33,35 +33,35 @@ Token được implement tại (trạng thái đích — Phase 1 của D-125 s�
 
 Ba vai trò — tất cả phủ **subset `vietnamese`** trên Google Fonts.
 
-| Vai trò                              | Typeface           | Vì sao                                                                              | CSS var          |
-| ------------------------------------ | ------------------ | ------------------------------------------------------------------------------------ | ---------------- |
-| **Display** (h1–h4, hero)            | **Lora**           | Serif ấm, uy tín, dấu Việt đẹp — "giọng nói" của một ngôi trường có gu.               | `--font-display` |
-| **Body / UI** (toàn bộ chữ đọc, h5–h6) | **Nunito Sans**  | Humanist tròn trịa, dễ gần, đọc dài không mỏi; cân bằng lại sự trang trọng của serif. | `--font-body`    |
-| **Mono** (code, ID, eyebrow số liệu)  | **IBM Plex Mono**  | Có subset vietnamese (hơn JetBrains Mono); nét kỹ thuật ấm.                           | `--font-mono`    |
+| Vai trò                                | Typeface          | Vì sao                                                                                | CSS var          |
+| -------------------------------------- | ----------------- | ------------------------------------------------------------------------------------- | ---------------- |
+| **Display** (h1–h4, hero)              | **Lora**          | Serif ấm, uy tín, dấu Việt đẹp — "giọng nói" của một ngôi trường có gu.               | `--font-display` |
+| **Body / UI** (toàn bộ chữ đọc, h5–h6) | **Nunito Sans**   | Humanist tròn trịa, dễ gần, đọc dài không mỏi; cân bằng lại sự trang trọng của serif. | `--font-body`    |
+| **Mono** (code, ID, eyebrow số liệu)   | **IBM Plex Mono** | Có subset vietnamese (hơn JetBrains Mono); nét kỹ thuật ấm.                           | `--font-mono`    |
 
-**Kỷ luật serif:** Lora **chỉ dùng h1–h4** (≥22px). Từ h5 trở xuống là Nunito Sans đậm — serif ở size nhỏ mất nét và rối. Tương phản thứ bậc = đổi *họ chữ + độ đậm* giữa display/body, không trộn thêm font.
+**Kỷ luật serif:** Lora **chỉ dùng h1–h4** (≥22px). Từ h5 trở xuống là Nunito Sans đậm — serif ở size nhỏ mất nét và rối. Tương phản thứ bậc = đổi _họ chữ + độ đậm_ giữa display/body, không trộn thêm font.
 
 ### Type scale
 
 Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration là drop-in.
 
-| Variant     | Font       | Size            | Weight | Line-height | Tracking | Dùng cho             |
-| ----------- | ---------- | ---------------- | ------ | ----------- | -------- | -------------------- |
-| `h1`        | Lora       | 44px (2.75rem)   | 700    | 1.15        | -0.015em | Hero title           |
-| `h2`        | Lora       | 34px (2.125rem)  | 700    | 1.2         | -0.01em  | Tiêu đề trang        |
-| `h3`        | Lora       | 27px (1.6875rem) | 700    | 1.25        | -0.005em | Section              |
-| `h4`        | Lora       | 22px (1.375rem)  | 600    | 1.3         | 0        | Tiêu đề bài/card     |
-| `h5`        | Body       | 18px (1.125rem)  | 800    | 1.4         | —        | Sub-section          |
-| `h6`        | Body       | 16px (1rem)      | 800    | 1.5         | —        | Nhãn mạnh            |
-| `subtitle1` | Body       | 17px (1.0625rem) | 600    | 1.6         | —        | Lead / mô tả         |
-| **`body1`** | Body       | **17px**         | 400    | **1.75**    | 0        | **Nội dung bài học** |
-| `body2`     | Body       | 15px             | 400    | 1.7         | 0        | Văn bản phụ          |
-| `body3`     | Body       | 13px             | 400    | 1.6         | —        | Meta nhỏ             |
-| `button`    | Body       | 15px             | 800    | 1.4         | 0.01em   | Nút (không UPPERCASE) |
-| `caption`   | Body       | 13px             | 600    | 1.4         | —        | Chú thích            |
-| `caption1`  | Body       | 13px             | 700    | 1.4         | 0.02em   | Nhãn nhấn            |
-| `caption2`  | Body       | 11px             | 600    | 1.4         | 0.04em   | Nhãn nhỏ             |
-| `caption3`  | **Mono**   | 10px             | 500    | 1.4         | 0.06em   | Eyebrow / ID / số liệu |
+| Variant     | Font     | Size             | Weight | Line-height | Tracking | Dùng cho               |
+| ----------- | -------- | ---------------- | ------ | ----------- | -------- | ---------------------- |
+| `h1`        | Lora     | 44px (2.75rem)   | 700    | 1.15        | -0.015em | Hero title             |
+| `h2`        | Lora     | 34px (2.125rem)  | 700    | 1.2         | -0.01em  | Tiêu đề trang          |
+| `h3`        | Lora     | 27px (1.6875rem) | 700    | 1.25        | -0.005em | Section                |
+| `h4`        | Lora     | 22px (1.375rem)  | 600    | 1.3         | 0        | Tiêu đề bài/card       |
+| `h5`        | Body     | 18px (1.125rem)  | 800    | 1.4         | —        | Sub-section            |
+| `h6`        | Body     | 16px (1rem)      | 800    | 1.5         | —        | Nhãn mạnh              |
+| `subtitle1` | Body     | 17px (1.0625rem) | 600    | 1.6         | —        | Lead / mô tả           |
+| **`body1`** | Body     | **17px**         | 400    | **1.75**    | 0        | **Nội dung bài học**   |
+| `body2`     | Body     | 15px             | 400    | 1.7         | 0        | Văn bản phụ            |
+| `body3`     | Body     | 13px             | 400    | 1.6         | —        | Meta nhỏ               |
+| `button`    | Body     | 15px             | 800    | 1.4         | 0.01em   | Nút (không UPPERCASE)  |
+| `caption`   | Body     | 13px             | 600    | 1.4         | —        | Chú thích              |
+| `caption1`  | Body     | 13px             | 700    | 1.4         | 0.02em   | Nhãn nhấn              |
+| `caption2`  | Body     | 11px             | 600    | 1.4         | 0.04em   | Nhãn nhỏ               |
+| `caption3`  | **Mono** | 10px             | 500    | 1.4         | 0.06em   | Eyebrow / ID / số liệu |
 
 > Nunito Sans mảnh hơn Lexend ở cùng weight → nhãn/nút dùng 600–800 (v1 dùng 500–600) để giữ độ chắc.
 
@@ -71,13 +71,13 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 
 ### Concept
 
-| Token    | Tên                | Light main | Ý nghĩa                                                              |
-| -------- | ------------------ | ---------- | --------------------------------------------------------------------- |
-| Primary  | **Thông** (pine)   | `#1F5C43`  | Mái ấm, sự bền bỉ, hành động chính.                                    |
-| Accent   | **Son** (vermillion) | `#B93E22` | Điểm nhấn truyền thống — huy hiệu, khoảnh khắc đặc biệt. Dùng **cực tiết chế**. |
-| Tier     | **Rơm** (straw)    | `#C99339`  | **Dành riêng nhận diện Ultra/premium** (badge gói, khoá premium).      |
-| Ground   | **Linen**          | `#FAF7F2`  | Nền giấy ấm.                                                           |
-| Ink      | **Gỗ mun**         | `#24211B`  | Chữ chính: nâu-đen ấm (không phải đen thuần).                          |
+| Token   | Tên                  | Light main | Ý nghĩa                                                                         |
+| ------- | -------------------- | ---------- | ------------------------------------------------------------------------------- |
+| Primary | **Thông** (pine)     | `#1F5C43`  | Mái ấm, sự bền bỉ, hành động chính.                                             |
+| Accent  | **Son** (vermillion) | `#B93E22`  | Điểm nhấn truyền thống — huy hiệu, khoảnh khắc đặc biệt. Dùng **cực tiết chế**. |
+| Tier    | **Rơm** (straw)      | `#C99339`  | **Dành riêng nhận diện Ultra/premium** (badge gói, khoá premium).               |
+| Ground  | **Linen**            | `#FAF7F2`  | Nền giấy ấm.                                                                    |
+| Ink     | **Gỗ mun**           | `#24211B`  | Chữ chính: nâu-đen ấm (không phải đen thuần).                                   |
 
 ### Ramps (tầng 1 — `brand.config.ts`)
 
@@ -94,6 +94,7 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 `0 #FFFFFF` · `50 #FAF7F2` · `100 #F2EEE6` · `200 #E7E1D6` · `300 #D3CCBD` · `400 #B0A997` · `500 #8A8371` · `600 #6B6557` · `700 #4E4A3F` · `800 #33302A` · `900 #211F1B` · `950 #141813`
 
 **Feedback** (tách bạch khỏi màu thương hiệu — success ≠ pine, error ≠ son):
+
 - **Leaf (success):** `50 #E9F6EE` · `100 #CDEBD9` · `300 #6FBE8F` · **`500 #23814B`** · `700 #1A5E38` — xanh lá tươi, sáng-bão-hoà hơn hẳn pine trầm.
 - **Crimson (error):** `50 #FAEBEE` · `100 #F4CFD6` · `300 #DE7387` · **`500 #BE2E44`** · `700 #8F2334` — đỏ lạnh, tách khỏi son cam-đỏ.
 - **Straw = warning** (dùng chung ramp Rơm; contrastText nâu sẫm `#2E2410`).
@@ -101,23 +102,23 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 
 ### Semantic mapping (tầng 2 → MUI palette)
 
-| Vai trò                     | Light                          | Dark                             | Contrast (đã kiểm) |
-| --------------------------- | ------------------------------ | -------------------------------- | ------------------- |
-| `primary.main`              | `#1F5C43` (chữ trắng)          | `#8CC3A4` (chữ `#101510`)        | 7.9:1 / 8.4:1 ✓     |
-| `secondary.main` (Son)      | `#B93E22` (chữ trắng)          | `#E68D6F` (chữ `#2A130B`)        | 5.6:1 ✓             |
-| `success.main`              | `#23814B`                      | `#6FCE96` (chữ tối)              | 4.9:1 ✓             |
-| `warning.main` (Rơm)        | `#C99339` (chữ `#2E2410`)      | `#E1B966` (chữ tối)              | 5.5:1 ✓             |
-| `error.main`                | `#BE2E44`                      | `#F08A97` (chữ tối)              | 5.7:1 ✓             |
-| `info.main`                 | `#2E6D95`                      | `#7FB3D6` (chữ tối)              | 5.6:1 ✓             |
-| `background.default` (page) | `#FAF7F2` linen                | `#141813` đêm rừng               |                     |
-| `background.paper` (card)   | `#FFFFFF`                      | `#1F241E`                        |                     |
-| `background.body` (raised)  | `#F2EEE6`                      | `#262C25`                        |                     |
-| `divider` / border.subtle   | `#E7E1D6`                      | `#2A302A`                        |                     |
-| `text.primary`              | `#24211B`                      | `#EAEDE6`                        | ~14:1 ✓             |
-| `text.secondary`            | `#6B6557`                      | `#969B8E`                        | 5.8:1 ✓             |
-| `text.disabled`             | `#B0A997`                      | `#6E7367`                        |                     |
-| action.hover/selected/focus | `rgba(31,92,67,.06/.10/.18)`   | `rgba(140,195,164,.10/.16/.24)`  |                     |
-| Ultra badge (`plan.ultra`)  | bg `#F6E7C6` / chữ `#82591D`   | bg `#38301D` / chữ `#E4C87E`     |                     |
+| Vai trò                     | Light                        | Dark                            | Contrast (đã kiểm) |
+| --------------------------- | ---------------------------- | ------------------------------- | ------------------ |
+| `primary.main`              | `#1F5C43` (chữ trắng)        | `#8CC3A4` (chữ `#101510`)       | 7.9:1 / 8.4:1 ✓    |
+| `secondary.main` (Son)      | `#B93E22` (chữ trắng)        | `#E68D6F` (chữ `#2A130B`)       | 5.6:1 ✓            |
+| `success.main`              | `#23814B`                    | `#6FCE96` (chữ tối)             | 4.9:1 ✓            |
+| `warning.main` (Rơm)        | `#C99339` (chữ `#2E2410`)    | `#E1B966` (chữ tối)             | 5.5:1 ✓            |
+| `error.main`                | `#BE2E44`                    | `#F08A97` (chữ tối)             | 5.7:1 ✓            |
+| `info.main`                 | `#2E6D95`                    | `#7FB3D6` (chữ tối)             | 5.6:1 ✓            |
+| `background.default` (page) | `#FAF7F2` linen              | `#141813` đêm rừng              |                    |
+| `background.paper` (card)   | `#FFFFFF`                    | `#1F241E`                       |                    |
+| `background.body` (raised)  | `#F2EEE6`                    | `#262C25`                       |                    |
+| `divider` / border.subtle   | `#E7E1D6`                    | `#2A302A`                       |                    |
+| `text.primary`              | `#24211B`                    | `#EAEDE6`                       | ~14:1 ✓            |
+| `text.secondary`            | `#6B6557`                    | `#969B8E`                       | 5.8:1 ✓            |
+| `text.disabled`             | `#B0A997`                    | `#6E7367`                       |                    |
+| action.hover/selected/focus | `rgba(31,92,67,.06/.10/.18)` | `rgba(140,195,164,.10/.16/.24)` |                    |
+| Ultra badge (`plan.ultra`)  | bg `#F6E7C6` / chữ `#82591D` | bg `#38301D` / chữ `#E4C87E`    |                    |
 
 ### Quy tắc dùng màu
 
@@ -146,12 +147,12 @@ Bóng **mềm, ám nâu-xanh rừng** `rgba(28,36,28,…)` (light) thay bóng in
 
 ## 7. Layout (giữ nguyên v1 — các quyết định D-83/D-84/D-87 vẫn hiệu lực)
 
-| Token     | px   | Dùng cho                                |
-| --------- | ---- | ---------------------------------------- |
-| `reading` | 720  | Cột đọc bài học (~70 ký tự/dòng)         |
-| `content` | 1080 | Cột nội dung chuẩn                       |
-| `wide`    | 1280 | Khung shell tối đa                       |
-| `gutter`  | 24   | Khoảng cách lưới                         |
+| Token     | px   | Dùng cho                         |
+| --------- | ---- | -------------------------------- |
+| `reading` | 720  | Cột đọc bài học (~70 ký tự/dòng) |
+| `content` | 1080 | Cột nội dung chuẩn               |
+| `wide`    | 1280 | Khung shell tối đa               |
+| `gutter`  | 24   | Khoảng cách lưới                 |
 
 - Breakpoints mặc định MUI. Bài học giới hạn `reading`; ảnh/quote có thể tràn rộng hơn.
 - Header là **overlay trong suốt** (fixed, không nền/viền riêng); logo trái, `UtilityControls` phải; shell chừa `padding-top = 64px`. Ẩn ở `/` và `/courses/<slug>` (player tự dựng chrome).
@@ -163,7 +164,7 @@ Bóng **mềm, ám nâu-xanh rừng** `rgba(28,36,28,…)` (light) thay bóng in
 1. **Global Header** (overlay).
 2. **Area SectionNav** (`src/components/SectionNav`) trong `layout.tsx` của khu — không phải breadcrumb; mục active = pill primary (contained), active theo longest-prefix; mỗi mục là một route thật.
 3. **`PageContainer tier`** — `reading 720` / `content 1080` / `wide 1280`; khu quản lý mặc định `wide`.
-4. **`PageHeader`** — (eyebrow mono) → title `h3` trái · action chính phải. *Lưu ý:* Nếu trang có nhiều nút hành động (như Settings, Classroom, Gradebook, Preview, Published...), để tránh tiêu đề bị ép nhỏ hoặc chồng lấp ở màn hình nhỡ, hãy xếp chồng dọc (`direction="column"`, `alignItems="stretch"`, `gap={2}`) và đặt hàng nút hành động bên dưới tiêu đề, cho phép tự động xuống hàng (`flexWrap="wrap"`, `useFlexGap`).
+4. **`PageHeader`** — (eyebrow mono) → title `h3` trái · action chính phải. _Lưu ý:_ Nếu trang có nhiều nút hành động (như Settings, Classroom, Gradebook, Preview, Published...), để tránh tiêu đề bị ép nhỏ hoặc chồng lấp ở màn hình nhỡ, hãy xếp chồng dọc (`direction="column"`, `alignItems="stretch"`, `gap={2}`) và đặt hàng nút hành động bên dưới tiêu đề, cho phép tự động xuống hàng (`flexWrap="wrap"`, `useFlexGap`).
 5. **Content** — stack dọc, gap 24.
 
 URL: mỗi mục nav = route con; refactor từ tab-state giữ link cũ bằng redirect. Ngoại lệ: Landing `/` và player `/courses/<slug>` tự dựng chrome.

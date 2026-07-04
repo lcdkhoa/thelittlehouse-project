@@ -63,14 +63,8 @@ export default function HeaderAuth() {
   const initial = (user.name || user.email).trim().charAt(0).toUpperCase();
   const paletteVars = (muiTheme.vars || muiTheme).palette;
   const tier =
-    planKey === "premium"
-      ? paletteVars.primary
-      : planKey === "ultra"
-        ? paletteVars.warning
-        : null;
-  const ring = tier
-    ? { border: tier.main, glow: `rgba(${tier.mainChannel} / 0.55)` }
-    : undefined;
+    planKey === "premium" ? paletteVars.primary : planKey === "ultra" ? paletteVars.warning : null;
+  const ring = tier ? { border: tier.main, glow: `rgba(${tier.mainChannel} / 0.55)` } : undefined;
   const planText = planKey === "premium" ? "PREM" : planKey === "ultra" ? "ULTRA" : null;
   const badgeColor = tier?.main ?? paletteVars.warning.main;
 

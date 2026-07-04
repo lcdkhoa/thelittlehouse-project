@@ -7,11 +7,11 @@
 
 ## Scope (recommended options in effect)
 
-| Surface | Chosen depth | Out of scope (deferred) |
-| ------- | ------------ | ----------------------- |
-| `/courses` catalog | **Coursera-lite restructure**: compact hero, a prominent "Tiếp tục học" row (enrolled + in-progress first), upgraded course cards (cover ratio, subject/level chips, progress, owner), grouped-by-category browsing kept as chips (no per-category sections yet) | Full per-category horizontal rails; server-driven recommendations |
-| Player `/courses/[slug]` | **Chrome + reading polish**: slim top bar tidy-up, rail visual refresh (states: done/current/locked), reading column typography pass (Lora headings, 720px measure), completion moment uses Son accent | Rail information-architecture changes, focus mode |
-| Landing `/` | **Keep mascot concept**, re-toned to Nhà Nhỏ (serif display headline, linen ground, pine/son CTA) | Full marketing landing (features/pricing/testimonials) |
+| Surface                  | Chosen depth                                                                                                                                                                                                                                                     | Out of scope (deferred)                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `/courses` catalog       | **Coursera-lite restructure**: compact hero, a prominent "Tiếp tục học" row (enrolled + in-progress first), upgraded course cards (cover ratio, subject/level chips, progress, owner), grouped-by-category browsing kept as chips (no per-category sections yet) | Full per-category horizontal rails; server-driven recommendations |
+| Player `/courses/[slug]` | **Chrome + reading polish**: slim top bar tidy-up, rail visual refresh (states: done/current/locked), reading column typography pass (Lora headings, 720px measure), completion moment uses Son accent                                                           | Rail information-architecture changes, focus mode                 |
+| Landing `/`              | **Keep mascot concept**, re-toned to Nhà Nhỏ (serif display headline, linen ground, pine/son CTA)                                                                                                                                                                | Full marketing landing (features/pricing/testimonials)            |
 
 ## Constraints (from D-128 — apply to every edit)
 

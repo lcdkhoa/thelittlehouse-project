@@ -132,9 +132,7 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
               <Typography variant="body2">
                 {t("teach.classroom.announcements.emailToggle")}
               </Typography>
-              {!emailAllowed ? (
-                <LockOutlined sx={{ fontSize: 14, color: "warning.main" }} />
-              ) : null}
+              {!emailAllowed ? <LockOutlined sx={{ fontSize: 14, color: "warning.main" }} /> : null}
             </Stack>
           }
         />
@@ -180,7 +178,11 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
                     {a.title}
                   </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ whiteSpace: "pre-wrap" }}>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ whiteSpace: "pre-wrap" }}
+                  >
                     {a.body}
                   </Typography>
                   <Typography variant="caption" color="text.disabled">

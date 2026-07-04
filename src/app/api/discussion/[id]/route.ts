@@ -31,8 +31,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     // team (owner/accepted co-teacher — Phase 13b).
     const isAuthor = message.userId === user.id;
     const canModerate =
-      user.role === "admin" ||
-      (await isCourseTeacher(user.id, message.lesson.module.course.id));
+      user.role === "admin" || (await isCourseTeacher(user.id, message.lesson.module.course.id));
     if (!isAuthor && !canModerate) {
       return jsonError(403, "You cannot delete this message");
     }

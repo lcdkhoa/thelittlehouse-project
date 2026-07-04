@@ -49,7 +49,14 @@ export default function SubmissionEditor({
   });
 
   return (
-    <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, bgcolor: "background.paper" }}>
+    <Box
+      sx={{
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 2,
+        bgcolor: "background.paper",
+      }}
+    >
       {!disabled ? (
         <Stack
           direction="row"
@@ -62,20 +69,40 @@ export default function SubmissionEditor({
             borderColor: "divider",
           }}
         >
-          <IconButton size="small" sx={btn(editor.isActive("bold"))} onClick={() => editor.chain().focus().toggleBold().run()}>
+          <IconButton
+            size="small"
+            sx={btn(editor.isActive("bold"))}
+            onClick={() => editor.chain().focus().toggleBold().run()}
+          >
             <FormatBold fontSize="small" />
           </IconButton>
-          <IconButton size="small" sx={btn(editor.isActive("italic"))} onClick={() => editor.chain().focus().toggleItalic().run()}>
+          <IconButton
+            size="small"
+            sx={btn(editor.isActive("italic"))}
+            onClick={() => editor.chain().focus().toggleItalic().run()}
+          >
             <FormatItalic fontSize="small" />
           </IconButton>
           <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
-          <IconButton size="small" sx={btn(editor.isActive("bulletList"))} onClick={() => editor.chain().focus().toggleBulletList().run()}>
+          <IconButton
+            size="small"
+            sx={btn(editor.isActive("bulletList"))}
+            onClick={() => editor.chain().focus().toggleBulletList().run()}
+          >
             <FormatListBulleted fontSize="small" />
           </IconButton>
-          <IconButton size="small" sx={btn(editor.isActive("orderedList"))} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+          <IconButton
+            size="small"
+            sx={btn(editor.isActive("orderedList"))}
+            onClick={() => editor.chain().focus().toggleOrderedList().run()}
+          >
             <FormatListNumbered fontSize="small" />
           </IconButton>
-          <IconButton size="small" sx={btn(editor.isActive("blockquote"))} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+          <IconButton
+            size="small"
+            sx={btn(editor.isActive("blockquote"))}
+            onClick={() => editor.chain().focus().toggleBlockquote().run()}
+          >
             <FormatQuote fontSize="small" />
           </IconButton>
         </Stack>

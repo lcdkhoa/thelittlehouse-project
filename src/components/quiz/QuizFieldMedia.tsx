@@ -21,7 +21,12 @@ export default function QuizFieldMedia({
   maxHeight?: number;
 }) {
   const m = media as
-    | { url?: string | null; kind?: string | null; mediaUrl?: string | null; mediaKind?: string | null }
+    | {
+        url?: string | null;
+        kind?: string | null;
+        mediaUrl?: string | null;
+        mediaKind?: string | null;
+      }
     | null
     | undefined;
   const url = m?.url ?? m?.mediaUrl;

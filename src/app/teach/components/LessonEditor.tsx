@@ -522,12 +522,7 @@ export default function LessonEditor({
             {lesson.moduleTitle}
           </Typography>
         </Box>
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          sx={{ flexShrink: 0, flexWrap: "wrap" }}
-        >
+        <Stack direction="row" spacing={1} useFlexGap sx={{ flexShrink: 0, flexWrap: "wrap" }}>
           <Button
             size="small"
             variant="outlined"

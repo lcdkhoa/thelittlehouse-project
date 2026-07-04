@@ -269,44 +269,44 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
 
       {/* Built-in: template picker */}
       {cfg.mode === "builtin" && (
-      <Box>
-        <Typography variant="subtitle2" sx={{ mb: 1 }}>
-          {t("certs.templatePick")}
-        </Typography>
-        <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1.5 }}>
-          {CERT_TEMPLATES.map((tpl) => {
-            const selected = cfg.templateId === tpl.id;
-            return (
-              <Box
-                key={tpl.id}
-                onClick={() => patch({ templateId: tpl.id })}
-                sx={{
-                  cursor: "pointer",
-                  borderRadius: "10px",
-                  overflow: "hidden",
-                  border: "2px solid",
-                  borderColor: selected ? "primary.main" : "divider",
-                  boxShadow: selected ? 3 : 0,
-                  width: 150,
-                }}
-              >
+        <Box>
+          <Typography variant="subtitle2" sx={{ mb: 1 }}>
+            {t("certs.templatePick")}
+          </Typography>
+          <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1.5 }}>
+            {CERT_TEMPLATES.map((tpl) => {
+              const selected = cfg.templateId === tpl.id;
+              return (
                 <Box
-                  component="img"
-                  src={tpl.thumb}
-                  alt={t(tpl.labelKey)}
-                  sx={{ display: "block", width: "100%", height: "auto" }}
-                />
-                <Typography
-                  variant="caption"
-                  sx={{ display: "block", textAlign: "center", py: 0.5, fontWeight: 600 }}
+                  key={tpl.id}
+                  onClick={() => patch({ templateId: tpl.id })}
+                  sx={{
+                    cursor: "pointer",
+                    borderRadius: "10px",
+                    overflow: "hidden",
+                    border: "2px solid",
+                    borderColor: selected ? "primary.main" : "divider",
+                    boxShadow: selected ? 3 : 0,
+                    width: 150,
+                  }}
                 >
-                  {t(tpl.labelKey)}
-                </Typography>
-              </Box>
-            );
-          })}
-        </Stack>
-      </Box>
+                  <Box
+                    component="img"
+                    src={tpl.thumb}
+                    alt={t(tpl.labelKey)}
+                    sx={{ display: "block", width: "100%", height: "auto" }}
+                  />
+                  <Typography
+                    variant="caption"
+                    sx={{ display: "block", textAlign: "center", py: 0.5, fontWeight: 600 }}
+                  >
+                    {t(tpl.labelKey)}
+                  </Typography>
+                </Box>
+              );
+            })}
+          </Stack>
+        </Box>
       )}
 
       {/* Custom: upload template + anchor editor */}
@@ -360,7 +360,13 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
               type="color"
               value={cfg.accentColor ?? tokens.primary[600]}
               onChange={(e) => patch({ accentColor: e.target.value })}
-              style={{ width: 56, height: 36, border: "none", background: "none", cursor: "pointer" }}
+              style={{
+                width: 56,
+                height: 36,
+                border: "none",
+                background: "none",
+                cursor: "pointer",
+              }}
             />
           </Box>
         )}
@@ -388,28 +394,28 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
 
       {/* Branding uploads (built-in templates only) */}
       {cfg.mode === "builtin" && (
-      <Stack direction="row" spacing={2}>
-        <Button variant="outlined" component="label" disabled={uploading === "logo"}>
-          {uploading === "logo" ? <CircularProgress size={16} /> : t("certs.logo")}
-          <input
-            hidden
-            type="file"
-            accept="image/png"
-            onChange={(e) => e.target.files?.[0] && uploadAsset("logo", e.target.files[0])}
-          />
-        </Button>
-        {cfg.logoKey && <Chip size="small" color="success" label="✓" />}
-        <Button variant="outlined" component="label" disabled={uploading === "signature"}>
-          {uploading === "signature" ? <CircularProgress size={16} /> : t("certs.signature")}
-          <input
-            hidden
-            type="file"
-            accept="image/png"
-            onChange={(e) => e.target.files?.[0] && uploadAsset("signature", e.target.files[0])}
-          />
-        </Button>
-        {cfg.signatureKey && <Chip size="small" color="success" label="✓" />}
-      </Stack>
+        <Stack direction="row" spacing={2}>
+          <Button variant="outlined" component="label" disabled={uploading === "logo"}>
+            {uploading === "logo" ? <CircularProgress size={16} /> : t("certs.logo")}
+            <input
+              hidden
+              type="file"
+              accept="image/png"
+              onChange={(e) => e.target.files?.[0] && uploadAsset("logo", e.target.files[0])}
+            />
+          </Button>
+          {cfg.logoKey && <Chip size="small" color="success" label="✓" />}
+          <Button variant="outlined" component="label" disabled={uploading === "signature"}>
+            {uploading === "signature" ? <CircularProgress size={16} /> : t("certs.signature")}
+            <input
+              hidden
+              type="file"
+              accept="image/png"
+              onChange={(e) => e.target.files?.[0] && uploadAsset("signature", e.target.files[0])}
+            />
+          </Button>
+          {cfg.signatureKey && <Chip size="small" color="success" label="✓" />}
+        </Stack>
       )}
 
       {/* Actions */}
@@ -427,7 +433,13 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
           component="iframe"
           src={previewUrl}
           title={t("certs.preview")}
-          sx={{ width: "100%", height: 420, border: "1px solid", borderColor: "divider", borderRadius: "10px" }}
+          sx={{
+            width: "100%",
+            height: 420,
+            border: "1px solid",
+            borderColor: "divider",
+            borderRadius: "10px",
+          }}
         />
       )}
 
@@ -442,7 +454,10 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
             {t("certs.issuedEmpty")}
           </Typography>
         ) : (
-          <Stack divider={<Divider />} sx={{ border: "1px solid", borderColor: "divider", borderRadius: "10px" }}>
+          <Stack
+            divider={<Divider />}
+            sx={{ border: "1px solid", borderColor: "divider", borderRadius: "10px" }}
+          >
             {issued.map((c) => (
               <Stack
                 key={c.id}
@@ -483,7 +498,12 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
       </Box>
 
       {/* Revoke request dialog */}
-      <Dialog open={Boolean(revokeTarget)} onClose={() => setRevokeTarget(null)} fullWidth maxWidth="xs">
+      <Dialog
+        open={Boolean(revokeTarget)}
+        onClose={() => setRevokeTarget(null)}
+        fullWidth
+        maxWidth="xs"
+      >
         <DialogTitle>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
             <WorkspacePremiumOutlined color="error" />

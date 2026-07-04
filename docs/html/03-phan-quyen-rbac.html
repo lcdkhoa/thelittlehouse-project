@@ -129,12 +129,13 @@ flowchart TD
           tạo khoá học — dù đã đăng nhập, vẫn bị từ chối với mã lỗi 403 ("không đủ quyền").
         </li>
         <li>
-          <strong>Kiểm tra quyền sở hữu (theo đội ngũ dạy khoá).</strong> Admin luôn được bỏ qua bước
-          này. Với việc sửa/xoá nội dung một khoá học (bài học, trắc nghiệm, bài tập…), hệ thống cho
-          qua nếu bạn là <strong>chủ khoá</strong> hoặc <strong>trợ giảng đã nhận lời</strong> của
-          khoá đó (Phase 13 — một khoá có thể có nhiều giáo viên cùng vận hành). Riêng các quyền
-          "chỉ chủ khoá" — xoá khoá, đổi chế độ hiển thị, quản lý trợ giảng, cấu hình chứng chỉ — thì
-          trợ giảng KHÔNG được, chỉ chủ khoá (hoặc admin). Không thuộc nhóm nào → từ chối 403.
+          <strong>Kiểm tra quyền sở hữu (theo đội ngũ dạy khoá).</strong> Admin luôn được bỏ qua
+          bước này. Với việc sửa/xoá nội dung một khoá học (bài học, trắc nghiệm, bài tập…), hệ
+          thống cho qua nếu bạn là <strong>chủ khoá</strong> hoặc
+          <strong>trợ giảng đã nhận lời</strong> của khoá đó (Phase 13 — một khoá có thể có nhiều
+          giáo viên cùng vận hành). Riêng các quyền "chỉ chủ khoá" — xoá khoá, đổi chế độ hiển thị,
+          quản lý trợ giảng, cấu hình chứng chỉ — thì trợ giảng KHÔNG được, chỉ chủ khoá (hoặc
+          admin). Không thuộc nhóm nào → từ chối 403.
         </li>
         <li>
           <strong>Cho qua, xử lý nghiệp vụ.</strong> Vượt qua mọi bước kiểm tra, route mới thật sự
@@ -187,8 +188,8 @@ const created = await prisma.course.create({
       <p>
         <strong>Ví dụ 2 — sửa/xoá một khoá học đã tồn tại</strong> (<span class="file-ref"
           >src/app/api/courses/[id]/route.ts</span
-        >): sửa metadata là <em>team-aware</em> (chủ khoá + trợ giảng); nhưng đổi chế độ hiển thị hay
-        màu nhấn thì thêm chốt "chỉ chủ khoá"; xoá khoá thì owner-only hoàn toàn:
+        >): sửa metadata là <em>team-aware</em> (chủ khoá + trợ giảng); nhưng đổi chế độ hiển thị
+        hay màu nhấn thì thêm chốt "chỉ chủ khoá"; xoá khoá thì owner-only hoàn toàn:
       </p>
       <pre><code>// PATCH: trợ giảng cũng sửa được tiêu đề/mô tả
 await requirePermission(req, "update", "course", { courseId: id });
@@ -213,11 +214,13 @@ await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });</cod
         Trợ giảng (co-teacher) là bảng <code>CourseTeacher</code> (<span class="file-ref"
           >prisma/schema.prisma</span
         >): chủ khoá mời một tài khoản teacher qua email, người được mời <em>nhận lời</em> (status
-        <code>ACCEPTED</code>) thì thuộc "đội ngũ" khoá. Hàm <code>isCourseTeacher(userId, courseId)</code>
+        <code>ACCEPTED</code>) thì thuộc "đội ngũ" khoá. Hàm
+        <code>isCourseTeacher(userId, courseId)</code>
         = "là chủ khoá HOẶC trợ giảng đã nhận lời". Để trợ giảng thật sự vận hành được khoá, phần
-        <em>đọc</em> cũng phải nhận họ: <code>getCourseViewAccess</code>/<code>getLessonGate</code> coi
-        trợ giảng ACCEPTED là "giáo viên đặc quyền" (đọc được bản nháp, nội dung bị khoá, và thấy giao
-        diện chấm bài) — nếu không, họ mở trình soạn thảo sẽ báo 404 khi tải nội dung nháp.
+        <em>đọc</em> cũng phải nhận họ: <code>getCourseViewAccess</code>/<code>getLessonGate</code>
+        coi trợ giảng ACCEPTED là "giáo viên đặc quyền" (đọc được bản nháp, nội dung bị khoá, và
+        thấy giao diện chấm bài) — nếu không, họ mở trình soạn thảo sẽ báo 404 khi tải nội dung
+        nháp.
       </p>
 
       <p>
@@ -264,9 +267,10 @@ await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });</cod
         <p>
           <strong>Quyền theo "đội ngũ dạy khoá" gói gọn trong cửa kiểm soát.</strong> Thay vì rải
           logic "có phải trợ giảng không" khắp các API soạn bài/chấm điểm, route chỉ cần truyền
-          <code>courseId</code> và để <code>requirePermission</code> quyết định (chủ khoá + trợ giảng
-          đã nhận lời; thêm <code>requireOwner</code> cho quyền chỉ-chủ-khoá). Nhờ vậy một khoá có thể
-          có nhiều giáo viên cùng vận hành mà vẫn giữ đúng lằn ranh "việc gì chỉ chủ khoá mới được".
+          <code>courseId</code> và để <code>requirePermission</code> quyết định (chủ khoá + trợ
+          giảng đã nhận lời; thêm <code>requireOwner</code> cho quyền chỉ-chủ-khoá). Nhờ vậy một
+          khoá có thể có nhiều giáo viên cùng vận hành mà vẫn giữ đúng lằn ranh "việc gì chỉ chủ
+          khoá mới được".
         </p>
       </div>
       <div class="callout callout-best-practice">
@@ -286,14 +290,14 @@ await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });</cod
         <p>
           <strong>Kiểm tra quyền sở hữu chỉ chạy khi route "nhớ" truyền vào.</strong> Nếu một lập
           trình viên viết route mới mà quên truyền <code>courseId</code> (hoặc <code>ownerId</code>)
-          trước khi gọi cửa kiểm soát, hệ thống sẽ mặc định "không cần kiểm tra sở hữu" chứ không phải
-          "từ chối vì thiếu thông tin". Đây là kiểu lỗi im lặng, nguy hiểm.
+          trước khi gọi cửa kiểm soát, hệ thống sẽ mặc định "không cần kiểm tra sở hữu" chứ không
+          phải "từ chối vì thiếu thông tin". Đây là kiểu lỗi im lặng, nguy hiểm.
           <strong>Bài học có thật từ Phase 13:</strong> đợt đầu làm tính năng trợ giảng đã thêm khả
           năng <code>courseId</code> vào cửa kiểm soát nhưng <em>quên cập nhật</em> các API soạn
           bài/chấm điểm sẵn có (vẫn để <code>ownerId</code> = chỉ chủ khoá). Kết quả: trợ giảng mở
-          được trình soạn thảo nhưng bấm lưu là bị từ chối 403 — tính năng "coi như không hoạt động".
-          Khi thay đổi mô hình quyền, phải rà (sweep) <em>tất cả</em> route liên quan cùng lúc, đừng
-          chỉ thêm khả năng mới ở một chỗ.
+          được trình soạn thảo nhưng bấm lưu là bị từ chối 403 — tính năng "coi như không hoạt
+          động". Khi thay đổi mô hình quyền, phải rà (sweep) <em>tất cả</em> route liên quan cùng
+          lúc, đừng chỉ thêm khả năng mới ở một chỗ.
         </p>
       </div>
       <div class="callout callout-warning">
@@ -337,19 +341,19 @@ await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });</cod
       </p>
       <h3>Ownership check là gì, ví dụ thực tế?</h3>
       <p>
-        Là kiểm tra "dòng dữ liệu này có đúng là của đội ngũ đang thao tác không". Ví dụ: giáo viên A
-        tạo khoá học "Toán 10". Giáo viên B không sở hữu và không phải trợ giảng của khoá đó, nên nếu
-        B cố sửa nó qua API, hệ thống sẽ từ chối (403) — trừ khi B là admin.
+        Là kiểm tra "dòng dữ liệu này có đúng là của đội ngũ đang thao tác không". Ví dụ: giáo viên
+        A tạo khoá học "Toán 10". Giáo viên B không sở hữu và không phải trợ giảng của khoá đó, nên
+        nếu B cố sửa nó qua API, hệ thống sẽ từ chối (403) — trừ khi B là admin.
       </p>
       <h3>Trợ giảng (co-teacher) làm được gì và không làm được gì?</h3>
       <p>
         <strong>Được:</strong> soạn/sửa module, bài học, trắc nghiệm, bài tập; chấm bài; điều phối
-        thảo luận; gửi thông báo lớp; lên lịch buổi học trực tuyến — như chủ khoá. <strong>Không
-        được:</strong> xoá khoá, đổi chế độ hiển thị (công khai/riêng tư) hay màu nhấn, mời/gỡ trợ
-        giảng khác, sửa cấu hình chứng chỉ — đây là các quyền chỉ chủ khoá. Chủ khoá mời trợ giảng
-        bằng email (phải là tài khoản teacher), người được mời nhận lời thì mới có quyền. Các gói cước
-        (ví dụ số buổi học trực tuyến, gửi email thông báo) luôn tính theo tier của <em>chủ khoá</em>,
-        không phải tier của trợ giảng.
+        thảo luận; gửi thông báo lớp; lên lịch buổi học trực tuyến — như chủ khoá.
+        <strong>Không được:</strong> xoá khoá, đổi chế độ hiển thị (công khai/riêng tư) hay màu
+        nhấn, mời/gỡ trợ giảng khác, sửa cấu hình chứng chỉ — đây là các quyền chỉ chủ khoá. Chủ
+        khoá mời trợ giảng bằng email (phải là tài khoản teacher), người được mời nhận lời thì mới
+        có quyền. Các gói cước (ví dụ số buổi học trực tuyến, gửi email thông báo) luôn tính theo
+        tier của <em>chủ khoá</em>, không phải tier của trợ giảng.
       </p>
       <h3>Vì sao cần một "chokepoint" duy nhất thay vì kiểm tra quyền ở nhiều nơi?</h3>
       <p>

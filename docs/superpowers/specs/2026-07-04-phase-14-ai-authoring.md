@@ -26,11 +26,11 @@ FILL_BLANK — skip MATCHING v1), so the "insert drafts" step reuses the quiz ed
 ## Architecture
 
 - **Server-only module `src/lib/ai/`** (`import "server-only"`): provider client + prompt builders
-  + zod-validated output parsing. Use the **Anthropic API with structured output via a tool/JSON
-  schema** so responses parse deterministically; pick the exact model id + budget at build time via
-  the `claude-api` skill (don't hardcode assumptions from this spec). Env: `ANTHROPIC_API_KEY`
-  (+ `AI_MODEL_ID` so ops can swap models without a deploy). Document in `docs/ENV_SETUP.md` +
-  `.env.sample`.
+  - zod-validated output parsing. Use the **Anthropic API with structured output via a tool/JSON
+    schema** so responses parse deterministically; pick the exact model id + budget at build time via
+    the `claude-api` skill (don't hardcode assumptions from this spec). Env: `ANTHROPIC_API_KEY`
+    (+ `AI_MODEL_ID` so ops can swap models without a deploy). Document in `docs/ENV_SETUP.md` +
+    `.env.sample`.
 - **Routes** (`runtime="nodejs"`, `dynamic="force-dynamic"`, `requirePermission` on the source
   lesson's course = owner/co-teacher):
   - `POST /api/ai/generate-quiz` — `{ lessonId, count (≤20), types[], difficulty, locale }` →
@@ -44,7 +44,7 @@ FILL_BLANK — skip MATCHING v1), so the "insert drafts" step reuses the quiz ed
 ## Quota & cost control (the gate)
 
 - **`AiUsage`** model: `id, userId (FK cascade), period String // "YYYY-MM" GMT+7, kind String //
-  quiz|summary, count Int @default(0), updatedAt, @@unique([userId, period, kind])` — or collapse
+quiz|summary, count Int @default(0), updatedAt, @@unique([userId, period, kind])` — or collapse
   kinds into one counter (`@@unique([userId, period])`); pick at build time (one counter is
   simpler and matches a single quota).
 - **Gate:** `ai_generations_per_month` — number, unit "lượt", **default (free) 0**, premium **10**,

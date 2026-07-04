@@ -116,7 +116,10 @@ export async function buildGradebook(
         select: { userId: true, assignmentId: true, grade: true, status: true },
       })
     : [];
-  const subByUserAssignment = new Map<string, { grade: number | null; status: GradebookCell["status"] }>();
+  const subByUserAssignment = new Map<
+    string,
+    { grade: number | null; status: GradebookCell["status"] }
+  >();
   for (const s of subs) {
     subByUserAssignment.set(`${s.userId}:${s.assignmentId}`, { grade: s.grade, status: s.status });
   }

@@ -117,7 +117,9 @@ export default function GradebookView({
   ];
 
   return (
-    <Box sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}>
+    <Box
+      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
+    >
       <Button
         component={Link}
         href={`/teach/courses/${courseId}`}

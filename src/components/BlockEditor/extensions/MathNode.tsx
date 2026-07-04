@@ -112,9 +112,7 @@ function MathView({ node, updateAttributes, selected, extension }: NodeViewProps
         margin: display ? "12px 0" : undefined,
         verticalAlign: display ? undefined : "middle",
         backgroundColor: tokens.neutral[0],
-        border: focused
-          ? `1px solid ${tokens.primary[600]}`
-          : `1px solid ${tokens.neutral[200]}`,
+        border: focused ? `1px solid ${tokens.primary[600]}` : `1px solid ${tokens.neutral[200]}`,
         boxShadow: focused ? `0 0 0 2px ${alpha(tokens.primary[600], 0.2)}` : "none",
         outline: selected && !focused ? `2px solid ${tokens.primary[600]}` : "none",
         borderRadius: 6,

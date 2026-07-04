@@ -40,8 +40,7 @@ export default function VideoEmbed({
   caption?: string;
 }) {
   const { type, embedUrl } = parseVideoUrl(url);
-  const accent = (theme: { palette: { primary: { main: string } } }) =>
-    theme.palette.primary.main;
+  const accent = (theme: { palette: { primary: { main: string } } }) => theme.palette.primary.main;
 
   return (
     <Box

@@ -31,7 +31,8 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
-    if (!assignment) return jsonOk({ role: gate.isOwnerOrAdmin ? "teacher" : "student", assignment: null });
+    if (!assignment)
+      return jsonOk({ role: gate.isOwnerOrAdmin ? "teacher" : "student", assignment: null });
 
     if (gate.isOwnerOrAdmin) {
       const submissions = await prisma.submission.findMany({
@@ -49,7 +50,11 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const content = await readSubmissionContent(gate.courseId, assignment.id, user.id);
     const attachments = await withAttachmentUrls(submission.attachments);
-    return jsonOk({ role: "student", assignment, submission: { ...submission, content, attachments } });
+    return jsonOk({
+      role: "student",
+      assignment,
+      submission: { ...submission, content, attachments },
+    });
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]/submissions");
   }
@@ -101,7 +106,12 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     // Persist the text body in R2 (source of truth for existence = the DB row).
-    await writeSubmissionContent(gate.courseId, assignment.id, user.id, hasText ? data.content : null);
+    await writeSubmissionContent(
+      gate.courseId,
+      assignment.id,
+      user.id,
+      hasText ? data.content : null,
+    );
 
     const attachmentsJson =
       attachments.length > 0 ? (attachments as unknown as Prisma.InputJsonValue) : Prisma.JsonNull;

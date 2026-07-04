@@ -82,11 +82,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         owner: { select: { tier: true, tierExpiresAt: true } },
       },
     });
-    const ownerTier = effectiveTier(
-      course?.owner?.tier,
-      course?.owner?.tierExpiresAt,
-      new Date(),
-    );
+    const ownerTier = effectiveTier(course?.owner?.tier, course?.owner?.tierExpiresAt, new Date());
     const current = await prisma.courseTeacher.count({
       where: { courseId: id, status: { in: ["PENDING", "ACCEPTED"] } },
     });

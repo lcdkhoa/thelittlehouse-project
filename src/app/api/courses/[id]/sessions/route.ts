@@ -40,9 +40,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!course) return jsonError(404, "Course not found");
 
     const isTeamOrAdmin =
-      user.role === "admin" ||
-      course.ownerId === user.id ||
-      course.teachers.length > 0;
+      user.role === "admin" || course.ownerId === user.id || course.teachers.length > 0;
     const isEnrolled = course.enrollments.length > 0;
     if (!isTeamOrAdmin && !isEnrolled) {
       return jsonError(403, "Not enrolled in this course");
@@ -99,11 +97,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         owner: { select: { tier: true, tierExpiresAt: true } },
       },
     });
-    const ownerTier = effectiveTier(
-      course?.owner?.tier,
-      course?.owner?.tierExpiresAt,
-      new Date(),
-    );
+    const ownerTier = effectiveTier(course?.owner?.tier, course?.owner?.tierExpiresAt, new Date());
     await requireFeatureForTier(ownerTier, FEATURES.LIVE_SESSIONS);
 
     const data = liveSessionSchema.parse(await req.json());

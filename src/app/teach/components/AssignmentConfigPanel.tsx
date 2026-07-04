@@ -185,7 +185,13 @@ export default function AssignmentConfigPanel({
       <LoadingOverlay open={busy} />
       <Stack
         direction="row"
-        sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexWrap: "wrap", gap: 1 }}
+        sx={{
+          alignItems: "center",
+          justifyContent: "space-between",
+          mb: 2,
+          flexWrap: "wrap",
+          gap: 1,
+        }}
       >
         <Typography variant="h6">{t("teach.assignment.configTitle")}</Typography>
         <Button
@@ -359,7 +365,12 @@ export default function AssignmentConfigPanel({
                   onClick={() =>
                     setCfg((c) =>
                       c.rubric
-                        ? { ...c, rubric: { criteria: [...c.rubric.criteria, { title: "", maxPoints: 0 }] } }
+                        ? {
+                            ...c,
+                            rubric: {
+                              criteria: [...c.rubric.criteria, { title: "", maxPoints: 0 }],
+                            },
+                          }
                         : c,
                     )
                   }

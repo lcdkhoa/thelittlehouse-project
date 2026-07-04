@@ -66,11 +66,11 @@ SUBMITTED/GRADED. Grading does not gate completion in v1 (keep quizzes as the pa
 
 ## Plan gates (add to `FEATURE_REGISTRY` in `src/configs/features.ts`, seed per-plan values, sync `scripts/check-feature-sync.ts`)
 
-| key | type | default (=free) | premium | ultra | category | enforcement |
-|---|---|---|---|---|---|---|
-| `max_assignments_per_course` | number (unit "assignment") | 2 | 20 | 1000 | Teaching | `requireWithin` on assignment **create** (count ASSIGNMENT lessons in course), owner tier |
-| `grading_rubric` | boolean | false | true | true | Teaching | `requireFeature` when saving a non-null `rubric`; clearing never gated (module_access_lock pattern) |
-| `gradebook_export` | boolean | false | false | true | Teaching | `withFeature` HOF on the export route |
+| key                          | type                       | default (=free) | premium | ultra | category | enforcement                                                                                         |
+| ---------------------------- | -------------------------- | --------------- | ------- | ----- | -------- | --------------------------------------------------------------------------------------------------- |
+| `max_assignments_per_course` | number (unit "assignment") | 2               | 20      | 1000  | Teaching | `requireWithin` on assignment **create** (count ASSIGNMENT lessons in course), owner tier           |
+| `grading_rubric`             | boolean                    | false           | true    | true  | Teaching | `requireFeature` when saving a non-null `rubric`; clearing never gated (module_access_lock pattern) |
+| `gradebook_export`           | boolean                    | false           | false   | true  | Teaching | `withFeature` HOF on the export route                                                               |
 
 i18n: `features.names.*` (vi+en) for all three; every new UI string via i18n (hard rule).
 

@@ -62,7 +62,13 @@ export default function RevocationQueue({
       {items.length === 0 ? (
         <Paper
           elevation={0}
-          sx={{ p: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider", textAlign: "center" }}
+          sx={{
+            p: 4,
+            borderRadius: "16px",
+            border: "1px solid",
+            borderColor: "divider",
+            textAlign: "center",
+          }}
         >
           <Typography variant="body2" color="text.secondary">
             {t("admin.certificates.empty")}
@@ -90,7 +96,12 @@ export default function RevocationQueue({
                   </Typography>
                   <Typography
                     variant="caption"
-                    sx={{ fontFamily: "var(--font-mono)", color: "text.secondary", display: "block", mt: 0.5 }}
+                    sx={{
+                      fontFamily: "var(--font-mono)",
+                      color: "text.secondary",
+                      display: "block",
+                      mt: 0.5,
+                    }}
                   >
                     {t("admin.certificates.colCode")}: {item.code}
                   </Typography>
@@ -99,7 +110,8 @@ export default function RevocationQueue({
                     <strong>{t("admin.certificates.colReason")}:</strong> {item.reason}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {t("admin.certificates.colRequested")}: {formatDate(item.createdAt, locale, { withTime: true })}
+                    {t("admin.certificates.colRequested")}:{" "}
+                    {formatDate(item.createdAt, locale, { withTime: true })}
                   </Typography>
                 </Box>
                 <Stack direction="row" spacing={1.5} sx={{ flexShrink: 0 }}>

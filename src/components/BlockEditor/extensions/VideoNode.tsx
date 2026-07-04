@@ -11,7 +11,10 @@ function VideoView({ node, selected }: NodeViewProps) {
     <NodeViewWrapper>
       <div
         contentEditable={false}
-        style={{ outline: selected ? `2px solid ${tokens.primary[600]}` : "none", borderRadius: 12 }}
+        style={{
+          outline: selected ? `2px solid ${tokens.primary[600]}` : "none",
+          borderRadius: 12,
+        }}
       >
         {url ? <VideoEmbed url={url} title={title} caption={caption} /> : null}
       </div>

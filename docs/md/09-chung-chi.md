@@ -17,11 +17,11 @@ Liên quan: **04-ghi-danh-hoc** (trigger cấp cert nằm trên hook hoàn thàn
 
 File nguồn: `prisma/schema.prisma`.
 
-| Model                   | Field chính                                                                                                                                                    | Path                            |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `CourseCertConfig`      | `courseId` unique (1:1 Course), `enabled`, `language` (vi\|en), `mode` (builtin\|custom); builtin: `templateId`/`accentColor`/`logoKey`/`signatureKey`/`issuerName`/`issuerTitle`; custom: `uploadKey`/`uploadType` (image\|pdf)/`anchors` (JSON, toạ độ chuẩn hoá 0..1) | `prisma/schema.prisma:423`      |
-| `Certificate`           | `code` unique (mã công khai `LH-XXXX-XXXX`), `userId+courseId` unique, snapshot `studentName`/`courseTitle`/`issuerName`/`language`, `fileKey` (R2), `issuedAt`, `revoked`/`revokedAt`/`revokedById` | `prisma/schema.prisma:449`      |
-| `CertRevocationRequest` | `certificateId`, `requestedById`, `reason`, `status` (pending\|approved\|rejected), `resolvedById`/`resolvedAt` (id user dạng scalar, không relation — như `AdminAuditLog.actorId`) | `prisma/schema.prisma:477`      |
+| Model                   | Field chính                                                                                                                                                                                                                                                              | Path                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| `CourseCertConfig`      | `courseId` unique (1:1 Course), `enabled`, `language` (vi\|en), `mode` (builtin\|custom); builtin: `templateId`/`accentColor`/`logoKey`/`signatureKey`/`issuerName`/`issuerTitle`; custom: `uploadKey`/`uploadType` (image\|pdf)/`anchors` (JSON, toạ độ chuẩn hoá 0..1) | `prisma/schema.prisma:423` |
+| `Certificate`           | `code` unique (mã công khai `LH-XXXX-XXXX`), `userId+courseId` unique, snapshot `studentName`/`courseTitle`/`issuerName`/`language`, `fileKey` (R2), `issuedAt`, `revoked`/`revokedAt`/`revokedById`                                                                     | `prisma/schema.prisma:449` |
+| `CertRevocationRequest` | `certificateId`, `requestedById`, `reason`, `status` (pending\|approved\|rejected), `resolvedById`/`resolvedAt` (id user dạng scalar, không relation — như `AdminAuditLog.actorId`)                                                                                      | `prisma/schema.prisma:477` |
 
 **Đã bỏ** `Enrollment.certUrl`/`certIssuedAt` (dữ liệu demo) — migration `prisma/migrations/20260703000000_course_certificates/`. Vì drop cột nên **hand-author SQL** rồi `npm run db:migrate:deploy` (xem quy tắc migration ở **01**). Hệ quả: các "huy hiệu hoàn thành" ở My Learning + trang khoá học nay suy ra từ tiến độ bài học (`computeCourseProgress().percent === 100`, `src/utils/course-progress.ts:14`), **không** còn dựa vào sự tồn tại của cert (vì cert nay có điều kiện).
 
@@ -84,17 +84,17 @@ sequenceDiagram
 
 ## Điểm vào API / route liên quan
 
-| Method | Path                                              | File                                                                       | Mô tả                                                        |
-| ------ | ------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| GET/PUT| `/api/courses/[id]/certificate`                   | `src/app/api/courses/[id]/certificate/route.ts`                            | Đọc/lưu config (gate `requireCertOwner`)                     |
-| POST   | `/api/courses/[id]/certificate/preview`           | `src/app/api/courses/[id]/certificate/preview/route.ts`                    | Render thử với config chưa lưu → PDF inline                  |
-| POST   | `/api/courses/[id]/certificate/upload`            | `src/app/api/courses/[id]/certificate/upload/route.ts`                     | Upload logo/signature (PNG) hoặc template (png/jpg/pdf)      |
-| GET    | `/api/courses/[id]/certificate/template-url`      | `src/app/api/courses/[id]/certificate/template-url/route.ts`               | Presigned URL template cho trình đặt anchor                  |
-| GET    | `/api/courses/[id]/certificate/issued`            | `src/app/api/courses/[id]/certificate/issued/route.ts`                     | Danh sách cert đã cấp + cờ `requestPending`                  |
-| POST   | `/api/courses/[id]/certificate/revoke-request`    | `src/app/api/courses/[id]/certificate/revoke-request/route.ts`             | Giáo viên gửi yêu cầu thu hồi → email/notify admin           |
-| PATCH  | `/api/admin/certificates/[code]/revoke`           | `src/app/api/admin/certificates/[code]/revoke/route.ts`                    | Admin approve/reject; audit-log; notify học viên             |
-| GET    | `/api/account/certs/[courseId]`                   | `src/app/api/account/certs/[courseId]/route.ts`                            | Presigned tải PDF (404 chưa cấp, **410** revoked)            |
-| GET    | `/verify/[code]` (page)                           | `src/app/verify/[code]/page.tsx`                                           | Trang xác thực công khai (không auth)                        |
+| Method  | Path                                           | File                                                           | Mô tả                                                   |
+| ------- | ---------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------- |
+| GET/PUT | `/api/courses/[id]/certificate`                | `src/app/api/courses/[id]/certificate/route.ts`                | Đọc/lưu config (gate `requireCertOwner`)                |
+| POST    | `/api/courses/[id]/certificate/preview`        | `src/app/api/courses/[id]/certificate/preview/route.ts`        | Render thử với config chưa lưu → PDF inline             |
+| POST    | `/api/courses/[id]/certificate/upload`         | `src/app/api/courses/[id]/certificate/upload/route.ts`         | Upload logo/signature (PNG) hoặc template (png/jpg/pdf) |
+| GET     | `/api/courses/[id]/certificate/template-url`   | `src/app/api/courses/[id]/certificate/template-url/route.ts`   | Presigned URL template cho trình đặt anchor             |
+| GET     | `/api/courses/[id]/certificate/issued`         | `src/app/api/courses/[id]/certificate/issued/route.ts`         | Danh sách cert đã cấp + cờ `requestPending`             |
+| POST    | `/api/courses/[id]/certificate/revoke-request` | `src/app/api/courses/[id]/certificate/revoke-request/route.ts` | Giáo viên gửi yêu cầu thu hồi → email/notify admin      |
+| PATCH   | `/api/admin/certificates/[code]/revoke`        | `src/app/api/admin/certificates/[code]/revoke/route.ts`        | Admin approve/reject; audit-log; notify học viên        |
+| GET     | `/api/account/certs/[courseId]`                | `src/app/api/account/certs/[courseId]/route.ts`                | Presigned tải PDF (404 chưa cấp, **410** revoked)       |
+| GET     | `/verify/[code]` (page)                        | `src/app/verify/[code]/page.tsx`                               | Trang xác thực công khai (không auth)                   |
 
 Gate: `requireCertOwner` (`src/lib/cert-config.ts:15`) = `requireAuth` + kiểm ownership + `requireFeature(course_certificate)` (caller = chủ khoá với non-admin; admin bypass). Feature key khai báo tại `src/configs/features.ts:125` (boolean, category Teaching, default false), seed bật ở `ultra` (`prisma/seed-content/plans.ts`).
 
@@ -111,7 +111,7 @@ Gate: `requireCertOwner` (`src/lib/cert-config.ts:15`) = `requireAuth` + kiểm 
 - **Gate theo tier bên sở hữu** (chủ khoá), không phải học viên — cùng mô hình `max_students_per_course` (xem 04/06); chủ khoá tụt Ultra thì **ngừng cấp mới**, cert cũ vẫn hợp lệ.
 - **Toạ độ anchor chuẩn hoá 0..1** thay vì pixel cứng (bản demo dùng ref 1030×722) → co giãn đúng cho mọi kích thước ảnh/PDF.
 - **Xác thực là chuẩn ngành**: mã credential + trang `/verify` công khai + QR — biến cert thành tài sản kiểm chứng được, không chỉ là ảnh.
-- **Thu hồi tách quyền**: giáo viên chỉ *đề nghị*, admin mới *quyết định* (audit-log), tránh lạm quyền và giữ dấu vết.
+- **Thu hồi tách quyền**: giáo viên chỉ _đề nghị_, admin mới _quyết định_ (audit-log), tránh lạm quyền và giữ dấu vết.
 - **Sinh cert không tin client**: `isCourseComplete` đếm lại từ `LessonProgress`; lỗi render bị nuốt để không vỡ luồng hoàn thành.
 - **Font nhúng cục bộ** (`public/fonts`, subset) — không gọi mạng lúc render; tên tiếng Việt luôn dùng font có đủ dấu.
 

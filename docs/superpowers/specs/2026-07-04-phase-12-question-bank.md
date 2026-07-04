@@ -63,10 +63,10 @@ This avoids a join table and keeps the existing server-side grader working on `Q
 
 ## Plan gates
 
-| key | type | default (=free) | premium | ultra | category | enforcement |
-|---|---|---|---|---|---|---|
-| `question_bank_size` | number (unit "câu hỏi") | 50 | 500 | 5000 | Authoring | `requireWithin` on bank create/import (count owner's `BankQuestion`) |
-| `quiz_random_pool` | boolean | false | true | true | Authoring | `requireFeature` when saving `poolSize`/`shuffleQuestions`/`shuffleOptions` (clearing never gated) |
+| key                  | type                    | default (=free) | premium | ultra | category  | enforcement                                                                                        |
+| -------------------- | ----------------------- | --------------- | ------- | ----- | --------- | -------------------------------------------------------------------------------------------------- |
+| `question_bank_size` | number (unit "câu hỏi") | 50              | 500     | 5000  | Authoring | `requireWithin` on bank create/import (count owner's `BankQuestion`)                               |
+| `quiz_random_pool`   | boolean                 | false           | true    | true  | Authoring | `requireFeature` when saving `poolSize`/`shuffleQuestions`/`shuffleOptions` (clearing never gated) |
 
 Time limit is **free** (baseline exam hygiene — don't paywall it). Docx-into-bank rides the
 existing `quiz_import_docx` gate. i18n for names (vi+en).

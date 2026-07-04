@@ -38,8 +38,8 @@ have assistants.
 **Design:**
 
 - **`CourseTeacher`**: `id, courseId (FK cascade), userId (FK cascade), invitedById, status
-  TeacherInviteStatus @default(PENDING) // PENDING|ACCEPTED|DECLINED, createdAt, updatedAt,
-  @@unique([courseId, userId])`. Invite by email of an existing **teacher-role** user (no
+TeacherInviteStatus @default(PENDING) // PENDING|ACCEPTED|DECLINED, createdAt, updatedAt,
+@@unique([courseId, userId])`. Invite by email of an existing **teacher-role** user (no
   pre-signup backfill v1 — simpler than CourseInvite's). Invite → USER notification with
   accept/decline CTA.
 - **Permission model (the core of this slice):** add a helper in `src/lib/auth.ts` —
@@ -66,8 +66,8 @@ have assistants.
 **Design (calendar + link only — we never host video):**
 
 - **`LiveSession`**: `id, courseId (FK cascade), title, url String // validated https, note String?,
-  startsAt DateTime, durationMinutes Int @default(60), createdById, createdAt, updatedAt,
-  @@index([courseId, startsAt])`.
+startsAt DateTime, durationMinutes Int @default(60), createdById, createdAt, updatedAt,
+@@index([courseId, startsAt])`.
 - **Reminder without a new cron:** on create/update, upsert a COURSE-audience notification (13a)
   with `publishAt = startsAt - 30min` ("Buổi học trực tuyến sắp bắt đầu", ctaUrl = course player
   URL — external meeting URL stays behind the course page, not in the bell, preserving the
@@ -84,11 +84,11 @@ have assistants.
 
 ## Registry summary (add to `FEATURE_REGISTRY` + seed + check-feature-sync + i18n vi/en)
 
-| key | type | free | premium | ultra | category |
-|---|---|---|---|---|---|
-| `announcement_email` | boolean | false | false | true | Teaching |
-| `co_teachers_per_course` | number ("người") | 0 | 1 | 5 | Teaching |
-| `live_sessions` | boolean | false | true | true | Teaching |
+| key                      | type             | free  | premium | ultra | category |
+| ------------------------ | ---------------- | ----- | ------- | ----- | -------- |
+| `announcement_email`     | boolean          | false | false   | true  | Teaching |
+| `co_teachers_per_course` | number ("người") | 0     | 1       | 5     | Teaching |
+| `live_sessions`          | boolean          | false | true    | true  | Teaching |
 
 ## Build order & notes
 

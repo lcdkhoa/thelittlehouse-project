@@ -1,10 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
-import {
-  deleteLiveSessionReminder,
-  upsertLiveSessionReminder,
-} from "@/lib/notifications";
+import { deleteLiveSessionReminder, upsertLiveSessionReminder } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { liveSessionUpdateSchema } from "@/lib/validation";
 

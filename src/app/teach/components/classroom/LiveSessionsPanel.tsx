@@ -1,21 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  Box,
-  Button,
-  Chip,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from "@mui/material";
-import {
-  DeleteOutlined,
-  EditOutlined,
-  LockOutlined,
-  VideocamOutlined,
-} from "@mui/icons-material";
+import { Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { DeleteOutlined, EditOutlined, LockOutlined, VideocamOutlined } from "@mui/icons-material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
@@ -109,7 +96,11 @@ export default function LiveSessionsPanel({
         await apiClient(`/api/courses/${courseId}/sessions`, "POST", body);
       }
       resetForm();
-      snackbar.success(editingId ? t("teach.classroom.liveSessions.save") : t("teach.classroom.liveSessions.added"));
+      snackbar.success(
+        editingId
+          ? t("teach.classroom.liveSessions.save")
+          : t("teach.classroom.liveSessions.added"),
+      );
       await load();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
@@ -141,9 +132,7 @@ export default function LiveSessionsPanel({
     setNote(s.note ?? "");
     // Convert ISO to datetime-local format.
     const d = new Date(s.startsAt);
-    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000)
-      .toISOString()
-      .slice(0, 16);
+    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
     setStartsAt(local);
     setDuration(String(s.durationMinutes));
   };

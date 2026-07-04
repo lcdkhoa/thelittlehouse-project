@@ -58,16 +58,16 @@ Ba trụ cột kỹ thuật xuyên suốt toàn bộ hệ thống, được nh�
 
 ## Mục lục
 
-| #                                 | Chủ đề                                   | Tóm tắt                                                                                                                     |
-| --------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| [01](01-co-so-du-lieu.md)         | Cơ sở dữ liệu & Prisma                   | PostgreSQL (Supabase) dùng chung với app khác qua schema riêng `littlehouse`; Prisma 7 driver adapter; quy trình migration. |
-| [02](02-xac-thuc.md)              | Xác thực (Authentication)                | Better Auth: đăng ký/đăng nhập, xác thực email bắt buộc, session, giới hạn thiết bị.                                        |
-| [03](03-phan-quyen-rbac.md)       | Phân quyền (RBAC)                        | `requirePermission` là chokepoint duy nhất cho mọi route ghi dữ liệu: role capability + ownership + admin bypass.           |
-| [04](04-ghi-danh-hoc.md)          | Ghi danh học (Enrollment)                | Khoá học công khai vs mời riêng, module gating (mật khẩu/lịch), giới hạn học viên theo tier giáo viên.                      |
-| [05](05-block-editor.md)          | Trình soạn thảo nội dung (Block Editor)  | Nội dung bài học là Tiptap/ProseMirror JSON lưu ở Cloudflare R2, không lưu trong Postgres.                                  |
-| [06](06-goi-cuoc-va-tinh-nang.md) | Gói cước & quản lý tính năng             | Registry tính năng kiểu hoá (`FEATURE_REGISTRY`), resolver thuần, accessor server, gate client.                             |
-| [07](07-thanh-toan-thu-cong.md)   | Thanh toán thủ công (VietQR)             | Luồng **đang sống**: QR tự render + admin xác nhận tay — chọn vì chưa cần giấy phép cổng thanh toán.                        |
-| [08](08-thanh-toan-tu-dong.md)    | Thanh toán tự động qua cổng (MoMo/VNPay) | Đã code xong (checkout ký số + IPN xác minh chữ ký + proration) nhưng đang ẩn UI chờ đăng ký doanh nghiệp.                  |
+| #                                 | Chủ đề                                   | Tóm tắt                                                                                                                                    |
+| --------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| [01](01-co-so-du-lieu.md)         | Cơ sở dữ liệu & Prisma                   | PostgreSQL (Supabase) dùng chung với app khác qua schema riêng `littlehouse`; Prisma 7 driver adapter; quy trình migration.                |
+| [02](02-xac-thuc.md)              | Xác thực (Authentication)                | Better Auth: đăng ký/đăng nhập, xác thực email bắt buộc, session, giới hạn thiết bị.                                                       |
+| [03](03-phan-quyen-rbac.md)       | Phân quyền (RBAC)                        | `requirePermission` là chokepoint duy nhất cho mọi route ghi dữ liệu: role capability + ownership + admin bypass.                          |
+| [04](04-ghi-danh-hoc.md)          | Ghi danh học (Enrollment)                | Khoá học công khai vs mời riêng, module gating (mật khẩu/lịch), giới hạn học viên theo tier giáo viên.                                     |
+| [05](05-block-editor.md)          | Trình soạn thảo nội dung (Block Editor)  | Nội dung bài học là Tiptap/ProseMirror JSON lưu ở Cloudflare R2, không lưu trong Postgres.                                                 |
+| [06](06-goi-cuoc-va-tinh-nang.md) | Gói cước & quản lý tính năng             | Registry tính năng kiểu hoá (`FEATURE_REGISTRY`), resolver thuần, accessor server, gate client.                                            |
+| [07](07-thanh-toan-thu-cong.md)   | Thanh toán thủ công (VietQR)             | Luồng **đang sống**: QR tự render + admin xác nhận tay — chọn vì chưa cần giấy phép cổng thanh toán.                                       |
+| [08](08-thanh-toan-tu-dong.md)    | Thanh toán tự động qua cổng (MoMo/VNPay) | Đã code xong (checkout ký số + IPN xác minh chữ ký + proration) nhưng đang ẩn UI chờ đăng ký doanh nghiệp.                                 |
 | [09](09-chung-chi.md)             | Chứng chỉ hoàn thành (Certificates)      | Cấp cert có thương hiệu + QR xác thực khi hoàn thành 100%; gate theo tier Ultra của chủ khoá; mẫu dựng sẵn + tự tải lên; thu hồi do admin. |
 
 ## Nguyên tắc khi cập nhật bộ tài liệu này

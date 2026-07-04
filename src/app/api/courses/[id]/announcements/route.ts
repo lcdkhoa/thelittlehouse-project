@@ -5,10 +5,7 @@ import { requirePermission } from "@/lib/auth";
 import { getCourseOwner } from "@/lib/course-access";
 import { sendEmail } from "@/lib/email";
 import { requireFeatureForTier } from "@/lib/entitlements";
-import {
-  createCourseAnnouncement,
-  listCourseAnnouncements,
-} from "@/lib/notifications";
+import { createCourseAnnouncement, listCourseAnnouncements } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { effectiveTier } from "@/lib/subscription-core";
@@ -51,8 +48,13 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Bell-spam brake: cap announcements per course (not per user — co-teachers share it).
     await enforceRateLimit(`announce:${id}`, { name: "announce", limit: 10, windowSec: 3600 });
 
-    const { title, body, ctaUrl, publishAt, sendEmail: alsoEmail } =
-      courseAnnouncementSchema.parse(await req.json());
+    const {
+      title,
+      body,
+      ctaUrl,
+      publishAt,
+      sendEmail: alsoEmail,
+    } = courseAnnouncementSchema.parse(await req.json());
 
     const course = await prisma.course.findUnique({
       where: { id },

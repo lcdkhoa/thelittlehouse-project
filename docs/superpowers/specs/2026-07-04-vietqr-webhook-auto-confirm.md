@@ -28,9 +28,9 @@ The `Ref …` tail contains the transfer memo, which the order page sets to the 
 ## Threat model (drove every decision below)
 
 1. **Forged requests.** The payload carries no bank signature — anyone who knows the URL can POST a
-   fake "+99,000 VND … _LH<own code>" and get a free plan. → the webhook is worthless without
+   fake "+99,000 VND … \_LH<own code>" and get a free plan. → the webhook is worthless without
    authentication; all security rests on a shared secret.
-2. **Attacker-controlled memo inside a REAL notification.** The `Ref` part contains the *sender's*
+2. **Attacker-controlled memo inside a REAL notification.** The `Ref` part contains the _sender's_
    free-text memo. An attacker can transfer 1,000 VND with memo `+99,000 VND luc ... _LH<code>`;
    the genuine VCB notification then contains two `+xxx VND` strings. A naive "find `+xxx VND`
    anywhere" regex activates a 99k plan for 1k. → the amount MUST be parsed from the bank-generated

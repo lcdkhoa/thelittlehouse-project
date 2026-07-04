@@ -34,7 +34,9 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
     },
   });
 
-  const dateFmt = new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", { dateStyle: "long" });
+  const dateFmt = new Intl.DateTimeFormat(locale === "vi" ? "vi-VN" : "en-US", {
+    dateStyle: "long",
+  });
 
   return (
     <Container maxWidth="sm" sx={{ py: 6 }}>
@@ -77,7 +79,9 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
             <Typography variant="body2" color="text.secondary">
               {t("verify.completed")}
             </Typography>
-            <Typography sx={{ fontWeight: 600, textAlign: "center" }}>{cert.courseTitle}</Typography>
+            <Typography sx={{ fontWeight: 600, textAlign: "center" }}>
+              {cert.courseTitle}
+            </Typography>
             <Box sx={{ textAlign: "center", mt: 1 }}>
               <Typography variant="body2" color="text.secondary">
                 {t("verify.issuedOn")} {dateFmt.format(cert.issuedAt)}

@@ -8,7 +8,13 @@ async function main() {
   for (const id of CERT_TEMPLATE_IDS) {
     for (const language of ["vi", "en"] as const) {
       const pdf = await renderCertificate(
-        { mode: "builtin", templateId: id, accentColor: "#1e6091", logoBytes: null, signatureBytes: null },
+        {
+          mode: "builtin",
+          templateId: id,
+          accentColor: "#1e6091",
+          logoBytes: null,
+          signatureBytes: null,
+        },
         {
           studentName: language === "vi" ? "Nguyễn Văn Ánh" : "Jane Doe",
           courseTitle: language === "vi" ? "Lập trình Web cơ bản" : "Intro to Web Development",
@@ -20,8 +26,10 @@ async function main() {
           language,
         },
       );
-      if (pdf.length < 2000) throw new Error(`${id}/${language}: PDF suspiciously small (${pdf.length} bytes)`);
-      if (pdf.subarray(0, 5).toString() !== "%PDF-") throw new Error(`${id}/${language}: not a PDF`);
+      if (pdf.length < 2000)
+        throw new Error(`${id}/${language}: PDF suspiciously small (${pdf.length} bytes)`);
+      if (pdf.subarray(0, 5).toString() !== "%PDF-")
+        throw new Error(`${id}/${language}: not a PDF`);
       fs.writeFileSync(path.join(outDir, `cert-${id}-${language}.pdf`), pdf);
       console.log(`  ✓ ${id}/${language}: ${pdf.length} bytes`);
     }
@@ -46,8 +54,24 @@ async function main() {
       uploadBytes: base,
       uploadType: "pdf",
       anchors: [
-        { field: "studentName", x: 0.5, y: 0.45, fontSize: 0.06, color: "#222222", align: "center", font: "script" },
-        { field: "qr", x: 0.85, y: 0.85, fontSize: 0.12, color: "#000000", align: "center", font: "sans" },
+        {
+          field: "studentName",
+          x: 0.5,
+          y: 0.45,
+          fontSize: 0.06,
+          color: "#222222",
+          align: "center",
+          font: "script",
+        },
+        {
+          field: "qr",
+          x: 0.85,
+          y: 0.85,
+          fontSize: 0.12,
+          color: "#000000",
+          align: "center",
+          font: "sans",
+        },
       ],
     },
     {

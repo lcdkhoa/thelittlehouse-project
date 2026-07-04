@@ -18,12 +18,12 @@
 
 ## 2. Vấn đề của hệ hiện tại (audit 2026-07-03)
 
-| # | Vấn đề | Bằng chứng |
-| - | ------ | ---------- |
-| F1 | Token 1 tầng — không có tầng semantic, component gọi thẳng primitive (`indigo[600]`, `neutral.100`) | `src/styles/color.ts` (272 dòng) trộn ramp + MUI mapping |
-| F2 | ~178 mã hex rò rỉ trong 26 file ngoài `color.ts` | nặng nhất: `Header/*` (~15), `ActionButton` (8), `CoursesIndexClient` (6), `Callout`, `MathNode`, `email/templates.ts` (17) |
-| F3 | Theme là object tĩnh (`lightTheme`/`darkTheme`) — không đổi runtime được, teacher-theming sẽ phải re-create theme | `src/styles/theme.ts:302-303` |
-| F4 | Hạ tầng bán gói đã sẵn (`FEATURE_REGISTRY`, `customize_appearance` premium+) — chỉ cần mở van tùy biến | `src/configs/features.ts`, D-121 |
+| #   | Vấn đề                                                                                                            | Bằng chứng                                                                                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| F1  | Token 1 tầng — không có tầng semantic, component gọi thẳng primitive (`indigo[600]`, `neutral.100`)               | `src/styles/color.ts` (272 dòng) trộn ramp + MUI mapping                                                                    |
+| F2  | ~178 mã hex rò rỉ trong 26 file ngoài `color.ts`                                                                  | nặng nhất: `Header/*` (~15), `ActionButton` (8), `CoursesIndexClient` (6), `Callout`, `MathNode`, `email/templates.ts` (17) |
+| F3  | Theme là object tĩnh (`lightTheme`/`darkTheme`) — không đổi runtime được, teacher-theming sẽ phải re-create theme | `src/styles/theme.ts:302-303`                                                                                               |
+| F4  | Hạ tầng bán gói đã sẵn (`FEATURE_REGISTRY`, `customize_appearance` premium+) — chỉ cần mở van tùy biến            | `src/configs/features.ts`, D-121                                                                                            |
 
 ## 3. Kiến trúc token 3 tầng (direction-agnostic — áp dụng cho mọi hướng)
 
@@ -54,24 +54,24 @@ Quy tắc:
 
 ## 4. Ba hướng bản sắc (chờ chọn)
 
-| | A · **Gốm** | B · **Nhà Nhỏ** | C · **Mực Tím** (khuyến nghị) |
-| - | - | - | - |
-| Chất liệu | Men lam Bát Tràng: cobalt trên trắng sứ, accent hồng chín | Tên "littlehouse": xanh thông, giấy linen, đỏ son, rơm vàng | Mực tím bút máy học trò: tím đậm, phấn hồng, phấn vàng, giấy vở |
-| Primary | `#2B50C7` | `#1F5C43` | `#5633AE` |
-| Fonts (display/body/mono) | Archivo / Plus Jakarta Sans / IBM Plex Mono | Lora (serif) / Nunito Sans / IBM Plex Mono | Bricolage Grotesque / Manrope / IBM Plex Mono |
-| Mạnh | Tin cậy phụ huynh, contrast tốt | Bản sắc gắn tên thương hiệu, gold=Ultra tự nhiên | Cân bằng Gen-Z + premium, câu chuyện marketing sẵn |
-| Yếu | Gần họ xanh Lumen cũ → ít "mới" | Serif hơi "người lớn" với HS | Cần kỷ luật neutral; phấn hồng chỉ dùng badge/chip |
+|                           | A · **Gốm**                                               | B · **Nhà Nhỏ**                                             | C · **Mực Tím** (khuyến nghị)                                   |
+| ------------------------- | --------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------- |
+| Chất liệu                 | Men lam Bát Tràng: cobalt trên trắng sứ, accent hồng chín | Tên "littlehouse": xanh thông, giấy linen, đỏ son, rơm vàng | Mực tím bút máy học trò: tím đậm, phấn hồng, phấn vàng, giấy vở |
+| Primary                   | `#2B50C7`                                                 | `#1F5C43`                                                   | `#5633AE`                                                       |
+| Fonts (display/body/mono) | Archivo / Plus Jakarta Sans / IBM Plex Mono               | Lora (serif) / Nunito Sans / IBM Plex Mono                  | Bricolage Grotesque / Manrope / IBM Plex Mono                   |
+| Mạnh                      | Tin cậy phụ huynh, contrast tốt                           | Bản sắc gắn tên thương hiệu, gold=Ultra tự nhiên            | Cân bằng Gen-Z + premium, câu chuyện marketing sẵn              |
+| Yếu                       | Gần họ xanh Lumen cũ → ít "mới"                           | Serif hơi "người lớn" với HS                                | Cần kỷ luật neutral; phấn hồng chỉ dùng badge/chip              |
 
 Chi tiết swatch + mockup light/dark: xem Direction Book artifact.
 
 ## 5. Roadmap
 
-| Phase | Nội dung | Ghi chú |
-| ----- | -------- | ------- |
-| 0 | Finalize spec hướng được chọn: ramp 50→950, semantic map, type scale, kiểm contrast AA; viết lại `design_philosophy.md` v2; Decision Log | docs only |
-| 1 | Nền móng token: `brand.config.ts` + tầng semantic + MUI 9 `cssVariables`; alias token cũ→mới để UI chạy như cũ; dọn 178 hex rò rỉ | **không đổi giao diện**; build/lint xanh |
-| 2 | Học sinh: Landing, /courses, course detail, player | mặt tiền premium |
-| 3 | Giáo viên: /teach, BlockEditor toolbar, LessonEditor drawer, QuizEditor | tinh gọn, focus-mode |
-| 4 | Bán hàng: /pricing, UpgradeModal, lock badge; nâng `customize_appearance` thành bộ tùy biến khoá học (accent+banner+nền) | feature bán gói |
+| Phase | Nội dung                                                                                                                                 | Ghi chú                                  |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| 0     | Finalize spec hướng được chọn: ramp 50→950, semantic map, type scale, kiểm contrast AA; viết lại `design_philosophy.md` v2; Decision Log | docs only                                |
+| 1     | Nền móng token: `brand.config.ts` + tầng semantic + MUI 9 `cssVariables`; alias token cũ→mới để UI chạy như cũ; dọn 178 hex rò rỉ        | **không đổi giao diện**; build/lint xanh |
+| 2     | Học sinh: Landing, /courses, course detail, player                                                                                       | mặt tiền premium                         |
+| 3     | Giáo viên: /teach, BlockEditor toolbar, LessonEditor drawer, QuizEditor                                                                  | tinh gọn, focus-mode                     |
+| 4     | Bán hàng: /pricing, UpgradeModal, lock badge; nâng `customize_appearance` thành bộ tùy biến khoá học (accent+banner+nền)                 | feature bán gói                          |
 
 Nguyên tắc mỗi phase: light/dark đạt AA, `prefers-reduced-motion`, i18n vi/en cho mọi chữ, không thêm dependency, build + lint xanh.

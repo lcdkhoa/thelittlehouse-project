@@ -17,11 +17,7 @@ export function certFileKey(certId: string): string {
   return `certs/issued/${certId}.pdf`;
 }
 
-export function brandingKey(
-  courseId: string,
-  kind: "logo" | "signature",
-  ext: string,
-): string {
+export function brandingKey(courseId: string, kind: "logo" | "signature", ext: string): string {
   return `certs/branding/${courseId}/${kind}-${randomUUID()}.${ext}`;
 }
 

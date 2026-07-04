@@ -53,15 +53,15 @@ template + env placement" layer. Four units:
 
 ### File-level map (units, purpose, dependencies)
 
-| Unit | File | Purpose | Depends on |
-|---|---|---|---|
-| Template registry | `src/configs/cert-templates.ts` (new) | Declares the 3 built-in templates (id, label, draw fn ref, anchor slots) | pdf-lib draw helpers |
-| Generator core | `src/lib/cert-generator.ts` (rewrite) | `renderCertificate(config, data) → Buffer`; dispatches builtin/custom | pdf-lib, fontkit, qrcode |
-| Builtin renderers | `src/lib/cert-templates/*.ts` (new) | One draw fn per built-in template | generator core helpers |
-| Custom renderer | `src/lib/cert-generator.ts` | Overlay text/QR onto uploaded image/PDF via normalized anchors | pdf-lib |
-| Cert service | `src/lib/cert-service.ts` (rewrite) | `checkAndIssueCert`: gate → snapshot → render → upload → persist → notify | generator, storage, entitlements, notifications |
-| Storage | `src/utils/cert-storage.ts` (extend) | R2 keys for issued PDFs + uploaded templates + branding assets; presigned URLs | cloudflare-bucket |
-| Verification | `src/app/verify/[code]/page.tsx` (new) | Public page reading `Certificate` by code | prisma |
+| Unit              | File                                   | Purpose                                                                        | Depends on                                      |
+| ----------------- | -------------------------------------- | ------------------------------------------------------------------------------ | ----------------------------------------------- |
+| Template registry | `src/configs/cert-templates.ts` (new)  | Declares the 3 built-in templates (id, label, draw fn ref, anchor slots)       | pdf-lib draw helpers                            |
+| Generator core    | `src/lib/cert-generator.ts` (rewrite)  | `renderCertificate(config, data) → Buffer`; dispatches builtin/custom          | pdf-lib, fontkit, qrcode                        |
+| Builtin renderers | `src/lib/cert-templates/*.ts` (new)    | One draw fn per built-in template                                              | generator core helpers                          |
+| Custom renderer   | `src/lib/cert-generator.ts`            | Overlay text/QR onto uploaded image/PDF via normalized anchors                 | pdf-lib                                         |
+| Cert service      | `src/lib/cert-service.ts` (rewrite)    | `checkAndIssueCert`: gate → snapshot → render → upload → persist → notify      | generator, storage, entitlements, notifications |
+| Storage           | `src/utils/cert-storage.ts` (extend)   | R2 keys for issued PDFs + uploaded templates + branding assets; presigned URLs | cloudflare-bucket                               |
+| Verification      | `src/app/verify/[code]/page.tsx` (new) | Public page reading `Certificate` by code                                      | prisma                                          |
 
 ---
 
@@ -184,15 +184,15 @@ never breaks the completion response (as today).
 All under the existing helpers (`jsonOk`/`jsonError`/`handleApiError`,
 `requirePermission`, `runtime="nodejs"`, `dynamic="force-dynamic"`).
 
-| Route | Method | Purpose | Auth/gate |
-|---|---|---|---|
-| `/api/courses/[id]/certificate` | `GET`/`PUT` | Read/save cert config | owner + `course_certificate` |
-| `/api/courses/[id]/certificate/upload` | `POST` | Upload custom template / branding assets to R2 | owner + gate |
-| `/api/courses/[id]/certificate/preview` | `GET` | Render a sample cert (dummy name) for the editor preview | owner + gate |
-| `/api/courses/[id]/certificate/revoke-request` | `POST` | Teacher submits revocation request (certId + reason) → email + notify admins, create `CertRevocationRequest` | owner |
-| `/api/account/certs/[courseId]` | `GET` | Learner download (presigned R2 URL); now sourced from `Certificate`; 410 if revoked | learner (enrolled) |
-| `/api/admin/certificates/[code]/revoke` | `PATCH` | Admin approve/reject a request → set `revoked`, `AdminAuditLog`, notify teacher + learner | admin |
-| `/verify/[code]` (page, not API) | `GET` | Public verification page | none (public) |
+| Route                                          | Method      | Purpose                                                                                                      | Auth/gate                    |
+| ---------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------- |
+| `/api/courses/[id]/certificate`                | `GET`/`PUT` | Read/save cert config                                                                                        | owner + `course_certificate` |
+| `/api/courses/[id]/certificate/upload`         | `POST`      | Upload custom template / branding assets to R2                                                               | owner + gate                 |
+| `/api/courses/[id]/certificate/preview`        | `GET`       | Render a sample cert (dummy name) for the editor preview                                                     | owner + gate                 |
+| `/api/courses/[id]/certificate/revoke-request` | `POST`      | Teacher submits revocation request (certId + reason) → email + notify admins, create `CertRevocationRequest` | owner                        |
+| `/api/account/certs/[courseId]`                | `GET`       | Learner download (presigned R2 URL); now sourced from `Certificate`; 410 if revoked                          | learner (enrolled)           |
+| `/api/admin/certificates/[code]/revoke`        | `PATCH`     | Admin approve/reject a request → set `revoked`, `AdminAuditLog`, notify teacher + learner                    | admin                        |
+| `/verify/[code]` (page, not API)               | `GET`       | Public verification page                                                                                     | none (public)                |
 
 ---
 

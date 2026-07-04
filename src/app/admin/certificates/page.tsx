@@ -33,5 +33,11 @@ export default async function AdminCertificatesPage() {
   }));
 
   const t = await getT();
-  return <RevocationQueue items={items} title={t("admin.certificates.title")} subtitle={t("admin.certificates.subtitle")} />;
+  return (
+    <RevocationQueue
+      items={items}
+      title={t("admin.certificates.title")}
+      subtitle={t("admin.certificates.subtitle")}
+    />
+  );
 }

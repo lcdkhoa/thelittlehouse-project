@@ -169,7 +169,8 @@ export default function AssignmentSubmit({
           body: fd,
         });
         const json = await res.json();
-        if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.assignment.uploadError"));
+        if (!res.ok || !json.success)
+          throw new Error(json.error ?? t("courses.assignment.uploadError"));
         added.push(json.data);
       }
       setFiles((f) => [...f, ...added]);
@@ -194,7 +195,8 @@ export default function AssignmentSubmit({
         }),
       });
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.assignment.submitError"));
+      if (!res.ok || !json.success)
+        throw new Error(json.error ?? t("courses.assignment.submitError"));
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("courses.assignment.submitError"));
@@ -249,14 +251,15 @@ export default function AssignmentSubmit({
 
       {/* Submission form */}
       {editing && (canEdit || !submission) && !closed ? (
-        <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderRadius: `${tokens.radius.lg}px` }}>
+        <Paper
+          variant="outlined"
+          sx={{ p: { xs: 2, md: 3 }, borderRadius: `${tokens.radius.lg}px` }}
+        >
           <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
             {t("courses.assignment.yourWork")}
           </Typography>
 
-          {allowsText ? (
-            <SubmissionEditor initialContent={content} onChange={setContent} />
-          ) : null}
+          {allowsText ? <SubmissionEditor initialContent={content} onChange={setContent} /> : null}
 
           {allowsFile ? (
             <Box sx={{ mt: allowsText ? 2 : 0 }}>
@@ -275,7 +278,11 @@ export default function AssignmentSubmit({
               >
                 {uploading ? t("courses.assignment.uploading") : t("courses.assignment.addFiles")}
               </Button>
-              <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.75 }}>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: "block", mt: 0.75 }}
+              >
                 {t("courses.assignment.fileHint", {
                   count: assignment.maxFiles,
                   size: assignment.maxFileSizeMB,
@@ -457,7 +464,13 @@ function FileList({
         >
           <AttachFileOutlined sx={{ fontSize: 18, color: "text.secondary" }} />
           {f.url ? (
-            <MuiLink href={f.url} target="_blank" rel="noopener" sx={{ flex: 1, minWidth: 0 }} noWrap>
+            <MuiLink
+              href={f.url}
+              target="_blank"
+              rel="noopener"
+              sx={{ flex: 1, minWidth: 0 }}
+              noWrap
+            >
               {f.name}
             </MuiLink>
           ) : (
@@ -466,12 +479,22 @@ function FileList({
             </Typography>
           )}
           {f.url ? (
-            <IconButton size="small" component="a" href={f.url} target="_blank" aria-label={t("courses.assignment.download")}>
+            <IconButton
+              size="small"
+              component="a"
+              href={f.url}
+              target="_blank"
+              aria-label={t("courses.assignment.download")}
+            >
               <DownloadOutlined fontSize="small" />
             </IconButton>
           ) : null}
           {onRemove ? (
-            <IconButton size="small" onClick={() => onRemove(i)} aria-label={t("courses.assignment.removeFile")}>
+            <IconButton
+              size="small"
+              onClick={() => onRemove(i)}
+              aria-label={t("courses.assignment.removeFile")}
+            >
               <DeleteOutlined fontSize="small" />
             </IconButton>
           ) : null}

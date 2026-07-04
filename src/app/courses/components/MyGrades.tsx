@@ -73,7 +73,10 @@ export default function MyGrades({ courseId }: { courseId: string }) {
         ) : items.length === 0 ? (
           <ModernAlert severity="info">{t("courses.grades.empty")}</ModernAlert>
         ) : (
-          <Paper variant="outlined" sx={{ borderRadius: `${tokens.radius.lg}px`, overflow: "hidden" }}>
+          <Paper
+            variant="outlined"
+            sx={{ borderRadius: `${tokens.radius.lg}px`, overflow: "hidden" }}
+          >
             {items.map((item, i) => {
               const cell = cells[item.lessonId];
               const graded = cell?.score != null;

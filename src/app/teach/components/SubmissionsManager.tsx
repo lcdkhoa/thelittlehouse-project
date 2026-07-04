@@ -134,7 +134,10 @@ export default function SubmissionsManager({
         status,
       };
       if (rubric) {
-        body.rubricScores = rubric.criteria.map((c, i) => ({ title: c.title, score: scores[i] ?? 0 }));
+        body.rubricScores = rubric.criteria.map((c, i) => ({
+          title: c.title,
+          score: scores[i] ?? 0,
+        }));
       }
       const res = await fetch(`/api/submissions/${active.id}`, {
         method: "PATCH",
@@ -177,7 +180,11 @@ export default function SubmissionsManager({
       key: "status",
       title: t("teach.submissions.status"),
       renderFn: (r) => (
-        <Chip size="small" color={STATUS_COLOR[r.status]} label={t(`teach.submissions.status${r.status}`)} />
+        <Chip
+          size="small"
+          color={STATUS_COLOR[r.status]}
+          label={t(`teach.submissions.status${r.status}`)}
+        />
       ),
     },
     {
@@ -207,7 +214,9 @@ export default function SubmissionsManager({
   ];
 
   return (
-    <Box sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}>
+    <Box
+      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
+    >
       <Button
         component={Link}
         href={`/teach/lessons/${lessonId}`}
@@ -247,7 +256,12 @@ export default function SubmissionsManager({
         title={t("teach.submissions.drawerTitle")}
         footer={
           <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
-            <Button color="warning" variant="outlined" onClick={() => grade_("RETURNED")} disabled={busy}>
+            <Button
+              color="warning"
+              variant="outlined"
+              onClick={() => grade_("RETURNED")}
+              disabled={busy}
+            >
               {t("teach.submissions.returnForRevision")}
             </Button>
             <Button variant="contained" onClick={() => grade_("GRADED")} disabled={busy}>
@@ -273,7 +287,9 @@ export default function SubmissionsManager({
                   {t("teach.submissions.noText")}
                 </Typography>
               ) : (
-                <Box sx={{ display: "flow-root", fontSize: "0.95rem" }}>{renderDoc(active.content)}</Box>
+                <Box sx={{ display: "flow-root", fontSize: "0.95rem" }}>
+                  {renderDoc(active.content)}
+                </Box>
               )}
               {active.attachments.length ? (
                 <Box sx={{ mt: 1.5 }}>
@@ -283,14 +299,32 @@ export default function SubmissionsManager({
                       <Stack
                         key={a.key}
                         direction="row"
-                        sx={{ alignItems: "center", gap: 1, px: 1.25, py: 0.75, borderRadius: `${tokens.radius.sm}px`, bgcolor: "action.hover" }}
+                        sx={{
+                          alignItems: "center",
+                          gap: 1,
+                          px: 1.25,
+                          py: 0.75,
+                          borderRadius: `${tokens.radius.sm}px`,
+                          bgcolor: "action.hover",
+                        }}
                       >
                         <AttachFileOutlined sx={{ fontSize: 18, color: "text.secondary" }} />
-                        <MuiLink href={a.url ?? "#"} target="_blank" rel="noopener" sx={{ flex: 1, minWidth: 0 }} noWrap>
+                        <MuiLink
+                          href={a.url ?? "#"}
+                          target="_blank"
+                          rel="noopener"
+                          sx={{ flex: 1, minWidth: 0 }}
+                          noWrap
+                        >
                           {a.name}
                         </MuiLink>
                         {a.url ? (
-                          <MuiLink href={a.url} target="_blank" rel="noopener" aria-label={t("teach.submissions.download")}>
+                          <MuiLink
+                            href={a.url}
+                            target="_blank"
+                            rel="noopener"
+                            aria-label={t("teach.submissions.download")}
+                          >
                             <DownloadOutlined fontSize="small" />
                           </MuiLink>
                         ) : null}
@@ -333,7 +367,9 @@ export default function SubmissionsManager({
                   <ModernTextField
                     type="number"
                     value={grade}
-                    onChange={(e) => setGrade(Math.max(0, Math.min(maxPoints, Number(e.target.value))))}
+                    onChange={(e) =>
+                      setGrade(Math.max(0, Math.min(maxPoints, Number(e.target.value))))
+                    }
                     sx={{ width: 160 }}
                   />
                 </Box>

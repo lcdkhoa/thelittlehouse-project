@@ -19,7 +19,9 @@ export async function GET(req: NextRequest) {
         where: { userId: authUser.id },
         select: {
           enrolledAt: true,
-          course: { select: { id: true, title: true, slug: true, coverImage: true, excerpt: true } },
+          course: {
+            select: { id: true, title: true, slug: true, coverImage: true, excerpt: true },
+          },
         },
         orderBy: { enrolledAt: "desc" },
       }),
