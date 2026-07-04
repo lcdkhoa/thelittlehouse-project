@@ -10,6 +10,9 @@ import {
   useRef,
   useState,
 } from "react";
+import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
+
+type Media = { url: string; kind: "IMAGE" | "VIDEO" };
 
 /**
  * Matching question UI: two equal-width columns of cards. Each card has a
@@ -36,6 +39,8 @@ function shuffleArr<T>(arr: T[]): T[] {
 export default function MatchingField({
   lefts,
   rights: rightsProp,
+  leftsMedia = [],
+  rightsMedia: rightsMediaProp = [],
   value,
   disabled = false,
   onSet,
@@ -43,6 +48,8 @@ export default function MatchingField({
 }: {
   lefts: string[];
   rights: string[];
+  leftsMedia?: (Media | null)[];
+  rightsMedia?: (Media | null)[];
   value: string[];
   disabled?: boolean;
   onSet: (leftIndex: number, rightValue: string) => void;
@@ -51,8 +58,15 @@ export default function MatchingField({
   const theme = useTheme();
   // Shuffle the right column once on mount so its order differs from the authored
   // order (and from the left column). Stable across re-renders — answers are keyed
-  // by right TEXT, so reordering display never affects grading.
-  const [rights] = useState(() => shuffleArr(rightsProp));
+  // by right TEXT, so reordering display never affects grading. Shuffle a shared
+  // index order so each right's media (rightsMedia) stays aligned with its text.
+  const [{ rights, rightsMedia }] = useState(() => {
+    const order = shuffleArr(rightsProp.map((_, i) => i));
+    return {
+      rights: order.map((i) => rightsProp[i]),
+      rightsMedia: order.map((i) => rightsMediaProp[i] ?? null),
+    };
+  });
   const containerRef = useRef<HTMLDivElement | null>(null);
   const leftDots = useRef<(HTMLElement | null)[]>([]);
   const rightDots = useRef<(HTMLElement | null)[]>([]);
@@ -243,7 +257,7 @@ export default function MatchingField({
     };
   };
 
-  const card = (col: Side, index: number, text: string) => (
+  const card = (col: Side, index: number, text: string, media: Media | null) => (
     <Box
       sx={{
         position: "relative",
@@ -260,12 +274,15 @@ export default function MatchingField({
         zIndex: 1,
       }}
     >
-      <Typography
-        variant="body2"
-        sx={{ fontSize: { xs: "0.85rem", sm: "0.95rem" }, lineHeight: 1.5 }}
-      >
-        {text}
-      </Typography>
+      <Box sx={{ minWidth: 0, width: "100%" }}>
+        <Typography
+          variant="body2"
+          sx={{ fontSize: { xs: "0.85rem", sm: "0.95rem" }, lineHeight: 1.5 }}
+        >
+          {text}
+        </Typography>
+        {media ? <QuizFieldMedia media={media} maxHeight={110} /> : null}
+      </Box>
       <Box
         data-dot={`${col}-${index}`}
         ref={(el: HTMLElement | null) => {
@@ -296,8 +313,8 @@ export default function MatchingField({
       >
         {lefts.map((left, i) => (
           <Fragment key={i}>
-            {card("L", i, left)}
-            {card("R", i, rights[i] ?? "")}
+            {card("L", i, left, leftsMedia[i] ?? null)}
+            {card("R", i, rights[i] ?? "", rightsMedia[i] ?? null)}
           </Fragment>
         ))}
       </Box>

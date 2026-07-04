@@ -10,6 +10,9 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { QUESTION_TYPES } from "@/lib/validation";
 import { tokens } from "@/styles/color";
 
+// Media attached to a bank question/answer (quiz_media, D-140).
+type BankMedia = { url: string; kind: "IMAGE" | "VIDEO" } | null;
+
 export interface BankQuestionFull {
   id: string;
   prompt: string;
@@ -17,10 +20,12 @@ export interface BankQuestionFull {
   points: number;
   explanation: string | null;
   tags: string[];
-  options: { text: string; isCorrect: boolean }[];
+  mediaUrl?: string | null;
+  mediaKind?: string | null;
+  options: { text: string; isCorrect: boolean; mediaUrl?: string | null; mediaKind?: string | null }[];
   data?: {
     blanks?: { accept: string[] }[];
-    pairs?: { left: string; right: string }[];
+    pairs?: { left: string; right: string; leftMedia?: BankMedia; rightMedia?: BankMedia }[];
     matchPartial?: boolean;
   } | null;
 }

@@ -180,6 +180,33 @@ decision-log update (§7 here + D-89 umbrella in the north star).
       image (click → lightbox dialog). No rich text, no math.
 - [x] i18n (`courses.discussion.attachImage` / `imageUploadError` / `imageTitle`).
 
+### Phase F — Quiz media (image/video on questions & answers) 🟢 (done — D-140)
+
+Later addition (not in the original A–E plan). **Diverges from A4** on purpose: quiz media uses
+**dedicated DB columns**, not the inline `$…$`-style marker A4 chose for math (owner picked the
+column model for clean separation). Premium gate `quiz_media` (false/true/true).
+
+- [x] Schema: additive nullable `mediaUrl String?` + `mediaKind QuizMediaKind?` (`IMAGE`/`VIDEO`) on
+      `Question`, `QuestionOption`, `BankQuestion`, `BankQuestionOption`; matching-pair media in the
+      existing `Question.data` JSON (`pairs[].leftMedia`/`rightMedia = {url,kind}`). Migration
+      `20260704060000_quiz_media` (additive) via `db:migrate:deploy`.
+- [x] One media slot per field. Image = Cloudinary (reuses `ImagePickerDialog` +
+      `POST /api/media/upload-image`); video = YouTube/Vimeo/direct URL rendered by the shared
+      `VideoEmbed`. Fields: prompt, choice/true-false answers, matching pair left+right. **Explanation
+      is formula-only** (single question-level slot; explanation surfaces via the submit result, so a
+      separate slot would need grader plumbing — deferred).
+- [x] Gate `quiz_media` (registry+seed+`check-feature-sync`); `requireFeature` on quiz `PUT` + bank
+      create/`PATCH` only when the payload carries media (`questionsUseMedia()` helper) — clearing is
+      free (module_access_lock pattern).
+- [x] Matching stays **graded by text value** (media decorative → grader unchanged). Learner `GET`
+      carries media as parallel arrays (`lefts`/`leftsMedia`, shuffled `rights`/`rightsMedia`);
+      `MatchingField` shuffles a shared index order so each right's media stays aligned.
+- [x] UI: the per-field standalone formula icon → one **"Chèn"** button + menu (Công thức / Ảnh /
+      Video, image/video lock-badged via `useFeature`); `MediaThumb` preview+remove; video paste-URL
+      dialog with live `VideoEmbed` preview. Shared render component `src/components/quiz/QuizFieldMedia.tsx`
+      (editor + player).
+- [x] i18n vi/en (`teach.quiz.insert.*`, `features.names.quiz_media`).
+
 ## 7. Decision log (this epic)
 
 Append-only. Umbrella entry in the north star is **D-89**; granular decisions here.
@@ -192,6 +219,7 @@ Append-only. Umbrella entry in the north star is **D-89**; granular decisions he
 | A4  | 2026-06-28 | **Quiz keeps plain-string fields; math via inline `$…$` LaTeX rendered at display, not a block editor.**                                                                                                                                                                                                                  | Preserves the quiz data model + grader; matches Moodle/Canvas convention. User agreed.                                                          |
 | A5  | 2026-06-28 | **Discussion gets a single lightweight image attach (chat-style), no rich text/math.**                                                                                                                                                                                                                                    | Discussion is for Q&A, not data sharing (user constraint). Minimal schema change (`imageUrl`).                                                  |
 | B1  | 2026-06-29 | **Math input UX = Word-style floating structure menu; MathLive's on-screen virtual keyboard is disabled.** Refines A2 (keeps MathLive as the field + LaTeX interchange + KaTeX render — only the input affordance changes). Floating toolbar inserts LaTeX templates with `#?` placeholders; physical typing still works. | User: the virtual keyboard is cumbersome; Word's point-and-click structures are clearer. No storage/render change — MathLive still emits LaTeX. |
+| F1  | 2026-07-04 | **Quiz media (image/video on questions & answers) = dedicated DB columns, not inline markers — diverges from A4.** `mediaUrl`+`mediaKind` on `Question`/`QuestionOption`/bank mirrors; matching-pair media in `Question.data` JSON. Premium gate `quiz_media`; explanation formula-only; matching graded by text (media decorative). Single "Chèn" menu replaces the per-field formula icon. See north-star **D-140**. | Owner chose the column model over the `$…$` marker convention for clean separation + simpler render. Media purely visual → grader/attempt snapshot untouched; explanation slot deferred (needs submit-result plumbing). |
 
 ## 8. Phase E — DEFERRED (TODO, do not start without sign-off)
 

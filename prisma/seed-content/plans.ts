@@ -224,6 +224,16 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "quiz_media",
+    name: "Chèn ảnh/video vào câu hỏi & đáp án",
+    category: "Soạn thảo",
+    icon: "PermMediaOutlined",
+    order: 19,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -253,6 +263,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     quiz_random_pool: { enabled: true },
     co_teachers_per_course: { enabled: true, value: "1" },
     live_sessions: { enabled: true },
+    quiz_media: { enabled: true },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -274,6 +285,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     announcement_email: { enabled: true },
     co_teachers_per_course: { enabled: true, value: "5" },
     live_sessions: { enabled: true },
+    quiz_media: { enabled: true },
   },
 };
 

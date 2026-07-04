@@ -2,10 +2,14 @@ import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth, requirePermission } from "@/lib/auth";
-import { requireWithin } from "@/lib/entitlements";
+import { requireFeature, requireWithin } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
-import { bankListQuerySchema, bankQuestionCreateSchema } from "@/lib/validation";
+import {
+  bankListQuerySchema,
+  bankQuestionCreateSchema,
+  questionsUseMedia,
+} from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,6 +58,10 @@ export async function POST(req: NextRequest) {
     const used = await prisma.bankQuestion.count({ where: { ownerId: user.id } });
     await requireWithin(req, FEATURES.QUESTION_BANK_SIZE, used);
 
+    // Image/video on the question/answers is premium+ (quiz_media). Only gate
+    // when media is present.
+    if (questionsUseMedia([data])) await requireFeature(req, FEATURES.QUIZ_MEDIA);
+
     const created = await prisma.bankQuestion.create({
       data: {
         ownerId: user.id,
@@ -63,11 +71,15 @@ export async function POST(req: NextRequest) {
         points: data.points,
         tags: data.tags,
         data: data.data ? (data.data as Prisma.InputJsonValue) : Prisma.JsonNull,
+        mediaUrl: data.mediaUrl ?? null,
+        mediaKind: data.mediaKind ?? null,
         options: {
           create: data.options.map((o, i) => ({
             text: o.text,
             isCorrect: o.isCorrect,
             sortOrder: i,
+            mediaUrl: o.mediaUrl ?? null,
+            mediaKind: o.mediaKind ?? null,
           })),
         },
       },

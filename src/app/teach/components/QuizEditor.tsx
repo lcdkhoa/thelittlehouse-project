@@ -2,10 +2,14 @@
 
 import {
   Add,
+  AddCircleOutlined,
   CalculateOutlined,
+  Close,
   DeleteOutlined,
+  ImageOutlined,
   LockOutlined,
   UploadFileOutlined,
+  VideocamOutlined,
 } from "@mui/icons-material";
 import {
   Box,
@@ -16,6 +20,9 @@ import {
   FormControlLabel,
   IconButton,
   InputAdornment,
+  ListItemIcon,
+  ListItemText,
+  Menu,
   MenuItem,
   Paper,
   Radio,
@@ -26,6 +33,8 @@ import {
 } from "@mui/material";
 import MathText, { hasMath } from "@/components/BlockEditor/render/MathText";
 import MathInputDialog from "@/components/quiz/MathInputDialog";
+import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
+import VideoEmbed from "@/components/content/VideoEmbed";
 import { AUTOSAVE_DEFAULT_INTERVAL, clampInterval } from "@/lib/autosave-pref";
 import ModernTextField from "@/components/ModernTextField";
 import ModernDialog from "@/components/ModernDialog";
@@ -43,11 +52,17 @@ import { apiFetch } from "@/lib/api-fetch";
 import { QUESTION_TYPES } from "@/lib/validation";
 import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
 
-type Option = { text: string; isCorrect: boolean };
+// One image/video attachment (quiz_media, D-140). url = Cloudinary image or
+// YouTube/Vimeo/direct video URL; kind drives how the player renders it.
+type Media = { url: string; kind: "IMAGE" | "VIDEO" };
+type Option = { text: string; isCorrect: boolean; media: Media | null };
 // FILL_BLANK: one blank per entry; `accept` holds accepted answers joined by "|".
 type Blank = { accept: string };
-type Pair = { left: string; right: string };
+type Pair = { left: string; right: string; leftMedia: Media | null; rightMedia: Media | null };
 type TFn = (key: string, params?: Record<string, string | number>) => string;
+
+/** Opens the media picker (image dialog or video-URL dialog) for a field. */
+type OpenMediaPicker = (kind: "IMAGE" | "VIDEO", onPick: (url: string) => void) => void;
 
 /** Live KaTeX preview shown under a quiz field when it contains `$…$` math. */
 function MathPreview({ text }: { text: string }) {
@@ -95,6 +110,7 @@ type Question = {
   explanation: string;
   // In-video checkpoint timestamp (seconds). "" = end-of-lesson question.
   atSeconds: string;
+  media: Media | null;
   options: Option[];
   blanks: Blank[];
   pairs: Pair[];
@@ -107,17 +123,162 @@ const emptyQuestion = (): Question => ({
   points: 1,
   explanation: "",
   atSeconds: "",
+  media: null,
   options: [
-    { text: "", isCorrect: true },
-    { text: "", isCorrect: false },
+    { text: "", isCorrect: true, media: null },
+    { text: "", isCorrect: false, media: null },
   ],
   blanks: [{ accept: "" }],
   pairs: [
-    { left: "", right: "" },
-    { left: "", right: "" },
+    { left: "", right: "", leftMedia: null, rightMedia: null },
+    { left: "", right: "", leftMedia: null, rightMedia: null },
   ],
   matchPartial: true,
 });
+
+/** Read a stored media pair (flat url+kind, or a nested object) into `Media | null`. */
+function toMedia(url?: string | null, kind?: string | null): Media | null {
+  return url && (kind === "IMAGE" || kind === "VIDEO") ? { url, kind } : null;
+}
+
+/** Structural equality for two media slots (used by the dirty check). */
+function mediaEq(a: Media | null, b: Media | null): boolean {
+  return (a?.url ?? null) === (b?.url ?? null) && (a?.kind ?? null) === (b?.kind ?? null);
+}
+
+/**
+ * Single "Chèn" (insert) button that opens a menu of insert actions — formula
+ * (always available) + image/video (gated by quiz_media). Replaces the former
+ * standalone formula icon on every quiz field.
+ */
+function InsertMenu({
+  onFormula,
+  onImage,
+  onVideo,
+  canMedia,
+  onLockedMedia,
+  mediaEnabled = true,
+  t,
+}: {
+  onFormula: () => void;
+  onImage: () => void;
+  onVideo: () => void;
+  canMedia: boolean;
+  onLockedMedia: () => void;
+  // false = formula-only field (e.g. explanation, which has no media slot).
+  mediaEnabled?: boolean;
+  t: TFn;
+}) {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const run = (fn: () => void) => {
+    setAnchor(null);
+    fn();
+  };
+  return (
+    <>
+      <Tooltip title={t("teach.quiz.insert.button")} arrow>
+        <IconButton
+          size="small"
+          aria-label={t("teach.quiz.insert.button")}
+          onClick={(e) => setAnchor(e.currentTarget)}
+          sx={{ color: "text.secondary" }}
+        >
+          <AddCircleOutlined fontSize="small" />
+        </IconButton>
+      </Tooltip>
+      <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
+        <MenuItem onClick={() => run(onFormula)}>
+          <ListItemIcon>
+            <CalculateOutlined fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{t("teach.quiz.insert.formula")}</ListItemText>
+        </MenuItem>
+        {mediaEnabled ? (
+          <MenuItem onClick={() => run(canMedia ? onImage : onLockedMedia)}>
+            <ListItemIcon>
+              {canMedia ? <ImageOutlined fontSize="small" /> : <LockOutlined fontSize="small" />}
+            </ListItemIcon>
+            <ListItemText>{t("teach.quiz.insert.image")}</ListItemText>
+          </MenuItem>
+        ) : null}
+        {mediaEnabled ? (
+          <MenuItem onClick={() => run(canMedia ? onVideo : onLockedMedia)}>
+            <ListItemIcon>
+              {canMedia ? <VideocamOutlined fontSize="small" /> : <LockOutlined fontSize="small" />}
+            </ListItemIcon>
+            <ListItemText>{t("teach.quiz.insert.video")}</ListItemText>
+          </MenuItem>
+        ) : null}
+      </Menu>
+    </>
+  );
+}
+
+/** Compact preview of an attached image/video + a remove button. */
+function MediaThumb({
+  media,
+  onRemove,
+  t,
+}: {
+  media: Media | null;
+  onRemove: () => void;
+  t: TFn;
+}) {
+  if (!media) return null;
+  return (
+    <Box
+      sx={{
+        mt: 1,
+        position: "relative",
+        display: "inline-flex",
+        maxWidth: "100%",
+        borderRadius: 1.5,
+        border: "1px solid",
+        borderColor: "divider",
+        overflow: "hidden",
+        bgcolor: "background.paper",
+      }}
+    >
+      {media.kind === "IMAGE" ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={media.url}
+          alt=""
+          style={{ maxHeight: 120, maxWidth: 220, objectFit: "contain", display: "block" }}
+        />
+      ) : (
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center", gap: 1, px: 1.5, py: 1, maxWidth: 260 }}
+        >
+          <VideocamOutlined fontSize="small" sx={{ color: "primary.main", flexShrink: 0 }} />
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="caption" sx={{ fontWeight: 700, display: "block" }}>
+              {t("teach.quiz.insert.video")}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>
+              {media.url}
+            </Typography>
+          </Box>
+        </Stack>
+      )}
+      <IconButton
+        size="small"
+        aria-label={t("teach.quiz.insert.removeMedia")}
+        onClick={onRemove}
+        sx={{
+          position: "absolute",
+          top: 2,
+          right: 2,
+          bgcolor: "background.paper",
+          "&:hover": { bgcolor: "action.hover" },
+        }}
+      >
+        <Close sx={{ fontSize: 15 }} />
+      </IconButton>
+    </Box>
+  );
+}
 
 const QuestionEditorItem = memo(
   ({
@@ -130,6 +291,9 @@ const QuestionEditorItem = memo(
     setOption,
     t,
     onOpenMathEditor,
+    canMedia,
+    onLockedMedia,
+    onOpenMediaPicker,
   }: {
     q: Question;
     qi: number;
@@ -144,11 +308,32 @@ const QuestionEditorItem = memo(
       onConfirm: (newValue: string) => void,
       inputElement: HTMLTextAreaElement | HTMLInputElement | null,
     ) => void;
+    canMedia: boolean;
+    onLockedMedia: () => void;
+    onOpenMediaPicker: OpenMediaPicker;
   }) => {
     const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
     const promptRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
     const explanationRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
     const optionRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
+    // Shared "Chèn" adornment for a text field: formula (at cursor) + image/video.
+    const fieldInsert = (
+      value: string,
+      setValue: (v: string) => void,
+      getEl: () => HTMLTextAreaElement | HTMLInputElement | null,
+      setMedia: (m: Media) => void,
+      mediaEnabled = true,
+    ) => (
+      <InsertMenu
+        t={t}
+        canMedia={canMedia}
+        onLockedMedia={onLockedMedia}
+        mediaEnabled={mediaEnabled}
+        onFormula={() => onOpenMathEditor(value, setValue, getEl())}
+        onImage={() => onOpenMediaPicker("IMAGE", (url) => setMedia({ url, kind: "IMAGE" }))}
+        onVideo={() => onOpenMediaPicker("VIDEO", (url) => setMedia({ url, kind: "VIDEO" }))}
+      />
+    );
     return (
       <Paper
         variant="outlined"
@@ -208,27 +393,19 @@ const QuestionEditorItem = memo(
                 input: {
                   endAdornment: (
                     <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.5 }}>
-                      <Tooltip title={t("teach.quiz.insertFormula")} arrow>
-                        <IconButton
-                          size="small"
-                          onClick={() =>
-                            onOpenMathEditor(
-                              q.prompt,
-                              (val) => updateQuestion(qi, { prompt: val }),
-                              promptRef.current,
-                            )
-                          }
-                          sx={{ color: "text.secondary" }}
-                        >
-                          <CalculateOutlined fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
+                      {fieldInsert(
+                        q.prompt,
+                        (val) => updateQuestion(qi, { prompt: val }),
+                        () => promptRef.current,
+                        (m) => updateQuestion(qi, { media: m }),
+                      )}
                     </InputAdornment>
                   ),
                 },
               }}
             />
             <MathPreview text={q.prompt} />
+            <MediaThumb media={q.media} onRemove={() => updateQuestion(qi, { media: null })} t={t} />
           </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
             <ModernTextField
@@ -240,13 +417,13 @@ const QuestionEditorItem = memo(
                 const patch: Partial<Question> = { type: newType };
                 if (newType === "TRUE_FALSE") {
                   patch.options = [
-                    { text: "", isCorrect: true },
-                    { text: "", isCorrect: false },
+                    { text: "", isCorrect: true, media: null },
+                    { text: "", isCorrect: false, media: null },
                   ];
                 } else if (q.type === "TRUE_FALSE") {
                   patch.options = [
-                    { text: "", isCorrect: true },
-                    { text: "", isCorrect: false },
+                    { text: "", isCorrect: true, media: null },
+                    { text: "", isCorrect: false, media: null },
                   ];
                 }
                 updateQuestion(qi, patch);
@@ -287,6 +464,9 @@ const QuestionEditorItem = memo(
               updateQuestion={updateQuestion}
               t={t}
               onOpenMathEditor={onOpenMathEditor}
+              canMedia={canMedia}
+              onLockedMedia={onLockedMedia}
+              onOpenMediaPicker={onOpenMediaPicker}
             />
           ) : (
             <>
@@ -333,27 +513,23 @@ const QuestionEditorItem = memo(
                                   position="end"
                                   sx={{ alignSelf: "flex-start", mt: 0.25 }}
                                 >
-                                  <Tooltip title={t("teach.quiz.insertFormula")} arrow>
-                                    <IconButton
-                                      size="small"
-                                      onClick={() =>
-                                        onOpenMathEditor(
-                                          o.text,
-                                          (val) => setOption(qi, oi, { text: val }),
-                                          optionRefs.current[oi],
-                                        )
-                                      }
-                                      sx={{ color: "text.secondary" }}
-                                    >
-                                      <CalculateOutlined fontSize="small" />
-                                    </IconButton>
-                                  </Tooltip>
+                                  {fieldInsert(
+                                    o.text,
+                                    (val) => setOption(qi, oi, { text: val }),
+                                    () => optionRefs.current[oi],
+                                    (m) => setOption(qi, oi, { media: m }),
+                                  )}
                                 </InputAdornment>
                               ),
                             },
                           }}
                         />
                         <MathPreview text={o.text} />
+                        <MediaThumb
+                          media={o.media}
+                          onRemove={() => setOption(qi, oi, { media: null })}
+                          t={t}
+                        />
                       </Box>
                       <IconButton
                         size="small"
@@ -373,7 +549,7 @@ const QuestionEditorItem = memo(
                       startIcon={<Add />}
                       onClick={() =>
                         updateQuestion(qi, {
-                          options: [...q.options, { text: "", isCorrect: false }],
+                          options: [...q.options, { text: "", isCorrect: false, media: null }],
                         })
                       }
                     >
@@ -423,27 +599,23 @@ const QuestionEditorItem = memo(
                                   position="end"
                                   sx={{ alignSelf: "flex-start", mt: 0.25 }}
                                 >
-                                  <Tooltip title={t("teach.quiz.insertFormula")} arrow>
-                                    <IconButton
-                                      size="small"
-                                      onClick={() =>
-                                        onOpenMathEditor(
-                                          o.text,
-                                          (val) => setOption(qi, oi, { text: val }),
-                                          optionRefs.current[oi],
-                                        )
-                                      }
-                                      sx={{ color: "text.secondary" }}
-                                    >
-                                      <CalculateOutlined fontSize="small" />
-                                    </IconButton>
-                                  </Tooltip>
+                                  {fieldInsert(
+                                    o.text,
+                                    (val) => setOption(qi, oi, { text: val }),
+                                    () => optionRefs.current[oi],
+                                    (m) => setOption(qi, oi, { media: m }),
+                                  )}
                                 </InputAdornment>
                               ),
                             },
                           }}
                         />
                         <MathPreview text={o.text} />
+                        <MediaThumb
+                          media={o.media}
+                          onRemove={() => setOption(qi, oi, { media: null })}
+                          t={t}
+                        />
                       </Box>
                       <IconButton
                         size="small"
@@ -463,7 +635,7 @@ const QuestionEditorItem = memo(
                       startIcon={<Add />}
                       onClick={() =>
                         updateQuestion(qi, {
-                          options: [...q.options, { text: "", isCorrect: false }],
+                          options: [...q.options, { text: "", isCorrect: false, media: null }],
                         })
                       }
                     >
@@ -488,21 +660,14 @@ const QuestionEditorItem = memo(
                 input: {
                   endAdornment: (
                     <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.5 }}>
-                      <Tooltip title={t("teach.quiz.insertFormula")} arrow>
-                        <IconButton
-                          size="small"
-                          onClick={() =>
-                            onOpenMathEditor(
-                              q.explanation,
-                              (val) => updateQuestion(qi, { explanation: val }),
-                              explanationRef.current,
-                            )
-                          }
-                          sx={{ color: "text.secondary" }}
-                        >
-                          <CalculateOutlined fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
+                      {fieldInsert(
+                        q.explanation,
+                        (val) => updateQuestion(qi, { explanation: val }),
+                        () => explanationRef.current,
+                        // Explanation has no media slot (formula-only).
+                        () => {},
+                        false,
+                      )}
                     </InputAdornment>
                   ),
                 },
@@ -618,6 +783,9 @@ function MatchingFields({
   updateQuestion,
   t,
   onOpenMathEditor,
+  canMedia,
+  onLockedMedia,
+  onOpenMediaPicker,
 }: {
   q: Question;
   qi: number;
@@ -628,9 +796,30 @@ function MatchingFields({
     onConfirm: (newValue: string) => void,
     inputElement: HTMLTextAreaElement | HTMLInputElement | null,
   ) => void;
+  canMedia: boolean;
+  onLockedMedia: () => void;
+  onOpenMediaPicker: OpenMediaPicker;
 }) {
   const pairLeftRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
   const pairRightRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
+  // Set one side (left/right) of a pair, patching text or media.
+  const setPair = (pi: number, patch: Partial<Pair>) =>
+    updateQuestion(qi, { pairs: q.pairs.map((x, j) => (j === pi ? { ...x, ...patch } : x)) });
+  const pairInsert = (
+    value: string,
+    setValue: (v: string) => void,
+    getEl: () => HTMLTextAreaElement | HTMLInputElement | null,
+    setMedia: (m: Media) => void,
+  ) => (
+    <InsertMenu
+      t={t}
+      canMedia={canMedia}
+      onLockedMedia={onLockedMedia}
+      onFormula={() => onOpenMathEditor(value, setValue, getEl())}
+      onImage={() => onOpenMediaPicker("IMAGE", (url) => setMedia({ url, kind: "IMAGE" }))}
+      onVideo={() => onOpenMediaPicker("VIDEO", (url) => setMedia({ url, kind: "VIDEO" }))}
+    />
+  );
   return (
     <Box>
       <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
@@ -668,32 +857,23 @@ function MatchingFields({
                   input: {
                     endAdornment: (
                       <InputAdornment position="end">
-                        <Tooltip title={t("teach.quiz.insertFormula")} arrow>
-                          <IconButton
-                            size="small"
-                            onClick={() =>
-                              onOpenMathEditor(
-                                p.left,
-                                (val) =>
-                                  updateQuestion(qi, {
-                                    pairs: q.pairs.map((x, j) =>
-                                      j === pi ? { ...x, left: val } : x,
-                                    ),
-                                  }),
-                                pairLeftRefs.current[pi],
-                              )
-                            }
-                            sx={{ color: "text.secondary" }}
-                          >
-                            <CalculateOutlined fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                        {pairInsert(
+                          p.left,
+                          (val) => setPair(pi, { left: val }),
+                          () => pairLeftRefs.current[pi],
+                          (m) => setPair(pi, { leftMedia: m }),
+                        )}
                       </InputAdornment>
                     ),
                   },
                 }}
               />
               <MathPreview text={p.left} />
+              <MediaThumb
+                media={p.leftMedia}
+                onRemove={() => setPair(pi, { leftMedia: null })}
+                t={t}
+              />
             </Box>
             <Typography sx={{ color: "text.disabled", px: 0.5 }}>↔</Typography>
             <Box sx={{ flex: 1 }}>
@@ -715,32 +895,23 @@ function MatchingFields({
                   input: {
                     endAdornment: (
                       <InputAdornment position="end">
-                        <Tooltip title={t("teach.quiz.insertFormula")} arrow>
-                          <IconButton
-                            size="small"
-                            onClick={() =>
-                              onOpenMathEditor(
-                                p.right,
-                                (val) =>
-                                  updateQuestion(qi, {
-                                    pairs: q.pairs.map((x, j) =>
-                                      j === pi ? { ...x, right: val } : x,
-                                    ),
-                                  }),
-                                pairRightRefs.current[pi],
-                              )
-                            }
-                            sx={{ color: "text.secondary" }}
-                          >
-                            <CalculateOutlined fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                        {pairInsert(
+                          p.right,
+                          (val) => setPair(pi, { right: val }),
+                          () => pairRightRefs.current[pi],
+                          (m) => setPair(pi, { rightMedia: m }),
+                        )}
                       </InputAdornment>
                     ),
                   },
                 }}
               />
               <MathPreview text={p.right} />
+              <MediaThumb
+                media={p.rightMedia}
+                onRemove={() => setPair(pi, { rightMedia: null })}
+                t={t}
+              />
             </Box>
             <IconButton
               size="small"
@@ -756,7 +927,11 @@ function MatchingFields({
           <Button
             size="small"
             startIcon={<Add />}
-            onClick={() => updateQuestion(qi, { pairs: [...q.pairs, { left: "", right: "" }] })}
+            onClick={() =>
+              updateQuestion(qi, {
+                pairs: [...q.pairs, { left: "", right: "", leftMedia: null, rightMedia: null }],
+              })
+            }
           >
             {t("teach.quiz.addPair")}
           </Button>
@@ -822,7 +997,9 @@ function QuizEditor({
   const { t } = useTranslation();
   const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
   const { allowed: canRandomPool } = useFeature(FEATURES.QUIZ_RANDOM_POOL);
+  const { allowed: canMedia } = useFeature(FEATURES.QUIZ_MEDIA);
   const { openUpgrade } = useEntitlements();
+  const onLockedMedia = useCallback(() => openUpgrade(FEATURES.QUIZ_MEDIA), [openUpgrade]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -879,6 +1056,17 @@ function QuizEditor({
     },
     [],
   );
+
+  // Media picker (image dialog / video-URL dialog). One target at a time; the
+  // field passes a callback that stores the chosen URL into its media slot.
+  const [mediaTarget, setMediaTarget] = useState<{
+    kind: "IMAGE" | "VIDEO";
+    onPick: (url: string) => void;
+  } | null>(null);
+  const handleOpenMediaPicker = useCallback<OpenMediaPicker>((kind, onPick) => {
+    setMediaTarget({ kind, onPick });
+  }, []);
+  const [videoUrl, setVideoUrl] = useState("");
 
   const handleConfirmMath = useCallback(
     (latex: string, isBlock: boolean) => {
@@ -954,10 +1142,17 @@ function QuizEditor({
                 points: number;
                 explanation: string | null;
                 atSeconds: number | null;
-                options: Option[];
+                mediaUrl?: string | null;
+                mediaKind?: string | null;
+                options: {
+                  text: string;
+                  isCorrect: boolean;
+                  mediaUrl?: string | null;
+                  mediaKind?: string | null;
+                }[];
                 data: {
                   blanks?: { accept: string[] }[];
-                  pairs?: { left: string; right: string }[];
+                  pairs?: { left: string; right: string; leftMedia?: Media; rightMedia?: Media }[];
                   matchPartial?: boolean;
                 } | null;
               }) => ({
@@ -966,16 +1161,26 @@ function QuizEditor({
                 points: q.points,
                 explanation: q.explanation ?? "",
                 atSeconds: q.atSeconds != null ? String(q.atSeconds) : "",
-                options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
+                media: toMedia(q.mediaUrl, q.mediaKind),
+                options: q.options.map((o) => ({
+                  text: o.text,
+                  isCorrect: Boolean(o.isCorrect),
+                  media: toMedia(o.mediaUrl, o.mediaKind),
+                })),
                 blanks: q.data?.blanks?.length
                   ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
                   : [{ accept: "" }],
                 pairs:
                   q.data?.pairs && q.data.pairs.length >= 2
-                    ? q.data.pairs.map((p) => ({ left: p.left, right: p.right }))
+                    ? q.data.pairs.map((p) => ({
+                        left: p.left,
+                        right: p.right,
+                        leftMedia: p.leftMedia ?? null,
+                        rightMedia: p.rightMedia ?? null,
+                      }))
                     : [
-                        { left: "", right: "" },
-                        { left: "", right: "" },
+                        { left: "", right: "", leftMedia: null, rightMedia: null },
+                        { left: "", right: "", leftMedia: null, rightMedia: null },
                       ],
                 matchPartial: q.data?.matchPartial ?? true,
               }),
@@ -1049,11 +1254,13 @@ function QuizEditor({
       if (q1.points !== q2.points) return true;
       if (q1.explanation !== q2.explanation) return true;
       if (videoMode && q1.atSeconds !== q2.atSeconds) return true;
+      if (!mediaEq(q1.media, q2.media)) return true;
 
       if (q1.options.length !== q2.options.length) return true;
       for (let j = 0; j < q1.options.length; j++) {
         if (q1.options[j].text !== q2.options[j].text) return true;
         if (q1.options[j].isCorrect !== q2.options[j].isCorrect) return true;
+        if (!mediaEq(q1.options[j].media, q2.options[j].media)) return true;
       }
 
       if (q1.type === "FILL_BLANK") {
@@ -1068,6 +1275,8 @@ function QuizEditor({
         for (let j = 0; j < q1.pairs.length; j++) {
           if (q1.pairs[j].left !== q2.pairs[j].left) return true;
           if (q1.pairs[j].right !== q2.pairs[j].right) return true;
+          if (!mediaEq(q1.pairs[j].leftMedia, q2.pairs[j].leftMedia)) return true;
+          if (!mediaEq(q1.pairs[j].rightMedia, q2.pairs[j].rightMedia)) return true;
         }
       }
     }
@@ -1145,7 +1354,7 @@ function QuizEditor({
             type: string;
             points: number;
             explanation: string;
-            options: Option[];
+            options: { text: string; isCorrect: boolean }[];
             data?: { blanks?: { accept: string[] }[] } | null;
           }) => ({
             prompt: q.prompt,
@@ -1153,15 +1362,21 @@ function QuizEditor({
             points: q.points,
             explanation: q.explanation ?? "",
             atSeconds: "",
-            options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
+            // .docx import never carries media.
+            media: null,
+            options: q.options.map((o) => ({
+              text: o.text,
+              isCorrect: Boolean(o.isCorrect),
+              media: null,
+            })),
             // FILL_BLANK carries its blanks in `data`; map them into the editor's
             // "|"-joined accepted-answers rows (matching the load() mapping).
             blanks: q.data?.blanks?.length
               ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
               : [{ accept: "" }],
             pairs: [
-              { left: "", right: "" },
-              { left: "", right: "" },
+              { left: "", right: "", leftMedia: null, rightMedia: null },
+              { left: "", right: "", leftMedia: null, rightMedia: null },
             ],
             matchPartial: true,
           }),
@@ -1196,15 +1411,25 @@ function QuizEditor({
         points: q.points,
         explanation: q.explanation ?? "",
         atSeconds: "",
-        options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
+        media: toMedia(q.mediaUrl, q.mediaKind),
+        options: q.options.map((o) => ({
+          text: o.text,
+          isCorrect: Boolean(o.isCorrect),
+          media: toMedia(o.mediaUrl, o.mediaKind),
+        })),
         blanks: q.data?.blanks?.length
           ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
           : [{ accept: "" }],
         pairs: q.data?.pairs?.length
-          ? q.data.pairs.map((p) => ({ left: p.left, right: p.right }))
+          ? q.data.pairs.map((p) => ({
+              left: p.left,
+              right: p.right,
+              leftMedia: p.leftMedia ?? null,
+              rightMedia: p.rightMedia ?? null,
+            }))
           : [
-              { left: "", right: "" },
-              { left: "", right: "" },
+              { left: "", right: "", leftMedia: null, rightMedia: null },
+              { left: "", right: "", leftMedia: null, rightMedia: null },
             ],
         matchPartial: q.data?.matchPartial ?? true,
       }));
@@ -1258,7 +1483,17 @@ function QuizEditor({
             points: q.points,
             explanation: q.explanation || undefined,
             atSeconds: videoMode && q.atSeconds !== "" ? Number(q.atSeconds) : null,
-            options: q.type === "FILL_BLANK" || q.type === "MATCHING" ? [] : q.options,
+            mediaUrl: q.media?.url ?? null,
+            mediaKind: q.media?.kind ?? null,
+            options:
+              q.type === "FILL_BLANK" || q.type === "MATCHING"
+                ? []
+                : q.options.map((o) => ({
+                    text: o.text,
+                    isCorrect: o.isCorrect,
+                    mediaUrl: o.media?.url ?? null,
+                    mediaKind: o.media?.kind ?? null,
+                  })),
             data:
               q.type === "FILL_BLANK"
                 ? {
@@ -1275,7 +1510,12 @@ function QuizEditor({
                   ? {
                       pairs: q.pairs
                         .filter((p) => p.left.trim() && p.right.trim())
-                        .map((p) => ({ left: p.left.trim(), right: p.right.trim() })),
+                        .map((p) => ({
+                          left: p.left.trim(),
+                          right: p.right.trim(),
+                          leftMedia: p.leftMedia ?? null,
+                          rightMedia: p.rightMedia ?? null,
+                        })),
                       matchPartial: q.matchPartial,
                     }
                   : undefined,
@@ -1531,6 +1771,9 @@ function QuizEditor({
               setOption={setOption}
               t={t}
               onOpenMathEditor={handleOpenMathEditor}
+              canMedia={canMedia}
+              onLockedMedia={onLockedMedia}
+              onOpenMediaPicker={handleOpenMediaPicker}
             />
           ))}
 
@@ -1609,6 +1852,67 @@ function QuizEditor({
         initialLatex=""
         initialIsBlock={false}
       />
+
+      {/* Image picker (reused from the block editor) — sets the field's media slot. */}
+      <ImagePickerDialog
+        open={mediaTarget?.kind === "IMAGE"}
+        onClose={() => setMediaTarget(null)}
+        onSelect={({ url }) => {
+          mediaTarget?.onPick(url);
+          setMediaTarget(null);
+        }}
+        confirmLabel={t("teach.quiz.insert.image")}
+      />
+
+      {/* Video attach = paste a YouTube/Vimeo/direct URL (rendered by VideoEmbed). */}
+      <ModernDialog
+        open={mediaTarget?.kind === "VIDEO"}
+        onClose={() => {
+          setMediaTarget(null);
+          setVideoUrl("");
+        }}
+        maxWidth="sm"
+        title={t("teach.quiz.insert.videoDialogTitle")}
+        icon={<VideocamOutlined />}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setMediaTarget(null);
+                setVideoUrl("");
+              }}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="contained"
+              disabled={!/^https?:\/\//i.test(videoUrl.trim())}
+              onClick={() => {
+                mediaTarget?.onPick(videoUrl.trim());
+                setMediaTarget(null);
+                setVideoUrl("");
+              }}
+            >
+              {t("teach.quiz.insert.videoInsert")}
+            </Button>
+          </>
+        }
+      >
+        <Stack spacing={1.5}>
+          <ModernTextField
+            label={t("teach.quiz.insert.videoUrlLabel")}
+            placeholder="https://youtube.com/watch?v=..."
+            value={videoUrl}
+            onChange={(e) => setVideoUrl(e.target.value)}
+            fullWidth
+            autoFocus
+          />
+          <Typography variant="caption" color="text.secondary">
+            {t("teach.quiz.insert.videoUrlHint")}
+          </Typography>
+          {/^https?:\/\//i.test(videoUrl.trim()) ? <VideoEmbed url={videoUrl.trim()} /> : null}
+        </Stack>
+      </ModernDialog>
     </Stack>
   );
 }

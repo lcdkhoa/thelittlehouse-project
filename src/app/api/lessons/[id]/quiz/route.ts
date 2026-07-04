@@ -6,7 +6,7 @@ import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeature } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
-import { quizSchema } from "@/lib/validation";
+import { questionsUseMedia, quizSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -62,20 +62,27 @@ export async function GET(req: NextRequest, { params }: Params) {
           options: q.options.map(({ isCorrect: _omit, ...o }) => o),
         };
         // Strip the answer key from `data` per type so learners can't read it.
+        type PairMedia = { url: string; kind: "IMAGE" | "VIDEO" } | null;
         const d = (q.data ?? {}) as {
           blanks?: { accept: string[] }[];
-          pairs?: { left: string; right: string }[];
+          pairs?: { left: string; right: string; leftMedia?: PairMedia; rightMedia?: PairMedia }[];
         };
         if (q.type === "FILL_BLANK") {
           return { ...base, data: { blankCount: d.blanks?.length ?? 0 } };
         }
         if (q.type === "MATCHING") {
           const pairs = d.pairs ?? [];
+          // Shuffle right side as (text + its media) units so media stays attached.
+          const rights = shuffle(
+            pairs.map((p) => ({ text: p.right, media: p.rightMedia ?? null })),
+          );
           return {
             ...base,
             data: {
               lefts: pairs.map((p) => p.left),
-              rights: shuffle(pairs.map((p) => p.right)),
+              leftsMedia: pairs.map((p) => p.leftMedia ?? null),
+              rights: rights.map((r) => r.text),
+              rightsMedia: rights.map((r) => r.media),
             },
           };
         }
@@ -116,6 +123,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
       data.shuffleOptions === true;
     if (usesRandom) await requireFeature(req, FEATURES.QUIZ_RANDOM_POOL);
 
+    // Image/video on any question/answer/pair is premium+ (quiz_media). Only gate
+    // when media is present; a media-free save (incl. clearing media) is free.
+    if (questionsUseMedia(data.questions)) await requireFeature(req, FEATURES.QUIZ_MEDIA);
+
     const examFields = {
       timeLimitSeconds:
         data.timeLimitSeconds != null && data.timeLimitSeconds > 0 ? data.timeLimitSeconds : null,
@@ -151,11 +162,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
                 sortOrder: qi,
                 atSeconds: q.atSeconds ?? null,
                 data: q.data ? (q.data as Prisma.InputJsonValue) : Prisma.JsonNull,
+                mediaUrl: q.mediaUrl ?? null,
+                mediaKind: q.mediaKind ?? null,
                 options: {
                   create: q.options.map((o, oi) => ({
                     text: o.text,
                     isCorrect: o.isCorrect,
                     sortOrder: oi,
+                    mediaUrl: o.mediaUrl ?? null,
+                    mediaKind: o.mediaKind ?? null,
                   })),
                 },
               },

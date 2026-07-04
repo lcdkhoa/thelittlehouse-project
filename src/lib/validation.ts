@@ -184,11 +184,54 @@ export const courseSettingSchema = z.object({
 // Type-specific payload for the non-choice question types.
 //   FILL_BLANK → blanks: one entry per blank, each with its accepted answers.
 //   MATCHING   → pairs: left/right items; matchPartial = per-pair partial credit.
+// ── Media attachments on quiz questions & answers (quiz_media, D-140) ──
+// A prompt/answer may carry one image or one video. Flat mediaUrl + mediaKind
+// mirror the DB columns; both must be set together (enforced by mediaRefine).
+// mediaUrl = Cloudinary image OR YouTube/Vimeo/direct video URL.
+export const MEDIA_KINDS = ["IMAGE", "VIDEO"] as const;
+const mediaFields = {
+  mediaUrl: z.string().trim().url().max(2048).nullable().optional(),
+  mediaKind: z.enum(MEDIA_KINDS).nullable().optional(),
+};
+const mediaRefine = (
+  v: { mediaUrl?: string | null; mediaKind?: string | null },
+  ctx: z.RefinementCtx,
+) => {
+  if (!!v.mediaUrl !== !!v.mediaKind)
+    ctx.addIssue({
+      code: "custom",
+      message: "mediaUrl and mediaKind must be set together",
+      path: ["mediaUrl"],
+    });
+};
+// Media on a matching pair item lives inside JSON `data`, so it's an object
+// (both-or-neither enforced by the shape) rather than the flat DB columns.
+const pairMediaSchema = z
+  .object({ url: z.string().trim().url().max(2048), kind: z.enum(MEDIA_KINDS) })
+  .nullable()
+  .optional();
+
+// Shared answer-option schema (choice + true/false), reused by quizzes + bank.
+const quizOptionSchema = z
+  .object({
+    text: z.string().trim().min(1),
+    isCorrect: z.boolean().default(false),
+    ...mediaFields,
+  })
+  .superRefine(mediaRefine);
+
 const questionDataSchema = z
   .object({
     blanks: z.array(z.object({ accept: z.array(z.string().trim().min(1)).min(1) })).optional(),
     pairs: z
-      .array(z.object({ left: z.string().trim().min(1), right: z.string().trim().min(1) }))
+      .array(
+        z.object({
+          left: z.string().trim().min(1),
+          right: z.string().trim().min(1),
+          leftMedia: pairMediaSchema,
+          rightMedia: pairMediaSchema,
+        }),
+      )
       .optional(),
     matchPartial: z.boolean().optional(),
   })
@@ -203,12 +246,12 @@ const quizQuestionSchema = z
     // In-video checkpoint timestamp (seconds). null/omitted = end-of-lesson question.
     atSeconds: z.number().int().min(0).nullable().optional(),
     // Choice types use options; FILL_BLANK/MATCHING leave it empty and use `data`.
-    options: z
-      .array(z.object({ text: z.string().trim().min(1), isCorrect: z.boolean().default(false) }))
-      .default([]),
+    options: z.array(quizOptionSchema).default([]),
     data: questionDataSchema,
+    ...mediaFields,
   })
   .superRefine((q, ctx) => {
+    mediaRefine(q, ctx);
     if (q.type === "FILL_BLANK") {
       if (!q.data?.blanks || q.data.blanks.length < 1) {
         ctx.addIssue({
@@ -254,6 +297,24 @@ export const quizSchema = z.object({
   questions: z.array(quizQuestionSchema).min(1, "at least 1 question required"),
 });
 
+// True when any question, answer, or matching pair carries an image/video —
+// used to gate saving behind the quiz_media feature (D-140). Removing media
+// (none present) is never gated, matching the module_access_lock pattern.
+export function questionsUseMedia(
+  questions: {
+    mediaUrl?: string | null;
+    options?: { mediaUrl?: string | null }[];
+    data?: { pairs?: { leftMedia?: unknown; rightMedia?: unknown }[] } | null;
+  }[],
+): boolean {
+  return questions.some(
+    (q) =>
+      !!q.mediaUrl ||
+      (q.options ?? []).some((o) => !!o.mediaUrl) ||
+      (q.data?.pairs ?? []).some((p) => !!p.leftMedia || !!p.rightMedia),
+  );
+}
+
 // Student submission: map of questionId → selected optionId(s). `attemptId` is
 // sent for exam quizzes (finalizes the pending attempt started via /quiz/start).
 export const quizSubmitSchema = z.object({
@@ -270,10 +331,9 @@ const bankQuestionShape = {
   explanation: z.string().trim().min(1).optional(),
   points: z.number().int().positive().default(1),
   tags: z.array(z.string().trim().min(1)).max(20).default([]),
-  options: z
-    .array(z.object({ text: z.string().trim().min(1), isCorrect: z.boolean().default(false) }))
-    .default([]),
+  options: z.array(quizOptionSchema).default([]),
   data: questionDataSchema,
+  ...mediaFields,
 };
 const bankQuestionRefine = (q: { type: string; data?: unknown; options: unknown[] }, ctx: z.RefinementCtx) => {
   const data = q.data as { blanks?: unknown[]; pairs?: unknown[] } | undefined;

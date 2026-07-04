@@ -106,6 +106,15 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Authoring,
   },
+  // Whether a teacher may attach images/videos to quiz questions & answers
+  // (D-140). Gated when saving a quiz/bank question that carries any media;
+  // removing media is never gated (module_access_lock pattern).
+  quiz_media: {
+    key: "quiz_media",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Authoring,
+  },
   // General "customize" umbrella. Currently gates the course player's content
   // background (color/image); more personalization may attach to it later.
   customize_appearance: {

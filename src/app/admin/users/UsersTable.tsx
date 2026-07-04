@@ -1,10 +1,11 @@
 "use client";
 
-import { Chip } from "@mui/material";
+import { Chip, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { formatDate } from "@/utils/format";
 
 interface Row {
   id: string;
@@ -12,6 +13,7 @@ interface Row {
   email: string;
   role: string | null;
   banned: boolean;
+  createdAt: string;
 }
 
 function roleColor(role: string | null): "default" | "error" | "info" {
@@ -42,7 +44,7 @@ export default function UsersTable({
   role: string;
   status: string;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const router = useRouter();
 
   const roleLabel = (r: string | null) =>
@@ -66,6 +68,15 @@ export default function UsersTable({
       title: t("admin.users.colRole"),
       renderFn: (row) => (
         <Chip size="small" color={roleColor(row.role)} label={roleLabel(row.role)} />
+      ),
+    },
+    {
+      key: "createdAt",
+      title: t("admin.users.colCreatedAt"),
+      renderFn: (row) => (
+        <Typography variant="body2" sx={{ fontSize: "0.85rem", color: "text.secondary" }}>
+          {formatDate(row.createdAt, locale, { withTime: true })}
+        </Typography>
       ),
     },
     {

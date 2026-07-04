@@ -2,8 +2,10 @@ import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
+import { requireFeature } from "@/lib/entitlements";
+import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
-import { bankQuestionUpdateSchema } from "@/lib/validation";
+import { bankQuestionUpdateSchema, questionsUseMedia } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +27,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     const data = bankQuestionUpdateSchema.parse(await req.json());
 
+    // Gate only when this edit introduces media (question/answers/pairs). Clearing
+    // media (payload carries none) stays free — the module_access_lock pattern.
+    if (questionsUseMedia([{ mediaUrl: data.mediaUrl, options: data.options, data: data.data }]))
+      await requireFeature(req, FEATURES.QUIZ_MEDIA);
+
     const updated = await prisma.$transaction(async (tx) => {
       const q = await tx.bankQuestion.update({
         where: { id },
@@ -37,6 +44,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           ...(data.data !== undefined
             ? { data: data.data ? (data.data as Prisma.InputJsonValue) : Prisma.JsonNull }
             : {}),
+          ...(data.mediaUrl !== undefined ? { mediaUrl: data.mediaUrl } : {}),
+          ...(data.mediaKind !== undefined ? { mediaKind: data.mediaKind } : {}),
         },
       });
       if (data.options !== undefined) {
@@ -47,6 +56,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
             text: o.text,
             isCorrect: o.isCorrect,
             sortOrder: i,
+            mediaUrl: o.mediaUrl ?? null,
+            mediaKind: o.mediaKind ?? null,
           })),
         });
       }

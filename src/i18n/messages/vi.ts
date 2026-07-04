@@ -425,6 +425,7 @@ export const vi = {
       colEmail: "Email",
       colRole: "Vai trò",
       colStatus: "Trạng thái",
+      colCreatedAt: "Ngày đăng ký",
       empty: "Không tìm thấy người dùng nào phù hợp.",
       prev: "Trước đó",
       next: "Tiếp theo",
@@ -1400,6 +1401,18 @@ export const vi = {
     },
     quiz: {
       insertFormula: "Chèn công thức/phương trình",
+      insert: {
+        button: "Chèn nội dung",
+        formula: "Công thức / phương trình",
+        image: "Hình ảnh",
+        video: "Video",
+        removeMedia: "Xóa media",
+        videoDialogTitle: "Chèn video",
+        videoInsert: "Chèn video",
+        videoUrlLabel: "Đường dẫn video (YouTube, Vimeo hoặc link trực tiếp)",
+        videoUrlHint:
+          "Dán link YouTube/Vimeo hoặc link file video (.mp4). Video sẽ hiển thị khi học viên làm bài.",
+      },
       mathPreview: "Xem trước hiển thị công thức",
       mathDialog: {
         title: "Trình biên tập công thức toán học",
@@ -1634,6 +1647,7 @@ export const vi = {
       gradebook_export: "Xuất sổ điểm ra CSV",
       question_bank_size: "Số câu hỏi trong ngân hàng",
       quiz_random_pool: "Trộn đề & rút câu hỏi ngẫu nhiên",
+      quiz_media: "Chèn ảnh/video vào câu hỏi & đáp án",
       announcement_email: "Gửi email thông báo cho học viên",
       co_teachers_per_course: "Số trợ giảng mỗi khóa",
       live_sessions: "Lên lịch buổi học trực tuyến",
