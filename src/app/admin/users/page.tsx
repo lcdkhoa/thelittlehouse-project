@@ -56,7 +56,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
-      select: { id: true, name: true, email: true, role: true, banned: true },
+      select: { id: true, name: true, email: true, role: true, banned: true, createdAt: true },
     }),
     prisma.user.count({ where }),
   ]);
@@ -67,7 +67,11 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
 
       <UsersToolbar initialQuery={q} initialRole={role} initialStatus={status} />
       <UsersTable
-        users={users.map((u) => ({ ...u, banned: Boolean(u.banned) }))}
+        users={users.map((u) => ({
+          ...u,
+          banned: Boolean(u.banned),
+          createdAt: u.createdAt.toISOString(),
+        }))}
         page={page}
         total={total}
         pageSize={pageSize}
