@@ -1,0 +1,170 @@
+import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { requireAuth } from "@/lib/auth";
+import { getLessonGate } from "@/lib/course-access";
+import { checkAndIssueCert } from "@/lib/cert-service";
+import { prisma } from "@/lib/prisma";
+import {
+  getSubmissionFileUrl,
+  readSubmissionContent,
+  writeSubmissionContent,
+} from "@/utils/submission-content";
+import { submissionCreateSchema } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+type Attachment = { key: string; name: string; size: number; mime: string };
+
+// ─── GET /api/lessons/[id]/submissions ────────────────────────────────────────
+// Teacher/owner: every submission (with the student) — for the submissions list.
+// Student: only their own submission, with the R2 text body + presigned
+// attachment download URLs (drives the player status card + resubmit form).
+export async function GET(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const user = await requireAuth(req);
+    const gate = await getLessonGate(id, user);
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
+    if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+
+    const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
+    if (!assignment) return jsonOk({ role: gate.isOwnerOrAdmin ? "teacher" : "student", assignment: null });
+
+    if (gate.isOwnerOrAdmin) {
+      const submissions = await prisma.submission.findMany({
+        where: { assignmentId: assignment.id },
+        include: { user: { select: { id: true, name: true, email: true, image: true } } },
+        orderBy: { submittedAt: "asc" },
+      });
+      return jsonOk({ role: "teacher", assignment, submissions });
+    }
+
+    const submission = await prisma.submission.findUnique({
+      where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
+    });
+    if (!submission) return jsonOk({ role: "student", assignment, submission: null });
+
+    const content = await readSubmissionContent(gate.courseId, assignment.id, user.id);
+    const attachments = await withAttachmentUrls(submission.attachments);
+    return jsonOk({ role: "student", assignment, submission: { ...submission, content, attachments } });
+  } catch (error) {
+    return handleApiError(error, "GET /api/lessons/[id]/submissions");
+  }
+}
+
+// ─── POST /api/lessons/[id]/submissions ───────────────────────────────────────
+// Student submit / resubmit. Requires view access + an unlocked module; auto-
+// enrolls (mirrors the quiz submit flow). Rejects a late submission when the
+// assignment forbids it, and a resubmit once the work has been GRADED. Writes the
+// text body to R2, upserts the row → SUBMITTED, and marks the lesson complete
+// (SUBMIT_ASSIGNMENT completion rule — grading does not gate completion, D-135).
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const user = await requireAuth(req);
+    const gate = await getLessonGate(id, user);
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
+    if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+
+    const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
+    if (!assignment) return jsonError(404, "Assignment not found");
+
+    const data = submissionCreateSchema.parse(await req.json());
+
+    // Due-date enforcement.
+    if (assignment.dueAt && !assignment.allowLate && new Date() > assignment.dueAt) {
+      return jsonError(403, "The due date has passed");
+    }
+
+    // Match what the teacher allows.
+    const allowsText = assignment.submissionTypes.includes("TEXT");
+    const allowsFile = assignment.submissionTypes.includes("FILE");
+    const attachments = allowsFile ? data.attachments : [];
+    if (attachments.length > assignment.maxFiles) {
+      return jsonError(400, `At most ${assignment.maxFiles} file(s) allowed`);
+    }
+    const hasText = allowsText && !isEmptyContent(data.content);
+    if (!hasText && attachments.length === 0) {
+      return jsonError(400, "Provide written text or at least one file");
+    }
+
+    // A graded submission is locked — the teacher must "return for revision" first.
+    const existing = await prisma.submission.findUnique({
+      where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
+      select: { status: true },
+    });
+    if (existing?.status === "GRADED") {
+      return jsonError(409, "This submission has already been graded");
+    }
+
+    // Persist the text body in R2 (source of truth for existence = the DB row).
+    await writeSubmissionContent(gate.courseId, assignment.id, user.id, hasText ? data.content : null);
+
+    const attachmentsJson =
+      attachments.length > 0 ? (attachments as unknown as Prisma.InputJsonValue) : Prisma.JsonNull;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.submission.upsert({
+        where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
+        update: {
+          status: "SUBMITTED",
+          attachments: attachmentsJson,
+          // Resubmitting after a RETURN clears the prior grade/feedback.
+          grade: null,
+          rubricScores: Prisma.JsonNull,
+          feedback: null,
+          gradedById: null,
+          gradedAt: null,
+          submittedAt: new Date(),
+        },
+        create: {
+          assignmentId: assignment.id,
+          userId: user.id,
+          status: "SUBMITTED",
+          attachments: attachmentsJson,
+        },
+      });
+      // SUBMIT_ASSIGNMENT completion: the lesson is complete once a submission
+      // exists. Auto-enroll (mirrors quiz submit).
+      await tx.lessonProgress.upsert({
+        where: { userId_lessonId: { userId: user.id, lessonId: id } },
+        update: { status: "COMPLETED", completedAt: new Date() },
+        create: { userId: user.id, lessonId: id, status: "COMPLETED", completedAt: new Date() },
+      });
+      await tx.enrollment.upsert({
+        where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
+        update: { lastLessonId: id },
+        create: { userId: user.id, courseId: gate.courseId, lastLessonId: id },
+      });
+    });
+
+    await checkAndIssueCert(user.id, gate.courseId);
+
+    return jsonOk({ ok: true }, 201);
+  } catch (error) {
+    return handleApiError(error, "POST /api/lessons/[id]/submissions");
+  }
+}
+
+/** A ProseMirror doc is "empty" when it has no text and no non-text nodes. */
+function isEmptyContent(content: unknown): boolean {
+  if (content == null) return true;
+  const doc = content as { content?: { content?: unknown[]; text?: string }[] };
+  if (!Array.isArray(doc.content) || doc.content.length === 0) return true;
+  return doc.content.every(
+    (n) => (!n.content || n.content.length === 0) && !(typeof n.text === "string" && n.text.trim()),
+  );
+}
+
+/** Resolve presigned download URLs for a submission's attachment descriptors. */
+async function withAttachmentUrls(
+  raw: Prisma.JsonValue | null,
+): Promise<(Attachment & { url: string | null })[]> {
+  const list = (Array.isArray(raw) ? raw : []) as unknown as Attachment[];
+  return Promise.all(
+    list.map(async (a) => ({ ...a, url: await getSubmissionFileUrl(a.key, a.name) })),
+  );
+}

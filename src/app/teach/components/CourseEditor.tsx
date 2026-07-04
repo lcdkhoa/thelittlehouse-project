@@ -4,6 +4,7 @@ import {
   Add,
   ArrowBackRounded,
   ArrowForwardRounded,
+  AssignmentOutlined,
   AutoStoriesOutlined,
   ChatBubbleOutlineOutlined,
   CheckCircleRounded,
@@ -13,6 +14,7 @@ import {
   EditNoteOutlined,
   EditOutlined,
   FactCheckOutlined,
+  GradeOutlined,
   FolderOutlined,
   ImageOutlined,
   KeyboardArrowDownRounded,
@@ -124,7 +126,7 @@ type Module = SafeCourseDetail["modules"][number];
 type Lesson = Module["lessons"][number];
 type Section = Module["sections"][number];
 type LessonType = (typeof LESSON_TYPES)[number];
-type PaletteKey = "primary" | "secondary" | "success" | "error";
+type PaletteKey = "primary" | "secondary" | "success" | "error" | "info";
 
 // Each lesson type carries a fixed icon + palette colour so it reads the same
 // in the outline, the type picker and (eventually) the player. See design doc.
@@ -136,6 +138,7 @@ const LESSON_TYPE_META: Record<
   VIDEO: { icon: (p) => <SmartDisplayOutlined {...p} />, palette: "error" },
   QUIZ: { icon: (p) => <FactCheckOutlined {...p} />, palette: "secondary" },
   DISCUSSION: { icon: (p) => <ChatBubbleOutlineOutlined {...p} />, palette: "success" },
+  ASSIGNMENT: { icon: (p) => <AssignmentOutlined {...p} />, palette: "info" },
 };
 
 /** Soft-tinted square holding a lesson type's icon. */
@@ -563,6 +566,15 @@ export default function CourseEditor({
             onClick={() => setCertOpen(true)}
           >
             {t("certs.sectionTitle")}
+          </Button>
+          <Button
+            component={Link}
+            href={`/teach/courses/${course.id}/gradebook`}
+            size="small"
+            variant="outlined"
+            startIcon={<GradeOutlined />}
+          >
+            {t("teach.gradebook.link")}
           </Button>
           <Button
             component={Link}

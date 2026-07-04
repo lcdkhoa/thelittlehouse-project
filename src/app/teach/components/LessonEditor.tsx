@@ -66,6 +66,7 @@ import {
 } from "@/lib/lesson-completion";
 import { estimateReadingMinutes } from "@/lib/reading-time";
 import { LESSON_TYPES, QUESTION_TYPES } from "@/lib/validation";
+import AssignmentConfigPanel from "./AssignmentConfigPanel";
 import QuizEditor from "./QuizEditor";
 
 interface LessonData {
@@ -113,6 +114,8 @@ export default function LessonEditor({
   const [infoOpen, setInfoOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [contentDirty, setContentDirty] = useState(false);
+  // ASSIGNMENT config panel dirty state (separate editor from the block body).
+  const [configDirty, setConfigDirty] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   // Live stats reported by the content editors → drive the per-type stats bar
   // and the duration estimate.
@@ -396,8 +399,9 @@ export default function LessonEditor({
   const changedCount = changedFields.length;
   const metaDirty = changedCount > 0;
 
-  // Either the content editor or the metadata has unsaved changes.
-  const dirty = contentDirty || metaDirty;
+  // Either the content editor, the assignment config, or the metadata has
+  // unsaved changes.
+  const dirty = contentDirty || configDirty || metaDirty;
   dirtyRef.current = dirty;
 
   const saveMeta = async () => {
@@ -1086,6 +1090,25 @@ export default function LessonEditor({
         </>
       ) : type === "DISCUSSION" ? (
         <ModernAlert severity="info">{t("teach.lesson.discussionInfo")}</ModernAlert>
+      ) : type === "ASSIGNMENT" ? (
+        <Stack spacing={4}>
+          <Box>
+            <Typography variant="h5" sx={{ mb: 0.5 }}>
+              {t("teach.assignment.instructionsTitle")}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              {t("teach.assignment.instructionsHint")}
+            </Typography>
+            <BlockEditor
+              lessonId={lesson.id}
+              onDirtyChange={handleDirtyChange}
+              onStats={handleStats}
+              autosaveEnabled={autosaveOn}
+              autosaveIntervalSec={autosave.intervalSec}
+            />
+          </Box>
+          <AssignmentConfigPanel lessonId={lesson.id} onDirtyChange={setConfigDirty} />
+        </Stack>
       ) : null}
 
       <Zoom in={showScrollTop}>

@@ -1,0 +1,45 @@
+import { notFound } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
+import { buildGradebook } from "@/lib/gradebook";
+import { prisma } from "@/lib/prisma";
+import GradebookView from "../../../components/GradebookView";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const PAGE_SIZE = 20;
+
+export default async function GradebookPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ page?: string }>;
+}) {
+  const { id } = await params;
+  const { page: pageParam } = await searchParams;
+  const user = await getCurrentUser();
+  const course = await prisma.course.findUnique({
+    where: { id },
+    select: { id: true, title: true, ownerId: true },
+  });
+  if (!course) notFound();
+
+  const allowed = user && (user.role === "admin" || user.id === course.ownerId);
+  if (!allowed) notFound();
+
+  const page = Math.max(1, Number(pageParam) || 1);
+  const gb = await buildGradebook(id, { skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE });
+
+  return (
+    <GradebookView
+      courseId={id}
+      courseTitle={course.title}
+      items={gb.items}
+      students={gb.students}
+      page={page}
+      pageSize={PAGE_SIZE}
+      total={gb.totalStudents}
+    />
+  );
+}

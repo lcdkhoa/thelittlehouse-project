@@ -22,6 +22,10 @@ export function rulesForType(type: string): CompletionRule[] {
       // Quiz completion is always "pass the quiz" (Quiz.passingScore) — not a
       // free choice, so the editor shows the passing-score field instead.
       return ["PASS_QUIZ"];
+    case "ASSIGNMENT":
+      // Assignment completion is always "submit" — a submission existing marks
+      // the lesson complete; grading does not gate completion in v1 (D-135).
+      return ["SUBMIT_ASSIGNMENT"];
     default:
       return ["MANUAL"];
   }
@@ -73,6 +77,8 @@ export function completionRequirementHint(
       return { key: "criteriaMinTime", params: { secs: threshold } };
     case "SCROLL_END":
       return { key: "criteriaScroll" };
+    case "SUBMIT_ASSIGNMENT":
+      return { key: "criteriaSubmit" };
     default:
       return { key: "criteriaPending" };
   }

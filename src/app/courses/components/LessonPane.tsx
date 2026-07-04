@@ -36,6 +36,7 @@ import {
   WATCH_END_DEFAULT_PCT,
 } from "@/lib/lesson-completion";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
+import AssignmentSubmit from "./AssignmentSubmit";
 import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
 import QuizRunner from "./QuizRunner";
@@ -199,8 +200,9 @@ export default function LessonPane({
     );
   }
 
-  // QUIZ lessons complete by passing the quiz (QuizRunner) — no manual button.
-  const autoComplete = lesson.type === "QUIZ";
+  // QUIZ lessons complete by passing the quiz (QuizRunner) and ASSIGNMENT
+  // lessons complete on submit — neither shows a manual mark-complete button.
+  const autoComplete = lesson.type === "QUIZ" || lesson.type === "ASSIGNMENT";
 
   // Show the completion requirement up top (above the player) so the learner
   // grasps it before watching — only while it's still pending.
@@ -541,6 +543,17 @@ function LessonBody({
       />
     );
   }
+  if (type === "ASSIGNMENT") {
+    // Instructions (the lesson body, like a reading) above the submission form.
+    return (
+      <>
+        {!isEmptyDoc(content) ? (
+          <Box sx={{ maxWidth: 720, display: "flow-root" }}>{renderDoc(content)}</Box>
+        ) : null}
+        <AssignmentSubmit lessonId={lessonId} isAuthenticated={isAuthenticated} preview={preview} />
+      </>
+    );
+  }
   if (isEmptyDoc(content)) {
     return <EmptyNote text={t("courses.player.readingComingSoon")} />;
   }
@@ -634,6 +647,8 @@ function labelForType(type: string, t: TFn): string {
       return t("courses.player.type.quiz");
     case "DISCUSSION":
       return t("courses.player.type.discussion");
+    case "ASSIGNMENT":
+      return t("courses.player.type.assignment");
     default:
       return t("courses.player.type.reading");
   }

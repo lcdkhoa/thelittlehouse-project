@@ -54,6 +54,7 @@ model User {
   enrollments   Enrollment[]
   progress      LessonProgress[]
   quizAttempts  QuizAttempt[]
+  submissions   Submission[]
   messages      DiscussionMessage[]
   unlocks       ModuleUnlock[]
   courseSettings CourseSetting[]
@@ -251,6 +252,19 @@ enum LessonType {
   VIDEO
   QUIZ
   DISCUSSION
+  ASSIGNMENT
+
+  @@schema("littlehouse")
+}
+
+// Lifecycle of a student's assignment submission (Phase 11, D-135).
+//   SUBMITTED — student has turned work in (awaiting grading)
+//   GRADED    — teacher has scored it (grade + optional feedback/rubric)
+//   RETURNED  — teacher asked for a revision; student may edit + resubmit
+enum SubmissionStatus {
+  SUBMITTED
+  GRADED
+  RETURNED
 
   @@schema("littlehouse")
 }
@@ -558,6 +572,8 @@ model Lesson {
   //   VIDEO:      MANUAL | WATCH_END   (+ optional in-video quiz checkpoints)
   //   QUIZ:       PASS_QUIZ (graded server-side via Quiz.passingScore)
   //   DISCUSSION: MANUAL
+  //   ASSIGNMENT: SUBMIT_ASSIGNMENT (complete once a submission exists — grading
+  //               does not gate completion in v1; see Phase 11 / D-135)
   completionRule      String   @default("MANUAL")
   // Threshold for the rule: WATCH_END = percent of the video (1–100);
   // MIN_TIME = seconds of dwell time. null = use the per-rule default.
@@ -566,6 +582,7 @@ model Lesson {
   // is met. false = soft target (tùy chọn): manual completion always allowed.
   completionEnforced  Boolean  @default(true)
   quiz             Quiz?
+  assignment       Assignment?
   progress         LessonProgress[]
   quizAttempts     QuizAttempt[]
   messages         DiscussionMessage[]
@@ -649,6 +666,63 @@ model QuestionOption {
 
   @@index([questionId])
   @@map("question_options")
+  @@schema("littlehouse")
+}
+
+// ─── Assignments & submissions (Phase 11, D-135) ──────────────────────────────
+// ASSIGNMENT lesson type: student turns in free-form work (rich text and/or file
+// attachments); the teacher grades it with points + written feedback + optional
+// rubric. Mirrors the Quiz 1:1-with-Lesson pattern. Instructions are the lesson
+// body (R2 block JSON, like a READING lesson); submission text bodies live in R2
+// at `courses/<courseId>/submissions/<assignmentId>/<userId>.json`.
+
+model Assignment {
+  id       String @id @default(cuid())
+  lessonId String @unique
+  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  // Max points the teacher may award. Rubric criteria points must sum to this.
+  maxPoints Int   @default(100)
+  // Optional deadline. allowLate=false rejects submissions after dueAt.
+  dueAt     DateTime?
+  allowLate Boolean @default(true)
+  // Accepted submission channels: any of "TEXT" | "FILE".
+  submissionTypes String[] @default(["TEXT"])
+  // File-attachment constraints (server-enforced on submit).
+  maxFileSizeMB Int @default(10)
+  maxFiles      Int @default(3)
+  // Grading rubric (plan-gated: grading_rubric). Shape:
+  //   { criteria: [{ title, description?, maxPoints }] }. null = no rubric.
+  rubric      Json?
+  submissions Submission[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("assignments")
+  @@schema("littlehouse")
+}
+
+model Submission {
+  id           String           @id @default(cuid())
+  assignmentId String
+  assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status       SubmissionStatus @default(SUBMITTED)
+  // File attachments as R2 object descriptors: [{ key, name, size, mime }]. null = text-only.
+  attachments  Json?
+  // Awarded points (0–maxPoints); null until graded.
+  grade        Int?
+  // Per-criterion scores when a rubric is present: [{ title, score }] summing to `grade`.
+  rubricScores Json?
+  feedback     String?
+  gradedById   String?
+  gradedAt     DateTime?
+  submittedAt  DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([assignmentId, userId])
+  @@index([userId])
+  @@map("submissions")
   @@schema("littlehouse")
 }
 

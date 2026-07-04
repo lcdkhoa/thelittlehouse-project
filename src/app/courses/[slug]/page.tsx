@@ -15,6 +15,7 @@ import {
 } from "@/utils/get-course-player";
 import { readLessonContent } from "@/utils/lesson-content";
 import LessonPane from "../components/LessonPane";
+import MyGrades from "../components/MyGrades";
 import PlayerProgressBar from "../components/PlayerProgressBar";
 import PlayerRail from "../components/PlayerRail";
 import PlayerShell from "../components/PlayerShell";
@@ -24,7 +25,11 @@ export const dynamic = "force-dynamic";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ lesson?: string | string[]; preview?: string | string[] }>;
+  searchParams: Promise<{
+    lesson?: string | string[];
+    preview?: string | string[];
+    view?: string | string[];
+  }>;
 };
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -50,6 +55,9 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // button. Learning activity is not persisted. Honored only for owner/admin so
   // students can't append ?preview=1 to dodge their own progress tracking.
   const preview = sp.preview === "1" && data.isOwnerOrAdmin;
+  // Student "My grades" pane (see Phase 11). Shown to authenticated, non-preview
+  // learners in place of the lesson pane; the rail keeps the course structure.
+  const showGrades = sp.view === "grades" && Boolean(user) && !preview;
 
   // Flatten lessons in display order to drive selection + prev/next nav.
   const flat: { lesson: PlayerLesson; module: PlayerModule }[] = [];
@@ -74,9 +82,15 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
       ? `/courses/${slug}?lesson=${flat[index + 1].lesson.id}${previewSuffix}`
       : null;
 
-  // Reading body is fetched only when accessible (gating enforced again server-side).
+  // Reading/assignment body is fetched only when accessible (gating enforced
+  // again server-side). ASSIGNMENT lessons store their instructions the same way
+  // a READING body is stored (R2 block JSON), rendered above the submit form.
   let content: unknown = null;
-  if (current && current.lesson.type === "READING" && !current.module.lock.locked) {
+  if (
+    current &&
+    (current.lesson.type === "READING" || current.lesson.type === "ASSIGNMENT") &&
+    !current.module.lock.locked
+  ) {
     content = await readLessonContent(data.course.id, current.lesson.id);
   }
 
@@ -126,29 +140,35 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
       rail={
         <PlayerRail
           modules={data.modules}
-          currentLessonId={current?.lesson.id ?? null}
+          currentLessonId={showGrades ? null : (current?.lesson.id ?? null)}
           courseSlug={slug}
           courseTitle={data.course.title}
           preview={preview}
+          showGrades={Boolean(user) && !preview}
+          gradesActive={showGrades}
         />
       }
       pane={
-        <LessonPane
-          key={current?.lesson?.id}
-          courseId={data.course.id}
-          lesson={current?.lesson ?? null}
-          module={current?.module ?? null}
-          content={content}
-          enrolled={data.enrolled}
-          isAuthenticated={Boolean(user)}
-          currentUserId={user?.id ?? null}
-          canModerate={data.isOwnerOrAdmin}
-          preview={preview}
-          prevHref={prevHref}
-          nextHref={nextHref}
-          progressCompleted={data.progress.completed}
-          progressTotal={data.progress.total}
-        />
+        showGrades ? (
+          <MyGrades courseId={data.course.id} />
+        ) : (
+          <LessonPane
+            key={current?.lesson?.id}
+            courseId={data.course.id}
+            lesson={current?.lesson ?? null}
+            module={current?.module ?? null}
+            content={content}
+            enrolled={data.enrolled}
+            isAuthenticated={Boolean(user)}
+            currentUserId={user?.id ?? null}
+            canModerate={data.isOwnerOrAdmin}
+            preview={preview}
+            prevHref={prevHref}
+            nextHref={nextHref}
+            progressCompleted={data.progress.completed}
+            progressTotal={data.progress.total}
+          />
+        )
       }
     />
   );

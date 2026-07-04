@@ -2,10 +2,12 @@
 
 import {
   ArrowBack,
+  AssignmentOutlined,
   CheckCircle,
   EventBusyOutlined,
   ExpandMore,
   ForumOutlined,
+  GradeOutlined,
   KeyOutlined,
   LockOutlined,
   MenuBookOutlined,
@@ -26,6 +28,7 @@ const TYPE_ICON: Record<string, typeof MenuBookOutlined> = {
   VIDEO: PlayCircleOutlined,
   QUIZ: QuizOutlined,
   DISCUSSION: ForumOutlined,
+  ASSIGNMENT: AssignmentOutlined,
 };
 
 /**
@@ -40,12 +43,17 @@ export default function PlayerRail({
   courseSlug,
   courseTitle,
   preview = false,
+  showGrades = false,
+  gradesActive = false,
 }: {
   modules: PlayerModule[];
   currentLessonId: string | null;
   courseSlug: string;
   courseTitle: string;
   preview?: boolean;
+  /** Show the "My grades" entry (authenticated, non-preview learners). */
+  showGrades?: boolean;
+  gradesActive?: boolean;
 }) {
   const { t } = useTranslation();
   // Preserve preview mode when navigating between lessons so the visit isn't
@@ -102,6 +110,32 @@ export default function PlayerRail({
       <Typography variant="h5" sx={{ px: 2.5, pb: 1.5 }}>
         {courseTitle}
       </Typography>
+
+      {showGrades ? (
+        <Box
+          component={Link}
+          href={`/courses/${courseSlug}?view=grades`}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.25,
+            mx: 1.5,
+            mb: 1,
+            px: 1,
+            py: 1,
+            borderRadius: 1.5,
+            textDecoration: "none",
+            color: gradesActive ? "primary.main" : "text.primary",
+            bgcolor: gradesActive ? "action.selected" : "transparent",
+            "&:hover": { bgcolor: "action.hover" },
+          }}
+        >
+          <GradeOutlined sx={{ fontSize: 20 }} />
+          <Typography variant="body2" sx={{ fontWeight: gradesActive ? 700 : 500 }}>
+            {t("courses.grades.title")}
+          </Typography>
+        </Box>
+      ) : null}
 
       {modules.map((mod, i) => {
         const total = mod.lessons.length;
@@ -319,6 +353,8 @@ function labelForType(type: string, t: (key: string) => string): string {
       return t("courses.player.type.quiz");
     case "DISCUSSION":
       return t("courses.player.type.discussion");
+    case "ASSIGNMENT":
+      return t("courses.player.type.assignment");
     default:
       return t("courses.player.type.reading");
   }

@@ -92,7 +92,7 @@ export const courseInviteSchema = z.object({
 // String-literal enums mirroring the Prisma enums (kept in sync by hand). Using
 // z.enum rather than z.nativeEnum avoids depending on Prisma's runtime enum
 // object, which isn't reliably available in the bundled server runtime.
-export const LESSON_TYPES = ["READING", "VIDEO", "QUIZ", "DISCUSSION"] as const;
+export const LESSON_TYPES = ["READING", "VIDEO", "QUIZ", "DISCUSSION", "ASSIGNMENT"] as const;
 export const QUESTION_TYPES = [
   "SINGLE_CHOICE",
   "MULTIPLE_CHOICE",
@@ -108,6 +108,7 @@ export const COMPLETION_RULES = [
   "MIN_TIME", // reading: dwelled for completionThreshold seconds
   "WATCH_END", // video: watched completionThreshold % of the runtime
   "PASS_QUIZ", // quiz / in-video questions: passed the graded quiz
+  "SUBMIT_ASSIGNMENT", // assignment: a submission exists (grading doesn't gate)
 ] as const;
 
 const moduleCreateShape = {
@@ -250,6 +251,70 @@ export const quizSchema = z.object({
 // Student submission: map of questionId → selected optionId(s).
 export const quizSubmitSchema = z.object({
   answers: z.record(z.string(), z.array(z.string())),
+});
+
+// ─── Assignments & submissions (Phase 11, D-135) ──────────────────────────────
+export const SUBMISSION_TYPES = ["TEXT", "FILE"] as const;
+export const SUBMISSION_STATUSES = ["SUBMITTED", "GRADED", "RETURNED"] as const;
+
+// A grading rubric: named criteria each worth some points. The criteria points
+// must sum to the assignment's maxPoints (checked in the route against maxPoints).
+const rubricSchema = z.object({
+  criteria: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1, "criterion title is required").max(200),
+        description: z.string().trim().max(1000).optional(),
+        maxPoints: z.number().int().min(0).max(100000),
+      }),
+    )
+    .min(1, "at least 1 criterion required")
+    .max(20),
+});
+
+// PUT /api/lessons/[id]/assignment — teacher creates/updates the config. rubric
+// null clears it (never gated); a non-null rubric is plan-gated (grading_rubric).
+export const assignmentSchema = z.object({
+  maxPoints: z.number().int().min(1).max(100000).default(100),
+  dueAt: z.coerce.date().nullable().optional(),
+  allowLate: z.boolean().default(true),
+  submissionTypes: z.array(z.enum(SUBMISSION_TYPES)).min(1, "pick at least one submission type"),
+  maxFileSizeMB: z.number().int().min(1).max(100).default(10),
+  maxFiles: z.number().int().min(1).max(20).default(3),
+  rubric: rubricSchema.nullable().optional(),
+});
+
+// R2 object descriptor for a submitted file attachment (returned by the upload route).
+const attachmentSchema = z.object({
+  key: z.string().trim().min(1),
+  name: z.string().trim().min(1).max(300),
+  size: z.number().int().min(0),
+  mime: z.string().trim().min(1).max(200),
+});
+
+// POST /api/lessons/[id]/submissions — student submit/resubmit. content = Tiptap
+// block JSON (opaque; stored in R2). At least one of content/attachments per the
+// assignment's submissionTypes is enforced in the route.
+export const submissionCreateSchema = z.object({
+  content: z.unknown().optional(),
+  attachments: z.array(attachmentSchema).default([]),
+});
+
+// GET /api/courses/[id]/gradebook — teacher view paginates enrolled students.
+export const gradebookQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+// PATCH /api/submissions/[id] — teacher grades. rubricScores (when present) must
+// sum to `grade` and is validated against the assignment's rubric in the route.
+export const submissionGradeSchema = z.object({
+  grade: z.number().int().min(0),
+  rubricScores: z
+    .array(z.object({ title: z.string().trim().min(1), score: z.number().int().min(0) }))
+    .optional(),
+  feedback: z.string().trim().max(5000).nullable().optional(),
+  status: z.enum(["GRADED", "RETURNED"]).default("GRADED"),
 });
 
 // ─── Discussion ───────────────────────────────────────────────────────────────

@@ -78,7 +78,7 @@ export interface CoursePlayerData {
   modules: PlayerModule[];
 }
 
-const TYPE_ORDER = ["READING", "VIDEO", "QUIZ", "DISCUSSION"];
+const TYPE_ORDER = ["READING", "VIDEO", "QUIZ", "DISCUSSION", "ASSIGNMENT"];
 
 export async function getCoursePlayerData(
   slug: string,

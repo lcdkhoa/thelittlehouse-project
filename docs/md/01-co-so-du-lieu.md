@@ -36,8 +36,10 @@ Nhóm theo domain (field liệt kê chỉ những cái quan trọng nhất, khô
 | Course   | `CourseInvite`                                                  | `courseId+email` unique                                                            | `prisma/schema.prisma:360`         |
 | Course   | `Module`                                                        | `passwordHash`, `availableFrom/Until` (gating)                                     | `prisma/schema.prisma:417`         |
 | Course   | `Section`                                                       | nhóm bài trong module (tuỳ chọn)                                                   | `prisma/schema.prisma:484`         |
-| Course   | `Lesson`                                                        | `type` (READING\|VIDEO\|QUIZ\|DISCUSSION), `completionRule`                        | `prisma/schema.prisma:439`         |
-| Course   | `Quiz`, `Question`, `QuestionOption`                            |                                                                                    | `prisma/schema.prisma:499,517,542` |
+| Course   | `Lesson`                                                        | `type` (READING\|VIDEO\|QUIZ\|DISCUSSION\|ASSIGNMENT), `completionRule`             | `prisma/schema.prisma:553`         |
+| Course   | `Quiz`, `Question`, `QuestionOption`                            |                                                                                    | `prisma/schema.prisma:616,633,658` |
+| Course   | `Assignment`                                                    | 1:1 với `Lesson` (như `Quiz`); `maxPoints`, `dueAt`, `allowLate`, `submissionTypes[]`, `rubric` (Json) — bài tập giáo viên chấm tay (Phase 11) | `prisma/schema.prisma:679` |
+| Progress | `Submission`                                                    | `assignmentId+userId` unique (1 bài nộp/học viên); `status` (SUBMITTED\|GRADED\|RETURNED), `grade`, `rubricScores`, `feedback`, `attachments` (Json) | `prisma/schema.prisma:704` |
 | Progress | `Enrollment`                                                    | `userId+courseId` unique, `lastLessonId` (cert đã tách sang model `Certificate`)   | `prisma/schema.prisma:555`         |
 | Cert     | `CourseCertConfig`, `Certificate`, `CertRevocationRequest`      | cấu hình cert per-khoá / bản cert đã cấp (mã công khai) / hàng đợi thu hồi — xem **09** | `prisma/schema.prisma:423,449,477` |
 | Progress | `LessonProgress`                                                | `userId+lessonId` unique, `status`, `score`                                        | `prisma/schema.prisma:575`         |
@@ -49,7 +51,7 @@ Nhóm theo domain (field liệt kê chỉ những cái quan trọng nhất, khô
 | Ops      | `Notification`, `NotificationReceipt`, `NotificationPreference` | fan-out-on-read                                                                    | `prisma/schema.prisma:668,700,720` |
 | Ops      | `DeviceLoginRequest`                                            | QR cross-device login                                                              | `prisma/schema.prisma:737`         |
 
-Enum quan trọng: `LessonType`, `QuestionType`, `ProgressStatus`, `Visibility`, `CourseLevel`, `NotificationType`, `NotificationAudience` (`prisma/schema.prisma:247-303`, `653-666`).
+Enum quan trọng: `LessonType`, `SubmissionStatus`, `QuestionType`, `ProgressStatus`, `Visibility`, `CourseLevel`, `NotificationType`, `NotificationAudience` (`prisma/schema.prisma:250-303`).
 
 ### Sơ đồ quan hệ (rút gọn theo domain)
 
@@ -74,6 +76,9 @@ erDiagram
   Lesson ||--o| Quiz : "if QUIZ"
   Quiz ||--o{ Question : "has"
   Question ||--o{ QuestionOption : "has"
+  Lesson ||--o| Assignment : "if ASSIGNMENT"
+  Assignment ||--o{ Submission : "per-learner"
+  Submission }o--|| User : "submitter"
   Course ||--o{ CourseInvite : "PRIVATE allowlist"
   Category ||--o{ Course : classifies
 

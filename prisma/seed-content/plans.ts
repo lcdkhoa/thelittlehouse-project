@@ -144,6 +144,36 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "max_assignments_per_course",
+    name: "Số bài tập tối đa mỗi khóa",
+    category: "Giảng dạy",
+    icon: "AssignmentOutlined",
+    order: 11,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "bài tập",
+  },
+  {
+    key: "grading_rubric",
+    name: "Chấm điểm theo tiêu chí (rubric)",
+    category: "Giảng dạy",
+    icon: "RuleOutlined",
+    order: 12,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
+  {
+    key: "gradebook_export",
+    name: "Xuất sổ điểm ra CSV",
+    category: "Giảng dạy",
+    icon: "FileDownloadOutlined",
+    order: 13,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -153,6 +183,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     max_students_per_course: { enabled: true, value: "25" },
     quiz_retries: { enabled: true, value: "3" },
     max_private_courses: { enabled: true, value: "0" },
+    max_assignments_per_course: { enabled: true, value: "2" },
   },
   premium: {
     rich_editor_math: { enabled: true },
@@ -164,6 +195,8 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     max_private_courses: { enabled: true, value: "30" },
     module_access_lock: { enabled: true },
     customize_appearance: { enabled: true },
+    max_assignments_per_course: { enabled: true, value: "20" },
+    grading_rubric: { enabled: true },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -177,6 +210,9 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     module_access_lock: { enabled: true },
     customize_appearance: { enabled: true },
     course_certificate: { enabled: true },
+    max_assignments_per_course: { enabled: true, value: "1000" },
+    grading_rubric: { enabled: true },
+    gradebook_export: { enabled: true },
   },
 };
 

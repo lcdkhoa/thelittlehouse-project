@@ -128,6 +128,31 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Teaching,
   },
+  // ── Phase 11: assignments & gradebook (owner-tier gates, D-135) ──
+  // Max number of ASSIGNMENT lessons a course may contain. Gated on the
+  // course OWNER's tier (like max_students_per_course); enforced on create.
+  max_assignments_per_course: {
+    key: "max_assignments_per_course",
+    type: "number",
+    default: 2,
+    unit: "assignment",
+    category: FeatureCategory.Teaching,
+  },
+  // Whether a teacher may attach a grading rubric to an assignment. Gated when
+  // saving a non-null rubric; clearing is never gated (module_access_lock pattern).
+  grading_rubric: {
+    key: "grading_rubric",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Teaching,
+  },
+  // Whether a teacher may export the course gradebook as CSV (Ultra only).
+  gradebook_export: {
+    key: "gradebook_export",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Teaching,
+  },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;
