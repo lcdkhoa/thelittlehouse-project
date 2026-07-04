@@ -171,6 +171,34 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Authoring,
   },
+  // ── Phase 13: class & communication (owner-tier gates, D-138) ──
+  // Whether a course announcement may ALSO be emailed to enrolled students (the
+  // in-app bell announcement itself is free baseline). Gated when sendEmail=true.
+  announcement_email: {
+    key: "announcement_email",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Teaching,
+  },
+  // Max number of co-teachers (trợ giảng) an owner may invite to a course
+  // (counts PENDING + ACCEPTED). Resolved on the course OWNER's tier. free = 0
+  // (co-teachers disabled).
+  co_teachers_per_course: {
+    key: "co_teachers_per_course",
+    type: "number",
+    default: 0,
+    unit: "person",
+    category: FeatureCategory.Teaching,
+  },
+  // Whether a course may schedule live sessions (calendar + external join link).
+  // Gated on the owner's tier when creating/updating a session; students always
+  // see scheduled sessions regardless of their own tier.
+  live_sessions: {
+    key: "live_sessions",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Teaching,
+  },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;

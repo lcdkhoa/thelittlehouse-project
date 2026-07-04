@@ -32,17 +32,25 @@ export interface Inbox {
 
 /**
  * Visibility predicate for a given user: published, unexpired, and either
- * addressed to them (USER) or an ALL broadcast they're eligible to see. MARKETING
+ * addressed to them (USER), an ALL broadcast they're eligible to see, or a
+ * COURSE announcement for a course they belong to (`courseIds`). MARKETING
  * broadcasts require opt-in; SYSTEM is always visible.
  */
-function visibilityWhere(userId: string, optIn: boolean, now: Date): Prisma.NotificationWhereInput {
+function visibilityWhere(
+  userId: string,
+  optIn: boolean,
+  courseIds: string[],
+  now: Date,
+): Prisma.NotificationWhereInput {
   const broadcastTypes = optIn ? ["MARKETING", "SYSTEM"] : ["SYSTEM"];
+  const or: Prisma.NotificationWhereInput[] = [
+    { audience: "USER", userId },
+    { audience: "ALL", type: { in: broadcastTypes as ("MARKETING" | "SYSTEM")[] } },
+  ];
+  if (courseIds.length > 0) or.push({ audience: "COURSE", courseId: { in: courseIds } });
   return {
     publishAt: { lte: now },
-    OR: [
-      { audience: "USER", userId },
-      { audience: "ALL", type: { in: broadcastTypes as ("MARKETING" | "SYSTEM")[] } },
-    ],
+    OR: or,
     AND: [{ OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] }],
   };
 }
@@ -55,14 +63,37 @@ async function getOptIn(userId: string): Promise<boolean> {
   return pref?.marketingOptIn ?? false;
 }
 
+/**
+ * Course ids whose COURSE-audience announcements this user may see: courses they
+ * own, are an accepted co-teacher of, or are enrolled in. Powers the bell's
+ * COURSE branch. Deduped.
+ */
+async function getVisibleCourseIds(userId: string): Promise<string[]> {
+  const [enrollments, owned, coTaught] = await Promise.all([
+    prisma.enrollment.findMany({ where: { userId }, select: { courseId: true } }),
+    prisma.course.findMany({ where: { ownerId: userId }, select: { id: true } }),
+    prisma.courseTeacher.findMany({
+      where: { userId, status: "ACCEPTED" },
+      select: { courseId: true },
+    }),
+  ]);
+  return [
+    ...new Set([
+      ...enrollments.map((e) => e.courseId),
+      ...owned.map((c) => c.id),
+      ...coTaught.map((t) => t.courseId),
+    ]),
+  ];
+}
+
 /** The signed-in user's inbox: visible (non-dismissed) items + unread count. */
 export async function getInbox(
   userId: string,
   opts: { cursor?: string; limit: number; unreadOnly?: boolean },
 ): Promise<Inbox> {
   const now = new Date();
-  const optIn = await getOptIn(userId);
-  const visible = visibilityWhere(userId, optIn, now);
+  const [optIn, courseIds] = await Promise.all([getOptIn(userId), getVisibleCourseIds(userId)]);
+  const visible = visibilityWhere(userId, optIn, courseIds, now);
 
   // Exclude dismissed. (Receipts are unique per (notification, user), so "no
   // dismissed receipt" == this user hasn't dismissed it.)
@@ -143,8 +174,8 @@ export async function dismiss(userId: string, notificationId: string): Promise<v
 /** Mark every currently-unread visible notification as read. */
 export async function markAllRead(userId: string): Promise<void> {
   const now = new Date();
-  const optIn = await getOptIn(userId);
-  const visible = visibilityWhere(userId, optIn, now);
+  const [optIn, courseIds] = await Promise.all([getOptIn(userId), getVisibleCourseIds(userId)]);
+  const visible = visibilityWhere(userId, optIn, courseIds, now);
   const unread: Prisma.NotificationWhereInput = {
     receipts: { none: { userId, OR: [{ readAt: { not: null } }, { dismissedAt: { not: null } }] } },
   };
@@ -188,6 +219,126 @@ export async function createTransactionalNotification(input: {
       icon: input.icon ?? null,
       ...(input.data !== undefined ? { data: input.data } : {}),
       createdBy: input.createdBy ?? null,
+    },
+  });
+}
+
+/**
+ * Create a COURSE-audience announcement (Phase 13a). A single row fanned out on
+ * read to the course's enrolled learners + owner/co-teachers (see
+ * getVisibleCourseIds). Always TRANSACTIONAL (course comms aren't marketing — no
+ * consent gate). `publishAt` lets a teacher schedule it. Returns the row id.
+ */
+export async function createCourseAnnouncement(input: {
+  courseId: string;
+  title: string;
+  body: string;
+  ctaUrl?: string | null;
+  icon?: string | null;
+  publishAt?: Date | null;
+  data?: Prisma.InputJsonValue;
+  createdBy?: string | null;
+}): Promise<string> {
+  const row = await prisma.notification.create({
+    data: {
+      type: "TRANSACTIONAL",
+      audience: "COURSE",
+      courseId: input.courseId,
+      title: input.title,
+      body: input.body,
+      ctaUrl: input.ctaUrl ?? null,
+      icon: input.icon ?? null,
+      ...(input.publishAt ? { publishAt: input.publishAt } : {}),
+      ...(input.data !== undefined ? { data: input.data } : {}),
+      createdBy: input.createdBy ?? null,
+    },
+    select: { id: true },
+  });
+  return row.id;
+}
+
+/** A course's announcement history (COURSE-audience rows), newest first. */
+export async function listCourseAnnouncements(
+  courseId: string,
+  limit = 50,
+): Promise<
+  {
+    id: string;
+    title: string;
+    body: string;
+    ctaUrl: string | null;
+    publishAt: Date;
+    createdAt: Date;
+    data: Prisma.JsonValue;
+  }[]
+> {
+  return prisma.notification.findMany({
+    where: { audience: "COURSE", courseId },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: {
+      id: true,
+      title: true,
+      body: true,
+      ctaUrl: true,
+      publishAt: true,
+      createdAt: true,
+      data: true,
+    },
+  });
+}
+
+/**
+ * Upsert the COURSE reminder tied to a live session (Phase 13c). Looked up by
+ * `data.liveSessionId` so reschedules update the same row. `publishAt` is when it
+ * appears on the bell (startsAt − lead time). No new cron — the existing
+ * publishAt visibility gating surfaces it on time.
+ */
+export async function upsertLiveSessionReminder(input: {
+  liveSessionId: string;
+  courseId: string;
+  title: string;
+  body: string;
+  ctaUrl?: string | null;
+  publishAt: Date;
+  createdBy?: string | null;
+}): Promise<void> {
+  const existing = await prisma.notification.findFirst({
+    where: {
+      audience: "COURSE",
+      courseId: input.courseId,
+      data: { path: ["liveSessionId"], equals: input.liveSessionId },
+    },
+    select: { id: true },
+  });
+  const data = {
+    type: "TRANSACTIONAL" as const,
+    audience: "COURSE" as const,
+    courseId: input.courseId,
+    title: input.title,
+    body: input.body,
+    ctaUrl: input.ctaUrl ?? null,
+    publishAt: input.publishAt,
+    data: { liveSessionId: input.liveSessionId } as Prisma.InputJsonValue,
+    createdBy: input.createdBy ?? null,
+  };
+  if (existing) {
+    await prisma.notification.update({ where: { id: existing.id }, data });
+  } else {
+    await prisma.notification.create({ data });
+  }
+}
+
+/** Delete the reminder tied to a live session (on session delete). */
+export async function deleteLiveSessionReminder(
+  courseId: string,
+  liveSessionId: string,
+): Promise<void> {
+  await prisma.notification.deleteMany({
+    where: {
+      audience: "COURSE",
+      courseId,
+      data: { path: ["liveSessionId"], equals: liveSessionId },
     },
   });
 }

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { getCourseDetailById } from "@/utils/get-course";
@@ -20,7 +20,7 @@ export async function generateMetadata({
   const course = await getCourseDetailById(id, user);
   if (!course) return {};
 
-  const allowed = user && (user.role === "admin" || user.id === course.ownerId);
+  const allowed = user && (user.role === "admin" || await isCourseTeacher(user.id, course.id));
   if (!allowed) return {};
 
   return pageTitleFromLabel(course.title);
@@ -32,7 +32,7 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
   const course = await getCourseDetailById(id, user);
   if (!course) notFound();
 
-  const allowed = user && (user.role === "admin" || user.id === course.ownerId);
+  const allowed = user && (user.role === "admin" || await isCourseTeacher(user.id, course.id));
   if (!allowed) notFound();
 
   const readiness = await getCourseReadiness(course);

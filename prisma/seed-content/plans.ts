@@ -194,6 +194,36 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "announcement_email",
+    name: "Gửi email thông báo cho học viên",
+    category: "Giảng dạy",
+    icon: "MailOutlined",
+    order: 16,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
+  {
+    key: "co_teachers_per_course",
+    name: "Số trợ giảng mỗi khóa",
+    category: "Giảng dạy",
+    icon: "PeopleOutlined",
+    order: 17,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "người",
+  },
+  {
+    key: "live_sessions",
+    name: "Lên lịch buổi học trực tuyến",
+    category: "Giảng dạy",
+    icon: "VideocamOutlined",
+    order: 18,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -205,6 +235,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     max_private_courses: { enabled: true, value: "0" },
     max_assignments_per_course: { enabled: true, value: "2" },
     question_bank_size: { enabled: true, value: "50" },
+    co_teachers_per_course: { enabled: true, value: "0" },
   },
   premium: {
     rich_editor_math: { enabled: true },
@@ -220,6 +251,8 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     grading_rubric: { enabled: true },
     question_bank_size: { enabled: true, value: "500" },
     quiz_random_pool: { enabled: true },
+    co_teachers_per_course: { enabled: true, value: "1" },
+    live_sessions: { enabled: true },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -238,6 +271,9 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     gradebook_export: { enabled: true },
     question_bank_size: { enabled: true, value: "5000" },
     quiz_random_pool: { enabled: true },
+    announcement_email: { enabled: true },
+    co_teachers_per_course: { enabled: true, value: "5" },
+    live_sessions: { enabled: true },
   },
 };
 

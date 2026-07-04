@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import type { NextRequest } from "next/server";
 import { cache } from "react";
 import { auth } from "./auth-server";
+import { prisma } from "./prisma";
 
 /**
  * Authorization / RBAC layer.
@@ -95,14 +96,59 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
 interface PermissionOptions {
   /** Owner id of the target row, for per-account ownership checks (writes). */
   ownerId?: string | null;
+  /**
+   * Course id for **team-aware** ownership (Phase 13b): the write is allowed for
+   * the course owner OR an accepted co-teacher (trợ giảng). Prefer this over
+   * `ownerId` for course-tree resources (course/module/section/lesson/quiz/
+   * assignment/discussion). Ignored for `read`.
+   */
+  courseId?: string | null;
+  /**
+   * When paired with `courseId`, restrict the write to the course OWNER (+admin)
+   * — a co-teacher is NOT sufficient. Use for owner-only powers: delete course,
+   * change visibility, manage invites/co-teachers, edit settings/cert config.
+   */
+  requireOwner?: boolean;
+}
+
+/**
+ * Course team membership for a user (Phase 13b). `owner` = they are
+ * `Course.ownerId`; `coTeacher` = an accepted `CourseTeacher` row.
+ */
+async function courseTeamRole(
+  userId: string,
+  courseId: string,
+): Promise<{ owner: boolean; coTeacher: boolean }> {
+  const [course, membership] = await Promise.all([
+    prisma.course.findUnique({ where: { id: courseId }, select: { ownerId: true } }),
+    prisma.courseTeacher.findUnique({
+      where: { courseId_userId: { courseId, userId } },
+      select: { status: true },
+    }),
+  ]);
+  return { owner: course?.ownerId === userId, coTeacher: membership?.status === "ACCEPTED" };
+}
+
+/**
+ * Whether `userId` is on the teaching team for `courseId`: the owner or an
+ * accepted co-teacher. Admin bypass is handled by callers (requirePermission).
+ * Exported for read-side gating (bell audience, teach dashboard).
+ */
+export async function isCourseTeacher(userId: string, courseId: string): Promise<boolean> {
+  const { owner, coTeacher } = await courseTeamRole(userId, courseId);
+  return owner || coTeacher;
 }
 
 /**
  * Guard a route by required action + resource.
  *
  * - `read` is public (no session required) so published content stays open.
- * - Any write requires a session, the role capability, and (for updates/deletes
- *   on owned rows) ownership — admins bypass the ownership check.
+ * - Any write requires a session and the role capability. Ownership is then
+ *   enforced one of two ways (admins bypass both):
+ *     • `courseId` → team-aware: owner OR accepted co-teacher (owner-only when
+ *       `requireOwner` is set). Preferred for course-tree resources (13b).
+ *     • `ownerId`  → legacy per-row ownership (owner only). Used for
+ *       non-course resources and callers not yet migrated to `courseId`.
  */
 export async function requirePermission(
   req: NextRequest,
@@ -121,9 +167,25 @@ export async function requirePermission(
   if (!can(ctx.user.role, action)) {
     throw new AuthError(403, "You do not have permission to perform this action");
   }
-  // Ownership: a teacher may only modify their own rows; admin may modify any.
+  // Admin may modify any row (bypasses ownership / team checks).
+  if (ctx.user.role === "admin") return ctx;
+
+  // Team-aware course ownership (Phase 13b).
+  if (opts.courseId != null) {
+    const { owner, coTeacher } = await courseTeamRole(ctx.user.id, opts.courseId);
+    if (opts.requireOwner) {
+      if (!owner) {
+        throw new AuthError(403, "Only the course owner can perform this action");
+      }
+    } else if (!owner && !coTeacher) {
+      throw new AuthError(403, "You can only modify your own content");
+    }
+    return ctx;
+  }
+
+  // Legacy per-row ownership: a teacher may only modify their own rows.
   const ownsRow = opts.ownerId == null || opts.ownerId === ctx.user.id;
-  if (!ownsRow && ctx.user.role !== "admin") {
+  if (!ownsRow) {
     throw new AuthError(403, "You can only modify your own content");
   }
 

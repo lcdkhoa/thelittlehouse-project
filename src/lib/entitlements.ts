@@ -142,6 +142,40 @@ export async function hasFeatureForTier(
   return hasFeature(catalog, featureKey, { planKey: tier ?? "free", isAdmin: false });
 }
 
+/**
+ * Boolean gate resolved on a specific tier (e.g. the course OWNER's), not the
+ * requester's. Throws FeatureError(403) when that tier lacks the feature. Used
+ * by owner-tier gates (announcement_email, live_sessions) so a premium/free
+ * co-teacher inherits the owner's plan rather than being blocked by their own.
+ */
+export async function requireFeatureForTier(
+  tier: string | null | undefined,
+  featureKey: string,
+): Promise<void> {
+  const { catalog } = await getCatalog();
+  if (!hasFeature(catalog, featureKey, { planKey: tier ?? "free", isAdmin: false })) {
+    throw new FeatureError(featureKey, resolveRequiredPlan(catalog, featureKey));
+  }
+}
+
+/** Quota gate resolved on a specific tier (owner-tier); throws FEATURE_LOCKED at the cap. */
+export async function requireWithinForTier(
+  tier: string | null | undefined,
+  featureKey: string,
+  current: number,
+): Promise<void> {
+  const { catalog } = await getCatalog();
+  const v = resolveValue(catalog, featureKey, { planKey: tier ?? "free", isAdmin: false });
+  const limit = typeof v === "number" ? v : 0;
+  if (current >= limit) {
+    throw new FeatureError(featureKey, resolveRequiredPlan(catalog, featureKey), {
+      message: "You have reached your plan limit",
+      limit,
+      current,
+    });
+  }
+}
+
 /** Enum/string value for the requesting user's plan. */
 export async function getFeatureValue(req: NextRequest, featureKey: string): Promise<string> {
   const { user } = await getAuthContext(req);

@@ -421,6 +421,44 @@ export const notificationPreferenceSchema = z.object({
   marketingOptIn: z.boolean(),
 });
 
+// ─── Phase 13: class & communication ──────────────────────────────────────────
+// Teacher-composed course announcement (13a). ctaUrl is an internal path (reuses
+// the open-redirect guard). sendEmail also emails enrolled students (Ultra gate).
+export const courseAnnouncementSchema = z.object({
+  title: z.string().trim().min(1, "title is required").max(140),
+  body: z.string().trim().min(1, "body is required").max(2000),
+  ctaUrl: internalPath.nullable().optional(),
+  publishAt: z.coerce.date().optional(),
+  sendEmail: z.boolean().optional().default(false),
+});
+
+// Co-teacher invite by email (13b) — must resolve to an existing teacher-role user.
+export const coTeacherInviteSchema = z.object({
+  email: z.string().trim().toLowerCase().email("A valid email is required").max(254),
+});
+
+// Invitee response to a co-teacher invite (13b).
+export const teacherInviteRespondSchema = z.object({
+  action: z.enum(["accept", "decline"]),
+});
+
+// Live session (13c). https-only join URL; startsAt must be in the future (checked
+// in the route against `now`). durationMinutes bounded to a sane range.
+export const liveSessionSchema = z.object({
+  title: z.string().trim().min(1, "title is required").max(160),
+  url: z
+    .string()
+    .trim()
+    .url("A valid URL is required")
+    .max(2048)
+    .refine((u) => u.startsWith("https://"), "URL must be https"),
+  note: z.string().trim().max(1000).nullable().optional(),
+  startsAt: z.coerce.date(),
+  durationMinutes: z.coerce.number().int().min(5).max(600).optional().default(60),
+});
+
+export const liveSessionUpdateSchema = liveSessionSchema.partial();
+
 // Inbox query (cursor pagination). unreadOnly trims to actionable items.
 export const notificationQuerySchema = z.object({
   cursor: z.string().min(1).optional(),

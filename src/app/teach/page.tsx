@@ -37,7 +37,15 @@ export default async function TeachDashboard({
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
   // Layout guard guarantees a teacher/admin; admins see all courses.
-  const ownerScope: Prisma.CourseWhereInput = user?.role === "admin" ? {} : { ownerId: user?.id };
+  const ownerScope: Prisma.CourseWhereInput =
+    user?.role === "admin"
+      ? {}
+      : {
+          OR: [
+            { ownerId: user?.id },
+            { teachers: { some: { userId: user?.id, status: "ACCEPTED" } } },
+          ],
+        };
   const where: Prisma.CourseWhereInput = {
     ...ownerScope,
     ...(q
@@ -63,6 +71,7 @@ export default async function TeachDashboard({
         visibility: true,
         coverImage: true,
         updatedAt: true,
+        ownerId: true,
         _count: { select: { enrollments: true, modules: true } },
       },
     }),
@@ -156,6 +165,7 @@ export default async function TeachDashboard({
                 updatedAt: course.updatedAt.toISOString(),
                 students: course._count.enrollments,
                 modules: course._count.modules,
+                ownerId: course.ownerId,
               }}
             />
           ))}

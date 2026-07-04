@@ -27,6 +27,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernDialog from "@/components/ModernDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface CourseCard {
   id: string;
@@ -38,6 +39,7 @@ interface CourseCard {
   updatedAt: string;
   students: number;
   modules: number;
+  ownerId?: string | null;
 }
 
 /**
@@ -49,8 +51,11 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
   const router = useRouter();
   const { t } = useTranslation();
   const snackbar = useSnackbar();
+  const { user } = useAuth();
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const isOwner = user?.role === "admin" || !course.ownerId || course.ownerId === user?.id;
 
   const vis =
     course.visibility === "PUBLIC"
@@ -146,6 +151,14 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                 </Typography>
               </Stack>
             </Box>
+            {!isOwner ? (
+              <Chip
+                size="small"
+                color="secondary"
+                label={t("teach.classroom.coTeachers.badge")}
+                sx={{ fontWeight: 600, height: 24 }}
+              />
+            ) : null}
             <Chip size="small" color={vis.color} label={vis.label} />
             <Tooltip title={t("teach.course.preview")}>
               <IconButton
@@ -157,11 +170,13 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                 <VisibilityOutlined fontSize="small" />
               </IconButton>
             </Tooltip>
-            <Tooltip title={t("teach.course.delete")}>
-              <IconButton size="small" color="error" onClick={() => setConfirm(true)}>
-                <DeleteOutlined fontSize="small" />
-              </IconButton>
-            </Tooltip>
+            {isOwner ? (
+              <Tooltip title={t("teach.course.delete")}>
+                <IconButton size="small" color="error" onClick={() => setConfirm(true)}>
+                  <DeleteOutlined fontSize="small" />
+                </IconButton>
+              </Tooltip>
+            ) : null}
           </Stack>
         </CardContent>
       </Card>

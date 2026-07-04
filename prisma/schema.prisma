@@ -66,6 +66,11 @@ model User {
   subscriptionEvents SubscriptionEvent[]
   certificates  Certificate[]
   courseFavorites CourseFavorite[]
+  // Phase 13b: co-teaching (trợ giảng) memberships + invites I sent.
+  coTeaching        CourseTeacher[] @relation("CoTeacherMember")
+  coTeacherInvites  CourseTeacher[] @relation("CoTeacherInviter")
+  // Phase 13c: live sessions I created.
+  liveSessions      LiveSession[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -368,6 +373,10 @@ model Course {
   certConfig   CourseCertConfig?
   certificates Certificate[]
   favorites   CourseFavorite[]
+  // Phase 13: class & communication.
+  notifications Notification[]
+  teachers     CourseTeacher[]
+  liveSessions LiveSession[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -891,6 +900,7 @@ enum NotificationType {
 enum NotificationAudience {
   USER // a single recipient (userId set)
   ALL // every user (userId null) — fanned out on read
+  COURSE // enrolled learners + owner/co-teachers of `courseId` — fanned out on read (Phase 13a)
 
   @@schema("littlehouse")
 }
@@ -902,6 +912,10 @@ model Notification {
   // Recipient for USER notifications; null for ALL broadcasts.
   userId    String?
   user      User?                @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  // Target course for COURSE-audience notifications (announcements, live-session
+  // reminders); null otherwise. Visible to enrolled learners + owner/co-teachers.
+  courseId  String?
+  course    Course?              @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title     String
   body      String
   // Deep-link target. Internal path only (validated server-side) to avoid
@@ -920,6 +934,7 @@ model Notification {
 
   @@index([userId, publishAt])
   @@index([audience, publishAt])
+  @@index([courseId, publishAt])
   @@map("notifications")
   @@schema("littlehouse")
 }
@@ -956,6 +971,62 @@ model NotificationPreference {
   updatedAt      DateTime @updatedAt
 
   @@map("notification_preferences")
+  @@schema("littlehouse")
+}
+
+// ─── Class & communication (Phase 13) ────────────────────────────────────────
+// Co-teacher (trợ giảng) invitation status. See Decision Log D-138.
+enum TeacherInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+
+  @@schema("littlehouse")
+}
+
+// A co-teacher membership on a course (Phase 13b). The course OWNER stays the
+// single `Course.ownerId`; accepted co-teachers gain team authoring rights via
+// `isCourseTeacher` (src/lib/auth.ts) but never owner-only powers (delete
+// course, change visibility, manage co-teachers, edit settings/cert config).
+// Invite is by email of an EXISTING teacher-role user (no pre-signup backfill).
+model CourseTeacher {
+  id          String              @id @default(cuid())
+  courseId    String
+  course      Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User                @relation("CoTeacherMember", fields: [userId], references: [id], onDelete: Cascade)
+  invitedById String?
+  invitedBy   User?               @relation("CoTeacherInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  status      TeacherInviteStatus @default(PENDING)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@unique([courseId, userId])
+  @@index([userId])
+  @@map("course_teachers")
+  @@schema("littlehouse")
+}
+
+// A scheduled live meeting for a course (Phase 13c). We never host video — this
+// is a calendar entry + external join URL (Zoom/Meet/…). Creating/updating a
+// session upserts a COURSE-audience reminder Notification (publishAt =
+// startsAt − 30min); the external URL stays off the bell (internal-path rule).
+model LiveSession {
+  id              String   @id @default(cuid())
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title           String
+  url             String // validated https join link
+  note            String?
+  startsAt        DateTime
+  durationMinutes Int      @default(60)
+  createdById     String?
+  createdBy       User?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([courseId, startsAt])
+  @@map("live_sessions")
   @@schema("littlehouse")
 }
 

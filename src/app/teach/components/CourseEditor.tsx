@@ -32,6 +32,10 @@ import {
   SmartDisplayOutlined,
   ViewModuleOutlined,
   WorkspacePremiumOutlined,
+  CampaignOutlined,
+  PeopleOutlined,
+  VideocamOutlined,
+  ClassOutlined,
 } from "@mui/icons-material";
 import {
   Box,
@@ -50,6 +54,8 @@ import {
   Tooltip,
   Typography,
   Badge,
+  Tab,
+  Tabs,
   type SvgIconProps,
 } from "@mui/material";
 import {
@@ -102,6 +108,10 @@ import { LESSON_TYPES, COURSE_LEVELS } from "@/lib/validation";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import type { SafeCourseDetail } from "@/utils/get-course";
 import type { LessonReadiness } from "@/utils/get-course-readiness";
+import { useAuth } from "@/contexts/AuthContext";
+import AnnouncementsManager from "./classroom/AnnouncementsManager";
+import CoTeachersManager from "./classroom/CoTeachersManager";
+import LiveSessionsPanel from "./classroom/LiveSessionsPanel";
 
 async function api(path: string, method: string, body?: unknown) {
   const res = await fetch(path, {
@@ -343,8 +353,13 @@ export default function CourseEditor({
     }, t("teach.course.metaSaved"));
 
   // ── UI state ──
+  const { user } = useAuth();
+  const isOwner = user?.role === "admin" || !course.ownerId || course.ownerId === user?.id;
+
   const [infoOpen, setInfoOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+  const [classroomOpen, setClassroomOpen] = useState(false);
+  const [classroomTab, setClassroomTab] = useState(0);
   const [coverPicker, setCoverPicker] = useState(false);
   const [moduleDialog, setModuleDialog] = useState<null | {
     mode: "create" | "edit";
@@ -562,11 +577,21 @@ export default function CourseEditor({
           <Button
             size="small"
             variant="outlined"
-            startIcon={<WorkspacePremiumOutlined />}
-            onClick={() => setCertOpen(true)}
+            startIcon={<ClassOutlined />}
+            onClick={() => setClassroomOpen(true)}
           >
-            {t("certs.sectionTitle")}
+            {t("teach.classroom.title")}
           </Button>
+          {isOwner ? (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<WorkspacePremiumOutlined />}
+              onClick={() => setCertOpen(true)}
+            >
+              {t("certs.sectionTitle")}
+            </Button>
+          ) : null}
           <Button
             component={Link}
             href={`/teach/courses/${course.id}/gradebook`}
@@ -591,8 +616,8 @@ export default function CourseEditor({
             variant="contained"
             color={isDraft ? "primary" : "success"}
             startIcon={isDraft ? <PublishOutlined /> : <CheckCircleRounded />}
-            disabled={busy || !isDraft}
-            onClick={isDraft ? publish : undefined}
+            disabled={busy || !isDraft || !isOwner}
+            onClick={isDraft && isOwner ? publish : undefined}
           >
             {isDraft ? t("teach.course.publish") : t("teach.course.published")}
           </Button>
@@ -848,9 +873,10 @@ export default function CourseEditor({
             <VisibilitySelector
               value={meta.visibility}
               onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
+              disabled={!isOwner}
             />
           </Box>
-          {meta.visibility === "PRIVATE" ? (
+          {meta.visibility === "PRIVATE" && isOwner ? (
             <Box sx={{ mt: 2 }}>
               <InvitesManager courseId={course.id} />
             </Box>
@@ -883,6 +909,60 @@ export default function CourseEditor({
         }
       >
         <CertificateSettings courseId={course.id} />
+      </ModernFormDrawer>
+
+      {/* ── Classroom drawer ── */}
+      <ModernFormDrawer
+        open={classroomOpen}
+        onClose={() => setClassroomOpen(false)}
+        title={t("teach.classroom.title")}
+        footer={
+          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" onClick={() => setClassroomOpen(false)}>
+              {t("common.close")}
+            </Button>
+          </Stack>
+        }
+      >
+        <Tabs
+          value={classroomTab}
+          onChange={(_, v) => setClassroomTab(v)}
+          sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}
+        >
+          <Tab
+            icon={<CampaignOutlined sx={{ fontSize: 18 }} />}
+            iconPosition="start"
+            label={t("teach.classroom.announcements.title")}
+            id="classroom-tab-announcements"
+            sx={{ minHeight: 48, fontSize: "0.85rem" }}
+          />
+          <Tab
+            icon={<PeopleOutlined sx={{ fontSize: 18 }} />}
+            iconPosition="start"
+            label={t("teach.classroom.coTeachers.title")}
+            id="classroom-tab-teachers"
+            sx={{ minHeight: 48, fontSize: "0.85rem" }}
+          />
+          <Tab
+            icon={<VideocamOutlined sx={{ fontSize: 18 }} />}
+            iconPosition="start"
+            label={t("teach.classroom.liveSessions.title")}
+            id="classroom-tab-sessions"
+            sx={{ minHeight: 48, fontSize: "0.85rem" }}
+          />
+        </Tabs>
+
+        <Box sx={{ mt: 2 }}>
+          {classroomTab === 0 && (
+            <AnnouncementsManager courseId={course.id} />
+          )}
+          {classroomTab === 1 && (
+            <CoTeachersManager courseId={course.id} isOwner={isOwner} />
+          )}
+          {classroomTab === 2 && (
+            <LiveSessionsPanel courseId={course.id} isTeacher={true} />
+          )}
+        </Box>
       </ModernFormDrawer>
 
       <ImagePickerDialog
@@ -1905,9 +1985,11 @@ const VISIBILITY_META: Record<
 function VisibilitySelector({
   value,
   onChange,
+  disabled = false,
 }: {
   value: VisibilityKey;
   onChange: (v: VisibilityKey) => void;
+  disabled?: boolean;
 }) {
   const { t } = useTranslation();
   // Private courses are plan-gated (max_private_courses). limit 0 → the plan
@@ -1922,6 +2004,7 @@ function VisibilitySelector({
         const m = VISIBILITY_META[v];
         const locked = v === "PRIVATE" && privateLimit <= 0;
         const pick = () => {
+          if (disabled) return;
           if (locked) openUpgrade(FEATURES.MAX_PRIVATE_COURSES);
           else onChange(v);
         };
@@ -1930,9 +2013,10 @@ function VisibilitySelector({
             key={v}
             role="radio"
             aria-checked={active}
-            tabIndex={0}
+            tabIndex={disabled ? -1 : 0}
             onClick={pick}
             onKeyDown={(e) => {
+              if (disabled) return;
               if (e.key === "Enter" || e.key === " ") {
                 e.preventDefault();
                 pick();
@@ -1943,7 +2027,9 @@ function VisibilitySelector({
               gap: 1.5,
               alignItems: "flex-start",
               p: 1.5,
-              cursor: "pointer",
+              cursor: disabled ? "default" : "pointer",
+              pointerEvents: disabled ? "none" : "auto",
+              opacity: disabled ? 0.65 : 1,
               borderRadius: `${tokens.radius.md}px`,
               border: "1.5px solid",
               borderColor: active ? `${m.palette}.main` : "divider",
