@@ -18,7 +18,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const ctx = await getModuleContext(moduleId);
     if (!ctx) return jsonError(404, "Module not found");
 
-    await requirePermission(req, "create", "section", { ownerId: ctx.ownerId });
+    await requirePermission(req, "create", "section", { courseId: ctx.courseId });
     const data = sectionCreateSchema.parse(await req.json());
 
     const created = await prisma.section.create({ data: { ...data, moduleId } });

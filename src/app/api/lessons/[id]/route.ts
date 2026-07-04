@@ -38,7 +38,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "lesson", { ownerId: ctx.ownerId });
+    await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
     const data = lessonUpdateSchema.parse(await req.json());
 
     const updated = await prisma.lesson.update({ where: { id }, data });
@@ -55,7 +55,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "delete", "lesson", { ownerId: ctx.ownerId });
+    await requirePermission(req, "delete", "lesson", { courseId: ctx.courseId });
     await prisma.lesson.delete({ where: { id } });
 
     let fileDeleted = true;

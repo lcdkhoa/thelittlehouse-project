@@ -37,7 +37,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "lesson", { ownerId: ctx.ownerId });
+    await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
     const { content } = lessonContentSchema.parse(await req.json());
 
     await writeLessonContent(ctx.courseId, id, content);

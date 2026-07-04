@@ -105,7 +105,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "quiz", { ownerId: ctx.ownerId });
+    await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
     const data = quizSchema.parse(await req.json());
 
     // Randomized draws (pool / shuffle) are premium+ (quiz_random_pool); the plain
@@ -181,7 +181,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "quiz", { ownerId: ctx.ownerId });
+    await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
     await prisma.quiz.deleteMany({ where: { lessonId: id } });
     return jsonOk({ ok: true });
   } catch (error) {

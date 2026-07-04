@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { isCourseTeacher, requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -20,14 +20,20 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       where: { id },
       select: {
         userId: true,
-        lesson: { select: { module: { select: { course: { select: { ownerId: true } } } } } },
+        lesson: {
+          select: { module: { select: { course: { select: { id: true } } } } },
+        },
       },
     });
     if (!message) return jsonError(404, "Message not found");
 
+    // Moderation is allowed for the message author, an admin, or the teaching
+    // team (owner/accepted co-teacher — Phase 13b).
     const isAuthor = message.userId === user.id;
-    const isCourseOwner = message.lesson.module.course.ownerId === user.id;
-    if (!isAuthor && !isCourseOwner && user.role !== "admin") {
+    const canModerate =
+      user.role === "admin" ||
+      (await isCourseTeacher(user.id, message.lesson.module.course.id));
+    if (!isAuthor && !canModerate) {
       return jsonError(403, "You cannot delete this message");
     }
 

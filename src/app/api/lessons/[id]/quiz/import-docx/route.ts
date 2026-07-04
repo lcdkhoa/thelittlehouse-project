@@ -29,7 +29,7 @@ export const POST = withFeature(
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "quiz", { ownerId: ctx.ownerId });
+    await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
 
     const form = await req.formData();
     const file = form.get("file");

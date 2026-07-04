@@ -46,8 +46,20 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     });
     if (!existing) return jsonError(404, "Course not found");
 
-    await requirePermission(req, "update", "course", { ownerId: existing.ownerId });
+    // Base write is team-aware: owner/admin/accepted co-teacher may edit course
+    // metadata (title/description/category…) — Phase 13b.
+    await requirePermission(req, "update", "course", { courseId: id });
     const data = courseUpdateSchema.parse(await req.json());
+
+    // Owner-only settings: re-scoping (visibility) or re-branding (accent) a
+    // course is reserved for the owner — a co-teacher authors content but does
+    // not change these (13b owner-only allowlist).
+    const changingVisibility =
+      data.visibility !== undefined && data.visibility !== existing.visibility;
+    const changingAccent = data.accentKey !== undefined && data.accentKey !== existing.accentKey;
+    if (changingVisibility || changingAccent) {
+      await requirePermission(req, "update", "course", { courseId: id, requireOwner: true });
+    }
 
     // Gate the transition INTO Private by the owner's plan (max_private_courses).
     // Only when actually flipping to PRIVATE — editing an already-private course

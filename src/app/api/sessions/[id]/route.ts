@@ -28,6 +28,7 @@ async function getSessionContext(sessionId: string) {
       course: {
         select: {
           title: true,
+          slug: true,
           ownerId: true,
           owner: { select: { tier: true, tierExpiresAt: true } },
         },
@@ -78,7 +79,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       courseId: session.courseId,
       title: "Buổi học trực tuyến sắp bắt đầu",
       body: `"${effectiveTitle}" của ${session.course.title} sắp bắt đầu.`,
-      ctaUrl: `/courses/${session.courseId}`,
+      // The player resolves by slug, not id (see /courses/[slug]).
+      ctaUrl: session.course.slug
+        ? `/courses/${session.course.slug}`
+        : `/courses/${session.courseId}`,
       publishAt: reminderAt > new Date() ? reminderAt : new Date(),
     });
 

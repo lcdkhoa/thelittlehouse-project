@@ -58,17 +58,22 @@ export async function getModuleContext(
 
 export async function getSectionContext(
   sectionId: string,
-): Promise<{ sectionId: string; moduleId: string; ownerId: string | null } | null> {
+): Promise<{ sectionId: string; moduleId: string; courseId: string; ownerId: string | null } | null> {
   const section = await prisma.section.findUnique({
     where: { id: sectionId },
     select: {
       id: true,
       moduleId: true,
-      module: { select: { course: { select: { ownerId: true } } } },
+      module: { select: { courseId: true, course: { select: { ownerId: true } } } },
     },
   });
   return section
-    ? { sectionId: section.id, moduleId: section.moduleId, ownerId: section.module.course.ownerId }
+    ? {
+        sectionId: section.id,
+        moduleId: section.moduleId,
+        courseId: section.module.courseId,
+        ownerId: section.module.course.ownerId,
+      }
     : null;
 }
 
@@ -101,6 +106,12 @@ export async function getLessonContext(lessonId: string): Promise<{
  * ownership, and the invite/enroll relationship. Returns null when the course
  * does not exist. Reused by the course/module/enroll/unlock gating checks so the
  * visibility + invite rule lives in exactly one place.
+ *
+ * `isOwnerOrAdmin` is the **privileged-teacher** flag: true for the course owner,
+ * an admin, OR an accepted co-teacher (Phase 13b). Co-teachers are staff — they
+ * bypass visibility/module gating and get the teacher-side views just like the
+ * owner. The literal owner id is still returned as `ownerId` for gates that must
+ * resolve on the owner's plan.
  */
 export async function getCourseViewAccess(
   courseId: string,
@@ -118,15 +129,23 @@ export async function getCourseViewAccess(
       ownerId: true,
       invites: { where: { email: viewer?.email ?? "" }, select: { id: true } },
       enrollments: { where: { userId: viewer?.id ?? "" }, select: { id: true } },
+      teachers: {
+        where: { userId: viewer?.id ?? "", status: "ACCEPTED" },
+        select: { id: true },
+      },
     },
   });
   if (!course) return null;
 
-  const isOwnerOrAdmin = !!viewer && (viewer.role === "admin" || viewer.id === course.ownerId);
-  const canView = canViewCourse(course, viewer, {
-    invited: course.invites.length > 0,
-    enrolled: course.enrollments.length > 0,
-  });
+  const isOwnerOrAdmin =
+    (!!viewer && (viewer.role === "admin" || viewer.id === course.ownerId)) ||
+    course.teachers.length > 0;
+  const canView =
+    isOwnerOrAdmin ||
+    canViewCourse(course, viewer, {
+      invited: course.invites.length > 0,
+      enrolled: course.enrollments.length > 0,
+    });
   return { visibility: course.visibility, ownerId: course.ownerId, isOwnerOrAdmin, canView };
 }
 
@@ -165,6 +184,10 @@ export async function getLessonGate(
               ownerId: true,
               invites: { where: { email: user?.email ?? "" }, select: { id: true } },
               enrollments: { where: { userId: user?.id ?? "" }, select: { id: true } },
+              teachers: {
+                where: { userId: user?.id ?? "", status: "ACCEPTED" },
+                select: { id: true },
+              },
             },
           },
           unlocks: { where: { userId: user?.id ?? "" }, select: { id: true } },
@@ -175,11 +198,16 @@ export async function getLessonGate(
   if (!lesson) return null;
 
   const mod = lesson.module;
-  const isOwnerOrAdmin = !!user && (user.role === "admin" || user.id === mod.course.ownerId);
-  const canView = canViewCourse(mod.course, user, {
-    invited: mod.course.invites.length > 0,
-    enrolled: mod.course.enrollments.length > 0,
-  });
+  // Privileged teacher = owner / admin / accepted co-teacher (Phase 13b).
+  const isOwnerOrAdmin =
+    (!!user && (user.role === "admin" || user.id === mod.course.ownerId)) ||
+    mod.course.teachers.length > 0;
+  const canView =
+    isOwnerOrAdmin ||
+    canViewCourse(mod.course, user, {
+      invited: mod.course.invites.length > 0,
+      enrolled: mod.course.enrollments.length > 0,
+    });
   const lock = computeModuleLock({
     passwordHash: mod.passwordHash,
     availableFrom: mod.availableFrom,

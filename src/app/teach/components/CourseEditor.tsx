@@ -514,15 +514,14 @@ export default function CourseEditor({
         {t("teach.dashboard.title")}
       </Button>
       <Stack
-        direction={{ xs: "column", sm: "row" }}
+        direction="column"
         sx={{
-          alignItems: { xs: "stretch", sm: "center" },
-          justifyContent: "space-between",
+          alignItems: "stretch",
           gap: 2,
           mb: 3,
         }}
       >
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ width: "100%" }}>
           <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
             <Typography
               variant="h3"
@@ -547,7 +546,8 @@ export default function CourseEditor({
         <Stack
           direction="row"
           spacing={1}
-          sx={{ flexShrink: 0, flexWrap: { xs: "wrap", sm: "nowrap" } }}
+          useFlexGap
+          sx={{ flexWrap: "wrap" }}
         >
           <Button
             size="small"

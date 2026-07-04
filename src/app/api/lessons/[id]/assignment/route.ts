@@ -42,7 +42,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "assignment", { ownerId: ctx.ownerId });
+    await requirePermission(req, "update", "assignment", { courseId: ctx.courseId });
     const data = assignmentSchema.parse(await req.json());
 
     if (data.rubric) {
@@ -84,7 +84,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
-    await requirePermission(req, "update", "assignment", { ownerId: ctx.ownerId });
+    await requirePermission(req, "update", "assignment", { courseId: ctx.courseId });
     await prisma.assignment.deleteMany({ where: { lessonId: id } });
     return jsonOk({ ok: true });
   } catch (error) {

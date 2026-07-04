@@ -975,7 +975,7 @@ model NotificationPreference {
 }
 
 // ─── Class & communication (Phase 13) ────────────────────────────────────────
-// Co-teacher (trợ giảng) invitation status. See Decision Log D-138.
+// Co-teacher (trợ giảng) invitation status. See Decision Log D-139.
 enum TeacherInviteStatus {
   PENDING
   ACCEPTED

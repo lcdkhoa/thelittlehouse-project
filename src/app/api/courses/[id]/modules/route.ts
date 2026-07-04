@@ -23,7 +23,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const course = await getCourseOwner(courseId);
     if (!course) return jsonError(404, "Course not found");
 
-    await requirePermission(req, "create", "module", { ownerId: course.ownerId });
+    await requirePermission(req, "create", "module", { courseId });
     const { password, ...rest } = moduleCreateSchema.parse(await req.json());
 
     // Setting a password or a scheduled-release window is a gated capability

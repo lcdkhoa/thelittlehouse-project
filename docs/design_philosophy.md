@@ -163,7 +163,7 @@ Bóng **mềm, ám nâu-xanh rừng** `rgba(28,36,28,…)` (light) thay bóng in
 1. **Global Header** (overlay).
 2. **Area SectionNav** (`src/components/SectionNav`) trong `layout.tsx` của khu — không phải breadcrumb; mục active = pill primary (contained), active theo longest-prefix; mỗi mục là một route thật.
 3. **`PageContainer tier`** — `reading 720` / `content 1080` / `wide 1280`; khu quản lý mặc định `wide`.
-4. **`PageHeader`** — (eyebrow mono) → title `h3` trái · action chính phải → subtitle render `ModernAlert severity="info"`.
+4. **`PageHeader`** — (eyebrow mono) → title `h3` trái · action chính phải. *Lưu ý:* Nếu trang có nhiều nút hành động (như Settings, Classroom, Gradebook, Preview, Published...), để tránh tiêu đề bị ép nhỏ hoặc chồng lấp ở màn hình nhỡ, hãy xếp chồng dọc (`direction="column"`, `alignItems="stretch"`, `gap={2}`) và đặt hàng nút hành động bên dưới tiêu đề, cho phép tự động xuống hàng (`flexWrap="wrap"`, `useFlexGap`).
 5. **Content** — stack dọc, gap 24.
 
 URL: mỗi mục nav = route con; refactor từ tab-state giữ link cũ bằng redirect. Ngoại lệ: Landing `/` và player `/courses/<slug>` tự dựng chrome.

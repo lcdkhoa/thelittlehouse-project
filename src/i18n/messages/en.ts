@@ -1590,6 +1590,9 @@ export const en: Messages = {
       gradebook_export: "Export gradebook to CSV",
       question_bank_size: "Question bank size",
       quiz_random_pool: "Shuffle & random draw",
+      announcement_email: "Email announcements to students",
+      co_teachers_per_course: "Co-teachers per course",
+      live_sessions: "Schedule live sessions",
     },
     gate: {
       privateCourse: "Upgrade to make a course Private",

@@ -37,9 +37,9 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!access?.canView) return jsonError(404, "Module not found");
 
     // Server-enforce module gating: strip lesson videoUrl when the module is
-    // locked for this (non-owner/admin) viewer. Mirrors get-course.ts.
-    const isOwnerOrAdmin =
-      !!ctx.user && (ctx.user.role === "admin" || ctx.user.id === mod.course.ownerId);
+    // locked for this non-privileged viewer. `access.isOwnerOrAdmin` is
+    // team-aware (owner/admin/co-teacher — Phase 13b). Mirrors get-course.ts.
+    const isOwnerOrAdmin = access.isOwnerOrAdmin;
     const lock = computeModuleLock({
       passwordHash: mod.passwordHash,
       availableFrom: mod.availableFrom,
@@ -69,7 +69,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const ctx = await getModuleContext(id);
     if (!ctx) return jsonError(404, "Module not found");
 
-    await requirePermission(req, "update", "module", { ownerId: ctx.ownerId });
+    await requirePermission(req, "update", "module", { courseId: ctx.courseId });
     const { password, ...rest } = moduleUpdateSchema.parse(await req.json());
 
     // Setting (not clearing) a password or a scheduled-release window is gated by
@@ -104,7 +104,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const ctx = await getModuleContext(id);
     if (!ctx) return jsonError(404, "Module not found");
 
-    await requirePermission(req, "delete", "module", { ownerId: ctx.ownerId });
+    await requirePermission(req, "delete", "module", { courseId: ctx.courseId });
 
     const lessons = await prisma.lesson.findMany({ where: { moduleId: id }, select: { id: true } });
     await prisma.module.delete({ where: { id } });

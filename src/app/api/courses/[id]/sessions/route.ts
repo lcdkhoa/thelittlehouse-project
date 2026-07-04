@@ -48,13 +48,14 @@ export async function GET(req: NextRequest, { params }: Params) {
       return jsonError(403, "Not enrolled in this course");
     }
 
+    const now = Date.now();
     const sessions = await prisma.liveSession.findMany({
       where: { courseId: id },
       orderBy: { startsAt: "asc" },
       select: {
         id: true,
         title: true,
-        url: isTeamOrAdmin,
+        url: true,
         note: true,
         startsAt: true,
         durationMinutes: true,
@@ -62,33 +63,16 @@ export async function GET(req: NextRequest, { params }: Params) {
       },
     });
 
-    // For students: expose the URL only within the join window (±duration).
-    const now = Date.now();
+    // The teaching team + admins always see the external join URL. Students see
+    // it only within the join window: from `duration` before start until
+    // `duration` after start (otherwise `url` is nulled out).
     const result = sessions.map((s) => {
       if (isTeamOrAdmin) return s;
       const startMs = new Date(s.startsAt).getTime();
       const endMs = startMs + s.durationMinutes * 60_000;
       const inWindow = now >= startMs - s.durationMinutes * 60_000 && now <= endMs;
-      return { ...s, url: inWindow ? undefined : undefined };
+      return { ...s, url: inWindow ? s.url : null };
     });
-
-    // For students, fetch url separately and expose it conditionally.
-    if (!isTeamOrAdmin) {
-      const withUrls = await prisma.liveSession.findMany({
-        where: { courseId: id },
-        select: { id: true, url: true, startsAt: true, durationMinutes: true },
-      });
-      const urlMap = new Map(withUrls.map((s) => [s.id, s]));
-      for (const s of result) {
-        const raw = urlMap.get(s.id);
-        if (raw) {
-          const startMs = new Date(raw.startsAt).getTime();
-          const endMs = startMs + raw.durationMinutes * 60_000;
-          const inWindow = now >= startMs - raw.durationMinutes * 60_000 && now <= endMs;
-          (s as Record<string, unknown>).url = inWindow ? raw.url : null;
-        }
-      }
-    }
 
     return jsonOk(result);
   } catch (error) {
@@ -111,6 +95,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       where: { id },
       select: {
         title: true,
+        slug: true,
         owner: { select: { tier: true, tierExpiresAt: true } },
       },
     });
@@ -147,7 +132,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       courseId: id,
       title: "Buổi học trực tuyến sắp bắt đầu",
       body: `"${data.title}" của ${course?.title ?? ""} sắp bắt đầu.`,
-      ctaUrl: `/courses/${id}`,
+      // The player resolves by slug, not id (see /courses/[slug]).
+      ctaUrl: course?.slug ? `/courses/${course.slug}` : `/courses/${id}`,
       publishAt: reminderAt > new Date() ? reminderAt : new Date(),
       createdBy: ctx.user!.id,
     });

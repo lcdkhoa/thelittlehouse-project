@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const ctx = await getModuleContext(moduleId);
     if (!ctx) return jsonError(404, "Module not found");
 
-    await requirePermission(req, "create", "lesson", { ownerId: ctx.ownerId });
+    await requirePermission(req, "create", "lesson", { courseId: ctx.courseId });
     const data = lessonCreateSchema.parse(await req.json());
 
     // Assignment lessons are capped per course by the owner's plan (Phase 11,

@@ -171,7 +171,7 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Authoring,
   },
-  // ── Phase 13: class & communication (owner-tier gates, D-138) ──
+  // ── Phase 13: class & communication (owner-tier gates, D-139) ──
   // Whether a course announcement may ALSO be emailed to enrolled students (the
   // in-app bell announcement itself is free baseline). Gated when sendEmail=true.
   announcement_email: {

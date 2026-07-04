@@ -18,7 +18,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const ctx = await getSectionContext(id);
     if (!ctx) return jsonError(404, "Section not found");
 
-    await requirePermission(req, "update", "section", { ownerId: ctx.ownerId });
+    await requirePermission(req, "update", "section", { courseId: ctx.courseId });
     const data = sectionUpdateSchema.parse(await req.json());
 
     const updated = await prisma.section.update({ where: { id }, data });
@@ -37,7 +37,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const ctx = await getSectionContext(id);
     if (!ctx) return jsonError(404, "Section not found");
 
-    await requirePermission(req, "delete", "section", { ownerId: ctx.ownerId });
+    await requirePermission(req, "delete", "section", { courseId: ctx.courseId });
     await prisma.section.delete({ where: { id } });
     return jsonOk({ id });
   } catch (error) {

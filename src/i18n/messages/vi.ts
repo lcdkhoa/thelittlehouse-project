@@ -1634,6 +1634,9 @@ export const vi = {
       gradebook_export: "Xuất sổ điểm ra CSV",
       question_bank_size: "Số câu hỏi trong ngân hàng",
       quiz_random_pool: "Trộn đề & rút câu hỏi ngẫu nhiên",
+      announcement_email: "Gửi email thông báo cho học viên",
+      co_teachers_per_course: "Số trợ giảng mỗi khóa",
+      live_sessions: "Lên lịch buổi học trực tuyến",
     },
     gate: {
       privateCourse: "Nâng cấp để đặt khóa học ở chế độ Riêng tư",

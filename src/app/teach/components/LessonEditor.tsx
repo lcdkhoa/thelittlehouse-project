@@ -525,7 +525,8 @@ export default function LessonEditor({
         <Stack
           direction="row"
           spacing={1}
-          sx={{ flexShrink: 0, flexWrap: { xs: "wrap", sm: "nowrap" } }}
+          useFlexGap
+          sx={{ flexShrink: 0, flexWrap: "wrap" }}
         >
           <Button
             size="small"

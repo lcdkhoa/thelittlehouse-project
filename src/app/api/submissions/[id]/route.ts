@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth, requirePermission } from "@/lib/auth";
+import { isCourseTeacher, requireAuth, requirePermission } from "@/lib/auth";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { getSubmissionFileUrl, readSubmissionContent } from "@/utils/submission-content";
@@ -49,13 +49,14 @@ export async function GET(req: NextRequest, { params }: Params) {
     const sub = await loadSubmission(id);
     if (!sub) return jsonError(404, "Submission not found");
 
-    const ownerId = sub.assignment.lesson.module.course.ownerId;
-    const isOwnerOrAdmin = user.role === "admin" || user.id === ownerId;
-    if (!isOwnerOrAdmin && user.id !== sub.userId) {
+    const courseId = sub.assignment.lesson.module.courseId;
+    // Teaching team (owner/admin/co-teacher — Phase 13b) may view any submission;
+    // a student may view only their own.
+    const isTeam = user.role === "admin" || (await isCourseTeacher(user.id, courseId));
+    if (!isTeam && user.id !== sub.userId) {
       return jsonError(403, "You cannot view this submission");
     }
 
-    const courseId = sub.assignment.lesson.module.courseId;
     const content = await readSubmissionContent(courseId, sub.assignment.id, sub.userId);
     const list = (Array.isArray(sub.attachments) ? sub.attachments : []) as unknown as Attachment[];
     const attachments = await Promise.all(
@@ -77,8 +78,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const sub = await loadSubmission(id);
     if (!sub) return jsonError(404, "Submission not found");
 
-    const ownerId = sub.assignment.lesson.module.course.ownerId;
-    const ctx = await requirePermission(req, "update", "submission", { ownerId });
+    const ctx = await requirePermission(req, "update", "submission", {
+      courseId: sub.assignment.lesson.module.courseId,
+    });
 
     const data = submissionGradeSchema.parse(await req.json());
     if (data.grade > sub.assignment.maxPoints) {
