@@ -1368,6 +1368,18 @@ export const en: Messages = {
     },
     quiz: {
       insertFormula: "Insert Equation",
+      insert: {
+        button: "Insert content",
+        formula: "Formula / equation",
+        image: "Image",
+        video: "Video",
+        removeMedia: "Remove media",
+        videoDialogTitle: "Insert video",
+        videoInsert: "Insert video",
+        videoUrlLabel: "Video URL (YouTube, Vimeo, or direct link)",
+        videoUrlHint:
+          "Paste a YouTube/Vimeo link or a direct video file (.mp4). The video shows while learners take the quiz.",
+      },
       mathPreview: "Formula preview",
       mathDialog: {
         title: "Equation Editor",
@@ -1590,6 +1602,7 @@ export const en: Messages = {
       gradebook_export: "Export gradebook to CSV",
       question_bank_size: "Question bank size",
       quiz_random_pool: "Shuffle & random draw",
+      quiz_media: "Attach images/videos to questions & answers",
       announcement_email: "Email announcements to students",
       co_teachers_per_course: "Co-teachers per course",
       live_sessions: "Schedule live sessions",

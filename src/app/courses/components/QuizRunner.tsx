@@ -19,6 +19,7 @@ import {
 import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import MathText from "@/components/BlockEditor/render/MathText";
+import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import MatchingField from "./MatchingField";
 import { useRouter } from "nextjs-toploader/app";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -28,25 +29,34 @@ import { useLimit } from "@/contexts/EntitlementContext";
 import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
 
+// Media on a quiz prompt/answer/pair (quiz_media, D-140).
+type Media = { url: string; kind: "IMAGE" | "VIDEO" };
 interface Option {
   id: string;
   text: string;
+  mediaUrl?: string | null;
+  mediaKind?: string | null;
 }
 // Type-specific payload sent by the API. For learners the answer key is stripped
-// (FILL_BLANK → blankCount; MATCHING → lefts + shuffled rights). Owner preview may
-// receive the authoring shape (blanks/pairs) instead — handled by normalize below.
+// (FILL_BLANK → blankCount; MATCHING → lefts + shuffled rights, with parallel
+// *Media arrays). Owner preview may receive the authoring shape (blanks/pairs)
+// instead — handled by normalize below.
 interface QuestionData {
   blankCount?: number;
   lefts?: string[];
   rights?: string[];
+  leftsMedia?: (Media | null)[];
+  rightsMedia?: (Media | null)[];
   blanks?: { accept: string[] }[];
-  pairs?: { left: string; right: string }[];
+  pairs?: { left: string; right: string; leftMedia?: Media | null; rightMedia?: Media | null }[];
 }
 interface Question {
   id: string;
   prompt: string;
   type: string;
   points: number;
+  mediaUrl?: string | null;
+  mediaKind?: string | null;
   options: Option[];
   data?: QuestionData | null;
 }
@@ -84,7 +94,11 @@ function normalizeData(data: QuestionData | null | undefined) {
   const blankCount = data?.blankCount ?? data?.blanks?.length ?? 0;
   const lefts = data?.lefts ?? data?.pairs?.map((p) => p.left) ?? [];
   const rights = data?.rights ?? data?.pairs?.map((p) => p.right) ?? [];
-  return { blankCount, lefts, rights };
+  // Parallel media arrays (learner shape carries them explicitly; owner-preview
+  // shape derives them from the authoring pairs).
+  const leftsMedia = data?.leftsMedia ?? data?.pairs?.map((p) => p.leftMedia ?? null) ?? [];
+  const rightsMedia = data?.rightsMedia ?? data?.pairs?.map((p) => p.rightMedia ?? null) ?? [];
+  return { blankCount, lefts, rights, leftsMedia, rightsMedia };
 }
 interface SubmitResult {
   score: number;
@@ -666,7 +680,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   t: (key: string, values?: Record<string, string | number>) => string;
   result: SubmitResult | null;
 }) {
-  const { blankCount, lefts, rights } = normalizeData(q.data);
+  const { blankCount, lefts, rights, leftsMedia, rightsMedia } = normalizeData(q.data);
   // Fill-in-the-blank: when the prompt contains <n> markers, render the sentence
   // inline with the blanks in place (e.g. "… <1> …" → "… ⁽¹⁾____ …").
   const hasInlineBlanks = q.type === "FILL_BLANK" && /<\d+>/.test(q.prompt);
@@ -738,6 +752,8 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
           </Fade>
         ) : null}
       </Stack>
+      {/* Prompt media (image/video), shown under the question text. */}
+      <QuizFieldMedia media={{ mediaUrl: q.mediaUrl, mediaKind: q.mediaKind }} />
       <Stack>
         {q.type === "FILL_BLANK" ? (
           <Stack spacing={1.5} sx={{ mt: 1 }}>
@@ -765,6 +781,8 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             <MatchingField
               lefts={lefts}
               rights={rights}
+              leftsMedia={leftsMedia}
+              rightsMedia={rightsMedia}
               value={selected}
               disabled={disabled}
               onSet={(li, val) => setIndexed(q, li, val)}
@@ -807,6 +825,10 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                     >
                       <MathText text={o.text} />
                     </Typography>
+                    <QuizFieldMedia
+                      media={{ mediaUrl: o.mediaUrl, mediaKind: o.mediaKind }}
+                      maxHeight={160}
+                    />
                     {r ? (
                       <Fade in={!!result} timeout={500}>
                         <Typography
@@ -890,7 +912,15 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                       />
                     )
                   }
-                  label={<MathText text={o.text} />}
+                  label={
+                    <Box>
+                      <MathText text={o.text} />
+                      <QuizFieldMedia
+                        media={{ mediaUrl: o.mediaUrl, mediaKind: o.mediaKind }}
+                        maxHeight={160}
+                      />
+                    </Box>
+                  }
                   slotProps={{
                     typography: {
                       sx: {

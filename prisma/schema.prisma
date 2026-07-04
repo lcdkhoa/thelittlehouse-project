@@ -285,6 +285,15 @@ enum QuestionType {
   @@schema("littlehouse")
 }
 
+// How a quiz media attachment (Question/QuestionOption.mediaUrl) is rendered:
+// IMAGE = <img>; VIDEO = VideoEmbed (YouTube/Vimeo/direct). See quiz_media, D-140.
+enum QuizMediaKind {
+  IMAGE
+  VIDEO
+
+  @@schema("littlehouse")
+}
+
 enum ProgressStatus {
   IN_PROGRESS
   COMPLETED
@@ -664,9 +673,14 @@ model Question {
   // question pops up. null = a normal end-of-lesson quiz question.
   atSeconds   Int?
   // Type-specific payload (FILL_BLANK: { blanks: [{ accept: string[] }] };
-  // MATCHING: { pairs: [{ left, right }], matchPartial: boolean }). null for
-  // choice types, which use `options` instead.
+  // MATCHING: { pairs: [{ left, right, leftMedia?, rightMedia? }], matchPartial:
+  // boolean }). null for choice types, which use `options` instead.
   data        Json?
+  // Optional media attached to the prompt (quiz_media feature, D-140). mediaUrl =
+  // Cloudinary image or YouTube/Vimeo/direct video URL; mediaKind picks how the
+  // player renders it. Both null = no media.
+  mediaUrl    String?
+  mediaKind   QuizMediaKind?
   options     QuestionOption[]
   createdAt   DateTime         @default(now())
   updatedAt   DateTime         @updatedAt
@@ -683,6 +697,9 @@ model QuestionOption {
   text       String
   isCorrect  Boolean  @default(false)
   sortOrder  Int      @default(0)
+  // Optional per-answer media (quiz_media feature, D-140). See Question.mediaUrl.
+  mediaUrl   String?
+  mediaKind  QuizMediaKind?
 
   @@index([questionId])
   @@map("question_options")
@@ -705,6 +722,10 @@ model BankQuestion {
   points      Int                  @default(1)
   // Type-specific payload, same shape as Question.data (FILL_BLANK / MATCHING).
   data        Json?
+  // Optional prompt media (quiz_media, D-140). Mirrors Question.mediaUrl/mediaKind
+  // so copy-on-use into a quiz carries the media across.
+  mediaUrl    String?
+  mediaKind   QuizMediaKind?
   tags        String[]             @default([])
   options     BankQuestionOption[]
   createdAt   DateTime             @default(now())
@@ -722,6 +743,9 @@ model BankQuestionOption {
   text           String
   isCorrect      Boolean      @default(false)
   sortOrder      Int          @default(0)
+  // Optional per-answer media (quiz_media, D-140). Mirrors QuestionOption.
+  mediaUrl       String?
+  mediaKind      QuizMediaKind?
 
   @@index([bankQuestionId])
   @@map("bank_question_options")
