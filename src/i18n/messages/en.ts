@@ -421,6 +421,7 @@ export const en: Messages = {
       colEmail: "Email",
       colRole: "Role",
       colStatus: "Status",
+      colCreatedAt: "Registration Date",
       empty: "No users found.",
       prev: "Previous",
       next: "Next",

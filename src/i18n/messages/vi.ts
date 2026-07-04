@@ -425,6 +425,7 @@ export const vi = {
       colEmail: "Email",
       colRole: "Vai trò",
       colStatus: "Trạng thái",
+      colCreatedAt: "Ngày đăng ký",
       empty: "Không tìm thấy người dùng nào phù hợp.",
       prev: "Trước đó",
       next: "Tiếp theo",
