@@ -3,6 +3,8 @@ import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { requireFeature } from "@/lib/entitlements";
+import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { quizSchema } from "@/lib/validation";
 
@@ -106,12 +108,33 @@ export async function PUT(req: NextRequest, { params }: Params) {
     await requirePermission(req, "update", "quiz", { ownerId: ctx.ownerId });
     const data = quizSchema.parse(await req.json());
 
+    // Randomized draws (pool / shuffle) are premium+ (quiz_random_pool); the plain
+    // time limit is free. Only gate when turning a draw feature ON.
+    const usesRandom =
+      (data.poolSize != null && data.poolSize > 0) ||
+      data.shuffleQuestions === true ||
+      data.shuffleOptions === true;
+    if (usesRandom) await requireFeature(req, FEATURES.QUIZ_RANDOM_POOL);
+
+    const examFields = {
+      timeLimitSeconds:
+        data.timeLimitSeconds != null && data.timeLimitSeconds > 0 ? data.timeLimitSeconds : null,
+      shuffleQuestions: data.shuffleQuestions ?? false,
+      shuffleOptions: data.shuffleOptions ?? false,
+      poolSize: data.poolSize != null && data.poolSize > 0 ? data.poolSize : null,
+    };
+
     await prisma.$transaction(
       async (tx) => {
         const quiz = await tx.quiz.upsert({
           where: { lessonId: id },
-          update: { passingScore: data.passingScore, required: data.required },
-          create: { lessonId: id, passingScore: data.passingScore, required: data.required },
+          update: { passingScore: data.passingScore, required: data.required, ...examFields },
+          create: {
+            lessonId: id,
+            passingScore: data.passingScore,
+            required: data.required,
+            ...examFields,
+          },
         });
         await tx.question.deleteMany({ where: { quizId: quiz.id } });
         // Create all questions concurrently (vs. sequential for-loop) to avoid

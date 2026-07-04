@@ -245,12 +245,71 @@ export const quizSchema = z.object({
   passingScore: z.number().int().min(0).max(100).default(70),
   // false = questions are engagement-only (don't gate completion). See Quiz.required.
   required: z.boolean().default(true),
+  // Exam features (Phase 12). timeLimit is free; pool/shuffle gated (quiz_random_pool).
+  // null/0 timeLimit = untimed; null poolSize = serve all questions.
+  timeLimitSeconds: z.number().int().min(0).max(86400).nullable().optional(),
+  shuffleQuestions: z.boolean().optional(),
+  shuffleOptions: z.boolean().optional(),
+  poolSize: z.number().int().min(1).nullable().optional(),
   questions: z.array(quizQuestionSchema).min(1, "at least 1 question required"),
 });
 
-// Student submission: map of questionId → selected optionId(s).
+// Student submission: map of questionId → selected optionId(s). `attemptId` is
+// sent for exam quizzes (finalizes the pending attempt started via /quiz/start).
 export const quizSubmitSchema = z.object({
   answers: z.record(z.string(), z.array(z.string())),
+  attemptId: z.string().min(1).optional(),
+});
+
+// ─── Question bank (Phase 12, D-137) ──────────────────────────────────────────
+// A bank question mirrors a quiz question (prompt/type/options/data) plus tags,
+// minus the in-video `atSeconds`. Same type-specific validation as quizzes.
+const bankQuestionShape = {
+  prompt: z.string().trim().min(1, "prompt is required"),
+  type: z.enum(QUESTION_TYPES).default("SINGLE_CHOICE"),
+  explanation: z.string().trim().min(1).optional(),
+  points: z.number().int().positive().default(1),
+  tags: z.array(z.string().trim().min(1)).max(20).default([]),
+  options: z
+    .array(z.object({ text: z.string().trim().min(1), isCorrect: z.boolean().default(false) }))
+    .default([]),
+  data: questionDataSchema,
+};
+const bankQuestionRefine = (q: { type: string; data?: unknown; options: unknown[] }, ctx: z.RefinementCtx) => {
+  const data = q.data as { blanks?: unknown[]; pairs?: unknown[] } | undefined;
+  if (q.type === "FILL_BLANK") {
+    if (!data?.blanks || data.blanks.length < 1)
+      ctx.addIssue({ code: "custom", message: "at least 1 blank required", path: ["data", "blanks"] });
+  } else if (q.type === "MATCHING") {
+    if (!data?.pairs || data.pairs.length < 2)
+      ctx.addIssue({ code: "custom", message: "at least 2 pairs required", path: ["data", "pairs"] });
+  } else if (q.options.length < 2) {
+    ctx.addIssue({ code: "custom", message: "at least 2 options required", path: ["options"] });
+  }
+};
+export const bankQuestionCreateSchema = z.object(bankQuestionShape).superRefine(bankQuestionRefine);
+export const bankQuestionUpdateSchema = z
+  .object(bankQuestionShape)
+  .partial()
+  .superRefine((q, ctx) => {
+    // Only re-validate the answer shape when type + the relevant field are present.
+    if (q.type && (q.options !== undefined || q.data !== undefined)) {
+      bankQuestionRefine({ type: q.type, data: q.data, options: q.options ?? [] }, ctx);
+    }
+  });
+
+// Bank listing: search + tag/type filter + server pagination (D-120).
+export const bankListQuerySchema = z.object({
+  q: z.string().trim().optional(),
+  tag: z.string().trim().optional(),
+  type: z.enum(QUESTION_TYPES).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+// Copy selected bank questions into a quiz (snapshot). lessonId comes from the route.
+export const fromBankSchema = z.object({
+  bankQuestionIds: z.array(z.string().min(1)).min(1, "select at least one question"),
 });
 
 // ─── Assignments & submissions (Phase 11, D-135) ──────────────────────────────

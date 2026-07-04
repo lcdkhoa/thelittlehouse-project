@@ -41,6 +41,7 @@ import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
 import { QUESTION_TYPES } from "@/lib/validation";
+import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
 
 type Option = { text: string; isCorrect: boolean };
 // FILL_BLANK: one blank per entry; `accept` holds accepted answers joined by "|".
@@ -820,6 +821,7 @@ function QuizEditor({
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
+  const { allowed: canRandomPool } = useFeature(FEATURES.QUIZ_RANDOM_POOL);
   const { openUpgrade } = useEntitlements();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -836,6 +838,12 @@ function QuizEditor({
   };
   const [required, setRequired] = useState(true);
   const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
+  const [bankOpen, setBankOpen] = useState(false);
+  // Exam settings (non-video quizzes). Time limit is free; pool/shuffle gated.
+  const [timeLimitMin, setTimeLimitMin] = useState("");
+  const [poolSize, setPoolSize] = useState("");
+  const [shuffleQuestions, setShuffleQuestions] = useState(false);
+  const [shuffleOptions, setShuffleOptions] = useState(false);
   // Master switch (video lessons only): whether this video uses in-video
   // questions at all. QUIZ lessons are always "on" (the quiz IS the lesson).
   // Default off for video until we load an existing quiz with questions, so a
@@ -847,6 +855,10 @@ function QuizEditor({
     required: boolean;
     enabled: boolean;
     questions: Question[];
+    timeLimitMin: string;
+    poolSize: string;
+    shuffleQuestions: boolean;
+    shuffleOptions: boolean;
   } | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
@@ -920,10 +932,20 @@ function QuizEditor({
           let loadedRequired = true;
           let loadedEnabled = !videoMode;
           let loadedQuestions = [emptyQuestion()];
+          let loadedTimeLimit = "";
+          let loadedPool = "";
+          let loadedShuffleQ = false;
+          let loadedShuffleO = false;
 
           if (json.data) {
             loadedScore = json.data.passingScore ?? 70;
             loadedRequired = json.data.required ?? true;
+            loadedTimeLimit = json.data.timeLimitSeconds
+              ? String(Math.round(json.data.timeLimitSeconds / 60))
+              : "";
+            loadedPool = json.data.poolSize ? String(json.data.poolSize) : "";
+            loadedShuffleQ = !!json.data.shuffleQuestions;
+            loadedShuffleO = !!json.data.shuffleOptions;
             if (videoMode) loadedEnabled = (json.data.questions?.length ?? 0) > 0;
             loadedQuestions = json.data.questions.map(
               (q: {
@@ -968,11 +990,19 @@ function QuizEditor({
           setRequired(loadedRequired);
           if (videoMode) setEnabled(loadedEnabled);
           setQuestions(loadedQuestions);
+          setTimeLimitMin(loadedTimeLimit);
+          setPoolSize(loadedPool);
+          setShuffleQuestions(loadedShuffleQ);
+          setShuffleOptions(loadedShuffleO);
           setInitialData({
             passingScore: loadedScore,
             required: loadedRequired,
             enabled: loadedEnabled,
             questions: loadedQuestions,
+            timeLimitMin: loadedTimeLimit,
+            poolSize: loadedPool,
+            shuffleQuestions: loadedShuffleQ,
+            shuffleOptions: loadedShuffleO,
           });
         }
       } catch (e) {
@@ -1000,6 +1030,14 @@ function QuizEditor({
 
     if (required !== initialData.required) return true;
     if (required && passingScore !== initialData.passingScore) return true;
+
+    // Exam settings (quiz lessons only).
+    if (!videoMode) {
+      if (timeLimitMin !== initialData.timeLimitMin) return true;
+      if (poolSize !== initialData.poolSize) return true;
+      if (shuffleQuestions !== initialData.shuffleQuestions) return true;
+      if (shuffleOptions !== initialData.shuffleOptions) return true;
+    }
 
     if (questions.length !== initialData.questions.length) return true;
 
@@ -1147,6 +1185,39 @@ function QuizEditor({
     else void doImport(file);
   };
 
+  // Copy-on-use: map picked bank questions into editor drafts and append them.
+  // They become independent Question rows on save (PUT replace-all), so editing
+  // the bank later never touches this quiz.
+  const addFromBank = useCallback(
+    (picked: BankQuestionFull[]) => {
+      const mapped: Question[] = picked.map((q) => ({
+        prompt: q.prompt,
+        type: q.type,
+        points: q.points,
+        explanation: q.explanation ?? "",
+        atSeconds: "",
+        options: q.options.map((o) => ({ text: o.text, isCorrect: Boolean(o.isCorrect) })),
+        blanks: q.data?.blanks?.length
+          ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
+          : [{ accept: "" }],
+        pairs: q.data?.pairs?.length
+          ? q.data.pairs.map((p) => ({ left: p.left, right: p.right }))
+          : [
+              { left: "", right: "" },
+              { left: "", right: "" },
+            ],
+        matchPartial: q.data?.matchPartial ?? true,
+      }));
+      // Replace a single empty starter question; otherwise append.
+      setQuestions((qs) => {
+        const isStarter = qs.length === 1 && qs[0].prompt.trim() === "" && qs[0].options.every((o) => o.text.trim() === "");
+        return isStarter ? mapped : [...qs, ...mapped];
+      });
+      snackbar.success(t("teach.quiz.fromBank.added", { count: mapped.length }));
+    },
+    [snackbar, t],
+  );
+
   const save = async (silent = false) => {
     // Silent autosave stays unobtrusive: no blocking overlay, no success toast.
     if (!silent) setSaving(true);
@@ -1163,6 +1234,10 @@ function QuizEditor({
           required,
           enabled: false,
           questions,
+          timeLimitMin,
+          poolSize,
+          shuffleQuestions,
+          shuffleOptions,
         });
         setSavedAt(new Date().toLocaleTimeString());
         return;
@@ -1173,6 +1248,10 @@ function QuizEditor({
         body: JSON.stringify({
           passingScore,
           required,
+          timeLimitSeconds: !videoMode && timeLimitMin ? Number(timeLimitMin) * 60 : null,
+          poolSize: !videoMode && poolSize ? Number(poolSize) : null,
+          shuffleQuestions: !videoMode ? shuffleQuestions : false,
+          shuffleOptions: !videoMode ? shuffleOptions : false,
           questions: questions.map((q) => ({
             prompt: q.prompt,
             type: q.type,
@@ -1214,6 +1293,10 @@ function QuizEditor({
           ...q,
           options: q.options.map((o) => ({ ...o })),
         })),
+        timeLimitMin,
+        poolSize,
+        shuffleQuestions,
+        shuffleOptions,
       });
       setSavedAt(new Date().toLocaleTimeString());
     } catch (e) {
@@ -1312,6 +1395,9 @@ function QuizEditor({
               html
               ariaLabel={t("teach.quiz.import.button")}
             />
+            <Button variant="text" startIcon={<Add />} onClick={() => setBankOpen(true)}>
+              {t("teach.quiz.fromBank.button")}
+            </Button>
             <input
               ref={fileInputRef}
               type="file"
@@ -1322,6 +1408,7 @@ function QuizEditor({
                 e.target.value = ""; // allow re-selecting the same file
               }}
             />
+            <BankPickerDialog open={bankOpen} onClose={() => setBankOpen(false)} onAdd={addFromBank} />
           </Stack>
 
           {warnings.length > 0 ? (
@@ -1339,6 +1426,67 @@ function QuizEditor({
                 ))}
               </Box>
             </ModernAlert>
+          ) : null}
+
+          {/* Exam settings (quiz lessons only): time limit is free; pool + shuffle
+              are premium (quiz_random_pool). */}
+          {!videoMode ? (
+            <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
+              <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
+                {t("teach.quiz.exam.title")}
+              </Typography>
+              <Stack spacing={2}>
+                <Box>
+                  <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                    <ModernTextField
+                      type="number"
+                      size="small"
+                      label={t("teach.quiz.exam.timeLimit")}
+                      value={timeLimitMin}
+                      onChange={(e) => setTimeLimitMin(e.target.value)}
+                      slotProps={{ input: { endAdornment: <InputAdornment position="end">{t("teach.quiz.exam.timeLimitUnit")}</InputAdornment> } }}
+                      sx={{ width: 200 }}
+                    />
+                    <ModernHelpTooltip title={t("teach.quiz.exam.timeLimitHint")} variant="info" ariaLabel={t("teach.quiz.exam.timeLimit")} />
+                  </Stack>
+                </Box>
+
+                {canRandomPool ? (
+                  <>
+                    <Box>
+                      <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                        <ModernTextField
+                          type="number"
+                          size="small"
+                          label={t("teach.quiz.exam.poolSize")}
+                          value={poolSize}
+                          onChange={(e) => setPoolSize(e.target.value)}
+                          sx={{ width: 200 }}
+                        />
+                        <ModernHelpTooltip title={t("teach.quiz.exam.poolSizeHint")} variant="info" ariaLabel={t("teach.quiz.exam.poolSize")} />
+                      </Stack>
+                    </Box>
+                    <FormControlLabel
+                      control={<Switch checked={shuffleQuestions} onChange={(e) => setShuffleQuestions(e.target.checked)} />}
+                      label={t("teach.quiz.exam.shuffleQuestions")}
+                    />
+                    <FormControlLabel
+                      control={<Switch checked={shuffleOptions} onChange={(e) => setShuffleOptions(e.target.checked)} />}
+                      label={t("teach.quiz.exam.shuffleOptions")}
+                    />
+                  </>
+                ) : (
+                  <Button
+                    variant="text"
+                    startIcon={<LockOutlined sx={{ fontSize: 16 }} />}
+                    onClick={() => openUpgrade(FEATURES.QUIZ_RANDOM_POOL)}
+                    sx={{ color: "text.secondary", alignSelf: "flex-start" }}
+                  >
+                    {t("teach.quiz.exam.locked")}
+                  </Button>
+                )}
+              </Stack>
+            </Paper>
           ) : null}
 
           {videoMode ? (

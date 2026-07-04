@@ -1,0 +1,517 @@
+"use client";
+
+import { AddOutlined, DeleteOutlined, EditOutlined, LockOutlined, UploadFileOutlined } from "@mui/icons-material";
+import {
+  Box,
+  Button,
+  Checkbox,
+  Chip,
+  FormControlLabel,
+  IconButton,
+  MenuItem,
+  Pagination,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { useCallback, useEffect, useRef, useState } from "react";
+import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
+import { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
+import ModernTable from "@/components/ModernTable";
+import ModernTextField from "@/components/ModernTextField";
+import type { ModernTableColumn } from "@/components/ModernTable/types";
+import { FEATURES } from "@/configs/features";
+import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { QUESTION_TYPES } from "@/lib/validation";
+import { tokens } from "@/styles/color";
+
+interface Option {
+  text: string;
+  isCorrect: boolean;
+}
+interface BankQuestion {
+  id: string;
+  prompt: string;
+  type: string;
+  points: number;
+  explanation: string | null;
+  tags: string[];
+  options: Option[];
+}
+const PAGE_SIZE = 20;
+const CHOICE_TYPES = ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"];
+
+export default function BankManager() {
+  const { t } = useTranslation();
+  const snackbar = useSnackbar();
+  const limit = useLimit(FEATURES.QUESTION_BANK_SIZE);
+  const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
+  const { openUpgrade } = useEntitlements();
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [importing, setImporting] = useState(false);
+
+  const [rows, setRows] = useState<BankQuestion[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [q, setQ] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Editor dialog state.
+  const [editing, setEditing] = useState<BankQuestion | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) });
+      if (q.trim()) params.set("q", q.trim());
+      if (typeFilter) params.set("type", typeFilter);
+      const res = await fetch(`/api/bank/questions?${params}`);
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "");
+      setRows(json.data.items);
+      setTotal(json.data.total);
+    } catch {
+      setError(t("teach.common.genericError"));
+    } finally {
+      setLoading(false);
+    }
+  }, [page, q, typeFilter, t]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const openCreate = () =>
+    setEditing({ id: "", prompt: "", type: "SINGLE_CHOICE", points: 1, explanation: "", tags: [], options: [{ text: "", isCorrect: true }, { text: "", isCorrect: false }] });
+  useEffect(() => {
+    if (editing) setDialogOpen(true);
+  }, [editing]);
+
+  const importDocx = async (file: File | null) => {
+    if (!file) return;
+    setImporting(true);
+    setError(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/bank/questions/import-docx", { method: "POST", body });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.bank.importError"));
+      snackbar.success(t("teach.bank.imported", { count: json.data.count }));
+      setPage(1);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("teach.bank.importError"));
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  const remove = async () => {
+    if (!deleteId) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/bank/questions/${deleteId}`, { method: "DELETE" });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? "");
+      snackbar.success(t("teach.bank.deleted"));
+      setDeleteId(null);
+      await load();
+    } catch {
+      setError(t("teach.common.genericError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const columns: ModernTableColumn<BankQuestion>[] = [
+    {
+      key: "prompt",
+      title: t("teach.bank.question"),
+      renderFn: (r) => (
+        <Box>
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            {r.prompt.length > 120 ? `${r.prompt.slice(0, 120)}…` : r.prompt}
+          </Typography>
+          {r.tags.length ? (
+            <Stack direction="row" sx={{ gap: 0.5, mt: 0.5, flexWrap: "wrap" }}>
+              {r.tags.map((tag) => (
+                <Chip key={tag} label={tag} size="small" variant="outlined" sx={{ height: 20 }} />
+              ))}
+            </Stack>
+          ) : null}
+        </Box>
+      ),
+    },
+    {
+      key: "type",
+      title: t("teach.bank.type"),
+      width: "160px",
+      renderFn: (r) => (
+        <Chip size="small" label={t(`teach.quiz.types.${r.type}`)} variant="outlined" />
+      ),
+    },
+    { key: "points", title: t("teach.bank.points"), align: "center", width: "80px" },
+    {
+      key: "actions",
+      title: "",
+      align: "right",
+      width: "96px",
+      renderFn: (r) => (
+        <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
+          <IconButton size="small" onClick={() => setEditing(r)} aria-label="edit">
+            <EditOutlined fontSize="small" />
+          </IconButton>
+          <IconButton size="small" color="error" onClick={() => setDeleteId(r.id)} aria-label="delete">
+            <DeleteOutlined fontSize="small" />
+          </IconButton>
+        </Stack>
+      ),
+    },
+  ];
+
+  const pageCount = Math.ceil(total / PAGE_SIZE);
+
+  return (
+    <Box sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}>
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 1 }}
+      >
+        <Box>
+          <Typography variant="h4">{t("teach.bank.title")}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 640 }}>
+            {t("teach.bank.subtitle")}
+          </Typography>
+        </Box>
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+          <Chip
+            label={t("teach.bank.usage", { used: total, limit })}
+            color={total >= limit ? "warning" : "default"}
+            variant="outlined"
+          />
+          <Button
+            variant="outlined"
+            startIcon={canImportDocx ? <UploadFileOutlined /> : <LockOutlined />}
+            disabled={importing}
+            onClick={() =>
+              canImportDocx ? fileInputRef.current?.click() : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
+            }
+          >
+            {t("teach.bank.importDocx")}
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            hidden
+            onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
+          />
+          <Button variant="contained" startIcon={<AddOutlined />} onClick={openCreate} disabled={total >= limit}>
+            {t("teach.bank.newQuestion")}
+          </Button>
+        </Stack>
+      </Stack>
+
+      {error ? (
+        <ModernAlert severity="error" sx={{ my: 2 }} onClose={() => setError(null)}>
+          {error}
+        </ModernAlert>
+      ) : null}
+
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ my: 2 }}>
+        <ModernTextField
+          size="small"
+          placeholder={t("teach.bank.search")}
+          value={q}
+          onChange={(e) => {
+            setPage(1);
+            setQ(e.target.value);
+          }}
+          sx={{ flex: 1 }}
+        />
+        <ModernTextField
+          select
+          size="small"
+          label={t("teach.bank.filterType")}
+          value={typeFilter}
+          onChange={(e) => {
+            setPage(1);
+            setTypeFilter(e.target.value);
+          }}
+          sx={{ minWidth: 200 }}
+        >
+          <MenuItem value="">{t("teach.bank.allTypes")}</MenuItem>
+          {QUESTION_TYPES.map((qt) => (
+            <MenuItem key={qt} value={qt}>
+              {t(`teach.quiz.types.${qt}`)}
+            </MenuItem>
+          ))}
+        </ModernTextField>
+      </Stack>
+
+      <ModernTable
+        columns={columns}
+        data={rows}
+        rowKey="id"
+        loading={loading}
+        paginated={false}
+        emptyMessage={t("teach.bank.empty")}
+      />
+      {pageCount > 1 ? (
+        <Stack sx={{ alignItems: "center", mt: 2 }}>
+          <Pagination count={pageCount} page={page} onChange={(_, p) => setPage(p)} color="primary" />
+        </Stack>
+      ) : null}
+
+      {editing ? (
+        <QuestionDialog
+          open={dialogOpen}
+          question={editing}
+          busy={busy}
+          onClose={() => {
+            setDialogOpen(false);
+            setEditing(null);
+          }}
+          onSaved={async () => {
+            setDialogOpen(false);
+            setEditing(null);
+            await load();
+          }}
+          setBusy={setBusy}
+        />
+      ) : null}
+
+      <ModernDialog
+        open={!!deleteId}
+        onClose={() => setDeleteId(null)}
+        maxWidth="xs"
+        title={t("teach.bank.deleteConfirm")}
+        footer={
+          <>
+            <Button onClick={() => setDeleteId(null)} disabled={busy}>
+              {t("common.cancel")}
+            </Button>
+            <Button variant="contained" color="error" onClick={remove} disabled={busy}>
+              {t("common.delete")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">{t("teach.bank.deleteConfirm")}</Typography>
+      </ModernDialog>
+    </Box>
+  );
+}
+
+/** Create/edit dialog for a bank question (choice-type answer editor). */
+function QuestionDialog({
+  open,
+  question,
+  busy,
+  onClose,
+  onSaved,
+  setBusy,
+}: {
+  open: boolean;
+  question: BankQuestion;
+  busy: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+  setBusy: (b: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const snackbar = useSnackbar();
+  const [prompt, setPrompt] = useState(question.prompt);
+  const [type, setType] = useState(question.type);
+  const [points, setPoints] = useState(question.points);
+  const [explanation, setExplanation] = useState(question.explanation ?? "");
+  const [tags, setTags] = useState<string[]>(question.tags);
+  const [tagInput, setTagInput] = useState("");
+  const [options, setOptions] = useState<Option[]>(
+    question.options.length ? question.options : [{ text: "", isCorrect: true }, { text: "", isCorrect: false }],
+  );
+  const [err, setErr] = useState<string | null>(null);
+
+  const isChoice = CHOICE_TYPES.includes(type);
+  const isEdit = !!question.id;
+
+  const addTag = () => {
+    const v = tagInput.trim();
+    if (v && !tags.includes(v)) setTags([...tags, v]);
+    setTagInput("");
+  };
+
+  const save = async () => {
+    setErr(null);
+    if (isChoice) {
+      const filled = options.filter((o) => o.text.trim());
+      if (filled.length < 2) return setErr(t("teach.bank.needTwoOptions"));
+      if (!filled.some((o) => o.isCorrect)) return setErr(t("teach.bank.needCorrect"));
+    }
+    setBusy(true);
+    try {
+      const body: Record<string, unknown> = {
+        prompt,
+        type,
+        points,
+        explanation: explanation.trim() || undefined,
+        tags,
+      };
+      if (isChoice) body.options = options.filter((o) => o.text.trim());
+      const res = await fetch(isEdit ? `/api/bank/questions/${question.id}` : "/api/bank/questions", {
+        method: isEdit ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.bank.saveError"));
+      snackbar.success(t("teach.bank.saved"));
+      onSaved();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : t("teach.bank.saveError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <ModernDialog
+      open={open}
+      onClose={onClose}
+      maxWidth="sm"
+      title={isEdit ? t("teach.bank.editTitle") : t("teach.bank.createTitle")}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={busy}>
+            {t("common.cancel")}
+          </Button>
+          <Button variant="contained" onClick={save} disabled={busy}>
+            {t("teach.bank.save")}
+          </Button>
+        </>
+      }
+    >
+      <LoadingOverlay open={busy} />
+      {err ? (
+        <ModernAlert severity="error" sx={{ mb: 2 }}>
+          {err}
+        </ModernAlert>
+      ) : null}
+      <Stack spacing={2}>
+        <Box>
+          <FieldLabel label={t("teach.bank.prompt")} required />
+          <ModernTextField value={prompt} onChange={(e) => setPrompt(e.target.value)} fullWidth multiline minRows={2} />
+        </Box>
+        <Stack direction="row" spacing={2}>
+          <Box sx={{ flex: 1 }}>
+            <FieldLabel label={t("teach.bank.type")} />
+            <ModernTextField select value={type} onChange={(e) => setType(e.target.value)} fullWidth>
+              {QUESTION_TYPES.map((qt) => (
+                <MenuItem key={qt} value={qt}>
+                  {t(`teach.quiz.types.${qt}`)}
+                </MenuItem>
+              ))}
+            </ModernTextField>
+          </Box>
+          <Box sx={{ width: 120 }}>
+            <FieldLabel label={t("teach.bank.points")} />
+            <ModernTextField
+              type="number"
+              value={points}
+              onChange={(e) => setPoints(Math.max(1, Number(e.target.value)))}
+              fullWidth
+            />
+          </Box>
+        </Stack>
+
+        {isChoice ? (
+          <Box>
+            <FieldLabel label={t("teach.bank.options")} />
+            <Stack spacing={1}>
+              {options.map((o, i) => (
+                <Stack key={i} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                  <FormControlLabel
+                    sx={{ m: 0 }}
+                    control={
+                      <Checkbox
+                        checked={o.isCorrect}
+                        onChange={(e) =>
+                          setOptions((os) =>
+                            os.map((x, idx) => (idx === i ? { ...x, isCorrect: e.target.checked } : x)),
+                          )
+                        }
+                      />
+                    }
+                    label=""
+                  />
+                  <ModernTextField
+                    value={o.text}
+                    placeholder={t("teach.bank.optionText")}
+                    onChange={(e) =>
+                      setOptions((os) => os.map((x, idx) => (idx === i ? { ...x, text: e.target.value } : x)))
+                    }
+                    fullWidth
+                    size="small"
+                  />
+                  <IconButton
+                    size="small"
+                    onClick={() => setOptions((os) => os.filter((_, idx) => idx !== i))}
+                    disabled={options.length <= 2}
+                  >
+                    <DeleteOutlined fontSize="small" />
+                  </IconButton>
+                </Stack>
+              ))}
+              <Button
+                size="small"
+                startIcon={<AddOutlined />}
+                onClick={() => setOptions((os) => [...os, { text: "", isCorrect: false }])}
+                sx={{ alignSelf: "flex-start" }}
+              >
+                {t("teach.bank.addOption")}
+              </Button>
+            </Stack>
+          </Box>
+        ) : (
+          <ModernAlert severity="info">{t("teach.bank.complexTypeNote")}</ModernAlert>
+        )}
+
+        <Box>
+          <FieldLabel label={t("teach.bank.explanation")} />
+          <ModernTextField value={explanation} onChange={(e) => setExplanation(e.target.value)} fullWidth multiline minRows={1} />
+        </Box>
+
+        <DrawerSection title={t("teach.bank.tags")}>
+          <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap", mb: 1 }}>
+            {tags.map((tag) => (
+              <Chip key={tag} label={tag} size="small" onDelete={() => setTags(tags.filter((x) => x !== tag))} />
+            ))}
+          </Stack>
+          <ModernTextField
+            size="small"
+            placeholder={t("teach.bank.tagsPlaceholder")}
+            value={tagInput}
+            onChange={(e) => setTagInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addTag();
+              }
+            }}
+            fullWidth
+          />
+        </DrawerSection>
+      </Stack>
+    </ModernDialog>
+  );
+}

@@ -55,6 +55,7 @@ model User {
   progress      LessonProgress[]
   quizAttempts  QuizAttempt[]
   submissions   Submission[]
+  bankQuestions BankQuestion[]
   messages      DiscussionMessage[]
   unlocks       ModuleUnlock[]
   courseSettings CourseSetting[]
@@ -623,6 +624,16 @@ model Quiz {
   // questions are shown for engagement only (used by in-video questions that
   // shouldn't block completion); completion then comes from the watch rule.
   required     Boolean    @default(true)
+  // ── Exam features (Phase 12, D-137) ──
+  // Time limit for an attempt in seconds; null = untimed. Server enforces it
+  // (startedAt + limit + grace); the player counts down. Free (baseline hygiene).
+  timeLimitSeconds Int?
+  // Randomize question order (shuffleQuestions) and option order (shuffleOptions)
+  // per attempt; poolSize = draw N random questions from the quiz's set (null =
+  // serve all). All three are gated by `quiz_random_pool` (premium+).
+  shuffleQuestions Boolean @default(false)
+  shuffleOptions   Boolean @default(false)
+  poolSize         Int?
   questions    Question[]
   createdAt    DateTime   @default(now())
   updatedAt    DateTime   @updatedAt
@@ -666,6 +677,45 @@ model QuestionOption {
 
   @@index([questionId])
   @@map("question_options")
+  @@schema("littlehouse")
+}
+
+// ─── Question bank (Phase 12, D-137) ──────────────────────────────────────────
+// A teacher's personal, cross-course pool of reusable questions. Mirrors
+// Question/QuestionOption minus the quiz linkage. Questions enter a quiz only by
+// COPYING into Question/QuestionOption (copy-on-use snapshot) — editing a bank
+// question never mutates a live quiz, and the server grader keeps working on
+// Question unchanged.
+model BankQuestion {
+  id          String               @id @default(cuid())
+  ownerId     String
+  owner       User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  prompt      String
+  type        QuestionType         @default(SINGLE_CHOICE)
+  explanation String?
+  points      Int                  @default(1)
+  // Type-specific payload, same shape as Question.data (FILL_BLANK / MATCHING).
+  data        Json?
+  tags        String[]             @default([])
+  options     BankQuestionOption[]
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@index([ownerId])
+  @@map("bank_questions")
+  @@schema("littlehouse")
+}
+
+model BankQuestionOption {
+  id             String       @id @default(cuid())
+  bankQuestionId String
+  bankQuestion   BankQuestion @relation(fields: [bankQuestionId], references: [id], onDelete: Cascade)
+  text           String
+  isCorrect      Boolean      @default(false)
+  sortOrder      Int          @default(0)
+
+  @@index([bankQuestionId])
+  @@map("bank_question_options")
   @@schema("littlehouse")
 }
 
@@ -768,8 +818,17 @@ model QuizAttempt {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   lessonId  String
   lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  score     Int      // 0–100
-  passed    Boolean
+  // null while an exam attempt is in progress (created at `start`, finalized at
+  // `submit`). Legacy single-shot attempts set both on submit. 0–100.
+  score     Int?
+  passed    Boolean?
+  // ── Exam attempt snapshot (Phase 12, D-137) ──
+  // Question set drawn at attempt start (ordered ids + per-question option order
+  // when shuffled): [{ questionId, optionIds? }]. Grading uses THIS, not the live
+  // question list, so a timed/pooled/shuffled attempt is reproducible. null for
+  // legacy single-shot attempts. `startedAt` stamps the countdown origin.
+  servedQuestions Json?
+  startedAt       DateTime?
   createdAt DateTime @default(now())
 
   @@index([userId, lessonId])

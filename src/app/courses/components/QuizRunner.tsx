@@ -53,6 +53,12 @@ interface Question {
 interface Quiz {
   passingScore: number;
   questions: Question[];
+  // Exam settings (Phase 12). Present → the learner must `start` an attempt to
+  // draw the served question set, and (when timed) a countdown applies.
+  timeLimitSeconds?: number | null;
+  poolSize?: number | null;
+  shuffleQuestions?: boolean;
+  shuffleOptions?: boolean;
   userProgress?: {
     status: string;
     score: number | null;
@@ -114,6 +120,19 @@ export default function QuizRunner({
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // ── Exam mode (Phase 12): timed/pooled/shuffled quizzes ──
+  // The learner must `start` an attempt to draw the served question set; owner
+  // preview keeps the full-question path.
+  const isExam = !!(
+    quiz &&
+    (quiz.timeLimitSeconds || quiz.poolSize || quiz.shuffleQuestions || quiz.shuffleOptions)
+  );
+  const examMode = isExam && !preview;
+  const [examAttemptId, setExamAttemptId] = useState<string | null>(null);
+  const [examServed, setExamServed] = useState<Question[] | null>(null);
+  const [examStarting, setExamStarting] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
   const { isActive, isStarted, isExpired, initTimer, startTimer, stopTimer, registerSubmit } =
     useQuizTimer();
@@ -207,8 +226,9 @@ export default function QuizRunner({
   const submit = useCallback(
     async (currentAnswers = answersRef.current, force = false) => {
       // Skip client-side validation when timer auto-submits (force=true)
+      const gradeQuestions = examMode ? (examServed ?? []) : (quiz?.questions ?? []);
       if (!force && quiz) {
-        for (const q of quiz.questions) {
+        for (const q of gradeQuestions) {
           const selected = currentAnswers[q.id] ?? [];
           if (q.type === "TRUE_FALSE") {
             const allAnswered = q.options.every(
@@ -259,7 +279,10 @@ export default function QuizRunner({
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ answers: cleanedAnswers }),
+            body: JSON.stringify({
+              answers: cleanedAnswers,
+              ...(examMode && examAttemptId ? { attemptId: examAttemptId } : {}),
+            }),
           },
         );
         const json = await res.json();
@@ -272,7 +295,7 @@ export default function QuizRunner({
         setSubmitting(false);
       }
     },
-    [lessonId, preview, t, router, stopTimer, quiz],
+    [lessonId, preview, t, router, stopTimer, quiz, examMode, examServed, examAttemptId],
   );
 
   const submitRef = useRef(submit);
@@ -283,20 +306,59 @@ export default function QuizRunner({
   const retake = () => {
     setResult(null);
     setAnswers({});
+    if (examMode) {
+      // Reset the exam so the learner re-starts (draws a fresh served set + attempt).
+      setExamServed(null);
+      setExamAttemptId(null);
+      setSecondsLeft(null);
+      return;
+    }
     stopTimer();
     initTimer(lessonId, durationMinutes ?? 0, false);
   };
 
-  // Sync with QuizTimerContext
+  // Sync with QuizTimerContext. Exam quizzes run their own countdown (driven by
+  // the server's timeLimitSeconds after `start`), so disable the estimatedMinutes
+  // timer for them (init 0).
   useEffect(() => {
     if (quiz) {
       initTimer(
         lessonId,
-        durationMinutes ?? 0,
+        examMode ? 0 : (durationMinutes ?? 0),
         status === "COMPLETED" || quiz.userProgress?.status === "COMPLETED",
       );
     }
-  }, [lessonId, durationMinutes, status, quiz, initTimer]);
+  }, [lessonId, durationMinutes, status, quiz, initTimer, examMode]);
+
+  // Exam start: draw the served set + open the attempt, then begin the countdown.
+  const handleExamStart = async () => {
+    setExamStarting(true);
+    setError(null);
+    try {
+      const res = await apiFetch(`/api/lessons/${lessonId}/quiz/start`, { method: "POST" });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
+      setExamAttemptId(json.data.attemptId);
+      setExamServed(json.data.questions);
+      setAnswers({});
+      if (json.data.timeLimitSeconds) setSecondsLeft(json.data.timeLimitSeconds);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
+    } finally {
+      setExamStarting(false);
+    }
+  };
+
+  // Local exam countdown (server time wins at submit). Auto-submits at zero.
+  useEffect(() => {
+    if (secondsLeft == null || result) return;
+    if (secondsLeft <= 0) {
+      void submitRef.current(answersRef.current, true);
+      return;
+    }
+    const id = setTimeout(() => setSecondsLeft((s) => (s == null ? s : s - 1)), 1000);
+    return () => clearTimeout(id);
+  }, [secondsLeft, result]);
 
   // Register submit function to context for auto-submission
   useEffect(() => {
@@ -334,12 +396,54 @@ export default function QuizRunner({
   if (!quiz) return <ModernAlert severity="info">{t("courses.quiz.noQuestions")}</ModernAlert>;
 
   const resultFor = (qid: string) => result?.results.find((r) => r.questionId === qid);
+  const displayQuestions = examMode ? (examServed ?? []) : quiz.questions;
+  const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  // Exam gate: a learner must start the attempt before seeing the served set.
+  const showExamGate = examMode && !examServed && !result;
 
   return (
     <Stack spacing={2}>
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
       {!isAuthenticated ? (
         <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
+      ) : null}
+
+      {/* Exam countdown chip (server time wins at submit). */}
+      {examMode && examServed && !result && secondsLeft != null ? (
+        <Chip
+          icon={<TimerOutlined />}
+          color={secondsLeft <= 30 ? "error" : "default"}
+          label={t("courses.quiz.timeRemaining", { time: fmtTime(secondsLeft) })}
+          sx={{ alignSelf: "flex-start", fontWeight: 600 }}
+        />
+      ) : null}
+
+      {/* Exam start gate — draws the served question set on start. */}
+      {showExamGate && isAuthenticated ? (
+        <Paper variant="outlined" sx={{ p: 4, textAlign: "center", borderRadius: "14px" }}>
+          <Stack spacing={3} sx={{ maxWidth: 460, mx: "auto", alignItems: "center" }}>
+            <TimerOutlined sx={{ fontSize: 56, color: "primary.main" }} />
+            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+              {quiz.timeLimitSeconds
+                ? t("courses.quiz.timeLimitTitle", { minutes: Math.round(quiz.timeLimitSeconds / 60) })
+                : t("courses.quiz.examStartTitle")}
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {quiz.timeLimitSeconds
+                ? t("courses.quiz.quizTimeLimit", { minutes: Math.round(quiz.timeLimitSeconds / 60) })
+                : t("courses.quiz.examStartBody")}
+            </Typography>
+            <Button
+              variant="contained"
+              size="large"
+              onClick={handleExamStart}
+              disabled={examStarting}
+              sx={{ px: 4, py: 1.5, borderRadius: "10px", fontWeight: 600 }}
+            >
+              {examStarting ? t("courses.quiz.submitting") : t("courses.quiz.start")}
+            </Button>
+          </Stack>
+        </Paper>
       ) : null}
 
       <Collapse in={!!result} timeout={400}>
@@ -360,6 +464,7 @@ export default function QuizRunner({
       <Box
         sx={{
           position: "relative",
+          display: showExamGate ? "none" : "block",
           ...(isActive && !isStarted
             ? {
                 // Fixed height so the "start" overlay (title + text + button)
@@ -423,7 +528,7 @@ export default function QuizRunner({
             transition: "filter 0.3s ease",
           }}
         >
-          {quiz.questions.map((q, qi) => {
+          {displayQuestions.map((q, qi) => {
             const r = resultFor(q.id);
             const selected = answers[q.id] ?? EMPTY_ANSWERS;
             return (
@@ -444,29 +549,31 @@ export default function QuizRunner({
         </Stack>
       </Box>
 
-      <Box>
-        {result ? (
-          <Button variant="outlined" onClick={retake} sx={{ width: { xs: "100%", sm: "auto" } }}>
-            {t("courses.quiz.retake")}
-          </Button>
-        ) : (
-          <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
-            <Button
-              variant="contained"
-              onClick={() => submit()}
-              disabled={submitting || !isAuthenticated || (isActive && !isStarted)}
-              sx={{ width: { xs: "100%", sm: "auto" } }}
-            >
-              {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
+      {!showExamGate ? (
+        <Box>
+          {result ? (
+            <Button variant="outlined" onClick={retake} sx={{ width: { xs: "100%", sm: "auto" } }}>
+              {t("courses.quiz.retake")}
             </Button>
-            {!preview && maxAttempts > 0 && maxAttempts < 999 && (
-              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                {t("courses.quiz.maxAttempts", { n: maxAttempts })}
-              </Typography>
-            )}
-          </Stack>
-        )}
-      </Box>
+          ) : (
+            <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
+              <Button
+                variant="contained"
+                onClick={() => submit()}
+                disabled={submitting || !isAuthenticated || (isActive && !isStarted)}
+                sx={{ width: { xs: "100%", sm: "auto" } }}
+              >
+                {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
+              </Button>
+              {!preview && maxAttempts > 0 && maxAttempts < 999 && (
+                <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                  {t("courses.quiz.maxAttempts", { n: maxAttempts })}
+                </Typography>
+              )}
+            </Stack>
+          )}
+        </Box>
+      ) : null}
     </Stack>
   );
 }

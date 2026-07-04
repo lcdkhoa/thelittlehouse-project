@@ -7,6 +7,7 @@ import { checkAndIssueCert } from "@/lib/cert-service";
 import { getLimit, requireWithin } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
+import { isExamQuiz, parseServed } from "@/lib/quiz-exam";
 import { RateLimitError } from "@/lib/rate-limit";
 import { quizSubmitSchema } from "@/lib/validation";
 
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const { answers } = quizSubmitSchema.parse(await req.json());
+    const { answers, attemptId } = quizSubmitSchema.parse(await req.json());
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
@@ -39,10 +40,28 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     if (!quiz) return jsonError(404, "Quiz not found");
 
+    // Exam attempts (timed/pooled/shuffled) grade against the served snapshot the
+    // learner started with — never the live question list. Load the pending
+    // attempt and restrict grading to its served question set.
+    const exam = isExamQuiz(quiz);
+    const preview0 = req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin;
+    let pendingAttempt: { id: string; startedAt: Date | null; servedQuestions: unknown } | null = null;
+    let gradableQuestions = quiz.questions;
+    if (exam && !preview0) {
+      if (!attemptId) return jsonError(400, "Missing attemptId for a timed/pooled quiz");
+      pendingAttempt = await prisma.quizAttempt.findFirst({
+        where: { id: attemptId, userId: user.id, lessonId: id, score: null },
+        select: { id: true, startedAt: true, servedQuestions: true },
+      });
+      if (!pendingAttempt) return jsonError(409, "No active attempt — start the quiz again");
+      const servedIds = new Set(parseServed(pendingAttempt.servedQuestions).map((s) => s.questionId));
+      gradableQuestions = quiz.questions.filter((q) => servedIds.has(q.id));
+    }
+
     let totalPoints = 0;
     let earned = 0;
     const norm = (s: string) => s.trim().toLowerCase();
-    const results = quiz.questions.map((q) => {
+    const results = gradableQuestions.map((q) => {
       totalPoints += q.points;
       const given = answers[q.id] ?? [];
       const data = (q.data ?? {}) as {
@@ -134,8 +153,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // Preview (owner/admin testing via the "Xem trước" button): grade and return
     // feedback, but do not persist progress/enrollment. Non-owners can't preview.
-    const preview = req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin;
-    if (preview) {
+    if (preview0) {
       return jsonOk({
         score,
         passed,
@@ -148,9 +166,12 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // Quiz lessons (not VIDEO checkpoint questions) are capped per plan: a free
     // learner gets N submissions, premium more. Gate by the count of prior
-    // recorded attempts; over the limit → FEATURE_LOCKED (upgrade modal).
+    // recorded attempts; over the limit → FEATURE_LOCKED (upgrade modal). For EXAM
+    // quizzes the attempt was already created + gated at /quiz/start, so we finalize
+    // that pending row instead of creating (and re-gating) one here.
     const isQuiz = quiz.lesson.type === "QUIZ";
-    if (isQuiz) {
+    const legacyQuiz = isQuiz && !exam;
+    if (legacyQuiz) {
       const used = await prisma.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
       await requireWithin(req, FEATURES.QUIZ_RETRIES, used);
     }
@@ -159,7 +180,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       async (tx) => {
         // Re-check the attempt cap inside the tx so two parallel submissions
         // can't both clear the pre-check above and exceed quiz_retries.
-        if (isQuiz) {
+        if (legacyQuiz) {
           const limit = await getLimit(req, FEATURES.QUIZ_RETRIES);
           const used = await tx.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
           if (used >= limit) throw new RateLimitError("Quiz attempt limit reached");
@@ -174,7 +195,14 @@ export async function POST(req: NextRequest, { params }: Params) {
           update: { lastLessonId: id },
           create: { userId: user.id, courseId: gate.courseId, lastLessonId: id },
         });
-        if (isQuiz) {
+        if (exam && pendingAttempt) {
+          // Finalize the pending exam attempt (created at start). Guard on score
+          // still null so a double-submit can't overwrite a graded attempt.
+          await tx.quizAttempt.updateMany({
+            where: { id: pendingAttempt.id, score: null },
+            data: { score, passed },
+          });
+        } else if (isQuiz) {
           await tx.quizAttempt.create({ data: { userId: user.id, lessonId: id, score, passed } });
         }
       },

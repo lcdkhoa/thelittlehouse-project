@@ -153,6 +153,24 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Teaching,
   },
+  // ── Phase 12: question bank & exams (owner-tier gates, D-137) ──
+  // Max number of questions a teacher may keep in their personal bank. Enforced
+  // on bank create/import (counts the owner's BankQuestion rows).
+  question_bank_size: {
+    key: "question_bank_size",
+    type: "number",
+    default: 50,
+    unit: "question",
+    category: FeatureCategory.Authoring,
+  },
+  // Whether a quiz may use randomized draws: pool size + shuffle questions/options.
+  // The plain time limit is NOT gated (baseline exam hygiene).
+  quiz_random_pool: {
+    key: "quiz_random_pool",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Authoring,
+  },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;

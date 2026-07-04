@@ -174,6 +174,26 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "question_bank_size",
+    name: "Số câu hỏi trong ngân hàng",
+    category: "Soạn thảo",
+    icon: "InventoryOutlined",
+    order: 14,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "câu hỏi",
+  },
+  {
+    key: "quiz_random_pool",
+    name: "Trộn đề & rút ngẫu nhiên",
+    category: "Soạn thảo",
+    icon: "ShuffleOutlined",
+    order: 15,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -184,6 +204,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     quiz_retries: { enabled: true, value: "3" },
     max_private_courses: { enabled: true, value: "0" },
     max_assignments_per_course: { enabled: true, value: "2" },
+    question_bank_size: { enabled: true, value: "50" },
   },
   premium: {
     rich_editor_math: { enabled: true },
@@ -197,6 +218,8 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     customize_appearance: { enabled: true },
     max_assignments_per_course: { enabled: true, value: "20" },
     grading_rubric: { enabled: true },
+    question_bank_size: { enabled: true, value: "500" },
+    quiz_random_pool: { enabled: true },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -213,6 +236,8 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     max_assignments_per_course: { enabled: true, value: "1000" },
     grading_rubric: { enabled: true },
     gradebook_export: { enabled: true },
+    question_bank_size: { enabled: true, value: "5000" },
+    quiz_random_pool: { enabled: true },
   },
 };
 

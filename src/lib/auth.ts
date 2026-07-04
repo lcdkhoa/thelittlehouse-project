@@ -40,6 +40,7 @@ export type Resource =
   | "section"
   | "lesson"
   | "quiz"
+  | "bank_question"
   | "assignment"
   | "submission"
   | "discussion"

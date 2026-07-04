@@ -14,6 +14,7 @@ export default function TeachNav() {
       scope={t("teach.title")}
       items={[
         { href: "/teach", label: t("teach.nav.courses") },
+        { href: "/teach/questions", label: t("teach.bank.link") },
         { href: "/teach/students", label: t("teach.nav.students") },
       ]}
     />

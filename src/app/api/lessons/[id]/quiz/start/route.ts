@@ -1,0 +1,92 @@
+import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { requireAuth } from "@/lib/auth";
+import { getLessonGate } from "@/lib/course-access";
+import { getLimit } from "@/lib/entitlements";
+import { FEATURES } from "@/configs/features";
+import { prisma } from "@/lib/prisma";
+import { RateLimitError } from "@/lib/rate-limit";
+import { drawServed, isExamQuiz, type ServedEntry } from "@/lib/quiz-exam";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+// ─── POST /api/lessons/[id]/quiz/start ────────────────────────────────────────
+// Begin a timed/pooled/shuffled quiz attempt. Draws the per-attempt served
+// question set, creates a PENDING QuizAttempt (score null until submit), and
+// returns the sanitized served questions (answer key stripped) in served order.
+// The attempt-count gate (quiz_retries) is enforced HERE for exam quizzes, so
+// starting consumes an attempt (prevents re-rolling the pool for free).
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
+    const { id } = await params;
+    const user = await requireAuth(req);
+    const gate = await getLessonGate(id, user);
+    if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
+    if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+
+    const quiz = await prisma.quiz.findUnique({
+      where: { lessonId: id },
+      include: { questions: { orderBy: { sortOrder: "asc" }, include: { options: { orderBy: { sortOrder: "asc" } } } } },
+    });
+    if (!quiz) return jsonError(404, "Quiz not found");
+    if (!isExamQuiz(quiz)) return jsonError(400, "This quiz has no exam settings");
+
+    const served = drawServed(quiz.questions, quiz);
+
+    // Attempt-count gate + atomic create (Serializable): starting consumes an attempt.
+    const attempt = await prisma.$transaction(
+      async (tx) => {
+        const limit = await getLimit(req, FEATURES.QUIZ_RETRIES);
+        const used = await tx.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
+        if (used >= limit) throw new RateLimitError("Quiz attempt limit reached");
+        return tx.quizAttempt.create({
+          data: {
+            userId: user.id,
+            lessonId: id,
+            score: null,
+            passed: null,
+            servedQuestions: served as unknown as Prisma.InputJsonValue,
+            startedAt: new Date(),
+          },
+          select: { id: true, startedAt: true },
+        });
+      },
+      { isolationLevel: "Serializable" },
+    );
+
+    const byId = new Map(quiz.questions.map((q) => [q.id, q]));
+    const questions = served.map((s: ServedEntry) => {
+      const q = byId.get(s.questionId)!;
+      const base = { id: q.id, prompt: q.prompt, type: q.type, points: q.points };
+      if (q.type === "FILL_BLANK") {
+        const d = (q.data ?? {}) as { blanks?: unknown[] };
+        return { ...base, options: [], data: { blankCount: d.blanks?.length ?? 0 } };
+      }
+      if (q.type === "MATCHING") {
+        const d = (q.data ?? {}) as { pairs?: { left: string; right: string }[] };
+        const pairs = d.pairs ?? [];
+        return { ...base, options: [], data: { lefts: pairs.map((p) => p.left), rights: pairs.map((p) => p.right) } };
+      }
+      // Choice types: options in served order, answer key stripped.
+      const opts = s.optionIds
+        .map((oid) => q.options.find((o) => o.id === oid))
+        .filter((o): o is (typeof q.options)[number] => !!o)
+        .map((o) => ({ id: o.id, text: o.text }));
+      return { ...base, options: opts, data: null };
+    });
+
+    return jsonOk({
+      attemptId: attempt.id,
+      startedAt: attempt.startedAt,
+      timeLimitSeconds: quiz.timeLimitSeconds,
+      passingScore: quiz.passingScore,
+      questions,
+    });
+  } catch (error) {
+    return handleApiError(error, "POST /api/lessons/[id]/quiz/start");
+  }
+}
