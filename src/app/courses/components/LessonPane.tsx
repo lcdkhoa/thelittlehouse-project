@@ -55,6 +55,7 @@ export default function LessonPane({
   content,
   enrolled,
   isAuthenticated,
+  isTeacher,
   currentUserId,
   canModerate,
   preview,
@@ -69,6 +70,8 @@ export default function LessonPane({
   content: unknown;
   enrolled: boolean;
   isAuthenticated: boolean;
+  /** Viewer has the `teacher` role — learner actions are hidden (D-150). */
+  isTeacher: boolean;
   currentUserId: string | null;
   canModerate: boolean;
   preview: boolean;
@@ -419,8 +422,9 @@ export default function LessonPane({
             </>
           )}
 
-          {/* Action bar */}
-          {!module.lock.locked ? (
+          {/* Action bar — hidden for teacher-role viewers outside preview:
+              they may read open content but cannot enroll/track (D-150). */}
+          {!module.lock.locked && !(isTeacher && !preview) ? (
             <Box sx={{ mt: 5 }}>
               <LessonActions
                 courseId={courseId}

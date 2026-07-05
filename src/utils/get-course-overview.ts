@@ -69,6 +69,12 @@ export interface CourseOverviewData {
   resumeLessonId: string | null;
   /** Present only when the viewer is enrolled. */
   progress: CourseProgress | null;
+  /**
+   * Server-computed unenroll eligibility (D-151): enrolled AND not completed
+   * (100% required lessons or an issued non-revoked certificate). Mirrors the
+   * DELETE /enroll guard exactly so the UI never offers a doomed action.
+   */
+  canUnenroll: boolean;
   modules: OverviewModule[];
   /** Present only when the course belongs to a series (chuyên đề). */
   series: {
@@ -206,14 +212,30 @@ async function _getCourseOverviewData(
     totalMinutes: allLessons.reduce((sum, l) => sum + (l.estimatedMinutes ?? 0), 0),
   };
 
-  // Enrolled viewers get their completion % for the hero CTA.
+  // Enrolled viewers get their completion % for the hero CTA, plus the
+  // unenroll eligibility (same rule as DELETE /enroll — D-151).
   let progress: CourseProgress | null = null;
+  let canUnenroll = false;
   if (user && enrolled) {
-    const completedRows = await prisma.lessonProgress.findMany({
-      where: { userId: user.id, status: "COMPLETED", lesson: { module: { courseId: course.id } } },
-      select: { lessonId: true },
-    });
-    progress = computeCourseProgress(course.modules, new Set(completedRows.map((r) => r.lessonId)));
+    const [completedRows, cert] = await Promise.all([
+      prisma.lessonProgress.findMany({
+        where: {
+          userId: user.id,
+          status: "COMPLETED",
+          lesson: { module: { courseId: course.id } },
+        },
+        select: { lessonId: true },
+      }),
+      prisma.certificate.findUnique({
+        where: { userId_courseId: { userId: user.id, courseId: course.id } },
+        select: { revoked: true },
+      }),
+    ]);
+    const doneSet = new Set(completedRows.map((r) => r.lessonId));
+    progress = computeCourseProgress(course.modules, doneSet);
+    const required = allLessons.filter((l) => !l.optional);
+    const requiredComplete = required.length > 0 && required.every((l) => doneSet.has(l.id));
+    canUnenroll = !(cert && !cert.revoked) && !requiredComplete;
   }
 
   return {
@@ -240,6 +262,7 @@ async function _getCourseOverviewData(
     favorited: course.favorites.length > 0,
     resumeLessonId: enrollment?.lastLessonId ?? allLessons[0]?.id ?? null,
     progress,
+    canUnenroll,
     modules: course.modules,
     series,
   };

@@ -120,7 +120,9 @@ export default function LessonActions({
     ) : null;
 
   // Quiz lessons complete by passing — no manual mark-complete button.
-  if (autoComplete && !isCompleted) {
+  // Unenrolled viewers only get the Enroll button: progress writes now require
+  // an existing enrollment server-side (D-151), so mark-complete would 403.
+  if ((autoComplete || (!enrolled && !preview)) && !isCompleted) {
     return enrollBtn ? (
       <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         {enrollBtn}

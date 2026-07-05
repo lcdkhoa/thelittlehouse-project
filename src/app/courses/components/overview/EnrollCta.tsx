@@ -1,40 +1,51 @@
 "use client";
 
-import { ArrowForward, PlayArrowOutlined, TuneOutlined } from "@mui/icons-material";
+import { ArrowForward, InfoOutlined, PlayArrowOutlined, TuneOutlined } from "@mui/icons-material";
 import { Box, Button, LinearProgress, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
+import UnenrollDialog from "@/components/UnenrollDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
 /**
- * Hero CTA for the course overview page (D-147). One button, four states:
- * staff → preview/manage · enrolled → resume · signed-in → enroll · anon →
- * sign in. Enrollment reuses POST /api/courses/[id]/enroll (RBAC + capacity
- * are server-enforced there).
+ * Hero CTA for the course overview page (D-147). One button, five states:
+ * staff → preview/manage · enrolled → resume (+ unenroll while incomplete,
+ * D-150) · teacher → blocked notice · signed-in → enroll · anon → sign in.
+ * Enrollment reuses POST /api/courses/[id]/enroll (RBAC + capacity are
+ * server-enforced there); unenroll uses the DELETE method of the same route.
  */
 export default function EnrollCta({
   courseId,
   courseSlug,
+  courseTitle,
   isAuthenticated,
+  isTeacher,
   enrolled,
   isOwnerOrAdmin,
   resumeLessonId,
   progressPercent,
+  canUnenroll,
 }: {
   courseId: string;
   courseSlug: string;
+  courseTitle: string;
   isAuthenticated: boolean;
+  /** Viewer has the `teacher` role — authoring-only, may not enroll (D-150). */
+  isTeacher: boolean;
   enrolled: boolean;
   isOwnerOrAdmin: boolean;
   resumeLessonId: string | null;
   progressPercent: number | null;
+  /** Server-computed unenroll eligibility — mirrors the DELETE guard (D-151). */
+  canUnenroll: boolean;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const [pending, setPending] = useState(false);
+  const [unenrollOpen, setUnenrollOpen] = useState(false);
 
   const learnHref = `/courses/${courseSlug}/learn`;
   const resumeHref = resumeLessonId ? `${learnHref}?lesson=${resumeLessonId}` : learnHref;
@@ -90,7 +101,36 @@ export default function EnrollCta({
             </Typography>
           </Stack>
         ) : null}
+        {canUnenroll ? (
+          <>
+            <Button
+              size="small"
+              color="inherit"
+              onClick={() => setUnenrollOpen(true)}
+              sx={{ mt: 0.75, color: "text.secondary", textTransform: "none" }}
+            >
+              {t("courses.unenroll.cta")}
+            </Button>
+            <UnenrollDialog
+              courseId={courseId}
+              courseTitle={courseTitle}
+              open={unenrollOpen}
+              onClose={() => setUnenrollOpen(false)}
+              onUnenrolled={() => router.refresh()}
+            />
+          </>
+        ) : null}
       </Box>
+    );
+  }
+
+  // Teacher (non-staff of this course): authoring-only role — no enrollment.
+  if (isTeacher) {
+    return (
+      <Stack direction="row" spacing={1} sx={{ alignItems: "center", color: "text.secondary" }}>
+        <InfoOutlined sx={{ fontSize: 18 }} />
+        <Typography variant="body2">{t("courses.overview.teacherCannotEnroll")}</Typography>
+      </Stack>
     );
   }
 

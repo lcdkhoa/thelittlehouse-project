@@ -167,6 +167,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
             content={content}
             enrolled={data.enrolled}
             isAuthenticated={Boolean(user)}
+            isTeacher={user?.role === "teacher"}
             currentUserId={user?.id ?? null}
             canModerate={data.isOwnerOrAdmin}
             preview={preview}

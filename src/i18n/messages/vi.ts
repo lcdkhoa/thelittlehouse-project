@@ -720,6 +720,7 @@ export const vi = {
       preview: "Xem thử khóa học",
       manage: "Quản lý khóa học",
       classFull: "Lớp học đã đủ chỗ. Vui lòng liên hệ giáo viên.",
+      teacherCannotEnroll: "Tài khoản giáo viên chỉ soạn bài, không thể ghi danh học.",
       tabs: {
         about: "Giới thiệu",
         content: "Nội dung",
@@ -756,6 +757,18 @@ export const vi = {
       optionalBadge: "Không bắt buộc",
     },
     draft: "Bản nháp",
+    // Hủy ghi danh (D-150) — dùng chung cho trang overview và menu thẻ My Learning.
+    unenroll: {
+      cta: "Hủy ghi danh",
+      confirmTitle: "Hủy ghi danh khóa học",
+      confirmBody:
+        'Bạn sắp hủy ghi danh khỏi "{title}". Tiến độ học, điểm quiz và ghi chú vẫn được giữ lại — nếu ghi danh lại, bạn sẽ tiếp tục từ chỗ cũ.',
+      confirm: "Hủy ghi danh",
+      pending: "Đang hủy…",
+      success: "Đã hủy ghi danh khóa học.",
+      failed: "Không thể hủy ghi danh. Vui lòng thử lại.",
+      completedBlock: "Bạn đã hoàn thành khóa học này nên không thể hủy ghi danh.",
+    },
     visibility: {
       draft: "Bản nháp",
       private: "Riêng tư",

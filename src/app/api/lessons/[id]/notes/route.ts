@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { assertLearner, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -44,6 +44,10 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
+    // Teachers author, they don't learn (D-151) — no new notes from the role.
+    // PATCH/DELETE /api/notes/[id] stay open so pre-rule teacher notes can be
+    // cleaned up by their owner.
+    assertLearner(user);
     const gate = await getLessonGate(id, user);
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");

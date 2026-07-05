@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import type { ProgressStatus } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { getLimit, requireWithin } from "@/lib/entitlements";
@@ -193,6 +193,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       });
     }
 
+    // Past the preview return: everything below PERSISTS progress/attempts —
+    // teachers author, they don't learn (D-150).
+    assertLearner(user);
+
     // Quiz lessons (not VIDEO checkpoint questions) are capped per plan: a free
     // learner gets N submissions, premium more. Gate by the count of prior
     // recorded attempts; over the limit → FEATURE_LOCKED (upgrade modal). For EXAM
@@ -214,15 +218,17 @@ export async function POST(req: NextRequest, { params }: Params) {
           const used = await tx.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
           if (used >= limit) throw new RateLimitError("Quiz attempt limit reached");
         }
+        // Submitting requires an EXISTING enrollment (D-151): auto-creating one
+        // here used to bypass the capacity cap and re-enroll after unenroll.
+        const { count } = await tx.enrollment.updateMany({
+          where: { userId: user.id, courseId: gate.courseId },
+          data: { lastLessonId: id },
+        });
+        if (count === 0) throw new AuthError(403, "Enroll in this course to take the quiz");
         await tx.lessonProgress.upsert({
           where: { userId_lessonId: { userId: user.id, lessonId: id } },
           update: { status, score, completedAt },
           create: { userId: user.id, lessonId: id, status, score, completedAt },
-        });
-        await tx.enrollment.upsert({
-          where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
-          update: { lastLessonId: id },
-          create: { userId: user.id, courseId: gate.courseId, lastLessonId: id },
         });
         if (exam && pendingAttempt) {
           // Finalize the pending exam attempt (created at start). Guard on score

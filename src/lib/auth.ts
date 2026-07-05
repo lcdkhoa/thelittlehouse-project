@@ -194,6 +194,18 @@ export async function requirePermission(
   return ctx;
 }
 
+/**
+ * Learner-participation guard (D-150): teachers author, they don't learn.
+ * Blocks the `teacher` role from learner-only writes (enroll, lesson progress,
+ * quiz attempts, assignment submissions). Admins are exempt (platform
+ * operators may test flows end-to-end).
+ */
+export function assertLearner(user: AuthUser): void {
+  if (user.role === "teacher") {
+    throw new AuthError(403, "Teachers cannot participate in courses as learners");
+  }
+}
+
 /** Require an authenticated session (any role); returns the user. */
 export async function requireAuth(req: NextRequest): Promise<AuthUser> {
   const ctx = await getAuthContext(req);

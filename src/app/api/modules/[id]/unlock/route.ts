@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { assertLearner, requireAuth } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { verifyModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
@@ -20,6 +20,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: moduleId } = await params;
     const user = await requireAuth(req);
+    // Teachers author, they don't learn (D-151) — owner/co-teacher/admin bypass
+    // module locks anyway (computeModuleLock), so they never need an unlock row.
+    assertLearner(user);
 
     // Throttle password attempts per user+module (online brute-force brake; the
     // compare is already timing-safe + scrypt).

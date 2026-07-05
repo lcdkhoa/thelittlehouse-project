@@ -715,6 +715,7 @@ export const en: Messages = {
       preview: "Preview course",
       manage: "Manage course",
       classFull: "This class has reached its capacity. Please contact the teacher.",
+      teacherCannotEnroll: "Teacher accounts author courses and cannot enroll as learners.",
       tabs: {
         about: "About",
         content: "Content",
@@ -751,6 +752,18 @@ export const en: Messages = {
       optionalBadge: "Optional",
     },
     draft: "Draft",
+    // Unenroll (D-150) — shared by the overview CTA and My Learning card menu.
+    unenroll: {
+      cta: "Unenroll",
+      confirmTitle: "Unenroll from course",
+      confirmBody:
+        'You are about to unenroll from "{title}". Your progress, quiz scores and notes are kept — if you enroll again, you will pick up right where you left off.',
+      confirm: "Unenroll",
+      pending: "Unenrolling…",
+      success: "You have been unenrolled from the course.",
+      failed: "Could not unenroll. Please try again.",
+      completedBlock: "You have completed this course, so it can no longer be unenrolled.",
+    },
     visibility: {
       draft: "Draft",
       private: "Private",

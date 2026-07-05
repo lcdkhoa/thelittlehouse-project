@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { prisma } from "@/lib/prisma";
@@ -18,6 +18,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: lessonId } = await params;
     const user = await requireAuth(req);
+    // Teachers author, they don't learn (D-150). Owner preview never posts here
+    // (LessonActions keeps preview completion local).
+    assertLearner(user);
 
     const gate = await getLessonGate(lessonId, user);
     if (!gate) return jsonError(404, "Lesson not found");
@@ -37,21 +40,22 @@ export async function POST(req: NextRequest, { params }: Params) {
     const safeScore = gate.type === "QUIZ" ? undefined : (score ?? undefined);
     const completedAt = status === "COMPLETED" ? new Date() : null;
 
-    const [progress] = await prisma.$transaction([
-      prisma.lessonProgress.upsert({
+    const progress = await prisma.$transaction(async (tx) => {
+      // Progress requires an EXISTING enrollment (D-151): auto-creating one here
+      // used to bypass the capacity cap and silently re-enroll after unenroll.
+      // updateMany doubles as the existence check and moves the resume pointer.
+      const { count } = await tx.enrollment.updateMany({
+        where: { userId: user.id, courseId: gate.courseId },
+        data: { lastLessonId: lessonId },
+      });
+      if (count === 0) throw new AuthError(403, "Enroll in this course to track progress");
+      return tx.lessonProgress.upsert({
         where: { userId_lessonId: { userId: user.id, lessonId } },
         update: { status, score: safeScore, completedAt },
         create: { userId: user.id, lessonId, status, score: safeScore, completedAt },
         select: { lessonId: true, status: true, score: true, completedAt: true },
-      }),
-      // Auto-enroll + move the resume pointer to this lesson.
-      prisma.enrollment.upsert({
-        where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
-        update: { lastLessonId: lessonId },
-        create: { userId: user.id, courseId: gate.courseId, lastLessonId: lessonId },
-        select: { id: true },
-      }),
-    ]);
+      });
+    });
 
     // Trigger certificate generation if the course is now 100% complete.
     if (status === "COMPLETED") {

@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { getLimit } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
@@ -25,6 +25,9 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
+    // Teachers author, they don't learn (D-150). Owner preview never starts an
+    // exam attempt (QuizRunner keeps preview on the full-question path).
+    assertLearner(user);
     const gate = await getLessonGate(id, user);
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
@@ -42,6 +45,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!isExamQuiz(quiz)) return jsonError(400, "This quiz has no exam settings");
 
     const served = drawServed(quiz.questions, quiz);
+
+    // Starting requires an EXISTING enrollment (D-151) — an attempt is consumed
+    // here, and submit enforces the same rule.
+    const enrolled = await prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
+      select: { id: true },
+    });
+    if (!enrolled) throw new AuthError(403, "Enroll in this course to take the quiz");
 
     // Attempt-count gate + atomic create (Serializable): starting consumes an attempt.
     const attempt = await prisma.$transaction(

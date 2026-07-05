@@ -16,10 +16,14 @@ export async function getMyLearning(): Promise<{
   const user = await getCurrentUser();
   if (!user) return { completedLessonIds: [], enrollments: [] };
 
-  const [progressRows, enrollments] = await Promise.all([
+  const [progressRows, certRows, enrollments] = await Promise.all([
     prisma.lessonProgress.findMany({
       where: { userId: user.id, status: "COMPLETED" },
       select: { lessonId: true },
+    }),
+    prisma.certificate.findMany({
+      where: { userId: user.id, revoked: false },
+      select: { courseId: true },
     }),
     prisma.enrollment.findMany({
       where: { userId: user.id },
@@ -39,7 +43,7 @@ export async function getMyLearning(): Promise<{
                 id: true,
                 lessons: {
                   orderBy: { sortOrder: "asc" },
-                  select: { id: true },
+                  select: { id: true, optional: true },
                 },
               },
             },
@@ -49,20 +53,32 @@ export async function getMyLearning(): Promise<{
     }),
   ]);
 
+  // Unenroll eligibility per enrollment (D-151) — same rule as DELETE /enroll:
+  // blocked once 100% of required lessons are COMPLETED or a certificate stands.
+  const doneSet = new Set(progressRows.map((r) => r.lessonId));
+  const certified = new Set(certRows.map((r) => r.courseId));
+  const withEligibility = enrollments.map((e) => {
+    const required = e.course.modules.flatMap((m) => m.lessons).filter((l) => !l.optional);
+    const requiredComplete = required.length > 0 && required.every((l) => doneSet.has(l.id));
+    return { ...e, canUnenroll: !certified.has(e.course.id) && !requiredComplete };
+  });
+
   return {
     completedLessonIds: progressRows.map((r) => r.lessonId),
-    enrollments: enrollments as SerializedEnrollment[],
+    enrollments: withEligibility as SerializedEnrollment[],
   };
 }
 
 export interface SerializedEnrollment {
   lastLessonId: string | null;
+  /** Server-computed: the course is not yet completed, so unenroll is allowed (D-151). */
+  canUnenroll: boolean;
   course: {
     id: string;
     slug: string;
     title: string;
     coverImage: string | null;
     owner: { name: string } | null;
-    modules: { id: string; lessons: { id: string }[] }[];
+    modules: { id: string; lessons: { id: string; optional: boolean }[] }[];
   };
 }

@@ -62,6 +62,8 @@ export interface OverviewData {
   favorited: boolean;
   resumeLessonId: string | null;
   progress: { total: number; completed: number; percent: number } | null;
+  /** Server-computed: enrolled AND the course is not yet completed (D-151). */
+  canUnenroll: boolean;
   modules: OverviewModule[];
   series: {
     id: string;

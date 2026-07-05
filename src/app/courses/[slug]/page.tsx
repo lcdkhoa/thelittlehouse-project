@@ -78,5 +78,11 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
     notFound();
   }
 
-  return <CourseOverview data={JSON.parse(JSON.stringify(data))} isAuthenticated={Boolean(user)} />;
+  return (
+    <CourseOverview
+      data={JSON.parse(JSON.stringify(data))}
+      isAuthenticated={Boolean(user)}
+      viewerRole={user?.role ?? null}
+    />
+  );
 }

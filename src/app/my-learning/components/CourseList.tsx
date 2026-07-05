@@ -1,19 +1,33 @@
 "use client";
 
-import { ArrowForward, CheckCircle, MenuBookOutlined, SchoolOutlined } from "@mui/icons-material";
+import {
+  ArrowForward,
+  CheckCircle,
+  LogoutOutlined,
+  MenuBookOutlined,
+  MoreVert,
+  SchoolOutlined,
+} from "@mui/icons-material";
 import {
   Avatar,
   Box,
   Button,
   Card,
   CardContent,
+  IconButton,
   LinearProgress,
+  ListItemIcon,
+  ListItemText,
+  Menu,
+  MenuItem,
   Paper,
   Stack,
   Typography,
 } from "@mui/material";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useRouter } from "nextjs-toploader/app";
+import { useMemo, useState } from "react";
+import UnenrollDialog from "@/components/UnenrollDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
 import type { SerializedEnrollment } from "../data";
@@ -34,7 +48,13 @@ export default function CourseList({
   ctaLabel,
 }: CourseListProps) {
   const { t } = useTranslation();
+  const router = useRouter();
   const completedSet = useMemo(() => new Set(completedLessonIds), [completedLessonIds]);
+  // Card ⋮ menu + unenroll confirm (D-150). One menu/dialog instance for the
+  // whole list, targeting whichever course was clicked.
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+  const [menuCourse, setMenuCourse] = useState<{ id: string; title: string } | null>(null);
+  const [unenrollOpen, setUnenrollOpen] = useState(false);
 
   if (enrollments.length === 0) {
     return (
@@ -153,11 +173,49 @@ export default function CourseList({
                 >
                   {ctaLabel}
                 </Button>
+                {/* Unenroll only while eligible — canUnenroll is server-computed
+                    with the exact DELETE-guard rule (D-151). */}
+                {e.canUnenroll ? (
+                  <IconButton
+                    size="small"
+                    aria-label={t("courses.unenroll.cta")}
+                    onClick={(ev) => {
+                      setMenuCourse({ id: e.course.id, title: e.course.title });
+                      setMenuAnchor(ev.currentTarget);
+                    }}
+                    sx={{ flexShrink: 0, alignSelf: { xs: "flex-end", sm: "center" } }}
+                  >
+                    <MoreVert fontSize="small" />
+                  </IconButton>
+                ) : null}
               </Stack>
             </CardContent>
           </Card>
         );
       })}
+
+      <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}>
+        <MenuItem
+          onClick={() => {
+            setMenuAnchor(null);
+            setUnenrollOpen(true);
+          }}
+        >
+          <ListItemIcon>
+            <LogoutOutlined fontSize="small" />
+          </ListItemIcon>
+          <ListItemText>{t("courses.unenroll.cta")}</ListItemText>
+        </MenuItem>
+      </Menu>
+      {menuCourse ? (
+        <UnenrollDialog
+          courseId={menuCourse.id}
+          courseTitle={menuCourse.title}
+          open={unenrollOpen}
+          onClose={() => setUnenrollOpen(false)}
+          onUnenrolled={() => router.refresh()}
+        />
+      ) : null}
     </Stack>
   );
 }

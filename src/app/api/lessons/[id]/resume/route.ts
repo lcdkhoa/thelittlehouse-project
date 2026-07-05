@@ -22,16 +22,18 @@ export async function POST(req: NextRequest, { params }: Params) {
     const gate = await getLessonGate(lessonId, user);
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked) return jsonError(403, "This module is locked");
-    // Don't enroll/track owners or admins viewing their own course as learners.
-    if (gate.isOwnerOrAdmin) return jsonOk({ tracked: false });
+    // Don't enroll/track owners or admins viewing their own course as learners,
+    // and never auto-enroll a teacher-role viewer at all (D-150) — this passive
+    // tracker skips silently instead of erroring.
+    if (gate.isOwnerOrAdmin || user.role === "teacher") return jsonOk({ tracked: false });
 
-    await prisma.enrollment.upsert({
-      where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
-      update: { lastLessonId: lessonId },
-      create: { userId: user.id, courseId: gate.courseId, lastLessonId: lessonId },
-      select: { id: true },
+    // Only move the pointer on an EXISTING enrollment (D-151) — auto-creating
+    // one here used to bypass the capacity cap. Unenrolled viewers just browse.
+    const { count } = await prisma.enrollment.updateMany({
+      where: { userId: user.id, courseId: gate.courseId },
+      data: { lastLessonId: lessonId },
     });
-    return jsonOk({ tracked: true });
+    return jsonOk({ tracked: count > 0 });
   } catch (error) {
     return handleApiError(error, "POST /api/lessons/[id]/resume");
   }

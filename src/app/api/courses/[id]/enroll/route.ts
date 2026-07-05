@@ -1,8 +1,10 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { assertLearner, requireAuth } from "@/lib/auth";
+import { isCourseComplete } from "@/lib/cert-service";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
+import { createTransactionalNotification } from "@/lib/notifications";
 import { effectiveTier } from "@/lib/subscription-core";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
@@ -20,6 +22,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
+    // Teachers author, they don't learn (D-150) — no enrollments for the role.
+    assertLearner(user);
 
     const access = await getCourseViewAccess(courseId, user);
     if (!access?.canView) return jsonError(404, "Course not found");
@@ -82,5 +86,76 @@ export async function POST(req: NextRequest, { params }: Params) {
     return jsonOk(enrollment, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/courses/[id]/enroll");
+  }
+}
+
+// ─── DELETE /api/courses/[id]/enroll ──────────────────────────────────────────
+// Unenroll the current user (D-150). Coursera-style: only the Enrollment row is
+// removed — LessonProgress / QuizAttempt / notes are kept, so re-enrolling
+// resumes where the learner left off. Refused with 409 once the course is
+// completed (100% required lessons, or an issued non-revoked certificate).
+// Idempotent: deleting a non-existent enrollment is a no-op, not an error.
+export async function DELETE(req: NextRequest, { params }: Params) {
+  try {
+    const { id: courseId } = await params;
+    const user = await requireAuth(req);
+
+    const enrollment = await prisma.enrollment.findUnique({
+      where: { userId_courseId: { userId: user.id, courseId } },
+      select: { id: true },
+    });
+    if (!enrollment) return jsonOk({ removed: false });
+
+    const cert = await prisma.certificate.findUnique({
+      where: { userId_courseId: { userId: user.id, courseId } },
+      select: { revoked: true },
+    });
+    if ((cert && !cert.revoked) || (await isCourseComplete(user.id, courseId))) {
+      return jsonError(409, "You have already completed this course");
+    }
+
+    await prisma.enrollment.delete({ where: { id: enrollment.id } });
+
+    // Notify the teaching team (owner + accepted co-teachers). Best-effort —
+    // never fail the unenroll over a notification.
+    try {
+      const course = await prisma.course.findUnique({
+        where: { id: courseId },
+        select: {
+          title: true,
+          ownerId: true,
+          teachers: { where: { status: "ACCEPTED" }, select: { userId: true } },
+        },
+      });
+      if (course) {
+        const recipients = new Set(course.teachers.map((t) => t.userId));
+        if (course.ownerId) recipients.add(course.ownerId);
+        recipients.delete(user.id);
+        const student = await prisma.user.findUnique({
+          where: { id: user.id },
+          select: { name: true },
+        });
+        const who = student?.name?.trim() || user.email;
+        await Promise.all(
+          [...recipients].map((recipientId) =>
+            createTransactionalNotification({
+              userId: recipientId,
+              title: "Học viên hủy ghi danh",
+              body: `${who} đã hủy ghi danh khóa học "${course.title}".`,
+              ctaUrl: `/teach/courses/${courseId}`,
+              icon: "PersonRemoveOutlined",
+              data: { courseId },
+              createdBy: user.id,
+            }),
+          ),
+        );
+      }
+    } catch (err) {
+      console.error("[unenroll] teacher notification failed:", err);
+    }
+
+    return jsonOk({ removed: true });
+  } catch (error) {
+    return handleApiError(error, "DELETE /api/courses/[id]/enroll");
   }
 }

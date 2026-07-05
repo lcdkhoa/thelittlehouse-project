@@ -47,9 +47,12 @@ import type { OverviewData } from "./types";
 export default function CourseOverview({
   data,
   isAuthenticated,
+  viewerRole,
 }: {
   data: OverviewData;
   isAuthenticated: boolean;
+  /** Session role — `teacher` gets a blocked-enroll notice (D-150). */
+  viewerRole: string | null;
 }) {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -138,11 +141,14 @@ export default function CourseOverview({
               <EnrollCta
                 courseId={course.id}
                 courseSlug={course.slug}
+                courseTitle={course.title}
                 isAuthenticated={isAuthenticated}
+                isTeacher={viewerRole === "teacher"}
                 enrolled={data.enrolled}
                 isOwnerOrAdmin={data.isOwnerOrAdmin}
                 resumeLessonId={data.resumeLessonId}
                 progressPercent={data.progress?.percent ?? null}
+                canUnenroll={data.canUnenroll}
               />
               <Stack direction="row" spacing={0.5}>
                 {isAuthenticated ? (

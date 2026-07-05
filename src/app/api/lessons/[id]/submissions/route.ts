@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { requireAuth } from "@/lib/auth";
+import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { prisma } from "@/lib/prisma";
@@ -70,6 +70,8 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
+    // Teachers author, they don't learn (D-150) — no submissions from the role.
+    assertLearner(user);
     const gate = await getLessonGate(id, user);
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
@@ -117,6 +119,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       attachments.length > 0 ? (attachments as unknown as Prisma.InputJsonValue) : Prisma.JsonNull;
 
     await prisma.$transaction(async (tx) => {
+      // Submitting requires an EXISTING enrollment (D-151): auto-creating one
+      // here used to bypass the capacity cap and re-enroll after unenroll.
+      const { count } = await tx.enrollment.updateMany({
+        where: { userId: user.id, courseId: gate.courseId },
+        data: { lastLessonId: id },
+      });
+      if (count === 0) throw new AuthError(403, "Enroll in this course to submit");
       await tx.submission.upsert({
         where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
         update: {
@@ -138,16 +147,11 @@ export async function POST(req: NextRequest, { params }: Params) {
         },
       });
       // SUBMIT_ASSIGNMENT completion: the lesson is complete once a submission
-      // exists. Auto-enroll (mirrors quiz submit).
+      // exists (mirrors quiz submit).
       await tx.lessonProgress.upsert({
         where: { userId_lessonId: { userId: user.id, lessonId: id } },
         update: { status: "COMPLETED", completedAt: new Date() },
         create: { userId: user.id, lessonId: id, status: "COMPLETED", completedAt: new Date() },
-      });
-      await tx.enrollment.upsert({
-        where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
-        update: { lastLessonId: id },
-        create: { userId: user.id, courseId: gate.courseId, lastLessonId: id },
       });
     });
 

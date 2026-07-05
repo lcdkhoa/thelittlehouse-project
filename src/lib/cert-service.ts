@@ -19,7 +19,12 @@ import { getCertAssetUrl, uploadCertPdf } from "@/utils/cert-storage";
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "";
 
-async function isCourseComplete(userId: string, courseId: string): Promise<boolean> {
+/**
+ * Whether the learner has completed 100% of the course's REQUIRED lessons.
+ * Server-side definition of "course completed" — shared by cert issuance and
+ * the unenroll guard (D-150).
+ */
+export async function isCourseComplete(userId: string, courseId: string): Promise<boolean> {
   const requiredTotal = await prisma.lesson.count({
     where: { module: { courseId }, optional: false },
   });
