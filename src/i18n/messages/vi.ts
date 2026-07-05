@@ -1712,6 +1712,7 @@ export const vi = {
     upgrade: "Nâng cấp",
     downgrade: "Hạ cấp",
     currentFree: "Đang dùng",
+    startFree: "Bắt đầu miễn phí",
     unlimited: "Không giới hạn",
   },
   subscription: {

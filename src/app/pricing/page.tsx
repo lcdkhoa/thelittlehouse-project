@@ -60,6 +60,7 @@ export default async function PricingPage({
         subtitle={t("pricing.subtitle")}
       />
       <PricingTable
+        isAuthenticated={!!user}
         currentPlanKey={currentPlanKey}
         highlightKey={highlight ?? null}
         plans={plans.map((p) => ({

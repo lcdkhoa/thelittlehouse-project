@@ -14,6 +14,9 @@ const PUBLIC_PATHS = new Set<string>([
   "/verify-email",
   "/link-device",
   "/payment/result",
+  // Pricing is marketing content — anonymous visitors compare plans before
+  // signing up; checkout itself (/upgrade) stays session-gated.
+  "/pricing",
 ]);
 
 function isPublicPath(pathname: string): boolean {

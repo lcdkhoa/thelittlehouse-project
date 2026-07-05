@@ -1745,6 +1745,7 @@ export const en: Messages = {
     upgrade: "Upgrade",
     downgrade: "Downgrade",
     currentFree: "Current Plan",
+    startFree: "Start for free",
     unlimited: "unlimited",
   },
   subscription: {

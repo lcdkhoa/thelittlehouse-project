@@ -38,6 +38,7 @@ interface FeatureRow {
 }
 
 export default function PricingTable({
+  isAuthenticated,
   currentPlanKey,
   highlightKey,
   plans,
@@ -45,6 +46,7 @@ export default function PricingTable({
   enabledCells,
   cellValues,
 }: {
+  isAuthenticated: boolean;
   currentPlanKey: string;
   highlightKey: string | null;
   plans: PlanCol[];
@@ -195,7 +197,23 @@ export default function PricingTable({
 
               {/* Action Button */}
               <Box>
-                {p.key === currentPlanKey && p.key === "free" ? (
+                {!isAuthenticated && p.key === "free" ? (
+                  // Anonymous visitor: the free column is a signup CTA, not a
+                  // disabled "current plan" state.
+                  <Button
+                    variant="outlined"
+                    fullWidth
+                    onClick={() => router.push("/signup")}
+                    sx={{
+                      borderRadius: `${tokens.radius.sm}px`,
+                      py: 1.2,
+                      fontWeight: 600,
+                      textTransform: "none",
+                    }}
+                  >
+                    {t("pricing.startFree")}
+                  </Button>
+                ) : p.key === currentPlanKey && p.key === "free" ? (
                   <Button
                     variant="outlined"
                     fullWidth
