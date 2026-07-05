@@ -1836,7 +1836,6 @@ export const vi = {
     gate: {
       privateCourse: "Nâng cấp để đặt khóa học ở chế độ Riêng tư",
       moduleLock: "Nâng cấp để khóa chương bằng mật khẩu hoặc lịch mở",
-      customize: "Nâng cấp để tùy biến màu nền nội dung",
     },
   },
   payment: {

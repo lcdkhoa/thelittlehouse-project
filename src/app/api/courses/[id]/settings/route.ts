@@ -3,7 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { FEATURES } from "@/configs/features";
 import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
-import { requireFeature } from "@/lib/entitlements";
+import { requireFeatureForTier } from "@/lib/entitlements";
+import { effectiveTier } from "@/lib/subscription-core";
 import { prisma } from "@/lib/prisma";
 import { courseSettingSchema } from "@/lib/validation";
 
@@ -37,16 +38,30 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     const course = await prisma.course.findUnique({
       where: { id: courseId },
-      select: { id: true, ownerId: true },
+      select: {
+        id: true,
+        ownerId: true,
+        owner: { select: { tier: true, tierExpiresAt: true } },
+      },
     });
     if (!course) return jsonError(404, "Course not found");
 
     const data = courseSettingSchema.parse(await req.json());
 
     // A custom content background (color/image) is a gated capability
-    // (customize_appearance). "none" and the other reading prefs stay free.
+    // (customize_appearance) resolved on the course OWNER's effective tier —
+    // a premium+ teacher unlocks it for every learner in their course; learners
+    // are never upsold for it themselves (D-152). Admin requesters bypass.
+    // "none" and the other reading prefs stay free.
     if ((data.bgType && data.bgType !== "none") || data.bgColor || data.bgImage) {
-      await requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE);
+      if (user.role !== "admin") {
+        const ownerTier = effectiveTier(
+          course.owner?.tier,
+          course.owner?.tierExpiresAt,
+          new Date(),
+        );
+        await requireFeatureForTier(ownerTier, FEATURES.CUSTOMIZE_APPEARANCE);
+      }
     }
 
     // Seed a new personal row from the course default (the owner's appearance) so

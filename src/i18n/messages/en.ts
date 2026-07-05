@@ -1794,7 +1794,6 @@ export const en: Messages = {
     gate: {
       privateCourse: "Upgrade to make a course Private",
       moduleLock: "Upgrade to lock a module with a password or schedule",
-      customize: "Upgrade to customize the content background",
     },
   },
   payment: {

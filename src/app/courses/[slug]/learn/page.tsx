@@ -6,8 +6,11 @@ import {
   DEFAULT_COURSE_SETTINGS,
   normalizeCourseSettings,
 } from "@/lib/course-settings";
+import { hasFeatureForTier } from "@/lib/entitlements";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import { effectiveTier } from "@/lib/subscription-core";
+import { FEATURES } from "@/configs/features";
 import {
   getCoursePlayerData,
   type PlayerLesson,
@@ -119,6 +122,22 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     : null;
   const courseDefaults = courseDefaultsFromOwner(normalizeCourseSettings(ownerRow));
   const initialSettings = viewerRow ? normalizeCourseSettings(viewerRow) : courseDefaults;
+  // Content-background customization is unlocked per COURSE by the owner's plan
+  // (customize_appearance, D-152): a premium+ teacher's course lets every
+  // learner restyle it; on a free teacher's course the option is hidden — no
+  // learner upsell. Admins always see it. Mirrors the PUT settings gate.
+  const owner = data.course.ownerId
+    ? await prisma.user.findUnique({
+        where: { id: data.course.ownerId },
+        select: { tier: true, tierExpiresAt: true },
+      })
+    : null;
+  const canCustomizeBg =
+    user?.role === "admin" ||
+    (await hasFeatureForTier(
+      effectiveTier(owner?.tier, owner?.tierExpiresAt, new Date()),
+      FEATURES.CUSTOMIZE_APPEARANCE,
+    ));
   // "Reset" restores the inherited course default for learners; the owner resets
   // to the system default (they define the course default).
   const resetDefaults = isCourseOwner ? DEFAULT_COURSE_SETTINGS : courseDefaults;
@@ -131,6 +150,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
       sharePrivate={data.course.visibility !== "PUBLIC"}
       initialSettings={initialSettings}
       resetDefaults={resetDefaults}
+      canCustomizeBg={canCustomizeBg}
       progress={
         <PlayerProgressBar
           completed={data.progress.completed}

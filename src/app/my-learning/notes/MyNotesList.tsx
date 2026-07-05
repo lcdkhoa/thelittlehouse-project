@@ -1,10 +1,15 @@
 "use client";
 
-import { ArrowBackOutlined, LaunchOutlined, MenuBookOutlined } from "@mui/icons-material";
+import {
+  ArrowBackOutlined,
+  EditNoteOutlined,
+  LaunchOutlined,
+  MenuBookOutlined,
+} from "@mui/icons-material";
 import { Box, Button, Card, CardActionArea, CardContent, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import ModernAlert from "@/components/ModernAlert";
+import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useTranslation } from "@/contexts/LocaleContext";
 import NoteCard from "@/app/courses/components/notes/NoteCard";
@@ -84,7 +89,9 @@ export default function MyNotesList({ initialNotes }: { initialNotes: MyNoteDto[
   };
 
   if (notes.length === 0) {
-    return <ModernAlert severity="info">{t("myLearning.notesEmpty")}</ModernAlert>;
+    return (
+      <ModernEmptyState icon={<EditNoteOutlined />} description={t("myLearning.notesEmpty")} />
+    );
   }
 
   // Deleting a course's last note drops its group — fall back to the grid.

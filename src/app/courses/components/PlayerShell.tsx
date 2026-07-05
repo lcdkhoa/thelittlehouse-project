@@ -36,6 +36,7 @@ export default function PlayerShell({
   sharePrivate = false,
   initialSettings,
   resetDefaults,
+  canCustomizeBg = false,
   progress,
   rail,
   pane,
@@ -49,6 +50,8 @@ export default function PlayerShell({
   sharePrivate?: boolean;
   initialSettings: CourseSettings;
   resetDefaults: CourseSettings;
+  /** Course-level unlock for the content-background settings (owner-tier gate, D-152). */
+  canCustomizeBg?: boolean;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
@@ -64,6 +67,7 @@ export default function PlayerShell({
           accentKey={accentKey}
           shareTitle={shareTitle}
           sharePrivate={sharePrivate}
+          canCustomizeBg={canCustomizeBg}
           progress={progress}
           rail={rail}
           pane={pane}
@@ -77,6 +81,7 @@ function Chrome({
   accentKey,
   shareTitle,
   sharePrivate,
+  canCustomizeBg,
   progress,
   rail,
   pane,
@@ -84,6 +89,7 @@ function Chrome({
   accentKey: string | null;
   shareTitle?: string;
   sharePrivate?: boolean;
+  canCustomizeBg: boolean;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
@@ -431,7 +437,11 @@ function Chrome({
         </Drawer>
       ) : null}
 
-      <CourseSettingsDialog open={open} onClose={() => setOpen(false)} />
+      <CourseSettingsDialog
+        open={open}
+        onClose={() => setOpen(false)}
+        canCustomizeBg={canCustomizeBg}
+      />
     </Fragment>
   );
 }

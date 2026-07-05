@@ -20,13 +20,13 @@ import {
   ListItemText,
   Menu,
   MenuItem,
-  Paper,
   Stack,
   Typography,
 } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useMemo, useState } from "react";
+import ModernEmptyState from "@/components/ModernEmptyState";
 import UnenrollDialog from "@/components/UnenrollDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
@@ -57,25 +57,7 @@ export default function CourseList({
   const [unenrollOpen, setUnenrollOpen] = useState(false);
 
   if (enrollments.length === 0) {
-    return (
-      <Paper
-        elevation={1}
-        sx={{
-          p: 3,
-          borderRadius: "16px",
-          border: "1px solid",
-          borderColor: "divider",
-          textAlign: "center",
-        }}
-      >
-        <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 4 }}>
-          <SchoolOutlined sx={{ fontSize: 52, color: "text.secondary", mb: 2 }} />
-          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 380, mx: "auto" }}>
-            {emptyText}
-          </Typography>
-        </Box>
-      </Paper>
-    );
+    return <ModernEmptyState icon={<SchoolOutlined />} description={emptyText} />;
   }
 
   return (
