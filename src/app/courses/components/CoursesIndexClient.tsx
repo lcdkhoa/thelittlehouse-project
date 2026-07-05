@@ -380,7 +380,7 @@ export default function CoursesIndexClient({
                       </Stack>
 
                       <Link
-                        href={`/courses/${activeEnrollment.course.slug}${
+                        href={`/courses/${activeEnrollment.course.slug}/learn${
                           activeEnrollment.lastLessonId
                             ? `?lesson=${activeEnrollment.lastLessonId}`
                             : ""

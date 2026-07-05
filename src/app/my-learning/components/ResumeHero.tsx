@@ -77,7 +77,7 @@ export default function ResumeHero({
           </Box>
           <Button
             component={Link}
-            href={`/courses/${enrollment.course.slug}${
+            href={`/courses/${enrollment.course.slug}/learn${
               enrollment.lastLessonId ? `?lesson=${enrollment.lastLessonId}` : ""
             }`}
             variant="contained"

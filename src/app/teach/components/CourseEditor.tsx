@@ -2,7 +2,6 @@
 
 import {
   Add,
-  ArrowBackRounded,
   ArrowForwardRounded,
   AssignmentOutlined,
   AutoStoriesOutlined,
@@ -92,6 +91,7 @@ import {
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
+import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
@@ -271,6 +271,10 @@ export default function CourseEditor({
     tags: course.tags.join(", "),
     visibility: course.visibility,
     accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
+    // "Bạn sẽ học được gì" bullets + series membership (D-147).
+    outcomes: (course.outcomes ?? []) as string[],
+    seriesId: course.seriesId ?? "",
+    seriesOrder: course.seriesOrder ?? 0,
   });
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
@@ -304,6 +308,10 @@ export default function CourseEditor({
     if (meta.tags !== course.tags.join(", ")) changes.push("tags");
     if (meta.visibility !== course.visibility) changes.push("visibility");
     if (meta.accentKey !== (course.accentKey ?? null)) changes.push("accent");
+    if (JSON.stringify(meta.outcomes) !== JSON.stringify(course.outcomes ?? []))
+      changes.push("outcomes");
+    if (meta.seriesId !== (course.seriesId ?? "")) changes.push("series");
+    if (meta.seriesOrder !== (course.seriesOrder ?? 0)) changes.push("seriesOrder");
     return changes;
   };
 
@@ -349,6 +357,10 @@ export default function CourseEditor({
           .filter(Boolean),
         visibility: meta.visibility,
         accentKey: meta.accentKey,
+        outcomes: meta.outcomes.map((o) => o.trim()).filter(Boolean),
+        // Series assignment is owner-only server-side — a co-teacher must not
+        // send these fields at all or the whole save 403s.
+        ...(isOwner ? { seriesId: meta.seriesId || null, seriesOrder: meta.seriesOrder } : {}),
       });
     }, t("teach.course.metaSaved"));
 
@@ -358,6 +370,35 @@ export default function CourseEditor({
 
   const [infoOpen, setInfoOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+
+  // ── Series picker (D-147, owner-only) ──
+  const [seriesOptions, setSeriesOptions] = useState<
+    { id: string; title: string; _count?: { courses: number } }[] | null
+  >(null);
+  const [seriesDialogOpen, setSeriesDialogOpen] = useState(false);
+  const [newSeriesTitle, setNewSeriesTitle] = useState("");
+  const [newSeriesExcerpt, setNewSeriesExcerpt] = useState("");
+
+  useEffect(() => {
+    if (infoOpen && isOwner && seriesOptions === null) {
+      api("/api/series", "GET")
+        .then((data) => setSeriesOptions(data))
+        .catch(() => setSeriesOptions([]));
+    }
+  }, [infoOpen, isOwner, seriesOptions]);
+
+  const createSeries = () =>
+    run(async () => {
+      const created = await api("/api/series", "POST", {
+        title: newSeriesTitle.trim(),
+        excerpt: newSeriesExcerpt.trim() || undefined,
+      });
+      setSeriesOptions((prev) => [...(prev ?? []), created]);
+      setMeta((m) => ({ ...m, seriesId: created.id }));
+      setSeriesDialogOpen(false);
+      setNewSeriesTitle("");
+      setNewSeriesExcerpt("");
+    }, t("teach.series.created"));
   const [classroomOpen, setClassroomOpen] = useState(false);
   const [classroomTab, setClassroomTab] = useState(0);
   const [coverPicker, setCoverPicker] = useState(false);
@@ -498,21 +539,23 @@ export default function CourseEditor({
       <LoadingOverlay open={busy} />
 
       {/* ── Top bar: context + actions ── */}
-      <Button
-        size="small"
-        startIcon={<ArrowBackRounded />}
-        sx={{ color: "text.secondary", mb: 1.5 }}
-        onClick={() => {
-          if (metaDirty) {
-            setHasAttemptedLeave(true);
-            setLeaveDialogOpen(true);
-          } else {
-            router.push("/teach");
-          }
-        }}
-      >
-        {t("teach.dashboard.title")}
-      </Button>
+      <ModernBreadcrumb
+        items={[
+          {
+            label: t("teach.dashboard.title"),
+            onClick: () => {
+              if (metaDirty) {
+                setHasAttemptedLeave(true);
+                setLeaveDialogOpen(true);
+              } else {
+                router.push("/teach");
+              }
+            },
+          },
+          { label: course.title },
+        ]}
+        sx={{ mb: 1.5 }}
+      />
       <Stack
         direction="column"
         sx={{
@@ -598,7 +641,7 @@ export default function CourseEditor({
           </Button>
           <Button
             component={Link}
-            href={`/courses/${course.slug}?preview=1`}
+            href={`/courses/${course.slug}/learn?preview=1`}
             target="_blank"
             size="small"
             variant="outlined"
@@ -788,6 +831,53 @@ export default function CourseEditor({
           </Box>
         </DrawerSection>
 
+        {/* "Bạn sẽ học được gì" bullets for the overview page (D-147) */}
+        <DrawerSection title={t("teach.course.sectionOutcomes")}>
+          <FieldLabel label={t("teach.fields.outcomes")} hint={t("teach.fields.tips.outcomes")} />
+          <Box
+            sx={
+              JSON.stringify(meta.outcomes) !== JSON.stringify(course.outcomes ?? [])
+                ? dirtyContainerSx
+                : undefined
+            }
+          >
+            <Stack spacing={1}>
+              {meta.outcomes.map((outcome, i) => (
+                <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <ModernTextField
+                    fullWidth
+                    value={outcome}
+                    onChange={(e) =>
+                      setMeta((m) => ({
+                        ...m,
+                        outcomes: m.outcomes.map((o, j) => (j === i ? e.target.value : o)),
+                      }))
+                    }
+                  />
+                  <IconButton
+                    size="small"
+                    aria-label={t("common.delete")}
+                    onClick={() =>
+                      setMeta((m) => ({ ...m, outcomes: m.outcomes.filter((_, j) => j !== i) }))
+                    }
+                  >
+                    <DeleteOutlined fontSize="small" />
+                  </IconButton>
+                </Stack>
+              ))}
+              <Button
+                startIcon={<Add />}
+                size="small"
+                disabled={meta.outcomes.length >= 12}
+                onClick={() => setMeta((m) => ({ ...m, outcomes: [...m.outcomes, ""] }))}
+                sx={{ alignSelf: "flex-start" }}
+              >
+                {t("teach.fields.outcomesAdd")}
+              </Button>
+            </Stack>
+          </Box>
+        </DrawerSection>
+
         {/* Cover image — preview matches the course card (16:9), drag to reposition */}
         <DrawerSection title={t("teach.course.sectionCover")}>
           <Box
@@ -878,6 +968,53 @@ export default function CourseEditor({
           ) : null}
         </DrawerSection>
 
+        {/* Series (chuyên đề) membership — owner-only (D-147) */}
+        {isOwner ? (
+          <DrawerSection title={t("teach.series.title")}>
+            <Box>
+              <FieldLabel label={t("teach.series.pick")} hint={t("teach.series.tip")} />
+              <ModernTextField
+                select
+                fullWidth
+                value={meta.seriesId}
+                onChange={(e) => setMeta((m) => ({ ...m, seriesId: e.target.value }))}
+                slotProps={{ select: { displayEmpty: true } }}
+                sx={meta.seriesId !== (course.seriesId ?? "") ? dirtyFieldSx : undefined}
+              >
+                <MenuItem value="">{t("teach.series.none")}</MenuItem>
+                {(seriesOptions ?? []).map((s) => (
+                  <MenuItem key={s.id} value={s.id}>
+                    {s.title}
+                    {s._count ? ` (${s._count.courses})` : ""}
+                  </MenuItem>
+                ))}
+              </ModernTextField>
+            </Box>
+            <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flexWrap: "wrap" }}>
+              <Button startIcon={<Add />} size="small" onClick={() => setSeriesDialogOpen(true)}>
+                {t("teach.series.create")}
+              </Button>
+              {meta.seriesId ? (
+                <ModernTextField
+                  type="number"
+                  label={t("teach.series.order")}
+                  value={meta.seriesOrder}
+                  onChange={(e) =>
+                    setMeta((m) => ({
+                      ...m,
+                      seriesOrder: Math.max(0, Number.parseInt(e.target.value, 10) || 0),
+                    }))
+                  }
+                  sx={{
+                    width: 140,
+                    ...(meta.seriesOrder !== (course.seriesOrder ?? 0) ? dirtyFieldSx : {}),
+                  }}
+                />
+              ) : null}
+            </Stack>
+          </DrawerSection>
+        ) : null}
+
         {/* Course appearance — accent color (plan-gated, whitelist only) */}
         <DrawerSection title={t("teach.course.sectionAppearance")}>
           <FieldLabel label={t("teach.fields.accentLabel")} hint={t("teach.fields.tips.accent")} />
@@ -960,6 +1097,47 @@ export default function CourseEditor({
         confirmLabel={t("teach.course.chooseCover")}
         onSelect={(img) => setMeta((m) => ({ ...m, coverImage: img.url }))}
       />
+
+      {/* ── Create-series dialog (D-147) ── */}
+      <ModernDialog
+        open={seriesDialogOpen}
+        onClose={() => setSeriesDialogOpen(false)}
+        maxWidth="xs"
+        title={t("teach.series.createTitle")}
+        footer={
+          <>
+            <Button onClick={() => setSeriesDialogOpen(false)} disabled={busy}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="contained"
+              onClick={createSeries}
+              disabled={busy || !newSeriesTitle.trim()}
+            >
+              {t("common.create")}
+            </Button>
+          </>
+        }
+      >
+        <Stack spacing={2} sx={{ pt: 0.5 }}>
+          <ModernTextField
+            label={t("teach.series.nameLabel")}
+            value={newSeriesTitle}
+            onChange={(e) => setNewSeriesTitle(e.target.value)}
+            required
+            fullWidth
+            autoFocus
+          />
+          <ModernTextField
+            label={t("teach.series.excerptLabel")}
+            value={newSeriesExcerpt}
+            onChange={(e) => setNewSeriesExcerpt(e.target.value)}
+            fullWidth
+            kind="textarea"
+            rows={2}
+          />
+        </Stack>
+      </ModernDialog>
 
       <ModernDialog
         open={leaveDialogOpen}

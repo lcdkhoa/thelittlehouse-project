@@ -219,7 +219,7 @@ function CourseNotesDetail({
         </Typography>
         <Button
           component={Link}
-          href={`/courses/${course.slug}?view=notes`}
+          href={`/courses/${course.slug}/learn?view=notes`}
           size="small"
           endIcon={<LaunchOutlined />}
           sx={{ textTransform: "none", flexShrink: 0 }}
@@ -240,7 +240,7 @@ function CourseNotesDetail({
               </Typography>
               <Button
                 component={Link}
-                href={`/courses/${course.slug}?lesson=${lessonId}`}
+                href={`/courses/${course.slug}/learn?lesson=${lessonId}`}
                 size="small"
                 sx={{ textTransform: "none", flexShrink: 0 }}
               >
@@ -252,7 +252,7 @@ function CourseNotesDetail({
                 <NoteCard
                   key={note.id}
                   note={note}
-                  timestampHref={`/courses/${course.slug}?lesson=${lessonId}`}
+                  timestampHref={`/courses/${course.slug}/learn?lesson=${lessonId}`}
                   onSave={onSave}
                   onDelete={onDelete}
                 />

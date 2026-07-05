@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  ArrowBackRounded,
   AutoFixHighOutlined,
   DeleteOutlined,
   EmojiEventsOutlined,
@@ -36,6 +35,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
@@ -117,6 +117,9 @@ export default function LessonEditor({
   // ASSIGNMENT config panel dirty state (separate editor from the block body).
   const [configDirty, setConfigDirty] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
+  // Where the leave-confirm dialog navigates to — set by whichever breadcrumb
+  // ancestor was clicked while the editor was dirty.
+  const [leaveHref, setLeaveHref] = useState<string | null>(null);
   // Live stats reported by the content editors → drive the per-type stats bar
   // and the duration estimate.
   const [wordCount, setWordCount] = useState(0);
@@ -411,6 +414,18 @@ export default function LessonEditor({
   const dirty = contentDirty || configDirty || metaDirty;
   dirtyRef.current = dirty;
 
+  // Breadcrumb navigation with the unsaved-changes guard: dirty → confirm
+  // dialog (remembering the target), clean → navigate straight away.
+  const requestLeave = (href: string) => {
+    if (dirty) {
+      setHasAttemptedLeave(true);
+      setLeaveHref(href);
+      setLeaveDialogOpen(true);
+    } else {
+      router.push(href);
+    }
+  };
+
   const saveMeta = async () => {
     setBusy(true);
     setError(null);
@@ -482,21 +497,20 @@ export default function LessonEditor({
       <LoadingOverlay open={busy} />
 
       {/* ── Top bar (mirrors the course editor) ── */}
-      <Button
-        size="small"
-        startIcon={<ArrowBackRounded />}
-        sx={{ color: "text.secondary", mb: 1.5 }}
-        onClick={() => {
-          if (dirty) {
-            setHasAttemptedLeave(true);
-            setLeaveDialogOpen(true);
-          } else {
-            router.push(`/teach/courses/${lesson.courseId}`);
-          }
-        }}
-      >
-        {lesson.moduleTitle}
-      </Button>
+      <ModernBreadcrumb
+        items={[
+          {
+            label: t("teach.dashboard.title"),
+            onClick: () => requestLeave("/teach"),
+          },
+          {
+            label: lesson.moduleTitle,
+            onClick: () => requestLeave(`/teach/courses/${lesson.courseId}`),
+          },
+          { label: title || t("teach.lesson.editTitle") },
+        ]}
+        sx={{ mb: 1.5 }}
+      />
       <Stack
         direction={{ xs: "column", sm: "row" }}
         sx={{
@@ -557,7 +571,7 @@ export default function LessonEditor({
           </Button>
           <Button
             component={Link}
-            href={`/courses/${lesson.courseSlug}?lesson=${lesson.id}&preview=1`}
+            href={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
             target="_blank"
             size="small"
             variant="contained"
@@ -1019,7 +1033,7 @@ export default function LessonEditor({
               color="error"
               onClick={() => {
                 setLeaveDialogOpen(false);
-                router.push(`/teach/courses/${lesson.courseId}`);
+                router.push(leaveHref ?? `/teach/courses/${lesson.courseId}`);
               }}
             >
               {t("teach.confirmLeave.leave")}

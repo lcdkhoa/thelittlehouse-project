@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
 import { Box, Chip, Container, Paper, Stack, Typography } from "@mui/material";
+import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import { getLocale, getT } from "@/i18n/server";
 import { prisma } from "@/lib/prisma";
 
@@ -40,6 +41,10 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
 
   return (
     <Container maxWidth="sm" sx={{ py: 6 }}>
+      <ModernBreadcrumb
+        items={[{ label: t("common.home"), href: "/" }, { label: t("verify.pageTitle") }]}
+        sx={{ mb: 2 }}
+      />
       <Paper
         elevation={0}
         sx={{ p: 4, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}

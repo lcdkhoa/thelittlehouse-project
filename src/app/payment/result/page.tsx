@@ -145,7 +145,14 @@ function PaymentResultInner() {
 
   return (
     <PageContainer tier="reading">
-      <PageHeader title={t("payment.result.title")} />
+      <PageHeader
+        breadcrumbs={[
+          { label: t("common.home"), href: "/" },
+          { label: t("account.tabs.payment"), href: "/account/payment" },
+          { label: t("payment.result.title") },
+        ]}
+        title={t("payment.result.title")}
+      />
       <Paper
         elevation={0}
         sx={{

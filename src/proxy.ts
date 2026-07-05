@@ -2,7 +2,9 @@ import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
 
 // Public, signed-out-accessible routes. Everything else under the matcher
-// requires a session (the course platform is login-only — see Decision Log).
+// requires a session. The public read surface (D-147) additionally covers the
+// course overview + instructor profile pages below; row-level access (PRIVATE/
+// DRAFT → 404) is enforced server-side by their loaders.
 const PUBLIC_PATHS = new Set<string>([
   "/",
   "/login",
@@ -15,7 +17,11 @@ const PUBLIC_PATHS = new Set<string>([
 ]);
 
 function isPublicPath(pathname: string): boolean {
-  return PUBLIC_PATHS.has(pathname);
+  if (PUBLIC_PATHS.has(pathname)) return true;
+  // D-147: /courses/[slug] (overview) + /instructor/[id] are public. The
+  // /courses index and /courses/[slug]/learn have a missing/extra segment, so
+  // they don't match ([^/]+ can't span a "/") and stay session-gated.
+  return /^\/courses\/[^/]+$/.test(pathname) || /^\/instructor\/[^/]+$/.test(pathname);
 }
 
 // Middleware: logs visitors, optimistically gates protected routes, and exposes

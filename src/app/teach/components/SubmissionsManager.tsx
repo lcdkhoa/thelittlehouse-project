@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowBackRounded, AttachFileOutlined, DownloadOutlined } from "@mui/icons-material";
+import { AttachFileOutlined, DownloadOutlined } from "@mui/icons-material";
 import {
   Avatar,
   Box,
@@ -12,11 +12,11 @@ import {
   Typography,
 } from "@mui/material";
 import { format } from "date-fns";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import ModernTable from "@/components/ModernTable";
 import ModernTextField from "@/components/ModernTextField";
@@ -217,15 +217,14 @@ export default function SubmissionsManager({
     <Box
       sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
     >
-      <Button
-        component={Link}
-        href={`/teach/lessons/${lessonId}`}
-        size="small"
-        startIcon={<ArrowBackRounded />}
-        sx={{ color: "text.secondary", mb: 1.5 }}
-      >
-        {lessonTitle}
-      </Button>
+      <ModernBreadcrumb
+        items={[
+          { label: t("teach.title"), href: "/teach" },
+          { label: lessonTitle, href: `/teach/lessons/${lessonId}` },
+          { label: t("teach.submissions.title") },
+        ]}
+        sx={{ mb: 1.5 }}
+      />
       <Typography variant="h4" sx={{ mb: 0.5 }}>
         {t("teach.submissions.title")}
       </Typography>

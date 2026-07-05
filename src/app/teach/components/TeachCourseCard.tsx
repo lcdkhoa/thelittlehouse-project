@@ -164,7 +164,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
               <IconButton
                 size="small"
                 component={Link}
-                href={`/courses/${course.slug}?preview=1`}
+                href={`/courses/${course.slug}/learn?preview=1`}
                 aria-label={t("teach.course.preview")}
               >
                 <VisibilityOutlined fontSize="small" />

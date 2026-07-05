@@ -1,9 +1,11 @@
-import AuthGuard from "@/components/AuthGuard";
-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** The course area requires a signed-in user (any role). */
+/**
+ * No blanket guard here (D-147): /courses/[slug] is the PUBLIC course overview.
+ * The listing page guards itself inline and the player guards via
+ * courses/[slug]/learn/layout.tsx.
+ */
 export default function CoursesLayout({ children }: { children: React.ReactNode }) {
-  return <AuthGuard>{children}</AuthGuard>;
+  return <>{children}</>;
 }

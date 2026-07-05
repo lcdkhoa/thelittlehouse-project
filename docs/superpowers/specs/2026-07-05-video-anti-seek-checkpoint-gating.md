@@ -13,12 +13,12 @@
 
 ## Decisions (owner picks, 2026-07-05)
 
-| # | Decision |
-|---|----------|
-| 1 | **Anti-seek is automatic** — no new flag. Active iff `type=VIDEO` ∧ `completionRule=WATCH_END` ∧ `completionEnforced=true` ∧ lesson not yet `COMPLETED` ∧ not preview. Completed lessons and teacher preview seek freely. |
-| 2 | **Wrong answer on a required checkpoint → retry in place with options reshuffled each wrong attempt.** Video stays paused until the answer is correct. |
-| 3 | **Client-only enforcement** (matches existing player gating). `maxWatchedSeconds` persists in `localStorage` per lesson so a refresh doesn't reset progress. No server heartbeat in v1; `/progress` stays as-is. Known limit: direct API callers bypass — accepted. |
-| 4 | **`quiz.required=true` forces `completionEnforced=true`**, both directions, UI + server clamp. |
+| #   | Decision                                                                                                                                                                                                                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Anti-seek is automatic** — no new flag. Active iff `type=VIDEO` ∧ `completionRule=WATCH_END` ∧ `completionEnforced=true` ∧ lesson not yet `COMPLETED` ∧ not preview. Completed lessons and teacher preview seek freely.                                           |
+| 2   | **Wrong answer on a required checkpoint → retry in place with options reshuffled each wrong attempt.** Video stays paused until the answer is correct.                                                                                                              |
+| 3   | **Client-only enforcement** (matches existing player gating). `maxWatchedSeconds` persists in `localStorage` per lesson so a refresh doesn't reset progress. No server heartbeat in v1; `/progress` stays as-is. Known limit: direct API callers bypass — accepted. |
+| 4   | **`quiz.required=true` forces `completionEnforced=true`**, both directions, UI + server clamp.                                                                                                                                                                      |
 
 ## Behavior
 
@@ -28,7 +28,7 @@
   when `time − lastTime` ≤ poll interval + ~1.5 s margin (i.e. real playback, not a jump).
 - Seeking backward: free. Seeking forward past `maxWatched` (+2 s grace): the player seeks back to
   `maxWatched` (`Controller.seekTo` — YT `seekTo`, Vimeo `setCurrentTime`, direct `currentTime=`)
-  and shows a brief notice. Re-seeking forward *up to* `maxWatched` is allowed.
+  and shows a brief notice. Re-seeking forward _up to_ `maxWatched` is allowed.
 - Under strict mode the `WATCH_END` threshold is computed from `maxWatched/duration` (not
   `currentTime`) — genuine watch time. Non-strict lessons keep the legacy seek-counts behavior.
 - Persistence: `localStorage["lh:maxWatched:<lessonId>"]`, written throttled, read on mount.
@@ -57,13 +57,13 @@ Only when `quiz.required=true` (unchanged when `false` — engagement-only, any 
 
 ### Flag matrix (final)
 
-| Config | While watching | Lesson completes when |
-|---|---|---|
-| WATCH_END + enforced + quiz required | anti-seek + checkpoints block on wrong answers | genuine watch ≥ threshold AND quiz passed |
-| WATCH_END + enforced, no required quiz | anti-seek | genuine watch ≥ threshold |
-| WATCH_END + not enforced | free seek (legacy: seek counts) | manual mark always allowed |
-| MANUAL | free seek | manual mark |
-| `lesson.optional=true` | same playback rules apply | completion simply doesn't count toward the certificate |
+| Config                                 | While watching                                 | Lesson completes when                                  |
+| -------------------------------------- | ---------------------------------------------- | ------------------------------------------------------ |
+| WATCH_END + enforced + quiz required   | anti-seek + checkpoints block on wrong answers | genuine watch ≥ threshold AND quiz passed              |
+| WATCH_END + enforced, no required quiz | anti-seek                                      | genuine watch ≥ threshold                              |
+| WATCH_END + not enforced               | free seek (legacy: seek counts)                | manual mark always allowed                             |
+| MANUAL                                 | free seek                                      | manual mark                                            |
+| `lesson.optional=true`                 | same playback rules apply                      | completion simply doesn't count toward the certificate |
 
 ### required ⇒ enforced clamp
 

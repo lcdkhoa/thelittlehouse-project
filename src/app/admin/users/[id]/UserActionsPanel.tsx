@@ -1,12 +1,11 @@
 "use client";
 
-import { ArrowBack } from "@mui/icons-material";
 import { Box, Button, Chip, Divider, MenuItem, Paper, Stack, Typography } from "@mui/material";
-import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -153,15 +152,10 @@ export default function UserActionsPanel({
   return (
     <Box>
       <LoadingOverlay open={busy} />
-      <Button
-        component={Link}
-        href="/admin/users"
-        size="small"
-        startIcon={<ArrowBack />}
+      <ModernBreadcrumb
+        items={[{ label: t("admin.nav.users"), href: "/admin/users" }, { label: user.name }]}
         sx={{ mb: 2 }}
-      >
-        {t("admin.detail.back")}
-      </Button>
+      />
 
       <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, mb: 1, flexWrap: "wrap" }}>
         <Typography variant="h4">{user.name}</Typography>

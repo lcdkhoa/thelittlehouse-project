@@ -20,6 +20,7 @@ export const vi = {
     cancel: "Hủy",
     delete: "Xóa",
     add: "Thêm",
+    create: "Tạo",
     edit: "Chỉnh sửa",
     confirm: "Xác nhận",
     close: "Đóng",
@@ -446,7 +447,6 @@ export const vi = {
     progress: {
       eyebrow: "Tiến độ học tập",
       subtitle: "Xem danh sách học viên đã tham gia và đặt lại tiến độ học tập của họ.",
-      back: "Tất cả khóa học",
       tabLearners: "Học viên ({count})",
       tabLessons: "Theo bài học",
       colLearner: "Học viên",
@@ -474,7 +474,6 @@ export const vi = {
         "Tiến độ của {count} học viên tại bài học “{lesson}” sẽ bị xóa sạch. Thao tác này không thể hoàn tác.",
     },
     detail: {
-      back: "Tất cả người dùng",
       profile: "Hồ sơ cá nhân",
       name: "Họ và tên",
       email: "Email",
@@ -657,6 +656,12 @@ export const vi = {
       button: "Bắt đầu miễn phí",
     },
   },
+  // Trang hồ sơ giảng viên công khai (D-147).
+  instructor: {
+    eyebrow: "Giảng viên",
+    coursesTitle: "Khóa học của giảng viên",
+    coursesEmpty: "Giảng viên này chưa có khóa học công khai nào.",
+  },
   courses: {
     index: {
       title: "Khóa học",
@@ -691,6 +696,51 @@ export const vi = {
       groupCount: "{n} khoá học",
       browseByGroup: "Khám phá theo lĩnh vực",
       favFilter: "Yêu thích",
+    },
+    // Trang tổng quan khóa học (D-147) — landing kiểu Coursera.
+    overview: {
+      enroll: "Ghi danh",
+      enrolling: "Đang ghi danh…",
+      enrollFailed: "Không thể ghi danh. Vui lòng thử lại.",
+      signInToEnroll: "Đăng nhập để ghi danh",
+      continueLearning: "Tiếp tục học",
+      preview: "Xem thử khóa học",
+      manage: "Quản lý khóa học",
+      classFull: "Lớp học đã đủ chỗ. Vui lòng liên hệ giáo viên.",
+      tabs: {
+        about: "Giới thiệu",
+        content: "Nội dung",
+        series: "Khóa học",
+      },
+      tabsLabel: "Thông tin khóa học",
+      contentEmpty: "Khóa học này chưa có nội dung.",
+      aboutTitle: "Về khóa học này",
+      outcomesTitle: "Bạn sẽ học được gì",
+      tagsTitle: "Thẻ từ khóa",
+      detailsTitle: "Chi tiết",
+      details: {
+        level: "Cấp học",
+        category: "Lĩnh vực",
+        language: "Ngôn ngữ",
+        languageValue: "Tiếng Việt",
+        updated: "Cập nhật lần cuối",
+      },
+      stats: {
+        modules: "Chương học",
+        lessons: "Bài học",
+        duration: "Tổng thời lượng",
+        level: "Cấp học",
+        category: "Lĩnh vực",
+      },
+      seriesCurrent: "Đang xem",
+      seriesCourseN: "Khóa {n}",
+      qaTitle: "Bạn có câu hỏi?",
+      qaBody: "Khu vực Hỏi & Đáp cùng cộng đồng học viên đang được xây dựng.",
+      qaCta: "Đến trang Hỏi & Đáp",
+      qaComingSoon: "Sắp ra mắt",
+      instructorTitle: "Giảng viên",
+      viewProfile: "Xem hồ sơ",
+      optionalBadge: "Không bắt buộc",
     },
     draft: "Bản nháp",
     visibility: {
@@ -1001,8 +1051,25 @@ export const vi = {
         visibility: "Kiểm soát những ai có thể tìm thấy và truy cập vào khóa học này.",
         accent:
           "Màu nhấn riêng của khóa học — áp dụng cho nút, tiến độ và điểm nhấn trong trình học, cùng viền thẻ khóa học. Tính năng của gói Premium.",
+        outcomes:
+          'Danh sách gạch đầu dòng "Bạn sẽ học được gì" hiển thị trên trang tổng quan khóa học. Để trống thì mục này sẽ được ẩn.',
       },
       accentLabel: "Màu nhấn của khóa học",
+      outcomes: "Mục tiêu học tập",
+      outcomesAdd: "Thêm mục tiêu",
+    },
+    // Series (chuyên đề) — nhóm nhiều khóa học liên quan (D-147).
+    series: {
+      title: "Chuyên đề (Series)",
+      pick: "Thuộc chuyên đề",
+      tip: 'Nhóm các khóa học liên quan thành một chuyên đề — chúng sẽ hiển thị cùng nhau ở tab "Khóa học" trên trang tổng quan. Chỉ chủ khóa học thay đổi được mục này.',
+      none: "— Không thuộc chuyên đề —",
+      create: "Tạo chuyên đề mới",
+      createTitle: "Tạo chuyên đề mới",
+      nameLabel: "Tên chuyên đề",
+      excerptLabel: "Mô tả ngắn (không bắt buộc)",
+      order: "Thứ tự",
+      created: "Đã tạo chuyên đề mới",
     },
     accent: {
       default: "Mặc định (xanh thông)",
@@ -1083,6 +1150,7 @@ export const vi = {
       summaryDuration: "Tổng thời lượng",
       sectionBasic: "Thông tin cơ bản",
       sectionDetail: "Mô tả chi tiết",
+      sectionOutcomes: "Mục tiêu học tập",
       sectionCover: "Ảnh bìa khóa học",
       sectionTaxonomy: "Phân loại danh mục",
       sectionVisibility: "Chế độ hiển thị",

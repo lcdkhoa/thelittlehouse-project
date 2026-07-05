@@ -120,7 +120,7 @@ export default function PlayerRail({
       {showGrades ? (
         <Box
           component={Link}
-          href={`/courses/${courseSlug}?view=grades`}
+          href={`/courses/${courseSlug}/learn?view=grades`}
           sx={{
             display: "flex",
             alignItems: "center",
@@ -146,7 +146,7 @@ export default function PlayerRail({
       {showNotes ? (
         <Box
           component={Link}
-          href={`/courses/${courseSlug}?view=notes`}
+          href={`/courses/${courseSlug}/learn?view=notes`}
           sx={{
             display: "flex",
             alignItems: "center",
@@ -302,7 +302,7 @@ export default function PlayerRail({
                         <Box
                           key={lesson.id}
                           component={Link}
-                          href={`/courses/${courseSlug}?lesson=${lesson.id}${previewSuffix}`}
+                          href={`/courses/${courseSlug}/learn?lesson=${lesson.id}${previewSuffix}`}
                           sx={{
                             display: "flex",
                             alignItems: "center",

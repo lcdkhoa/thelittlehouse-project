@@ -20,7 +20,10 @@ import { authClient } from "@/lib/auth-client";
 function nextTarget(): string {
   if (typeof window === "undefined") return DEFAULT_ROUTE;
   const next = new URLSearchParams(window.location.search).get("next");
-  if (next && next.startsWith("/") && !next.startsWith("//")) return next;
+  // Same-origin path only: must start with a single "/" and contain no
+  // backslash (browsers normalize "\" → "/", so "/\evil.com" becomes the
+  // protocol-relative "//evil.com" — an open redirect). See D-147 review.
+  if (next && next.startsWith("/") && !next.startsWith("//") && !next.includes("\\")) return next;
   return DEFAULT_ROUTE;
 }
 

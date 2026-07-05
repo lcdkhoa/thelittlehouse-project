@@ -78,9 +78,21 @@ const courseCreateShape = {
   // Per-course brand accent (whitelist only — see src/configs/course-accents.ts).
   // Setting a non-null value is plan-gated (customize_appearance); null clears.
   accentKey: z.enum(COURSE_ACCENT_KEYS).nullable().optional(),
+  // "Bạn sẽ học được gì" bullets on the overview page (D-147); empty = hidden.
+  outcomes: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
+  // Series membership (D-147). Owner-only in the PATCH route; null unassigns.
+  seriesId: z.string().trim().min(1).nullable().optional(),
+  seriesOrder: z.number().int().min(0).optional(),
 };
 export const courseCreateSchema = z.object(courseCreateShape);
 export const courseUpdateSchema = z.object(courseCreateShape).partial();
+
+// Create a course series (chuyên đề, D-147). Slug is generated server-side
+// from the title; the caller becomes the owner.
+export const seriesCreateSchema = z.object({
+  title: z.string().trim().min(1, "title is required").max(160),
+  excerpt: z.string().trim().min(1).max(500).optional(),
+});
 
 // Invite a learner (by email) to a PRIVATE course. courseId comes from the route.
 export const courseInviteSchema = z.object({

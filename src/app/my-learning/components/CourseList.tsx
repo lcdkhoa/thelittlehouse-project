@@ -144,7 +144,7 @@ export default function CourseList({
 
                 <Button
                   component={Link}
-                  href={`/courses/${e.course.slug}${
+                  href={`/courses/${e.course.slug}/learn${
                     e.lastLessonId ? `?lesson=${e.lastLessonId}` : ""
                   }`}
                   variant={done ? "outlined" : "contained"}

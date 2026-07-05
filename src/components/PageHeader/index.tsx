@@ -1,21 +1,17 @@
 "use client";
 
 import { Box, Stack, Typography, type SxProps, type Theme } from "@mui/material";
-import Link from "next/link";
 import ModernAlert from "@/components/ModernAlert";
+import ModernBreadcrumb, { type Crumb } from "@/components/ModernBreadcrumb";
 
 // ─── PageHeader — one header anatomy for every page ──────────────────────────
 // Client Component: it passes next/link `Link` as MUI `component={Link}` in the
 // breadcrumb, which an RSC parent cannot hand to a Client Component (see D-19).
 // Replaces the per-page mix of h2/h3 titles, ad-hoc "back to home" buttons and
-// left/right action placement. Layout: optional breadcrumb → (eyebrow) + title
-// (always h3) + subtitle on the left, primary action on the right.
+// left/right action placement. Layout: optional breadcrumb (ModernBreadcrumb) →
+// (eyebrow) + title (always h3) + subtitle on the left, primary action on the right.
 
-export interface Crumb {
-  label: string;
-  /** Omit on the current (last) crumb — it renders as plain text. */
-  href?: string;
-}
+export type { Crumb };
 
 interface PageHeaderProps {
   title: string;
@@ -46,48 +42,7 @@ export default function PageHeader({
   return (
     <Box component="header" sx={{ mb: 4, ...sx }}>
       {breadcrumbs && breadcrumbs.length > 0 ? (
-        <Stack
-          direction="row"
-          aria-label="breadcrumb"
-          sx={{ alignItems: "center", flexWrap: "wrap", gap: 0.75, mb: 1.5 }}
-        >
-          {breadcrumbs.map((c, i) => {
-            const last = i === breadcrumbs.length - 1;
-            return (
-              <Stack
-                key={`${c.label}-${i}`}
-                direction="row"
-                sx={{ alignItems: "center", gap: 0.75 }}
-              >
-                {c.href && !last ? (
-                  <Typography
-                    component={Link}
-                    href={c.href}
-                    sx={{
-                      ...monoLabelSx,
-                      color: "text.secondary",
-                      textDecoration: "none",
-                      "&:hover": { color: "primary.main", textDecoration: "underline" },
-                    }}
-                  >
-                    {c.label}
-                  </Typography>
-                ) : (
-                  <Typography
-                    sx={{ ...monoLabelSx, color: last ? "text.primary" : "text.secondary" }}
-                  >
-                    {c.label}
-                  </Typography>
-                )}
-                {!last ? (
-                  <Typography aria-hidden sx={{ ...monoLabelSx, color: "text.disabled" }}>
-                    /
-                  </Typography>
-                ) : null}
-              </Stack>
-            );
-          })}
-        </Stack>
+        <ModernBreadcrumb items={breadcrumbs} sx={{ mb: 1.5 }} />
       ) : null}
 
       <Stack

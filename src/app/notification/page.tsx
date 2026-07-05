@@ -16,7 +16,11 @@ export default async function NotificationPage() {
   const t = await getT();
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("notifications.title")} subtitle={t("notifications.subtitle")} />
+      <PageHeader
+        breadcrumbs={[{ label: t("common.home"), href: "/" }, { label: t("notifications.title") }]}
+        title={t("notifications.title")}
+        subtitle={t("notifications.subtitle")}
+      />
       <NotificationInbox />
     </PageContainer>
   );

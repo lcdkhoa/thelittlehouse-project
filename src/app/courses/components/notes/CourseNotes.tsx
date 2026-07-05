@@ -149,7 +149,7 @@ export default function CourseNotes({
                     </Typography>
                     <Button
                       component={Link}
-                      href={`/courses/${courseSlug}?lesson=${lessonId}`}
+                      href={`/courses/${courseSlug}/learn?lesson=${lessonId}`}
                       size="small"
                       endIcon={<LaunchOutlined />}
                       sx={{ textTransform: "none", flexShrink: 0 }}
@@ -162,7 +162,7 @@ export default function CourseNotes({
                       <NoteCard
                         key={note.id}
                         note={note}
-                        timestampHref={`/courses/${courseSlug}?lesson=${lessonId}`}
+                        timestampHref={`/courses/${courseSlug}/learn?lesson=${lessonId}`}
                         onSave={(id, body) => void saveEdit(id, body)}
                         onDelete={(id) => void remove(id)}
                       />

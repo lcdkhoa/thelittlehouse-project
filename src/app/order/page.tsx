@@ -204,6 +204,11 @@ function OrderDetailInner() {
   return (
     <PageContainer tier="reading">
       <PageHeader
+        breadcrumbs={[
+          { label: t("common.home"), href: "/" },
+          { label: t("account.tabs.payment"), href: "/account/payment" },
+          { label: t("payment.order.title") },
+        ]}
         title={t("payment.order.title")}
         subtitle={isPending ? t("payment.order.description") : undefined}
       />

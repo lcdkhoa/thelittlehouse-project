@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { handleApiError, jsonOk } from "@/lib/api-helpers";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { FEATURES } from "@/configs/features";
 import { requireWithin } from "@/lib/entitlements";
@@ -33,6 +33,20 @@ export async function POST(req: NextRequest) {
   try {
     const ctx = await requirePermission(req, "create", "course");
     const data = courseCreateSchema.parse(await req.json());
+
+    // A course may only be shelved into a series the creator owns (admin bypass)
+    // — mirrors the owner-only check in PATCH so create can't be used to attach a
+    // course to someone else's series (D-147 review S2).
+    if (typeof data.seriesId === "string") {
+      const series = await prisma.courseSeries.findUnique({
+        where: { id: data.seriesId },
+        select: { ownerId: true },
+      });
+      if (!series) return jsonError(404, "Series not found");
+      if (ctx.user!.role !== "admin" && series.ownerId !== ctx.user!.id) {
+        return jsonError(403, "You can only assign your own series");
+      }
+    }
 
     // Gate private courses by the owner's plan (max_private_courses). A new
     // PRIVATE course would be the (count+1)th; requireWithin throws FEATURE_LOCKED

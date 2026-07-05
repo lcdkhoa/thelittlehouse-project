@@ -54,7 +54,11 @@ export default async function PricingPage({
 
   return (
     <PageContainer tier="wide">
-      <PageHeader title={t("pricing.title")} subtitle={t("pricing.subtitle")} />
+      <PageHeader
+        breadcrumbs={[{ label: t("common.home"), href: "/" }, { label: t("pricing.title") }]}
+        title={t("pricing.title")}
+        subtitle={t("pricing.subtitle")}
+      />
       <PricingTable
         currentPlanKey={currentPlanKey}
         highlightKey={highlight ?? null}

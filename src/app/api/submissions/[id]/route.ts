@@ -112,7 +112,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     // Notify the student (transactional). CTA opens the lesson in the player.
     const lesson = sub.assignment.lesson;
-    const ctaUrl = `/courses/${lesson.module.course.slug}?lesson=${lesson.id}`;
+    const ctaUrl = `/courses/${lesson.module.course.slug}/learn?lesson=${lesson.id}`;
     const returned = data.status === "RETURNED";
     await createTransactionalNotification({
       userId: sub.userId,

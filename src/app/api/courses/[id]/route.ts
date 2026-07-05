@@ -42,23 +42,46 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const { id } = await params;
     const existing = await prisma.course.findUnique({
       where: { id },
-      select: { ownerId: true, visibility: true, accentKey: true },
+      select: {
+        ownerId: true,
+        visibility: true,
+        accentKey: true,
+        seriesId: true,
+        seriesOrder: true,
+      },
     });
     if (!existing) return jsonError(404, "Course not found");
 
     // Base write is team-aware: owner/admin/accepted co-teacher may edit course
     // metadata (title/description/category…) — Phase 13b.
-    await requirePermission(req, "update", "course", { courseId: id });
+    const ctx = await requirePermission(req, "update", "course", { courseId: id });
     const data = courseUpdateSchema.parse(await req.json());
 
-    // Owner-only settings: re-scoping (visibility) or re-branding (accent) a
-    // course is reserved for the owner — a co-teacher authors content but does
-    // not change these (13b owner-only allowlist).
+    // Owner-only settings: re-scoping (visibility), re-branding (accent) or
+    // re-shelving (series, D-147) a course is reserved for the owner — a
+    // co-teacher authors content but does not change these (13b allowlist).
     const changingVisibility =
       data.visibility !== undefined && data.visibility !== existing.visibility;
     const changingAccent = data.accentKey !== undefined && data.accentKey !== existing.accentKey;
-    if (changingVisibility || changingAccent) {
+    const changingSeries =
+      (data.seriesId !== undefined && (data.seriesId ?? null) !== existing.seriesId) ||
+      (data.seriesOrder !== undefined && data.seriesOrder !== existing.seriesOrder);
+    if (changingVisibility || changingAccent || changingSeries) {
       await requirePermission(req, "update", "course", { courseId: id, requireOwner: true });
+    }
+
+    // A course may only be shelved into a NEW series the actor owns (admin
+    // bypass). null unassigns and a re-sent unchanged seriesId stays untouched
+    // — neither is gated beyond the owner-only check above.
+    if (typeof data.seriesId === "string" && data.seriesId !== existing.seriesId) {
+      const series = await prisma.courseSeries.findUnique({
+        where: { id: data.seriesId },
+        select: { ownerId: true },
+      });
+      if (!series) return jsonError(404, "Series not found");
+      if (ctx.user?.role !== "admin" && series.ownerId !== ctx.user?.id) {
+        return jsonError(403, "You can only assign your own series");
+      }
     }
 
     // Gate the transition INTO Private by the owner's plan (max_private_courses).

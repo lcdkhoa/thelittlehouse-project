@@ -21,6 +21,7 @@ export const en: Messages = {
     cancel: "Cancel",
     delete: "Delete",
     add: "Add",
+    create: "Create",
     edit: "Edit",
     confirm: "Confirm",
     close: "Close",
@@ -443,7 +444,6 @@ export const en: Messages = {
     progress: {
       eyebrow: "Learning progress",
       subtitle: "See who is enrolled and reset their progress.",
-      back: "All courses",
       tabLearners: "Learners ({count})",
       tabLessons: "By lesson",
       colLearner: "Learner",
@@ -470,7 +470,6 @@ export const en: Messages = {
         "Progress for {count} learner(s) on “{lesson}” will be cleared. This cannot be undone.",
     },
     detail: {
-      back: "All users",
       profile: "Profile",
       name: "Full name",
       email: "Email",
@@ -652,6 +651,12 @@ export const en: Messages = {
       button: "Start for free",
     },
   },
+  // Public instructor profile page (D-147).
+  instructor: {
+    eyebrow: "Instructor",
+    coursesTitle: "Courses by this instructor",
+    coursesEmpty: "This instructor has no public courses yet.",
+  },
   courses: {
     index: {
       title: "Courses",
@@ -686,6 +691,51 @@ export const en: Messages = {
       groupCount: "{n} courses",
       browseByGroup: "Browse by field",
       favFilter: "Favorites",
+    },
+    // Course overview page (D-147) — Coursera-style landing.
+    overview: {
+      enroll: "Enroll",
+      enrolling: "Enrolling…",
+      enrollFailed: "Could not enroll. Please try again.",
+      signInToEnroll: "Sign in to enroll",
+      continueLearning: "Continue learning",
+      preview: "Preview course",
+      manage: "Manage course",
+      classFull: "This class has reached its capacity. Please contact the teacher.",
+      tabs: {
+        about: "About",
+        content: "Content",
+        series: "Courses",
+      },
+      tabsLabel: "Course information",
+      contentEmpty: "This course has no content yet.",
+      aboutTitle: "About this course",
+      outcomesTitle: "What you'll learn",
+      tagsTitle: "Tags",
+      detailsTitle: "Details to know",
+      details: {
+        level: "Level",
+        category: "Subject",
+        language: "Language",
+        languageValue: "Vietnamese",
+        updated: "Last updated",
+      },
+      stats: {
+        modules: "Modules",
+        lessons: "Lessons",
+        duration: "Total length",
+        level: "Level",
+        category: "Subject",
+      },
+      seriesCurrent: "Viewing",
+      seriesCourseN: "Course {n}",
+      qaTitle: "Have a question?",
+      qaBody: "A community Q&A space for this course is on the way.",
+      qaCta: "Visit Q&A",
+      qaComingSoon: "Coming soon",
+      instructorTitle: "Instructor",
+      viewProfile: "View profile",
+      optionalBadge: "Optional",
     },
     draft: "Draft",
     visibility: {
@@ -994,8 +1044,25 @@ export const en: Messages = {
         visibility: "Controls who can find and open this course.",
         accent:
           "This course's own accent color — applied to buttons, progress and highlights in the player, plus the course-card trim. A Premium feature.",
+        outcomes:
+          'The "What you\'ll learn" bullet list shown on the course overview page. Leave empty to hide the section.',
       },
       accentLabel: "Course accent color",
+      outcomes: "Learning outcomes",
+      outcomesAdd: "Add outcome",
+    },
+    // Series — a shelf of related courses (D-147).
+    series: {
+      title: "Series",
+      pick: "Belongs to series",
+      tip: 'Group related courses into a series — they show together in the overview page\'s "Courses" tab. Only the course owner can change this.',
+      none: "— Not in a series —",
+      create: "Create new series",
+      createTitle: "Create a new series",
+      nameLabel: "Series name",
+      excerptLabel: "Short description (optional)",
+      order: "Order",
+      created: "Series created",
     },
     accent: {
       default: "Default (pine)",
@@ -1063,6 +1130,7 @@ export const en: Messages = {
       summaryDuration: "Total length",
       sectionBasic: "Basics",
       sectionDetail: "Detailed description",
+      sectionOutcomes: "Learning outcomes",
       sectionCover: "Cover image",
       sectionTaxonomy: "Classification",
       sectionVisibility: "Visibility",

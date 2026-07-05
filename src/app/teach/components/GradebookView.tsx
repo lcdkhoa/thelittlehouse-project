@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowBackRounded, FileDownloadOutlined, LockOutlined } from "@mui/icons-material";
+import { FileDownloadOutlined, LockOutlined } from "@mui/icons-material";
 import { Avatar, Box, Button, Chip, Stack, Typography } from "@mui/material";
-import Link from "next/link";
+import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { FEATURES } from "@/configs/features";
@@ -120,15 +120,14 @@ export default function GradebookView({
     <Box
       sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
     >
-      <Button
-        component={Link}
-        href={`/teach/courses/${courseId}`}
-        size="small"
-        startIcon={<ArrowBackRounded />}
-        sx={{ color: "text.secondary", mb: 1.5 }}
-      >
-        {courseTitle}
-      </Button>
+      <ModernBreadcrumb
+        items={[
+          { label: t("teach.title"), href: "/teach" },
+          { label: courseTitle, href: `/teach/courses/${courseId}` },
+          { label: t("teach.gradebook.title") },
+        ]}
+        sx={{ mb: 1.5 }}
+      />
       <Stack
         direction={{ xs: "column", sm: "row" }}
         sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 3 }}

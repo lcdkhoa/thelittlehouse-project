@@ -122,7 +122,15 @@ export default async function UpgradePage({
 
   return (
     <PageContainer tier="reading">
-      <PageHeader title={t("upgrade.title")} subtitle={targetPlan.name} />
+      <PageHeader
+        breadcrumbs={[
+          { label: t("common.home"), href: "/" },
+          { label: t("pricing.title"), href: "/pricing" },
+          { label: t("upgrade.title") },
+        ]}
+        title={t("upgrade.title")}
+        subtitle={targetPlan.name}
+      />
       <UpgradeForm
         planKey={planKey}
         planName={targetPlan.name}

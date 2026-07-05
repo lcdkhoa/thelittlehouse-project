@@ -1,28 +1,19 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
-import {
-  courseDefaultsFromOwner,
-  DEFAULT_COURSE_SETTINGS,
-  normalizeCourseSettings,
-} from "@/lib/course-settings";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import {
-  getCoursePlayerData,
-  type PlayerLesson,
-  type PlayerModule,
-} from "@/utils/get-course-player";
-import { readLessonContent } from "@/utils/lesson-content";
-import LessonPane from "../components/LessonPane";
-import MyGrades from "../components/MyGrades";
-import CourseNotes from "../components/notes/CourseNotes";
-import PlayerProgressBar from "../components/PlayerProgressBar";
-import PlayerRail from "../components/PlayerRail";
-import PlayerShell from "../components/PlayerShell";
+import { getCourseOverviewData } from "@/utils/get-course-overview";
+import CourseOverview from "../components/overview/CourseOverview";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * Course overview (landing) page — D-147. Public for PUBLIC courses (the
+ * middleware allowlists this path); PRIVATE/DRAFT return 404 to unauthorized
+ * viewers via the loader. The player lives at /courses/[slug]/learn.
+ */
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -35,148 +26,57 @@ type PageProps = {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const course = await prisma.course.findUnique({
-    where: { slug },
-    select: { title: true },
-  });
-  if (!course) return {};
-  return pageTitleFromLabel(course.title);
+  // Resolve metadata through the SAME access-checked loader as the page (cached,
+  // so this is not an extra query): a PRIVATE/DRAFT course the viewer can't see
+  // returns null → empty metadata, so its title/excerpt/cover never leak into
+  // the 404 response's <head> (Next applies segment metadata even on notFound).
+  // See D-147 review S1.
+  const user = await getCurrentUser();
+  const data = await getCourseOverviewData(slug, user);
+  if (!data) return {};
+  const { course } = data;
+  const base = await pageTitleFromLabel(course.title);
+  return {
+    ...base,
+    description: course.excerpt,
+    openGraph: {
+      title: course.title,
+      description: course.excerpt,
+      ...(course.coverImage ? { images: [course.coverImage] } : {}),
+    },
+  };
 }
 
-export default async function CoursePlayerPage({ params, searchParams }: PageProps) {
+export default async function CourseOverviewPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const sp = await searchParams;
-  const requestedLessonId = typeof sp.lesson === "string" ? sp.lesson : undefined;
 
-  const user = await getCurrentUser();
-  const data = await getCoursePlayerData(slug, user);
-  if (!data) notFound();
-
-  // Preview mode: a teacher/admin viewing their own course via the "Xem trước"
-  // button. Learning activity is not persisted. Honored only for owner/admin so
-  // students can't append ?preview=1 to dodge their own progress tracking.
-  const preview = sp.preview === "1" && data.isOwnerOrAdmin;
-  // Student "My grades" pane (see Phase 11). Shown to authenticated, non-preview
-  // learners in place of the lesson pane; the rail keeps the course structure.
-  const showGrades = sp.view === "grades" && Boolean(user) && !preview;
-  // Course-wide "My notes" pane (D-145) — same audience as grades.
-  const showNotes = sp.view === "notes" && Boolean(user) && !preview;
-
-  // Flatten lessons in display order to drive selection + prev/next nav.
-  const flat: { lesson: PlayerLesson; module: PlayerModule }[] = [];
-  data.modules.forEach((m) => m.lessons.forEach((lesson) => flat.push({ lesson, module: m })));
-
-  let index = -1;
-  if (requestedLessonId) index = flat.findIndex((f) => f.lesson.id === requestedLessonId);
-  const isCourse100Percent =
-    data.progress.total > 0 && data.progress.completed >= data.progress.total;
-  if (index < 0 && data.resumeLessonId && !isCourse100Percent)
-    index = flat.findIndex((f) => f.lesson.id === data.resumeLessonId);
-  if (index < 0 && flat.length > 0) index = 0;
-
-  const current = index >= 0 ? flat[index] : null;
-  // Keep preview mode sticky across in-player navigation — otherwise clicking a
-  // lesson drops ?preview=1 and the visit gets tracked as real progress.
-  const previewSuffix = preview ? "&preview=1" : "";
-  const prevHref =
-    index > 0 ? `/courses/${slug}?lesson=${flat[index - 1].lesson.id}${previewSuffix}` : null;
-  const nextHref =
-    index >= 0 && index < flat.length - 1
-      ? `/courses/${slug}?lesson=${flat[index + 1].lesson.id}${previewSuffix}`
-      : null;
-
-  // Reading/assignment body is fetched only when accessible (gating enforced
-  // again server-side). ASSIGNMENT lessons store their instructions the same way
-  // a READING body is stored (R2 block JSON), rendered above the submit form.
-  let content: unknown = null;
-  if (
-    current &&
-    (current.lesson.type === "READING" || current.lesson.type === "ASSIGNMENT") &&
-    !current.module.lock.locked
-  ) {
-    content = await readLessonContent(data.course.id, current.lesson.id);
+  // Compatibility redirect: this URL used to BE the player, and old deep links
+  // (bookmarks, notification ctaUrls persisted in the DB) still carry player
+  // query params. Forward them to /learn before doing any work.
+  if (sp.lesson !== undefined || sp.view !== undefined || sp.preview !== undefined) {
+    const q = new URLSearchParams();
+    if (typeof sp.lesson === "string") q.set("lesson", sp.lesson);
+    if (typeof sp.view === "string") q.set("view", sp.view);
+    if (typeof sp.preview === "string") q.set("preview", sp.preview);
+    const qs = q.toString();
+    redirect(`/courses/${slug}/learn${qs ? `?${qs}` : ""}`);
   }
 
-  // Viewing settings resolution:
-  //  - The course "default look" = the owner's own saved settings (appearance
-  //    only), so a learner who hasn't customized anything inherits the author's
-  //    background/theme/font/width.
-  //  - A learner who has saved a personal row uses it (it was seeded from the
-  //    course default when first created, then patched by their changes).
-  //  - The owner themselves edits the course default directly (their row IS it).
-  const isCourseOwner = !!user && user.id === data.course.ownerId;
-  const viewerRow = user
-    ? await prisma.courseSetting.findUnique({
-        where: { userId_courseId: { userId: user.id, courseId: data.course.id } },
-      })
-    : null;
-  const ownerRow = data.course.ownerId
-    ? isCourseOwner
-      ? viewerRow
-      : await prisma.courseSetting.findUnique({
-          where: { userId_courseId: { userId: data.course.ownerId, courseId: data.course.id } },
-        })
-    : null;
-  const courseDefaults = courseDefaultsFromOwner(normalizeCourseSettings(ownerRow));
-  const initialSettings = viewerRow ? normalizeCourseSettings(viewerRow) : courseDefaults;
-  // "Reset" restores the inherited course default for learners; the owner resets
-  // to the system default (they define the course default).
-  const resetDefaults = isCourseOwner ? DEFAULT_COURSE_SETTINGS : courseDefaults;
+  const user = await getCurrentUser();
+  const data = await getCourseOverviewData(slug, user);
+  if (!data) {
+    // An anonymous visitor hitting an existing-but-not-viewable course (PRIVATE
+    // invite link, DRAFT) is sent to sign in and back — otherwise a shared
+    // invite link dead-ends at 404. A nonexistent slug still 404s (no existence
+    // leak), and a signed-in user who lacks access also 404s (login won't help).
+    // See D-147 review B1.
+    if (!user) {
+      const exists = await prisma.course.findUnique({ where: { slug }, select: { id: true } });
+      if (exists) redirect(`/login?next=${encodeURIComponent(`/courses/${slug}`)}`);
+    }
+    notFound();
+  }
 
-  return (
-    <PlayerShell
-      courseId={data.course.id}
-      accentKey={data.course.accentKey}
-      shareTitle={data.course.title}
-      sharePrivate={data.course.visibility !== "PUBLIC"}
-      initialSettings={initialSettings}
-      resetDefaults={resetDefaults}
-      progress={
-        <PlayerProgressBar
-          completed={data.progress.completed}
-          total={data.progress.total}
-          byType={data.progress.byType}
-          courseId={data.course.id}
-          preview={preview}
-        />
-      }
-      rail={
-        <PlayerRail
-          modules={data.modules}
-          currentLessonId={showGrades || showNotes ? null : (current?.lesson.id ?? null)}
-          courseSlug={slug}
-          courseTitle={data.course.title}
-          preview={preview}
-          showGrades={Boolean(user) && !preview}
-          gradesActive={showGrades}
-          showNotes={Boolean(user) && !preview}
-          notesActive={showNotes}
-        />
-      }
-      pane={
-        showGrades ? (
-          <MyGrades courseId={data.course.id} />
-        ) : showNotes ? (
-          <CourseNotes courseId={data.course.id} courseSlug={slug} />
-        ) : (
-          <LessonPane
-            key={current?.lesson?.id}
-            courseId={data.course.id}
-            lesson={current?.lesson ?? null}
-            module={current?.module ?? null}
-            content={content}
-            enrolled={data.enrolled}
-            isAuthenticated={Boolean(user)}
-            currentUserId={user?.id ?? null}
-            canModerate={data.isOwnerOrAdmin}
-            preview={preview}
-            prevHref={prevHref}
-            nextHref={nextHref}
-            progressCompleted={data.progress.completed}
-            progressTotal={data.progress.total}
-          />
-        )
-      }
-    />
-  );
+  return <CourseOverview data={JSON.parse(JSON.stringify(data))} isAuthenticated={Boolean(user)} />;
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import AuthGuard from "@/components/AuthGuard";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { courseListWhere } from "@/utils/get-course";
@@ -209,21 +210,25 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
     ? JSON.parse(JSON.stringify(activeEnrollment))
     : null;
 
+  // The listing stays login-only; the segment layout no longer guards because
+  // /courses/[slug] (overview) is public — D-147.
   return (
-    <CoursesIndexClient
-      dbUserName={dbUser?.name ?? null}
-      query={query}
-      categoryFilter={categoryFilter}
-      levelFilter={levelFilter}
-      favFilter={favFilter}
-      isSignedIn={!!user}
-      categories={serializedCategories}
-      levels={levels}
-      courses={serializedCourses}
-      activeEnrollment={serializedActiveEnrollment}
-      activeProgress={activeProgress}
-      completedLessonIds={completedLessonIds}
-      favoritedCourseIds={favoritedCourseIds}
-    />
+    <AuthGuard>
+      <CoursesIndexClient
+        dbUserName={dbUser?.name ?? null}
+        query={query}
+        categoryFilter={categoryFilter}
+        levelFilter={levelFilter}
+        favFilter={favFilter}
+        isSignedIn={!!user}
+        categories={serializedCategories}
+        levels={levels}
+        courses={serializedCourses}
+        activeEnrollment={serializedActiveEnrollment}
+        activeProgress={activeProgress}
+        completedLessonIds={completedLessonIds}
+        favoritedCourseIds={favoritedCourseIds}
+      />
+    </AuthGuard>
   );
 }

@@ -39,6 +39,9 @@ model User {
   phone         String?
   dateOfBirth   DateTime?
   gender        String?   // "male" | "female" | "other"
+  // Public instructor intro shown on /instructor/[id] (D-147). Editing UI in
+  // /account is deferred; never expose email alongside it.
+  bio           String?
   role          String?   @default("student")
   // Subscription tier — drives the active-device limit (free=2, premium=5).
   // Set manually for now (no billing yet). See src/lib/device-limit.ts.
@@ -73,6 +76,8 @@ model User {
   liveSessions      LiveSession[]
   // Notes & highlights the learner took while studying (D-145).
   lessonNotes       LessonNote[]
+  // Series (chuyên đề) this teacher owns (D-147).
+  series            CourseSeries[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -354,12 +359,33 @@ model Category {
   @@schema("littlehouse")
 }
 
+// Series light (D-147): an ordered shelf of related courses by one teacher,
+// surfaced as the "Khóa học" tab on the course overview page. No landing page
+// or full Specialization semantics yet — that is a later phase.
+model CourseSeries {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     String
+  excerpt   String?
+  ownerId   String?
+  owner     User?    @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  courses   Course[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId])
+  @@map("course_series")
+  @@schema("littlehouse")
+}
+
 model Course {
   id          String       @id @default(cuid())
   slug        String       @unique
   title       String
   excerpt     String
   description String?
+  // "Bạn sẽ học được gì" bullets on the overview page (D-147); empty = hidden.
+  outcomes    String[]     @default([])
   coverImage  String?
   // Focal point for the cover image as a CSS background/object-position
   // ("x% y%"), set via the editor's drag-to-reposition control. null = center.
@@ -376,6 +402,11 @@ model Course {
   accentKey   String?
   visibility  Visibility   @default(DRAFT)
   sortOrder   Int          @default(0)
+  // Series membership (D-147). Assignment is owner-only; order sorts the
+  // series' "Khóa học" tab.
+  seriesId    String?
+  series      CourseSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  seriesOrder Int          @default(0)
   ownerId     String?
   owner       User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   modules     Module[]
@@ -395,6 +426,7 @@ model Course {
 
   @@index([ownerId])
   @@index([categoryId])
+  @@index([seriesId])
   @@map("courses")
   @@schema("littlehouse")
 }

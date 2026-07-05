@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowBack, ExpandLess, ExpandMore } from "@mui/icons-material";
+import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -20,7 +20,6 @@ import {
   Tabs,
   Typography,
 } from "@mui/material";
-import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useMemo, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
@@ -126,15 +125,6 @@ export default function CourseProgressPanel({
   return (
     <Box>
       <LoadingOverlay open={busy} />
-      <Button
-        component={Link}
-        href="/admin/courses"
-        size="small"
-        startIcon={<ArrowBack />}
-        sx={{ mb: 2 }}
-      >
-        {t("admin.progress.back")}
-      </Button>
 
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
