@@ -1,0 +1,185 @@
+"use client";
+
+import { LaunchOutlined } from "@mui/icons-material";
+import { Box, Button, CircularProgress, MenuItem, Stack, Typography } from "@mui/material";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import ModernAlert from "@/components/ModernAlert";
+import ModernSnackbar from "@/components/ModernSnackbar";
+import ModernTextField from "@/components/ModernTextField";
+import { useTranslation } from "@/contexts/LocaleContext";
+import NoteCard from "./NoteCard";
+import type { LessonNoteDto } from "./useLessonNotes";
+
+interface CourseNoteDto extends LessonNoteDto {
+  lesson: { id: string; title: string; type: string; moduleId: string };
+}
+
+/**
+ * Course-wide "My notes" pane (D-145, `?view=notes`): every note/highlight the
+ * learner took in this course, grouped by lesson with a lesson filter, inline
+ * edit/delete, and a jump-to-lesson link. Mirrors the MyGrades pane shell.
+ */
+export default function CourseNotes({
+  courseId,
+  courseSlug,
+}: {
+  courseId: string;
+  courseSlug: string;
+}) {
+  const { t } = useTranslation();
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [notes, setNotes] = useState<CourseNoteDto[]>([]);
+  const [lessonFilter, setLessonFilter] = useState<string>("all");
+  const [actionError, setActionError] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/courses/${courseId}/notes`);
+        const json = await res.json();
+        if (!res.ok || !json.success) throw new Error();
+        if (!cancelled) setNotes(json.data as CourseNoteDto[]);
+      } catch {
+        if (!cancelled) setError(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [courseId]);
+
+  // Lessons that have notes, in the order notes arrived (newest lesson first).
+  const lessons = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const n of notes) if (!seen.has(n.lesson.id)) seen.set(n.lesson.id, n.lesson.title);
+    return [...seen.entries()].map(([id, title]) => ({ id, title }));
+  }, [notes]);
+
+  const grouped = useMemo(() => {
+    const filtered =
+      lessonFilter === "all" ? notes : notes.filter((n) => n.lesson.id === lessonFilter);
+    const byLesson = new Map<string, CourseNoteDto[]>();
+    for (const n of filtered) {
+      const list = byLesson.get(n.lesson.id) ?? [];
+      list.push(n);
+      byLesson.set(n.lesson.id, list);
+    }
+    return byLesson;
+  }, [notes, lessonFilter]);
+
+  const saveEdit = async (id: string, body: string) => {
+    const prev = notes;
+    setNotes((cur) => cur.map((n) => (n.id === id ? { ...n, body } : n)));
+    try {
+      const res = await fetch(`/api/notes/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body }),
+      });
+      if (!res.ok) throw new Error();
+    } catch {
+      setNotes(prev);
+      setActionError(true);
+    }
+  };
+
+  const remove = async (id: string) => {
+    const prev = notes;
+    setNotes((cur) => cur.filter((n) => n.id !== id));
+    try {
+      const res = await fetch(`/api/notes/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+    } catch {
+      setNotes(prev);
+      setActionError(true);
+    }
+  };
+
+  return (
+    <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+      <Box sx={{ maxWidth: 760, mx: "auto", p: { xs: 3, md: 6 } }}>
+        <Typography variant="h2" sx={{ fontSize: { xs: "1.5rem", md: "2rem" }, mb: 0.5 }}>
+          {t("courses.notes.title")}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+          {t("courses.notes.subtitle")}
+        </Typography>
+
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+            <CircularProgress size={28} />
+          </Box>
+        ) : error ? (
+          <ModernAlert severity="error">{t("courses.notes.loadError")}</ModernAlert>
+        ) : notes.length === 0 ? (
+          <ModernAlert severity="info">{t("courses.notes.empty")}</ModernAlert>
+        ) : (
+          <>
+            {lessons.length > 1 ? (
+              <ModernTextField
+                select
+                size="small"
+                value={lessonFilter}
+                onChange={(e) => setLessonFilter(e.target.value)}
+                sx={{ mb: 3, minWidth: 240 }}
+              >
+                <MenuItem value="all">{t("courses.notes.allLessons")}</MenuItem>
+                {lessons.map((l) => (
+                  <MenuItem key={l.id} value={l.id}>
+                    {l.title}
+                  </MenuItem>
+                ))}
+              </ModernTextField>
+            ) : null}
+
+            <Stack sx={{ gap: 3 }}>
+              {[...grouped.entries()].map(([lessonId, lessonNotes]) => (
+                <Box key={lessonId}>
+                  <Stack
+                    direction="row"
+                    sx={{ alignItems: "center", gap: 1, mb: 1.25, flexWrap: "wrap" }}
+                  >
+                    <Typography variant="subtitle1" sx={{ fontWeight: 700, flex: 1, minWidth: 0 }}>
+                      {lessonNotes[0].lesson.title}
+                    </Typography>
+                    <Button
+                      component={Link}
+                      href={`/courses/${courseSlug}?lesson=${lessonId}`}
+                      size="small"
+                      endIcon={<LaunchOutlined />}
+                      sx={{ textTransform: "none", flexShrink: 0 }}
+                    >
+                      {t("courses.notes.goToLesson")}
+                    </Button>
+                  </Stack>
+                  <Stack sx={{ gap: 1 }}>
+                    {lessonNotes.map((note) => (
+                      <NoteCard
+                        key={note.id}
+                        note={note}
+                        timestampHref={`/courses/${courseSlug}?lesson=${lessonId}`}
+                        onSave={(id, body) => void saveEdit(id, body)}
+                        onDelete={(id) => void remove(id)}
+                      />
+                    ))}
+                  </Stack>
+                </Box>
+              ))}
+            </Stack>
+          </>
+        )}
+      </Box>
+      <ModernSnackbar
+        open={actionError}
+        severity="error"
+        message={t("courses.notes.saveError")}
+        onClose={() => setActionError(false)}
+      />
+    </Box>
+  );
+}

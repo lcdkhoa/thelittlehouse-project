@@ -14,6 +14,7 @@ export default function MyLearningNav() {
       items={[
         { href: "/my-learning", label: t("myLearning.tabs.inProgress") },
         { href: "/my-learning/completed", label: t("myLearning.tabs.completed") },
+        { href: "/my-learning/notes", label: t("myLearning.tabs.notes") },
         { href: "/my-learning/certificates", label: t("myLearning.tabs.certificates") },
       ]}
     />

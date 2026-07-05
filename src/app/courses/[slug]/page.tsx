@@ -16,6 +16,7 @@ import {
 import { readLessonContent } from "@/utils/lesson-content";
 import LessonPane from "../components/LessonPane";
 import MyGrades from "../components/MyGrades";
+import CourseNotes from "../components/notes/CourseNotes";
 import PlayerProgressBar from "../components/PlayerProgressBar";
 import PlayerRail from "../components/PlayerRail";
 import PlayerShell from "../components/PlayerShell";
@@ -58,6 +59,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // Student "My grades" pane (see Phase 11). Shown to authenticated, non-preview
   // learners in place of the lesson pane; the rail keeps the course structure.
   const showGrades = sp.view === "grades" && Boolean(user) && !preview;
+  // Course-wide "My notes" pane (D-145) — same audience as grades.
+  const showNotes = sp.view === "notes" && Boolean(user) && !preview;
 
   // Flatten lessons in display order to drive selection + prev/next nav.
   const flat: { lesson: PlayerLesson; module: PlayerModule }[] = [];
@@ -140,17 +143,21 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
       rail={
         <PlayerRail
           modules={data.modules}
-          currentLessonId={showGrades ? null : (current?.lesson.id ?? null)}
+          currentLessonId={showGrades || showNotes ? null : (current?.lesson.id ?? null)}
           courseSlug={slug}
           courseTitle={data.course.title}
           preview={preview}
           showGrades={Boolean(user) && !preview}
           gradesActive={showGrades}
+          showNotes={Boolean(user) && !preview}
+          notesActive={showNotes}
         />
       }
       pane={
         showGrades ? (
           <MyGrades courseId={data.course.id} />
+        ) : showNotes ? (
+          <CourseNotes courseId={data.course.id} courseSlug={slug} />
         ) : (
           <LessonPane
             key={current?.lesson?.id}

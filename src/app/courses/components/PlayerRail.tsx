@@ -15,6 +15,7 @@ import {
   QuizOutlined,
   RadioButtonUnchecked,
   ScheduleOutlined,
+  StickyNote2Outlined,
 } from "@mui/icons-material";
 import { Box, Chip, LinearProgress, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
@@ -45,6 +46,8 @@ export default function PlayerRail({
   preview = false,
   showGrades = false,
   gradesActive = false,
+  showNotes = false,
+  notesActive = false,
 }: {
   modules: PlayerModule[];
   currentLessonId: string | null;
@@ -54,6 +57,9 @@ export default function PlayerRail({
   /** Show the "My grades" entry (authenticated, non-preview learners). */
   showGrades?: boolean;
   gradesActive?: boolean;
+  /** Show the "My notes" entry (D-145 — same audience as grades). */
+  showNotes?: boolean;
+  notesActive?: boolean;
 }) {
   const { t } = useTranslation();
   // Preserve preview mode when navigating between lessons so the visit isn't
@@ -133,6 +139,32 @@ export default function PlayerRail({
           <GradeOutlined sx={{ fontSize: 20 }} />
           <Typography variant="body2" sx={{ fontWeight: gradesActive ? 700 : 500 }}>
             {t("courses.grades.title")}
+          </Typography>
+        </Box>
+      ) : null}
+
+      {showNotes ? (
+        <Box
+          component={Link}
+          href={`/courses/${courseSlug}?view=notes`}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1.25,
+            mx: 1.5,
+            mb: 1,
+            px: 1,
+            py: 1,
+            borderRadius: 1.5,
+            textDecoration: "none",
+            color: notesActive ? "primary.main" : "text.primary",
+            bgcolor: notesActive ? "action.selected" : "transparent",
+            "&:hover": { bgcolor: "action.hover" },
+          }}
+        >
+          <StickyNote2Outlined sx={{ fontSize: 20 }} />
+          <Typography variant="body2" sx={{ fontWeight: notesActive ? 700 : 500 }}>
+            {t("courses.notes.title")}
           </Typography>
         </Box>
       ) : null}

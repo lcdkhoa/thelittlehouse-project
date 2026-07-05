@@ -71,6 +71,8 @@ model User {
   coTeacherInvites  CourseTeacher[] @relation("CoTeacherInviter")
   // Phase 13c: live sessions I created.
   liveSessions      LiveSession[]
+  // Notes & highlights the learner took while studying (D-145).
+  lessonNotes       LessonNote[]
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -387,6 +389,7 @@ model Course {
   notifications Notification[]
   teachers     CourseTeacher[]
   liveSessions LiveSession[]
+  lessonNotes  LessonNote[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -411,6 +414,38 @@ model CourseFavorite {
   @@unique([userId, courseId])
   @@index([courseId])
   @@map("course_favorites")
+  @@schema("littlehouse")
+}
+
+// Learner notes & highlights (Coursera-style, D-145). One row per annotation;
+// the kind is derived, not stored:
+//   anchor != null       → reading highlight (text-quote selector + color), body optional
+//   timestampSec != null → video note at a playback time (body required)
+//   both null            → free-standing lesson note (body required)
+// courseId is denormalized from lesson.module.courseId — set server-side at
+// create time from getLessonGate() — so the course-wide notes page avoids a
+// 3-level join; the FK keeps integrity (lessons never move between courses).
+model LessonNote {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId     String
+  lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  body         String   @default("")
+  // W3C text-quote selector { exact, prefix?, suffix?, blockIndex? }.
+  anchor       Json?
+  // One of NOTE_COLOR_KEYS (src/lib/validation.ts); only meaningful with anchor.
+  color        String?
+  timestampSec Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId, courseId])
+  @@index([userId, lessonId])
+  @@index([lessonId])
+  @@map("lesson_notes")
   @@schema("littlehouse")
 }
 
@@ -606,6 +641,7 @@ model Lesson {
   progress         LessonProgress[]
   quizAttempts     QuizAttempt[]
   messages         DiscussionMessage[]
+  notes            LessonNote[]
   createdAt        DateTime            @default(now())
   updatedAt        DateTime            @updatedAt
 

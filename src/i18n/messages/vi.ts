@@ -171,7 +171,6 @@ export const vi = {
       account: "Tài khoản",
       payment: "Thanh toán",
       communication: "Cài đặt nhận thông báo",
-      notes: "Ghi chú & Đánh dấu",
     },
     role: {
       label: "Vai trò",
@@ -248,14 +247,6 @@ export const vi = {
       selectedCount: "Đã chọn {count} trên {count} mục",
       noCourses:
         "Bạn chưa tham gia khóa học nào. Hãy đăng ký một khóa học để quản lý cài đặt thông báo tại đây.",
-    },
-    notes: {
-      title: "Ghi chú và Đánh dấu",
-      subtitle: "Xem lại các đoạn văn được đánh dấu và ghi chú bạn đã lưu trong quá trình học.",
-      description:
-        "Hoạt động đánh dấu và ghi chú của bạn có thể được tổng hợp ẩn danh cùng với những học viên khác trong khóa học để xác định các cụm từ được quan tâm nhiều nhất. Không có thông tin cá nhân nào của bạn hiển thị cho người khác.",
-      empty:
-        "Bạn chưa có ghi chú hoặc đoạn đánh dấu nào. Hãy bắt đầu ghi chú khi học để xem lại tại đây.",
     },
     certificates: {
       emptyTitle: "Chưa có chứng chỉ nào",
@@ -347,8 +338,17 @@ export const vi = {
     tabs: {
       inProgress: "Đang học",
       completed: "Đã hoàn thành",
+      notes: "Ghi chú",
       certificates: "Chứng chỉ",
     },
+    notesSubtitle: "Tất cả ghi chú và đoạn đánh dấu của bạn trong các khóa học.",
+    notesEmpty:
+      "Bạn chưa có ghi chú hoặc đoạn đánh dấu nào. Hãy bắt đầu ghi chú khi học để xem lại tại đây.",
+    notesAllCourses: "Tất cả khóa học",
+    notesOpenCourse: "Mở ghi chú trong khóa học",
+    notesCount: "{count} ghi chú",
+    notesLessonCount: "{count} bài học",
+    notesBackToCourses: "Tất cả khóa học",
     emptyInProgress:
       "Bạn không có khóa học nào đang tiến hành. Hãy khám phá danh mục để bắt đầu nhé.",
     emptyCompleted: "Bạn chưa hoàn thành khóa học nào. Hãy tiếp tục cố gắng nhé!",
@@ -869,6 +869,32 @@ export const vi = {
       average: "Điểm trung bình",
       notGraded: "Chưa chấm",
       notDone: "Chưa làm",
+    },
+    notes: {
+      title: "Ghi chú của tôi",
+      subtitle: "Tất cả ghi chú và đoạn đánh dấu của bạn trong khóa học này.",
+      empty: "Bạn chưa có ghi chú nào trong khóa học này.",
+      loadError: "Không tải được ghi chú. Vui lòng thử lại.",
+      addNote: "Thêm ghi chú",
+      addLessonNote: "Ghi chú cho bài học này",
+      lessonNotes: "Ghi chú bài học",
+      notePlaceholder: "Viết ghi chú của bạn…",
+      saveVideoNote: "Lưu ghi chú tại thời điểm hiện tại",
+      videoNoteAt: "Ghi chú tại thời điểm này của video",
+      seekTo: "Tua tới thời điểm này",
+      deleteHighlight: "Xóa đánh dấu",
+      highlightOnly: "Đoạn đánh dấu (không có ghi chú)",
+      allLessons: "Tất cả bài học",
+      goToLesson: "Đi tới bài học",
+      contentChanged: "Nội dung bài học đã thay đổi",
+      limitReached: "Bạn đã đạt giới hạn số ghi chú.",
+      saveError: "Không lưu được ghi chú. Vui lòng thử lại.",
+      colors: {
+        yellow: "Vàng",
+        green: "Xanh lá",
+        blue: "Xanh dương",
+        pink: "Hồng",
+      },
     },
     video: {
       checkpointTitle: "Câu hỏi nhanh",

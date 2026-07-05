@@ -45,6 +45,7 @@ export type Resource =
   | "assignment"
   | "submission"
   | "discussion"
+  | "note"
   | "notification"
   | "user";
 

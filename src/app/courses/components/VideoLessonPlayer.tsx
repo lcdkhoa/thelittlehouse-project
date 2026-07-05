@@ -105,13 +105,20 @@ function loadScriptOnce(src: string, id: string): Promise<void> {
   });
 }
 
-/** Unified playback controller across the three source kinds. */
-interface Controller {
+/**
+ * Playback surface handed to the parent via `onControllerReady` (D-145 —
+ * timestamped notes). A subset of the internal Controller: no destroy.
+ */
+export interface PlayerControls {
   getTime(): number;
   getDuration(): number;
   pause(): void;
   play(): void;
   seekTo(seconds: number): void;
+}
+
+/** Unified playback controller across the three source kinds. */
+interface Controller extends PlayerControls {
   destroy(): void;
 }
 
@@ -149,6 +156,7 @@ export default function VideoLessonPlayer({
   preview,
   onWatchedEnough,
   onRequiredQuizChange,
+  onControllerReady,
 }: {
   lessonId: string;
   url: string;
@@ -163,6 +171,8 @@ export default function VideoLessonPlayer({
   onWatchedEnough: () => void;
   /** Tells the parent whether completion is gated by required in-video questions. */
   onRequiredQuizChange?: (hasRequiredQuiz: boolean) => void;
+  /** Hands playback controls to the parent (null on teardown) — D-145 notes. */
+  onControllerReady?: (controls: PlayerControls | null) => void;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -179,6 +189,12 @@ export default function VideoLessonPlayer({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const controllerRef = useRef<Controller | null>(null);
+
+  // Keep the latest callback without re-running the player setup effect.
+  const onControllerReadyRef = useRef(onControllerReady);
+  useEffect(() => {
+    onControllerReadyRef.current = onControllerReady;
+  }, [onControllerReady]);
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [required, setRequired] = useState(true);
@@ -508,6 +524,7 @@ export default function VideoLessonPlayer({
           },
           destroy: () => {},
         };
+        onControllerReadyRef.current?.(controllerRef.current);
         startPolling();
       }
     } else if (kind === "youtube") {
@@ -531,6 +548,7 @@ export default function VideoLessonPlayer({
                   seekTo: (s) => p.seekTo(s, true),
                   destroy: () => p.destroy(),
                 };
+                onControllerReadyRef.current?.(controllerRef.current);
                 startPolling();
               },
               onStateChange: (e: { data: number }) => {
@@ -578,6 +596,7 @@ export default function VideoLessonPlayer({
           },
           destroy: () => void player.destroy(),
         };
+        onControllerReadyRef.current?.(controllerRef.current);
       });
     }
 
@@ -586,6 +605,7 @@ export default function VideoLessonPlayer({
       if (interval) clearInterval(interval);
       controllerRef.current?.destroy();
       controllerRef.current = null;
+      onControllerReadyRef.current?.(null);
     };
   }, [kind, url]);
 

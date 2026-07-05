@@ -170,7 +170,6 @@ export const en: Messages = {
       account: "Account",
       payment: "Payment",
       communication: "Communication Preferences",
-      notes: "Notes & Highlights",
     },
     role: {
       label: "Role",
@@ -247,13 +246,6 @@ export const en: Messages = {
       selectedCount: "{count} of {count} selected",
       noCourses:
         "You are not enrolled in any courses yet. Enroll in a course to manage communications here.",
-    },
-    notes: {
-      title: "Notes and highlights",
-      subtitle: "Review the highlights and notes you've saved while learning.",
-      description:
-        "Your highlighting and note-taking activity can be used in combination with that of other learners in the course to determine the most highlighted phrases. No personal information is displayed to other learners.",
-      empty: "No notes or highlights yet. Start taking notes while learning to review them here.",
     },
     certificates: {
       emptyTitle: "No certificates yet",
@@ -344,8 +336,17 @@ export const en: Messages = {
     tabs: {
       inProgress: "In Progress",
       completed: "Completed",
+      notes: "Notes",
       certificates: "Certificates",
     },
+    notesSubtitle: "All your notes and highlights across your courses.",
+    notesEmpty:
+      "No notes or highlights yet. Start taking notes while learning to review them here.",
+    notesAllCourses: "All courses",
+    notesOpenCourse: "Open notes in course",
+    notesCount: "{count} notes",
+    notesLessonCount: "{count} lessons",
+    notesBackToCourses: "All courses",
     emptyInProgress: "You have no courses in progress. Explore the catalog to get started.",
     emptyCompleted: "No completed courses yet. Keep going!",
   },
@@ -862,6 +863,32 @@ export const en: Messages = {
       average: "Average",
       notGraded: "Not graded",
       notDone: "Not done",
+    },
+    notes: {
+      title: "My notes",
+      subtitle: "All your notes and highlights in this course.",
+      empty: "You haven't taken any notes in this course yet.",
+      loadError: "Couldn't load your notes. Please try again.",
+      addNote: "Add note",
+      addLessonNote: "Add a note for this lesson",
+      lessonNotes: "Lesson notes",
+      notePlaceholder: "Write your note…",
+      saveVideoNote: "Save a note at the current time",
+      videoNoteAt: "Note at this point in the video",
+      seekTo: "Jump to this moment",
+      deleteHighlight: "Remove highlight",
+      highlightOnly: "Highlight (no note)",
+      allLessons: "All lessons",
+      goToLesson: "Go to lesson",
+      contentChanged: "Lesson content has changed",
+      limitReached: "You've reached the notes limit.",
+      saveError: "Couldn't save your note. Please try again.",
+      colors: {
+        yellow: "Yellow",
+        green: "Green",
+        blue: "Blue",
+        pink: "Pink",
+      },
     },
     video: {
       checkpointTitle: "Quick question",

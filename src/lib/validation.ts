@@ -554,6 +554,59 @@ export const discussionMessageSchema = z
     path: ["body"],
   });
 
+// ─── Notes & highlights (D-145) ───────────────────────────────────────────────
+// Learner annotations on lessons. Kind is derived from the payload:
+//   anchor        → reading highlight (body optional, color allowed)
+//   timestampSec  → video note (body required)
+//   neither       → free-standing lesson note (body required)
+export const NOTE_COLOR_KEYS = ["yellow", "green", "blue", "pink"] as const;
+export type NoteColorKey = (typeof NOTE_COLOR_KEYS)[number];
+
+// W3C text-quote selector over the rendered lesson body. `.strict()` + max
+// lengths bound the stored JSON (anti-abuse; the anchor is client-derived).
+const noteAnchorSchema = z
+  .object({
+    exact: z.string().min(1).max(1000),
+    prefix: z.string().max(64).optional(),
+    suffix: z.string().max(64).optional(),
+    // Index of the top-level block in the reading container — a re-anchoring
+    // hint when the quote matches more than once.
+    blockIndex: z.number().int().min(0).max(5000).optional(),
+  })
+  .strict();
+export type NoteAnchor = z.infer<typeof noteAnchorSchema>;
+
+export const lessonNoteCreateSchema = z
+  .object({
+    body: z.string().trim().max(4000).optional().default(""),
+    anchor: noteAnchorSchema.optional(),
+    color: z.enum(NOTE_COLOR_KEYS).optional(),
+    timestampSec: z.number().int().min(0).max(86_400).optional(),
+  })
+  .refine((v) => !(v.anchor && v.timestampSec != null), {
+    message: "anchor and timestampSec are mutually exclusive",
+    path: ["timestampSec"],
+  })
+  .refine((v) => (v.anchor ? true : v.body.length > 0), {
+    message: "body is required for a note without a highlight",
+    path: ["body"],
+  })
+  .refine((v) => (v.color ? !!v.anchor : true), {
+    message: "color requires an anchor",
+    path: ["color"],
+  });
+
+// Anchor and timestamp are immutable in v1 — only the note text/color change.
+export const lessonNoteUpdateSchema = z
+  .object({
+    body: z.string().trim().max(4000).optional(),
+    color: z.enum(NOTE_COLOR_KEYS).optional(),
+  })
+  .refine((v) => v.body !== undefined || v.color !== undefined, {
+    message: "nothing to update",
+    path: ["body"],
+  });
+
 // ─── Notifications (Phase 8) ──────────────────────────────────────────────────
 // Broadcast types an admin may create (mirrors the Prisma NotificationType enum,
 // minus TRANSACTIONAL which is only ever created server-side by app events like

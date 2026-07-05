@@ -36,12 +36,17 @@ import {
   WATCH_END_DEFAULT_PCT,
 } from "@/lib/lesson-completion";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
+import ModernSnackbar from "@/components/ModernSnackbar";
 import AssignmentSubmit from "./AssignmentSubmit";
 import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
+import LessonNotesSection from "./notes/LessonNotesSection";
+import ReadingAnnotator from "./notes/ReadingAnnotator";
+import { useLessonNotes } from "./notes/useLessonNotes";
+import VideoNoteComposer from "./notes/VideoNoteComposer";
 import QuizRunner from "./QuizRunner";
 import UnlockForm from "./UnlockForm";
-import VideoLessonPlayer from "./VideoLessonPlayer";
+import VideoLessonPlayer, { type PlayerControls } from "./VideoLessonPlayer";
 
 export default function LessonPane({
   courseId,
@@ -98,6 +103,24 @@ export default function LessonPane({
   const watchPct = effectiveThreshold(rule, lesson?.completionThreshold) || WATCH_END_DEFAULT_PCT;
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [criteriaMet, setCriteriaMet] = useState(false);
+
+  // ── Notes & highlights (D-145) ──
+  // One notes store per lesson, shared by the reading annotator, the video
+  // composer and the free-standing notes section. Off for guests/preview/locked.
+  const notesEnabled = Boolean(lesson?.id && isAuthenticated && !preview && !module?.lock.locked);
+  const {
+    notes,
+    create: createNote,
+    update: updateNote,
+    remove: removeNote,
+    error: notesError,
+    clearError: clearNotesError,
+  } = useLessonNotes(lesson?.id ?? "", notesEnabled);
+  // The rendered reading body (highlight anchoring target).
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  // Playback controls handed up by VideoLessonPlayer for timestamped notes.
+  const [videoControls, setVideoControls] = useState<PlayerControls | null>(null);
+  const handleControllerReady = useCallback((c: PlayerControls | null) => setVideoControls(c), []);
 
   // Stable identity so the video player's setup effect never tears down just
   // because this callback was recreated on a parent re-render.
@@ -360,10 +383,39 @@ export default function LessonPane({
                 watchEnforced={rule === "WATCH_END" && enforced}
                 onWatchedEnough={handleWatchedEnough}
                 onRequiredQuizChange={handleRequiredQuizChange}
+                onControllerReady={handleControllerReady}
+                bodyRef={bodyRef}
                 status={lesson.status}
                 durationMinutes={lesson.estimatedMinutes}
                 t={t}
               />
+              {notesEnabled && (lesson.type === "READING" || lesson.type === "ASSIGNMENT") ? (
+                <ReadingAnnotator
+                  key={lesson.id}
+                  containerRef={bodyRef}
+                  notes={notes}
+                  onCreate={createNote}
+                  onUpdate={(id, patch) => void updateNote(id, patch)}
+                  onDelete={(id) => void removeNote(id)}
+                />
+              ) : null}
+              {notesEnabled && lesson.type === "VIDEO" ? (
+                <VideoNoteComposer
+                  controls={videoControls}
+                  notes={notes}
+                  onCreate={createNote}
+                  onUpdate={(id, patch) => void updateNote(id, patch)}
+                  onDelete={(id) => void removeNote(id)}
+                />
+              ) : null}
+              {notesEnabled ? (
+                <LessonNotesSection
+                  notes={notes}
+                  onCreate={createNote}
+                  onUpdate={(id, patch) => void updateNote(id, patch)}
+                  onDelete={(id) => void removeNote(id)}
+                />
+              ) : null}
             </>
           )}
 
@@ -464,6 +516,14 @@ export default function LessonPane({
           </Fab>
         </Tooltip>
       </Zoom>
+      <ModernSnackbar
+        open={!!notesError}
+        severity="error"
+        message={
+          notesError === "limit" ? t("courses.notes.limitReached") : t("courses.notes.saveError")
+        }
+        onClose={clearNotesError}
+      />
     </Box>
   );
 }
@@ -484,6 +544,8 @@ function LessonBody({
   watchEnforced,
   onWatchedEnough,
   onRequiredQuizChange,
+  onControllerReady,
+  bodyRef,
   status,
   durationMinutes,
   t,
@@ -502,6 +564,10 @@ function LessonBody({
   watchEnforced: boolean;
   onWatchedEnough: () => void;
   onRequiredQuizChange: (hasRequiredQuiz: boolean) => void;
+  /** Playback controls for timestamped notes (D-145). */
+  onControllerReady?: (controls: PlayerControls | null) => void;
+  /** Attached to the rendered reading body — the highlight anchoring target. */
+  bodyRef?: React.RefObject<HTMLDivElement | null>;
   status?: string;
   durationMinutes?: number | null;
   t: TFn;
@@ -522,6 +588,7 @@ function LessonBody({
         preview={preview}
         onWatchedEnough={onWatchedEnough}
         onRequiredQuizChange={onRequiredQuizChange}
+        onControllerReady={onControllerReady}
       />
     ) : (
       <EmptyNote text={t("courses.player.noVideoSource")} />
@@ -554,7 +621,9 @@ function LessonBody({
     return (
       <>
         {!isEmptyDoc(content) ? (
-          <Box sx={{ maxWidth: 720, display: "flow-root" }}>{renderDoc(content)}</Box>
+          <Box ref={bodyRef} sx={{ maxWidth: 720, display: "flow-root" }}>
+            {renderDoc(content)}
+          </Box>
         ) : null}
         <AssignmentSubmit lessonId={lessonId} isAuthenticated={isAuthenticated} preview={preview} />
       </>
@@ -565,7 +634,11 @@ function LessonBody({
   }
   // `flow-root` contains tall left/right-floated images (ImageNode/imageFrameSx)
   // so they don't spill past the reading body — mirrors the editor container.
-  return <Box sx={{ maxWidth: 720, display: "flow-root" }}>{renderDoc(content)}</Box>;
+  return (
+    <Box ref={bodyRef} sx={{ maxWidth: 720, display: "flow-root" }}>
+      {renderDoc(content)}
+    </Box>
+  );
 }
 
 function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
