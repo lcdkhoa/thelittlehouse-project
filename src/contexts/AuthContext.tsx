@@ -27,6 +27,8 @@ export interface AuthUser {
   dateOfBirth?: string; // ISO string (serialized from Date)
   gender?: string;
   role: AuthRole;
+  emailVerified?: boolean;
+  createdAt?: string; // ISO string (serialized from Date) — account join date
 }
 
 export interface AuthState {
@@ -62,6 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           phone?: string;
           dateOfBirth?: string | Date | null;
           gender?: string;
+          emailVerified?: boolean;
+          createdAt?: string | Date | null;
         })
       | undefined;
     return {
@@ -80,6 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               : undefined,
             gender: extUser.gender ?? undefined,
             role: normalizeRole(extUser.role),
+            emailVerified: extUser.emailVerified ?? undefined,
+            createdAt: extUser.createdAt
+              ? typeof extUser.createdAt === "string"
+                ? extUser.createdAt
+                : extUser.createdAt.toISOString()
+              : undefined,
           }
         : null,
       isAuthenticated: Boolean(extUser),

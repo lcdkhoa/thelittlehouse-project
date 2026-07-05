@@ -203,6 +203,12 @@ export const en: Messages = {
       saveFailed: "Could not save profile.",
       usernameTaken: "Username is already taken.",
       saving: "Saving…",
+      tierFree: "Free",
+      tierPremium: "Premium",
+      tierUltra: "Ultra",
+      emailVerified: "Email verified",
+      emailUnverified: "Email not verified",
+      joined: "Joined {date}",
     },
     password: {
       title: "Change password",

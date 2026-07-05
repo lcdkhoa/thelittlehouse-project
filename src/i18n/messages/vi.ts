@@ -204,6 +204,12 @@ export const vi = {
       saveFailed: "Không thể lưu hồ sơ.",
       usernameTaken: "Tên người dùng này đã có người sử dụng.",
       saving: "Đang lưu…",
+      tierFree: "Miễn phí",
+      tierPremium: "Premium",
+      tierUltra: "Ultra",
+      emailVerified: "Đã xác minh email",
+      emailUnverified: "Chưa xác minh email",
+      joined: "Tham gia {date}",
     },
     password: {
       title: "Đổi mật khẩu",
