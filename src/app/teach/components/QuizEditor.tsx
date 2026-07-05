@@ -996,6 +996,7 @@ function QuizEditor({
   onStats,
   passingScore: passingScoreProp,
   onPassingScoreChange,
+  onRequiredChange,
   autosaveEnabled = true,
   autosaveIntervalSec = AUTOSAVE_DEFAULT_INTERVAL,
 }: {
@@ -1018,6 +1019,12 @@ function QuizEditor({
    */
   passingScore?: number;
   onPassingScoreChange?: (v: number) => void;
+  /**
+   * Reports whether the quiz currently requires correct answers (and is
+   * enabled at all) — the lesson editor locks completionEnforced ON while a
+   * required quiz exists (D-143), mirroring the server clamp.
+   */
+  onRequiredChange?: (required: boolean) => void;
 }) {
   const snackbar = useSnackbar();
   const { t } = useTranslation();
@@ -1054,6 +1061,13 @@ function QuizEditor({
   // Default off for video until we load an existing quiz with questions, so a
   // teacher who doesn't want questions sees an uncluttered, opt-in builder.
   const [enabled, setEnabled] = useState(!videoMode);
+
+  // Surface "this quiz requires correct answers" to the lesson editor so it
+  // can lock completionEnforced ON (D-143). A disabled in-video quiz doesn't
+  // require anything.
+  useEffect(() => {
+    onRequiredChange?.(enabled && required);
+  }, [enabled, required, onRequiredChange]);
 
   const [initialData, setInitialData] = useState<{
     passingScore: number;

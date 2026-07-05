@@ -41,6 +41,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
     const data = lessonUpdateSchema.parse(await req.json());
 
+    // A required quiz forces completionEnforced=true (D-143): refuse to lower
+    // it here while the quiz stays required, mirroring the quiz PUT clamp.
+    if (data.completionEnforced === false) {
+      const quiz = await prisma.quiz.findUnique({
+        where: { lessonId: id },
+        select: { required: true },
+      });
+      if (quiz?.required) {
+        return jsonError(400, "Completion is enforced while the lesson's quiz is required");
+      }
+    }
+
     const updated = await prisma.lesson.update({ where: { id }, data });
     return jsonOk(updated);
   } catch (error) {

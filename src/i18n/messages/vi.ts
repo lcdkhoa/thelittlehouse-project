@@ -873,7 +873,10 @@ export const vi = {
     video: {
       checkpointTitle: "Câu hỏi nhanh",
       continue: "Tiếp tục học",
+      answer: "Trả lời",
       rewatch: "Xem lại video",
+      seekBlocked: "Bạn cần xem tuần tự — không thể tua nhanh qua phần chưa xem.",
+      checkpointWrong: "Chưa đúng rồi. Hãy suy nghĩ và trả lời lại để tiếp tục xem video nhé.",
     },
     settings: {
       title: "Cài đặt khóa học",
@@ -1231,7 +1234,9 @@ export const vi = {
         completionRule:
           "Cách thức mà hệ thống dựa vào để ghi nhận học viên đã hoàn thành xong bài học.",
         completionEnforced:
-          "Nếu bật tính năng này, học viên bắt buộc phải đáp ứng đủ điều kiện của quy tắc đặt ra thì mới có thể đánh dấu hoàn thành.",
+          "Nếu bật tính năng này, học viên bắt buộc phải đáp ứng đủ điều kiện của quy tắc đặt ra thì mới có thể đánh dấu hoàn thành. Với video ở chế độ bắt buộc, học viên cũng không thể tua nhanh qua phần chưa xem.",
+        completionEnforcedLocked:
+          "Bài học có câu hỏi bắt buộc trả lời đúng nên điều kiện hoàn thành luôn ở chế độ bắt buộc. Tắt tùy chọn bắt buộc của bộ câu hỏi nếu muốn thay đổi.",
       },
       deleteConfirm: "Bạn có thực sự muốn xóa bài học “{title}” không?",
       deleteButton: "Xóa bài học này",
@@ -1479,7 +1484,7 @@ export const vi = {
       atSecondsPlaceholder: "Ví dụ: 90",
       requiredToPass: "Yêu cầu bắt buộc phải trả lời đúng để tính hoàn thành bài học",
       requiredHint:
-        "Học viên bắt buộc phải trả lời vượt qua bài kiểm tra này thì mới được tính là hoàn thành bài học.",
+        "Học viên bắt buộc phải trả lời vượt qua bài kiểm tra này thì mới được tính là hoàn thành bài học. Câu hỏi giữa video sẽ chấm ngay tại chỗ — trả lời sai thì phải trả lời lại đúng mới được xem tiếp, và điều kiện hoàn thành của bài sẽ tự chuyển sang chế độ bắt buộc.",
       optionalHint:
         "Các câu hỏi này sẽ xuất hiện ngẫu nhiên trong video nhưng sẽ không gây ảnh hưởng đến điều kiện hoàn thành bài học.",
       types: {

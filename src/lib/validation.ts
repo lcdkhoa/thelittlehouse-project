@@ -405,6 +405,14 @@ export const quizSubmitSchema = z.object({
   attemptId: z.string().min(1).optional(),
 });
 
+// Single in-video checkpoint check (D-143): grade one question mid-video so a
+// required checkpoint can block playback on a wrong answer. Choice answers only
+// (the checkpoint dialog renders choice/true-false types).
+export const quizCheckSchema = z.object({
+  questionId: z.string().min(1, "questionId is required"),
+  answers: z.array(z.string()).max(50),
+});
+
 // ─── Question bank (Phase 12, D-137) ──────────────────────────────────────────
 // A bank question mirrors a quiz question (prompt/type/options/data) plus tags,
 // minus the in-video `atSeconds`. Same type-specific validation as quizzes.

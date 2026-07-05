@@ -866,7 +866,10 @@ export const en: Messages = {
     video: {
       checkpointTitle: "Quick question",
       continue: "Continue",
+      answer: "Answer",
       rewatch: "Watch again",
+      seekBlocked: "Please watch in order — you can't skip ahead past what you've watched.",
+      checkpointWrong: "Not quite. Think it over and answer again to keep watching.",
     },
     settings: {
       title: "Course settings",
@@ -1200,7 +1203,10 @@ export const en: Messages = {
         section: "Group this lesson under a section within the module.",
         video: "Paste a YouTube/Vimeo link or upload a file. A 16:9 video fits best.",
         completionRule: "How the system decides a learner finished this lesson.",
-        completionEnforced: "If required, learners can't mark it done until the rule is met.",
+        completionEnforced:
+          "If required, learners can't mark it done until the rule is met. Enforced videos also block skipping ahead past the watched point.",
+        completionEnforcedLocked:
+          "This lesson has must-answer-correctly questions, so completion is always enforced. Turn off the quiz's required toggle to change this.",
       },
       deleteConfirm: "Delete lesson “{title}”?",
       deleteButton: "Delete lesson",
@@ -1443,7 +1449,8 @@ export const en: Messages = {
       atSeconds: "At second",
       atSecondsPlaceholder: "e.g. 90",
       requiredToPass: "Require correct answers to complete",
-      requiredHint: "Learners must pass these questions to complete the lesson.",
+      requiredHint:
+        "Learners must pass these questions to complete the lesson. In-video questions are graded on the spot — a wrong answer blocks playback until answered correctly, and the lesson's completion rule switches to enforced automatically.",
       optionalHint: "Questions appear during the video but don't affect completion.",
       types: {
         SINGLE_CHOICE: "Single choice",

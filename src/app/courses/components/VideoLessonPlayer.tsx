@@ -22,6 +22,20 @@ import { useTranslation } from "@/contexts/LocaleContext";
 // sampled player time lags the true duration by a few tenths of a second.
 const WATCH_THRESHOLD_TOLERANCE_PCT = 1;
 
+// ── Anti-seek (D-143) ──
+// Max believable advance between two ticks (poll = 400 ms; SDK events can be
+// sparser) — a larger jump is a seek, not playback, so it never advances the
+// furthest-watched marker.
+const CONTINUOUS_STEP_SEC = 2;
+// Forward-seek grace past the furthest watched point before snapping back.
+const SEEK_FORWARD_GRACE_SEC = 2;
+// "Xem lại video" on a required checkpoint rewinds this far before the
+// question mark, so playback doesn't instantly re-trigger the same dialog.
+const CHECKPOINT_REWIND_SEC = 10;
+// localStorage key persisting the furthest watched position per lesson so a
+// refresh doesn't reset genuine progress (enforcement is client-only, D-143).
+const maxWatchedKey = (lessonId: string) => `lh:maxWatched:${lessonId}`;
+
 // ── Source detection ──────────────────────────────────────────────────────────
 type VideoKind = "youtube" | "vimeo" | "direct";
 function youTubeId(url: string): string | null {
@@ -52,11 +66,13 @@ interface YTPlayer {
   getDuration(): number;
   pauseVideo(): void;
   playVideo(): void;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
   destroy(): void;
 }
 interface VimeoPlayer {
   pause(): Promise<unknown>;
   play(): Promise<unknown>;
+  setCurrentTime(seconds: number): Promise<unknown>;
   on(event: string, cb: (data: { seconds: number; duration: number }) => void): void;
   destroy(): Promise<unknown>;
 }
@@ -65,6 +81,16 @@ type WindowWithSdks = Window & {
   onYouTubeIframeAPIReady?: () => void;
   Vimeo?: { Player: new (el: Element, cfg: unknown) => VimeoPlayer };
 };
+
+/** Fisher–Yates shuffle (reshuffles options after a wrong checkpoint answer). */
+function shuffleArr<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
 
 function loadScriptOnce(src: string, id: string): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -85,6 +111,7 @@ interface Controller {
   getDuration(): number;
   pause(): void;
   play(): void;
+  seekTo(seconds: number): void;
   destroy(): void;
 }
 
@@ -116,6 +143,8 @@ export default function VideoLessonPlayer({
   url,
   title,
   watchThresholdPct,
+  watchEnforced,
+  completed,
   isAuthenticated,
   preview,
   onWatchedEnough,
@@ -125,6 +154,10 @@ export default function VideoLessonPlayer({
   url: string;
   title: string;
   watchThresholdPct: number;
+  /** WATCH_END + completionEnforced — turns on anti-seek while incomplete (D-143). */
+  watchEnforced: boolean;
+  /** Lesson already COMPLETED — re-watching seeks freely. */
+  completed: boolean;
   isAuthenticated: boolean;
   preview: boolean;
   onWatchedEnough: () => void;
@@ -134,6 +167,14 @@ export default function VideoLessonPlayer({
   const router = useRouter();
   const { t } = useTranslation();
   const kind = kindOf(url);
+
+  // Strict playback: block forward seeks past the furthest genuinely watched
+  // point. Off for teacher preview and once the lesson is complete.
+  const strict = watchEnforced && !completed && !preview;
+  const strictRef = useRef(strict);
+  useEffect(() => {
+    strictRef.current = strict;
+  }, [strict]);
 
   const hostRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -157,6 +198,44 @@ export default function VideoLessonPlayer({
   const answersRef = useRef(answers);
   const watchedFired = useRef(false);
   const quizPassedRef = useRef(quizPassed);
+
+  // Anti-seek tracking (D-143): furthest continuously watched position, the
+  // last sampled time (to tell playback from jumps), the last persisted mark,
+  // and the duration (for the ENDED guard, where no tick args are available).
+  const maxWatchedRef = useRef(0);
+  const lastTimeRef = useRef(0);
+  // Set while a "rewatch" rewind is in flight: SDK seeks are async, so a poll
+  // tick can still read the pre-seek time (>= the checkpoint) and would
+  // instantly re-open the dialog we just closed. Cleared once the reported
+  // time lands at the target, or after a timeout in case the seek failed
+  // (fail-safe: the checkpoint re-triggers rather than being skippable).
+  const rewatchGuardRef = useRef<{ target: number; until: number } | null>(null);
+  const lastPersistRef = useRef(0);
+  const durationRef = useRef(0);
+  const [seekBlocked, setSeekBlocked] = useState(false);
+  const seekBlockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(maxWatchedKey(lessonId));
+      if (raw) maxWatchedRef.current = Math.max(0, Number(raw) || 0);
+    } catch {
+      /* storage unavailable (private mode) → session-only tracking */
+    }
+  }, [lessonId]);
+
+  useEffect(
+    () => () => {
+      if (seekBlockedTimer.current) clearTimeout(seekBlockedTimer.current);
+    },
+    [],
+  );
+
+  const notifySeekBlocked = useCallback(() => {
+    setSeekBlocked(true);
+    if (seekBlockedTimer.current) clearTimeout(seekBlockedTimer.current);
+    seekBlockedTimer.current = setTimeout(() => setSeekBlocked(false), 3000);
+  }, []);
 
   useEffect(() => {
     questionsRef.current = questions;
@@ -279,9 +358,49 @@ export default function VideoLessonPlayer({
       const qs = questionsRef.current;
       // Questions gate completion only when the quiz is marked required.
       const gated = qs.length > 0 && requiredRef.current;
+      if (duration > 0) durationRef.current = duration;
+
+      // Anti-seek (D-143): only continuous playback advances the furthest-
+      // watched marker; a forward jump past it (+grace) snaps back. Rewinding
+      // and re-seeking forward up to the marker stay free.
+      if (strictRef.current) {
+        const delta = time - lastTimeRef.current;
+        if (delta > 0 && delta <= CONTINUOUS_STEP_SEC) {
+          if (time > maxWatchedRef.current) {
+            maxWatchedRef.current = time;
+            if (time - lastPersistRef.current > 3) {
+              lastPersistRef.current = time;
+              try {
+                localStorage.setItem(maxWatchedKey(lessonId), String(Math.floor(time)));
+              } catch {
+                /* storage unavailable */
+              }
+            }
+          }
+        } else if (time > maxWatchedRef.current + SEEK_FORWARD_GRACE_SEC) {
+          lastTimeRef.current = maxWatchedRef.current;
+          controllerRef.current?.seekTo(maxWatchedRef.current);
+          notifySeekBlocked();
+          // The jumped-to time must not trip checkpoints or the threshold.
+          return;
+        }
+        lastTimeRef.current = time;
+      } else {
+        lastTimeRef.current = time;
+      }
 
       // Show the next due checkpoint — required or not (engagement either way).
       if (qs.length > 0 && !activeQRef.current && !resultRef.current) {
+        const guard = rewatchGuardRef.current;
+        if (guard) {
+          if (time <= guard.target + 1 || Date.now() > guard.until) {
+            rewatchGuardRef.current = null;
+          } else {
+            // Rewind still in flight — don't re-trigger the checkpoint off
+            // the stale pre-seek time.
+            return;
+          }
+        }
         const due = qs.find(
           (q) => q.atSeconds != null && time >= q.atSeconds && !answeredRef.current.has(q.id),
         );
@@ -294,13 +413,16 @@ export default function VideoLessonPlayer({
 
       // Watch-to-end completes the lesson when watch threshold is met,
       // but if a quiz is required, it must also be passed.
-      // Seeking counts because we read `time`. The small tolerance matters for a
-      // 100% threshold: YouTube/Vimeo's sampled currentTime rarely equals the
-      // exact duration, so an exact `>=` would never trip (see also handleEnded).
+      // Legacy (non-strict) counts the current position, so seeking to the
+      // threshold still satisfies it (Coursera-style); strict mode counts only
+      // the genuinely watched extent. The small tolerance matters for a 100%
+      // threshold: YouTube/Vimeo's sampled currentTime rarely equals the exact
+      // duration, so an exact `>=` would never trip (see also handleEnded).
+      const progress = strictRef.current ? maxWatchedRef.current : time;
       if (
         !watchedFired.current &&
         duration > 0 &&
-        (time / duration) * 100 >= watchThresholdPct - WATCH_THRESHOLD_TOLERANCE_PCT
+        (progress / duration) * 100 >= watchThresholdPct - WATCH_THRESHOLD_TOLERANCE_PCT
       ) {
         watchedFired.current = true;
         if (!gated || quizPassedRef.current) {
@@ -308,10 +430,22 @@ export default function VideoLessonPlayer({
         }
       }
     },
-    [watchThresholdPct, onWatchedEnough],
+    [watchThresholdPct, onWatchedEnough, lessonId, notifySeekBlocked],
   );
 
   const handleEnded = useCallback(() => {
+    // Strict mode: reaching ENDED via a seek the poll didn't catch must not
+    // count as watching — snap back to the furthest watched point instead.
+    const dur = durationRef.current;
+    if (strictRef.current && dur > 0) {
+      const pct = (maxWatchedRef.current / dur) * 100;
+      if (pct < watchThresholdPct - WATCH_THRESHOLD_TOLERANCE_PCT) {
+        lastTimeRef.current = maxWatchedRef.current;
+        controllerRef.current?.seekTo(maxWatchedRef.current);
+        notifySeekBlocked();
+        return;
+      }
+    }
     // Reaching the end satisfies a watch-to-end threshold (esp. 100%, which the
     // sampled currentTime may never quite reach, or which is missed when the
     // poll stops on pause/ended) — but if a quiz is required, it must also be passed.
@@ -331,7 +465,7 @@ export default function VideoLessonPlayer({
     } else {
       void finalize();
     }
-  }, [nextUnanswered, finalize, onWatchedEnough]);
+  }, [nextUnanswered, finalize, onWatchedEnough, watchThresholdPct, notifySeekBlocked]);
 
   // The player-setup effect must NOT depend on tick/handleEnded identity, or an
   // unstable `onWatchedEnough` (or any parent re-render — settings change, the
@@ -369,6 +503,9 @@ export default function VideoLessonPlayer({
           getDuration: () => v.duration || 0,
           pause: () => v.pause(),
           play: () => void v.play().catch(() => {}),
+          seekTo: (s) => {
+            v.currentTime = s;
+          },
           destroy: () => {},
         };
         startPolling();
@@ -391,6 +528,7 @@ export default function VideoLessonPlayer({
                   getDuration: () => p.getDuration() || 0,
                   pause: () => p.pauseVideo(),
                   play: () => p.playVideo(),
+                  seekTo: (s) => p.seekTo(s, true),
                   destroy: () => p.destroy(),
                 };
                 startPolling();
@@ -434,6 +572,10 @@ export default function VideoLessonPlayer({
           getDuration: () => dur,
           pause: () => void player.pause(),
           play: () => void player.play(),
+          seekTo: (s) => {
+            last = s;
+            void player.setCurrentTime(s);
+          },
           destroy: () => void player.destroy(),
         };
       });
@@ -462,11 +604,33 @@ export default function VideoLessonPlayer({
 
   const [dialogError, setDialogError] = useState<string | null>(null);
 
+  // Clear the error only when the dialog moves to a DIFFERENT question (or
+  // closes) — reshuffling after a wrong answer swaps the activeQ object for a
+  // new one with the same id, and that must not wipe the just-set
+  // checkpointWrong message (the learner would see no feedback at all).
+  const activeQId = activeQ?.id ?? null;
   useEffect(() => {
     setDialogError(null);
-  }, [activeQ]);
+  }, [activeQId]);
 
-  const confirmAnswer = () => {
+  // Reshuffle a question's options after a wrong required-checkpoint answer
+  // (D-143): the learner retries until correct, so at least make positional
+  // guessing useless. True/false keeps its statement order (the answer is a
+  // per-statement value, not a position).
+  const reshuffleOptions = (questionId: string) => {
+    const next = questionsRef.current.map((q) =>
+      q.id === questionId && q.type !== "TRUE_FALSE" ? { ...q, options: shuffleArr(q.options) } : q,
+    );
+    questionsRef.current = next;
+    setQuestions(next);
+    const updated = next.find((q) => q.id === questionId);
+    if (updated && activeQRef.current?.id === questionId) {
+      activeQRef.current = updated;
+      setActiveQ(updated);
+    }
+  };
+
+  const confirmAnswer = async () => {
     if (!activeQ) return;
     const selected = answers[activeQ.id] ?? [];
     if (activeQ.type === "TRUE_FALSE") {
@@ -485,6 +649,47 @@ export default function VideoLessonPlayer({
     }
 
     setDialogError(null);
+
+    // Required checkpoints are graded immediately (D-143): a wrong answer
+    // keeps the video paused — retry (with reshuffled options) until correct.
+    // Guests keep the legacy pass-through (they can't complete a required
+    // quiz anyway; the dialog already shows the sign-in notice).
+    if (requiredRef.current && isAuthenticated && activeQ.atSeconds != null) {
+      setSubmitting(true);
+      try {
+        const res = await fetch(`/api/lessons/${lessonId}/quiz/check`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            questionId: activeQ.id,
+            answers: selected.filter((opt) => !opt.endsWith(":false")),
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok || !json.success) {
+          setDialogError(json.error ?? t("courses.quiz.submitError"));
+          return;
+        }
+        if (!json.data.correct) {
+          setDialogError(t("courses.video.checkpointWrong"));
+          // Reset the selection: after the reshuffle the old picks would
+          // otherwise stay checked on whatever options landed in their place.
+          setAnswers((prev) => {
+            const updated = { ...prev, [activeQ.id]: [] };
+            answersRef.current = updated;
+            return updated;
+          });
+          reshuffleOptions(activeQ.id);
+          return;
+        }
+      } catch (e) {
+        setDialogError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
     const nextAnswered = new Set(answered).add(activeQ.id);
     answeredRef.current = nextAnswered;
     setAnswered(nextAnswered);
@@ -499,6 +704,12 @@ export default function VideoLessonPlayer({
           if (success) {
             setActiveQ(null);
             activeQRef.current = null;
+            // Resume playback when the last checkpoint sat mid-video; at the
+            // end (finalize also runs from handleEnded) play() would restart.
+            const c = controllerRef.current;
+            if (c && durationRef.current > 0 && c.getTime() < durationRef.current - 1) {
+              c.play();
+            }
           }
         });
       } else {
@@ -507,6 +718,34 @@ export default function VideoLessonPlayer({
         controllerRef.current?.play();
       }
     }
+  };
+
+  // A required checkpoint the learner can actually be graded on — the case
+  // where a wrong answer blocks (D-143). End-of-video questions (atSeconds
+  // null) and guests keep the plain "continue" flow.
+  const gradedCheckpoint = !!activeQ && required && isAuthenticated && activeQ.atSeconds != null;
+
+  // "Xem lại video": close the dialog and rewind a bit before the checkpoint
+  // so the learner can re-watch the segment. The question stays unanswered, so
+  // the tick re-opens it when playback reaches its timestamp again.
+  const rewatchCheckpoint = () => {
+    const q = activeQRef.current;
+    if (!q || q.atSeconds == null) return;
+    setAnswers((prev) => {
+      const updated = { ...prev, [q.id]: [] };
+      answersRef.current = updated;
+      return updated;
+    });
+    setDialogError(null);
+    const target = Math.max(0, q.atSeconds - CHECKPOINT_REWIND_SEC);
+    // Guard BEFORE closing the dialog: once activeQ is null the poll would
+    // re-trigger this checkpoint off the stale pre-seek time (async SDK seek).
+    rewatchGuardRef.current = { target, until: Date.now() + 3000 };
+    setActiveQ(null);
+    activeQRef.current = null;
+    lastTimeRef.current = target;
+    controllerRef.current?.seekTo(target);
+    controllerRef.current?.play();
   };
 
   const retry = () => {
@@ -571,6 +810,12 @@ export default function VideoLessonPlayer({
         </Box>
       )}
 
+      {seekBlocked ? (
+        <ModernAlert severity="info" sx={{ mt: 2 }}>
+          {t("courses.video.seekBlocked")}
+        </ModernAlert>
+      ) : null}
+
       {result ? (
         <ModernAlert severity={result.passed ? "success" : "warning"} sx={{ mt: 2 }}>
           {t("courses.quiz.yourScore")} <b>{result.score}%</b> —{" "}
@@ -595,13 +840,20 @@ export default function VideoLessonPlayer({
         title={t("courses.video.checkpointTitle")}
         showClose={false}
         footer={
-          <Button
-            variant="contained"
-            disabled={!activeQ || (answers[activeQ.id]?.length ?? 0) === 0 || submitting}
-            onClick={confirmAnswer}
-          >
-            {t("courses.video.continue")}
-          </Button>
+          <>
+            {gradedCheckpoint ? (
+              <Button variant="outlined" disabled={submitting} onClick={rewatchCheckpoint}>
+                {t("courses.video.rewatch")}
+              </Button>
+            ) : null}
+            <Button
+              variant="contained"
+              disabled={!activeQ || (answers[activeQ.id]?.length ?? 0) === 0 || submitting}
+              onClick={confirmAnswer}
+            >
+              {t(gradedCheckpoint ? "courses.video.answer" : "courses.video.continue")}
+            </Button>
+          </>
         }
       >
         {activeQ ? (

@@ -357,6 +357,7 @@ export default function LessonPane({
                 canModerate={canModerate}
                 preview={preview}
                 watchThresholdPct={watchPct}
+                watchEnforced={rule === "WATCH_END" && enforced}
                 onWatchedEnough={handleWatchedEnough}
                 onRequiredQuizChange={handleRequiredQuizChange}
                 status={lesson.status}
@@ -480,6 +481,7 @@ function LessonBody({
   canModerate,
   preview,
   watchThresholdPct,
+  watchEnforced,
   onWatchedEnough,
   onRequiredQuizChange,
   status,
@@ -496,6 +498,8 @@ function LessonBody({
   canModerate: boolean;
   preview: boolean;
   watchThresholdPct: number;
+  /** WATCH_END + enforced — the video player blocks forward seeking (D-143). */
+  watchEnforced: boolean;
   onWatchedEnough: () => void;
   onRequiredQuizChange: (hasRequiredQuiz: boolean) => void;
   status?: string;
@@ -512,6 +516,8 @@ function LessonBody({
         url={videoUrl}
         title={title}
         watchThresholdPct={watchThresholdPct}
+        watchEnforced={watchEnforced}
+        completed={status === "COMPLETED"}
         isAuthenticated={isAuthenticated}
         preview={preview}
         onWatchedEnough={onWatchedEnough}

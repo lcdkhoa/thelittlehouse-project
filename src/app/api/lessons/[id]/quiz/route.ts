@@ -156,6 +156,12 @@ export async function PUT(req: NextRequest, { params }: Params) {
             ...examFields,
           },
         });
+        // A required quiz must actually gate completion — a manual mark-complete
+        // would silently void it, so force the enforced flag on (D-143). The
+        // lesson PATCH rejects lowering it while the quiz stays required.
+        if (data.required) {
+          await tx.lesson.update({ where: { id }, data: { completionEnforced: true } });
+        }
         await tx.question.deleteMany({ where: { quizId: quiz.id } });
         // Create all questions concurrently (vs. sequential for-loop) to avoid
         // exceeding the interactive transaction timeout on high-latency envs (Vercel → DB).

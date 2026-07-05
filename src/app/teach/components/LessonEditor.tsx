@@ -135,6 +135,13 @@ export default function LessonEditor({
   // Quiz passing score, lifted here so it lives in the completion-criteria
   // section. QuizEditor seeds it on load and persists it on save.
   const [passingScore, setPassingScore] = useState(70);
+  // A required quiz forces completionEnforced ON (D-143) — the switch locks
+  // and the local state follows, mirroring the server clamp on save.
+  const [quizRequired, setQuizRequired] = useState(false);
+  const handleQuizRequired = useCallback((v: boolean) => {
+    setQuizRequired(v);
+    if (v) setCompletionEnforced(true);
+  }, []);
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
   const [initialPassingScore, setInitialPassingScore] = useState<number | null>(null);
@@ -937,7 +944,7 @@ export default function LessonEditor({
                 sx={completionEnforced !== lesson.completionEnforced ? dirtySwitchSx : undefined}
               >
                 <FormControlLabel
-                  disabled={optional}
+                  disabled={optional || quizRequired}
                   control={
                     <Switch
                       checked={completionEnforced}
@@ -950,7 +957,11 @@ export default function LessonEditor({
                         ? t("teach.lesson.completion.enforced")
                         : t("teach.lesson.completion.soft")}
                       <ModernHelpTooltip
-                        title={t("teach.lesson.tips.completionEnforced")}
+                        title={t(
+                          quizRequired
+                            ? "teach.lesson.tips.completionEnforcedLocked"
+                            : "teach.lesson.tips.completionEnforced",
+                        )}
                         variant="info"
                         bare
                         ariaLabel={t("teach.lesson.completion.enforced")}
@@ -1043,6 +1054,7 @@ export default function LessonEditor({
             onStats={handleQuizStats}
             passingScore={passingScore}
             onPassingScoreChange={setPassingScore}
+            onRequiredChange={handleQuizRequired}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
           />
@@ -1080,6 +1092,7 @@ export default function LessonEditor({
             videoMode
             onDirtyChange={handleDirtyChange}
             onStats={handleQuizStats}
+            onRequiredChange={handleQuizRequired}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}
           />
