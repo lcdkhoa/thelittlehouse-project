@@ -19,7 +19,8 @@ export async function generateMetadata(): Promise<Metadata> {
 // Legacy ?tab= deep-links (cert notifications, old bookmarks) now map to the
 // dedicated sub-routes; `account` / absent stays on this profile page.
 const TAB_REDIRECT: Record<string, string> = {
-  payment: "/account/payment",
+  payment: "/account/subscription",
+  subscription: "/account/subscription",
   communication: "/account/communications",
   communications: "/account/communications",
   notes: "/account/notes",

@@ -118,7 +118,7 @@ export default function UpgradeForm({
         console.error("Failed to refresh session on downgrade:", err);
       }
 
-      router.push("/account/payment?success=1");
+      router.push("/account/subscription?success=1");
       router.refresh();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("teach.common.genericError"));

@@ -1,6 +1,8 @@
 import "server-only";
 
 import type { Metadata } from "next";
+import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
+import { Button, Paper, Stack, Typography } from "@mui/material";
 import PaymentSection from "@/components/Auth/PaymentSection";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
@@ -8,6 +10,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { tokens } from "@/styles/color";
 
 import { effectiveTier } from "@/lib/subscription-core";
 
@@ -17,9 +20,45 @@ export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("account.tabs.payment");
 }
 
-export default async function AccountPaymentPage() {
+export default async function AccountSubscriptionPage() {
   const t = await getT();
   const user = await getCurrentUser();
+
+  // Subscription tiers gate teacher/authoring capabilities; a student only
+  // learns, so there is nothing for them to subscribe to. Show a friendly
+  // notice pointing them back to their teacher/courses instead of the plan +
+  // transaction view.
+  if (user?.role === "student") {
+    return (
+      <PageContainer tier="wide">
+        <PageHeader
+          title={t("account.tabs.payment")}
+          subtitle={t("account.payment.studentSubtitle")}
+        />
+        <Paper
+          variant="outlined"
+          sx={{ p: 6, borderRadius: `${tokens.radius.md}px`, textAlign: "center" }}
+        >
+          <Stack spacing={2} sx={{ alignItems: "center" }}>
+            <SchoolOutlinedIcon sx={{ fontSize: 48, color: "text.secondary" }} />
+            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+              {t("account.payment.studentTitle")}
+            </Typography>
+            <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 460 }}>
+              {t("account.payment.studentBody")}
+            </Typography>
+            <Button
+              variant="contained"
+              href="/courses"
+              sx={{ mt: 1, py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px`, fontWeight: 600 }}
+            >
+              {t("account.payment.browseCourses")}
+            </Button>
+          </Stack>
+        </Paper>
+      </PageContainer>
+    );
+  }
 
   // Fetch user order history
   const orders = user

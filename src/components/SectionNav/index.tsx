@@ -26,7 +26,7 @@ export default function SectionNav({ scope, items }: SectionNavProps) {
   const pathname = usePathname();
 
   // Longest-prefix wins, so an index item (e.g. "/account") doesn't stay active
-  // on its own children ("/account/payment") — the deeper item takes over.
+  // on its own children ("/account/subscription") — the deeper item takes over.
   const activeHref = items.reduce((best, it) => {
     const matches = pathname === it.href || pathname.startsWith(`${it.href}/`);
     return matches && it.href.length > best.length ? it.href : best;

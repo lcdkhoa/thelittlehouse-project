@@ -206,7 +206,7 @@ function OrderDetailInner() {
       <PageHeader
         breadcrumbs={[
           { label: t("common.home"), href: "/" },
-          { label: t("account.tabs.payment"), href: "/account/payment" },
+          { label: t("account.tabs.payment"), href: "/account/subscription" },
           { label: t("payment.order.title") },
         ]}
         title={t("payment.order.title")}

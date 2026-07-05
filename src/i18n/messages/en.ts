@@ -169,7 +169,7 @@ export const en: Messages = {
     title: "Account settings",
     tabs: {
       account: "Account",
-      payment: "Payment",
+      payment: "Subscription",
       communication: "Communication Preferences",
     },
     role: {
@@ -223,6 +223,13 @@ export const en: Messages = {
     },
     payment: {
       subtitle: "Review your active plan details and transaction logs.",
+      // Student view — subscriptions gate teacher/authoring features, so there is
+      // nothing for a learner to buy.
+      studentSubtitle: "Your subscription status.",
+      studentTitle: "No subscription needed",
+      studentBody:
+        "As a student, you don't need a subscription plan — you're all set to learn. Contact your teacher for more information about your courses.",
+      browseCourses: "Browse courses",
       title: "Current plan",
       expiresOn: "Expires on {date}",
       daysLeft: "{n} days remaining",

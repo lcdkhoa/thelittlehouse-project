@@ -170,7 +170,7 @@ export const vi = {
     title: "Cài đặt tài khoản",
     tabs: {
       account: "Tài khoản",
-      payment: "Thanh toán",
+      payment: "Thuê bao",
       communication: "Cài đặt nhận thông báo",
     },
     role: {
@@ -224,6 +224,13 @@ export const vi = {
     },
     payment: {
       subtitle: "Xem thông tin chi tiết gói dịch vụ đang hoạt động và nhật ký giao dịch của bạn.",
+      // Student view — subscriptions gate teacher/authoring features, so there is
+      // nothing for a learner to buy.
+      studentSubtitle: "Tình trạng gói thuê bao của bạn.",
+      studentTitle: "Không cần đăng ký gói thuê bao",
+      studentBody:
+        "Với vai trò học viên, bạn không cần đăng ký gói thuê bao nào — chỉ cần tham gia lớp học là có thể học ngay.\n Hãy liên hệ giáo viên để biết thêm nhiều khóa học hơn.",
+      browseCourses: "Khám phá khóa học",
       title: "Gói đang sử dụng",
       expiresOn: "Hết hạn vào {date}",
       daysLeft: "Còn lại {n} ngày",

@@ -13,7 +13,7 @@ export default function AccountNav() {
       scope={t("account.tabs.account")}
       items={[
         { href: "/account", label: t("account.profile.title") },
-        { href: "/account/payment", label: t("account.tabs.payment") },
+        { href: "/account/subscription", label: t("account.tabs.payment") },
         { href: "/account/communications", label: t("account.tabs.communication") },
       ]}
     />

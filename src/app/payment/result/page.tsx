@@ -148,7 +148,7 @@ function PaymentResultInner() {
       <PageHeader
         breadcrumbs={[
           { label: t("common.home"), href: "/" },
-          { label: t("account.tabs.payment"), href: "/account/payment" },
+          { label: t("account.tabs.payment"), href: "/account/subscription" },
           { label: t("payment.result.title") },
         ]}
         title={t("payment.result.title")}
