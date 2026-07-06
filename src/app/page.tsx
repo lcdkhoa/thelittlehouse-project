@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { getRequestBrand } from "@/brands/server";
 import Landing from "@/components/Landing";
+import HocVuiLanding from "@/components/Landing/HocVuiLanding";
 import type { LandingFeaturedCourse, LandingPlan } from "@/components/Landing/MarketingSections";
 import { DEFAULT_ROUTE } from "@/configs/constants";
 import { getCurrentUser } from "@/lib/auth";
@@ -15,6 +17,12 @@ export const dynamic = "force-dynamic";
 export default async function Home() {
   const user = await getCurrentUser();
   if (user) redirect(DEFAULT_ROUTE);
+
+  // Per-brand landing (D-154): the white-label brand ships its own hero with
+  // the sign-in form embedded; it has no marketing/pricing sections, so skip
+  // the marketing queries entirely.
+  const brand = await getRequestBrand();
+  if (brand.id === "hoc-vui") return <HocVuiLanding />;
 
   // Marketing data: the most-enrolled public courses + purchasable plans
   // (monthly price). Best-effort — the landing renders fine with empty lists.

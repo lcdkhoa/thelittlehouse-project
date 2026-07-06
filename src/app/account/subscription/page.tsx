@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getRequestBrand } from "@/brands/server";
 import "server-only";
 
 import type { Metadata } from "next";
@@ -21,6 +23,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AccountSubscriptionPage() {
+  // Billing surfaces are hidden on white-label brands (D-154, brand hygiene).
+  if (!(await getRequestBrand()).flags.billing) redirect("/courses");
+
   const t = await getT();
   const user = await getCurrentUser();
 

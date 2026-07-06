@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { getRequestBrand } from "@/brands/server";
 import "server-only";
 
 import type { Metadata } from "next";
@@ -25,6 +27,9 @@ export default async function PricingPage({
 }: {
   searchParams: Promise<{ highlight?: string; feature?: string }>;
 }) {
+  // Billing surfaces are hidden on white-label brands (D-154, brand hygiene).
+  if (!(await getRequestBrand()).flags.billing) redirect("/courses");
+
   const t = await getT();
   const { highlight } = await searchParams;
   const user = await getCurrentUser();

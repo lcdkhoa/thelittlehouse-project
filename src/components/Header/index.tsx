@@ -4,7 +4,8 @@ import { Suspense, useEffect, useState } from "react";
 import { Box, Tooltip } from "@mui/material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { HOME, SITE_NAME } from "@/configs/constants";
+import { useBrand } from "@/brands/BrandContext";
+import { HOME } from "@/configs/constants";
 import HeaderWeatherWidget from "./components/HeadeClockWidget";
 import HeaderMyLearningLink from "./components/HeaderMyLearningLink";
 import UtilityControls from "./components/UtilityControls";
@@ -31,6 +32,7 @@ const Header = () => {
   const pathname = usePathname();
   const isLoginPage = pathname === "/login" || pathname === "/signup";
   const { t } = useTranslation();
+  const brand = useBrand();
 
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -94,7 +96,7 @@ const Header = () => {
         <Tooltip title={t("common.home")} placement="bottom">
           <Link
             href={HOME}
-            aria-label={SITE_NAME}
+            aria-label={brand.siteName}
             style={{
               display: "flex",
               alignItems: "center",
@@ -128,8 +130,8 @@ const Header = () => {
               })}
             >
               <Image
-                src="/icon.ico"
-                alt="Ngoi Nha Nho"
+                src={brand.assets.logo ?? brand.assets.favicon}
+                alt={brand.siteName}
                 width={35}
                 height={35}
                 style={{ objectFit: "contain" }}
