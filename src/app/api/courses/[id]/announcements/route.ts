@@ -62,7 +62,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
 
     // Emailing enrolled students is an Ultra add-on resolved on the OWNER's tier.
-    if (alsoEmail) {
+    // Admin requesters bypass, matching the other owner-tier gates.
+    if (alsoEmail && ctx.user!.role !== "admin") {
       const ownerTier = effectiveTier(
         course?.owner?.tier,
         course?.owner?.tierExpiresAt,

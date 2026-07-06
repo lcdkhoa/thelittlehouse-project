@@ -82,11 +82,14 @@ export async function POST(req: NextRequest, { params }: Params) {
         owner: { select: { tier: true, tierExpiresAt: true } },
       },
     });
-    const ownerTier = effectiveTier(course?.owner?.tier, course?.owner?.tierExpiresAt, new Date());
-    const current = await prisma.courseTeacher.count({
-      where: { courseId: id, status: { in: ["PENDING", "ACCEPTED"] } },
-    });
-    await requireWithinForTier(ownerTier, FEATURES.CO_TEACHERS_PER_COURSE, current);
+    // Admin requesters bypass, matching the other owner-tier gates.
+    if (ctx.user!.role !== "admin") {
+      const ownerTier = effectiveTier(course?.owner?.tier, course?.owner?.tierExpiresAt, new Date());
+      const current = await prisma.courseTeacher.count({
+        where: { courseId: id, status: { in: ["PENDING", "ACCEPTED"] } },
+      });
+      await requireWithinForTier(ownerTier, FEATURES.CO_TEACHERS_PER_COURSE, current);
+    }
 
     // Upsert: re-invite a DECLINED co-teacher resets to PENDING.
     await prisma.courseTeacher.upsert({

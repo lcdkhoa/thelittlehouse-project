@@ -97,8 +97,10 @@ export async function POST(req: NextRequest, { params }: Params) {
         owner: { select: { tier: true, tierExpiresAt: true } },
       },
     });
-    const ownerTier = effectiveTier(course?.owner?.tier, course?.owner?.tierExpiresAt, new Date());
-    await requireFeatureForTier(ownerTier, FEATURES.LIVE_SESSIONS);
+    if (ctx.user!.role !== "admin") {
+      const ownerTier = effectiveTier(course?.owner?.tier, course?.owner?.tierExpiresAt, new Date());
+      await requireFeatureForTier(ownerTier, FEATURES.LIVE_SESSIONS);
+    }
 
     const data = liveSessionSchema.parse(await req.json());
 
