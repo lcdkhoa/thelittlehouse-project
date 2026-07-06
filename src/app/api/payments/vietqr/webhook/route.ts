@@ -200,8 +200,9 @@ export async function POST(req: NextRequest) {
     await logAdminAction({
       actor: { id: "system:vietqr-webhook", email: "vietqr-webhook@system" },
       action: "order.auto-activate",
-      targetUserId: order.userId,
-      targetEmail: order.user.email,
+      resource: "order",
+      targetId: order.userId,
+      targetLabel: order.user.email,
       detail: { orderCode, orderId: order.id, amount },
     });
 

@@ -43,8 +43,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "role.set",
-      targetUserId: id,
-      targetEmail: target.email,
+      resource: "user",
+      targetId: id,
+      targetLabel: target.email,
       detail: { from: target.role, to: role },
     });
     return jsonOk({ id, role });

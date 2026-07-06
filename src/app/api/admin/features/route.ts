@@ -28,6 +28,9 @@ export async function POST(req: NextRequest) {
     await logAdminAction({
       actor: admin,
       action: "feature.create",
+      resource: "feature",
+      targetId: feature.id,
+      targetLabel: feature.key,
       detail: { feature: feature.key },
     });
     return jsonOk(feature, 201);

@@ -22,6 +22,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "feature.update",
+      resource: "feature",
+      targetId: feature.id,
+      targetLabel: feature.key,
       detail: { feature: feature.key, changed: data },
     });
     return jsonOk(feature);
@@ -50,6 +53,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "feature.delete",
+      resource: "feature",
+      targetId: id,
+      targetLabel: feature.key,
       detail: { feature: feature.key },
     });
     return jsonOk({ id });

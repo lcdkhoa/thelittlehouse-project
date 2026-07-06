@@ -50,8 +50,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "course.progress.reset",
-      targetUserId: userId ?? null,
-      targetEmail,
+      resource: "course",
+      targetId: userId ?? null,
+      targetLabel: targetEmail,
       detail: { courseId, lessonId: lessonId ?? null, deleted: count },
     });
 

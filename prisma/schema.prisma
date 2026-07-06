@@ -536,42 +536,27 @@ model CourseInvite {
   @@schema("littlehouse")
 }
 
-// Audit trail for admin actions on users (role change, ban, reset, impersonate,
-// session revoke). Append-only; see Decision Log D-42.
+// Unified audit trail for admin actions across resources (user management,
+// plans, features, discounts, orders, certificates, course backups, ...).
+// Append-only, denormalized (no FK relations) so entries survive
+// user/course/etc deletion. See Decision Log D-42, D-156 (merged the narrow
+// course-backup log into this table).
 model AdminAuditLog {
-  id           String   @id @default(cuid())
-  actorId      String
-  actorEmail   String
-  targetUserId String?
-  targetEmail  String?
-  action       String
-  detail       Json?
-  createdAt    DateTime @default(now())
-
-  @@index([targetUserId])
-  @@index([actorId])
-  @@map("admin_audit_logs")
-  @@schema("littlehouse")
-}
-
-// Narrow audit trail for course backup download / restore actions (owner-only,
-// Ultra-gated feature). Denormalized like AdminAuditLog — no FK relations —
-// so the log survives course/user deletion. See
-// docs/superpowers/specs/2026-07-06-course-backup-restore-design.md.
-model CourseBackupAuditLog {
   id          String   @id @default(cuid())
-  courseId    String
-  courseTitle String
   actorId     String
   actorEmail  String
-  action      String // "DOWNLOAD" | "RESTORE"
+  resource    String // e.g. "user", "plan", "feature", "discount", "order", "certificate", "course_backup"
+  targetId    String?
+  targetLabel String?
+  action      String
   detail      Json?
   createdAt   DateTime @default(now())
 
-  @@index([courseId])
+  @@index([targetId])
   @@index([actorId])
+  @@index([resource])
   @@index([action])
-  @@map("course_backup_audit_logs")
+  @@map("admin_audit_logs")
   @@schema("littlehouse")
 }
 

@@ -44,6 +44,8 @@ export async function PUT(req: NextRequest) {
     await logAdminAction({
       actor: admin,
       action: "plan_feature.set",
+      resource: "plan_feature",
+      targetId: planId,
       detail: { planId, featureId, enabled, value: normalized },
     });
     return jsonOk(cell);

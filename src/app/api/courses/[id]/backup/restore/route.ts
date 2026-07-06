@@ -4,7 +4,7 @@ import { requireCourseBackupAccess } from "@/lib/course-backup-access";
 import { parseCourseBackupUpload } from "@/lib/course-backup-upload";
 import { restoreCourseBackup } from "@/lib/course-backup-restore";
 import { summarizeDiff } from "@/lib/course-backup-diff";
-import { logCourseBackupAction } from "@/lib/course-backup-audit";
+import { logAdminAction } from "@/lib/admin-audit";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -33,11 +33,12 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // Not best-effort-swallowed the same way as download: restore is the
     // destructive action, worth being able to trace even if logging hiccups.
-    await logCourseBackupAction({
-      courseId,
-      courseTitle: course.title,
+    await logAdminAction({
       actor: user,
       action: "RESTORE",
+      resource: "course_backup",
+      targetId: courseId,
+      targetLabel: course.title,
       detail: summary,
     });
 

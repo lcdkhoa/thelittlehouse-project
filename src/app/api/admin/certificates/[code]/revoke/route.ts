@@ -4,6 +4,13 @@ import { requireAdmin } from "@/lib/auth";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { certRevokeResolveSchema } from "@/lib/validation";
+import type { AdminAuditAction, AdminAuditResource } from "@/configs/admin-audit-actions";
+
+// Typed against the shared registry so a renamed/typo'd action would fail to
+// compile rather than silently vanish from the /admin/audits filter.
+const AUDIT_RESOURCE: AdminAuditResource = "certificate";
+const AUDIT_ACTION_REVOKE: AdminAuditAction = "cert.revoke";
+const AUDIT_ACTION_REJECT: AdminAuditAction = "cert.revoke.reject";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -46,7 +53,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           data: {
             actorId: admin.id,
             actorEmail: admin.email,
-            action: "cert.revoke",
+            action: AUDIT_ACTION_REVOKE,
+            resource: AUDIT_RESOURCE,
+            targetId: cert.id,
+            targetLabel: cert.code,
             detail: { code: cert.code, courseId: cert.courseId },
           },
         }),
@@ -68,7 +78,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
           data: {
             actorId: admin.id,
             actorEmail: admin.email,
-            action: "cert.revoke.reject",
+            action: AUDIT_ACTION_REJECT,
+            resource: AUDIT_RESOURCE,
+            targetId: cert.id,
+            targetLabel: cert.code,
             detail: { code: cert.code },
           },
         }),

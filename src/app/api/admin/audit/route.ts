@@ -29,7 +29,13 @@ export async function POST(req: NextRequest) {
     });
     if (!target) return jsonError(404, "User not found");
 
-    await logAdminAction({ actor: admin, action, targetUserId, targetEmail: target.email });
+    await logAdminAction({
+      actor: admin,
+      action,
+      resource: "user",
+      targetId: targetUserId,
+      targetLabel: target.email,
+    });
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "POST /api/admin/audit");

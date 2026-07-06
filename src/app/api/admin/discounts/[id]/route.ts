@@ -51,6 +51,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "discount.update",
+      resource: "discount",
+      targetId: id,
+      targetLabel: discount.code,
       detail: { discountId: id, code: discount.code, changed: { ...data, code } },
     });
     return jsonOk(discount);
@@ -71,6 +74,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "discount.delete",
+      resource: "discount",
+      targetId: id,
+      targetLabel: discount.code,
       detail: { discountId: id, code: discount.code },
     });
     return jsonOk({ id });

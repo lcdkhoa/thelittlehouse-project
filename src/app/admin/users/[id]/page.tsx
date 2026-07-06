@@ -57,7 +57,7 @@ export default async function AdminUserDetailPage({ params }: Params) {
   }
 
   const audit = await prisma.adminAuditLog.findMany({
-    where: { targetUserId: id },
+    where: { targetId: id },
     orderBy: { createdAt: "desc" },
     take: 25,
     select: { id: true, action: true, actorEmail: true, createdAt: true },

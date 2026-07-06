@@ -34,6 +34,9 @@ export async function POST(req: NextRequest) {
     await logAdminAction({
       actor: admin,
       action: "discount.create",
+      resource: "discount",
+      targetId: discount.id,
+      targetLabel: discount.code,
       detail: { discountId: discount.id, code: discount.code },
     });
     return jsonOk(discount, 201);

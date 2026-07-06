@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { CHART_KINDS } from "@/lib/chart-question";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
+import { ADMIN_AUDIT_ACTIONS } from "@/configs/admin-audit-actions";
 
 /**
  * Input validation schemas (zod) for the content CRUD API.
@@ -814,6 +815,16 @@ export const adminOrdersQuerySchema = z.object({
     z.enum(["PENDING", "PAID", "CANCELED", "EXPIRED", "FAILED"]).optional(),
   ),
   plan: z.string().trim().optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
+
+// ─── Admin audit log listing (server-side filter + pagination) ─────────────────
+export const adminAuditLogsQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(10),
+  action: z.preprocess(emptyToUndef, z.enum(ADMIN_AUDIT_ACTIONS).optional()),
+  actor: z.string().trim().optional(),
   from: z.string().optional(),
   to: z.string().optional(),
 });

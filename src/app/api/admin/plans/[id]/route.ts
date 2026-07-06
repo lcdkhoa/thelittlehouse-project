@@ -38,6 +38,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "plan.update",
+      resource: "plan",
+      targetId: plan.id,
+      targetLabel: plan.key,
       detail: { plan: plan.key, changed: { ...data, monthlyAmount } },
     });
     return jsonOk(plan);
@@ -52,7 +55,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     const admin = await requireAdmin(req);
     const plan = await prisma.plan.delete({ where: { id } });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "plan.delete", detail: { plan: plan.key } });
+    await logAdminAction({
+      actor: admin,
+      action: "plan.delete",
+      resource: "plan",
+      targetId: id,
+      targetLabel: plan.key,
+      detail: { plan: plan.key },
+    });
     return jsonOk({ id });
   } catch (error) {
     return handleApiError(error, "DELETE /api/admin/plans/[id]");

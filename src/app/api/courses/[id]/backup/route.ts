@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError } from "@/lib/api-helpers";
 import { requireCourseBackupAccess } from "@/lib/course-backup-access";
 import { buildCourseBackup } from "@/lib/course-backup-export";
-import { logCourseBackupAction } from "@/lib/course-backup-audit";
+import { logAdminAction } from "@/lib/admin-audit";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -27,11 +27,12 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     const backup = await buildCourseBackup(courseId);
 
-    await logCourseBackupAction({
-      courseId,
-      courseTitle: course.title,
+    await logAdminAction({
       actor: user,
       action: "DOWNLOAD",
+      resource: "course_backup",
+      targetId: courseId,
+      targetLabel: course.title,
     });
 
     const date = new Date().toISOString().slice(0, 10);

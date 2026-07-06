@@ -33,7 +33,14 @@ export async function POST(req: NextRequest) {
       return created;
     });
     invalidateEntitlements();
-    await logAdminAction({ actor: admin, action: "plan.create", detail: { plan: plan.key } });
+    await logAdminAction({
+      actor: admin,
+      action: "plan.create",
+      resource: "plan",
+      targetId: plan.id,
+      targetLabel: plan.key,
+      detail: { plan: plan.key },
+    });
     return jsonOk(plan, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/admin/plans");

@@ -64,8 +64,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       await logAdminAction({
         actor: admin,
         action: "order.activate",
-        targetUserId: order.userId,
-        targetEmail: order.user.email,
+        resource: "order",
+        targetId: order.userId,
+        targetLabel: order.user.email,
         detail: { orderCode, orderId: order.id },
       });
 
@@ -87,8 +88,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       await logAdminAction({
         actor: admin,
         action: "order.cancel",
-        targetUserId: order.userId,
-        targetEmail: order.user.email,
+        resource: "order",
+        targetId: order.userId,
+        targetLabel: order.user.email,
         detail: { orderCode, orderId: order.id },
       });
 

@@ -35,8 +35,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "user.ban",
-      targetUserId: id,
-      targetEmail: email,
+      resource: "user",
+      targetId: id,
+      targetLabel: email,
       detail: { reason: reason ?? null, banExpiresIn: banExpiresIn ?? null },
     });
     return jsonOk({ id, banned: true });
@@ -59,8 +60,9 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "user.unban",
-      targetUserId: id,
-      targetEmail: email,
+      resource: "user",
+      targetId: id,
+      targetLabel: email,
     });
     return jsonOk({ id, banned: false });
   } catch (error) {

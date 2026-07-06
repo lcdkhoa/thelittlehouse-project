@@ -28,8 +28,9 @@ export async function POST(req: NextRequest, { params }: Params) {
     await logAdminAction({
       actor: admin,
       action: "sessions.revoke",
-      targetUserId: id,
-      targetEmail: target.email,
+      resource: "user",
+      targetId: id,
+      targetLabel: target.email,
     });
     return jsonOk({ id, revoked: true });
   } catch (error) {

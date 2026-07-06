@@ -1,0 +1,68 @@
+/**
+ * Canonical list of every `action` value ever written to `AdminAuditLog`
+ * (via `logAdminAction()` or a direct `prisma.adminAuditLog.create` inside a
+ * transaction). This is the single source of truth for the `/admin/audits`
+ * filter dropdown — `logAdminAction`'s `action` param is typed as
+ * `AdminAuditAction`, so adding a new audit action anywhere in the codebase
+ * fails to compile until it's registered here, which keeps the filter
+ * dropdown from silently drifting out of sync with what's actually logged.
+ * No plain `string` fallback: a typo'd action would otherwise still "work"
+ * (write successfully, just never show up in any filter).
+ */
+export const ADMIN_AUDIT_ACTIONS = [
+  "cert.revoke",
+  "cert.revoke.reject",
+  "course.progress.reset",
+  "discount.create",
+  "discount.delete",
+  "discount.update",
+  "DOWNLOAD",
+  "feature.create",
+  "feature.delete",
+  "feature.update",
+  "impersonate.start",
+  "order.activate",
+  "order.auto-activate",
+  "order.cancel",
+  "password.reset",
+  "plan.create",
+  "plan.delete",
+  "plan.update",
+  "plan_feature.set",
+  "RESTORE",
+  "role.set",
+  "sessions.revoke",
+  "user.ban",
+  "user.delete",
+  "user.unban",
+  "user.update",
+] as const;
+
+export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
+
+/** Canonical `resource` discriminator values for `AdminAuditLog` (D-156). */
+export const ADMIN_AUDIT_RESOURCES = [
+  "user",
+  "plan",
+  "feature",
+  "discount",
+  "order",
+  "certificate",
+  "plan_feature",
+  "course",
+  "course_backup",
+] as const;
+
+export type AdminAuditResource = (typeof ADMIN_AUDIT_RESOURCES)[number];
+
+/**
+ * i18n key suffix for an action value — dots/hyphens aren't valid within a
+ * single translation-key segment (`t()` splits on "."), so `admin.audits`
+ * actions look up `actionLabels.<sanitized>` instead of the raw action string.
+ * Takes `string` (not `AdminAuditAction`) so it also works on action values
+ * read back from the API (already-persisted rows aren't narrowed to the
+ * current union), not just the literal filter dropdown.
+ */
+export function actionLabelKey(action: string): string {
+  return action.toLowerCase().replace(/[.-]/g, "_");
+}
