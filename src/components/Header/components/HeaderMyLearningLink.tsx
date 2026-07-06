@@ -7,15 +7,16 @@ import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
  * "My Learning" header link — the one nav affordance on the otherwise menu-less
- * header. Shown only to signed-in users; hidden on small screens (the avatar
- * dropdown carries the same link there). Renders nothing while the session is
- * resolving, to avoid a flash.
+ * header. Shown only to signed-in non-teacher users (teachers author, they
+ * don't learn — D-150 — so this area is always empty for them); hidden on
+ * small screens (the avatar dropdown carries the same link there). Renders
+ * nothing while the session is resolving, to avoid a flash.
  */
 export default function HeaderMyLearningLink() {
   const { t } = useTranslation();
-  const { isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
 
-  if (isLoading || !isAuthenticated) return null;
+  if (isLoading || !isAuthenticated || user?.role === "teacher") return null;
 
   return (
     <Button

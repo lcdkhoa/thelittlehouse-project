@@ -152,17 +152,19 @@ export default function HeaderAuth() {
             {t("header.manageTeaching")}
           </MenuItem>
         ) : null}
-        <MenuItem
-          onClick={() => {
-            close();
-            router.push("/my-learning");
-          }}
-        >
-          <ListItemIcon>
-            <MenuBookOutlined fontSize="small" />
-          </ListItemIcon>
-          {t("header.myLearning")}
-        </MenuItem>
+        {user.role === "teacher" ? null : (
+          <MenuItem
+            onClick={() => {
+              close();
+              router.push("/my-learning");
+            }}
+          >
+            <ListItemIcon>
+              <MenuBookOutlined fontSize="small" />
+            </ListItemIcon>
+            {t("header.myLearning")}
+          </MenuItem>
+        )}
         <MenuItem
           onClick={() => {
             close();
