@@ -266,6 +266,10 @@ export const hocVui: BrandConfig = {
   assets: {
     favicon: "/brands/hoc-vui/favicon.svg",
     logo: "/brands/hoc-vui/logo.svg",
+    // The client's mascot is a VIDEO (drop the file at this path). The SVG
+    // stays as the static fallback while the file is absent/fails to load,
+    // and for reduced-data contexts.
+    mascotClip: "/brands/hoc-vui/hi.webm",
     mascotImage: "/brands/hoc-vui/mascot.svg",
   },
 

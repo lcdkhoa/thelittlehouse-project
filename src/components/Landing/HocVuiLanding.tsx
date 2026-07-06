@@ -17,8 +17,10 @@ import { Avatar, Box, Button, Divider, Paper, Stack, Typography } from "@mui/mat
 import { alpha, useTheme } from "@mui/material/styles";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import LoginForm from "@/components/Auth/LoginForm";
+import MascotVideo from "@/components/Landing/MascotVideo";
 import UtilityControls from "@/components/Header/components/UtilityControls";
 import { AUTH } from "@/configs/constants";
 import { useTheme as useColorMode } from "@/contexts/ThemeContext";
@@ -37,6 +39,9 @@ export default function HocVuiLanding() {
   const theme = useTheme();
   const { theme: colorMode } = useColorMode();
   const dark = colorMode === "dark";
+  // Prefer the mascot video; drop to the static image if it fails to load.
+  const [clipFailed, setClipFailed] = useState(false);
+  const showClip = Boolean(brand.assets.mascotClip) && !clipFailed;
 
   const heroBg = dark
     ? `linear-gradient(180deg, ${brand.ramps.neutral[950]} 0%, ${brand.ramps.primary[950]} 100%)`
@@ -122,7 +127,7 @@ export default function HocVuiLanding() {
               {t("landing.hocVui.slogan")}
             </Typography>
           </Box>
-          {brand.assets.mascotImage ? (
+          {showClip || brand.assets.mascotImage ? (
             <Box
               sx={{
                 position: "relative",
@@ -130,13 +135,22 @@ export default function HocVuiLanding() {
                 aspectRatio: "320 / 360",
               }}
             >
-              <Image
-                src={brand.assets.mascotImage}
-                alt=""
-                fill
-                priority
-                style={{ objectFit: "contain" }}
-              />
+              {showClip ? (
+                <MascotVideo
+                  src={brand.assets.mascotClip as string}
+                  fallbackSrc={null}
+                  label={`${brand.siteName} mascot`}
+                  onUnavailable={() => setClipFailed(true)}
+                />
+              ) : brand.assets.mascotImage ? (
+                <Image
+                  src={brand.assets.mascotImage}
+                  alt=""
+                  fill
+                  priority
+                  style={{ objectFit: "contain" }}
+                />
+              ) : null}
             </Box>
           ) : null}
         </Stack>
