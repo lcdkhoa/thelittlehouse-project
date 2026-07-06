@@ -1136,8 +1136,16 @@ export const en: Messages = {
       colCourse: "Course",
       colCurrent: "Current lesson",
       colProgress: "Progress",
+      colActions: "Actions",
       notStarted: "Not started",
       empty: "No students are taking your courses yet.",
+      remove: "Unenroll",
+      removeConfirmTitle: "Unenroll student",
+      removeConfirmBody:
+        'You are about to remove {name} from "{course}". Their progress and grades are kept — if they re-enroll, they resume where they left off.',
+      removePending: "Removing…",
+      removeSuccess: "Student unenrolled.",
+      removeFailed: "Could not unenroll. Please try again.",
     },
     common: {
       genericError: "Something went wrong.",

@@ -1124,8 +1124,16 @@ export const vi = {
       colCourse: "Khóa học",
       colCurrent: "Đang học bài",
       colProgress: "Tiến độ",
+      colActions: "Thao tác",
       notStarted: "Chưa bắt đầu",
       empty: "Chưa có học viên nào.",
+      remove: "Hủy ghi danh",
+      removeConfirmTitle: "Hủy ghi danh học viên",
+      removeConfirmBody:
+        'Bạn sắp gỡ {name} khỏi khóa học "{course}". Tiến độ và điểm của học viên vẫn được giữ lại — nếu ghi danh lại, họ sẽ học tiếp từ chỗ cũ.',
+      removePending: "Đang hủy…",
+      removeSuccess: "Đã hủy ghi danh học viên.",
+      removeFailed: "Không thể hủy ghi danh. Vui lòng thử lại.",
     },
     common: {
       genericError: "Đã xảy ra lỗi.",

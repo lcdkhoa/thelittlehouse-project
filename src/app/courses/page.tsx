@@ -151,7 +151,11 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
   //    derived from lesson progress, not certificate presence.
   const recentEnrollments = user
     ? await prisma.enrollment.findMany({
-        where: { userId: user.id },
+        // Scope to courses the learner may still see: a course drafted (or made
+        // private/uninvited) after enrollment must NOT surface in the resume hero
+        // — otherwise the card links to /learn which 404s (mirrors courseListWhere,
+        // the same filter the card grid uses).
+        where: { userId: user.id, course: courseListWhere(user) },
         orderBy: { updatedAt: "desc" },
         take: 8,
         include: {

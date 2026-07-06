@@ -1,24 +1,13 @@
 import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
-import {
-  Box,
-  LinearProgress,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableRow,
-  Typography,
-} from "@mui/material";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import ModernPagination from "@/components/ModernPagination";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import StudentsToolbar from "./components/StudentsToolbar";
+import StudentsTable from "./components/StudentsTable";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -125,6 +114,8 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
     const done = completedByUser.get(e.user.id);
     return {
       id: e.id,
+      userId: e.user.id,
+      courseId: e.course.id,
       name: e.user.name?.trim() || e.user.email,
       email: e.user.email,
       courseTitle: e.course.title,
@@ -149,78 +140,13 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
         courses={courseOptions}
       />
 
-      <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, overflowX: "auto" }}>
-        <Table size="small">
-          <TableHead>
-            <TableRow>
-              <TableCell>{t("teach.students.colStudent")}</TableCell>
-              <TableCell>{t("teach.students.colCourse")}</TableCell>
-              <TableCell>{t("teach.students.colCurrent")}</TableCell>
-              <TableCell sx={{ minWidth: 180 }}>{t("teach.students.colProgress")}</TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={4}>
-                  <Typography variant="body2" color="text.secondary" sx={{ py: 2 }}>
-                    {t("teach.students.empty")}
-                  </Typography>
-                </TableCell>
-              </TableRow>
-            ) : (
-              rows.map((r) => {
-                const pct = r.total > 0 ? Math.round((r.completed / r.total) * 100) : 0;
-                return (
-                  <TableRow key={r.id} hover>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {r.name}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {r.email}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">{r.courseTitle}</Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography
-                        variant="body2"
-                        color={r.currentLesson ? "text.primary" : "text.secondary"}
-                      >
-                        {r.currentLesson ?? t("teach.students.notStarted")}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                        <LinearProgress
-                          variant="determinate"
-                          value={pct}
-                          sx={{ flex: 1, height: 6, borderRadius: 3 }}
-                        />
-                        <Typography variant="caption" color="text.secondary" sx={{ minWidth: 56 }}>
-                          {r.completed}/{r.total}
-                        </Typography>
-                      </Stack>
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
-      </Box>
-
-      <Box sx={{ mt: 2 }}>
-        <ModernPagination
-          page={page}
-          pageSize={PAGE_SIZE}
-          total={total}
-          basePath="/teach/students"
-          params={pageParams}
-        />
-      </Box>
+      <StudentsTable
+        rows={rows}
+        page={page}
+        total={total}
+        pageSize={PAGE_SIZE}
+        params={pageParams}
+      />
     </PageContainer>
   );
 }

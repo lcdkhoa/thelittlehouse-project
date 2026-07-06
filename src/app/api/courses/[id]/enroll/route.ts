@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { assertLearner, requireAuth } from "@/lib/auth";
+import { assertLearner, requireAuth, requirePermission } from "@/lib/auth";
 import { isCourseComplete } from "@/lib/cert-service";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
@@ -90,15 +90,56 @@ export async function POST(req: NextRequest, { params }: Params) {
 }
 
 // ─── DELETE /api/courses/[id]/enroll ──────────────────────────────────────────
-// Unenroll the current user (D-150). Coursera-style: only the Enrollment row is
+// Unenroll a learner (D-150). Coursera-style: only the Enrollment row is
 // removed — LessonProgress / QuizAttempt / notes are kept, so re-enrolling
-// resumes where the learner left off. Refused with 409 once the course is
-// completed (100% required lessons, or an issued non-revoked certificate).
+// resumes where the learner left off.
+//
+// Two modes:
+//   • self-unenroll (default): the current user leaves. Refused with 409 once
+//     the course is completed (100% required lessons, or an issued non-revoked
+//     certificate).
+//   • staff removal (`?userId=<studentId>`): an admin or the course teaching
+//     team (owner/co-teacher) removes another learner from the roster. No
+//     completion guard — staff may remove anyone.
 // Idempotent: deleting a non-existent enrollment is a no-op, not an error.
 export async function DELETE(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
+
+    // Staff removal: a teacher/admin unenrolls a specific student off the roster.
+    const targetUserId = new URL(req.url).searchParams.get("userId");
+    if (targetUserId && targetUserId !== user.id) {
+      // admin bypass + owner/co-teacher for this course (throws AuthError otherwise).
+      await requirePermission(req, "delete", "course", { courseId });
+      const removed = await prisma.enrollment.deleteMany({
+        where: { userId: targetUserId, courseId },
+      });
+      if (removed.count === 0) return jsonOk({ removed: false });
+
+      // Best-effort: let the removed learner know. Never fail the removal over it.
+      try {
+        const course = await prisma.course.findUnique({
+          where: { id: courseId },
+          select: { title: true },
+        });
+        if (course) {
+          await createTransactionalNotification({
+            userId: targetUserId,
+            title: "Bạn đã bị hủy ghi danh",
+            body: `Bạn đã được gỡ khỏi khóa học "${course.title}".`,
+            ctaUrl: `/courses`,
+            icon: "PersonRemoveOutlined",
+            data: { courseId },
+            createdBy: user.id,
+          });
+        }
+      } catch (err) {
+        console.error("[unenroll:staff] student notification failed:", err);
+      }
+
+      return jsonOk({ removed: true });
+    }
 
     const enrollment = await prisma.enrollment.findUnique({
       where: { userId_courseId: { userId: user.id, courseId } },
