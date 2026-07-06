@@ -19,6 +19,7 @@ export default function AdminNav() {
         { href: "/admin/discounts", label: t("admin.nav.discounts") },
         { href: "/admin/orders", label: t("admin.nav.orders") },
         { href: "/admin/certificates", label: t("admin.nav.certificates") },
+        { href: "/admin/course-backup-logs", label: t("admin.nav.courseBackupLogs") },
       ]}
     />
   );

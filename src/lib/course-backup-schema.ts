@@ -1,0 +1,135 @@
+import { z } from "zod";
+import {
+  assignmentSchema,
+  COMPLETION_RULES,
+  LESSON_TYPES,
+  mediaFields,
+  QUESTION_TYPES,
+  questionDataSchema,
+} from "@/lib/validation";
+
+/**
+ * Shape of the downloadable/restorable course backup file (D-155,
+ * docs/superpowers/specs/2026-07-06-course-backup-restore-design.md).
+ *
+ * Every id here is the REAL production id at export time — restore relies on
+ * these being stable to diff-sync against the live course without breaking
+ * learner-facing FKs (LessonProgress/QuizAttempt/DiscussionMessage/ModuleUnlock
+ * all cascade off Lesson/Module; Submission cascades off Assignment).
+ *
+ * Deliberately does NOT re-run the full authoring-time business rules from
+ * `quizSchema` (FILL_BLANK marker matching, MATCHING pair count, CHART
+ * presence) — a backup is data that was already valid when it was saved, so
+ * restore only needs structural/type validation, not re-deriving those
+ * authoring UX guards.
+ */
+
+export const BACKUP_VERSION = 1;
+
+// Sanity caps — bound transaction size / JSON.parse cost, not business limits.
+const MAX_MODULES = 100;
+const MAX_SECTIONS_PER_MODULE = 50;
+const MAX_LESSONS_PER_MODULE = 200;
+const MAX_QUESTIONS_PER_QUIZ = 200;
+const MAX_OPTIONS_PER_QUESTION = 20;
+
+const id = z.string().min(1);
+
+const backupOptionSchema = z
+  .object({
+    id,
+    text: z.string().trim().min(1),
+    isCorrect: z.boolean(),
+    sortOrder: z.number().int(),
+    ...mediaFields,
+  })
+  .strict();
+
+const backupQuestionSchema = z
+  .object({
+    id,
+    prompt: z.string().trim().min(1),
+    type: z.enum(QUESTION_TYPES),
+    explanation: z.string().nullable().optional(),
+    points: z.number().int().positive(),
+    sortOrder: z.number().int(),
+    atSeconds: z.number().int().min(0).nullable().optional(),
+    data: questionDataSchema.nullable(),
+    options: z.array(backupOptionSchema).max(MAX_OPTIONS_PER_QUESTION),
+    ...mediaFields,
+  })
+  .strict();
+
+const backupQuizSchema = z
+  .object({
+    id,
+    passingScore: z.number().int().min(0).max(100),
+    required: z.boolean(),
+    timeLimitSeconds: z.number().int().min(0).max(86400).nullable(),
+    shuffleQuestions: z.boolean(),
+    shuffleOptions: z.boolean(),
+    poolSize: z.number().int().min(1).nullable(),
+    questions: z.array(backupQuestionSchema).max(MAX_QUESTIONS_PER_QUIZ),
+  })
+  .strict();
+
+// Reuse the live assignment shape (no business-rule drift) + an id.
+const backupAssignmentSchema = assignmentSchema.extend({ id }).strict();
+
+const backupLessonSchema = z
+  .object({
+    id,
+    sectionId: id.nullable(),
+    title: z.string().trim().min(1),
+    type: z.enum(LESSON_TYPES),
+    sortOrder: z.number().int(),
+    optional: z.boolean(),
+    estimatedMinutes: z.number().int().positive().nullable(),
+    videoUrl: z.string().nullable(),
+    completionRule: z.enum(COMPLETION_RULES),
+    completionThreshold: z.number().int().positive().nullable(),
+    completionEnforced: z.boolean(),
+    // Tiptap block JSON, READING/ASSIGNMENT lessons only; omitted otherwise.
+    content: z.unknown().optional(),
+    quiz: backupQuizSchema.nullable().optional(),
+    assignment: backupAssignmentSchema.nullable().optional(),
+  })
+  .strict();
+
+const backupSectionSchema = z
+  .object({
+    id,
+    title: z.string().trim().min(1),
+    sortOrder: z.number().int(),
+  })
+  .strict();
+
+const backupModuleSchema = z
+  .object({
+    id,
+    title: z.string().trim().min(1),
+    summary: z.string().nullable(),
+    sortOrder: z.number().int(),
+    // Already-hashed value (or null) — restore writes it back verbatim, never
+    // re-hashes, so no plaintext password ever appears in the file.
+    passwordHash: z.string().nullable(),
+    availableFrom: z.coerce.date().nullable(),
+    availableUntil: z.coerce.date().nullable(),
+    sections: z.array(backupSectionSchema).max(MAX_SECTIONS_PER_MODULE),
+    lessons: z.array(backupLessonSchema).max(MAX_LESSONS_PER_MODULE),
+  })
+  .strict();
+
+export const courseBackupSchema = z
+  .object({
+    version: z.literal(BACKUP_VERSION),
+    courseId: id,
+    courseTitle: z.string(),
+    exportedAt: z.string(),
+    modules: z.array(backupModuleSchema).max(MAX_MODULES),
+  })
+  .strict();
+
+export type CourseBackup = z.infer<typeof courseBackupSchema>;
+export type CourseBackupModule = CourseBackup["modules"][number];
+export type CourseBackupLesson = CourseBackupModule["lessons"][number];

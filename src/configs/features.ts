@@ -217,6 +217,15 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Teaching,
   },
+  // Whether a course OWNER may download a full course backup (structure +
+  // content, no student data) and restore it back into the same course.
+  // Owner-only (not co-teachers), gated on the owner's tier. Ultra only.
+  course_backup_restore: {
+    key: "course_backup_restore",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Authoring,
+  },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;

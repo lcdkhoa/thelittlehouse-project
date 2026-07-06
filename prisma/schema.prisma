@@ -554,6 +554,27 @@ model AdminAuditLog {
   @@schema("littlehouse")
 }
 
+// Narrow audit trail for course backup download / restore actions (owner-only,
+// Ultra-gated feature). Denormalized like AdminAuditLog — no FK relations —
+// so the log survives course/user deletion. See
+// docs/superpowers/specs/2026-07-06-course-backup-restore-design.md.
+model CourseBackupAuditLog {
+  id          String   @id @default(cuid())
+  courseId    String
+  courseTitle String
+  actorId     String
+  actorEmail  String
+  action      String // "DOWNLOAD" | "RESTORE"
+  detail      Json?
+  createdAt   DateTime @default(now())
+
+  @@index([courseId])
+  @@index([actorId])
+  @@index([action])
+  @@map("course_backup_audit_logs")
+  @@schema("littlehouse")
+}
+
 // Per-learner viewing preferences for a course (theme/background/reading), saved
 // to the account so they sync across devices. See Decision Log D-40.
 model CourseSetting {

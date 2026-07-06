@@ -27,6 +27,7 @@ import {
   RestartAltOutlined,
   RocketLaunchOutlined,
   ScheduleOutlined,
+  SettingsBackupRestoreOutlined,
   SettingsOutlined,
   SmartDisplayOutlined,
   ViewModuleOutlined,
@@ -96,6 +97,7 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import CertificateSettings from "./CertificateSettings";
+import CourseBackupSettings from "./CourseBackupSettings";
 import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 import type { CourseAccentKey } from "@/configs/course-accents";
@@ -370,6 +372,7 @@ export default function CourseEditor({
 
   const [infoOpen, setInfoOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+  const [backupOpen, setBackupOpen] = useState(false);
 
   // ── Series picker (D-147, owner-only) ──
   const [seriesOptions, setSeriesOptions] = useState<
@@ -628,6 +631,16 @@ export default function CourseEditor({
               onClick={() => setCertOpen(true)}
             >
               {t("certs.sectionTitle")}
+            </Button>
+          ) : null}
+          {isOwner ? (
+            <Button
+              size="small"
+              variant="outlined"
+              startIcon={<SettingsBackupRestoreOutlined />}
+              onClick={() => setBackupOpen(true)}
+            >
+              {t("teach.backup.sectionTitle")}
             </Button>
           ) : null}
           <Button
@@ -1041,6 +1054,22 @@ export default function CourseEditor({
         }
       >
         <CertificateSettings courseId={course.id} />
+      </ModernFormDrawer>
+
+      {/* ── Backup & Restore drawer (owner-only, Ultra) ── */}
+      <ModernFormDrawer
+        open={backupOpen}
+        onClose={() => setBackupOpen(false)}
+        title={t("teach.backup.sectionTitle")}
+        footer={
+          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" onClick={() => setBackupOpen(false)}>
+              {t("common.close")}
+            </Button>
+          </Stack>
+        }
+      >
+        <CourseBackupSettings courseId={course.id} />
       </ModernFormDrawer>
 
       {/* ── Classroom drawer ── */}

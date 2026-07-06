@@ -203,7 +203,8 @@ export const courseSettingSchema = z.object({
 // mirror the DB columns; both must be set together (enforced by mediaRefine).
 // mediaUrl = Cloudinary image OR YouTube/Vimeo/direct video URL.
 export const MEDIA_KINDS = ["IMAGE", "VIDEO"] as const;
-const mediaFields = {
+// Exported for reuse by course-backup-schema.ts (question/option media fields).
+export const mediaFields = {
   mediaUrl: z.string().trim().url().max(2048).nullable().optional(),
   mediaKind: z.enum(MEDIA_KINDS).nullable().optional(),
 };
@@ -299,7 +300,9 @@ const chartDataSchema = z
       issue("labels must be unique across series and distractors", ["distractors"]);
   });
 
-const questionDataSchema = z
+// Exported so course-backup-schema.ts can validate a question's `data` payload
+// on restore without duplicating the blanks/pairs/chart shape here.
+export const questionDataSchema = z
   .object({
     blanks: z.array(z.object({ accept: z.array(z.string().trim().min(1)).min(1) })).optional(),
     pairs: z

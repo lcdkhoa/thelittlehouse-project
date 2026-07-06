@@ -244,6 +244,16 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "course_backup_restore",
+    name: "Sao lưu & khôi phục khóa học",
+    category: "Soạn thảo",
+    icon: "SettingsBackupRestoreOutlined",
+    order: 21,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -297,6 +307,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     live_sessions: { enabled: true },
     quiz_media: { enabled: true },
     interactive_chart: { enabled: true },
+    course_backup_restore: { enabled: true },
   },
 };
 
