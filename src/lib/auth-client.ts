@@ -9,7 +9,10 @@ import { adminClient, magicLinkClient, oneTimeTokenClient } from "better-auth/cl
  * `src/contexts/AuthContext.tsx` — prefer `useAuth()` there for shared state.
  */
 export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_APP_URL ?? undefined,
+  // No baseURL: the client must call /api/auth on the origin the user is on.
+  // The app serves every brand domain (D-154), so pinning NEXT_PUBLIC_APP_URL
+  // here would make brand domains fetch cross-origin (CORS) and set the
+  // session cookie on the wrong domain.
   plugins: [adminClient(), magicLinkClient(), oneTimeTokenClient()],
 });
 
