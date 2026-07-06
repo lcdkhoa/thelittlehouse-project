@@ -21,7 +21,10 @@ import { prisma } from "@/lib/prisma";
  * anywhere else that lists courses for a viewer.
  *   admin  → everything
  *   anon   → PUBLIC only
- *   user   → PUBLIC, owned (any visibility), enrolled, or PRIVATE-and-invited
+ *   user   → PUBLIC, owned (any visibility), enrolled (unless DRAFT), or
+ *            PRIVATE-and-invited
+ * DRAFT is owner/admin-only per canViewCourse — an enrollment or invite from
+ * before the course was drafted must not keep surfacing it in listings.
  */
 export function courseListWhere(
   user: { id: string; email: string; role: string } | null,
@@ -32,7 +35,7 @@ export function courseListWhere(
     OR: [
       { visibility: "PUBLIC" },
       { ownerId: user.id },
-      { enrollments: { some: { userId: user.id } } },
+      { visibility: { not: "DRAFT" }, enrollments: { some: { userId: user.id } } },
       { visibility: "PRIVATE", invites: { some: { email: user.email } } },
     ],
   };

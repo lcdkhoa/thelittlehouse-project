@@ -16,7 +16,15 @@ export async function GET(req: NextRequest) {
 
     const [enrollments, certs] = await Promise.all([
       prisma.enrollment.findMany({
-        where: { userId: authUser.id },
+        // DRAFT is owner/admin-only (canViewCourse) — a course drafted after
+        // enrollment must not keep surfacing its certificate/history here.
+        where: {
+          userId: authUser.id,
+          course:
+            authUser.role === "admin"
+              ? {}
+              : { OR: [{ visibility: { not: "DRAFT" } }, { ownerId: authUser.id }] },
+        },
         select: {
           enrolledAt: true,
           course: {

@@ -26,7 +26,10 @@ export async function getMyLearning(): Promise<{
       select: { courseId: true },
     }),
     prisma.enrollment.findMany({
-      where: { userId: user.id },
+      // A course drafted after enrollment is owner/admin-only (canViewCourse) —
+      // exclude it here too, since every card here links into /learn and would
+      // otherwise 404 on click.
+      where: { userId: user.id, course: { visibility: { not: "DRAFT" } } },
       orderBy: { updatedAt: "desc" },
       select: {
         lastLessonId: true,
