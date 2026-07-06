@@ -95,7 +95,8 @@ export function proxy(request: NextRequest) {
 // Run middleware for all non-static, non-API frontend paths.
 export const config = {
   matcher: [
-    // Exclude Next.js internals and common static paths.
-    "/((?!_next/|favicon.ico|icon.ico|fonts/|images/|clips/|public/|api/).*)",
+    // Exclude Next.js internals and common static paths (brands/ = per-brand
+    // logo/mascot assets, D-154 — they must load on the signed-out landing).
+    "/((?!_next/|favicon.ico|icon.ico|fonts/|images/|clips/|brands/|public/|api/).*)",
   ],
 };
