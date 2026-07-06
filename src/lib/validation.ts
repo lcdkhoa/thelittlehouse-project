@@ -707,6 +707,80 @@ export const checkoutSchema = z.object({
   planKey: z.string(),
   interval: z.enum(["MONTH", "YEAR"]),
   provider: z.enum(["MOMO", "VNPAY", "VIETQR"]),
+  // Optional discount code (D-153) — server re-resolves and reprices; the
+  // client never sends amounts.
+  discountCode: z.string().trim().min(1).max(64).optional(),
+});
+
+// ─── Discounts (D-153) ────────────────────────────────────────────────────────
+const discountCodeRe = /^[A-Za-z0-9_-]{4,32}$/;
+
+// Cross-field rules shared by create and (merged) update: PERCENT is 1–99 so a
+// code can never zero an order (the core also clamps to MIN_ORDER_TOTAL);
+// maxDiscountAmount is a PERCENT-only concept; windows must be ordered.
+const discountRules = (
+  d: {
+    type?: "PERCENT" | "FIXED";
+    value?: number;
+    maxDiscountAmount?: number | null;
+    startsAt?: Date | null;
+    endsAt?: Date | null;
+  },
+  ctx: z.RefinementCtx,
+) => {
+  if (d.type === "PERCENT" && d.value != null && d.value > 99) {
+    ctx.addIssue({ code: "custom", path: ["value"], message: "PERCENT value must be 1–99" });
+  }
+  if (d.type === "FIXED" && d.maxDiscountAmount != null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["maxDiscountAmount"],
+      message: "maxDiscountAmount applies to PERCENT discounts only",
+    });
+  }
+  if (d.startsAt && d.endsAt && d.endsAt <= d.startsAt) {
+    ctx.addIssue({ code: "custom", path: ["endsAt"], message: "endsAt must be after startsAt" });
+  }
+};
+
+const discountBase = z.object({
+  // Phase 1: the admin console only creates typed codes; AUTO campaigns are
+  // Phase 2 — the schema fails closed on anything else.
+  kind: z.literal("CODE").optional(),
+  code: z.string().trim().regex(discountCodeRe, "code: 4–32 letters, digits, _ or -"),
+  name: z.string().trim().min(1, "name is required"),
+  type: z.enum(["PERCENT", "FIXED"]),
+  value: z.number().int().min(1),
+  maxDiscountAmount: z.number().int().min(1).nullable().optional(),
+  minOrderAmount: z.number().int().min(1).nullable().optional(),
+  planKeys: z.array(z.string().trim().min(1)).optional(),
+  intervals: z.array(z.enum(["MONTH", "YEAR"])).optional(),
+  startsAt: z.coerce.date().nullable().optional(),
+  endsAt: z.coerce.date().nullable().optional(),
+  maxRedemptions: z.number().int().min(1).nullable().optional(),
+  maxRedemptionsPerUser: z.number().int().min(1).nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const discountCreateSchema = discountBase.superRefine(discountRules);
+export const discountUpdateSchema = discountBase.partial().superRefine(discountRules);
+// PATCH merges the DB row with the patch and re-checks the cross-field rules
+// here (a partial alone can't see e.g. an existing PERCENT type when only
+// `value` changes).
+export const discountConsistencySchema = z
+  .object({
+    type: z.enum(["PERCENT", "FIXED"]),
+    value: z.number().int().min(1),
+    maxDiscountAmount: z.number().int().nullable(),
+    startsAt: z.date().nullable(),
+    endsAt: z.date().nullable(),
+  })
+  .superRefine(discountRules);
+
+export const discountValidatePreviewSchema = z.object({
+  code: z.string().trim().min(1).max(64),
+  planKey: z.string(),
+  interval: z.enum(["MONTH", "YEAR"]),
 });
 
 export const downgradeSchema = z.object({

@@ -32,6 +32,8 @@ export async function GET(req: NextRequest, { params }: Params) {
       planKey: order.planKey,
       interval: order.interval,
       amount: order.amount,
+      originalAmount: order.originalAmount,
+      discountAmount: order.discountAmount,
       provider: order.provider,
       status: order.status,
       expiresAt: order.expiresAt,

@@ -18,6 +18,8 @@ interface OrderData {
   orderCode: string;
   planKey: string;
   amount: number;
+  originalAmount?: number | null;
+  discountAmount?: number;
   provider: string;
   status: string;
   expiresAt: string | null; // null for VietQR (no auto-expiry)
@@ -356,6 +358,14 @@ function OrderDetailInner() {
                     <Typography sx={{ fontWeight: 800, color: "primary.main", fontSize: "1.1rem" }}>
                       {formatVnd(order.amount, locale)}
                     </Typography>
+                    {(order.discountAmount ?? 0) > 0 && order.originalAmount != null && (
+                      <Typography variant="caption" sx={{ color: "success.main", fontWeight: 600 }}>
+                        {t("payment.order.discountApplied", {
+                          amount: formatVnd(order.discountAmount ?? 0, locale),
+                          original: formatVnd(order.originalAmount, locale),
+                        })}
+                      </Typography>
+                    )}
                   </Stack>
                   <ModernCopyButton
                     value={order.amount.toString()}

@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Box, Button, Card, CardContent, Stack, Typography } from "@mui/material";
+import { Box, Button, Card, CardContent, Divider, Stack, Typography } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFetch } from "@/lib/api-fetch";
 import { authClient } from "@/lib/auth-client";
@@ -44,6 +46,18 @@ export default function UpgradeForm({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
 
+  // Discount code (D-153). The preview endpoint returns server-computed
+  // amounts; checkout re-validates the code itself, so this is display-only.
+  const [codeInput, setCodeInput] = useState("");
+  const [applying, setApplying] = useState(false);
+  const [discountError, setDiscountError] = useState<string | null>(null);
+  const [applied, setApplied] = useState<{
+    code: string;
+    originalAmount: number;
+    discountAmount: number;
+    finalAmount: number;
+  } | null>(null);
+
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -65,9 +79,39 @@ export default function UpgradeForm({
         return t("upgrade.errors.planNotFound");
       case "PRICE_NOT_FOUND":
         return t("upgrade.errors.priceNotFound");
+      case "INVALID_CODE":
+        return t("upgrade.discount.invalid");
       default:
         return code;
     }
+  };
+
+  const applyCode = async () => {
+    const code = codeInput.trim();
+    if (!code) return;
+    setApplying(true);
+    setDiscountError(null);
+    try {
+      const res = await apiFetch("/api/payments/discounts/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, planKey, interval: "MONTH" }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error("invalid");
+      setApplied(json.data);
+    } catch {
+      setApplied(null);
+      setDiscountError(t("upgrade.discount.invalid"));
+    } finally {
+      setApplying(false);
+    }
+  };
+
+  const removeCode = () => {
+    setApplied(null);
+    setCodeInput("");
+    setDiscountError(null);
   };
 
   const handleCheckout = async () => {
@@ -81,6 +125,7 @@ export default function UpgradeForm({
           planKey,
           interval: "MONTH",
           provider,
+          ...(applied ? { discountCode: applied.code } : {}),
         }),
       });
 
@@ -201,11 +246,96 @@ export default function UpgradeForm({
                 >
                   {planName}
                 </Typography>
-                <Typography variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
-                  {formatVnd(amount, locale)}
-                  {t("pricing.perMonth").toLowerCase()}
-                </Typography>
+                {applied ? (
+                  <Stack spacing={0.5} sx={{ mt: 1 }}>
+                    <Typography
+                      variant="h6"
+                      sx={{
+                        fontWeight: 500,
+                        color: "text.secondary",
+                        textDecoration: "line-through",
+                      }}
+                    >
+                      {formatVnd(applied.originalAmount, locale)}
+                      {t("pricing.perMonth").toLowerCase()}
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>
+                      {t("upgrade.discount.amountOff", { code: applied.code })}: −
+                      {formatVnd(applied.discountAmount, locale)}
+                    </Typography>
+                    <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                      {t("upgrade.discount.total")}: {formatVnd(applied.finalAmount, locale)}
+                      {t("pricing.perMonth").toLowerCase()}
+                    </Typography>
+                  </Stack>
+                ) : (
+                  <Typography variant="h5" sx={{ fontWeight: 700, mt: 1 }}>
+                    {formatVnd(amount, locale)}
+                    {t("pricing.perMonth").toLowerCase()}
+                  </Typography>
+                )}
               </Box>
+
+              {/* Discount code (D-153) */}
+              <Box>
+                <Typography
+                  variant="subtitle2"
+                  color="text.secondary"
+                  sx={{ textTransform: "uppercase", fontWeight: 700, mb: 2 }}
+                >
+                  {t("upgrade.discount.label")}
+                </Typography>
+                {applied ? (
+                  <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
+                    <ModernAlert severity="success" sx={{ flex: 1, m: 0 }}>
+                      {t("upgrade.discount.applied", { code: applied.code })}
+                    </ModernAlert>
+                    <Button color="inherit" onClick={removeCode} disabled={submitting}>
+                      {t("upgrade.discount.remove")}
+                    </Button>
+                  </Stack>
+                ) : (
+                  <Stack direction="row" spacing={2} sx={{ alignItems: "flex-start" }}>
+                    <ModernTextField
+                      value={codeInput}
+                      placeholder={t("upgrade.discount.placeholder")}
+                      error={discountError !== null}
+                      helperText={discountError}
+                      onChange={(e) => {
+                        setCodeInput(e.target.value.toUpperCase());
+                        setDiscountError(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          applyCode();
+                        }
+                      }}
+                      slotProps={{
+                        input: {
+                          startAdornment: (
+                            <LocalOfferOutlinedIcon
+                              fontSize="small"
+                              sx={{ mr: 1, color: "text.secondary" }}
+                            />
+                          ),
+                        },
+                      }}
+                      fullWidth
+                    />
+                    <Button
+                      variant="outlined"
+                      onClick={applyCode}
+                      disabled={applying || codeInput.trim().length === 0}
+                      sx={{ flexShrink: 0, py: 1 }}
+                    >
+                      {t("upgrade.discount.apply")}
+                    </Button>
+                  </Stack>
+                )}
+              </Box>
+
+              <Divider />
 
               {prorationPreview && (
                 <ModernAlert severity="success">

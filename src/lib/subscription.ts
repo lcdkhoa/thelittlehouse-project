@@ -68,6 +68,17 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
     data: { tier: result.tier, tierExpiresAt: result.expiresAt, expiryReminderFor: null },
   });
   await tx.order.update({ where: { id: order.id }, data: { appliedAt: now } });
+  // Discount redemption is consumed here — the single chokepoint all three
+  // PENDING→PAID paths (gateway IPN, VietQR webhook, admin confirm) share
+  // (D-153). Unconditional increment: the money was already received at the
+  // discounted price, so PAID-time can only count, not reject; the gate is
+  // checkout/validate-time. Canceled/expired orders never reach this.
+  if (order.discountId) {
+    await tx.discount.update({
+      where: { id: order.discountId },
+      data: { redemptionCount: { increment: 1 } },
+    });
+  }
   await tx.subscriptionEvent.create({
     data: {
       userId: user.id,

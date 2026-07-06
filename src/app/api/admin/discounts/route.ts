@@ -1,0 +1,43 @@
+import type { NextRequest } from "next/server";
+import { handleApiError, jsonOk } from "@/lib/api-helpers";
+import { requireAdmin } from "@/lib/auth";
+import { logAdminAction } from "@/lib/admin-audit";
+import { normalizeDiscountCode } from "@/lib/discount-core";
+import { prisma } from "@/lib/prisma";
+import { discountCreateSchema } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  try {
+    await requireAdmin(req);
+    // _count.orders drives the delete guard in the admin UI (referenced
+    // discounts can only be soft-disabled).
+    const discounts = await prisma.discount.findMany({
+      orderBy: { createdAt: "desc" },
+      include: { _count: { select: { orders: true } } },
+    });
+    return jsonOk(discounts);
+  } catch (error) {
+    return handleApiError(error, "GET /api/admin/discounts");
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const admin = await requireAdmin(req);
+    const { code, ...data } = discountCreateSchema.parse(await req.json());
+    const discount = await prisma.discount.create({
+      data: { ...data, kind: "CODE", code: normalizeDiscountCode(code) },
+    });
+    await logAdminAction({
+      actor: admin,
+      action: "discount.create",
+      detail: { discountId: discount.id, code: discount.code },
+    });
+    return jsonOk(discount, 201);
+  } catch (error) {
+    return handleApiError(error, "POST /api/admin/discounts");
+  }
+}

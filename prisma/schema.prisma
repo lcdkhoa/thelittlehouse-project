@@ -160,6 +160,35 @@ model PlanPrice {
   @@schema("littlehouse")
 }
 
+// Admin-managed discount (D-153). kind CODE = buyer types the code at checkout;
+// kind AUTO = campaign auto-applied when the order matches scope + window (Phase 2
+// UI — the resolver already accepts both). Exactly ONE discount per order (no
+// stacking, best-for-buyer wins). Pure math lives in src/lib/discount-core.ts.
+model Discount {
+  id                    String    @id @default(cuid())
+  kind                  String    @default("CODE")   // "CODE" | "AUTO"
+  code                  String?   @unique            // CODE only; stored UPPERCASE
+  name                  String                       // internal label (admin list)
+  type                  String                       // "PERCENT" | "FIXED"
+  value                 Int                          // PERCENT: 1–99; FIXED: VND
+  maxDiscountAmount     Int?                         // PERCENT only: cap on the VND reduction
+  minOrderAmount        Int?                         // minimum order total to qualify
+  planKeys              String[]  @default([])       // empty = all plans
+  intervals             String[]  @default([])       // empty = all intervals ("MONTH"/"YEAR")
+  startsAt              DateTime?
+  endsAt                DateTime?
+  maxRedemptions        Int?                         // total cap; null = unlimited
+  maxRedemptionsPerUser Int?                         // per-buyer cap; null = unlimited
+  redemptionCount       Int       @default(0)        // consumed at PENDING→PAID (applySubscriptionForOrder)
+  isActive              Boolean   @default(true)     // soft-disable; hard delete blocked once referenced
+  orders                Order[]
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  @@index([isActive])
+  @@map("discounts")
+  @@schema("littlehouse")
+}
+
 // One purchase attempt. State machine: PENDING → PAID | FAILED | EXPIRED | CANCELED.
 model Order {
   id            String    @id @default(cuid())
@@ -168,8 +197,14 @@ model Order {
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   planKey       String
   interval      String                       // "MONTH" | "YEAR"
-  amount        Int                           // VND, server-computed snapshot
+  amount        Int                           // VND, server-computed snapshot — FINAL payable (post-discount)
   currency      String    @default("VND")
+  // Discount snapshot (D-153): frozen at checkout so later edits to the Discount
+  // never rewrite order history. amount = originalAmount − discountAmount.
+  discountId     String?
+  discount       Discount? @relation(fields: [discountId], references: [id], onDelete: SetNull)
+  originalAmount Int?                          // pre-discount price; null = no discount
+  discountAmount Int       @default(0)
   provider      String                        // "MOMO" | "VNPAY" | "VIETQR"
   status        String    @default("PENDING")
   gatewayTxnRef String?
