@@ -221,12 +221,6 @@ export const en: Messages = {
       wrongCurrent: "Current password is incorrect.",
       changing: "Updating…",
     },
-    appearance: {
-      title: "Appearance",
-      description: "Personalize the way the application appears through theming controls.",
-      light: "Light mode",
-      dark: "Dark mode",
-    },
     payment: {
       subtitle: "Review your active plan details and transaction logs.",
       // Student view — subscriptions gate teacher/authoring features, so there is
@@ -331,8 +325,6 @@ export const en: Messages = {
     credential: "Credential ID",
   },
   header: {
-    switchToLight: "Switch to light mode",
-    switchToDark: "Switch to dark mode",
     manageTeaching: "Manage teaching",
     admin: "Admin",
     account: "Account",
@@ -1115,10 +1107,6 @@ export const en: Messages = {
       reset: "Reset",
       language: "Language",
       lang: { vi: "Tiếng Việt", en: "English" },
-      theme: "Theme",
-      themeSystem: "System",
-      themeLight: "Light",
-      themeDark: "Dark",
       background: "Content background",
       bgNone: "None",
       bgColor: "Color",

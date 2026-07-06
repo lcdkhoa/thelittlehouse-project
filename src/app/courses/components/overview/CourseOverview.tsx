@@ -81,18 +81,15 @@ export default function CourseOverview({
       />
       {/* ─── Hero ─── */}
       <Box
-        sx={(theme) => ({
+        sx={{
           borderRadius: `${tokens.radius.xl}px`,
           border: "1px solid",
           borderColor: "divider",
           background: "var(--lh-hero-gradient)",
-          borderTop: accent ? `4px solid ${accent.light.main}` : undefined,
-          ...theme.applyStyles("dark", {
-            borderTopColor: accent ? accent.dark.main : undefined,
-          }),
+          borderTop: accent ? `4px solid ${accent.main}` : undefined,
           p: { xs: 3, md: 5 },
           overflow: "hidden",
-        })}
+        }}
       >
         <Grid container spacing={4} sx={{ alignItems: "center" }}>
           <Grid size={{ xs: 12, md: course.coverImage ? 7 : 12 }}>

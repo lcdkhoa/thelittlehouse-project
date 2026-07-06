@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Box } from "@mui/material";
 import { redirect } from "next/navigation";
-// TEMP (remove later): AppearanceSection hidden while dark mode is disabled site-wide.
-// import AppearanceSection from "@/components/Auth/AppearanceSection";
 import ChangePasswordSection from "@/components/Auth/ChangePasswordSection";
 import DevicesSection from "@/components/Auth/DevicesSection";
 import ProfileSection from "@/components/Auth/ProfileSection";
@@ -45,10 +43,6 @@ export default async function AccountProfilePage({
       <PageHeader title={t("account.profile.title")} subtitle={t("account.profile.subtitle")} />
       <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
         <ProfileSection />
-        {/* TEMP (remove later): dark mode disabled site-wide (owner decision,
-            2026-07-06) — hide the light/dark appearance control. Restore
-            <AppearanceSection /> to re-enable. */}
-        {/* <AppearanceSection /> */}
         <ChangePasswordSection />
         <DevicesSection />
       </Box>

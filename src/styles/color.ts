@@ -1,6 +1,6 @@
 // ─── Compatibility shim over the 3-tier token system (D-125) ─────────────────
-// Tier 1 (primitive ramps/scales) lives in `brand.config.ts`; tier 2 (semantic
-// light/dark maps) lives in `semantic.ts`. This module preserves the historic
+// Tier 1 (primitive ramps/scales) lives in `brand.config.ts`; tier 2 (the
+// semantic map) lives in `semantic.ts`. This module preserves the historic
 // `tokens` / `color` export shape so existing imports keep working.
 //
 // NOTE: the legacy ramp names below (`indigo`, `amber`, `mint`, …) are
@@ -11,7 +11,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { fonts, layout, motion, radius, ramps, space } from "./brand.config";
-import { semantic } from "./semantic";
 
 export const tokens = {
   // Role-named ramps (preferred).
@@ -43,7 +42,4 @@ export const color = {
   black: "#000000",
   white: "#FFFFFF",
   tokens,
-
-  light: semantic.light,
-  dark: semantic.dark,
 } as const;

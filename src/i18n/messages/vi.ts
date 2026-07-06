@@ -220,12 +220,6 @@ export const vi = {
       wrongCurrent: "Mật khẩu hiện tại không đúng.",
       changing: "Đang cập nhật…",
     },
-    appearance: {
-      title: "Giao diện",
-      description: "Tùy chỉnh màu sắc hiển thị của ứng dụng.",
-      light: "Nền sáng",
-      dark: "Nền tối",
-    },
     payment: {
       subtitle: "Xem thông tin gói hiện tại và lịch sử giao dịch.",
       studentSubtitle: "Trạng thái gói đăng ký.",
@@ -327,8 +321,6 @@ export const vi = {
     credential: "Mã chứng chỉ",
   },
   header: {
-    switchToLight: "Đổi sang nền sáng",
-    switchToDark: "Đổi sang nền tối",
     manageTeaching: "Quản lý giảng dạy",
     admin: "Quản trị",
     account: "Tài khoản",
@@ -1103,10 +1095,6 @@ export const vi = {
       reset: "Khôi phục gốc",
       language: "Ngôn ngữ",
       lang: { vi: "Tiếng Việt", en: "English" },
-      theme: "Giao diện",
-      themeSystem: "Hệ thống",
-      themeLight: "Nền sáng",
-      themeDark: "Nền tối",
       background: "Màu nền",
       bgNone: "Không",
       bgColor: "Theo màu",

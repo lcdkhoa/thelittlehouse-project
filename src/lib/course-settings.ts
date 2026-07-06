@@ -1,11 +1,10 @@
 /**
- * Per-learner course viewing preferences (theme/background/reading layout),
+ * Per-learner course viewing preferences (background/reading layout),
  * persisted server-side per (user, course). Shared by the API, the player page,
  * and the client settings context — keep it free of server-only imports.
  */
 
 export interface CourseSettings {
-  theme: "light" | "dark" | null; // null = inherit the global theme
   bgType: "none" | "color" | "image";
   bgColor: string | null;
   bgImage: string | null;
@@ -16,7 +15,6 @@ export interface CourseSettings {
 }
 
 export const DEFAULT_COURSE_SETTINGS: CourseSettings = {
-  theme: null,
   bgType: "none",
   bgColor: null,
   bgImage: null,
@@ -35,7 +33,6 @@ export const DEFAULT_COURSE_SETTINGS: CourseSettings = {
  */
 export function courseDefaultsFromOwner(owner: CourseSettings): CourseSettings {
   return {
-    theme: owner.theme,
     bgType: owner.bgType,
     bgColor: owner.bgColor,
     bgImage: owner.bgImage,
@@ -64,7 +61,6 @@ export const FONT_SCALE_STEP = 10;
 export function normalizeCourseSettings(
   row:
     | {
-        theme?: string | null;
         bgType?: string | null;
         bgColor?: string | null;
         bgImage?: string | null;
@@ -79,7 +75,6 @@ export function normalizeCourseSettings(
   const d = DEFAULT_COURSE_SETTINGS;
   if (!row) return { ...d };
   return {
-    theme: row.theme === "light" || row.theme === "dark" ? row.theme : null,
     bgType: row.bgType === "color" || row.bgType === "image" ? row.bgType : "none",
     bgColor: row.bgColor ?? null,
     bgImage: row.bgImage ?? null,

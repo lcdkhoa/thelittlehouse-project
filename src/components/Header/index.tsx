@@ -57,7 +57,7 @@ const Header = () => {
   return (
     <Box
       component="header"
-      sx={(theme) => ({
+      sx={{
         position: "fixed",
         top: 0,
         left: 0,
@@ -72,17 +72,14 @@ const Header = () => {
         // events, so clicks pass through the empty middle to the content below.
         pointerEvents: "none",
 
-        // Dynamic background styling when scrolled (glassy chrome per scheme).
+        // Dynamic background styling when scrolled (glassy chrome).
         transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
         backgroundColor: isScrolled ? "background.header" : "transparent",
         backdropFilter: isScrolled ? "blur(12px)" : "none",
         borderBottom: "1px solid",
         borderColor: isScrolled ? "divider" : "transparent",
         boxShadow: isScrolled ? "0 4px 20px rgba(var(--lh-shadow-rgb),0.08)" : "none",
-        ...theme.applyStyles("dark", {
-          boxShadow: isScrolled ? "0 4px 20px rgba(0,0,0,0.4)" : "none",
-        }),
-      })}
+      }}
     >
       {/* ── Left — logo + weather/clock ── */}
       <Box
@@ -106,7 +103,7 @@ const Header = () => {
             }}
           >
             <Box
-              sx={(theme) => ({
+              sx={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -121,13 +118,7 @@ const Header = () => {
                   borderColor: "primary.main",
                   color: "primary.dark",
                 },
-                ...theme.applyStyles("dark", {
-                  "&:hover": {
-                    borderColor: "primary.main",
-                    color: "primary.light",
-                  },
-                }),
-              })}
+              }}
             >
               <Image
                 src={brand.assets.logo ?? brand.assets.favicon}

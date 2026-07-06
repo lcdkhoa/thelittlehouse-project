@@ -54,9 +54,6 @@ export function Stat({
           bgcolor: `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.12)`,
           color: `${palette}.main`,
           "& svg": { fontSize: 20 },
-          ...theme.applyStyles("dark", {
-            bgcolor: `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.24)`,
-          }),
         })}
       >
         {icon}

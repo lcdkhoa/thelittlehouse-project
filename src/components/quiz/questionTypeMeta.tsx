@@ -45,9 +45,6 @@ export function QuestionTypeIcon({ type, size = 34 }: { type: string; size?: num
         flexShrink: 0,
         bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.12)`,
         color: `${meta.palette}.main`,
-        ...theme.applyStyles("dark", {
-          bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.24)`,
-        }),
       })}
     >
       {meta.icon({ sx: { fontSize: Math.round(size * 0.55) } })}

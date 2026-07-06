@@ -70,10 +70,6 @@ export default function SearchFilterBar({
         boxShadow: `0 0 0 2px rgba(${paletteVars.primary.mainChannel} / 0.19)`,
         borderColor: paletteVars.primary.main,
       },
-      ...theme.applyStyles("dark", {
-        boxShadow: "0 2px 8px rgba(0,0,0,0.20)",
-        "&:hover": { boxShadow: "0 4px 16px rgba(0,0,0,0.35)" },
-      }),
     },
     "& .MuiInputBase-input": {
       py: 1.5,

@@ -91,9 +91,6 @@ export default function PricingTable({
                 flexDirection: "column",
                 justifyContent: "space-between",
                 bgcolor: isHighlighted ? "primary.50" : "background.paper",
-                ...theme.applyStyles("dark", {
-                  bgcolor: isHighlighted ? "primary.900" : "background.paper",
-                }),
                 transition: `all ${tokens.motion.fast} ${tokens.motion.ease}`,
                 "&:hover": {
                   transform: "translateY(-4px)",
@@ -132,17 +129,14 @@ export default function PricingTable({
                     )}
                   </Box>
                   <Box
-                    sx={(theme) => ({
+                    sx={{
                       p: 1,
                       borderRadius: `${tokens.radius.sm}px`,
                       bgcolor: isHighlighted ? "primary.100" : "neutral.100",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      ...theme.applyStyles("dark", {
-                        bgcolor: isHighlighted ? "primary.800" : "neutral.800",
-                      }),
-                    })}
+                    }}
                   >
                     <PlanIcon tier={p.key} size={28} />
                   </Box>
@@ -291,7 +285,6 @@ export default function PricingTable({
                               borderTop: `2px solid ${theme.palette.primary.main}`,
                               borderRadius: `10px 10px 0 0`,
                               bgcolor: "primary.50",
-                              ...theme.applyStyles("dark", { bgcolor: "primary.900" }),
                               fontWeight: 700,
                               color: "primary.main",
                               borderBottom: `2px solid ${theme.palette.primary.main}`,
@@ -337,7 +330,6 @@ export default function PricingTable({
                                 borderLeft: `2px solid ${theme.palette.primary.main}`,
                                 borderRight: `2px solid ${theme.palette.primary.main}`,
                                 bgcolor: "primary.50",
-                                ...theme.applyStyles("dark", { bgcolor: "primary.900" }),
                                 borderBottom: isLastRow
                                   ? `2px solid ${theme.palette.primary.main}`
                                   : `1px solid ${theme.palette.divider}`,

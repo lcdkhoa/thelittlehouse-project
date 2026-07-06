@@ -61,9 +61,6 @@ export default function Callout({
           px: 2.5,
           py: 2,
           background: `rgba(${channel} / 0.08)`,
-          ...theme.applyStyles("dark", {
-            background: `rgba(${channel} / 0.12)`,
-          }),
         };
       }}
     >

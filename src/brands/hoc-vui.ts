@@ -69,7 +69,7 @@ const neutral = {
   700: "#3F4D5F",
   800: "#2A3441",
   900: "#1B222C",
-  950: "#10151C", // page background (dark) — "đêm biển"
+  950: "#10151C", // darkest ground
 } as const;
 
 /** Success — "Cỏ" (grass green). Progress / correct. */
@@ -127,128 +127,64 @@ export const hocVui: BrandConfig = {
   ramps: { primary, accent, premium, neutral, success, error, info },
 
   semantic: {
-    light: {
-      primary: {
-        main: primary[600], // 5.2:1 on white
-        light: primary[400],
-        dark: primary[700],
-        contrastText: "#FFFFFF",
-      },
-      secondary: {
-        main: accent[600], // 5.2:1 with white text
-        light: accent[300],
-        dark: accent[700],
-        contrastText: "#FFFFFF",
-      },
-      success: {
-        main: success[500], // 5.0:1 on white
-        light: success[300],
-        dark: success[700],
-        contrastText: "#FFFFFF",
-      },
-      warning: {
-        main: premium[500], // >5:1 with dark text
-        light: premium[300],
-        dark: premium[700],
-        contrastText: "#2E2410",
-      },
-      error: {
-        main: error[500], // 5.0:1 on white
-        light: error[300],
-        dark: error[700],
-        contrastText: "#FFFFFF",
-      },
-      info: {
-        main: info[500], // 5.6:1 on white
-        light: info[300],
-        dark: info[700],
-        contrastText: "#FFFFFF",
-      },
-      background: {
-        default: neutral[50], // blue-white sky
-        paper: neutral[0],
-        body: neutral[100],
-        header: "rgba(245,249,254,0.80)",
-        footer: neutral[100],
-      },
-      text: {
-        primary: "#1C2530", // cool near-black ink
-        secondary: neutral[600], // 6.2:1 on white
-        disabled: neutral[400],
-      },
-      divider: neutral[200],
-      action: {
-        hover: "rgba(37,99,235,0.06)",
-        selected: "rgba(37,99,235,0.10)",
-        focus: "rgba(37,99,235,0.18)",
-      },
-      table: {
-        headerBg: primary[50],
-        headerText: primary[800],
-        rowBg: neutral[0],
-      },
+    primary: {
+      main: primary[600], // 5.2:1 on white
+      light: primary[400],
+      dark: primary[700],
+      contrastText: "#FFFFFF",
     },
-
-    dark: {
-      primary: {
-        main: "#8AB6F9", // brighter sky for dark surfaces — 8.7:1 on #10151C
-        light: "#B0CEFB",
-        dark: primary[400],
-        contrastText: "#0B1526",
-      },
-      secondary: {
-        main: accent[300],
-        light: "#FDBD9A",
-        dark: accent[500],
-        contrastText: "#33130A",
-      },
-      success: {
-        main: "#5FCB8F",
-        light: "#8FDDB2",
-        dark: success[500],
-        contrastText: "#07281A",
-      },
-      warning: {
-        main: premium[300],
-        light: "#FDE289",
-        dark: premium[500],
-        contrastText: "#2E2410",
-      },
-      error: {
-        main: "#EF9A9A",
-        light: "#F6B9B9",
-        dark: error[500],
-        contrastText: "#3B0D0D",
-      },
-      info: {
-        main: "#7CC6D8",
-        light: "#A5D9E5",
-        dark: info[500],
-        contrastText: "#0A2730",
-      },
-      background: {
-        default: neutral[950], // "đêm biển"
-        paper: "#1A212B",
-        body: "#212A36",
-        header: "rgba(16,21,28,0.80)",
-        footer: "#1A212B",
-      },
-      text: {
-        primary: "#E9EEF5",
-        secondary: "#93A1B3",
-        disabled: "#6B7889",
-      },
-      divider: "#2A3442",
-      action: {
-        hover: "rgba(138,182,249,0.10)",
-        selected: "rgba(138,182,249,0.16)",
-        focus: "rgba(138,182,249,0.24)",
-      },
-      table: {
-        headerBg: "#1C2734",
-        headerText: primary[100],
-        rowBg: "#1A212B",
-      },
+    secondary: {
+      main: accent[600], // 5.2:1 with white text
+      light: accent[300],
+      dark: accent[700],
+      contrastText: "#FFFFFF",
+    },
+    success: {
+      main: success[500], // 5.0:1 on white
+      light: success[300],
+      dark: success[700],
+      contrastText: "#FFFFFF",
+    },
+    warning: {
+      main: premium[500], // >5:1 with dark text
+      light: premium[300],
+      dark: premium[700],
+      contrastText: "#2E2410",
+    },
+    error: {
+      main: error[500], // 5.0:1 on white
+      light: error[300],
+      dark: error[700],
+      contrastText: "#FFFFFF",
+    },
+    info: {
+      main: info[500], // 5.6:1 on white
+      light: info[300],
+      dark: info[700],
+      contrastText: "#FFFFFF",
+    },
+    background: {
+      default: neutral[50], // blue-white sky
+      paper: neutral[0],
+      body: neutral[100],
+      header: "rgba(245,249,254,0.80)",
+      footer: neutral[100],
+    },
+    text: {
+      primary: "#1C2530", // cool near-black ink
+      secondary: neutral[600], // 6.2:1 on white
+      disabled: neutral[400],
+    },
+    divider: neutral[200],
+    action: {
+      hover: "rgba(37,99,235,0.06)",
+      selected: "rgba(37,99,235,0.10)",
+      focus: "rgba(37,99,235,0.18)",
+    },
+    table: {
+      headerBg: primary[50],
+      headerText: primary[800],
+      rowBg: neutral[0],
     },
   },
 

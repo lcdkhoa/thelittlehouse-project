@@ -177,10 +177,8 @@ function buildTypography(brand: BrandConfig): TypographyConfig {
 }
 
 // ── Soft, brand-tinted elevation ─────────────────────────────────────────────
-// MUI requires exactly 25 entries (index 0 = "none"). The tint flips with the
-// color scheme through the `--lh-shadow-rgb` CSS variable (semantic.ts):
-// brand-tinted in light, plain black in dark. Dark surfaces separate mainly
-// via borders, so a single alpha curve is acceptable for both schemes.
+// MUI requires exactly 25 entries (index 0 = "none"). The tint comes from the
+// `--lh-shadow-rgb` CSS variable (semantic.ts).
 function buildShadows(): Shadows {
   const base = (level: number) =>
     `0px ${level}px ${level * 2.2}px rgba(var(--lh-shadow-rgb),${(0.04 + level * 0.012).toFixed(3)}), ` +
@@ -200,8 +198,8 @@ function withRamp<T extends object>(base: T, ramp: Partial<Record<number, string
   return { ...ramp, ...base };
 }
 
-function buildPalette(brand: BrandConfig, mode: "light" | "dark") {
-  const c = brand.semantic[mode];
+function buildPalette(brand: BrandConfig) {
+  const c = brand.semantic;
   const { ramps } = brand;
   return {
     ...c,
@@ -219,25 +217,18 @@ function buildPalette(brand: BrandConfig, mode: "light" | "dark") {
 }
 
 // ── One theme per brand, MUI CSS-variables mode (D-154) ──────────────────────
-// A theme carries both color schemes; the active scheme is selected by the
-// `data-color-scheme` attribute on <html> (set by InitColorSchemeScript before
-// hydration — no SSR flash — and toggled via useColorScheme). Every palette
-// value resolves to a CSS variable, so switching modes never re-renders React.
+// The app is light-only. Every palette value resolves to a CSS variable, so
+// scoped runtime overrides (per-course accents) swap variables, not React trees.
 //
 // Brand is per REQUEST (host-resolved in the root layout), so a rendered page
 // only ever contains one brand's theme — no `[data-brand]` scoping needed for
 // MUI's own vars. Themes are memoized per brand id (module scope survives
 // across requests within a server instance).
-//
-// IMPORTANT: `theme.palette.mode` no longer reflects the active scheme. In sx,
-// use `theme.applyStyles("dark", {…})`; for logic, use `useTheme()` from
-// `@/contexts/ThemeContext`.
 function buildBrandTheme(brand: BrandConfig): Theme {
   return createTheme({
-    cssVariables: { colorSchemeSelector: "data-color-scheme" },
+    cssVariables: true,
     colorSchemes: {
-      light: { palette: buildPalette(brand, "light") },
-      dark: { palette: buildPalette(brand, "dark") },
+      light: { palette: buildPalette(brand) },
     },
     typography: buildTypography(brand),
     shape: {
@@ -249,13 +240,8 @@ function buildBrandTheme(brand: BrandConfig): Theme {
         styleOverrides: {
           // Editor rich-text palette (--rc-*, stored lesson bodies reference
           // them — docs/editor-rich-content.md A1) + the --lh-* semantic role
-          // vars (semantic.ts), emitted per scheme so they flip with the
-          // attribute exactly like MUI's own vars.
-          ":root": { ...richColorVars("light"), ...semanticCssVars(brand, "light") },
-          '[data-color-scheme="dark"]': {
-            ...richColorVars("dark"),
-            ...semanticCssVars(brand, "dark"),
-          },
+          // vars (semantic.ts).
+          ":root": { ...richColorVars(), ...semanticCssVars(brand) },
           body: {
             // Smooth font rendering for the webfonts.
             WebkitFontSmoothing: "antialiased",
@@ -299,11 +285,9 @@ function buildBrandTheme(brand: BrandConfig): Theme {
           rounded: { borderRadius: radius.md },
         },
       },
-      // Unified tooltip surface across the app. Light: a near-black ink panel
-      // with white text (classic tooltip). Dark: a lighter elevated panel with a
-      // hairline border so it separates from the dark page instead of blending
-      // in. Values flip via the --lh-tooltip-* vars. Supports rich HTML bodies
-      // (links/bold) — see ModernHelpTooltip.
+      // Unified tooltip surface across the app: a near-black ink panel with
+      // white text (classic tooltip), driven by the --lh-tooltip-* vars.
+      // Supports rich HTML bodies (links/bold) — see ModernHelpTooltip.
       MuiTooltip: {
         styleOverrides: {
           tooltip: {

@@ -5,7 +5,6 @@ import { Box, Chip, Stack, Typography } from "@mui/material";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { useTheme } from "@/contexts/ThemeContext";
 import type { ChartKind } from "@/lib/chart-question";
 import { useBrand } from "@/brands/BrandContext";
 import { radius } from "@/styles/brand.config";
@@ -82,13 +81,8 @@ export default function ChartInteractive({
   disabled = false,
 }: ChartInteractiveProps) {
   const { t } = useTranslation();
-  const { theme: schemeRaw } = useTheme();
-  // Hydration guard: render the light scheme until mounted.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-  const scheme = mounted ? schemeRaw : "light";
   const brand = useBrand();
-  const sem = brand.semantic[scheme];
+  const sem = brand.semantic;
 
   const nx = kind === "AREA" ? Math.max(1, xLabels?.length ?? 1) : 1;
   const axisMax = kind === "BAR" ? (axis?.max ?? 100) : 100;
@@ -216,7 +210,7 @@ export default function ChartInteractive({
   const svgParts: SvgPart[] = parts.map((p, i) => ({
     label: p.label,
     values: p.values,
-    color: seriesColor(brand.ramps, i, scheme),
+    color: seriesColor(brand.ramps, i),
     state: partState(i),
   }));
 
@@ -333,7 +327,7 @@ export default function ChartInteractive({
                   height: 14,
                   borderRadius: "4px",
                   flexShrink: 0,
-                  bgcolor: seriesColor(brand.ramps, i, scheme),
+                  bgcolor: seriesColor(brand.ramps, i),
                 }}
               />
               <Box sx={{ flex: 1, minWidth: 90 }}>

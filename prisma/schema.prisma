@@ -568,7 +568,6 @@ model CourseSetting {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   courseId     String
   course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  theme        String? // "light" | "dark" | null (inherit global)
   bgType       String   @default("none") // "none" | "color" | "image"
   bgColor      String?
   bgImage      String?

@@ -23,7 +23,6 @@ import LoginForm from "@/components/Auth/LoginForm";
 import MascotVideo from "@/components/Landing/MascotVideo";
 import UtilityControls from "@/components/Header/components/UtilityControls";
 import { AUTH } from "@/configs/constants";
-import { useTheme as useColorMode } from "@/contexts/ThemeContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 const FEATURES = [
@@ -37,15 +36,11 @@ export default function HocVuiLanding() {
   const { t } = useTranslation();
   const brand = useBrand();
   const theme = useTheme();
-  const { theme: colorMode } = useColorMode();
-  const dark = colorMode === "dark";
   // Prefer the mascot video; drop to the static image if it fails to load.
   const [clipFailed, setClipFailed] = useState(false);
   const showClip = Boolean(brand.assets.mascotClip) && !clipFailed;
 
-  const heroBg = dark
-    ? `linear-gradient(180deg, ${brand.ramps.neutral[950]} 0%, ${brand.ramps.primary[950]} 100%)`
-    : `linear-gradient(180deg, ${brand.ramps.primary[100]} 0%, ${brand.ramps.neutral[50]} 78%, ${brand.ramps.success[50]} 100%)`;
+  const heroBg = `linear-gradient(180deg, ${brand.ramps.primary[100]} 0%, ${brand.ramps.neutral[50]} 78%, ${brand.ramps.success[50]} 100%)`;
 
   return (
     <Box
@@ -91,7 +86,7 @@ export default function HocVuiLanding() {
             sx={{
               display: { xs: "none", sm: "block" },
               color: "primary.main",
-              bgcolor: alpha(theme.palette.primary.main, dark ? 0.16 : 0.08),
+              bgcolor: alpha(theme.palette.primary.main, 0.08),
               px: 1.5,
               py: 0.75,
               borderRadius: 999,
@@ -207,7 +202,7 @@ export default function HocVuiLanding() {
             <Stack key={title} direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
               <Avatar
                 sx={{
-                  bgcolor: alpha(theme.palette[color].main, dark ? 0.2 : 0.12),
+                  bgcolor: alpha(theme.palette[color].main, 0.12),
                   width: 44,
                   height: 44,
                 }}

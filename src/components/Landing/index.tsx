@@ -16,7 +16,6 @@ import ActionButton from "@/components/Buttons/ActionButton";
 import UtilityControls from "@/components/Header/components/UtilityControls";
 import { AUTH } from "@/configs/constants";
 import { useLocale } from "@/contexts/LocaleContext";
-import { useTheme as useColorMode } from "@/contexts/ThemeContext";
 import MarketingSections, {
   type LandingFeaturedCourse,
   type LandingPlan,
@@ -37,10 +36,6 @@ export default function Landing({
   plans?: LandingPlan[];
 }) {
   const muiTheme = useTheme();
-  // Resolved color scheme from the app ThemeContext (theme.palette.mode is
-  // frozen to "light" under the CSS-variables theme).
-  const { theme: colorMode } = useColorMode();
-  const dark = colorMode === "dark";
   const { locale } = useLocale();
 
   // Live clock — null until mounted to avoid an SSR hydration mismatch.
@@ -73,7 +68,7 @@ export default function Landing({
         }}
       >
         {/* Time-reactive background (behind the hero) */}
-        <WeatherScene isDay={isDay} dark={dark} />
+        <WeatherScene isDay={isDay} />
 
         {/* Foreground */}
         <Box
@@ -116,7 +111,7 @@ export default function Landing({
               </Typography>
             </Box>
 
-            {/* Shared utility cluster — landing only needs language + theme (it is
+            {/* Shared utility cluster — landing only needs the language switch (it is
               signed-out and weather drives the mascot clip, not an on-screen chip). */}
             <UtilityControls
               weather={false}
@@ -250,7 +245,7 @@ export default function Landing({
                     width: "78%",
                     aspectRatio: "1 / 1",
                     borderRadius: "50%",
-                    background: `radial-gradient(circle, rgba(${(muiTheme.vars || muiTheme).palette.primary.mainChannel} / ${dark ? 0.3 : 0.22}) 0%, transparent 62%)`,
+                    background: `radial-gradient(circle, rgba(${(muiTheme.vars || muiTheme).palette.primary.mainChannel} / 0.22) 0%, transparent 62%)`,
                   }}
                 />
                 {/* ground shadow under her feet */}
@@ -264,10 +259,7 @@ export default function Landing({
                     height: "8%",
                     borderRadius: "50%",
                     filter: "blur(5px)",
-                    background: `radial-gradient(ellipse, ${alpha(
-                      "#000000",
-                      dark ? 0.5 : 0.22,
-                    )} 0%, transparent 70%)`,
+                    background: `radial-gradient(ellipse, ${alpha("#000000", 0.22)} 0%, transparent 70%)`,
                   }}
                 />
                 {/* character */}

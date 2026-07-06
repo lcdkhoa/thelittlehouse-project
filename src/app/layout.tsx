@@ -1,4 +1,3 @@
-import InitColorSchemeScript from "@mui/material/InitColorSchemeScript";
 import type { Metadata } from "next";
 import { Baloo_2, IBM_Plex_Mono, Lora, Nunito, Nunito_Sans } from "next/font/google";
 import { Suspense } from "react";
@@ -85,21 +84,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const entitlements = await getEntitlementSnapshot(user);
 
   return (
-    // suppressHydrationWarning: InitColorSchemeScript mutates <html> (the
-    // data-color-scheme attribute) BEFORE hydration by design — React must not
-    // treat that attribute diff as a mismatch. Scoped to this tag only.
-    <html
-      lang={locale}
-      className={FONT_CLASSES[brand.id]}
-      data-brand={brand.id}
-      suppressHydrationWarning
-    >
+    <html lang={locale} className={FONT_CLASSES[brand.id]} data-brand={brand.id}>
       <body>
-        {/* Sets data-color-scheme on <html> from localStorage/OS before paint —
-            the CSS-variables theme flips schemes without an SSR flash.
-            TEMP (remove later): defaultMode forced to "light" — dark mode disabled
-            site-wide (owner decision, 2026-07-06). Restore "system" to re-enable. */}
-        <InitColorSchemeScript attribute="data-color-scheme" defaultMode="light" />
         <NextTopLoader showSpinner={false} />
         <Providers initialLocale={locale} entitlements={entitlements} brandId={brand.id}>
           {children}

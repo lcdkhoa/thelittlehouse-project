@@ -108,9 +108,6 @@ export default function ContentImage({
             transition: "outline-color 120ms ease",
             border: `1px solid rgba(${channel} / 0.18)`,
             boxShadow: `0 10px 30px rgba(${channel} / 0.06)`,
-            ...theme.applyStyles("dark", {
-              boxShadow: "0 10px 30px rgba(0,0,0,0.3)",
-            }),
           };
         }}
       >

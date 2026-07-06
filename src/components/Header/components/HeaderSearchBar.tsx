@@ -61,18 +61,6 @@ export default function HeaderSearchBar() {
           backgroundColor: "background.paper",
           boxShadow: `0 0 0 2px rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
         },
-        ...theme.applyStyles("dark", {
-          backgroundColor: "rgba(255, 255, 255, 0.02)",
-          "&:hover": {
-            borderColor: "primary.main",
-            backgroundColor: "rgba(255, 255, 255, 0.04)",
-          },
-          "&:focus-within": {
-            borderColor: "primary.main",
-            backgroundColor: "rgba(255, 255, 255, 0.05)",
-            boxShadow: `0 0 0 2px rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
-          },
-        }),
       })}
     >
       <SearchOutlined

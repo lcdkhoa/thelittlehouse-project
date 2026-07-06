@@ -166,9 +166,6 @@ function LessonTypeIcon({ type, size = 32 }: { type: LessonType; size?: number }
         flexShrink: 0,
         bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.12)`,
         color: `${meta.palette}.main`,
-        ...theme.applyStyles("dark", {
-          bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.24)`,
-        }),
       })}
     >
       {meta.icon({ sx: { fontSize: Math.round(size * 0.55) } })}
@@ -2234,11 +2231,6 @@ function VisibilitySelector({
               boxShadow: active
                 ? `0 0 0 3px rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.16)`
                 : "none",
-              ...theme.applyStyles("dark", {
-                bgcolor: active
-                  ? `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.16)`
-                  : "transparent",
-              }),
               transition: "all .14s",
               "&:hover": { borderColor: `${m.palette}.main` },
               "&:focus-visible": {
@@ -2258,9 +2250,6 @@ function VisibilitySelector({
                 flexShrink: 0,
                 bgcolor: `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.12)`,
                 color: `${m.palette}.main`,
-                ...theme.applyStyles("dark", {
-                  bgcolor: `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.24)`,
-                }),
               })}
             >
               <ModernPremiumFeature allowed={!locked} icon={m.icon({ sx: { fontSize: 21 } })} />
@@ -2676,11 +2665,6 @@ function LessonDialog({
                     boxShadow: active
                       ? `0 0 0 3px rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.16)`
                       : "none",
-                    ...theme.applyStyles("dark", {
-                      bgcolor: active
-                        ? `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.16)`
-                        : "transparent",
-                    }),
                     transition: "all .14s",
                     "&:hover": { borderColor: `${palette}.main` },
                     "&:focus-visible": {

@@ -120,12 +120,6 @@ export default function ModernHelpTooltip({
               "&:hover": {
                 backgroundColor: bare ? "transparent" : `rgba(${channel} / 0.18)`,
               },
-              ...theme.applyStyles("dark", {
-                backgroundColor: bare ? "transparent" : `rgba(${channel} / 0.16)`,
-                "&:hover": {
-                  backgroundColor: bare ? "transparent" : `rgba(${channel} / 0.26)`,
-                },
-              }),
             };
           },
           ...(Array.isArray(sx) ? sx : [sx]),

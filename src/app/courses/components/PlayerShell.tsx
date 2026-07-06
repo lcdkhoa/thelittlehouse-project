@@ -169,20 +169,11 @@ function Chrome({
     };
   };
 
-  // Per-course theme override; null = follow the global theme. Under the
-  // CSS-variables theme, forcing a scheme = scoping the data-color-scheme
-  // attribute to this subtree — the vars cascade, no second ThemeProvider.
-  // TEMP (remove later): dark mode disabled site-wide (owner decision,
-  // 2026-07-06) — pin the player to light, ignoring any per-course dark
-  // override. Restore `settings.theme ?? globalTheme` (and the useTheme import)
-  // to re-enable dark mode.
-  const effective = "light" as "light" | "dark";
-
   // Teacher-chosen course accent (customize_appearance): a scoped CSS-variable
   // override that re-points the primary slot + --lh action roles for this
   // subtree. Whitelist-only — see src/configs/course-accents.ts.
   const accentVars = isCourseAccentKey(accentKey)
-    ? (courseAccentCssVars(accentKey, effective) as React.CSSProperties)
+    ? (courseAccentCssVars(accentKey) as React.CSSProperties)
     : undefined;
 
   // Quiz countdown chip (+ milestone toast). Rendered in the top bar, and in
@@ -232,9 +223,7 @@ function Chrome({
             zIndex: 100,
             minWidth: "max-content",
             bgcolor: (theme) =>
-              `rgba(${(theme.vars || theme).palette.background.paperChannel} / ${
-                effective === "dark" ? 0.9 : 0.95
-              })`,
+              `rgba(${(theme.vars || theme).palette.background.paperChannel} / 0.95)`,
             backdropFilter: "blur(8px)",
             color: "text.primary",
             boxShadow: "0 4px 20px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
@@ -262,7 +251,6 @@ function Chrome({
   return (
     <Fragment>
       <Box
-        data-color-scheme={effective}
         style={accentVars}
         sx={{
           height: "100%",
@@ -411,14 +399,13 @@ function Chrome({
         <Drawer
           open={isMobile && railOpen}
           onClose={() => setRailOpen(false)}
-          // Portals render outside the scoped wrapper — re-apply the forced
-          // scheme on the drawer paper so it matches the player.
+          // Portals render outside the scoped wrapper — re-apply the accent
+          // vars on the drawer paper so it matches the player.
           slotProps={{
             paper: {
               sx: { width: 320, maxWidth: "86vw" },
               style: accentVars,
-              "data-color-scheme": effective,
-            } as never,
+            },
           }}
         >
           <Box

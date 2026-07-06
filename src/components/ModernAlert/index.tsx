@@ -57,10 +57,6 @@ export default function ModernAlert({
             color: `${severity}.dark`,
             fontSize: "0.875rem",
             lineHeight: 1.5,
-            ...theme.applyStyles("dark", {
-              backgroundColor: `rgba(${channel} / 0.16)`,
-              color: `${severity}.light`,
-            }),
           };
         },
         ...(Array.isArray(sx) ? sx : [sx]),

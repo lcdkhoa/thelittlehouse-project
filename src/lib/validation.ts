@@ -183,7 +183,6 @@ export const moduleUnlockSchema = z.object({
 // ─── Player: per-course viewing settings ──────────────────────────────────────
 // All optional → PUT can send only changed fields; server merges with defaults.
 export const courseSettingSchema = z.object({
-  theme: z.enum(["light", "dark"]).nullable().optional(),
   bgType: z.enum(["none", "color", "image"]).optional(),
   bgColor: z.string().trim().max(64).nullable().optional(),
   bgImage: z.string().trim().url().nullable().optional(),

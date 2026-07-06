@@ -7,10 +7,10 @@ import { Box } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
 import { sceneFor, type WeatherScene as Scene } from "./weather-visuals";
 
-export default function WeatherScene({ isDay, dark }: { isDay: boolean; dark: boolean }) {
+export default function WeatherScene({ isDay }: { isDay: boolean }) {
   const [mounted, setMounted] = useState(false);
 
-  const scene: Scene = useMemo(() => sceneFor(isDay, dark), [isDay, dark]);
+  const scene: Scene = useMemo(() => sceneFor(isDay), [isDay]);
 
   useEffect(() => {
     setMounted(true);

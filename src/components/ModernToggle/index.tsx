@@ -47,9 +47,6 @@ const StyledSwitch = styled(Switch)(({ theme }) => {
       backgroundColor: p.grey[400],
       opacity: 1,
       transition: theme.transitions.create(["background-color"], { duration: 200 }),
-      ...theme.applyStyles("dark", {
-        backgroundColor: p.grey[700],
-      }),
     },
   };
 });

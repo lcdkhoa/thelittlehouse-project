@@ -38,9 +38,8 @@ export interface SemanticColor {
 }
 
 /**
- * Tier-2 semantic scheme (one per color mode). Hand-tuned per brand — dark
- * mains are brightened tints of each ramp and every main/contrastText pair
- * must be AA-verified (see docs/design_philosophy.md §3).
+ * Tier-2 semantic scheme. Hand-tuned per brand — every main/contrastText pair
+ * must be AA-verified (see docs/design_philosophy.md §3). The app is light-only.
  */
 export interface SemanticScheme {
   primary: SemanticColor;
@@ -86,8 +85,8 @@ export interface BrandConfig {
   siteTitle: string;
 
   ramps: BrandRamps;
-  semantic: { light: SemanticScheme; dark: SemanticScheme };
-  /** `r,g,b` triple tinting light-mode elevation shadows (dark is plain black). */
+  semantic: SemanticScheme;
+  /** `r,g,b` triple tinting elevation shadows. */
   shadowRgbLight: string;
 
   /**

@@ -28,7 +28,7 @@ export default function CourseAccentPicker({
   const { openUpgrade } = useEntitlements();
 
   const swatch = (key: CourseAccentKey | null) => {
-    const color = key ? COURSE_ACCENTS[key].light.main : ramps.primary[600];
+    const color = key ? COURSE_ACCENTS[key].main : ramps.primary[600];
     const selected = value === key;
     const locked = !allowed && key !== null;
     const label = key ? t(`teach.accent.${key}`) : t("teach.accent.default");

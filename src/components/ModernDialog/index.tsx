@@ -54,9 +54,6 @@ export default function ModernDialog({
               backgroundImage: "none",
               background: `linear-gradient(145deg, ${p.background.paper} 0%, ${p.background.body} 100%)`,
               boxShadow: `0 12px 40px rgba(${p.primary.mainChannel} / 0.18)`,
-              ...theme.applyStyles("dark", {
-                boxShadow: "0 16px 48px rgba(0,0,0,0.55)",
-              }),
             };
           },
         },

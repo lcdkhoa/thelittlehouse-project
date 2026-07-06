@@ -6,12 +6,10 @@ import { useMemo } from "react";
 import { createBrandTheme } from "@/styles/theme";
 
 /**
- * Mounts the active brand's CSS-variables theme (light + dark colorSchemes —
- * D-154: brand is host-resolved per request, so one page only ever carries one
- * brand's theme). The active scheme is driven by the `data-color-scheme`
- * attribute on <html> (InitColorSchemeScript in layout.tsx sets it
- * pre-hydration; useColorScheme toggles it) — switching modes swaps CSS
- * variables, not React trees.
+ * Mounts the active brand's CSS-variables theme (light-only — D-154: brand is
+ * host-resolved per request, so one page only ever carries one brand's theme).
+ * Every palette value resolves to a CSS variable, so scoped runtime overrides
+ * (per-course accents) swap variables, not React trees.
  */
 export default function ThemeRegistry({
   brandId,
@@ -21,10 +19,8 @@ export default function ThemeRegistry({
   children: React.ReactNode;
 }) {
   const theme = useMemo(() => createBrandTheme(brandId), [brandId]);
-  // TEMP (remove later): defaultMode forced to "light" — dark mode disabled
-  // site-wide (owner decision, 2026-07-06). Restore "system" to re-enable.
   return (
-    <ThemeProvider theme={theme} defaultMode="light" disableTransitionOnChange>
+    <ThemeProvider theme={theme}>
       <CssBaseline />
       {children}
     </ThemeProvider>

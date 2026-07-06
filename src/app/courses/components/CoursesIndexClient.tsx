@@ -746,14 +746,9 @@ function CourseCard({
       <Card
         elevation={1}
         style={
-          accent
-            ? ({
-                "--card-accent": accent.light.main,
-                "--card-accent-dark": accent.dark.main,
-              } as React.CSSProperties)
-            : undefined
+          accent ? ({ "--card-accent": accent.main } as React.CSSProperties) : undefined
         }
-        sx={(theme) => ({
+        sx={{
           borderRadius: "16px",
           overflow: "hidden",
           height: "100%",
@@ -762,9 +757,6 @@ function CourseCard({
           border: "1px solid",
           borderColor: "divider",
           borderTop: accent ? "3px solid var(--card-accent)" : undefined,
-          ...theme.applyStyles("dark", {
-            borderTopColor: accent ? "var(--card-accent-dark)" : undefined,
-          }),
           bgcolor: "background.paper",
           transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
           "&:hover": {
@@ -775,7 +767,7 @@ function CourseCard({
               transform: "scale(1.05)",
             },
           },
-        })}
+        }}
       >
         {/* Cover image container */}
         <Box sx={{ overflow: "hidden", position: "relative", aspectRatio: "16/9" }}>

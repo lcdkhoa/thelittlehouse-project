@@ -65,7 +65,7 @@ const neutral = {
   700: "#4E4A3F",
   800: "#33302A",
   900: "#211F1B",
-  950: "#141813", // page background (dark) — "đêm rừng"
+  950: "#141813", // darkest ground
 } as const;
 
 /** Success — "Leaf". Progress / correct. Brighter + more saturated than pine. */
@@ -120,130 +120,66 @@ export const nhaNho: BrandConfig = {
   ramps: { primary, accent, premium, neutral, success, error, info },
 
   semantic: {
-    light: {
-      primary: {
-        main: primary[600], // pine — 7.9:1 on white
-        light: primary[400],
-        dark: primary[700],
-        contrastText: "#FFFFFF",
-      },
-      secondary: {
-        // Son — celebration accent. Reserved for rare highlight moments, NOT error.
-        main: accent[600], // 5.6:1 with white text
-        light: accent[300],
-        dark: accent[700],
-        contrastText: "#FFFFFF",
-      },
-      success: {
-        main: success[500], // leaf — 4.9:1 on white
-        light: success[300],
-        dark: success[700],
-        contrastText: "#FFFFFF",
-      },
-      warning: {
-        // Straw — also the premium/Ultra tier identity color.
-        main: premium[500], // 5.5:1 with dark text
-        light: premium[300],
-        dark: premium[700],
-        contrastText: "#2E2410",
-      },
-      error: {
-        main: error[500], // crimson — 5.7:1 on white
-        light: error[300],
-        dark: error[700],
-        contrastText: "#FFFFFF",
-      },
-      info: {
-        main: info[500], // lake — 5.6:1 on white
-        light: info[300],
-        dark: info[700],
-        contrastText: "#FFFFFF",
-      },
-      background: {
-        default: neutral[50], // linen page
-        paper: neutral[0], // cards
-        body: neutral[100], // subtle raised surface
-        header: "rgba(250,247,242,0.80)", // glassy chrome
-        footer: neutral[100],
-      },
-      text: {
-        primary: "#24211B", // "gỗ mun" — warm near-black ink
-        secondary: neutral[600], // 5.8:1 on white
-        disabled: neutral[400],
-      },
-      divider: neutral[200],
-      action: {
-        hover: "rgba(31,92,67,0.06)",
-        selected: "rgba(31,92,67,0.10)",
-        focus: "rgba(31,92,67,0.18)",
-      },
-      table: {
-        headerBg: primary[50],
-        headerText: primary[800],
-        rowBg: neutral[0],
-      },
+    primary: {
+      main: primary[600], // pine — 7.9:1 on white
+      light: primary[400],
+      dark: primary[700],
+      contrastText: "#FFFFFF",
     },
-
-    dark: {
-      primary: {
-        main: "#8CC3A4", // brighter pine for dark surfaces — 8.4:1 on #141813
-        light: "#B0D9C2",
-        dark: primary[400],
-        contrastText: "#101510",
-      },
-      secondary: {
-        main: accent[300],
-        light: "#F0AF97",
-        dark: accent[500],
-        contrastText: "#2A130B",
-      },
-      success: {
-        main: "#6FCE96",
-        light: "#9ADFB6",
-        dark: success[500],
-        contrastText: "#0F2A1C",
-      },
-      warning: {
-        main: premium[300],
-        light: "#ECD096",
-        dark: premium[500],
-        contrastText: "#2E2410",
-      },
-      error: {
-        main: "#F08A97",
-        light: "#F6AFB8",
-        dark: error[500],
-        contrastText: "#3A0E15",
-      },
-      info: {
-        main: "#7FB3D6",
-        light: "#A5C9E3",
-        dark: info[500],
-        contrastText: "#0E2231",
-      },
-      background: {
-        default: neutral[950], // "đêm rừng"
-        paper: "#1F241E",
-        body: "#262C25",
-        header: "rgba(20,24,19,0.80)",
-        footer: "#1F241E",
-      },
-      text: {
-        primary: "#EAEDE6",
-        secondary: "#969B8E",
-        disabled: "#6E7367",
-      },
-      divider: "#2A302A",
-      action: {
-        hover: "rgba(140,195,164,0.10)",
-        selected: "rgba(140,195,164,0.16)",
-        focus: "rgba(140,195,164,0.24)",
-      },
-      table: {
-        headerBg: "#1C2620",
-        headerText: primary[100],
-        rowBg: "#1F241E",
-      },
+    secondary: {
+      // Son — celebration accent. Reserved for rare highlight moments, NOT error.
+      main: accent[600], // 5.6:1 with white text
+      light: accent[300],
+      dark: accent[700],
+      contrastText: "#FFFFFF",
+    },
+    success: {
+      main: success[500], // leaf — 4.9:1 on white
+      light: success[300],
+      dark: success[700],
+      contrastText: "#FFFFFF",
+    },
+    warning: {
+      // Straw — also the premium/Ultra tier identity color.
+      main: premium[500], // 5.5:1 with dark text
+      light: premium[300],
+      dark: premium[700],
+      contrastText: "#2E2410",
+    },
+    error: {
+      main: error[500], // crimson — 5.7:1 on white
+      light: error[300],
+      dark: error[700],
+      contrastText: "#FFFFFF",
+    },
+    info: {
+      main: info[500], // lake — 5.6:1 on white
+      light: info[300],
+      dark: info[700],
+      contrastText: "#FFFFFF",
+    },
+    background: {
+      default: neutral[50], // linen page
+      paper: neutral[0], // cards
+      body: neutral[100], // subtle raised surface
+      header: "rgba(250,247,242,0.80)", // glassy chrome
+      footer: neutral[100],
+    },
+    text: {
+      primary: "#24211B", // "gỗ mun" — warm near-black ink
+      secondary: neutral[600], // 5.8:1 on white
+      disabled: neutral[400],
+    },
+    divider: neutral[200],
+    action: {
+      hover: "rgba(31,92,67,0.06)",
+      selected: "rgba(31,92,67,0.10)",
+      focus: "rgba(31,92,67,0.18)",
+    },
+    table: {
+      headerBg: primary[50],
+      headerText: primary[800],
+      rowBg: neutral[0],
     },
   },
 

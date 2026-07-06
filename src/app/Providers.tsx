@@ -12,7 +12,6 @@ import { DeviceProvider } from "@/contexts/DeviceContext";
 import { EntitlementProvider } from "@/contexts/EntitlementContext";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
-import { ThemeProvider } from "@/contexts/ThemeContext";
 import type { Locale } from "@/i18n/config";
 import type { EntitlementSnapshot } from "@/lib/entitlements-core";
 
@@ -38,28 +37,26 @@ export default function Providers({
     <AppRouterCacheProvider options={{ key: "mui" }}>
       <BrandProvider brandId={brandId}>
         <ThemeRegistry brandId={brandId}>
-          <ThemeProvider>
-            <SnackbarProvider>
-              <DeviceProvider>
-                <AuthProvider>
-                  <LocaleProvider initialLocale={initialLocale}>
-                    <EntitlementProvider snapshot={entitlements}>
-                      <Grid
-                        key="main-container"
-                        sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
-                      >
-                        <Header />
-                        <ClientWrapper>
-                          <ImpersonationBanner />
-                          {children}
-                        </ClientWrapper>
-                      </Grid>
-                    </EntitlementProvider>
-                  </LocaleProvider>
-                </AuthProvider>
-              </DeviceProvider>
-            </SnackbarProvider>
-          </ThemeProvider>
+          <SnackbarProvider>
+            <DeviceProvider>
+              <AuthProvider>
+                <LocaleProvider initialLocale={initialLocale}>
+                  <EntitlementProvider snapshot={entitlements}>
+                    <Grid
+                      key="main-container"
+                      sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
+                    >
+                      <Header />
+                      <ClientWrapper>
+                        <ImpersonationBanner />
+                        {children}
+                      </ClientWrapper>
+                    </Grid>
+                  </EntitlementProvider>
+                </LocaleProvider>
+              </AuthProvider>
+            </DeviceProvider>
+          </SnackbarProvider>
         </ThemeRegistry>
       </BrandProvider>
     </AppRouterCacheProvider>

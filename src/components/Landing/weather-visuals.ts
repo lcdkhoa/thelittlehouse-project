@@ -1,8 +1,8 @@
 // ─── Weather → visual scene mapping ──────────────────────────────────────────
-// Translates time-of-day (+ theme mode) into a small, declarative "scene"
-// the WeatherScene component renders behind the mascot.
-// Tints are intentionally low-alpha so the foreground copy stays readable in
-// both light and dark themes — weather/time shifts the *hue/mood*, not the contrast.
+// Translates time-of-day into a small, declarative "scene" the WeatherScene
+// component renders behind the mascot. Tints are intentionally low-alpha so the
+// foreground copy stays readable — weather/time shifts the *hue/mood*, not the
+// contrast.
 
 import { tokens } from "@/styles/color";
 
@@ -15,8 +15,7 @@ export interface WeatherScene {
   celestial: "sun" | "moon";
 }
 
-// Low-alpha tints keep the bright "Lumen" surface readable. Night scenes lean
-// a touch stronger because the dark surface can absorb more colour.
+// Low-alpha tints keep the bright "Lumen" surface readable.
 function rgba(hex: string, alpha: number): string {
   const h = hex.replace("#", "");
   const r = parseInt(h.slice(0, 2), 16);
@@ -28,20 +27,18 @@ function rgba(hex: string, alpha: number): string {
 /**
  * Resolve the scene for a time-of-day (day vs night).
  */
-export function sceneFor(isDay: boolean, dark: boolean): WeatherScene {
-  const a = (light: number, night: number) => (dark ? night : light);
-
+export function sceneFor(isDay: boolean): WeatherScene {
   return isDay
     ? {
-        tintA: rgba(tokens.sky[300], a(0.22, 0.18)),
-        tintB: rgba(tokens.gold[300], a(0.16, 0.12)),
-        glow: rgba(tokens.gold[300], a(0.55, 0.4)),
+        tintA: rgba(tokens.sky[300], 0.22),
+        tintB: rgba(tokens.gold[300], 0.16),
+        glow: rgba(tokens.gold[300], 0.55),
         celestial: "sun",
       }
     : {
-        tintA: rgba(tokens.indigo[400], a(0.18, 0.26)),
-        tintB: rgba(tokens.indigo[800], a(0.14, 0.3)),
-        glow: rgba(tokens.sky[300], a(0.42, 0.34)),
+        tintA: rgba(tokens.indigo[400], 0.18),
+        tintB: rgba(tokens.indigo[800], 0.14),
+        glow: rgba(tokens.sky[300], 0.42),
         celestial: "moon",
       };
 }
