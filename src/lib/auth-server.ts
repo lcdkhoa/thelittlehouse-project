@@ -11,6 +11,8 @@ import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
 import { magicLinkEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
 import { getLocale } from "../i18n/server";
+import { BRANDS, DEFAULT_BRAND_ID, resolveBrandIdFromHost } from "@/brands/registry";
+import { getRequestBrandOrigin, withOrigin } from "@/brands/server";
 
 /**
  * Better Auth server instance — the source of truth for sessions, accounts and
@@ -25,6 +27,28 @@ import { getLocale } from "../i18n/server";
 
 const appUrl =
   process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+// ── Multi-brand (D-154) ──
+// Every white-label brand domain must be a trusted origin, or Better Auth's
+// CSRF/origin check blocks sign-in from that domain. Built from the code-owned
+// registry (both protocols — brand hosts are HTTPS in prod, HTTP in dev).
+const brandOrigins = Object.values(BRANDS)
+  .flatMap((b) => b.hostnames)
+  .flatMap((h) => [`https://${h}`, `http://${h}`, `http://${h}:3000`]);
+
+/** Brand for the auth email being sent: the validated request host's brand,
+ *  with the email's links rewritten onto that brand's origin (the app serves
+ *  every brand domain, so tokens verify there and the session cookie lands on
+ *  the domain the user is actually using). Falls back to the default brand
+ *  outside a request scope (e.g. scripts). */
+async function emailBrandContext() {
+  try {
+    const { brand, origin } = await getRequestBrandOrigin();
+    return { brand, origin };
+  } catch {
+    return { brand: BRANDS[DEFAULT_BRAND_ID], origin: null };
+  }
+}
 
 // ── Optional Upstash Redis secondary storage (sessions cache / rate-limit) ──
 const redis =
@@ -53,6 +77,7 @@ if (process.env.MICROSOFT_CLIENT_ID && process.env.MICROSOFT_CLIENT_SECRET) {
 
 export const auth = betterAuth({
   baseURL: appUrl,
+  trustedOrigins: brandOrigins,
   secret: process.env.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, { provider: "postgresql" }),
 
@@ -106,6 +131,8 @@ export const auth = betterAuth({
       // mutate them. input:false makes Better Auth reject them as write input.
       tier: { type: "string", required: false, defaultValue: "free", input: false },
       tierExpiresAt: { type: "date", required: false, defaultValue: null, input: false },
+      // Set server-side from the validated request host at signup (D-154).
+      brandId: { type: "string", required: false, defaultValue: null, input: false },
     },
   },
 
@@ -122,7 +149,15 @@ export const auth = betterAuth({
         before: async (user, ctx) => {
           const requested = (ctx?.body as { intendedRole?: string } | undefined)?.intendedRole;
           const role = requested === "teacher" ? "teacher" : "student";
-          return { data: { ...user, role } };
+          // White-label brand capture (D-154): resolved ONLY from the request
+          // Host against the code-owned allowlist (never client input — the
+          // field is input:false, like tier). Unknown hosts → default → null.
+          const headers = ctx?.headers ?? ctx?.request?.headers;
+          const host = headers?.get?.("x-forwarded-host") ?? headers?.get?.("host");
+          const brandId = resolveBrandIdFromHost(host);
+          return {
+            data: { ...user, role, brandId: brandId === DEFAULT_BRAND_ID ? null : brandId },
+          };
         },
         // After a user signs up, turn any course invites that were sent to their
         // email before they had an account into inbox notifications (best-effort;
@@ -197,7 +232,8 @@ export const auth = betterAuth({
     requireEmailVerification: true,
     sendResetPassword: async ({ user, url }) => {
       const locale = await getLocale();
-      await sendEmail(resetPasswordEmail(user.email, url, locale));
+      const { brand, origin } = await emailBrandContext();
+      await sendEmail(resetPasswordEmail(user.email, withOrigin(url, origin), locale, brand));
     },
   },
 
@@ -206,7 +242,8 @@ export const auth = betterAuth({
     autoSignInAfterVerification: true,
     sendVerificationEmail: async ({ user, url }) => {
       const locale = await getLocale();
-      await sendEmail(verificationEmail(user.email, url, locale));
+      const { brand, origin } = await emailBrandContext();
+      await sendEmail(verificationEmail(user.email, withOrigin(url, origin), locale, brand));
     },
   },
 
@@ -233,7 +270,8 @@ export const auth = betterAuth({
     magicLink({
       sendMagicLink: async ({ email, url }) => {
         const locale = await getLocale();
-        await sendEmail(magicLinkEmail(email, url, locale));
+        const { brand, origin } = await emailBrandContext();
+        await sendEmail(magicLinkEmail(email, withOrigin(url, origin), locale, brand));
       },
     }),
     // Roles: admin > teacher > student. New accounts default to student; the

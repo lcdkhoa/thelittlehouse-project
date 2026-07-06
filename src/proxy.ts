@@ -1,5 +1,6 @@
 import { getSessionCookie } from "better-auth/cookies";
 import { type NextRequest, NextResponse } from "next/server";
+import { resolveBrandIdFromHost } from "@/brands/registry";
 
 // Public, signed-out-accessible routes. Everything else under the matcher
 // requires a session. The public read surface (D-147) additionally covers the
@@ -80,13 +81,22 @@ export function proxy(request: NextRequest) {
   // return URL (Next strips request URL from the RSC headers otherwise).
   const requestHeaders = new Headers(headers);
   requestHeaders.set("x-pathname", `${pathname}${search}`);
+  // White-label brand for this request (D-154), resolved ONLY from the Host
+  // header against the code-owned allowlist — unknown hosts → default brand.
+  // Informational for logs/debugging; server code re-resolves from Host via
+  // getRequestBrand() (API routes bypass this middleware).
+  requestHeaders.set(
+    "x-brand",
+    resolveBrandIdFromHost(headers.get("x-forwarded-host") ?? headers.get("host")),
+  );
   return NextResponse.next({ request: { headers: requestHeaders } });
 }
 
 // Run middleware for all non-static, non-API frontend paths.
 export const config = {
   matcher: [
-    // Exclude Next.js internals and common static paths.
-    "/((?!_next/|favicon.ico|icon.ico|fonts/|images/|clips/|public/|api/).*)",
+    // Exclude Next.js internals and common static paths (brands/ = per-brand
+    // logo/mascot assets, D-154 — they must load on the signed-out landing).
+    "/((?!_next/|favicon.ico|icon.ico|fonts/|images/|clips/|brands/|public/|api/).*)",
   ],
 };

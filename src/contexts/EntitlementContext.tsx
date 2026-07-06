@@ -13,6 +13,7 @@ import {
 import { useRouter } from "next/navigation";
 import type { EntitlementSnapshot, FeatureCatalogEntry } from "@/lib/entitlements-core";
 import UpgradeModal from "@/components/UpgradeModal";
+import { useBrand } from "@/brands/BrandContext";
 
 /**
  * EntitlementContext — client view of the user's resolved feature values. The
@@ -48,6 +49,11 @@ export function EntitlementProvider({
   children: ReactNode;
 }) {
   const [target, setTarget] = useState<UpgradeTarget | null>(null);
+  // White-label brands never sell plans (D-154): the upgrade modal is a no-op
+  // there — feature locks still apply, they just don't upsell. Brand hygiene
+  // only; server-side gates are brand-agnostic.
+  const { flags } = useBrand();
+  const billingVisible = flags.billing;
 
   const values = useMemo(() => snapshot.values, [snapshot.values]);
   const byKey = useMemo(() => {
@@ -70,14 +76,18 @@ export function EntitlementProvider({
   );
 
   const openUpgrade = useCallback(
-    (feature: string) => setTarget({ feature, requiredPlan: requiredPlanFor(feature) }),
-    [requiredPlanFor],
+    (feature: string) => {
+      if (!billingVisible) return;
+      setTarget({ feature, requiredPlan: requiredPlanFor(feature) });
+    },
+    [requiredPlanFor, billingVisible],
   );
 
   // Server-side gate fallback: apiFetch dispatches this when an API returns 403
   // FEATURE_LOCKED, so the modal still appears even if the UI didn't gate.
   useEffect(() => {
     function handler(e: Event) {
+      if (!billingVisible) return;
       const detail = (e as CustomEvent<UpgradeTarget>).detail;
       if (detail?.feature)
         setTarget({
@@ -89,7 +99,7 @@ export function EntitlementProvider({
     }
     window.addEventListener("feature-locked", handler);
     return () => window.removeEventListener("feature-locked", handler);
-  }, []);
+  }, [billingVisible]);
 
   const router = useRouter();
 

@@ -1,3 +1,4 @@
+import { getRequestBrand } from "@/brands/server";
 import "server-only";
 
 import type { Metadata } from "next";
@@ -24,6 +25,9 @@ export default async function UpgradePage({
 }: {
   searchParams: Promise<{ plan?: string }>;
 }) {
+  // Billing surfaces are hidden on white-label brands (D-154, brand hygiene).
+  if (!(await getRequestBrand()).flags.billing) redirect("/courses");
+
   const t = await getT();
   const { plan: planKey } = await searchParams;
 

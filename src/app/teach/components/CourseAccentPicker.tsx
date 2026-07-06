@@ -7,7 +7,7 @@ import { COURSE_ACCENTS, COURSE_ACCENT_KEYS, type CourseAccentKey } from "@/conf
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
+import { useBrand } from "@/brands/BrandContext";
 
 /**
  * Whitelisted course-accent swatch row (customize_appearance-gated). The
@@ -24,10 +24,11 @@ export default function CourseAccentPicker({
 }) {
   const { t } = useTranslation();
   const { allowed } = useFeature(FEATURES.CUSTOMIZE_APPEARANCE);
+  const { ramps } = useBrand();
   const { openUpgrade } = useEntitlements();
 
   const swatch = (key: CourseAccentKey | null) => {
-    const color = key ? COURSE_ACCENTS[key].light.main : tokens.primary[600];
+    const color = key ? COURSE_ACCENTS[key].light.main : ramps.primary[600];
     const selected = value === key;
     const locked = !allowed && key !== null;
     const label = key ? t(`teach.accent.${key}`) : t("teach.accent.default");

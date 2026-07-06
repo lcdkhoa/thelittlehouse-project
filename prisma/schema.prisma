@@ -46,6 +46,9 @@ model User {
   // Subscription tier — drives the active-device limit (free=2, premium=5).
   // Set manually for now (no billing yet). See src/lib/device-limit.ts.
   tier          String?   @default("free")
+  // White-label brand the account signed up under (D-154); null = default
+  // brand. Set server-side from the validated request host — never client input.
+  brandId       String?   @map("brand_id")
   tierExpiresAt     DateTime?   // when the paid tier expires; null = free / never
   expiryReminderFor DateTime?   // expiry date a 7-day reminder was already sent for (dedupe)
   banned        Boolean?  @default(false)

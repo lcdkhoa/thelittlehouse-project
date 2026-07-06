@@ -1,16 +1,11 @@
 import "server-only";
 
 import type { Metadata } from "next";
-import { SITE_NAME, SITE_TITLE } from "@/configs/constants";
+import { SITE_TITLE } from "@/configs/constants";
 import { getT } from "@/i18n/server";
 
-/** Root title template: child pages set `title` only; `%s | SiteName` is applied. */
-export const rootMetadata: Metadata = {
-  title: {
-    template: `%s | ${SITE_NAME}`,
-    default: SITE_TITLE,
-  },
-};
+// Root title template lives in app/layout.tsx's generateMetadata (per-brand
+// since D-154). Child pages set `title` only; `%s | <brand siteName>` applies.
 
 /** Localized page title from an i18n key. */
 export async function pageTitleFromKey(key: string): Promise<Metadata> {

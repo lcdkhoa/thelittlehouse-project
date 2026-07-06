@@ -7,7 +7,7 @@ import { useRouter } from "nextjs-toploader/app";
 import { useState, useEffect } from "react";
 import { AUTH } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
+import { useBrand } from "@/brands/BrandContext";
 
 /**
  * Per-lesson actions for the player: enroll, mark-complete, and login prompt.
@@ -42,6 +42,7 @@ export default function LessonActions({
 }) {
   const router = useRouter();
   const { t } = useTranslation();
+  const { ramps } = useBrand();
   const [pending, setPending] = useState<null | "enroll" | "complete">(null);
   // In preview, completion is shown locally only — never persisted.
   const [previewCompleted, setPreviewCompleted] = useState(false);
@@ -252,12 +253,12 @@ export default function LessonActions({
               // Celebration confetti drawn from the brand ramps (leaf, lake,
               // straw, son, crimson, pine) so it re-themes with the identity.
               const colors = [
-                tokens.success[400],
-                tokens.info[400],
-                tokens.premium[300],
-                tokens.accent[400],
-                tokens.error[300],
-                tokens.primary[400],
+                ramps.success[400],
+                ramps.info[400],
+                ramps.premium[300],
+                ramps.accent[400],
+                ramps.error[300],
+                ramps.primary[400],
               ];
               const color = colors[i % colors.length];
 

@@ -4,7 +4,7 @@ import { requireCertOwner } from "@/lib/cert-config";
 import { renderCertificate, type CertAnchor, type CertRenderData } from "@/lib/cert-generator";
 import { getCertAssetUrl } from "@/utils/cert-storage";
 import { certConfigSchema } from "@/lib/validation";
-import { tokens } from "@/styles/color";
+import { getRequestBrand } from "@/brands/server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       {
         mode: isCustom ? "custom" : "builtin",
         templateId: c.templateId ?? "classic",
-        accentColor: c.accentColor ?? tokens.primary[600],
+        accentColor: c.accentColor ?? (await getRequestBrand()).ramps.primary[600],
         logoBytes,
         signatureBytes,
         uploadBytes,

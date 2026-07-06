@@ -671,6 +671,22 @@ export const vi = {
     },
   },
   landing: {
+    hocVui: {
+      tagline: "Nền tảng học tập dành cho học sinh Tiểu học",
+      badges: "An toàn · Thân thiện · Hiệu quả",
+      welcome: "Chào mừng bạn quay trở lại!",
+      slogan: "Học tập mỗi ngày, tiến bộ từng bước nhỏ!",
+      signInTitle: "Đăng nhập",
+      noAccount: "Bạn chưa đăng ký tài khoản?",
+      feature1Title: "Bài học sinh động",
+      feature1Desc: "Dễ hiểu, dễ nhớ",
+      feature2Title: "Học mà chơi",
+      feature2Desc: "Vừa học vừa vui",
+      feature3Title: "Tiến bộ mỗi ngày",
+      feature3Desc: "Nhận huy hiệu xứng đáng",
+      feature4Title: "Môi trường an toàn",
+      feature4Desc: "Bảo mật thông tin",
+    },
     features: {
       heading: "Một ngôi trường trong căn nhà nhỏ",
       subheading: "Đầy đủ công cụ để học sâu và dạy tốt — gói gọn trong một không gian.",

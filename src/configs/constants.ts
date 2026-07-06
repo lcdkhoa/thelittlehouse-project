@@ -1,12 +1,16 @@
+import { getBrand } from "@/brands/registry";
+
 /** Route gốc — dùng cho logo (Header). */
 export const HOME = "/";
 
 /** Route mặc định của app (danh sách khoá học). */
 export const DEFAULT_ROUTE = "/courses";
 
-/** Tên & tiêu đề site (document.title fallback, OG, …). */
-export const SITE_NAME = "Ngôi Nhà Nhỏ";
-export const SITE_TITLE = "Ngôi Nhà Nhỏ | Online Education Platform";
+/** Tên & tiêu đề site của brand MẶC ĐỊNH (document.title fallback, OG, …).
+ *  Bề mặt nào render theo brand của request thì đọc qua `useBrand()` /
+ *  `getRequestBrand()` (D-154) thay vì hai hằng số này. */
+export const SITE_NAME = getBrand().siteName;
+export const SITE_TITLE = getBrand().siteTitle;
 
 // ─── Auth (Better Auth) ───────────────────────────────────────────────────────
 //   - Server: lớp uỷ quyền ở src/lib/auth.ts (requirePermission) + instance ở

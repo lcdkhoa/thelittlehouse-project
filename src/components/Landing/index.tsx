@@ -282,7 +282,7 @@ export default function Landing({
                     justifyContent: "center",
                   }}
                 >
-                  <MascotVideo src={clip} />
+                  <MascotVideo src={clip} label="Ngoi Nha Nho mascot" />
                 </Box>
               </Box>
             </Box>

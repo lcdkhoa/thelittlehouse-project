@@ -7,7 +7,8 @@ import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import type { ChartKind } from "@/lib/chart-question";
-import { color as colorTokens, tokens } from "@/styles/color";
+import { useBrand } from "@/brands/BrandContext";
+import { radius } from "@/styles/brand.config";
 import AreaSvg from "./AreaSvg";
 import BarSvg from "./BarSvg";
 import { clampBar, setValueTrade } from "./chart-math";
@@ -42,8 +43,9 @@ export interface ChartInteractiveProps {
 
 const norm = (s: string) => s.trim().toLowerCase();
 
-/** Perceived luminance → readable text color on a series fill. */
-function contrastText(bg: string): string {
+/** Perceived luminance → readable text color on a series fill.
+ *  `darkInk` is the active brand's near-black (ramps.neutral[900]). */
+function contrastText(bg: string, darkInk: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(bg.trim());
   if (!m) return "#FFFFFF";
   const n = parseInt(m[1], 16);
@@ -51,7 +53,7 @@ function contrastText(bg: string): string {
   const g = (n >> 8) & 255;
   const b = n & 255;
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum > 0.58 ? tokens.neutral[900] : "#FFFFFF";
+  return lum > 0.58 ? darkInk : "#FFFFFF";
 }
 
 /**
@@ -85,7 +87,8 @@ export default function ChartInteractive({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const scheme = mounted ? schemeRaw : "light";
-  const sem = colorTokens[scheme];
+  const brand = useBrand();
+  const sem = brand.semantic[scheme];
 
   const nx = kind === "AREA" ? Math.max(1, xLabels?.length ?? 1) : 1;
   const axisMax = kind === "BAR" ? (axis?.max ?? 100) : 100;
@@ -213,7 +216,7 @@ export default function ChartInteractive({
   const svgParts: SvgPart[] = parts.map((p, i) => ({
     label: p.label,
     values: p.values,
-    color: seriesColor(i, scheme),
+    color: seriesColor(brand.ramps, i, scheme),
     state: partState(i),
   }));
 
@@ -228,7 +231,7 @@ export default function ChartInteractive({
     paper: sem.background.paper,
     textColor: sem.text.primary,
     textMuted: sem.text.secondary,
-    contrastText,
+    contrastText: (bg: string) => contrastText(bg, brand.ramps.neutral[900]),
   };
 
   const assigned = new Set(
@@ -317,7 +320,7 @@ export default function ChartInteractive({
                 gap: 1,
                 flexWrap: "wrap",
                 p: 0.75,
-                borderRadius: `${tokens.radius.xs}px`,
+                borderRadius: `${radius.xs}px`,
                 border: "1px solid",
                 borderColor:
                   st === "correct" ? "success.main" : st === "wrong" ? "error.main" : "divider",
@@ -330,7 +333,7 @@ export default function ChartInteractive({
                   height: 14,
                   borderRadius: "4px",
                   flexShrink: 0,
-                  bgcolor: seriesColor(i, scheme),
+                  bgcolor: seriesColor(brand.ramps, i, scheme),
                 }}
               />
               <Box sx={{ flex: 1, minWidth: 90 }}>
