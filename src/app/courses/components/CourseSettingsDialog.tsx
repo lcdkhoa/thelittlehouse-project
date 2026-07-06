@@ -22,19 +22,22 @@ import { useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { LOCALES } from "@/i18n/config";
 import { FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP } from "@/lib/course-settings";
-import { tokens } from "@/styles/color";
+import { useBrand } from "@/brands/BrandContext";
+import type { BrandRamps } from "@/brands/types";
 
-// Curated reading-background swatches, drawn from the brand's 50-tints so they
-// stay on-identity: linen, straw, pine, lake, son, plain white, and one dark.
-const SWATCHES = [
-  tokens.neutral[50],
-  tokens.premium[50],
-  tokens.primary[50],
-  tokens.info[50],
-  tokens.accent[50],
-  tokens.neutral[0],
-  tokens.neutral[900],
-];
+// Curated reading-background swatches, drawn from the active brand's 50-tints
+// so they stay on-identity (real hex — the pick is persisted to CourseSetting).
+function buildSwatches(ramps: BrandRamps): string[] {
+  return [
+    ramps.neutral[50],
+    ramps.premium[50],
+    ramps.primary[50],
+    ramps.info[50],
+    ramps.accent[50],
+    ramps.neutral[0],
+    ramps.neutral[900],
+  ];
+}
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -61,6 +64,8 @@ export default function CourseSettingsDialog({
 }) {
   const { t, locale, setLocale } = useLocale();
   const { settings, update, resetDefaults } = useCourseSettings();
+  const { ramps } = useBrand();
+  const SWATCHES = buildSwatches(ramps);
   const [picker, setPicker] = useState(false);
   const colorInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -202,7 +207,7 @@ export default function CourseSettingsDialog({
                   component="input"
                   ref={colorInputRef}
                   type="color"
-                  value={settings.bgColor ?? tokens.neutral[0]}
+                  value={settings.bgColor ?? ramps.neutral[0]}
                   onChange={(e) =>
                     update({ bgType: "color", bgColor: (e.target as HTMLInputElement).value })
                   }

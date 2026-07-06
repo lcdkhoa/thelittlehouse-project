@@ -3,7 +3,6 @@
 import { Node, mergeAttributes } from "@tiptap/core";
 import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
 import VideoEmbed from "@/components/content/VideoEmbed";
-import { tokens } from "@/styles/color";
 
 function VideoView({ node, selected }: NodeViewProps) {
   const { url, title, caption } = node.attrs as { url: string; title?: string; caption?: string };
@@ -12,7 +11,7 @@ function VideoView({ node, selected }: NodeViewProps) {
       <div
         contentEditable={false}
         style={{
-          outline: selected ? `2px solid ${tokens.primary[600]}` : "none",
+          outline: selected ? "2px solid var(--mui-palette-primary-600)" : "none",
           borderRadius: 12,
         }}
       >

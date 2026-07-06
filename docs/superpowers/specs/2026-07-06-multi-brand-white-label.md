@@ -11,15 +11,15 @@ mang brand của họ. **Tính năng, business logic, RBAC không đổi.**
 
 ## 2. Quyết định đã chốt (Q&A owner)
 
-| # | Câu hỏi | Quyết định |
-|---|---------|-----------|
-| 1 | Mô hình triển khai | **Chung hết** — một app, một DB, một codebase; khách chỉ là "skin" khác. Khách là teacher Ultra do owner cấp. |
-| 2 | Brand switch dựa vào gì | **Hostname** — domain riêng của khách trỏ về cùng Vercel project; middleware đọc `Host` → skin toàn site. |
-| 3 | Landing khác cấu trúc | **Landing per-brand** — component riêng theo design khách (login form nhúng hero), dùng chung logic auth/i18n/theme. |
-| 4 | Phạm vi nhận diện | Màu + logo + mascot + tên site + **font riêng** + **email theo brand** + **certificate theo brand**. |
-| 5 | User gắn brand? | **Có** — `User.brandId` set server-side lúc signup theo hostname (để email/cert ra đúng brand). |
-| 6 | Billing trên brand khách | **Ẩn toàn bộ** (/pricing, /upgrade, upsell). Khách "không đụng tới thanh toán". Học viên của khách đi qua owner-tier gating có sẵn (D-152). |
-| 7 | Catalog | **Chung** — học viên trên skin khách thấy toàn bộ catalog public. |
+| #   | Câu hỏi                  | Quyết định                                                                                                                                  |
+| --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Mô hình triển khai       | **Chung hết** — một app, một DB, một codebase; khách chỉ là "skin" khác. Khách là teacher Ultra do owner cấp.                               |
+| 2   | Brand switch dựa vào gì  | **Hostname** — domain riêng của khách trỏ về cùng Vercel project; middleware đọc `Host` → skin toàn site.                                   |
+| 3   | Landing khác cấu trúc    | **Landing per-brand** — component riêng theo design khách (login form nhúng hero), dùng chung logic auth/i18n/theme.                        |
+| 4   | Phạm vi nhận diện        | Màu + logo + mascot + tên site + **font riêng** + **email theo brand** + **certificate theo brand**.                                        |
+| 5   | User gắn brand?          | **Có** — `User.brandId` set server-side lúc signup theo hostname (để email/cert ra đúng brand).                                             |
+| 6   | Billing trên brand khách | **Ẩn toàn bộ** (/pricing, /upgrade, upsell). Khách "không đụng tới thanh toán". Học viên của khách đi qua owner-tier gating có sẵn (D-152). |
+| 7   | Catalog                  | **Chung** — học viên trên skin khách thấy toàn bộ catalog public.                                                                           |
 
 ## 3. Kiến trúc
 
@@ -69,7 +69,7 @@ Proxy đọc `Host` header → `resolveBrandIdFromHost` → set header `x-brand`
   một brand = một theme instance → MUI cssVariables SSR đúng giá trị brand, **không cần
   scope `[data-brand]` cho MUI vars**. Vẫn gắn `data-brand` lên `<html>` làm hook cho CSS thuần.
 - **`BrandProvider`** (context client, trong Providers): `{ id, siteName, assets, flags }`
-  + hook `useBrand()` — cho Header logo, upsell gating, Landing…
+  - hook `useBrand()` — cho Header logo, upsell gating, Landing…
 - `color.ts` `tokens` giữ nguyên = ramps brand **mặc định** (chỉ còn dùng bởi code
   server-side brand gốc: email admin). **24 chỗ `tokens.*[shade]` trong 7 file client
   migrate sang palette paths** (`theme.palette.primary[100]`, `"neutral.200"`…) — palette đã
@@ -78,6 +78,7 @@ Proxy đọc `Host` header → `resolveBrandIdFromHost` → set header `x-brand`
 ### 3.4 Fonts (next/font — khai báo tĩnh)
 
 `layout.tsx` khai báo cả 2 bộ ở module scope:
+
 - Nhà Nhỏ: Lora / Nunito Sans / IBM Plex Mono (như hiện tại).
 - Học Vui: **Baloo 2** (display, có subset `vietnamese`) / **Nunito** (body, subset
   `vietnamese`) / IBM Plex Mono (chung).

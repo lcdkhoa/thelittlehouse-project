@@ -28,7 +28,10 @@ export const semantic = getBrand().semantic;
 // plain CSS, scoped overrides (future per-course accents) and non-MUI surfaces
 // can consume semantic roles without importing the theme.
 
-export function semanticCssVars(brand: BrandConfig, mode: "light" | "dark"): Record<string, string> {
+export function semanticCssVars(
+  brand: BrandConfig,
+  mode: "light" | "dark",
+): Record<string, string> {
   const s = brand.semantic[mode];
   const { ramps } = brand;
   const { neutral } = ramps;
@@ -54,8 +57,7 @@ export function semanticCssVars(brand: BrandConfig, mode: "light" | "dark"): Rec
     // Chrome details consumed by theme.ts component overrides (they must be
     // vars because the single cssVariables theme has no per-mode closure).
     // Dark selection tint derives from the dark primary main at 30% alpha.
-    "--lh-selection-bg":
-      mode === "light" ? ramps.primary[100] : hexToRgba(s.primary.main, 0.3),
+    "--lh-selection-bg": mode === "light" ? ramps.primary[100] : hexToRgba(s.primary.main, 0.3),
     "--lh-tooltip-bg": mode === "light" ? neutral[900] : neutral[800],
     "--lh-tooltip-text": mode === "light" ? neutral[0] : s.text.primary,
     "--lh-tooltip-border": mode === "light" ? "transparent" : "rgba(255,255,255,0.14)",

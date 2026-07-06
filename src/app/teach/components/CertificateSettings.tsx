@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { LockOutlined, WorkspacePremiumOutlined } from "@mui/icons-material";
 import {
@@ -28,7 +28,7 @@ import { FEATURES } from "@/configs/features";
 import { useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
-import { tokens } from "@/styles/color";
+import { useBrand } from "@/brands/BrandContext";
 import CertAnchorEditor, { type Anchor } from "./CertAnchorEditor";
 
 interface CertConfig {
@@ -60,7 +60,7 @@ const DEFAULTS: CertConfig = {
   language: "vi",
   mode: "builtin",
   templateId: "classic",
-  accentColor: tokens.primary[600], // brand pine — default accent for new certs
+  accentColor: "", // placeholder — the active brand primary is applied in the component
   logoKey: null,
   signatureKey: null,
   issuerName: null,
@@ -75,7 +75,10 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
   const snackbar = useSnackbar();
   const { allowed } = useFeature(FEATURES.COURSE_CERTIFICATE);
 
-  const [cfg, setCfg] = useState<CertConfig>(DEFAULTS);
+  const { ramps } = useBrand();
+  // Default accent for new certs = the active brand's primary (real hex — persisted).
+  const brandDefaults = useMemo(() => ({ ...DEFAULTS, accentColor: ramps.primary[600] }), [ramps]);
+  const [cfg, setCfg] = useState<CertConfig>(brandDefaults);
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -101,12 +104,12 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
     fetch(`/api/courses/${courseId}/certificate`)
       .then((r) => r.json())
       .then((j) => {
-        if (j.data) setCfg({ ...DEFAULTS, ...j.data });
+        if (j.data) setCfg({ ...brandDefaults, ...j.data });
       })
       .catch(() => {})
       .finally(() => setLoaded(true));
     loadIssued();
-  }, [allowed, courseId, loadIssued]);
+  }, [allowed, courseId, loadIssued, brandDefaults]);
 
   const patch = (p: Partial<CertConfig>) => setCfg((c) => ({ ...c, ...p }));
 
@@ -358,7 +361,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
             </Typography>
             <input
               type="color"
-              value={cfg.accentColor ?? tokens.primary[600]}
+              value={cfg.accentColor || ramps.primary[600]}
               onChange={(e) => patch({ accentColor: e.target.value })}
               style={{
                 width: 56,

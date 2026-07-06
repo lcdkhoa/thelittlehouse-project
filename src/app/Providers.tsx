@@ -2,6 +2,7 @@
 
 import { Grid } from "@mui/material";
 import { AppRouterCacheProvider } from "@mui/material-nextjs/v16-appRouter";
+import { BrandProvider } from "@/brands/BrandContext";
 import ClientWrapper from "@/components/ClientWrapper";
 import Header from "@/components/Header";
 import ImpersonationBanner from "@/components/ImpersonationBanner";
@@ -25,37 +26,42 @@ export default function Providers({
   children,
   initialLocale,
   entitlements,
+  brandId,
 }: {
   children: React.ReactNode;
   initialLocale: Locale;
   entitlements: EntitlementSnapshot;
+  /** Active brand, host-resolved in the root layout (D-154). */
+  brandId: string;
 }) {
   return (
     <AppRouterCacheProvider options={{ key: "mui" }}>
-      <ThemeRegistry>
-        <ThemeProvider>
-          <SnackbarProvider>
-            <DeviceProvider>
-              <AuthProvider>
-                <LocaleProvider initialLocale={initialLocale}>
-                  <EntitlementProvider snapshot={entitlements}>
-                    <Grid
-                      key="main-container"
-                      sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
-                    >
-                      <Header />
-                      <ClientWrapper>
-                        <ImpersonationBanner />
-                        {children}
-                      </ClientWrapper>
-                    </Grid>
-                  </EntitlementProvider>
-                </LocaleProvider>
-              </AuthProvider>
-            </DeviceProvider>
-          </SnackbarProvider>
-        </ThemeProvider>
-      </ThemeRegistry>
+      <BrandProvider brandId={brandId}>
+        <ThemeRegistry brandId={brandId}>
+          <ThemeProvider>
+            <SnackbarProvider>
+              <DeviceProvider>
+                <AuthProvider>
+                  <LocaleProvider initialLocale={initialLocale}>
+                    <EntitlementProvider snapshot={entitlements}>
+                      <Grid
+                        key="main-container"
+                        sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
+                      >
+                        <Header />
+                        <ClientWrapper>
+                          <ImpersonationBanner />
+                          {children}
+                        </ClientWrapper>
+                      </Grid>
+                    </EntitlementProvider>
+                  </LocaleProvider>
+                </AuthProvider>
+              </DeviceProvider>
+            </SnackbarProvider>
+          </ThemeProvider>
+        </ThemeRegistry>
+      </BrandProvider>
     </AppRouterCacheProvider>
   );
 }
