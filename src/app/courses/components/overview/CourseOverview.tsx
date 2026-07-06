@@ -16,8 +16,6 @@ import {
   Link as MuiLink,
   Paper,
   Stack,
-  Tab,
-  Tabs,
   Typography,
 } from "@mui/material";
 import Link from "next/link";
@@ -25,6 +23,7 @@ import { useState } from "react";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernFavoriteButton from "@/components/ModernFavoriteButton";
 import ModernShareButton from "@/components/ModernShareButton";
+import ModernTabs, { type ModernTabItem } from "@/components/ModernTabs";
 import PageContainer from "@/components/PageContainer";
 import { Stat } from "@/components/StatStrip";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
@@ -233,16 +232,21 @@ export default function CourseOverview({
       {/* ─── Tabs + sidebar ─── */}
       <Grid container spacing={4} sx={{ mt: 3 }}>
         <Grid size={{ xs: 12, md: 8 }}>
-          <Tabs
+          <ModernTabs
             value={tab}
-            onChange={(_, v) => setTab(v)}
-            aria-label={t("courses.overview.tabsLabel")}
-            sx={{ borderBottom: "1px solid", borderColor: "divider", mb: 3 }}
-          >
-            <Tab label={t("courses.overview.tabs.about")} {...a11yProps(0)} />
-            <Tab label={t("courses.overview.tabs.content")} {...a11yProps(1)} />
-            {hasSeries ? <Tab label={t("courses.overview.tabs.series")} {...a11yProps(2)} /> : null}
-          </Tabs>
+            onChange={setTab}
+            ariaLabel={t("courses.overview.tabsLabel")}
+            sx={{ mb: 3 }}
+            items={
+              [
+                { value: 0, label: t("courses.overview.tabs.about"), ...a11yProps(0) },
+                { value: 1, label: t("courses.overview.tabs.content"), ...a11yProps(1) },
+                hasSeries
+                  ? { value: 2, label: t("courses.overview.tabs.series"), ...a11yProps(2) }
+                  : null,
+              ].filter(Boolean) as ModernTabItem<number>[]
+            }
+          />
 
           {tab === 0 ? (
             <Box role="tabpanel" id="overview-tabpanel-0" aria-labelledby="overview-tab-0">

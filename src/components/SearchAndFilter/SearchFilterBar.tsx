@@ -1,6 +1,7 @@
 "use client";
 
-import { Box, Chip, Tab, Tabs, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { Box, Chip, Typography, useMediaQuery, useTheme } from "@mui/material";
+import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
 import type React from "react";
 
@@ -27,7 +28,7 @@ interface SearchFilterBarProps {
   /** Tab options e.g. [{ label: "All Tools", count: 5 }, { label: "Favorites", count: 0 }] */
   tabs: TabOption[];
   activeTab: number;
-  onTabChange: (event: React.SyntheticEvent, value: number) => void;
+  onTabChange: (value: number) => void;
 
   /** Category/tag filter chips — optional */
   filters?: FilterOption[];
@@ -108,66 +109,44 @@ export default function SearchFilterBar({
         </Box>
 
         {/* Tabs */}
-        <Box sx={{ flexShrink: 0 }}>
-          <Tabs
+        <Box sx={{ flexShrink: 0, width: { xs: "100%", md: "auto" } }}>
+          <ModernTabs
             value={activeTab}
             onChange={onTabChange}
-            variant={isMobile ? "fullWidth" : "standard"}
-            sx={{
-              "& .MuiTabs-indicator": {
-                height: 3,
-                borderRadius: "3px 3px 0 0",
-                background: `linear-gradient(90deg, ${theme.palette.primary.main} 0%, ${theme.palette.secondary.main} 100%)`,
-              },
-              "& .MuiTab-root": {
-                textTransform: "none",
-                fontWeight: 600,
-                fontSize: "0.95rem",
-                minHeight: 48,
-                px: 2.5,
-                "&.Mui-selected": { color: theme.palette.primary.main },
-                "&:hover": {
-                  backgroundColor: theme.palette.action.hover,
-                  borderRadius: "8px 8px 0 0",
-                },
-              },
-            }}
-          >
-            {tabs.map((tab, index) => (
-              <Tab
-                key={tab.label}
-                value={index}
-                label={
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 0.8 }}>
-                    <Typography variant="subtitle1" sx={{ fontWeight: "inherit" }}>
-                      {tab.label}
-                    </Typography>
-                    <Box
-                      sx={{
-                        px: 0.9,
-                        py: 0.3,
-                        bgcolor:
-                          tab.badgeColor === "error"
-                            ? theme.palette.error.main
-                            : tab.badgeColor === "success"
-                              ? theme.palette.success.main
-                              : theme.palette.primary.main,
-                        color: "white",
-                        borderRadius: "10px",
-                        fontSize: "0.72rem",
-                        fontWeight: 700,
-                        minWidth: 18,
-                        textAlign: "center",
-                        lineHeight: 1.6,
-                      }}
-                    >
-                      {tab.count}
-                    </Box>
+            fullWidth={isMobile}
+            items={tabs.map((tab, index) => ({
+              value: index,
+              label: (
+                <Box sx={{ display: "flex", alignItems: "center", gap: 0.8 }}>
+                  <span>{tab.label}</span>
+                  <Box
+                    component="span"
+                    sx={{
+                      px: 0.9,
+                      py: 0.3,
+                      bgcolor:
+                        tab.badgeColor === "error"
+                          ? "error.main"
+                          : tab.badgeColor === "success"
+                            ? "success.main"
+                            : tab.badgeColor === "warning"
+                              ? "warning.main"
+                              : "primary.main",
+                      color: "common.white",
+                      borderRadius: "10px",
+                      fontSize: "0.72rem",
+                      fontWeight: 700,
+                      minWidth: 18,
+                      textAlign: "center",
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {tab.count}
                   </Box>
-                }
-              />
-            ))}
-          </Tabs>
+                </Box>
+              ),
+            }))}
+          />
         </Box>
       </Box>
 
@@ -211,15 +190,17 @@ export default function SearchFilterBar({
                   fontWeight: 600,
                   fontSize: "0.8rem",
                   height: 30,
-                  border: `1px solid ${active ? theme.palette.primary.main : theme.palette.divider}`,
-                  backgroundColor: active ? `${theme.palette.primary.main}18` : "transparent",
-                  color: active ? theme.palette.primary.main : theme.palette.text.secondary,
+                  border: `1px solid ${active ? paletteVars.primary.main : paletteVars.divider}`,
+                  backgroundColor: active
+                    ? `rgba(${paletteVars.primary.mainChannel} / 0.09)`
+                    : "transparent",
+                  color: active ? paletteVars.primary.main : paletteVars.text.secondary,
                   transition: "all 0.18s ease",
                   "&:hover": {
                     backgroundColor: active
-                      ? `${theme.palette.primary.main}28`
-                      : theme.palette.action.hover,
-                    borderColor: theme.palette.primary.main,
+                      ? `rgba(${paletteVars.primary.mainChannel} / 0.16)`
+                      : paletteVars.action.hover,
+                    borderColor: paletteVars.primary.main,
                   },
                   cursor: "pointer",
                 }}

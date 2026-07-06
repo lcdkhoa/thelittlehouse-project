@@ -21,7 +21,13 @@ interface UtilityControlsProps {
   weather?: boolean;
   /** Show the VI/EN language switch. */
   language?: boolean;
-  /** Show the light/dark theme toggle. */
+  /**
+   * Show the light/dark theme toggle.
+   * TEMP (remove later): defaults to `false` — dark mode is disabled site-wide
+   * and the app renders light only (owner decision, 2026-07-06). To restore dark
+   * mode, flip this default back to `true` and revert the light-only forcing in
+   * ThemeContext / ThemeRegistry / layout.tsx / PlayerShell.
+   */
   theme?: boolean;
   /** Show the notification bell (auto-hides when signed out). */
   notifications?: boolean;
@@ -37,7 +43,7 @@ interface UtilityControlsProps {
 export default function UtilityControls({
   weather = true,
   language = true,
-  theme = true,
+  theme = false, // TEMP (remove later): dark mode disabled site-wide — hide the toggle.
   notifications = true,
   account = true,
   frosted = false,

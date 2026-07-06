@@ -21,8 +21,10 @@ export default function ThemeRegistry({
   children: React.ReactNode;
 }) {
   const theme = useMemo(() => createBrandTheme(brandId), [brandId]);
+  // TEMP (remove later): defaultMode forced to "light" — dark mode disabled
+  // site-wide (owner decision, 2026-07-06). Restore "system" to re-enable.
   return (
-    <ThemeProvider theme={theme} defaultMode="system" disableTransitionOnChange>
+    <ThemeProvider theme={theme} defaultMode="light" disableTransitionOnChange>
       <CssBaseline />
       {children}
     </ThemeProvider>

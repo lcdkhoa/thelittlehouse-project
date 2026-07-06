@@ -54,8 +54,6 @@ import {
   Tooltip,
   Typography,
   Badge,
-  Tab,
-  Tabs,
   type SvgIconProps,
 } from "@mui/material";
 import {
@@ -96,6 +94,7 @@ import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
+import ModernTabs from "@/components/ModernTabs";
 import CertificateSettings from "./CertificateSettings";
 import CourseBackupSettings from "./CourseBackupSettings";
 import CourseAccentPicker from "./CourseAccentPicker";
@@ -1085,33 +1084,33 @@ export default function CourseEditor({
           </Stack>
         }
       >
-        <Tabs
+        <ModernTabs
           value={classroomTab}
-          onChange={(_, v) => setClassroomTab(v)}
-          sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}
-        >
-          <Tab
-            icon={<CampaignOutlined sx={{ fontSize: 18 }} />}
-            iconPosition="start"
-            label={t("teach.classroom.announcements.title")}
-            id="classroom-tab-announcements"
-            sx={{ minHeight: 48, fontSize: "0.85rem" }}
-          />
-          <Tab
-            icon={<PeopleOutlined sx={{ fontSize: 18 }} />}
-            iconPosition="start"
-            label={t("teach.classroom.coTeachers.title")}
-            id="classroom-tab-teachers"
-            sx={{ minHeight: 48, fontSize: "0.85rem" }}
-          />
-          <Tab
-            icon={<VideocamOutlined sx={{ fontSize: 18 }} />}
-            iconPosition="start"
-            label={t("teach.classroom.liveSessions.title")}
-            id="classroom-tab-sessions"
-            sx={{ minHeight: 48, fontSize: "0.85rem" }}
-          />
-        </Tabs>
+          onChange={setClassroomTab}
+          fullWidth
+          ariaLabel={t("teach.classroom.title")}
+          sx={{ mb: 2 }}
+          items={[
+            {
+              value: 0,
+              label: t("teach.classroom.announcements.title"),
+              icon: <CampaignOutlined />,
+              id: "classroom-tab-announcements",
+            },
+            {
+              value: 1,
+              label: t("teach.classroom.coTeachers.title"),
+              icon: <PeopleOutlined />,
+              id: "classroom-tab-teachers",
+            },
+            {
+              value: 2,
+              label: t("teach.classroom.liveSessions.title"),
+              icon: <VideocamOutlined />,
+              id: "classroom-tab-sessions",
+            },
+          ]}
+        />
 
         <Box sx={{ mt: 2 }}>
           {classroomTab === 0 && <AnnouncementsManager courseId={course.id} />}

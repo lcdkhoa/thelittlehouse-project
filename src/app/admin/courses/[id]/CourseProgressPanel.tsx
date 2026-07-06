@@ -11,13 +11,11 @@ import {
   MenuItem,
   Paper,
   Stack,
-  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
-  Tabs,
   Typography,
 } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
@@ -25,6 +23,7 @@ import { useMemo, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -133,14 +132,19 @@ export default function CourseProgressPanel({
       ) : null}
 
       <Paper variant="outlined" sx={{ borderRadius: 2, overflow: "hidden" }}>
-        <Tabs
-          value={tab}
-          onChange={(_, v) => setTab(v)}
-          sx={{ px: 2, borderBottom: "1px solid", borderColor: "divider" }}
-        >
-          <Tab label={t("admin.progress.tabLearners", { count: learners.length })} />
-          <Tab label={t("admin.progress.tabLessons")} />
-        </Tabs>
+        <Box sx={{ p: 2, borderBottom: "1px solid", borderColor: "divider" }}>
+          <ModernTabs
+            value={tab}
+            onChange={setTab}
+            items={[
+              {
+                value: 0,
+                label: t("admin.progress.tabLearners", { count: learners.length }),
+              },
+              { value: 1, label: t("admin.progress.tabLessons") },
+            ]}
+          />
+        </Box>
 
         {/* ── Tab 1: by learner ─────────────────────────────────────────────── */}
         {tab === 0 ? (

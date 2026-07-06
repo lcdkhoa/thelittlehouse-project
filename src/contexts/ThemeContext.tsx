@@ -19,25 +19,28 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
  * attribute are handled by MUI (localStorage "mui-mode" + InitColorSchemeScript).
  */
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { mode, systemMode, setMode } = useColorScheme();
-  const resolved: "light" | "dark" = (mode === "system" ? systemMode : mode) ?? "light";
+  const { setMode } = useColorScheme();
 
-  // One-time migration from the legacy persistence key ("theme") used before
-  // the cssVariables migration, so users keep their saved preference.
+  // TEMP (remove later): dark mode is disabled site-wide (owner decision,
+  // 2026-07-06) — the app renders LIGHT only and the header theme toggle is
+  // hidden (UtilityControls). We hard-code the resolved scheme to "light",
+  // make toggling a no-op, and force MUI to light on mount so any previously
+  // persisted "dark"/"system" preference (localStorage "mui-mode" or the legacy
+  // "theme" key) is overridden. To restore dark mode: revert this block to the
+  // resolved-from-useColorScheme logic + real toggle, re-enable `theme` in
+  // UtilityControls, and revert the light-only forcing in ThemeRegistry /
+  // layout.tsx / PlayerShell.
   useEffect(() => {
-    const legacy = window.localStorage.getItem("theme");
-    if (legacy === "light" || legacy === "dark") {
-      setMode(legacy);
-      window.localStorage.removeItem("theme");
-    }
+    setMode("light");
+    window.localStorage.removeItem("theme");
   }, [setMode]);
 
   const toggleTheme = () => {
-    setMode(resolved === "light" ? "dark" : "light");
+    /* no-op while dark mode is disabled */
   };
 
   return (
-    <ThemeContext.Provider value={{ theme: resolved, toggleTheme }}>
+    <ThemeContext.Provider value={{ theme: "light", toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );

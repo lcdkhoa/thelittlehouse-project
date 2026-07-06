@@ -1,7 +1,8 @@
 "use client";
 
 import { Functions } from "@mui/icons-material";
-import { Box, IconButton, Popover, Tab, Tabs, Tooltip } from "@mui/material";
+import { Box, IconButton, Popover, Tooltip } from "@mui/material";
+import ModernTabs from "@/components/ModernTabs";
 import type { Editor } from "@tiptap/react";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -61,16 +62,19 @@ export default function SymbolPicker({ editor }: { editor: Editor }) {
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
         slotProps={{ paper: { sx: { borderRadius: 2, width: 300 } } }}
       >
-        <Tabs
-          value={group}
-          onChange={(_, v) => setGroup(v as SymbolGroupKey)}
-          variant="fullWidth"
-          sx={{ minHeight: 36, "& .MuiTab-root": { minHeight: 36, fontSize: 12, py: 0.5 } }}
-        >
-          {SYMBOL_GROUP_ORDER.map((key) => (
-            <Tab key={key} value={key} label={t(`editor.symbolGroups.${key}`)} />
-          ))}
-        </Tabs>
+        <Box sx={{ p: 1, pb: 0 }}>
+          <ModernTabs
+            value={group}
+            onChange={setGroup}
+            fullWidth
+            ariaLabel={t("editor.toolbar.symbol")}
+            sx={{ "& .MuiToggleButton-root": { px: 0.5, fontSize: 12 } }}
+            items={SYMBOL_GROUP_ORDER.map((key) => ({
+              value: key,
+              label: t(`editor.symbolGroups.${key}`),
+            }))}
+          />
+        </Box>
         <Box
           sx={{
             display: "grid",

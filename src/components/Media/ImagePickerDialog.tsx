@@ -7,10 +7,9 @@ import {
   CircularProgress,
   IconButton,
   LinearProgress,
-  Tab,
-  Tabs,
   Typography,
 } from "@mui/material";
+import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
 import { useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
@@ -141,22 +140,24 @@ export default function ImagePickerDialog({
       }
     >
       <Box>
-        <Tabs
+        <ModernTabs
           value={tab}
-          onChange={(_, v) => setTab(v)}
-          sx={{ mb: 2, borderBottom: 1, borderColor: "divider" }}
-        >
-          <Tab
-            icon={<CloudUploadOutlined fontSize="small" />}
-            iconPosition="start"
-            label={t("editor.image.tabUpload")}
-          />
-          <Tab
-            icon={<LinkOutlined fontSize="small" />}
-            iconPosition="start"
-            label={t("editor.image.tabUrl")}
-          />
-        </Tabs>
+          onChange={setTab}
+          fullWidth
+          sx={{ mb: 2 }}
+          items={[
+            {
+              value: 0,
+              label: t("editor.image.tabUpload"),
+              icon: <CloudUploadOutlined />,
+            },
+            {
+              value: 1,
+              label: t("editor.image.tabUrl"),
+              icon: <LinkOutlined />,
+            },
+          ]}
+        />
 
         {tab === 0 ? (
           <Box>

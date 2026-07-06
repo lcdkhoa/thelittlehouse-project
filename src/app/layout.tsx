@@ -96,8 +96,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     >
       <body>
         {/* Sets data-color-scheme on <html> from localStorage/OS before paint —
-            the CSS-variables theme flips schemes without an SSR flash. */}
-        <InitColorSchemeScript attribute="data-color-scheme" defaultMode="system" />
+            the CSS-variables theme flips schemes without an SSR flash.
+            TEMP (remove later): defaultMode forced to "light" — dark mode disabled
+            site-wide (owner decision, 2026-07-06). Restore "system" to re-enable. */}
+        <InitColorSchemeScript attribute="data-color-scheme" defaultMode="light" />
         <NextTopLoader showSpinner={false} />
         <Providers initialLocale={locale} entitlements={entitlements} brandId={brand.id}>
           {children}

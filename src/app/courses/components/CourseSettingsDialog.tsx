@@ -117,34 +117,10 @@ export default function CourseSettingsDialog({
           </ToggleButtonGroup>
         </Box>
 
-        <Divider />
-
-        {/* Theme */}
-        <Box>
-          <SectionLabel>{t("courses.settings.theme")}</SectionLabel>
-          <ToggleButtonGroup
-            exclusive
-            fullWidth
-            size="small"
-            value={settings.theme ?? "system"}
-            onChange={(_, v) => {
-              if (v) update({ theme: v === "system" ? null : (v as "light" | "dark") });
-            }}
-            sx={{
-              mt: 0.5,
-              "& .MuiToggleButton-root": {
-                textTransform: "none",
-                fontSize: { xs: "0.8125rem", sm: "0.875rem" },
-                py: { xs: 0.75, sm: 1 },
-                px: { xs: 1, sm: 1.5 },
-              },
-            }}
-          >
-            <ToggleButton value="system">{t("courses.settings.themeSystem")}</ToggleButton>
-            <ToggleButton value="light">{t("courses.settings.themeLight")}</ToggleButton>
-            <ToggleButton value="dark">{t("courses.settings.themeDark")}</ToggleButton>
-          </ToggleButtonGroup>
-        </Box>
+        {/* TEMP (remove later): dark mode disabled site-wide (owner decision,
+            2026-07-06) — the per-course Theme (system/light/dark) picker is
+            hidden because the player is pinned to light (PlayerShell). Restore
+            this <Box> + its leading <Divider /> to re-enable dark mode. */}
 
         {canCustomizeBg ? <Divider /> : null}
 

@@ -17,7 +17,6 @@ import { courseAccentCssVars, isCourseAccentKey } from "@/configs/course-accents
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useDevice } from "@/contexts/DeviceContext";
 import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
-import { useTheme } from "@/contexts/ThemeContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { CourseSettings } from "@/lib/course-settings";
 import CourseSettingsDialog from "./CourseSettingsDialog";
@@ -95,7 +94,6 @@ function Chrome({
   pane: ReactNode;
 }) {
   const { settings, update } = useCourseSettings();
-  const { theme: globalTheme } = useTheme();
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   // Below `md` the rail can't sit beside the lesson (it would push content off
@@ -174,7 +172,11 @@ function Chrome({
   // Per-course theme override; null = follow the global theme. Under the
   // CSS-variables theme, forcing a scheme = scoping the data-color-scheme
   // attribute to this subtree — the vars cascade, no second ThemeProvider.
-  const effective = settings.theme ?? globalTheme;
+  // TEMP (remove later): dark mode disabled site-wide (owner decision,
+  // 2026-07-06) — pin the player to light, ignoring any per-course dark
+  // override. Restore `settings.theme ?? globalTheme` (and the useTheme import)
+  // to re-enable dark mode.
+  const effective = "light" as "light" | "dark";
 
   // Teacher-chosen course accent (customize_appearance): a scoped CSS-variable
   // override that re-points the primary slot + --lh action roles for this

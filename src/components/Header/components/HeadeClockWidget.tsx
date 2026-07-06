@@ -5,16 +5,15 @@
 "use client";
 
 import { useClockTick } from "@/hooks/useClockTick";
-import { useTheme } from "@mui/material/styles";
 import { Box, Typography } from "@mui/material";
 
 export default function HeaderWeatherWidget() {
-  const muiTheme = useTheme();
   const { timeStr } = useClockTick();
 
-  const textPrimary = muiTheme.palette.text.primary;
-  const border = muiTheme.palette.divider;
-
+  // Colors are expressed as sx string tokens (not JS `theme.palette.*` reads):
+  // under the CSS-variables theme, string tokens resolve to `--mui-*` vars that
+  // flip with the active color scheme, whereas a JS read returns the default
+  // (light) scheme's literal and never flips.
   return (
     <Box
       sx={{
@@ -27,7 +26,8 @@ export default function HeaderWeatherWidget() {
         userSelect: "none",
         transition: "all 0.3s ease",
         borderRadius: "10px",
-        border: `1px solid ${border}`,
+        border: "1px solid",
+        borderColor: "divider",
       }}
     >
       {/* Clock */}
@@ -36,7 +36,7 @@ export default function HeaderWeatherWidget() {
           fontSize: "0.9rem",
           fontWeight: 700,
           fontVariantNumeric: "tabular-nums",
-          color: textPrimary,
+          color: "text.primary",
           lineHeight: 1,
           letterSpacing: "0.04em",
         }}

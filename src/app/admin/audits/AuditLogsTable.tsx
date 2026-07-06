@@ -58,7 +58,12 @@ export default function AuditLogsTable({
       title: t("admin.audits.colResource"),
       width: "140px",
       renderFn: (row) => (
-        <Chip size="small" label={t(`admin.audits.resourceLabels.${row.resource}`)} />
+        <Chip
+          size="small"
+          variant="outlined"
+          label={t(`admin.audits.resourceLabels.${row.resource}`)}
+          sx={{ borderColor: "divider", color: "text.primary", fontWeight: 600 }}
+        />
       ),
     },
     {
