@@ -1,3 +1,5 @@
+import { getBrand } from "@/brands/registry";
+import type { BrandConfig } from "@/brands/types";
 import { tokens } from "@/styles/color";
 import type { EmailMessage } from "./types";
 
@@ -7,7 +9,10 @@ import type { EmailMessage } from "./types";
  * server passes the result to `sendEmail`. Keep copy short — these are functional.
  */
 
-const BRAND = "Ngôi Nhà Nhỏ";
+// Default-brand name — admin/billing emails are ALWAYS the owner's brand.
+// The three auth emails (verification / magic link / reset) take an optional
+// per-request brand instead (D-154).
+const BRAND = getBrand().email.name;
 
 // Email palette resolved from brand.config.ts at render time, so a re-brand
 // re-colors transactional mail without touching this file. Emails are always
@@ -46,8 +51,13 @@ function layout(opts: {
   outro: string;
   footnote: string;
   fallbackLabel?: string;
+  /** Brand accents (D-154): header wordmark + button/link color. Defaults to the owner brand. */
+  brandName?: string;
+  brandPrimary?: string;
 }): string {
   const { heading, intro, cta, outro, footnote, fallbackLabel } = opts;
+  const brandName = opts.brandName ?? BRAND;
+  const primary = opts.brandPrimary ?? C.primary;
   return `<!doctype html>
 <html lang="vi">
 <head>
@@ -64,7 +74,7 @@ function layout(opts: {
         <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 540px; background-color: ${C.card}; border: 1px solid ${C.border}; border-radius: 16px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03); overflow: hidden;">
           <!-- Top Accent Bar -->
           <tr>
-            <td height="4" style="background-color: ${C.primary}; line-height: 4px; font-size: 4px;">&nbsp;</td>
+            <td height="4" style="background-color: ${primary}; line-height: 4px; font-size: 4px;">&nbsp;</td>
           </tr>
           <!-- Main Content Body -->
           <tr>
@@ -73,7 +83,7 @@ function layout(opts: {
               <table width="100%" border="0" cellspacing="0" cellpadding="0" style="margin-bottom: 32px;">
                 <tr>
                   <td>
-                    <span style="font-size: 20px; font-weight: 800; color: ${C.primary}; letter-spacing: -0.5px;">${BRAND}</span>
+                    <span style="font-size: 20px; font-weight: 800; color: ${primary}; letter-spacing: -0.5px;">${brandName}</span>
                   </td>
                 </tr>
               </table>
@@ -93,8 +103,8 @@ function layout(opts: {
                   <td align="center">
                     <table border="0" cellspacing="0" cellpadding="0">
                       <tr>
-                        <td align="center" bgcolor="${C.primary}" style="border-radius: 8px;">
-                          <a href="${cta.url}" target="_blank" style="display: inline-block; padding: 14px 32px; font-size: 15px; font-weight: 600; color: ${C.card}; text-decoration: none; border-radius: 8px; border: 1px solid ${C.primary};">
+                        <td align="center" bgcolor="${primary}" style="border-radius: 8px;">
+                          <a href="${cta.url}" target="_blank" style="display: inline-block; padding: 14px 32px; font-size: 15px; font-weight: 600; color: ${C.card}; text-decoration: none; border-radius: 8px; border: 1px solid ${primary};">
                             ${cta.label}
                           </a>
                         </td>
@@ -109,7 +119,7 @@ function layout(opts: {
                 <tr>
                   <td style="padding: 16px; font-size: 12px; line-height: 1.5; color: ${C.muted}; word-break: break-all;">
                     <div style="margin-bottom: 6px; font-weight: 500; color: ${C.strong};">${fallbackLabel || "If the button above does not work, copy and paste this URL into your browser:"}</div>
-                    <a href="${cta.url}" target="_blank" style="color: ${C.primary}; text-decoration: underline; word-wrap: break-word; word-break: break-all;">${cta.url}</a>
+                    <a href="${cta.url}" target="_blank" style="color: ${primary}; text-decoration: underline; word-wrap: break-word; word-break: break-all;">${cta.url}</a>
                   </td>
                 </tr>
               </table>
@@ -138,97 +148,98 @@ function layout(opts: {
 </html>`;
 }
 
-const TRANSLATIONS = {
-  vi: {
-    verification: {
-      subject: `${BRAND} — Xác minh email`,
-      heading: "Xác minh email của bạn",
-      intro:
-        "Cảm ơn bạn đã đăng ký tài khoản tại Ngôi Nhà Nhỏ. Vui lòng bấm vào nút dưới đây để xác minh địa chỉ email và kích hoạt tài khoản của bạn.",
-      ctaLabel: "Xác minh email",
-      outro:
-        "💡 Liên kết xác minh này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, bạn có thể bỏ qua email này một cách an toàn.",
-      fallbackLabel:
-        "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
-      text: (url: string) =>
-        `Xác minh email của bạn:\n${url}\n\nLiên kết này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, hãy bỏ qua email này.`,
+function authTranslations(brandName: string) {
+  return {
+    vi: {
+      verification: {
+        subject: `${brandName} — Xác minh email`,
+        heading: "Xác minh email của bạn",
+        intro: `Cảm ơn bạn đã đăng ký tài khoản tại ${brandName}. Vui lòng bấm vào nút dưới đây để xác minh địa chỉ email và kích hoạt tài khoản của bạn.`,
+        ctaLabel: "Xác minh email",
+        outro:
+          "💡 Liên kết xác minh này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, bạn có thể bỏ qua email này một cách an toàn.",
+        fallbackLabel:
+          "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+        text: (url: string) =>
+          `Xác minh email của bạn:\n${url}\n\nLiên kết này sẽ hết hạn sau một thời gian ngắn. Nếu bạn không tạo tài khoản, hãy bỏ qua email này.`,
+      },
+      magicLink: {
+        subject: `${brandName} — Liên kết đăng nhập`,
+        heading: "Đăng nhập nhanh",
+        intro:
+          "Chào mừng bạn quay trở lại! Vui lòng bấm vào nút bên dưới để đăng nhập vào tài khoản của bạn ngay lập tức mà không cần mật khẩu.",
+        ctaLabel: "Đăng nhập",
+        outro:
+          "💡 Liên kết đăng nhập này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.",
+        fallbackLabel:
+          "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+        text: (url: string) =>
+          `Liên kết đăng nhập của bạn:\n${url}\n\nLiên kết này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.`,
+      },
+      resetPassword: {
+        subject: `${brandName} — Đặt lại mật khẩu`,
+        heading: "Đặt lại mật khẩu của bạn",
+        intro:
+          "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng bấm vào nút bên dưới để tiến hành chọn mật khẩu mới.",
+        ctaLabel: "Đặt lại mật khẩu",
+        outro:
+          "⚠️ Nếu bạn không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này một cách an toàn. Mật khẩu của bạn sẽ không thay đổi.",
+        fallbackLabel:
+          "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+        text: (url: string) =>
+          `Đặt lại mật khẩu của bạn:\n${url}\n\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi.`,
+      },
     },
-    magicLink: {
-      subject: `${BRAND} — Liên kết đăng nhập`,
-      heading: "Đăng nhập nhanh",
-      intro:
-        "Chào mừng bạn quay trở lại! Vui lòng bấm vào nút bên dưới để đăng nhập vào tài khoản của bạn ngay lập tức mà không cần mật khẩu.",
-      ctaLabel: "Đăng nhập",
-      outro:
-        "💡 Liên kết đăng nhập này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.",
-      fallbackLabel:
-        "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
-      text: (url: string) =>
-        `Liên kết đăng nhập của bạn:\n${url}\n\nLiên kết này chỉ có hiệu lực một lần và sẽ hết hạn sớm. Nếu bạn không yêu cầu đăng nhập, vui lòng bỏ qua email này.`,
+    en: {
+      verification: {
+        subject: `${brandName} — Verify your email`,
+        heading: "Verify your email address",
+        intro: `Thank you for signing up for ${brandName}. Please click the button below to verify your email address and activate your account.`,
+        ctaLabel: "Verify email",
+        outro:
+          "💡 This verification link will expire soon. If you didn't create an account, you can safely ignore this email.",
+        fallbackLabel:
+          "If the button above doesn't work, you can copy and paste this link into your browser:",
+        text: (url: string) =>
+          `Verify your email address:\n${url}\n\nThis verification link will expire soon. If you didn't create an account, please ignore this email.`,
+      },
+      magicLink: {
+        subject: `${brandName} — Your sign-in link`,
+        heading: "Quick Sign-In",
+        intro:
+          "Welcome back! Please click the button below to sign in to your account instantly. No password is required.",
+        ctaLabel: "Sign in",
+        outro:
+          "💡 This sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.",
+        fallbackLabel:
+          "If the button above doesn't work, you can copy and paste this link into your browser:",
+        text: (url: string) =>
+          `Your sign-in link:\n${url}\n\nThis sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.`,
+      },
+      resetPassword: {
+        subject: `${brandName} — Reset your password`,
+        heading: "Reset your password",
+        intro:
+          "We received a request to reset the password for your account. Click the button below to set a new password.",
+        ctaLabel: "Reset password",
+        outro:
+          "⚠️ If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.",
+        fallbackLabel:
+          "If the button above doesn't work, you can copy and paste this link into your browser:",
+        text: (url: string) =>
+          `Reset your password:\n${url}\n\nIf you did not request a password reset, please ignore this email. Your password will remain unchanged.`,
+      },
     },
-    resetPassword: {
-      subject: `${BRAND} — Đặt lại mật khẩu`,
-      heading: "Đặt lại mật khẩu của bạn",
-      intro:
-        "Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Vui lòng bấm vào nút bên dưới để tiến hành chọn mật khẩu mới.",
-      ctaLabel: "Đặt lại mật khẩu",
-      outro:
-        "⚠️ Nếu bạn không yêu cầu đặt lại mật khẩu, bạn có thể bỏ qua email này một cách an toàn. Mật khẩu của bạn sẽ không thay đổi.",
-      fallbackLabel:
-        "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
-      text: (url: string) =>
-        `Đặt lại mật khẩu của bạn:\n${url}\n\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi.`,
-    },
-  },
-  en: {
-    verification: {
-      subject: `${BRAND} — Verify your email`,
-      heading: "Verify your email address",
-      intro:
-        "Thank you for signing up for Ngoi Nha Nho. Please click the button below to verify your email address and activate your account.",
-      ctaLabel: "Verify email",
-      outro:
-        "💡 This verification link will expire soon. If you didn't create an account, you can safely ignore this email.",
-      fallbackLabel:
-        "If the button above doesn't work, you can copy and paste this link into your browser:",
-      text: (url: string) =>
-        `Verify your email address:\n${url}\n\nThis verification link will expire soon. If you didn't create an account, please ignore this email.`,
-    },
-    magicLink: {
-      subject: `${BRAND} — Your sign-in link`,
-      heading: "Quick Sign-In",
-      intro:
-        "Welcome back! Please click the button below to sign in to your account instantly. No password is required.",
-      ctaLabel: "Sign in",
-      outro:
-        "💡 This sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.",
-      fallbackLabel:
-        "If the button above doesn't work, you can copy and paste this link into your browser:",
-      text: (url: string) =>
-        `Your sign-in link:\n${url}\n\nThis sign-in link is valid for one-time use only and will expire soon. If you did not request to sign in, please ignore this email.`,
-    },
-    resetPassword: {
-      subject: `${BRAND} — Reset your password`,
-      heading: "Reset your password",
-      intro:
-        "We received a request to reset the password for your account. Click the button below to set a new password.",
-      ctaLabel: "Reset password",
-      outro:
-        "⚠️ If you did not request a password reset, you can safely ignore this email. Your password will remain unchanged.",
-      fallbackLabel:
-        "If the button above doesn't work, you can copy and paste this link into your browser:",
-      text: (url: string) =>
-        `Reset your password:\n${url}\n\nIf you did not request a password reset, please ignore this email. Your password will remain unchanged.`,
-    },
-  },
-};
+  };
+}
 
 export function verificationEmail(
   to: string,
   url: string,
   locale: "vi" | "en" = "vi",
+  brand: BrandConfig = getBrand(),
 ): EmailMessage {
-  const content = TRANSLATIONS[locale].verification;
+  const content = authTranslations(brand.email.name)[locale].verification;
   return {
     to,
     subject: content.subject,
@@ -237,15 +248,22 @@ export function verificationEmail(
       intro: content.intro,
       cta: { label: content.ctaLabel, url },
       outro: content.outro,
-      footnote: `© ${BRAND}`,
+      footnote: `© ${brand.email.name}`,
       fallbackLabel: content.fallbackLabel,
+      brandName: brand.email.name,
+      brandPrimary: brand.ramps.primary[600],
     }),
     text: content.text(url),
   };
 }
 
-export function magicLinkEmail(to: string, url: string, locale: "vi" | "en" = "vi"): EmailMessage {
-  const content = TRANSLATIONS[locale].magicLink;
+export function magicLinkEmail(
+  to: string,
+  url: string,
+  locale: "vi" | "en" = "vi",
+  brand: BrandConfig = getBrand(),
+): EmailMessage {
+  const content = authTranslations(brand.email.name)[locale].magicLink;
   return {
     to,
     subject: content.subject,
@@ -254,8 +272,10 @@ export function magicLinkEmail(to: string, url: string, locale: "vi" | "en" = "v
       intro: content.intro,
       cta: { label: content.ctaLabel, url },
       outro: content.outro,
-      footnote: `© ${BRAND}`,
+      footnote: `© ${brand.email.name}`,
       fallbackLabel: content.fallbackLabel,
+      brandName: brand.email.name,
+      brandPrimary: brand.ramps.primary[600],
     }),
     text: content.text(url),
   };
@@ -265,8 +285,9 @@ export function resetPasswordEmail(
   to: string,
   url: string,
   locale: "vi" | "en" = "vi",
+  brand: BrandConfig = getBrand(),
 ): EmailMessage {
-  const content = TRANSLATIONS[locale].resetPassword;
+  const content = authTranslations(brand.email.name)[locale].resetPassword;
   return {
     to,
     subject: content.subject,
@@ -275,8 +296,10 @@ export function resetPasswordEmail(
       intro: content.intro,
       cta: { label: content.ctaLabel, url },
       outro: content.outro,
-      footnote: `© ${BRAND}`,
+      footnote: `© ${brand.email.name}`,
       fallbackLabel: content.fallbackLabel,
+      brandName: brand.email.name,
+      brandPrimary: brand.ramps.primary[600],
     }),
     text: content.text(url),
   };

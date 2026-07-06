@@ -1,4 +1,5 @@
 import "server-only";
+import { getBrand } from "@/brands/registry";
 import { FEATURES } from "@/configs/features";
 import { generateCertCode } from "./cert-code";
 import { renderCertificate, type CertAnchor, type CertRenderData } from "./cert-generator";
@@ -61,7 +62,10 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
     // 3. Owner still entitled (Ultra)?
     const course = await prisma.course.findUnique({
       where: { id: courseId },
-      select: { title: true, owner: { select: { tier: true, tierExpiresAt: true } } },
+      select: {
+        title: true,
+        owner: { select: { tier: true, tierExpiresAt: true, brandId: true } },
+      },
     });
     if (!course) return;
     const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
@@ -107,7 +111,9 @@ export async function checkAndIssueCert(userId: string, courseId: string): Promi
       {
         mode: isCustom ? "custom" : "builtin",
         templateId: config.templateId,
-        accentColor: config.accentColor,
+        // Accent fallback follows the course OWNER's brand (D-154): the
+        // client-brand teacher's courses issue certs in their identity.
+        accentColor: config.accentColor || getBrand(course.owner?.brandId).ramps.primary[600],
         logoBytes,
         signatureBytes,
         uploadBytes,
