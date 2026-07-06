@@ -120,7 +120,7 @@ export const hocVui: BrandConfig = {
   // domain config + Better Auth trusted origin — see the D-154 spec §6).
   // `hocvui.localhost` resolves to 127.0.0.1 without hosts-file edits, so the
   // brand can be previewed at http://hocvui.localhost:3000 in dev.
-  hostnames: ["hocvui.localhost"],
+  hostnames: ["hocvui.localhost", "hocvui.ngoinhanho.com.vn"],
   siteName: "Học Vui Online",
   siteTitle: "Học Vui Online | Nền tảng học tập dành cho học sinh Tiểu học",
 
