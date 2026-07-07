@@ -43,18 +43,21 @@ export default function InviteAcceptanceView({
     <PageContainer tier="reading">
       <Paper
         elevation={0}
-        sx={{
-          p: { xs: 4, md: 5 },
-          borderRadius: 4,
-          border: "1px solid",
-          borderColor: "divider",
-          background: "linear-gradient(135deg, var(--lh-card-bg) 0%, rgba(255,255,255,0.02) 100%)",
-          backdropFilter: "blur(20px)",
-          boxShadow: "0 8px 32px 0 rgba(0, 0, 0, 0.08)",
-          textAlign: "center",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
+        sx={(theme) => {
+          const p = (theme.vars || theme).palette;
+          return {
+            p: { xs: 4, md: 5 },
+            borderRadius: 4,
+            border: `1px solid ${p.divider}`,
+            // Match the ModernDialog surface idiom: paper→body gradient + a soft
+            // primary-tinted shadow, resolved from theme tokens (no hardcoded hex).
+            background: `linear-gradient(145deg, ${p.background.paper} 0%, ${p.background.body} 100%)`,
+            boxShadow: `0 12px 40px rgba(${p.primary.mainChannel} / 0.1)`,
+            textAlign: "center",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+          };
         }}
       >
         <Box
@@ -151,20 +154,24 @@ export default function InviteAcceptanceView({
             color="primary"
             onClick={() => respond("accept")}
             disabled={busy}
-            sx={{
-              px: 4,
-              py: 1,
-              borderRadius: 2.5,
-              flex: 1,
-              maxWidth: 180,
-              background:
-                "linear-gradient(135deg, var(--lh-primary-gradient-start, #3f51b5) 0%, var(--lh-primary-gradient-end, #2196f3) 100%)",
-              boxShadow: "0 4px 14px 0 rgba(0,0,0,0.15)",
-              color: "white",
-              "&:hover": {
-                background:
-                  "linear-gradient(135deg, var(--lh-primary-gradient-start, #3f51b5) 20%, var(--lh-primary-gradient-end, #2196f3) 80%)",
-              },
+            sx={(theme) => {
+              const p = (theme.vars || theme).palette;
+              // Brand primary gradient (was hardcoded Material-blue fallbacks
+              // #3f51b5/#2196f3 — the referenced --lh-primary-gradient-* vars are
+              // defined nowhere, so it rendered off-brand). Resolve from tokens.
+              return {
+                px: 4,
+                py: 1,
+                borderRadius: 2.5,
+                flex: 1,
+                maxWidth: 180,
+                color: p.primary.contrastText,
+                background: `linear-gradient(135deg, ${p.primary.main} 0%, ${p.primary.dark} 100%)`,
+                boxShadow: `0 4px 14px rgba(${p.primary.mainChannel} / 0.3)`,
+                "&:hover": {
+                  background: `linear-gradient(135deg, ${p.primary.dark} 0%, ${p.primary.main} 100%)`,
+                },
+              };
             }}
           >
             {t("teach.classroom.coTeachers.accept")}

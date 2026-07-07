@@ -13,7 +13,7 @@ import { Box, type SxProps, type Theme } from "@mui/material";
 import HeaderAuth from "./HeaderAuth";
 import HeaderLanguageToggle from "./HeaderLanguageToggle";
 import HeaderNotificationBell from "./HeaderNotificationBell";
-import HeaderWeatherWidget from "./HeadeClockWidget";
+import HeaderClockWidget from "./HeaderClockWidget";
 
 interface UtilityControlsProps {
   /** Show the weather + clock chip. */
@@ -58,7 +58,7 @@ export default function UtilityControls({
         ...sx,
       }}
     >
-      {weather ? <HeaderWeatherWidget /> : null}
+      {weather ? <HeaderClockWidget /> : null}
       {language ? <HeaderLanguageToggle /> : null}
       {notifications ? <HeaderNotificationBell /> : null}
       {account ? <HeaderAuth /> : null}

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useBrand } from "@/brands/BrandContext";
 import { HOME } from "@/configs/constants";
-import HeaderWeatherWidget from "./components/HeadeClockWidget";
+import HeaderClockWidget from "./components/HeaderClockWidget";
 import HeaderMyLearningLink from "./components/HeaderMyLearningLink";
 import UtilityControls from "./components/UtilityControls";
 import { HEADER_HEIGHT, isHeaderHidden } from "./visibility";
@@ -131,7 +131,7 @@ const Header = () => {
           </Link>
         </Tooltip>
         <Box sx={{ display: "flex", alignItems: "center" }}>
-          <HeaderWeatherWidget />
+          <HeaderClockWidget />
         </Box>
         {!isLoginPage && <HeaderMyLearningLink />}
       </Box>

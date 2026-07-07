@@ -11,7 +11,7 @@ import { Box, Drawer, IconButton, Tooltip, Typography } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
-import HeaderWeatherWidget from "@/components/Header/components/HeadeClockWidget";
+import HeaderClockWidget from "@/components/Header/components/HeaderClockWidget";
 import ModernShareButton from "@/components/ModernShareButton";
 import { courseAccentCssVars, isCourseAccentKey } from "@/configs/course-accents";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
@@ -301,7 +301,7 @@ function Chrome({
               {/* Mobile keeps a compact clock-only chip; desktop shows the full
                 weather/clock widget. While the quiz countdown is up, the mobile
                 clock is hidden (the countdown replaces it). */}
-              {!settings.hideWidgets && !(isMobile && timerActive) ? <HeaderWeatherWidget /> : null}
+              {!settings.hideWidgets && !(isMobile && timerActive) ? <HeaderClockWidget /> : null}
             </Box>
             <Box
               sx={{

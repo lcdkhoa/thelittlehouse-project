@@ -1,13 +1,14 @@
 /**
- * HeaderWeatherWidget — compact weather + clock chip for the header.
+ * HeaderClockWidget — compact live-clock chip for the header.
  * Shown in the global header beside the logo; also used in the course player.
+ * Glassmorphism surface; seconds are hidden on mobile (xs).
  */
 "use client";
 
 import { useClockTick } from "@/hooks/useClockTick";
 import { Box, Typography } from "@mui/material";
 
-export default function HeaderWeatherWidget() {
+export default function HeaderClockWidget() {
   const { timeStr } = useClockTick();
 
   // Tách timeStr (HH:MM:SS) thành giờ:phút và giây
@@ -17,29 +18,31 @@ export default function HeaderWeatherWidget() {
 
   return (
     <Box
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        height: 35,
-        gap: 0.8,
-        px: 1.2,
-        py: 0.5,
-        cursor: "default",
-        userSelect: "none",
-        transition: "all 0.3s ease",
-        borderRadius: "20px",
-        border: "1px solid",
-        borderColor: "divider",
-        // Nền mờ Glassmorphism
-        backgroundColor: (theme) =>
-          `rgba(${(theme.vars || theme).palette.background.paperChannel} / 0.6)`,
-        backdropFilter: "blur(12px)",
-        WebkitBackdropFilter: "blur(12px)",
-        boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
-        "&:hover": {
-          borderColor: "primary.light",
-          boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
-        },
+      sx={(theme) => {
+        const p = (theme.vars || theme).palette;
+        return {
+          display: "flex",
+          alignItems: "center",
+          height: 35,
+          gap: 0.8,
+          px: 1.2,
+          py: 0.5,
+          cursor: "default",
+          userSelect: "none",
+          transition: "all 0.3s ease",
+          borderRadius: "20px",
+          border: `1px solid ${p.divider}`,
+          // Nền mờ Glassmorphism
+          backgroundColor: `rgba(${p.background.paperChannel} / 0.6)`,
+          backdropFilter: "blur(12px)",
+          WebkitBackdropFilter: "blur(12px)",
+          // Shadows resolved from theme tokens (primary-tinted), not hardcoded hex.
+          boxShadow: `0 2px 8px rgba(${p.primary.mainChannel} / 0.06)`,
+          "&:hover": {
+            borderColor: "primary.light",
+            boxShadow: `0 4px 12px rgba(${p.primary.mainChannel} / 0.12)`,
+          },
+        };
       }}
     >
       {/* Đèn báo trạng thái nhấp nháy màu xanh lá cây */}

@@ -90,6 +90,9 @@ export default defineConfig({
             "src/components/**/*.test.{ts,tsx}",
             "src/hooks/**/*.test.{ts,tsx}",
             "src/contexts/**/*.test.{ts,tsx}",
+            // App-colocated client components (e.g. /teach, /courses) are jsdom
+            // too. `.tsx` only so the node-env `.ts` API-route tests stay in `unit`.
+            "src/app/**/*.test.tsx",
           ],
         },
       },
