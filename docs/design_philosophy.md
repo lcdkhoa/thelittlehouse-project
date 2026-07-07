@@ -2,7 +2,7 @@
 
 > **"Ngôi trường trong ngôi nhà nhỏ."** — Hệ thiết kế **ấm áp, premium** cho nền tảng học tập song ngữ (vi/en), thay thế Lumen v1 (Decision Log D-125/D-126).
 
-Bản sắc: **xanh thông** của mái ấm làm màu hành động, **giấy linen** ấm làm nền, **đỏ son** truyền thống làm điểm nhấn hiếm, **rơm vàng** dành riêng cho tier Ultra. Display là serif **Lora** — "risk" có chủ đích kiểu MasterClass, tách hẳn khỏi SaaS sans chung chung.
+Bản sắc: **xanh thông** của mái ấm làm màu hành động, **giấy linen** ấm làm nền, **đỏ son** truyền thống làm điểm nhấn hiếm, **rơm vàng** dành riêng cho tier Ultra. Display là **Baloo 2** — nét tròn ấm, tối ưu dấu tiếng Việt: giọng "vui mà tự tin" cho nền tảng học tập tuổi teen (D-162, thay serif Lora cũ). Body là **Be Vietnam Pro** (font sinh ra cho tiếng Việt).
 
 Token được implement tại (trạng thái đích — Phase 1 của D-125 sẽ dựng các file này):
 
@@ -33,37 +33,37 @@ Token được implement tại (trạng thái đích — Phase 1 của D-125 s�
 
 Ba vai trò — tất cả phủ **subset `vietnamese`** trên Google Fonts.
 
-| Vai trò                                | Typeface          | Vì sao                                                                                | CSS var          |
-| -------------------------------------- | ----------------- | ------------------------------------------------------------------------------------- | ---------------- |
-| **Display** (h1–h4, hero)              | **Lora**          | Serif ấm, uy tín, dấu Việt đẹp — "giọng nói" của một ngôi trường có gu.               | `--font-display` |
-| **Body / UI** (toàn bộ chữ đọc, h5–h6) | **Nunito Sans**   | Humanist tròn trịa, dễ gần, đọc dài không mỏi; cân bằng lại sự trang trọng của serif. | `--font-body`    |
-| **Mono** (code, ID, eyebrow số liệu)   | **IBM Plex Mono** | Có subset vietnamese (hơn JetBrains Mono); nét kỹ thuật ấm.                           | `--font-mono`    |
+| Vai trò                                | Typeface           | Vì sao                                                                                        | CSS var          |
+| -------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------- | ---------------- |
+| **Display** (h1–h4, hero)              | **Baloo 2**        | Nét tròn, ấm, có sức nặng; dấu tiếng Việt đẹp — giọng "vui mà tự tin" của nền tảng tuổi teen. | `--font-display` |
+| **Body / UI** (toàn bộ chữ đọc, h5–h6) | **Be Vietnam Pro** | Humanist sinh ra cho tiếng Việt; dễ đọc, thân thiện; gánh toàn bộ chữ đọc và nhãn.            | `--font-body`    |
+| **Mono** (code, ID)                    | **IBM Plex Mono**  | Giữ cho code/ID; vai trò eyebrow đã chuyển sang Be Vietnam Pro (600, in hoa, giãn chữ).       | `--font-mono`    |
 
-**Kỷ luật serif:** Lora **chỉ dùng h1–h4** (≥22px). Từ h5 trở xuống là Nunito Sans đậm — serif ở size nhỏ mất nét và rối. Tương phản thứ bậc = đổi _họ chữ + độ đậm_ giữa display/body, không trộn thêm font.
+**Kỷ luật display:** Baloo 2 **chỉ dùng h1–h4** (≥22px). Từ h5 trở xuống là Be Vietnam Pro đậm — display ở size nhỏ mất nét và rối. Tương phản thứ bậc = đổi _họ chữ + độ đậm_ giữa display/body, không trộn thêm font.
 
 ### Type scale
 
 Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration là drop-in.
 
-| Variant     | Font     | Size             | Weight | Line-height | Tracking | Dùng cho               |
-| ----------- | -------- | ---------------- | ------ | ----------- | -------- | ---------------------- |
-| `h1`        | Lora     | 44px (2.75rem)   | 700    | 1.15        | -0.015em | Hero title             |
-| `h2`        | Lora     | 34px (2.125rem)  | 700    | 1.2         | -0.01em  | Tiêu đề trang          |
-| `h3`        | Lora     | 27px (1.6875rem) | 700    | 1.25        | -0.005em | Section                |
-| `h4`        | Lora     | 22px (1.375rem)  | 600    | 1.3         | 0        | Tiêu đề bài/card       |
-| `h5`        | Body     | 18px (1.125rem)  | 800    | 1.4         | —        | Sub-section            |
-| `h6`        | Body     | 16px (1rem)      | 800    | 1.5         | —        | Nhãn mạnh              |
-| `subtitle1` | Body     | 17px (1.0625rem) | 600    | 1.6         | —        | Lead / mô tả           |
-| **`body1`** | Body     | **17px**         | 400    | **1.75**    | 0        | **Nội dung bài học**   |
-| `body2`     | Body     | 15px             | 400    | 1.7         | 0        | Văn bản phụ            |
-| `body3`     | Body     | 13px             | 400    | 1.6         | —        | Meta nhỏ               |
-| `button`    | Body     | 15px             | 800    | 1.4         | 0.01em   | Nút (không UPPERCASE)  |
-| `caption`   | Body     | 13px             | 600    | 1.4         | —        | Chú thích              |
-| `caption1`  | Body     | 13px             | 700    | 1.4         | 0.02em   | Nhãn nhấn              |
-| `caption2`  | Body     | 11px             | 600    | 1.4         | 0.04em   | Nhãn nhỏ               |
-| `caption3`  | **Mono** | 10px             | 500    | 1.4         | 0.06em   | Eyebrow / ID / số liệu |
+| Variant     | Font     | Size             | Weight | Line-height | Tracking | Dùng cho              |
+| ----------- | -------- | ---------------- | ------ | ----------- | -------- | --------------------- |
+| `h1`        | Baloo 2  | 44px (2.75rem)   | 700    | 1.15        | -0.015em | Hero title            |
+| `h2`        | Baloo 2  | 34px (2.125rem)  | 600    | 1.2         | -0.01em  | Tiêu đề trang         |
+| `h3`        | Baloo 2  | 27px (1.6875rem) | 600    | 1.25        | -0.005em | Section               |
+| `h4`        | Baloo 2  | 22px (1.375rem)  | 600    | 1.3         | 0        | Tiêu đề bài/card      |
+| `h5`        | Body     | 18px (1.125rem)  | 700    | 1.4         | —        | Sub-section           |
+| `h6`        | Body     | 16px (1rem)      | 700    | 1.5         | —        | Nhãn mạnh             |
+| `subtitle1` | Body     | 17px (1.0625rem) | 600    | 1.6         | —        | Lead / mô tả          |
+| **`body1`** | Body     | **17px**         | 400    | **1.75**    | 0        | **Nội dung bài học**  |
+| `body2`     | Body     | 15px             | 400    | 1.7         | 0        | Văn bản phụ           |
+| `body3`     | Body     | 13px             | 400    | 1.6         | —        | Meta nhỏ              |
+| `button`    | Body     | 15px             | 700    | 1.4         | 0.01em   | Nút (không UPPERCASE) |
+| `caption`   | Body     | 13px             | 600    | 1.4         | —        | Chú thích             |
+| `caption1`  | Body     | 13px             | 700    | 1.4         | 0.02em   | Nhãn nhấn             |
+| `caption2`  | Body     | 11px             | 600    | 1.4         | 0.04em   | Nhãn nhỏ              |
+| `caption3`  | **Mono** | 10px             | 500    | 1.4         | 0.06em   | ID / số liệu (code)   |
 
-> Nunito Sans mảnh hơn Lexend ở cùng weight → nhãn/nút dùng 600–800 (v1 dùng 500–600) để giữ độ chắc.
+> Baloo 2 vốn có sức nặng và nét tròn → tiêu đề dùng 600 (hero 700) là đủ chắc; nhãn/nút Be Vietnam Pro dùng 600–700 (D-162 giảm 1 nấc so với 800 cũ) cho nhẹ mà vẫn rõ.
 
 ---
 
@@ -137,7 +137,7 @@ Anchor 16px, tỉ lệ ~1.2. Giữ **tên variant y hệt v1** để migration l
 
 ## 5. Border radius (giữ nguyên v1)
 
-`xs 6` (chip) · `sm 10` (button, input) · `md 14` (card — theme default) · `lg 20` (modal) · `xl 28` (hero) · `pill 9999`.
+`xs 8` (chip) · `sm 12` (button, input) · `md 18` (card — theme default) · `lg 24` (modal) · `xl 34` (hero) · `pill 9999`. (D-162 tăng nhẹ để hợp nét tròn.)
 
 ## 6. Elevation
 
