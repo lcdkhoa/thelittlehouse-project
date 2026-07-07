@@ -1,0 +1,131 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("./prisma", () => ({ prisma: prismaMock }));
+
+import { buildGradebook, Gradebook, getGradebookItems, gradebookToCsv } from "./gradebook";
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+});
+
+describe("getGradebookItems", () => {
+  it("orders items by module → section → lesson and maps the max value", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l2",
+        title: "Quiz 2",
+        type: "QUIZ",
+        sortOrder: 1,
+        module: { sortOrder: 1 },
+        section: null,
+        assignment: null,
+      },
+      {
+        id: "l1",
+        title: "Assignment 1",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 20 },
+      },
+    ]);
+
+    const items = await getGradebookItems("c1");
+    expect(items.map((i) => i.lessonId)).toEqual(["l1", "l2"]);
+    expect(items[0]).toMatchObject({ type: "ASSIGNMENT", assignmentId: "a1", max: 20 });
+    expect(items[1]).toMatchObject({ type: "QUIZ", max: 100 });
+  });
+});
+
+describe("buildGradebook", () => {
+  it("assembles the students × items matrix from quiz + assignment scores", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "lq",
+        title: "Quiz",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+      {
+        id: "la",
+        title: "Assignment",
+        type: "ASSIGNMENT",
+        sortOrder: 1,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    prismaMock.enrollment.count.mockResolvedValue(1);
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
+    ]);
+    prismaMock.quizAttempt.groupBy.mockResolvedValue([
+      { userId: "u1", lessonId: "lq", _max: { score: 80 } },
+    ]);
+    prismaMock.submission.findMany.mockResolvedValue([
+      { userId: "u1", assignmentId: "a1", grade: 45, status: "GRADED" },
+    ]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.totalStudents).toBe(1);
+    const row = gb.students[0];
+    expect(row.cells.lq).toEqual({ score: 80 });
+    expect(row.cells.la).toEqual({ score: 45, status: "GRADED" });
+  });
+
+  it("returns empty cells when there are no graded items", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    prismaMock.enrollment.count.mockResolvedValue(2);
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
+    ]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.items).toEqual([]);
+    expect(gb.students[0].cells).toEqual({});
+  });
+});
+
+describe("gradebookToCsv", () => {
+  const gb: Gradebook = {
+    items: [
+      { lessonId: "lq", assignmentId: null, title: "Quiz", type: "QUIZ", max: 100 },
+      { lessonId: "la", assignmentId: "a1", title: "Task, A", type: "ASSIGNMENT", max: 50 },
+    ],
+    students: [
+      {
+        user: { id: "u1", name: "Alice", email: "a@x.com", image: null },
+        cells: { lq: { score: 80 }, la: { score: null } },
+      },
+    ],
+    totalStudents: 1,
+  };
+
+  it("renders a header + one row per student, blanking missing scores", () => {
+    const csv = gradebookToCsv(gb);
+    const [header, row] = csv.split("\n");
+    expect(header).toBe('Student,Email,Quiz (/100),"Task, A (/50)"');
+    expect(row).toBe("Alice,a@x.com,80,");
+  });
+
+  it("escapes values containing commas, quotes, or newlines", () => {
+    const csv = gradebookToCsv({
+      ...gb,
+      students: [
+        {
+          user: { id: "u2", name: 'Bob "The" Builder', email: "b@x.com", image: null },
+          cells: { lq: { score: 90 }, la: { score: 10 } },
+        },
+      ],
+    });
+    expect(csv.split("\n")[1]).toContain('"Bob ""The"" Builder"');
+  });
+});

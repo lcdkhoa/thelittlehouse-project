@@ -34,3 +34,10 @@ dist-ssr
 
 # Superpowers brainstorming companion
 .superpowers/
+
+# Test artifacts
+/coverage
+/playwright-report
+/test-results
+/blob-report
+/.playwright

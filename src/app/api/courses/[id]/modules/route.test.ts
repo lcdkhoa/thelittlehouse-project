@@ -1,0 +1,109 @@
+import type { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
+
+/**
+ * Tests for POST /api/courses/[id]/modules. Auth, course-access, the
+ * module_access_lock gate, and get-course's serializeModule are mocked;
+ * zod validation + hashModulePassword run for real.
+ */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError, requirePermission: vi.fn() };
+});
+
+vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
+vi.mock("@/lib/course-access", () => ({ getCourseOwner: vi.fn() }));
+vi.mock("@/utils/get-course", () => ({
+  serializeModule: (m: { passwordHash: string | null }) => {
+    const { passwordHash, ...rest } = m;
+    return { ...rest, hasPassword: passwordHash != null };
+  },
+}));
+
+import { POST } from "./route";
+import { AuthError, requirePermission } from "@/lib/auth";
+import { requireFeature } from "@/lib/entitlements";
+import { getCourseOwner } from "@/lib/course-access";
+
+const mockedRequirePermission = vi.mocked(requirePermission);
+const mockedRequireFeature = vi.mocked(requireFeature);
+const mockedGetCourseOwner = vi.mocked(getCourseOwner);
+
+function makeReq(body?: unknown): NextRequest {
+  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+}
+const params = { params: Promise.resolve({ id: "c1" }) };
+const teacherCtx = { user: { id: "u-teacher", role: "teacher" } };
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+});
+
+describe("POST /api/courses/[id]/modules", () => {
+  it("creates a module (no lock) and returns 201", async () => {
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher" } as never);
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.module.create.mockResolvedValue({ id: "m1", passwordHash: null });
+
+    const res = await POST(makeReq({ title: "Intro module" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(body.success).toBe(true);
+    expect(body.data.hasPassword).toBe(false);
+    expect(prismaMock.module.create).toHaveBeenCalledOnce();
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  it("gates a password-locked module through module_access_lock", async () => {
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher" } as never);
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.module.create.mockResolvedValue({ id: "m2", passwordHash: "hashed" });
+
+    const res = await POST(makeReq({ title: "Locked", password: "secret" }), params);
+
+    expect(res.status).toBe(201);
+    expect(mockedRequireFeature).toHaveBeenCalledOnce();
+    // The plaintext password is hashed, never stored raw.
+    expect(prismaMock.module.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ passwordHash: expect.any(String) }) }),
+    );
+  });
+
+  it("returns 400 on an empty title (zod validation)", async () => {
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher" } as never);
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+
+    const res = await POST(makeReq({ title: "" }), params);
+    expect(res.status).toBe(400);
+    expect(prismaMock.module.create).not.toHaveBeenCalled();
+  });
+
+  it("maps an AuthError from requirePermission to 403", async () => {
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher" } as never);
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const res = await POST(makeReq({ title: "x" }), params);
+    expect(res.status).toBe(403);
+    expect(prismaMock.module.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the course does not exist", async () => {
+    mockedGetCourseOwner.mockResolvedValue(null as never);
+    const res = await POST(makeReq({ title: "x" }), params);
+    expect(res.status).toBe(404);
+  });
+});

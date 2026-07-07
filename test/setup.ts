@@ -1,0 +1,33 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
+import { afterEach, vi } from "vitest";
+
+/**
+ * Global test setup, loaded before every test file (see vitest.config.ts).
+ *
+ *  - Registers jest-dom matchers (`toBeInTheDocument`, `toHaveClass`, …).
+ *  - Unmounts React trees after each test to keep the jsdom DOM clean.
+ *  - Mocks Next.js navigation hooks so client components that call
+ *    `useRouter()` / `usePathname()` render without an App Router provider.
+ *    Override per-test with `vi.mocked(useRouter).mockReturnValue(...)`.
+ */
+
+afterEach(() => {
+  cleanup();
+});
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    refresh: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  }),
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+  useParams: () => ({}),
+  redirect: vi.fn(),
+  notFound: vi.fn(),
+}));

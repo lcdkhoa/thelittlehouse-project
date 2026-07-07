@@ -1,0 +1,95 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+/**
+ * Vitest config for the course platform.
+ *
+ * Two "projects" so a single `npm run test` runs both halves of the pyramid with
+ * the right environment each:
+ *   - **unit**   → node env, for pure logic + API route handlers (`src/lib`,
+ *                  `src/utils`, `src/app/api/**`). Fast, no DOM.
+ *   - **dom**    → jsdom env, for React component tests (`src/components`,
+ *                  `src/hooks`, `src/contexts`) via Testing Library.
+ *
+ * Notes:
+ *   - `@/*` alias mirrors tsconfig `paths`.
+ *   - `server-only` / `client-only` are import guards that throw outside the
+ *     Next bundler; we alias them to an empty stub so server modules (e.g.
+ *     `module-gating.ts`, `auth.ts`) import cleanly under test.
+ *   - Coverage uses v8 with a 70% floor (BE + FE). Thresholds fail the run when
+ *     coverage regresses below target — see docs/testing-strategy.md.
+ */
+
+const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
+
+const alias = {
+  "@": r("./src"),
+  "server-only": r("./test/stubs/empty-module.ts"),
+  "client-only": r("./test/stubs/empty-module.ts"),
+};
+
+export default defineConfig({
+  test: {
+    globals: true,
+    setupFiles: ["./test/setup.ts"],
+    css: false,
+    // MUI ships ESM that does directory imports of react-transition-group, which
+    // Node's ESM resolver rejects under jsdom. Inlining these deps lets Vitest
+    // transform them so the imports resolve.
+    server: {
+      deps: {
+        inline: [/@mui\//, "react-transition-group"],
+      },
+    },
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "html", "lcov"],
+      reportsDirectory: "./coverage",
+      // Measure our own source only; exclude generated/config/type-only files.
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.d.ts",
+        "src/**/*.test.{ts,tsx}",
+        "src/i18n/messages/**", // static translation tables
+        "src/styles/**", // design tokens / theme, no logic
+        "src/app/**/layout.tsx",
+        "src/app/**/page.tsx", // exercised via E2E, not unit coverage
+        "src/**/index.ts", // barrel re-exports
+      ],
+      thresholds: {
+        lines: 70,
+        functions: 70,
+        branches: 70,
+        statements: 70,
+      },
+    },
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          environment: "node",
+          include: [
+            "src/lib/**/*.test.ts",
+            "src/utils/**/*.test.ts",
+            "src/app/api/**/*.test.ts",
+            "src/configs/**/*.test.ts",
+          ],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "dom",
+          environment: "jsdom",
+          include: [
+            "src/components/**/*.test.{ts,tsx}",
+            "src/hooks/**/*.test.{ts,tsx}",
+            "src/contexts/**/*.test.{ts,tsx}",
+          ],
+        },
+      },
+    ],
+  },
+  resolve: { alias },
+});

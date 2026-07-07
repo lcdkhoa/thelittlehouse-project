@@ -1,0 +1,182 @@
+import { Prisma } from "@prisma/client";
+import { describe, expect, it } from "vitest";
+import { z } from "zod";
+
+/**
+ * We exercise `handleApiError`'s error → HTTP mapping plus the jsonOk/jsonError
+ * envelopes. `@/lib/auth` is fully mocked (its real module pulls in the Better
+ * Auth server + prisma chain) but re-exports a real `AuthError` class so
+ * `handleApiError`'s instanceof mapping still works end to end — the same
+ * pattern as src/app/api/courses/route.test.ts. Prisma errors are constructed
+ * as real `Prisma.PrismaClientKnownRequestError` instances because the source
+ * detects them with `instanceof`, not a bare `.code` check.
+ */
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError };
+});
+vi.mock("./auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError };
+});
+
+import { DomainError, handleApiError, jsonError, jsonOk } from "./api-helpers";
+import { AuthError } from "@/lib/auth";
+import { FeatureError } from "./entitlements-core";
+import { RateLimitError } from "./rate-limit";
+
+async function body(res: Response) {
+  return res.json();
+}
+
+describe("jsonOk", () => {
+  it("wraps data in a success envelope with a default 200", async () => {
+    const res = jsonOk({ id: "x" });
+    expect(res.status).toBe(200);
+    expect(await body(res)).toEqual({ success: true, data: { id: "x" } });
+  });
+
+  it("honors a custom status (e.g. 201)", async () => {
+    const res = jsonOk({ id: "y" }, 201);
+    expect(res.status).toBe(201);
+  });
+});
+
+describe("jsonError", () => {
+  it("wraps an error message in a failure envelope", async () => {
+    const res = jsonError(400, "Bad");
+    expect(res.status).toBe(400);
+    expect(await body(res)).toEqual({ success: false, error: "Bad" });
+  });
+
+  it("includes details only when provided", async () => {
+    const withDetails = jsonError(422, "Nope", { field: "x" });
+    expect(await body(withDetails)).toEqual({
+      success: false,
+      error: "Nope",
+      details: { field: "x" },
+    });
+    const withoutDetails = await body(jsonError(422, "Nope"));
+    expect(withoutDetails).not.toHaveProperty("details");
+  });
+});
+
+describe("handleApiError", () => {
+  it("maps AuthError to its own status (401 / 403)", async () => {
+    const r401 = handleApiError(new AuthError(401, "Unauthorized"), "t");
+    expect(r401.status).toBe(401);
+    expect(await body(r401)).toEqual({ success: false, error: "Unauthorized" });
+
+    const r403 = handleApiError(new AuthError(403, "Forbidden"), "t");
+    expect(r403.status).toBe(403);
+    expect(await body(r403)).toEqual({ success: false, error: "Forbidden" });
+  });
+
+  it("maps FeatureError to 403 with the FEATURE_LOCKED payload", async () => {
+    const err = new FeatureError("autosave", { key: "premium", name: "Premium" }, {
+      message: "Upgrade needed",
+      limit: 10,
+      current: 12,
+    });
+    const res = handleApiError(err, "t");
+    expect(res.status).toBe(403);
+    expect(await body(res)).toEqual({
+      success: false,
+      error: "Upgrade needed",
+      code: "FEATURE_LOCKED",
+      feature: "autosave",
+      requiredPlan: { key: "premium", name: "Premium" },
+      limit: 10,
+      current: 12,
+    });
+  });
+
+  it("maps RateLimitError to 429", async () => {
+    const res = handleApiError(new RateLimitError(), "t");
+    expect(res.status).toBe(429);
+    expect((await body(res)).success).toBe(false);
+  });
+
+  it("maps DomainError to its configured status", async () => {
+    const res = handleApiError(new DomainError("DOWNGRADE_NOT_LOWER", 409), "t");
+    expect(res.status).toBe(409);
+    expect(await body(res)).toEqual({ success: false, error: "DOWNGRADE_NOT_LOWER" });
+  });
+
+  it("maps a ZodError to 400 with a treeified issues payload", async () => {
+    const schema = z.object({ name: z.string() });
+    const parsed = schema.safeParse({ name: 123 });
+    expect(parsed.success).toBe(false);
+    const res = handleApiError(parsed.error, "t");
+    expect(res.status).toBe(400);
+    const json = await body(res);
+    expect(json.success).toBe(false);
+    expect(json.error).toBe("Validation failed");
+    expect(json.details).toBeDefined();
+  });
+
+  it("maps Prisma P2025 (no row) to 404", async () => {
+    const err = new Prisma.PrismaClientKnownRequestError("Not found", {
+      code: "P2025",
+      clientVersion: "7.0.0",
+    });
+    const res = handleApiError(err, "t");
+    expect(res.status).toBe(404);
+    expect(await body(res)).toEqual({ success: false, error: "Resource not found" });
+  });
+
+  it("maps Prisma P2002 (unique) to 409 and names the target", async () => {
+    const err = new Prisma.PrismaClientKnownRequestError("Unique", {
+      code: "P2002",
+      clientVersion: "7.0.0",
+      meta: { target: ["email", "username"] },
+    });
+    const res = handleApiError(err, "t");
+    expect(res.status).toBe(409);
+    expect(await body(res)).toEqual({
+      success: false,
+      error: "A record with this email, username already exists",
+    });
+  });
+
+  it("uses a generic label for P2002 without a target", async () => {
+    const err = new Prisma.PrismaClientKnownRequestError("Unique", {
+      code: "P2002",
+      clientVersion: "7.0.0",
+    });
+    const res = handleApiError(err, "t");
+    expect(res.status).toBe(409);
+    expect((await body(res)).error).toBe("A record with this value already exists");
+  });
+
+  it("falls back to 500 for an unknown/unmapped error (message hidden)", async () => {
+    const res = handleApiError(new Error("boom secret"), "t");
+    expect(res.status).toBe(500);
+    expect(await body(res)).toEqual({ success: false, error: "Internal server error" });
+  });
+
+  it("falls back to 500 for a non-P2025/P2002 Prisma code", async () => {
+    const err = new Prisma.PrismaClientKnownRequestError("Other", {
+      code: "P2003",
+      clientVersion: "7.0.0",
+    });
+    const res = handleApiError(err, "t");
+    expect(res.status).toBe(500);
+  });
+});

@@ -1,0 +1,231 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getBrand } from "@/brands/registry";
+import {
+  adminOrderAutoActivatedEmail,
+  adminOrderNotificationEmail,
+  magicLinkEmail,
+  resetPasswordEmail,
+  verificationEmail,
+} from "./templates";
+
+/**
+ * Unit tests for the transactional email template builders. Pure functions that
+ * return an {@link EmailMessage} (`{ to, subject, html, text }`) — we assert on
+ * stable, semantically-meaningful fragments (recipient, urls, brand accents,
+ * localized copy, escaping) and on the difference between branches.
+ */
+
+const DEFAULT_BRAND = getBrand(); // "Ngôi Nhà Nhỏ"
+const HOC_VUI = getBrand("hoc-vui");
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("verificationEmail", () => {
+  const url = "https://app.example.com/verify?token=abc123";
+
+  it("defaults to Vietnamese copy and the owner brand", () => {
+    const msg = verificationEmail("user@example.com", url);
+    expect(msg.to).toBe("user@example.com");
+    expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — Xác minh email`);
+    expect(msg.subject).toContain("Xác minh email");
+    // HTML carries the heading, CTA label, url and the brand wordmark + accent.
+    expect(msg.html).toContain("Xác minh email của bạn");
+    expect(msg.html).toContain("Xác minh email"); // CTA label
+    expect(msg.html).toContain(url);
+    expect(msg.html).toContain(DEFAULT_BRAND.email.name);
+    expect(msg.html).toContain(DEFAULT_BRAND.ramps.primary[600]);
+    // Fallback link block + a rendered CTA button (anchor href).
+    expect(msg.html).toContain("sao chép và dán liên kết");
+    expect(msg.html).toContain(`href="${url}"`);
+    // Plain-text fallback includes the raw url.
+    expect(msg.text).toContain(url);
+    expect(msg.text).toContain("Xác minh email của bạn");
+  });
+
+  it("renders English copy when locale is 'en'", () => {
+    const msg = verificationEmail("user@example.com", url, "en");
+    expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — Verify your email`);
+    expect(msg.html).toContain("Verify your email address");
+    expect(msg.html).toContain("Verify email"); // CTA label
+    expect(msg.html).toContain("Thank you for signing up");
+    expect(msg.text).toContain("Verify your email address");
+    expect(msg.html).not.toContain("Xác minh email của bạn");
+  });
+
+  it("uses a per-request brand's name and accent color", () => {
+    const msg = verificationEmail("user@example.com", url, "vi", HOC_VUI);
+    expect(msg.subject).toContain(HOC_VUI.email.name);
+    expect(msg.html).toContain(HOC_VUI.email.name);
+    expect(msg.html).toContain(HOC_VUI.ramps.primary[600]);
+    expect(msg.html).toContain(`© ${HOC_VUI.email.name}`);
+  });
+});
+
+describe("magicLinkEmail", () => {
+  const url = "https://app.example.com/magic?token=xyz";
+
+  it("defaults to Vietnamese sign-in copy", () => {
+    const msg = magicLinkEmail("a@b.com", url);
+    expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — Liên kết đăng nhập`);
+    expect(msg.html).toContain("Đăng nhập nhanh");
+    expect(msg.html).toContain("Đăng nhập"); // CTA
+    expect(msg.html).toContain(url);
+    expect(msg.text).toContain(url);
+  });
+
+  it("renders English sign-in copy", () => {
+    const msg = magicLinkEmail("a@b.com", url, "en");
+    expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — Your sign-in link`);
+    expect(msg.html).toContain("Quick Sign-In");
+    expect(msg.html).toContain("Welcome back!");
+    expect(msg.text).toContain("Your sign-in link");
+  });
+
+  it("honors a per-request brand", () => {
+    const msg = magicLinkEmail("a@b.com", url, "en", HOC_VUI);
+    expect(msg.subject).toContain(HOC_VUI.email.name);
+    expect(msg.html).toContain(HOC_VUI.ramps.primary[600]);
+  });
+});
+
+describe("resetPasswordEmail", () => {
+  const url = "https://app.example.com/reset?token=r";
+
+  it("defaults to Vietnamese reset copy", () => {
+    const msg = resetPasswordEmail("a@b.com", url);
+    expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — Đặt lại mật khẩu`);
+    expect(msg.html).toContain("Đặt lại mật khẩu của bạn");
+    expect(msg.html).toContain(url);
+    expect(msg.text).toContain(url);
+    expect(msg.text).toContain("Mật khẩu của bạn sẽ không thay đổi");
+  });
+
+  it("renders English reset copy", () => {
+    const msg = resetPasswordEmail("a@b.com", url, "en");
+    expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — Reset your password`);
+    expect(msg.html).toContain("Reset your password");
+    expect(msg.html).toContain("We received a request to reset");
+    expect(msg.text).toContain("Your password will remain unchanged");
+  });
+
+  it("honors a per-request brand", () => {
+    const msg = resetPasswordEmail("a@b.com", url, "vi", HOC_VUI);
+    expect(msg.html).toContain(HOC_VUI.email.name);
+    expect(msg.html).toContain(HOC_VUI.ramps.primary[600]);
+  });
+});
+
+describe("adminOrderNotificationEmail", () => {
+  const order = { orderCode: "ORD-123", amount: 199000, planKey: "premium", interval: "MONTH" };
+
+  it("includes order details, formatted amount and uppercased plan (MONTH → Tháng)", () => {
+    const msg = adminOrderNotificationEmail("admin@site.com", order, {
+      name: "Nguyen Van A",
+      email: "buyer@site.com",
+    });
+    expect(msg.to).toBe("admin@site.com");
+    expect(msg.subject).toContain("ORD-123");
+    expect(msg.html).toContain("ORD-123");
+    expect(msg.html).toContain("Nguyen Van A");
+    expect(msg.html).toContain("buyer@site.com");
+    expect(msg.html).toContain("PREMIUM"); // uppercased planKey
+    expect(msg.html).toContain("Tháng"); // MONTH branch
+    expect(msg.html).toContain("199.000 ₫"); // vi-VN grouped amount
+    expect(msg.text).toContain("ORD-123");
+    expect(msg.text).toContain("199.000 ₫");
+    expect(msg.text).toContain("buyer@site.com");
+  });
+
+  it("maps interval YEAR to 'Năm'", () => {
+    const msg = adminOrderNotificationEmail(
+      "admin@site.com",
+      { ...order, interval: "YEAR" },
+      { name: "X", email: "e@e.com" },
+    );
+    expect(msg.html).toContain("Năm");
+    expect(msg.html).not.toContain("(Tháng)");
+  });
+
+  it("falls back to 'Chưa đặt tên' when the user has no name", () => {
+    const withNull = adminOrderNotificationEmail("admin@site.com", order, {
+      name: null,
+      email: "e@e.com",
+    });
+    expect(withNull.html).toContain("Chưa đặt tên");
+    const withEmpty = adminOrderNotificationEmail("admin@site.com", order, {
+      name: "",
+      email: "e@e.com",
+    });
+    expect(withEmpty.html).toContain("Chưa đặt tên");
+  });
+
+  it("HTML-escapes a malicious user name and email", () => {
+    const msg = adminOrderNotificationEmail("admin@site.com", order, {
+      name: `<img src=x onerror="alert('&1')">`,
+      email: "a<b>@site.com",
+    });
+    expect(msg.html).toContain("&lt;img src=x onerror=&quot;alert(&#39;&amp;1&#39;)&quot;&gt;");
+    expect(msg.html).not.toContain("<img src=x onerror");
+    expect(msg.html).toContain("a&lt;b&gt;@site.com");
+  });
+
+  it("builds the admin URL from NEXT_PUBLIC_APP_URL, defaulting to localhost", () => {
+    const def = adminOrderNotificationEmail("admin@site.com", order, {
+      name: "A",
+      email: "e@e.com",
+    });
+    expect(def.html).toContain("http://localhost:3000/admin/orders?status=PENDING");
+
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://prod.example.com");
+    const prod = adminOrderNotificationEmail("admin@site.com", order, {
+      name: "A",
+      email: "e@e.com",
+    });
+    expect(prod.html).toContain("https://prod.example.com/admin/orders?status=PENDING");
+    expect(prod.text).toContain("https://prod.example.com/admin/orders?status=PENDING");
+  });
+});
+
+describe("adminOrderAutoActivatedEmail", () => {
+  const order = { orderCode: "ORD-999", amount: 99000, planKey: "ultra", interval: "MONTH" };
+
+  it("describes the auto-activation and links to the order query URL", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://prod.example.com");
+    const msg = adminOrderAutoActivatedEmail("admin@site.com", order, {
+      name: "Buyer",
+      email: "buyer@site.com",
+    });
+    expect(msg.subject).toContain("ORD-999");
+    expect(msg.subject).toContain("tự động kích hoạt");
+    expect(msg.html).toContain("tự động kích hoạt");
+    expect(msg.html).toContain("Buyer");
+    expect(msg.html).toContain("ULTRA");
+    expect(msg.html).toContain("Tháng");
+    expect(msg.html).toContain("99.000 ₫");
+    // Auto-activated uses the ?q=<code> query URL (not ?status=PENDING).
+    expect(msg.html).toContain("https://prod.example.com/admin/orders?q=ORD-999");
+    expect(msg.text).toContain("https://prod.example.com/admin/orders?q=ORD-999");
+  });
+
+  it("maps YEAR interval and defaults name/url", () => {
+    const msg = adminOrderAutoActivatedEmail(
+      "admin@site.com",
+      { ...order, interval: "YEAR" },
+      { name: null, email: "e@e.com" },
+    );
+    expect(msg.html).toContain("Năm");
+    expect(msg.html).toContain("Chưa đặt tên");
+    expect(msg.html).toContain("http://localhost:3000/admin/orders?q=ORD-999");
+  });
+
+  it("escapes a malicious name", () => {
+    const msg = adminOrderAutoActivatedEmail("admin@site.com", order, {
+      name: "<script>x</script>",
+      email: "e@e.com",
+    });
+    expect(msg.html).toContain("&lt;script&gt;x&lt;/script&gt;");
+    expect(msg.html).not.toContain("<script>x</script>");
+  });
+});

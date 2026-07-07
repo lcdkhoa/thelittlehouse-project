@@ -1,0 +1,208 @@
+import type { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
+
+/**
+ * API-route tests for /api/lessons/[id] (GET/PATCH/DELETE) with a mocked data,
+ * auth, gating and R2 layer. Drives the handlers directly with a fake
+ * NextRequest and asserts on the JSON envelope + HTTP status.
+ */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return {
+    AuthError,
+    getAuthContext: vi.fn(),
+    requirePermission: vi.fn(),
+  };
+});
+
+vi.mock("@/lib/course-access", () => ({
+  getLessonGate: vi.fn(),
+  getLessonContext: vi.fn(),
+}));
+
+vi.mock("@/utils/lesson-content", () => ({ deleteLessonContent: vi.fn() }));
+
+import { DELETE, GET, PATCH } from "./route";
+import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
+import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { deleteLessonContent } from "@/utils/lesson-content";
+
+const mockedGetAuthContext = vi.mocked(getAuthContext);
+const mockedRequirePermission = vi.mocked(requirePermission);
+const mockedGetLessonGate = vi.mocked(getLessonGate);
+const mockedGetLessonContext = vi.mocked(getLessonContext);
+const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
+
+function makeReq(body?: unknown): NextRequest {
+  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+}
+
+const params = { params: Promise.resolve({ id: "l1" }) };
+
+function openGate(over: Record<string, unknown> = {}) {
+  return {
+    courseId: "c1",
+    ownerId: "u-owner",
+    canView: true,
+    isOwnerOrAdmin: false,
+    lock: { locked: false },
+    type: "READING",
+    completionRule: "MANUAL",
+    ...over,
+  } as never;
+}
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+});
+
+describe("GET /api/lessons/[id]", () => {
+  it("returns lesson metadata with videoUrl when the module is unlocked", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue({ id: "l1", videoUrl: "https://v/1" });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "l1", videoUrl: "https://v/1" } });
+  });
+
+  it("withholds videoUrl when the module is locked", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ lock: { locked: true } }));
+    prismaMock.lesson.findUnique.mockResolvedValue({ id: "l1", videoUrl: "https://v/1" });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.videoUrl).toBeNull();
+  });
+
+  it("returns 404 when the viewer cannot see the lesson", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+    expect(prismaMock.lesson.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the gate resolves to null (no lesson)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(null);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("PATCH /api/lessons/[id]", () => {
+  it("updates a lesson and returns 200", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", title: "New" });
+
+    const res = await PATCH(makeReq({ title: "New" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "l1", title: "New" } });
+    expect(mockedRequirePermission).toHaveBeenCalledWith(expect.anything(), "update", "lesson", {
+      courseId: "c1",
+    });
+  });
+
+  it("refuses to un-enforce completion while the quiz is required (400)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({ required: true });
+
+    const res = await PATCH(makeReq({ completionEnforced: false }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.success).toBe(false);
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 on an invalid body (zod)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+
+    const res = await PATCH(makeReq({ title: "" }), params);
+    expect(res.status).toBe(400);
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+  });
+
+  it("maps an AuthError from requirePermission to 403", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const res = await PATCH(makeReq({ title: "New" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body).toEqual({ success: false, error: "Forbidden" });
+  });
+
+  it("returns 404 when the lesson context is missing", async () => {
+    mockedGetLessonContext.mockResolvedValue(null);
+
+    const res = await PATCH(makeReq({ title: "New" }), params);
+    expect(res.status).toBe(404);
+  });
+});
+
+describe("DELETE /api/lessons/[id]", () => {
+  it("deletes the lesson + its R2 body and returns fileDeleted:true", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.delete.mockResolvedValue({ id: "l1" });
+    mockedDeleteLessonContent.mockResolvedValue(undefined);
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "l1", fileDeleted: true } });
+    expect(mockedDeleteLessonContent).toHaveBeenCalledWith("c1", "l1");
+  });
+
+  it("still succeeds with fileDeleted:false when the R2 delete throws", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.delete.mockResolvedValue({ id: "l1" });
+    mockedDeleteLessonContent.mockRejectedValue(new Error("R2 down"));
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.fileDeleted).toBe(false);
+  });
+
+  it("maps an AuthError from requirePermission to 403", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(403);
+    expect(prismaMock.lesson.delete).not.toHaveBeenCalled();
+  });
+});

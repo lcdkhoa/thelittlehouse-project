@@ -1,0 +1,96 @@
+import type { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetPrismaMock } from "../../../../../../test/prisma-mock";
+
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError, requireAuth: vi.fn() };
+});
+
+vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
+vi.mock("@/lib/gradebook", () => ({ buildGradebook: vi.fn() }));
+
+import { GET } from "./route";
+import { AuthError, requireAuth } from "@/lib/auth";
+import { getCourseViewAccess } from "@/lib/course-access";
+import { buildGradebook } from "@/lib/gradebook";
+
+const mockedRequireAuth = vi.mocked(requireAuth);
+const mockedGetAccess = vi.mocked(getCourseViewAccess);
+const mockedBuildGradebook = vi.mocked(buildGradebook);
+
+function makeReq(search = ""): NextRequest {
+  const url = `http://test/api/courses/c1/gradebook${search}`;
+  return { headers: new Headers(), nextUrl: new URL(url), url } as unknown as NextRequest;
+}
+
+const params = { params: Promise.resolve({ id: "c1" }) };
+const user = { id: "u1", role: "student" };
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+});
+
+describe("GET /api/courses/[id]/gradebook", () => {
+  it("returns the paginated teacher matrix for an owner/admin", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-owner", role: "teacher" } as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: true } as never);
+    mockedBuildGradebook.mockResolvedValue({
+      items: [{ lessonId: "l1" }],
+      students: [{ user: { id: "s1" }, cells: {} }],
+      totalStudents: 1,
+    } as never);
+
+    const res = await GET(makeReq("?page=1&pageSize=20"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data.role).toBe("teacher");
+    expect(body.data.total).toBe(1);
+    expect(body.data.page).toBe(1);
+    expect(mockedBuildGradebook).toHaveBeenCalledWith("c1", { skip: 0, take: 20 });
+  });
+
+  it("returns only the student's own row for a learner", async () => {
+    mockedRequireAuth.mockResolvedValue(user as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
+    mockedBuildGradebook.mockResolvedValue({
+      items: [{ lessonId: "l1" }],
+      students: [{ user: { id: "u1" }, cells: {} }],
+      totalStudents: 1,
+    } as never);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.role).toBe("student");
+    expect(body.data.student.user.id).toBe("u1");
+    expect(mockedBuildGradebook).toHaveBeenCalledWith("c1", { userIds: ["u1"] });
+  });
+
+  it("returns 404 when the viewer cannot see the course", async () => {
+    mockedRequireAuth.mockResolvedValue(user as never);
+    mockedGetAccess.mockResolvedValue(null as never);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("maps an AuthError from requireAuth to 401", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(401);
+  });
+});

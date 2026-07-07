@@ -1,0 +1,180 @@
+import type { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
+
+/**
+ * Server entitlement layer over a mocked Prisma catalog. The pure resolver
+ * (entitlements-core) is tested separately; here we cover the DB→catalog build,
+ * the per-request accessors, and the tier-string variants used by auth hooks.
+ */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+vi.mock("@/lib/auth", () => ({ getAuthContext: vi.fn() }));
+
+import {
+  getCatalog,
+  getFeatureValue,
+  getLimit,
+  getLimitForTier,
+  hasFeatureForTier,
+  invalidateEntitlements,
+  requireFeature,
+  requireFeatureForTier,
+  requireWithin,
+  requireWithinForTier,
+} from "./entitlements";
+import { FeatureError } from "./entitlements-core";
+import { getAuthContext } from "@/lib/auth";
+
+const mockedGetAuthContext = vi.mocked(getAuthContext);
+
+/** A catalog where free device_limit=2, premium=5, ultra=10; autosave premium+. */
+function seedCatalog() {
+  prismaMock.plan.findMany.mockResolvedValue([
+    {
+      key: "free",
+      name: "Free",
+      rank: 0,
+      features: [{ enabled: true, value: "2", feature: { key: "device_limit" } }],
+    },
+    {
+      key: "premium",
+      name: "Premium",
+      rank: 1,
+      features: [
+        { enabled: true, value: null, feature: { key: "autosave" } },
+        { enabled: true, value: "5", feature: { key: "device_limit" } },
+      ],
+    },
+    {
+      key: "ultra",
+      name: "Ultra",
+      rank: 2,
+      features: [{ enabled: true, value: "10", feature: { key: "device_limit" } }],
+    },
+  ]);
+  prismaMock.feature.findMany.mockResolvedValue([
+    { key: "autosave", name: "Autosave", valueType: "boolean", enumOptions: [] },
+    { key: "device_limit", name: "Devices", valueType: "number", enumOptions: [] },
+  ]);
+}
+
+const req = {} as NextRequest;
+const future = new Date(Date.now() + 30 * 86_400_000);
+
+function asUser(tier: string, role = "student") {
+  mockedGetAuthContext.mockResolvedValue({
+    user: { id: "u1", role, tier, tierExpiresAt: tier === "free" ? null : future },
+  } as never);
+}
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+  invalidateEntitlements();
+  seedCatalog();
+});
+
+describe("getCatalog", () => {
+  it("builds the feature set from the code registry, not the DB rows", async () => {
+    const { catalog } = await getCatalog();
+    // Registry drives the feature list; a DB that only returns 2 rows still yields
+    // the full registry (missing ones degrade to their registry default).
+    expect(catalog.features.length).toBeGreaterThan(2);
+    expect(catalog.features.find((f) => f.key === "quiz_retries")).toBeDefined();
+    expect(catalog.plans.map((p) => p.key)).toEqual(["free", "premium", "ultra"]);
+  });
+
+  it("caches within the TTL — a second call does not re-query", async () => {
+    await getCatalog();
+    await getCatalog();
+    expect(prismaMock.plan.findMany).toHaveBeenCalledOnce();
+  });
+
+  it("re-queries after invalidateEntitlements", async () => {
+    await getCatalog();
+    invalidateEntitlements();
+    await getCatalog();
+    expect(prismaMock.plan.findMany).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("requireFeature (boolean gate)", () => {
+  it("passes for a plan that has the feature", async () => {
+    asUser("premium");
+    await expect(requireFeature(req, "autosave")).resolves.toBeUndefined();
+  });
+
+  it("throws FeatureError for a plan that lacks it", async () => {
+    asUser("free");
+    await expect(requireFeature(req, "autosave")).rejects.toBeInstanceOf(FeatureError);
+  });
+
+  it("admin bypasses the gate", async () => {
+    asUser("free", "admin");
+    await expect(requireFeature(req, "autosave")).resolves.toBeUndefined();
+  });
+});
+
+describe("getLimit / getFeatureValue", () => {
+  it("resolves the numeric per-plan value", async () => {
+    asUser("free");
+    expect(await getLimit(req, "device_limit")).toBe(2);
+    invalidateEntitlements();
+    seedCatalog();
+    asUser("premium");
+    expect(await getLimit(req, "device_limit")).toBe(5);
+  });
+
+  it("returns 0 for a non-number feature", async () => {
+    asUser("premium");
+    expect(await getLimit(req, "autosave")).toBe(0);
+  });
+
+  it("getFeatureValue stringifies a boolean feature value", async () => {
+    asUser("premium");
+    expect(await getFeatureValue(req, "autosave")).toBe("true");
+  });
+});
+
+describe("requireWithin (quota gate)", () => {
+  it("passes below the limit", async () => {
+    asUser("premium"); // device_limit = 5
+    await expect(requireWithin(req, "device_limit", 4)).resolves.toBeUndefined();
+  });
+
+  it("throws FEATURE_LOCKED at or above the limit with limit/current details", async () => {
+    asUser("free"); // device_limit = 2
+    await expect(requireWithin(req, "device_limit", 2)).rejects.toMatchObject({
+      name: "FeatureError",
+      limit: 2,
+      current: 2,
+    });
+  });
+});
+
+describe("tier-string variants (auth hooks, no request)", () => {
+  it("getLimitForTier resolves without a request; unknown tier → free baseline", async () => {
+    expect(await getLimitForTier("ultra", "device_limit")).toBe(10);
+    expect(await getLimitForTier("ghost", "device_limit")).toBe(2);
+    expect(await getLimitForTier(null, "device_limit")).toBe(2);
+  });
+
+  it("hasFeatureForTier is a boolean gate on a tier string", async () => {
+    expect(await hasFeatureForTier("premium", "autosave")).toBe(true);
+    expect(await hasFeatureForTier("free", "autosave")).toBe(false);
+  });
+
+  it("requireFeatureForTier throws for a tier that lacks the feature", async () => {
+    await expect(requireFeatureForTier("premium", "autosave")).resolves.toBeUndefined();
+    await expect(requireFeatureForTier("free", "autosave")).rejects.toBeInstanceOf(FeatureError);
+  });
+
+  it("requireWithinForTier gates on the given tier", async () => {
+    await expect(requireWithinForTier("ultra", "device_limit", 9)).resolves.toBeUndefined();
+    await expect(requireWithinForTier("free", "device_limit", 2)).rejects.toBeInstanceOf(
+      FeatureError,
+    );
+  });
+});

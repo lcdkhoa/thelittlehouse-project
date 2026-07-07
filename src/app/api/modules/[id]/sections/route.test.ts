@@ -1,0 +1,89 @@
+import type { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
+
+/**
+ * API-handler tests for POST /api/modules/[id]/sections.
+ * Mocked seams: prisma, auth (real AuthError), course-access (getModuleContext).
+ */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError, requirePermission: vi.fn() };
+});
+
+vi.mock("@/lib/course-access", () => ({ getModuleContext: vi.fn() }));
+
+import { POST } from "./route";
+import { AuthError, requirePermission } from "@/lib/auth";
+import { getModuleContext } from "@/lib/course-access";
+
+const mockedRequirePermission = vi.mocked(requirePermission);
+const mockedGetModuleContext = vi.mocked(getModuleContext);
+
+function makeReq(body?: unknown): NextRequest {
+  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+}
+const params = { params: Promise.resolve({ id: "m1" }) };
+const moduleCtx = { moduleId: "m1", courseId: "c1", ownerId: "u-owner" };
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+});
+
+describe("POST /api/modules/[id]/sections", () => {
+  it("creates a section and returns 201", async () => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.section.create.mockResolvedValue({ id: "s1", title: "Week 1" });
+
+    const res = await POST(makeReq({ title: "Week 1" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(body.success).toBe(true);
+    expect(body.data.id).toBe("s1");
+    expect(prismaMock.section.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ moduleId: "m1" }) }),
+    );
+  });
+
+  it("returns 404 when the module context is missing", async () => {
+    mockedGetModuleContext.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ title: "x" }), params);
+    expect(res.status).toBe(404);
+    expect(mockedRequirePermission).not.toHaveBeenCalled();
+  });
+
+  it("maps an AuthError from requirePermission to 403", async () => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const res = await POST(makeReq({ title: "x" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body).toEqual({ success: false, error: "Forbidden" });
+  });
+
+  it("returns 400 on invalid input (empty title)", async () => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+
+    const res = await POST(makeReq({ title: "" }), params);
+    expect(res.status).toBe(400);
+    expect(prismaMock.section.create).not.toHaveBeenCalled();
+  });
+});

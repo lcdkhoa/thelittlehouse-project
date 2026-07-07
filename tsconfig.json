@@ -32,5 +32,14 @@
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", ".next/types/**/*.ts"]
+  "exclude": [
+    "node_modules",
+    ".next/types/**/*.ts",
+    "**/*.test.ts",
+    "**/*.test.tsx",
+    "e2e/**",
+    "test/**",
+    "vitest.config.ts",
+    "playwright.config.ts"
+  ]
 }

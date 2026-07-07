@@ -1,0 +1,180 @@
+import type { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
+
+/**
+ * API-route tests for /api/lessons/[id]/assignment (GET/PUT/DELETE). Owner/admin
+ * write; a non-null rubric is plan-gated (grading_rubric) and its criteria must
+ * sum to maxPoints.
+ */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError, getAuthContext: vi.fn(), requirePermission: vi.fn() };
+});
+
+vi.mock("@/lib/course-access", () => ({
+  getLessonGate: vi.fn(),
+  getLessonContext: vi.fn(),
+}));
+
+vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
+vi.mock("@/configs/features", () => ({ FEATURES: { GRADING_RUBRIC: "grading_rubric" } }));
+
+import { DELETE, GET, PUT } from "./route";
+import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
+import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { requireFeature } from "@/lib/entitlements";
+
+const mockedGetAuthContext = vi.mocked(getAuthContext);
+const mockedRequirePermission = vi.mocked(requirePermission);
+const mockedGetLessonGate = vi.mocked(getLessonGate);
+const mockedGetLessonContext = vi.mocked(getLessonContext);
+const mockedRequireFeature = vi.mocked(requireFeature);
+
+function makeReq(body?: unknown): NextRequest {
+  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+}
+
+const params = { params: Promise.resolve({ id: "l1" }) };
+
+function openGate(over: Record<string, unknown> = {}) {
+  return {
+    courseId: "c1",
+    ownerId: "u-owner",
+    canView: true,
+    isOwnerOrAdmin: true,
+    lock: { locked: false },
+    type: "ASSIGNMENT",
+    completionRule: "SUBMIT_ASSIGNMENT",
+    ...over,
+  } as never;
+}
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+});
+
+describe("GET /api/lessons/[id]/assignment", () => {
+  it("returns the assignment config", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false }));
+    prismaMock.assignment.findUnique.mockResolvedValue({ id: "a1", maxPoints: 100 });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "a1", maxPoints: 100 } });
+  });
+
+  it("returns 403 when locked for a non-owner", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false, lock: { locked: true } }));
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("PUT /api/lessons/[id]/assignment", () => {
+  it("upserts a config without a rubric (no feature gate)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
+
+    const res = await PUT(
+      makeReq({ maxPoints: 100, submissionTypes: ["TEXT"] }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.id).toBe("a1");
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  it("gates a rubric behind grading_rubric and validates the points sum", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
+
+    const res = await PUT(
+      makeReq({
+        maxPoints: 10,
+        submissionTypes: ["TEXT"],
+        rubric: { criteria: [{ title: "Clarity", maxPoints: 10 }] },
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeature).toHaveBeenCalledWith(expect.anything(), "grading_rubric");
+  });
+
+  it("returns 400 when rubric criteria do not sum to maxPoints", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+
+    const res = await PUT(
+      makeReq({
+        maxPoints: 100,
+        submissionTypes: ["TEXT"],
+        rubric: { criteria: [{ title: "Clarity", maxPoints: 10 }] },
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 on an empty submissionTypes (zod)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+
+    const res = await PUT(makeReq({ maxPoints: 100, submissionTypes: [] }), params);
+    expect(res.status).toBe(400);
+  });
+
+  it("maps an AuthError from requirePermission to 403", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const res = await PUT(makeReq({ maxPoints: 100, submissionTypes: ["TEXT"] }), params);
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("DELETE /api/lessons/[id]/assignment", () => {
+  it("removes the assignment config (idempotent)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.assignment.deleteMany.mockResolvedValue({ count: 1 });
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { ok: true } });
+    expect(prismaMock.assignment.deleteMany).toHaveBeenCalledWith({ where: { lessonId: "l1" } });
+  });
+
+  it("returns 404 when the lesson context is missing", async () => {
+    mockedGetLessonContext.mockResolvedValue(null);
+
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+});

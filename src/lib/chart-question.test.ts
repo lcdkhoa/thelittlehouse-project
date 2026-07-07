@@ -1,0 +1,139 @@
+import { describe, expect, it } from "vitest";
+import {
+  ChartData,
+  encodeChartAnswerPart,
+  gradeChart,
+  parseChartAnswerPart,
+  stripChart,
+} from "./chart-question";
+
+function pieChart(over: Partial<ChartData> = {}): ChartData {
+  return {
+    kind: "PIE",
+    tasks: { values: true, labels: true },
+    tolerance: 2,
+    partialCredit: true,
+    step: 1,
+    series: [
+      { label: "A", values: [30] },
+      { label: "B", values: [70] },
+    ],
+    ...over,
+  };
+}
+
+describe("stripChart", () => {
+  it("removes the answer key and exposes structure only", () => {
+    const pub = stripChart(pieChart({ distractors: ["C"] }));
+    expect(pub.partCount).toBe(2);
+    expect(pub.kind).toBe("PIE");
+    // labels task ON → a shuffled chip tray of correct + distractor labels
+    expect(pub.labelChips?.sort()).toEqual(["A", "B", "C"]);
+    expect(pub).not.toHaveProperty("series");
+  });
+
+  it("exposes fixed labels when the labels task is off", () => {
+    const pub = stripChart(pieChart({ tasks: { values: true, labels: false } }));
+    expect(pub.fixedLabels).toEqual(["A", "B"]);
+    expect(pub.labelChips).toBeUndefined();
+  });
+
+  it("exposes fixed values when the values task is off", () => {
+    const pub = stripChart(pieChart({ tasks: { values: false, labels: true } }));
+    expect(pub.fixedValues).toEqual([[30], [70]]);
+  });
+});
+
+describe("encode / parseChartAnswerPart", () => {
+  it("round-trips a part", () => {
+    const wire = encodeChartAnswerPart({ label: "A", values: [30] });
+    expect(parseChartAnswerPart(wire)).toEqual({ label: "A", values: [30] });
+  });
+
+  it("defaults missing fields", () => {
+    expect(parseChartAnswerPart(encodeChartAnswerPart({}))).toEqual({ label: null, values: [] });
+  });
+
+  it("returns null for malformed JSON or non-objects", () => {
+    expect(parseChartAnswerPart("not json")).toBeNull();
+    expect(parseChartAnswerPart("[1,2]")).toBeNull();
+    expect(parseChartAnswerPart("42")).toBeNull();
+  });
+
+  it("filters non-finite values out", () => {
+    expect(parseChartAnswerPart('{"label":"A","values":[1,"x",null]}')).toEqual({
+      label: "A",
+      values: [1],
+    });
+  });
+});
+
+describe("gradeChart", () => {
+  it("awards full credit for an exact answer (both tasks, content-matched)", () => {
+    const given = [
+      encodeChartAnswerPart({ label: "B", values: [70] }),
+      encodeChartAnswerPart({ label: "A", values: [30] }),
+    ];
+    const r = gradeChart(pieChart(), given);
+    expect(r.correct).toBe(true);
+    expect(r.correctCells).toBe(r.totalCells);
+    expect(r.fraction).toBe(1);
+  });
+
+  it("gives partial credit when partialCredit is on", () => {
+    const given = [
+      encodeChartAnswerPart({ label: "A", values: [30] }), // fully correct
+      encodeChartAnswerPart({ label: "B", values: [10] }), // value wrong
+    ];
+    const r = gradeChart(pieChart(), given);
+    // 4 cells (2 labels + 2 values); 3 correct
+    expect(r.totalCells).toBe(4);
+    expect(r.correctCells).toBe(3);
+    expect(r.fraction).toBeCloseTo(0.75);
+    expect(r.correct).toBe(false);
+  });
+
+  it("all-or-nothing when partialCredit is off", () => {
+    const given = [
+      encodeChartAnswerPart({ label: "A", values: [30] }),
+      encodeChartAnswerPart({ label: "B", values: [10] }),
+    ];
+    const r = gradeChart(pieChart({ partialCredit: false }), given);
+    expect(r.fraction).toBe(0);
+  });
+
+  it("honours the value tolerance", () => {
+    const chart = pieChart({ tolerance: 5 });
+    const given = [
+      encodeChartAnswerPart({ label: "A", values: [33] }), // within ±5
+      encodeChartAnswerPart({ label: "B", values: [70] }),
+    ];
+    expect(gradeChart(chart, given).correct).toBe(true);
+  });
+
+  it("grades a values-only chart by index", () => {
+    const chart = pieChart({ tasks: { values: true, labels: false } });
+    const given = [
+      encodeChartAnswerPart({ values: [30] }),
+      encodeChartAnswerPart({ values: [70] }),
+    ];
+    const r = gradeChart(chart, given);
+    expect(r.totalCells).toBe(2);
+    expect(r.correct).toBe(true);
+  });
+
+  it("grades an AREA chart with one value per x-point", () => {
+    const area: ChartData = {
+      kind: "AREA",
+      tasks: { values: true, labels: false },
+      tolerance: 0,
+      partialCredit: true,
+      step: 1,
+      xLabels: ["2020", "2021"],
+      series: [{ label: "S", values: [10, 20] }],
+    };
+    const r = gradeChart(area, [encodeChartAnswerPart({ values: [10, 20] })]);
+    expect(r.totalCells).toBe(2);
+    expect(r.correct).toBe(true);
+  });
+});

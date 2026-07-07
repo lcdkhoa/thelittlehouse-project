@@ -1,0 +1,227 @@
+import type { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
+
+/**
+ * Tests for POST /api/payments/checkout. The DB, auth, rate-limit, provider
+ * adapter, plan context, discounts and email are all mocked; the zod schema and
+ * `effectiveTier` (pure) run for real. See docs/testing-strategy.md.
+ */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError, requireAuth: vi.fn() };
+});
+
+vi.mock("@/lib/rate-limit", () => {
+  class RateLimitError extends Error {
+    constructor(message = "Too many requests") {
+      super(message);
+      this.name = "RateLimitError";
+    }
+  }
+  return { RateLimitError, enforceRateLimit: vi.fn() };
+});
+
+vi.mock("@/lib/payments", () => ({ getProvider: vi.fn() }));
+vi.mock("@/lib/payments/config", () => ({ appBaseUrl: () => "http://localhost:3000" }));
+vi.mock("@/lib/subscription", () => ({ getPlanContext: vi.fn() }));
+vi.mock("@/lib/discounts", () => ({ resolveDiscountCode: vi.fn() }));
+vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
+vi.mock("@/lib/email/templates", () => ({ adminOrderNotificationEmail: vi.fn(() => ({})) }));
+
+import { POST } from "./route";
+import { AuthError, requireAuth } from "@/lib/auth";
+import { getProvider } from "@/lib/payments";
+import { getPlanContext } from "@/lib/subscription";
+import { resolveDiscountCode } from "@/lib/discounts";
+import { sendEmail } from "@/lib/email";
+
+const mockedRequireAuth = vi.mocked(requireAuth);
+const mockedGetProvider = vi.mocked(getProvider);
+const mockedGetPlanContext = vi.mocked(getPlanContext);
+const mockedResolveDiscount = vi.mocked(resolveDiscountCode);
+const mockedSendEmail = vi.mocked(sendEmail);
+
+function makeReq(body?: unknown): NextRequest {
+  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+}
+
+const freeUser = { id: "u1", email: "u@x.com", tier: "free", tierExpiresAt: null };
+
+const ranks = { ranks: { free: 0, premium: 1, ultra: 2 }, monthly: {} };
+
+function createPaymentMock(redirectUrl = "http://gw/pay") {
+  const createPayment = vi.fn().mockResolvedValue({ redirectUrl });
+  mockedGetProvider.mockReturnValue({ createPayment } as never);
+  return createPayment;
+}
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+});
+
+describe("POST /api/payments/checkout", () => {
+  it("creates a pending order and returns the gateway redirect URL", async () => {
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+    mockedGetPlanContext.mockResolvedValue(ranks as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({
+      amount: 100000,
+      plan: { key: "premium" },
+    });
+    prismaMock.order.create.mockResolvedValue({
+      id: "o1",
+      orderCode: "LH123",
+      amount: 100000,
+      planKey: "premium",
+      interval: "MONTH",
+      provider: "MOMO",
+    });
+    const createPayment = createPaymentMock();
+
+    const res = await POST(makeReq({ planKey: "premium", interval: "MONTH", provider: "MOMO" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({
+      success: true,
+      data: { orderCode: "LH123", redirectUrl: "http://gw/pay" },
+    });
+    expect(prismaMock.order.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: "u1",
+          status: "PENDING",
+          amount: 100000,
+          provider: "MOMO",
+        }),
+      }),
+    );
+    expect(createPayment).toHaveBeenCalledOnce();
+    // MoMo path never emails the admin (that is VietQR-only).
+    expect(mockedSendEmail).not.toHaveBeenCalled();
+  });
+
+  it("applies a discount snapshot and charges the final amount", async () => {
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+    mockedGetPlanContext.mockResolvedValue(ranks as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({ amount: 100000, plan: { key: "premium" } });
+    mockedResolveDiscount.mockResolvedValue({
+      discount: { id: "d1" },
+      originalAmount: 100000,
+      discountAmount: 30000,
+      finalAmount: 70000,
+    } as never);
+    prismaMock.order.create.mockResolvedValue({
+      id: "o1",
+      orderCode: "LH1",
+      amount: 70000,
+      planKey: "premium",
+      interval: "MONTH",
+      provider: "MOMO",
+    });
+    createPaymentMock();
+
+    await POST(
+      makeReq({ planKey: "premium", interval: "MONTH", provider: "MOMO", discountCode: "SAVE30" }),
+    );
+
+    expect(mockedResolveDiscount).toHaveBeenCalledOnce();
+    expect(prismaMock.order.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          amount: 70000,
+          discountId: "d1",
+          originalAmount: 100000,
+          discountAmount: 30000,
+        }),
+      }),
+    );
+  });
+
+  it("emails the admin on a VietQR checkout", async () => {
+    process.env.ADMIN_EMAIL = "admin@x.com";
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+    mockedGetPlanContext.mockResolvedValue(ranks as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({ amount: 100000, plan: { key: "premium" } });
+    prismaMock.order.create.mockResolvedValue({
+      id: "o1",
+      orderCode: "LH2",
+      amount: 100000,
+      planKey: "premium",
+      interval: "MONTH",
+      provider: "VIETQR",
+    });
+    prismaMock.user.findUnique.mockResolvedValue({ name: "Buyer" });
+    createPaymentMock("http://localhost:3000/order?code=LH2");
+
+    const res = await POST(
+      makeReq({ planKey: "premium", interval: "MONTH", provider: "VIETQR" }),
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedSendEmail).toHaveBeenCalledOnce();
+  });
+
+  it("returns 400 INVALID_PLAN when no active price matches", async () => {
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ planKey: "ghost", interval: "MONTH", provider: "MOMO" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body).toEqual({ success: false, error: "INVALID_PLAN" });
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 INVALID_TRANSITION on a downgrade attempt", async () => {
+    mockedRequireAuth.mockResolvedValue({
+      id: "u1",
+      email: "u@x.com",
+      tier: "premium",
+      tierExpiresAt: new Date(Date.now() + 86400000),
+    } as never);
+    mockedGetPlanContext.mockResolvedValue(ranks as never);
+    prismaMock.planPrice.findFirst.mockResolvedValue({ amount: 0, plan: { key: "free" } });
+
+    const res = await POST(makeReq({ planKey: "free", interval: "MONTH", provider: "MOMO" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toBe("INVALID_TRANSITION");
+    expect(prismaMock.order.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 400 on an invalid body (zod)", async () => {
+    mockedRequireAuth.mockResolvedValue(freeUser as never);
+
+    const res = await POST(makeReq({ planKey: "premium", interval: "WEEK", provider: "MOMO" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.success).toBe(false);
+    expect(prismaMock.planPrice.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("maps an AuthError to 401 when unauthenticated", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+
+    const res = await POST(makeReq({ planKey: "premium", interval: "MONTH", provider: "MOMO" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(401);
+    expect(body).toEqual({ success: false, error: "Authentication required" });
+  });
+});
