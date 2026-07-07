@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { getCourseDetailById } from "@/utils/get-course";
 import { getCourseReadiness } from "@/utils/get-course-readiness";
 import CourseEditor from "../../components/CourseEditor";
+import InviteAcceptanceView from "../../components/classroom/InviteAcceptanceView";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +21,16 @@ export async function generateMetadata({
   const course = await getCourseDetailById(id, user);
   if (!course) return {};
 
-  const allowed = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
+  let allowed = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
+  if (!allowed && user) {
+    const pendingInvite = await prisma.courseTeacher.findUnique({
+      where: { courseId_userId: { courseId: course.id, userId: user.id } },
+      select: { status: true },
+    });
+    if (pendingInvite?.status === "PENDING") {
+      allowed = true;
+    }
+  }
   if (!allowed) return {};
 
   return pageTitleFromLabel(course.title);
@@ -32,8 +42,25 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
   const course = await getCourseDetailById(id, user);
   if (!course) notFound();
 
-  const allowed = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
-  if (!allowed) notFound();
+  const isTeacher = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
+
+  let pendingInvite = null;
+  if (!isTeacher && user) {
+    const invite = await prisma.courseTeacher.findUnique({
+      where: { courseId_userId: { courseId: course.id, userId: user.id } },
+    });
+    if (invite?.status === "PENDING") {
+      pendingInvite = invite;
+    }
+  }
+
+  if (!isTeacher && !pendingInvite) {
+    notFound();
+  }
+
+  if (pendingInvite) {
+    return <InviteAcceptanceView inviteId={pendingInvite.id} courseTitle={course.title} />;
+  }
 
   const readiness = await getCourseReadiness(course);
 
