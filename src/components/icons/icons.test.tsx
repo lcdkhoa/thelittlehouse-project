@@ -20,6 +20,13 @@ import FileIcon from "./FileIcon";
 import UploadIcon from "./UploadIcon";
 import HourglassIcon from "./HourglassIcon";
 import TargetIcon from "./TargetIcon";
+import FlameIcon from "./FlameIcon";
+import MedalIcon from "./MedalIcon";
+import CrownIcon from "./CrownIcon";
+import StackIcon from "./StackIcon";
+import SproutIcon from "./SproutIcon";
+import PencilIcon from "./PencilIcon";
+import SparkleIcon from "./SparkleIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -78,5 +85,34 @@ describe("icon batch B", () => {
     const svg = container.querySelector("svg");
     expect(svg).not.toBeNull();
     expect(svg?.innerHTML).toContain(fragment);
+  });
+});
+
+const BATCH_C: Array<[string, IconComp, string]> = [
+  ["flame", FlameIcon, "M12 3c1 3 4 4.5 4 8a4 4 0 0 1-8 0"],
+  ["medal", MedalIcon, "m8.5 9.5-3-6M15.5 9.5l3-6"],
+  ["crown", CrownIcon, "M4 18h16M4 18 3 8l5 4 4-7 4 7 5-4-1 10"],
+  ["stack", StackIcon, "M12 3.5 21 8l-9 4.5L3 8l9-4.5Z"],
+  ["sprout", SproutIcon, "M12 13c0-3 2.5-5 6-5 0 3-2.5 5-6 5Z"],
+  ["pencil", PencilIcon, "M15.5 5.5 18.5 8.5M4 20l1-4L16 5a2 2 0 0 1 3 3L8 19l-4 1Z"],
+  ["sparkle", SparkleIcon, "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17"],
+];
+
+describe("icon batch C", () => {
+  it.each(BATCH_C)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("covers all 27 icons across the three batches", () => {
+    expect(BATCH_A.length + BATCH_B.length + BATCH_C.length).toBe(27);
+  });
+
+  it("FlameIcon runs the flicker animation when motion is allowed", () => {
+    // matchMedia is undefined here → useReducedMotion returns false → animation on.
+    const { container } = renderWithProviders(<FlameIcon animate="flicker" />);
+    expect(container.querySelector("svg")).toHaveAttribute("data-animate", "flicker");
   });
 });
