@@ -179,6 +179,16 @@ Bắt buộc cho mọi page danh sách/bảng — không `.filter()`/`.slice()` 
 
 `fast 120ms` (hover) · `base 200ms` (fade) · `slow 320ms` (panel) · ease `cubic-bezier(0.2, 0.8, 0.2, 1)`. Luôn tôn trọng `prefers-reduced-motion`; ưu tiên một chuyển động dàn dựng tốt.
 
+### 8.1 Icon system (Foundation B, D-162)
+
+Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, bo tròn cap/join (hợp nét tròn Baloo 2 / Be Vietnam Pro). Mỗi icon là **một React component riêng** (`<FlameIcon />`, `<CheckIcon />`, …) dựng trên primitive chung `IconBase`; import từ `@/components/icons`.
+
+- **Màu** đến từ `currentColor` — set trên consumer qua `sx={{ color: "primary.main" }}` (hoặc token palette bất kỳ). **Không hardcode màu** trong icon.
+- **Kích thước** qua prop `size` (px, mặc định 24).
+- **Accessibility:** mặc định trang trí (`aria-hidden`); truyền `title` để thành đồ hoạ có nhãn (`role="img"` + `<title>`).
+- **Motion:** `animate="flicker"` (ngọn lửa) hoặc `animate="draw"` (nét tự vẽ, nhắm path `[data-draw]`). Mọi animation **tự tắt** khi `prefers-reduced-motion: reduce`. `PlayIcon` phơi hook `[data-pulse]` để parent pulse khi hover.
+- **Luật coexistence:** icon riêng chạy **song song** `@mui/icons-material` trong quá trình rollout theo từng surface. Component mới/được restyle **bắt buộc** dùng icon riêng; MUI icon chỉ còn ở surface chưa chuyển, và bị gỡ khi surface đó được làm lại. (Chưa bật ESLint ban — vì sẽ vỡ ~99 file còn dùng MUI icon.)
+
 ## 9. Component conventions (set trong theme)
 
 - **Button**: `textTransform: none`, radius 10px, weight **800**, `disableElevation`.
