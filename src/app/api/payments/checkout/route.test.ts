@@ -36,7 +36,7 @@ vi.mock("@/lib/rate-limit", () => {
 vi.mock("@/lib/payments", () => ({ getProvider: vi.fn() }));
 vi.mock("@/lib/payments/config", () => ({ appBaseUrl: () => "http://localhost:3000" }));
 vi.mock("@/lib/subscription", () => ({ getPlanContext: vi.fn() }));
-vi.mock("@/lib/discounts", () => ({ resolveDiscountCode: vi.fn() }));
+vi.mock("@/lib/discounts", () => ({ resolveCheckoutDiscount: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
 vi.mock("@/lib/email/templates", () => ({ adminOrderNotificationEmail: vi.fn(() => ({})) }));
 
@@ -44,13 +44,13 @@ import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
 import { getProvider } from "@/lib/payments";
 import { getPlanContext } from "@/lib/subscription";
-import { resolveDiscountCode } from "@/lib/discounts";
+import { resolveCheckoutDiscount } from "@/lib/discounts";
 import { sendEmail } from "@/lib/email";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedGetProvider = vi.mocked(getProvider);
 const mockedGetPlanContext = vi.mocked(getPlanContext);
-const mockedResolveDiscount = vi.mocked(resolveDiscountCode);
+const mockedResolveDiscount = vi.mocked(resolveCheckoutDiscount);
 const mockedSendEmail = vi.mocked(sendEmail);
 
 function makeReq(body?: unknown): NextRequest {
@@ -70,6 +70,9 @@ function createPaymentMock(redirectUrl = "http://gw/pay") {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  // Default: no discount applies (checkout always calls the resolver now — an
+  // AUTO campaign can apply even without a typed code).
+  mockedResolveDiscount.mockResolvedValue(null);
 });
 
 describe("POST /api/payments/checkout", () => {

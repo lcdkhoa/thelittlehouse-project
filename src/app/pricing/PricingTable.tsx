@@ -18,6 +18,9 @@ import {
 } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
+import { formatVnd } from "@/utils/format";
+import CampaignBadge from "@/components/CampaignBadge";
+import type { PricingPromo } from "./page";
 
 interface PlanCol {
   id: string;
@@ -45,6 +48,7 @@ export default function PricingTable({
   features,
   enabledCells,
   cellValues,
+  promos,
 }: {
   isAuthenticated: boolean;
   currentPlanKey: string;
@@ -53,6 +57,7 @@ export default function PricingTable({
   features: FeatureRow[];
   enabledCells: string[];
   cellValues: Record<string, string>;
+  promos: Record<string, PricingPromo>;
 }) {
   const { t, locale } = useTranslation();
   const router = useRouter();
@@ -76,6 +81,14 @@ export default function PricingTable({
           const isHighlighted = p.key === highlightKey;
           const monthlyPrice = p.prices.find((pr) => pr.interval === "MONTH")?.amount ?? null;
           const targetRank = p.rank;
+          // Auto-applied campaign for this plan (D-160): struck original +
+          // discounted price + a campaign badge.
+          const promo = monthlyPrice ? promos[p.key] : undefined;
+          const promoLabel = promo
+            ? promo.type === "PERCENT"
+              ? `−${promo.value}%`
+              : `−${formatVnd(promo.discountAmount, locale)}`
+            : "";
 
           return (
             <Paper
@@ -163,27 +176,50 @@ export default function PricingTable({
                       </Typography>
                     </Box>
                   ) : (
-                    <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
-                      <Typography
-                        variant="h3"
-                        sx={{
-                          fontWeight: 800,
-                          fontFamily: "var(--font-display)",
-                          color: "text.primary",
-                        }}
-                      >
-                        {monthlyPrice.toLocaleString(bcp47)}
-                      </Typography>
-                      <Typography
-                        variant="body1"
-                        sx={{
-                          color: "text.secondary",
-                          fontWeight: 500,
-                          fontFamily: "var(--font-body)",
-                        }}
-                      >
-                        {t("pricing.currencySymbol")} {t("pricing.perMonth")}
-                      </Typography>
+                    <Box>
+                      <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
+                        {promo && (
+                          <Typography
+                            variant="h6"
+                            sx={{
+                              color: "text.secondary",
+                              fontWeight: 500,
+                              textDecoration: "line-through",
+                              fontFamily: "var(--font-body)",
+                            }}
+                          >
+                            {monthlyPrice.toLocaleString(bcp47)}
+                          </Typography>
+                        )}
+                        <Typography
+                          variant="h3"
+                          sx={{
+                            fontWeight: 800,
+                            fontFamily: "var(--font-display)",
+                            color: "text.primary",
+                          }}
+                        >
+                          {(promo ? promo.finalAmount : monthlyPrice).toLocaleString(bcp47)}
+                        </Typography>
+                        <Typography
+                          variant="body1"
+                          sx={{
+                            color: "text.secondary",
+                            fontWeight: 500,
+                            fontFamily: "var(--font-body)",
+                          }}
+                        >
+                          {t("pricing.currencySymbol")} {t("pricing.perMonth")}
+                        </Typography>
+                      </Box>
+                      {promo && (
+                        <CampaignBadge
+                          name={promo.name}
+                          label={promoLabel}
+                          endsAt={promo.endsAt}
+                          sx={{ mt: 1.5 }}
+                        />
+                      )}
                     </Box>
                   )}
                 </Box>

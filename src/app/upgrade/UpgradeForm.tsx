@@ -8,6 +8,7 @@ import LocalOfferOutlinedIcon from "@mui/icons-material/LocalOfferOutlined";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
+import CampaignBadge from "@/components/CampaignBadge";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFetch } from "@/lib/api-fetch";
 import { authClient } from "@/lib/auth-client";
@@ -22,10 +23,21 @@ interface ProrationPreview {
   newExpiresAt: string;
 }
 
+export interface AutoDiscount {
+  name: string;
+  type: "PERCENT" | "FIXED";
+  value: number;
+  originalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
+  endsAt: string | null;
+}
+
 export interface UpgradeFormProps {
   planKey: string;
   planName: string;
   amount: number;
+  autoDiscount?: AutoDiscount | null;
   prorationPreview: ProrationPreview | null;
   currentExpiresAt: string | null;
 }
@@ -34,6 +46,7 @@ export default function UpgradeForm({
   planKey,
   planName,
   amount,
+  autoDiscount = null,
   prorationPreview,
   currentExpiresAt: _currentExpiresAt,
 }: UpgradeFormProps) {
@@ -63,6 +76,30 @@ export default function UpgradeForm({
   }, []);
 
   const isDowngrade = prorationPreview?.isDowngrade === true;
+
+  // Best-for-buyer between an auto-applied campaign and a typed code (D-160).
+  // Display-only: checkout re-resolves the best server-side either way.
+  type EffectiveDiscount =
+    | {
+        kind: "code";
+        code: string;
+        originalAmount: number;
+        discountAmount: number;
+        finalAmount: number;
+      }
+    | ({ kind: "auto" } & AutoDiscount);
+  const effectiveDiscount: EffectiveDiscount | null = (() => {
+    const candidates: EffectiveDiscount[] = [];
+    if (applied) candidates.push({ kind: "code", ...applied });
+    if (autoDiscount) candidates.push({ kind: "auto", ...autoDiscount });
+    if (candidates.length === 0) return null;
+    return candidates.reduce((a, b) => (b.finalAmount < a.finalAmount ? b : a));
+  })();
+  const autoLabel = autoDiscount
+    ? autoDiscount.type === "PERCENT"
+      ? `−${autoDiscount.value}%`
+      : `−${formatVnd(autoDiscount.discountAmount, locale)}`
+    : "";
 
   const getFriendlyError = (code: string | null | undefined, fallback: string) => {
     if (!code) return fallback;
@@ -246,8 +283,8 @@ export default function UpgradeForm({
                 >
                   {planName}
                 </Typography>
-                {applied ? (
-                  <Stack spacing={0.5} sx={{ mt: 1 }}>
+                {effectiveDiscount ? (
+                  <Stack spacing={0.75} sx={{ mt: 1 }}>
                     <Typography
                       variant="h6"
                       sx={{
@@ -256,15 +293,23 @@ export default function UpgradeForm({
                         textDecoration: "line-through",
                       }}
                     >
-                      {formatVnd(applied.originalAmount, locale)}
+                      {formatVnd(effectiveDiscount.originalAmount, locale)}
                       {t("pricing.perMonth").toLowerCase()}
                     </Typography>
-                    <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>
-                      {t("upgrade.discount.amountOff", { code: applied.code })}: −
-                      {formatVnd(applied.discountAmount, locale)}
-                    </Typography>
+                    {effectiveDiscount.kind === "auto" ? (
+                      <CampaignBadge
+                        name={effectiveDiscount.name}
+                        label={autoLabel}
+                        endsAt={effectiveDiscount.endsAt}
+                      />
+                    ) : (
+                      <Typography variant="body2" sx={{ color: "success.main", fontWeight: 600 }}>
+                        {t("upgrade.discount.amountOff", { code: effectiveDiscount.code })}: −
+                        {formatVnd(effectiveDiscount.discountAmount, locale)}
+                      </Typography>
+                    )}
                     <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                      {t("upgrade.discount.total")}: {formatVnd(applied.finalAmount, locale)}
+                      {t("upgrade.discount.total")}: {formatVnd(effectiveDiscount.finalAmount, locale)}
                       {t("pricing.perMonth").toLowerCase()}
                     </Typography>
                   </Stack>

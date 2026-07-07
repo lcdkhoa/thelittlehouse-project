@@ -35,6 +35,7 @@ export default async function AdminDiscountsPage() {
       <DiscountsManager
         discounts={discounts.map((d) => ({
           id: d.id,
+          kind: d.kind as "CODE" | "AUTO",
           code: d.code,
           name: d.name,
           type: d.type as "PERCENT" | "FIXED",

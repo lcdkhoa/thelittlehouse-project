@@ -14,6 +14,7 @@ export interface PlanOption {
 
 export interface DiscountData {
   id: string;
+  kind: "CODE" | "AUTO";
   code: string | null;
   name: string;
   type: "PERCENT" | "FIXED";
@@ -32,6 +33,7 @@ export interface DiscountData {
 }
 
 const EMPTY = {
+  kind: "CODE" as "CODE" | "AUTO",
   code: "",
   name: "",
   type: "PERCENT" as "PERCENT" | "FIXED",
@@ -80,6 +82,7 @@ export default function DiscountFormDialog({
     setForm(
       initial
         ? {
+            kind: initial.kind,
             code: initial.code ?? "",
             name: initial.name,
             type: initial.type,
@@ -108,7 +111,9 @@ export default function DiscountFormDialog({
     try {
       const num = (s: string) => (s.trim() === "" ? null : Number(s));
       const payload = {
-        code: form.code.trim().toUpperCase(),
+        kind: form.kind,
+        // AUTO campaigns carry no code (D-160).
+        ...(form.kind === "CODE" ? { code: form.code.trim().toUpperCase() } : {}),
         name: form.name.trim(),
         type: form.type,
         value: Number(form.value),
@@ -143,7 +148,7 @@ export default function DiscountFormDialog({
 
   const valueNum = Number(form.value);
   const canSave =
-    form.code.trim().length >= 4 &&
+    (form.kind === "AUTO" || form.code.trim().length >= 4) &&
     form.name.trim().length > 0 &&
     Number.isInteger(valueNum) &&
     valueNum >= 1 &&
@@ -167,13 +172,30 @@ export default function DiscountFormDialog({
       }
     >
       <Stack spacing={2} sx={{ mt: 1 }}>
+        {/* Kind: a typed CODE vs an auto-applied AUTO campaign (D-160). Only
+            settable at creation — switching an existing discount's kind would
+            churn its code/uniqueness, so lock it on edit. */}
         <ModernTextField
-          label={t("admin.discounts.fCode")}
-          value={form.code}
-          helperText={t("admin.discounts.codeHint")}
-          onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+          select
+          label={t("admin.discounts.fKind")}
+          value={form.kind}
+          helperText={t("admin.discounts.kindHint")}
+          disabled={isEdit}
+          onChange={(e) => setForm({ ...form, kind: e.target.value as "CODE" | "AUTO" })}
           fullWidth
-        />
+        >
+          <MenuItem value="CODE">{t("admin.discounts.kindCode")}</MenuItem>
+          <MenuItem value="AUTO">{t("admin.discounts.kindAuto")}</MenuItem>
+        </ModernTextField>
+        {form.kind === "CODE" && (
+          <ModernTextField
+            label={t("admin.discounts.fCode")}
+            value={form.code}
+            helperText={t("admin.discounts.codeHint")}
+            onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+            fullWidth
+          />
+        )}
         <ModernTextField
           label={t("admin.discounts.fName")}
           value={form.name}

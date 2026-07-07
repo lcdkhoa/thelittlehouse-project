@@ -12,6 +12,7 @@ import PageHeader from "@/components/PageHeader";
 import UpgradeForm from "./UpgradeForm";
 import { getPlanContext } from "@/lib/subscription";
 import { effectiveTier, computeGrant, computeDowngrade } from "@/lib/subscription-core";
+import { resolveCheckoutDiscount } from "@/lib/discounts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -124,6 +125,30 @@ export default async function UpgradePage({
     };
   }
 
+  // Best auto-applied campaign for this plan (D-160). Shown pre-applied on the
+  // form; checkout re-resolves best-for-buyer, so this is display-only. Skipped
+  // for downgrades (no purchase). User-aware, so per-user caps are honored here.
+  let autoDiscount = null;
+  if (!isDowngrade && targetMonthlyPrice > 0) {
+    const quote = await resolveCheckoutDiscount({
+      userId: user.id,
+      planKey,
+      interval: "MONTH",
+      amount: targetMonthlyPrice,
+    });
+    if (quote && quote.discount.kind === "AUTO") {
+      autoDiscount = {
+        name: quote.discount.name,
+        type: quote.discount.type as "PERCENT" | "FIXED",
+        value: quote.discount.value,
+        originalAmount: quote.originalAmount,
+        discountAmount: quote.discountAmount,
+        finalAmount: quote.finalAmount,
+        endsAt: quote.discount.endsAt ? quote.discount.endsAt.toISOString() : null,
+      };
+    }
+  }
+
   return (
     <PageContainer tier="reading">
       <PageHeader
@@ -139,6 +164,7 @@ export default async function UpgradePage({
         planKey={planKey}
         planName={targetPlan.name}
         amount={targetMonthlyPrice}
+        autoDiscount={autoDiscount}
         prorationPreview={prorationPreview}
         currentExpiresAt={user.tierExpiresAt ? user.tierExpiresAt.toISOString() : null}
       />

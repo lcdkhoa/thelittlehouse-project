@@ -588,9 +588,9 @@ export const en: Messages = {
     },
     discounts: {
       title: "Discounts",
-      subtitle: "Create and manage discount codes for subscription plans.",
-      listTitle: "Discount codes",
-      newDiscount: "New code",
+      subtitle: "Create and manage discount codes and auto-applied campaigns for subscription plans.",
+      listTitle: "Discounts",
+      newDiscount: "New discount",
       editDiscount: "Edit discount",
       colCode: "Code",
       colValue: "Discount",
@@ -636,6 +636,10 @@ export const en: Messages = {
       fMaxRedemptions: "Max total uses",
       fMaxPerUser: "Max uses per user",
       unlimitedHint: "Empty = unlimited",
+      fKind: "Mechanism",
+      kindHint: "Code = typed by the buyer at checkout · Campaign = auto-applied to matching orders.",
+      kindCode: "Discount code",
+      kindAuto: "Auto campaign",
     },
     plans: {
       title: "Plans & features",
@@ -1912,6 +1916,10 @@ export const en: Messages = {
       planNotFound: "The selected subscription plan could not be found.",
       priceNotFound: "Pricing for the selected plan could not be found.",
     },
+  },
+  promo: {
+    endsIn: "Ends in {clock}",
+    endsInDays: "Ends in {days}d {clock}",
   },
   pricing: {
     title: "Pricing",

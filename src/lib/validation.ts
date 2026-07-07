@@ -715,13 +715,13 @@ export const checkoutSchema = z.object({
   discountCode: z.string().trim().min(1).max(64).optional(),
 });
 
-// ─── Discounts (D-153) ────────────────────────────────────────────────────────
+// ─── Discounts (D-153, AUTO campaigns D-160) ──────────────────────────────────
 const discountCodeRe = /^[A-Za-z0-9_-]{4,32}$/;
 
-// Cross-field rules shared by create and (merged) update: PERCENT is 1–99 so a
+// Numeric/window rules shared by create and (merged) update: PERCENT is 1–99 so a
 // code can never zero an order (the core also clamps to MIN_ORDER_TOTAL);
 // maxDiscountAmount is a PERCENT-only concept; windows must be ordered.
-const discountRules = (
+const discountNumericRules = (
   d: {
     type?: "PERCENT" | "FIXED";
     value?: number;
@@ -746,11 +746,38 @@ const discountRules = (
   }
 };
 
+// Kind ↔ code pairing (D-160): a CODE must carry a valid code; an AUTO campaign
+// must not (it is auto-applied, never typed). `kind` absent ⇒ CODE (create
+// default). Applied to create + the merged-row consistency check, not to the
+// bare partial update (which can't see the existing kind).
+const discountKindCodeRule = (
+  d: { kind?: "CODE" | "AUTO"; code?: string | null },
+  ctx: z.RefinementCtx,
+) => {
+  const kind = d.kind ?? "CODE";
+  const code = d.code?.trim() ?? "";
+  if (kind === "AUTO") {
+    if (code !== "") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["code"],
+        message: "AUTO campaigns must not have a code",
+      });
+    }
+  } else if (!discountCodeRe.test(code)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["code"],
+      message: "code: 4–32 letters, digits, _ or -",
+    });
+  }
+};
+
 const discountBase = z.object({
-  // Phase 1: the admin console only creates typed codes; AUTO campaigns are
-  // Phase 2 — the schema fails closed on anything else.
-  kind: z.literal("CODE").optional(),
-  code: z.string().trim().regex(discountCodeRe, "code: 4–32 letters, digits, _ or -"),
+  kind: z.enum(["CODE", "AUTO"]).optional(),
+  // Regex is enforced kind-aware by discountKindCodeRule (required for CODE,
+  // forbidden for AUTO), so the field itself is just an optional trimmed string.
+  code: z.string().trim().optional(),
   name: z.string().trim().min(1, "name is required"),
   type: z.enum(["PERCENT", "FIXED"]),
   value: z.number().int().min(1),
@@ -765,20 +792,25 @@ const discountBase = z.object({
   isActive: z.boolean().optional(),
 });
 
-export const discountCreateSchema = discountBase.superRefine(discountRules);
-export const discountUpdateSchema = discountBase.partial().superRefine(discountRules);
+export const discountCreateSchema = discountBase
+  .superRefine(discountNumericRules)
+  .superRefine(discountKindCodeRule);
+export const discountUpdateSchema = discountBase.partial().superRefine(discountNumericRules);
 // PATCH merges the DB row with the patch and re-checks the cross-field rules
 // here (a partial alone can't see e.g. an existing PERCENT type when only
-// `value` changes).
+// `value` changes, or the existing kind when validating code presence).
 export const discountConsistencySchema = z
   .object({
+    kind: z.enum(["CODE", "AUTO"]),
+    code: z.string().nullable(),
     type: z.enum(["PERCENT", "FIXED"]),
     value: z.number().int().min(1),
     maxDiscountAmount: z.number().int().nullable(),
     startsAt: z.date().nullable(),
     endsAt: z.date().nullable(),
   })
-  .superRefine(discountRules);
+  .superRefine(discountNumericRules)
+  .superRefine(discountKindCodeRule);
 
 export const discountValidatePreviewSchema = z.object({
   code: z.string().trim().min(1).max(64),

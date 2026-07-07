@@ -29,13 +29,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
-    const { code, ...data } = discountUpdateSchema.parse(await req.json());
+    const { code, kind, ...data } = discountUpdateSchema.parse(await req.json());
 
     // Cross-field rules (PERCENT 1–99, maxDiscountAmount only for PERCENT,
-    // window ordering) need the merged row — a partial patch alone can't see
-    // the fields it doesn't touch.
+    // window ordering, kind↔code pairing) need the merged row — a partial patch
+    // alone can't see the fields it doesn't touch.
     const existing = await prisma.discount.findUniqueOrThrow({ where: { id } });
+    const resolvedKind = (kind ?? existing.kind) as "CODE" | "AUTO";
     discountConsistencySchema.parse({
+      kind: resolvedKind,
+      code: code === undefined ? existing.code : code.trim() === "" ? null : code.trim(),
       type: data.type ?? existing.type,
       value: data.value ?? existing.value,
       maxDiscountAmount:
@@ -44,9 +47,17 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       endsAt: data.endsAt === undefined ? existing.endsAt : data.endsAt,
     });
 
+    // AUTO always nulls the code (also clears it on a CODE→AUTO switch); a CODE
+    // only rewrites the code when one was submitted.
+    const codeUpdate =
+      resolvedKind === "AUTO"
+        ? { code: null }
+        : code !== undefined
+          ? { code: normalizeDiscountCode(code) }
+          : {};
     const discount = await prisma.discount.update({
       where: { id },
-      data: { ...data, ...(code !== undefined ? { code: normalizeDiscountCode(code) } : {}) },
+      data: { ...data, ...(kind !== undefined ? { kind } : {}), ...codeUpdate },
     });
     await logAdminAction({
       actor: admin,

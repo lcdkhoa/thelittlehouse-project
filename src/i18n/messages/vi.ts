@@ -583,9 +583,9 @@ export const vi = {
     },
     discounts: {
       title: "Mã giảm giá",
-      subtitle: "Tạo và quản lý mã giảm giá cho các gói đăng ký.",
-      listTitle: "Danh sách mã",
-      newDiscount: "Tạo mã mới",
+      subtitle: "Tạo và quản lý mã giảm giá và chương trình khuyến mãi tự động cho các gói đăng ký.",
+      listTitle: "Danh sách giảm giá",
+      newDiscount: "Tạo mới",
       editDiscount: "Sửa mã giảm giá",
       colCode: "Mã",
       colValue: "Giảm",
@@ -631,6 +631,10 @@ export const vi = {
       fMaxRedemptions: "Tổng lượt dùng tối đa",
       fMaxPerUser: "Lượt dùng tối đa mỗi người",
       unlimitedHint: "Để trống = không giới hạn",
+      fKind: "Cơ chế",
+      kindHint: "Mã = người mua tự nhập khi thanh toán · Khuyến mãi = tự động áp cho đơn phù hợp.",
+      kindCode: "Mã giảm giá",
+      kindAuto: "Tự động",
     },
     plans: {
       title: "Gói & tính năng",
@@ -1879,6 +1883,10 @@ export const vi = {
       planNotFound: "Không tìm thấy gói này.",
       priceNotFound: "Không tìm thấy giá của gói.",
     },
+  },
+  promo: {
+    endsIn: "Kết thúc sau {clock}",
+    endsInDays: "Kết thúc sau {days} ngày {clock}",
   },
   pricing: {
     title: "Bảng giá",

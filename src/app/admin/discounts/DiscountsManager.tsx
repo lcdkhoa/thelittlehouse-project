@@ -68,10 +68,20 @@ export default function DiscountsManager({
       title: t("admin.discounts.colCode"),
       renderFn: (d) => (
         <>
-          <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>
-            {d.code}
-          </Typography>
-          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+          {d.kind === "AUTO" ? (
+            <Chip
+              size="small"
+              color="secondary"
+              variant="outlined"
+              label={t("admin.discounts.kindAuto")}
+              sx={{ fontWeight: 700 }}
+            />
+          ) : (
+            <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>
+              {d.code}
+            </Typography>
+          )}
+          <Typography variant="caption" sx={{ color: "text.secondary", display: "block" }}>
             {d.name}
           </Typography>
         </>
@@ -224,7 +234,7 @@ export default function DiscountsManager({
       <ConfirmDialog
         open={confirm !== null}
         title={t("admin.discounts.delete")}
-        message={t("admin.discounts.confirmDelete", { code: confirm?.code ?? "" })}
+        message={t("admin.discounts.confirmDelete", { code: confirm?.code ?? confirm?.name ?? "" })}
         busy={deleting}
         onConfirm={doDelete}
         onCancel={() => setConfirm(null)}

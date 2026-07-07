@@ -27,9 +27,15 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const admin = await requireAdmin(req);
-    const { code, ...data } = discountCreateSchema.parse(await req.json());
+    const { code, kind, ...data } = discountCreateSchema.parse(await req.json());
+    const resolvedKind = kind ?? "CODE";
     const discount = await prisma.discount.create({
-      data: { ...data, kind: "CODE", code: normalizeDiscountCode(code) },
+      data: {
+        ...data,
+        kind: resolvedKind,
+        // AUTO campaigns are auto-applied and carry no code (D-160).
+        code: resolvedKind === "CODE" ? normalizeDiscountCode(code!) : null,
+      },
     });
     await logAdminAction({
       actor: admin,

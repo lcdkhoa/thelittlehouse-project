@@ -450,8 +450,15 @@ describe("discount schemas + cross-field rules", () => {
   });
   it("consistency schema checks a merged row", () => {
     expect(
-      ok(discountConsistencySchema, { type: "PERCENT", value: 20, maxDiscountAmount: null, startsAt: null, endsAt: null }),
+      ok(discountConsistencySchema, { kind: "CODE", code: "SUMMER24", type: "PERCENT", value: 20, maxDiscountAmount: null, startsAt: null, endsAt: null }),
     ).toBe(true);
+  });
+  it("accepts an AUTO campaign without a code, rejects one with a code (D-160)", () => {
+    const auto = { kind: "AUTO" as const, name: "Hè 2026", type: "PERCENT" as const, value: 20 };
+    expect(ok(discountCreateSchema, auto)).toBe(true);
+    expect(ok(discountCreateSchema, { ...auto, code: "SUMMER24" })).toBe(false);
+    // A CODE with no code is rejected.
+    expect(ok(discountCreateSchema, { kind: "CODE", name: "x", type: "PERCENT", value: 20 })).toBe(false);
   });
   it("validate-preview needs code + plan + interval", () => {
     expect(ok(discountValidatePreviewSchema, { code: "X", planKey: "premium", interval: "MONTH" })).toBe(true);

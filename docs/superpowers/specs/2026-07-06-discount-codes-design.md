@@ -119,7 +119,34 @@ on cancel/expiry) breaks on VietQR PENDING orders, which never auto-expire (D-11
   retroactive history rewrites; `onDelete: SetNull` keeps orders intact.
 - Zero-total impossible by construction (floor clamp + value validation).
 
-## Out of scope (Phase 2+)
+## Phase 2 — AUTO campaigns (D-160, shipped 2026-07-07)
 
-AUTO campaigns admin UI + auto-apply in checkout/`pickBestDiscount`, strikethrough campaign pricing
-on `/pricing`, per-code analytics.
+Owner Q&A (2026-07-07): campaign display = struck price + **campaign-name badge**; AUTO campaigns
+**honor `maxRedemptionsPerUser`**; include an **`endsAt` countdown**.
+
+- **Admin** (`/admin/discounts`): `DiscountFormDialog` gains a **kind selector** (Code | Campaign).
+  AUTO rows have no `code`. Validation (`src/lib/validation.ts`): `code` is required iff
+  `kind === "CODE"` and must be absent for `AUTO` (`discountRules` + `discountConsistencySchema`
+  now see `kind`/`code`). `POST`/`PATCH /api/admin/discounts` respect the submitted `kind` (POST no
+  longer hardcodes `"CODE"`). List shows a "Tự động" chip instead of a code for AUTO rows.
+- **Resolver** (`src/lib/discounts.ts`):
+  - `findApplicableAutoDiscounts({ userId?, planKey, interval, amount })` → all active/in-window/
+    in-scope AUTO campaigns with total- and **per-user** caps not exhausted. `userId` optional:
+    anonymous `/pricing` shows the headline promo (skips the per-user count — no user to count).
+  - `resolveCheckoutDiscount({ code?, userId, planKey, interval, amount })` → collects the optional
+    typed-code row (still fail-closed `INVALID_CODE` on a bad code) + applicable AUTO rows and runs
+    `pickBestDiscount` (best-for-buyer, no stacking). `POST /api/payments/checkout` calls this, so
+    **AUTO auto-applies even without a code**. Order snapshot + PAID-time `redemptionCount` path
+    unchanged.
+- **Buyer display**: `/upgrade` server page computes the best AUTO quote and `UpgradeForm` shows it
+  by default (struck original + discounted total + campaign badge); a typed code that beats it wins
+  visually, checkout re-resolves best-for-buyer either way. `/pricing` renders struck original +
+  discounted monthly price + campaign badge per plan. Shared `CampaignBadge`
+  (`src/components/CampaignBadge/`): campaign name + `−X%`/`−Nđ` + `endsAt` countdown. i18n `promo.*`.
+- **Accepted nuance**: the public `/pricing` per-user check is best-effort (anonymous visitors see
+  the promo); the authoritative per-user gate lives at `/upgrade` + checkout, both user-aware.
+
+### Out of scope (Phase 3+)
+
+Per-code analytics dashboard, yearly-interval strikethrough (the `/pricing` yearly toggle is still
+deferred), stacking, campaign scheduling automation.

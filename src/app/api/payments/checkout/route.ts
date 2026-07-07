@@ -9,7 +9,7 @@ import { effectiveTier } from "@/lib/subscription-core";
 import { jsonOk, jsonError, handleApiError } from "@/lib/api-helpers";
 import { sendEmail } from "@/lib/email";
 import { adminOrderNotificationEmail } from "@/lib/email/templates";
-import { resolveDiscountCode } from "@/lib/discounts";
+import { resolveCheckoutDiscount } from "@/lib/discounts";
 import { checkoutSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -50,20 +50,20 @@ export async function POST(req: NextRequest) {
       return jsonError(400, "INVALID_TRANSITION");
     }
 
-    // Discount (D-153): server re-resolves the code and reprices — the client
-    // only ever sends the code. An invalid code fails the checkout closed
-    // (400 INVALID_CODE via handleApiError) instead of silently charging full
-    // price. Order.amount stays the FINAL payable amount so the QR / IPN /
-    // webhook amount checks are untouched.
-    const resolvedDiscount = discountCode
-      ? await resolveDiscountCode({
-          code: discountCode,
-          userId: user.id,
-          planKey,
-          interval,
-          amount: price.amount,
-        })
-      : null;
+    // Discount (D-153/D-160): server re-resolves the price — it applies the best
+    // of the optional buyer-typed code and any active AUTO campaign (no
+    // stacking, best-for-buyer). An invalid *typed* code fails the checkout
+    // closed (400 INVALID_CODE via handleApiError) instead of silently charging
+    // full price; AUTO campaigns auto-apply even with no code. Order.amount
+    // stays the FINAL payable amount so the QR / IPN / webhook checks are
+    // untouched.
+    const resolvedDiscount = await resolveCheckoutDiscount({
+      code: discountCode,
+      userId: user.id,
+      planKey,
+      interval,
+      amount: price.amount,
+    });
     const finalAmount = resolvedDiscount?.finalAmount ?? price.amount;
 
     // Create unique orderCode and order in DB.

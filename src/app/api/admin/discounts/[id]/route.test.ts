@@ -39,6 +39,7 @@ const params = { params: Promise.resolve({ id: "d1" }) };
 function existing() {
   return {
     id: "d1",
+    kind: "CODE",
     code: "SALE10",
     type: "PERCENT",
     value: 10,
