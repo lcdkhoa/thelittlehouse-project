@@ -1,0 +1,43 @@
+import type { SxProps, Theme } from "@mui/material";
+
+export type IconAnimation = "flicker" | "draw";
+
+export interface IconProps {
+  /** Width & height in px. Default 24. */
+  size?: number;
+  /** When set, the icon is an accessible image (role=img + <title>); otherwise decorative (aria-hidden). */
+  title?: string;
+  /** Self-running animation: "flicker" (flame) or "draw" (self-drawing stroke on [data-draw]). Suppressed under reduced-motion. */
+  animate?: IconAnimation;
+  className?: string;
+  sx?: SxProps<Theme>;
+}
+
+export type IconName =
+  | "book-open"
+  | "book"
+  | "play"
+  | "help"
+  | "chat"
+  | "clock"
+  | "heart"
+  | "check"
+  | "check-circle"
+  | "x"
+  | "arrow"
+  | "users"
+  | "flame"
+  | "target"
+  | "medal"
+  | "crown"
+  | "stack"
+  | "lock"
+  | "globe"
+  | "alert"
+  | "hourglass"
+  | "upload"
+  | "file"
+  | "chevron"
+  | "sprout"
+  | "pencil"
+  | "sparkle";
