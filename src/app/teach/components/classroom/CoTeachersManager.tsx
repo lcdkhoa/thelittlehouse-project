@@ -6,7 +6,7 @@ import { LockOutlined, PersonAddOutlined, PersonRemoveOutlined } from "@mui/icon
 import ModernAlert from "@/components/ModernAlert";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
-import { useFeature } from "@/contexts/EntitlementContext";
+import { useLimit } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { apiClient } from "@/utils/api-client";
@@ -32,7 +32,8 @@ export default function CoTeachersManager({
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
-  const { allowed: canInvite } = useFeature(FEATURES.CO_TEACHERS_PER_COURSE);
+  const limit = useLimit(FEATURES.CO_TEACHERS_PER_COURSE);
+  const canInvite = limit > 0;
 
   const [items, setItems] = useState<CoTeacher[] | null>(null);
   const [email, setEmail] = useState("");

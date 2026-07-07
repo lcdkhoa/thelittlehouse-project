@@ -20,6 +20,7 @@ export default function HeaderWeatherWidget() {
       sx={{
         display: "flex",
         alignItems: "center",
+        height: 35,
         gap: 0.8,
         px: 1.2,
         py: 0.5,
@@ -48,7 +49,7 @@ export default function HeaderWeatherWidget() {
           height: 6,
           borderRadius: "50%",
           bgcolor: "success.main",
-          animation: "pulse-dot 1.5s infinite ease-in-out",
+          animation: "pulse-dot 1s infinite ease-in-out",
           "@keyframes pulse-dot": {
             "0%": { opacity: 0.4, transform: "scale(0.8)" },
             "50%": { opacity: 1, transform: "scale(1.2)" },

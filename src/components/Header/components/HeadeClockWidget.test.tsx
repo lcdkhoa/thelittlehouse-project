@@ -1,10 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import HeaderWeatherWidget from "./HeadeClockWidget";
-import { useClockTick } from "@/hooks/useClockTick";
+import { useClockTick } from "../../../hooks/useClockTick";
 
 // Mock hook useClockTick
-vi.mock("@/hooks/useClockTick", () => ({
+vi.mock("../../../hooks/useClockTick", () => ({
   useClockTick: vi.fn(),
 }));
 
