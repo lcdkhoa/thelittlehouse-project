@@ -10,38 +10,83 @@ import { Box, Typography } from "@mui/material";
 export default function HeaderWeatherWidget() {
   const { timeStr } = useClockTick();
 
-  // Colors are expressed as sx string tokens (not JS `theme.palette.*` reads):
-  // under the CSS-variables theme, string tokens resolve to `--mui-*` vars that
-  // flip with the active color scheme, whereas a JS read returns the default
-  // (light) scheme's literal and never flips.
+  // Tách timeStr (HH:MM:SS) thành giờ:phút và giây
+  const timeParts = timeStr.split(":");
+  const hoursAndMinutes = timeParts.length >= 2 ? `${timeParts[0]}:${timeParts[1]}` : timeStr;
+  const seconds = timeParts.length === 3 ? `:${timeParts[2]}` : "";
+
   return (
     <Box
       sx={{
         display: "flex",
         alignItems: "center",
-        gap: 1,
-        px: 1.5,
-        py: 0.6,
+        gap: 0.8,
+        px: 1.2,
+        py: 0.5,
         cursor: "default",
         userSelect: "none",
         transition: "all 0.3s ease",
-        borderRadius: "10px",
+        borderRadius: "20px",
         border: "1px solid",
         borderColor: "divider",
+        // Nền mờ Glassmorphism
+        backgroundColor: (theme) =>
+          `rgba(${(theme.vars || theme).palette.background.paperChannel} / 0.6)`,
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+        boxShadow: "0 2px 8px rgba(0,0,0,0.04)",
+        "&:hover": {
+          borderColor: "primary.light",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+        },
       }}
     >
-      {/* Clock */}
+      {/* Đèn báo trạng thái nhấp nháy màu xanh lá cây */}
+      <Box
+        sx={{
+          width: 6,
+          height: 6,
+          borderRadius: "50%",
+          bgcolor: "success.main",
+          animation: "pulse-dot 1.5s infinite ease-in-out",
+          "@keyframes pulse-dot": {
+            "0%": { opacity: 0.4, transform: "scale(0.8)" },
+            "50%": { opacity: 1, transform: "scale(1.2)" },
+            "100%": { opacity: 0.4, transform: "scale(0.8)" },
+          },
+        }}
+      />
+
+      {/* Hiển thị thời gian */}
       <Typography
         sx={{
-          fontSize: "0.9rem",
+          fontSize: "0.85rem",
           fontWeight: 700,
           fontVariantNumeric: "tabular-nums",
           color: "text.primary",
           lineHeight: 1,
-          letterSpacing: "0.04em",
+          letterSpacing: "0.02em",
+          display: "flex",
+          alignItems: "baseline",
         }}
       >
-        {timeStr}
+        <span>{hoursAndMinutes}</span>
+        {seconds && (
+          <Box
+            component="span"
+            sx={{
+              fontSize: "0.75rem",
+              fontWeight: 500,
+              color: "text.secondary",
+              opacity: 0.8,
+              ml: 0.1,
+              // Tự động ẩn trên mobile (xs), hiển thị từ màn hình sm trở lên
+              display: { xs: "none", sm: "inline" },
+            }}
+          >
+            {seconds}
+          </Box>
+        )}
       </Typography>
     </Box>
   );
