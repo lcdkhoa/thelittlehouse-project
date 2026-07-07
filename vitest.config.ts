@@ -54,7 +54,11 @@ export default defineConfig({
         "src/styles/**", // design tokens / theme, no logic
         "src/app/**/layout.tsx",
         "src/app/**/page.tsx", // exercised via E2E, not unit coverage
-        "src/**/index.ts", // barrel re-exports
+        // NOTE: do NOT exclude "src/**/index.ts" — the v8/test-exclude matcher
+        // also matches "index.tsx", and this repo puts component IMPLEMENTATIONS
+        // in "ComponentName/index.tsx". That rule silently hid ~33 components
+        // (incl. every reusable primitive) from coverage. True barrels are
+        // re-export only (≈0 executable lines) so counting them is harmless.
       ],
       thresholds: {
         lines: 70,
