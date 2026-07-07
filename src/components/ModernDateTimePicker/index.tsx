@@ -127,6 +127,9 @@ const DEFAULT_PRESETS: DateTimePreset[] = [
 // ─── Time wheel ──────────────────────────────────────────────────────────────
 
 const VISIBLE = 5;
+// Odd number of stacked copies used for the cyclic wheel; the scroll is kept
+// parked in the middle copy and re-centered on every settle so it loops forever.
+const COPIES = 5;
 
 function TimeWheel({
   labels,
@@ -137,6 +140,7 @@ function TimeWheel({
   colWidth,
   ariaPrev,
   ariaNext,
+  cyclic = false,
 }: {
   labels: string[];
   index: number;
@@ -146,15 +150,27 @@ function TimeWheel({
   colWidth: number;
   ariaPrev: string;
   ariaNext: string;
+  /** When true the wheel wraps around endlessly (…59 → 00 → 01…). */
+  cyclic?: boolean;
 }) {
+  const N = labels.length;
   const scrollRef = useRef<HTMLDivElement>(null);
   const commitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const clamp = (i: number) => Math.max(0, Math.min(labels.length - 1, i));
+  const clamp = (i: number) => Math.max(0, Math.min(N - 1, i));
+  const wrap = (i: number) => ((i % N) + N) % N;
+
+  // Cyclic mode renders COPIES blocks with no spacers; the centered item sits
+  // 2 rows below scrollTop, whereas the padded (non-cyclic) mode centers at
+  // scrollTop exactly. `pad` reconciles the two for painting/measurement.
+  const pad = cyclic ? 2 : 0;
+  const midStart = Math.floor(COPIES / 2) * N;
+  // scrollTop that centers the given logical index.
+  const topFor = (i: number) => (cyclic ? midStart + i - 2 : i) * rowH;
 
   const paint = () => {
     const el = scrollRef.current;
     if (!el) return;
-    const center = el.scrollTop / rowH;
+    const center = el.scrollTop / rowH + pad;
     Array.from(el.querySelectorAll<HTMLElement>("[data-wheel-item]")).forEach((it, i) => {
       const dist = Math.abs(i - center);
       it.style.opacity = String(Math.max(0.28, 1 - dist * 0.34));
@@ -166,7 +182,8 @@ function TimeWheel({
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
-    if (Math.round(el.scrollTop / rowH) !== index) el.scrollTop = index * rowH;
+    const target = topFor(index);
+    if (Math.abs(el.scrollTop - target) > 0.5) el.scrollTop = target;
     paint();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, rowH, labels.length]);
@@ -177,12 +194,29 @@ function TimeWheel({
     const el = scrollRef.current;
     if (!el) return;
     commitTimer.current = setTimeout(() => {
-      const i = clamp(Math.round(el.scrollTop / rowH));
-      if (i !== index) onIndex(i);
+      if (cyclic) {
+        const logical = wrap(Math.round(el.scrollTop / rowH) + pad);
+        const target = topFor(logical);
+        // Re-park in the middle copy (visually seamless — identical labels).
+        if (Math.abs(el.scrollTop - target) > 0.5) {
+          el.scrollTop = target;
+          paint();
+        }
+        if (logical !== index) onIndex(logical);
+      } else {
+        const i = clamp(Math.round(el.scrollTop / rowH));
+        if (i !== index) onIndex(i);
+      }
     }, 110);
   };
 
-  const step = (d: number) => onIndex(clamp(index + d));
+  const step = (d: number) => onIndex(cyclic ? wrap(index + d) : clamp(index + d));
+
+  // Cyclic: COPIES stacked blocks (no spacers). Non-cyclic: single list padded
+  // top/bottom so the first/last item can reach the centre.
+  const items = cyclic
+    ? Array.from({ length: COPIES * N }, (_, k) => ({ key: k, label: labels[k % N], i: k % N }))
+    : labels.map((label, i) => ({ key: i, label, i }));
 
   return (
     <Stack sx={{ alignItems: "stretch" }}>
@@ -201,10 +235,10 @@ function TimeWheel({
           "&::-webkit-scrollbar": { display: "none" },
         }}
       >
-        <Box sx={{ height: rowH * 2 }} />
-        {labels.map((lb, i) => (
+        {!cyclic && <Box sx={{ height: rowH * 2 }} />}
+        {items.map(({ key, label, i }) => (
           <Box
-            key={lb}
+            key={key}
             component="button"
             type="button"
             data-wheel-item
@@ -225,10 +259,10 @@ function TimeWheel({
               color: "text.primary",
             }}
           >
-            {lb}
+            {label}
           </Box>
         ))}
-        <Box sx={{ height: rowH * 2 }} />
+        {!cyclic && <Box sx={{ height: rowH * 2 }} />}
       </Box>
       <IconButton size="small" aria-label={ariaNext} onClick={() => step(1)} sx={{ borderRadius: 1.5, py: 0 }}>
         <KeyboardArrowDown fontSize="small" />
@@ -523,6 +557,7 @@ export default function ModernDateTimePicker({
           colWidth={wcol}
           ariaPrev={t("datetimePicker.hour")}
           ariaNext={t("datetimePicker.hour")}
+          cyclic
         />
         <Typography sx={{ alignSelf: "center", fontWeight: 800, fontSize: fs, color: "text.secondary", textAlign: "center", zIndex: 1 }}>
           :
@@ -536,6 +571,7 @@ export default function ModernDateTimePicker({
           colWidth={wcol}
           ariaPrev={t("datetimePicker.minute")}
           ariaNext={t("datetimePicker.minute")}
+          cyclic
         />
         <span />
         <TimeWheel
