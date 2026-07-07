@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Baloo_2, IBM_Plex_Mono, Lora, Nunito, Nunito_Sans } from "next/font/google";
+import { Baloo_2, Be_Vietnam_Pro, IBM_Plex_Mono, Nunito } from "next/font/google";
 import { Suspense } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import NextTopLoader from "nextjs-toploader";
@@ -24,15 +24,16 @@ import "katex/dist/katex.min.css";
 // All brands bind the SAME variables (--font-display/body/mono) — the theme's
 // type scale is brand-agnostic; only the families behind the vars change.
 
-// "Nhà Nhỏ": Lora (warm serif display) · Nunito Sans (body) · IBM Plex Mono.
-const nhaNhoDisplay = Lora({
+// "Nhà Nhỏ": Baloo 2 (rounded warm display) · Be Vietnam Pro (Vietnamese-first body).
+const nhaNhoDisplay = Baloo_2({
   subsets: ["latin", "vietnamese"],
   weight: ["600", "700"],
   variable: "--font-display",
   display: "swap",
 });
-const nhaNhoBody = Nunito_Sans({
+const nhaNhoBody = Be_Vietnam_Pro({
   subsets: ["latin", "vietnamese"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-body",
   display: "swap",
 });
