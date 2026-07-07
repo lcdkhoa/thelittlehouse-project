@@ -10,6 +10,16 @@ import ArrowIcon from "./ArrowIcon";
 import XIcon from "./XIcon";
 import CheckIcon from "./CheckIcon";
 import CheckCircleIcon from "./CheckCircleIcon";
+import ClockIcon from "./ClockIcon";
+import HeartIcon from "./HeartIcon";
+import UsersIcon from "./UsersIcon";
+import LockIcon from "./LockIcon";
+import GlobeIcon from "./GlobeIcon";
+import AlertIcon from "./AlertIcon";
+import FileIcon from "./FileIcon";
+import UploadIcon from "./UploadIcon";
+import HourglassIcon from "./HourglassIcon";
+import TargetIcon from "./TargetIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -46,5 +56,27 @@ describe("icon batch A", () => {
     expect(check.container.querySelector("[data-draw]")).not.toBeNull();
     const circle = renderWithProviders(<CheckCircleIcon />);
     expect(circle.container.querySelector("[data-draw]")).not.toBeNull();
+  });
+});
+
+const BATCH_B: Array<[string, IconComp, string]> = [
+  ["clock", ClockIcon, "M12 8v4.2l2.8 1.8"],
+  ["heart", HeartIcon, "M12 20s-7-4.4-9.3-8.6C1 8 2.8 4.5 6.2 4.5"],
+  ["users", UsersIcon, "M3.5 19a5.5 5.5 0 0 1 11 0"],
+  ["lock", LockIcon, "M8 10.5V7a4 4 0 0 1 8 0v3.5"],
+  ["globe", GlobeIcon, "M3.5 12h17M12 3.5c2.5 2.3 2.5 14.7 0 17"],
+  ["alert", AlertIcon, "M12 4 2.5 20h19L12 4Z"],
+  ["file", FileIcon, "M13 3v6h6"],
+  ["upload", UploadIcon, "M12 15V4M8 8l4-4 4 4"],
+  ["hourglass", HourglassIcon, "M7 3c0 5 5 6 5 9M17 3c0 5-5 6-5 9"],
+  ["target", TargetIcon, 'cx="12" cy="12" r="4.5"'],
+];
+
+describe("icon batch B", () => {
+  it.each(BATCH_B)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
   });
 });
