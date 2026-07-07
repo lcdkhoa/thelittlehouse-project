@@ -9,6 +9,7 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernDateTimePicker, { type DateRange } from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
 import ModernTable from "@/components/ModernTable";
@@ -395,24 +396,28 @@ function AdminOrdersInner() {
 
       {datePreset === "custom" && (
         <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
-          <ModernTextField
-            label={t("admin.orders.startDate")}
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            slotProps={{ inputLabel: { shrink: true } }}
-            size="small"
-            sx={{ width: 180 }}
-          />
-          <ModernTextField
-            label={t("admin.orders.endDate")}
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            slotProps={{ inputLabel: { shrink: true } }}
-            size="small"
-            sx={{ width: 180 }}
-          />
+          <Box sx={{ width: 360 }}>
+            <ModernDateTimePicker
+              mode="range"
+              size="small"
+              fullWidth
+              value={[
+                startDate ? new Date(`${startDate}T00:00:00`) : null,
+                endDate ? new Date(`${endDate}T00:00:00`) : null,
+              ]}
+              onChange={(v) => {
+                const [s, e] = v as DateRange;
+                const ymd = (d: Date | null) =>
+                  d
+                    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+                        d.getDate(),
+                      ).padStart(2, "0")}`
+                    : "";
+                setStartDate(ymd(s));
+                setEndDate(ymd(e));
+              }}
+            />
+          </Box>
         </Stack>
       )}
 

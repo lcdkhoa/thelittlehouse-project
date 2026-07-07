@@ -16,7 +16,9 @@ import UploadIcon from "@mui/icons-material/Upload";
 import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import { format as fmtDate } from "date-fns";
 import { useRef, useState, useEffect } from "react";
+import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
 import { authClient } from "@/lib/auth-client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -323,13 +325,14 @@ export default function ProfileSection() {
           />
 
           {/* Date of birth */}
-          <ModernTextField
+          <ModernDateTimePicker
+            mode="date"
             label={t("account.profile.dateOfBirth")}
-            type="date"
-            value={form.dateOfBirth}
-            onChange={(e) => handleFieldChange("dateOfBirth", e.target.value)}
-            slotProps={{ inputLabel: { shrink: true } }}
-            autoComplete="bday"
+            value={form.dateOfBirth ? new Date(`${form.dateOfBirth}T00:00:00`) : null}
+            onChange={(v) =>
+              handleFieldChange("dateOfBirth", v ? fmtDate(v as Date, "yyyy-MM-dd") : "")
+            }
+            maxDateTime={new Date()}
             fullWidth
           />
 

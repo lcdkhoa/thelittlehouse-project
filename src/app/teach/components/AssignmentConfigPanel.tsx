@@ -18,6 +18,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import { FieldLabel } from "@/components/ModernFormDrawer";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
@@ -51,15 +52,6 @@ const DEFAULT_CONFIG: AssignmentConfig = {
   maxFiles: 3,
   rubric: null,
 };
-
-/** ISO → value for <input type="datetime-local"> (local time, no seconds/tz). */
-function isoToLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 /**
  * Assignment settings panel shown under the instructions editor for ASSIGNMENT
@@ -224,11 +216,11 @@ export default function AssignmentConfigPanel({
           </Box>
           <Box sx={{ flex: 1 }}>
             <FieldLabel label={t("teach.assignment.dueAt")} />
-            <ModernTextField
-              type="datetime-local"
+            <ModernDateTimePicker
+              mode="datetime"
               fullWidth
-              value={isoToLocalInput(cfg.dueAt)}
-              onChange={(e) => patch({ dueAt: e.target.value || null })}
+              value={cfg.dueAt ? new Date(cfg.dueAt) : null}
+              onChange={(v) => patch({ dueAt: v ? (v as Date).toISOString() : null })}
             />
           </Box>
         </Stack>

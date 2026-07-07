@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { DeleteOutlined, EditOutlined, LockOutlined, VideocamOutlined } from "@mui/icons-material";
 import ModernAlert from "@/components/ModernAlert";
+import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
 import { useFeature } from "@/contexts/EntitlementContext";
@@ -51,7 +52,7 @@ export default function LiveSessionsPanel({
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [note, setNote] = useState("");
-  const [startsAt, setStartsAt] = useState("");
+  const [startsAt, setStartsAt] = useState<Date | null>(null);
   const [duration, setDuration] = useState("60");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -73,7 +74,7 @@ export default function LiveSessionsPanel({
     setTitle("");
     setUrl("");
     setNote("");
-    setStartsAt("");
+    setStartsAt(null);
     setDuration("60");
     setEditingId(null);
   };
@@ -87,7 +88,7 @@ export default function LiveSessionsPanel({
         title: title.trim(),
         url: url.trim(),
         note: note.trim() || null,
-        startsAt: new Date(startsAt).toISOString(),
+        startsAt: startsAt.toISOString(),
         durationMinutes: parseInt(duration, 10) || 60,
       };
       if (editingId) {
@@ -130,10 +131,7 @@ export default function LiveSessionsPanel({
     setTitle(s.title);
     setUrl(s.url ?? "");
     setNote(s.note ?? "");
-    // Convert ISO to datetime-local format.
-    const d = new Date(s.startsAt);
-    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-    setStartsAt(local);
+    setStartsAt(new Date(s.startsAt));
     setDuration(String(s.durationMinutes));
   };
 
@@ -170,14 +168,13 @@ export default function LiveSessionsPanel({
             disabled={!canCreate}
           />
           <Stack direction="row" spacing={1}>
-            <ModernTextField
+            <ModernDateTimePicker
+              mode="datetime"
               label={t("teach.classroom.liveSessions.startsAtLabel")}
-              type="datetime-local"
               value={startsAt}
-              onChange={(e) => setStartsAt(e.target.value)}
+              onChange={(v) => setStartsAt((v as Date | null) ?? null)}
               fullWidth
               size="small"
-              slotProps={{ inputLabel: { shrink: true } }}
               disabled={!canCreate}
             />
             <ModernTextField

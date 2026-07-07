@@ -91,6 +91,7 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
+import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
@@ -124,14 +125,6 @@ async function api(path: string, method: string, body?: unknown) {
   if (!res.ok || json.success === false) throw new Error(json.error ?? "");
   return json.data;
 }
-
-const toLocalInput = (d: Date | string | null): string => {
-  if (!d) return "";
-  const date = typeof d === "string" ? new Date(d) : d;
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-};
 
 type Module = SafeCourseDetail["modules"][number];
 type Lesson = Module["lessons"][number];
@@ -2458,15 +2451,17 @@ function ModuleDialog({
   const [summary, setSummary] = useState(d.summary ?? "");
   const [password, setPassword] = useState("");
   const [clearPassword, setClearPassword] = useState(false);
-  const [from, setFrom] = useState(toLocalInput(d.availableFrom ?? null));
-  const [until, setUntil] = useState(toLocalInput(d.availableUntil ?? null));
+  const [from, setFrom] = useState<Date | null>(d.availableFrom ? new Date(d.availableFrom) : null);
+  const [until, setUntil] = useState<Date | null>(
+    d.availableUntil ? new Date(d.availableUntil) : null,
+  );
 
   const submit = () => {
     const body: Record<string, unknown> = {
       title,
       summary: summary || undefined,
-      availableFrom: from ? new Date(from).toISOString() : null,
-      availableUntil: until ? new Date(until).toISOString() : null,
+      availableFrom: from ? from.toISOString() : null,
+      availableUntil: until ? until.toISOString() : null,
     };
     if (dialog.mode === "create") body.sortOrder = d.sortOrder ?? 0;
     if (clearPassword) body.password = null;
@@ -2553,23 +2548,22 @@ function ModuleDialog({
           />
         ) : null}
         <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <ModernTextField
+          <ModernDateTimePicker
+            mode="datetime"
             label={t("teach.module.availableFrom")}
-            type="datetime-local"
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(v) => setFrom((v as Date | null) ?? null)}
             fullWidth
             disabled={!canLock}
-            slotProps={{ inputLabel: { shrink: true } }}
           />
-          <ModernTextField
+          <ModernDateTimePicker
+            mode="datetime"
             label={t("teach.module.availableUntil")}
-            type="datetime-local"
             value={until}
-            onChange={(e) => setUntil(e.target.value)}
+            onChange={(v) => setUntil((v as Date | null) ?? null)}
+            minDateTime={from ?? undefined}
             fullWidth
             disabled={!canLock}
-            slotProps={{ inputLabel: { shrink: true } }}
           />
         </Stack>
       </Stack>

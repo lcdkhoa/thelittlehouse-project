@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Box, Button, Checkbox, FormControlLabel, Stack, Tooltip, Typography } from "@mui/material";
 import { CampaignOutlined, LockOutlined } from "@mui/icons-material";
 import ModernAlert from "@/components/ModernAlert";
+import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
 import { useFeature } from "@/contexts/EntitlementContext";
@@ -35,7 +36,7 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [ctaUrl, setCtaUrl] = useState("");
-  const [publishAt, setPublishAt] = useState("");
+  const [publishAt, setPublishAt] = useState<Date | null>(null);
   const [alsoEmail, setAlsoEmail] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -61,13 +62,13 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
         title: title.trim(),
         body: body.trim(),
         ctaUrl: ctaUrl.trim() || undefined,
-        publishAt: publishAt ? new Date(publishAt).toISOString() : undefined,
+        publishAt: publishAt ? publishAt.toISOString() : undefined,
         sendEmail: alsoEmail && emailAllowed,
       });
       setTitle("");
       setBody("");
       setCtaUrl("");
-      setPublishAt("");
+      setPublishAt(null);
       setAlsoEmail(false);
       snackbar.success(t("teach.classroom.announcements.sent"));
       await load();
@@ -106,14 +107,13 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
         fullWidth
         size="small"
       />
-      <ModernTextField
+      <ModernDateTimePicker
+        mode="datetime"
         label={t("teach.classroom.announcements.publishAtLabel")}
-        type="datetime-local"
         value={publishAt}
-        onChange={(e) => setPublishAt(e.target.value)}
+        onChange={(v) => setPublishAt((v as Date | null) ?? null)}
         fullWidth
         size="small"
-        slotProps={{ inputLabel: { shrink: true } }}
       />
 
       <Tooltip title={emailAllowed ? "" : t("teach.classroom.announcements.emailLockHint")}>

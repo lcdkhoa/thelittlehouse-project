@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button, Chip, FormControlLabel, MenuItem, Stack, Switch, Typography } from "@mui/material";
+import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -42,20 +43,12 @@ const EMPTY = {
   minOrderAmount: "",
   planKeys: [] as string[],
   intervals: [] as string[],
-  startsAt: "",
-  endsAt: "",
+  startsAt: null as Date | null,
+  endsAt: null as Date | null,
   maxRedemptions: "",
   maxRedemptionsPerUser: "",
   isActive: true,
 };
-
-/** ISO → value for <input type="datetime-local"> in the admin's local time. */
-function toLocalInput(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 /** Create (initial=null) or edit (initial=row) a discount code (D-153). */
 export default function DiscountFormDialog({
@@ -92,8 +85,8 @@ export default function DiscountFormDialog({
             minOrderAmount: initial.minOrderAmount == null ? "" : String(initial.minOrderAmount),
             planKeys: initial.planKeys,
             intervals: initial.intervals,
-            startsAt: toLocalInput(initial.startsAt),
-            endsAt: toLocalInput(initial.endsAt),
+            startsAt: initial.startsAt ? new Date(initial.startsAt) : null,
+            endsAt: initial.endsAt ? new Date(initial.endsAt) : null,
             maxRedemptions: initial.maxRedemptions == null ? "" : String(initial.maxRedemptions),
             maxRedemptionsPerUser:
               initial.maxRedemptionsPerUser == null ? "" : String(initial.maxRedemptionsPerUser),
@@ -121,8 +114,8 @@ export default function DiscountFormDialog({
         minOrderAmount: num(form.minOrderAmount),
         planKeys: form.planKeys,
         intervals: form.intervals,
-        startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null,
-        endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null,
+        startsAt: form.startsAt ? form.startsAt.toISOString() : null,
+        endsAt: form.endsAt ? form.endsAt.toISOString() : null,
         maxRedemptions: num(form.maxRedemptions),
         maxRedemptionsPerUser: num(form.maxRedemptionsPerUser),
         isActive: form.isActive,
@@ -285,20 +278,19 @@ export default function DiscountFormDialog({
         </Stack>
 
         <Stack direction="row" spacing={2}>
-          <ModernTextField
+          <ModernDateTimePicker
+            mode="datetime"
             label={t("admin.discounts.fStartsAt")}
-            type="datetime-local"
             value={form.startsAt}
-            onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
-            slotProps={{ inputLabel: { shrink: true } }}
+            onChange={(v) => setForm({ ...form, startsAt: (v as Date | null) ?? null })}
             fullWidth
           />
-          <ModernTextField
+          <ModernDateTimePicker
+            mode="datetime"
             label={t("admin.discounts.fEndsAt")}
-            type="datetime-local"
             value={form.endsAt}
-            onChange={(e) => setForm({ ...form, endsAt: e.target.value })}
-            slotProps={{ inputLabel: { shrink: true } }}
+            onChange={(v) => setForm({ ...form, endsAt: (v as Date | null) ?? null })}
+            minDateTime={form.startsAt ?? undefined}
             fullWidth
           />
         </Stack>
