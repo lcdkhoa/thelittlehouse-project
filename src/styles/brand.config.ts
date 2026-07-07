@@ -25,11 +25,11 @@ export const fonts = nhaNho.fonts;
 // ── Design scales (brand-agnostic) ───────────────────────────────────────────
 
 export const radius = {
-  xs: 6, // chips, tags, small controls
-  sm: 10, // buttons, inputs
-  md: 14, // cards (theme default)
-  lg: 20, // modals, large panels
-  xl: 28, // hero containers, feature blocks
+  xs: 8, // chips, tags, small controls
+  sm: 12, // buttons, inputs
+  md: 18, // cards (theme default)
+  lg: 24, // modals, large panels
+  xl: 34, // hero containers, feature blocks
   pill: 9999, // pills, avatars, toggles
 } as const;
 

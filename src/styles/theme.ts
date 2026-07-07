@@ -77,14 +77,14 @@ function buildTypography(brand: BrandConfig): TypographyConfig {
     h2: {
       fontFamily: display,
       fontSize: "2.125rem", // 34px
-      fontWeight: 700,
+      fontWeight: 600,
       lineHeight: 1.2,
       letterSpacing: "-0.01em",
     },
     h3: {
       fontFamily: display,
       fontSize: "1.6875rem", // 27px
-      fontWeight: 700,
+      fontWeight: 600,
       lineHeight: 1.25,
       letterSpacing: "-0.005em",
     },
@@ -97,13 +97,13 @@ function buildTypography(brand: BrandConfig): TypographyConfig {
     h5: {
       fontFamily: body,
       fontSize: "1.125rem", // 18px
-      fontWeight: 800,
+      fontWeight: 700,
       lineHeight: 1.4,
     },
     h6: {
       fontFamily: body,
       fontSize: "1rem", // 16px
-      fontWeight: 800,
+      fontWeight: 700,
       lineHeight: 1.5,
     },
 
@@ -140,7 +140,7 @@ function buildTypography(brand: BrandConfig): TypographyConfig {
     button: {
       fontFamily: body,
       fontSize: "0.9375rem",
-      fontWeight: 800,
+      fontWeight: 700,
       lineHeight: 1.4,
       letterSpacing: "0.01em",
     },
@@ -232,7 +232,7 @@ function buildBrandTheme(brand: BrandConfig): Theme {
     },
     typography: buildTypography(brand),
     shape: {
-      borderRadius: radius.md, // 14px — soft, premium default
+      borderRadius: radius.md, // 18px — soft, premium default
     },
     shadows: buildShadows(),
     components: {
@@ -262,15 +262,15 @@ function buildBrandTheme(brand: BrandConfig): Theme {
         styleOverrides: {
           root: {
             textTransform: "none",
-            borderRadius: radius.sm, // 10px
-            fontWeight: 800, // the rounded body faces need the heavier cut to feel solid
+            borderRadius: radius.sm, // 12px
+            fontWeight: 700, // rounded faces read solid at 700 — lighter than the old 800
             paddingInline: 18,
           },
         },
       },
       MuiChip: {
         styleOverrides: {
-          root: { borderRadius: radius.xs, fontWeight: 600 }, // 6px
+          root: { borderRadius: radius.xs, fontWeight: 600 }, // 8px
         },
       },
       MuiFormLabel: {
