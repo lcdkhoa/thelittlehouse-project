@@ -6,8 +6,6 @@ import {
   CheckRounded,
   DeleteOutlined,
   EditNoteOutlined,
-  EditOutlined,
-  FolderOutlined,
   ImageOutlined,
   KeyboardArrowDownRounded,
   LockOutlined,
@@ -91,6 +89,8 @@ import {
   GripIcon,
   PencilIcon,
   TrashIcon,
+  PlusIcon,
+  FolderIcon,
 } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
@@ -1228,15 +1228,17 @@ export default function CourseEditor({
               <Typography variant="body2" color="text.secondary">
                 {t("teach.builder.hint")}
               </Typography>
-              <Button
-                startIcon={<Add />}
+              <ModernButton
+                buttonVariant="ghost"
+                size="small"
+                startIcon={<PlusIcon size={16} />}
                 sx={{ flexShrink: 0 }}
                 onClick={() =>
                   setModuleDialog({ mode: "create", data: { sortOrder: course.modules.length } })
                 }
               >
                 {t("teach.module.add")}
-              </Button>
+              </ModernButton>
             </Stack>
           ) : null}
 
@@ -1396,16 +1398,17 @@ export default function CourseEditor({
                                   </Stack>
                                 </SortableContext>
                               </DndContext>
-                              <Button
+                              <ModernButton
+                                buttonVariant="ghost"
                                 size="small"
-                                startIcon={<Add />}
-                                sx={{ mt: 0.5, color: "text.secondary" }}
+                                startIcon={<PlusIcon size={16} />}
+                                sx={{ mt: 0.5 }}
                                 onClick={() =>
                                   setLessonDialog({ moduleId: mod.id, sectionId: section.id })
                                 }
                               >
                                 {t("teach.lesson.addToSection")}
-                              </Button>
+                              </ModernButton>
                             </SortableSection>
                           ))}
                         </SortableContext>
@@ -1413,22 +1416,22 @@ export default function CourseEditor({
 
                       {/* Module-level add actions */}
                       <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: "wrap" }}>
-                        <Button
+                        <ModernButton
+                          buttonVariant="secondary"
                           size="small"
-                          variant="outlined"
-                          startIcon={<Add />}
+                          startIcon={<PlusIcon size={16} />}
                           onClick={() => setLessonDialog({ moduleId: mod.id, sectionId: null })}
                         >
                           {t("teach.lesson.add")}
-                        </Button>
-                        <Button
+                        </ModernButton>
+                        <ModernButton
+                          buttonVariant="ghost"
                           size="small"
-                          startIcon={<FolderOutlined />}
-                          sx={{ color: "text.secondary" }}
+                          startIcon={<FolderIcon size={16} />}
                           onClick={() => setSectionDialog({ moduleId: mod.id, mode: "create" })}
                         >
                           {t("teach.section.add")}
-                        </Button>
+                        </ModernButton>
                       </Stack>
                     </SortableModuleCard>
                   ))}
@@ -1439,9 +1442,10 @@ export default function CourseEditor({
 
           {/* Add-module footer button (when modules exist) */}
           {course.modules.length > 0 ? (
-            <Button
+            <ModernButton
+              buttonVariant="ghost"
               fullWidth
-              startIcon={<Add />}
+              startIcon={<PlusIcon size={18} />}
               onClick={() =>
                 setModuleDialog({ mode: "create", data: { sortOrder: course.modules.length } })
               }
@@ -1460,7 +1464,7 @@ export default function CourseEditor({
               }}
             >
               {t("teach.module.add")}
-            </Button>
+            </ModernButton>
           ) : null}
         </Box>
         <BuilderAside course={course} />
@@ -1813,15 +1817,24 @@ function SortableSection({
     >
       <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, pb: 0.5 }}>
         <DragHandle attributes={attributes} listeners={listeners} label={dragLabel} />
-        <FolderOutlined sx={{ fontSize: 17, color: "text.secondary" }} />
-        <Typography variant="subtitle2" sx={{ flex: 1, minWidth: 0, fontWeight: 600 }} noWrap>
+        <Box sx={{ color: "text.secondary", display: "grid", placeItems: "center" }}>
+          <FolderIcon size={17} />
+        </Box>
+        <Typography
+          variant="subtitle2"
+          sx={{
+            flex: 1,
+            minWidth: 0,
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.06em",
+            fontSize: 12,
+          }}
+          noWrap
+        >
           {title}
         </Typography>
-        <Typography
-          variant="caption"
-          color="text.secondary"
-          sx={{ fontFamily: "var(--font-mono)" }}
-        >
+        <Typography variant="caption" color="text.secondary">
           {count}
         </Typography>
         <Stack
@@ -1832,12 +1845,12 @@ function SortableSection({
         >
           <Tooltip title={editLabel}>
             <IconButton size="small" onClick={onEdit}>
-              <EditOutlined fontSize="small" />
+              <PencilIcon size={18} />
             </IconButton>
           </Tooltip>
           <Tooltip title={deleteLabel}>
             <IconButton size="small" color="error" onClick={onDelete}>
-              <DeleteOutlined fontSize="small" />
+              <TrashIcon size={18} />
             </IconButton>
           </Tooltip>
         </Stack>

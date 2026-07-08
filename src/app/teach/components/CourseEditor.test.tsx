@@ -175,4 +175,11 @@ describe("CourseEditor module tree (Batch C)", () => {
     const { container } = renderEditor(moduleFixture(), { l1: false });
     expect(container.querySelector('[data-ready="false"]')).not.toBeNull();
   });
+
+  it("opens the module create dialog from an add-module action", async () => {
+    renderEditor(moduleFixture(), { l1: true });
+    // Both the header and footer add-module controls share the label; either fires it.
+    await userEvent.click(screen.getAllByRole("button", { name: "Add module" })[0]);
+    expect(await screen.findByRole("heading", { name: "Add module" })).toBeInTheDocument();
+  });
 });
