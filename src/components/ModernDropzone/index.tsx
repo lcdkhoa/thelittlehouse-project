@@ -108,7 +108,11 @@ export default function ModernDropzone({
         accept={accept}
         hidden
         disabled={inert}
-        onChange={(e) => onFiles(e.target.files)}
+        onChange={(e) => {
+          onFiles(e.target.files);
+          // Clear so re-picking the same file still fires onChange.
+          e.currentTarget.value = "";
+        }}
       />
     </Box>
   );

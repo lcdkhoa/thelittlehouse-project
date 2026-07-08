@@ -3,7 +3,6 @@
 import {
   AttachFileOutlined,
   CheckCircleOutlined,
-  CloudUploadOutlined,
   DeleteOutlined,
   DownloadOutlined,
   GradeOutlined,
@@ -23,8 +22,9 @@ import {
   Typography,
 } from "@mui/material";
 import { format } from "date-fns";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
+import ModernDropzone from "@/components/ModernDropzone";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -81,7 +81,6 @@ export default function AssignmentSubmit({
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -178,7 +177,6 @@ export default function AssignmentSubmit({
       setError(e instanceof Error ? e.message : t("courses.assignment.uploadError"));
     } finally {
       setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
 
@@ -263,31 +261,18 @@ export default function AssignmentSubmit({
 
           {allowsFile ? (
             <Box sx={{ mt: allowsText ? 2 : 0 }}>
-              <input
-                ref={fileInputRef}
-                type="file"
-                multiple
-                hidden
-                onChange={(e) => handleFiles(e.target.files)}
-              />
-              <Button
-                variant="outlined"
-                startIcon={uploading ? <CircularProgress size={16} /> : <CloudUploadOutlined />}
+              <ModernDropzone
+                onFiles={handleFiles}
+                busy={uploading}
                 disabled={uploading || files.length >= assignment.maxFiles}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {uploading ? t("courses.assignment.uploading") : t("courses.assignment.addFiles")}
-              </Button>
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                sx={{ display: "block", mt: 0.75 }}
-              >
-                {t("courses.assignment.fileHint", {
+                label={
+                  uploading ? t("courses.assignment.uploading") : t("courses.assignment.addFiles")
+                }
+                hint={t("courses.assignment.fileHint", {
                   count: assignment.maxFiles,
                   size: assignment.maxFileSizeMB,
                 })}
-              </Typography>
+              />
               <FileList
                 files={files}
                 onRemove={(i) => setFiles((f) => f.filter((_, idx) => idx !== i))}
