@@ -579,22 +579,48 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
 
 ## Batch C — Module tree
 
-**Status: outline — expand after the Batch B checkpoint.**
+**Status: EXPANDED (post-B-checkpoint, 2026-07-08). Ready to execute.**
 
-**Files:** `CourseEditor.tsx` internals: `DragHandle` (~135), `lessonRow`/`SortableLessonRow` (~447/1625), `SortableModuleCard` (~1511), `SortableSection` (~1710), `OnboardingEmpty` (~1791), `BuilderAside` (~2072).
+**Verified line map (`CourseEditor.tsx`, current):** `PaletteKey` type (134, `"primary"|"secondary"|"success"|"error"|"info"` — **no `warning`**); `DragHandle` (140, `<DragIndicator fontSize="small"/>` 172); `lessonRow` factory (452); main render module list (1219–1469): header add-module `Button` (1230), `OnboardingEmpty` invoke (1243), `SortableModuleCard` invoke + gating chips (1261–1300), add-lesson-to-section `Button` (1404), module-level add-lesson/add-section `Button`s (1420–1437), footer dashed add-module `Button` (1447); `SortableModuleCard` (1570, `accent = locked ? "secondary":"primary"` 1603, badge 1631–1647, edit/delete IconButtons 1665–1674); `SortableLessonRow` (1684, DragHandle 1728, `LessonTypeIcon` 1729, incomplete `Chip` 1738, edit/delete 1753–1762); `SortableSection` (1769, `FolderOutlined` 1815, mono count 1819, edit/delete 1832–1841); `OnboardingEmpty` (1850, `AutoStories` tile + 4 step chips + `Button` CTA); `BuilderAside` (2131, `CourseOutline` + legend). Icons `GripIcon`/`PencilIcon`/`TrashIcon`/`FolderIcon`/`PlusIcon`/`LockIcon`/`ClockIcon`/`BookOpenIcon`/`CheckIcon` all exported. `ModernEmptyState({ icon, title?, description, action?, sx? })` — pine-tinted 76px tile, sizes `& > svg` (pass explicit `size`). Extend the existing `CourseEditor.test.tsx` (`moduleFixture` already present).
 
-**Scope (from spec §4.3):**
-1. `DragHandle` → `GripIcon`.
-2. `SortableModuleCard` → numbered chapter card: pine number badge (straw when `locked`), `radius.md`, gating `Chip`s→`ModernChip` (`warning`+`LockIcon` / `info`+`ClockIcon`), edit/delete → `PencilIcon`/`TrashIcon`.
-3. `SortableLessonRow` → leading readiness dot (leaf when `readiness[id] !== false`, faint otherwise) + `LessonTypeIcon` + title/meta + hover-reveal (`:hover, :focus-within`) `PencilIcon`/`TrashIcon`; keep `incomplete`/`incompleteLabel`.
-4. `SortableSection` → labelled left-rail group (`FolderIcon` + eyebrow label + count); add-lesson → `ModernButton` ghost + `PlusIcon`.
-5. Add actions + footer dashed add-module → `ModernButton` + `PlusIcon`, `radius.md` dashed affordance kept.
-6. `OnboardingEmpty` → `ModernEmptyState` (BookOpenIcon tile, pine `ModernButton` CTA).
-7. `BuilderAside` → pine-tinted reference card, `CheckIcon` bullets.
+### Task C1: `DragHandle` → `GripIcon`
 
-**Tests:** readiness dot reflects the `readiness` prop; gated module renders the straw badge + gating chips; add/edit/delete callbacks fire; dnd handlers untouched (smoke render of a module with sections).
+- [ ] Swap `<DragIndicator fontSize="small" />` (172) for `<GripIcon size={18} />`; import `GripIcon`. `DragIndicator` stays imported only if still used elsewhere (grep — it is not after this; remove). Lint + `npx vitest run …CourseEditor.test.tsx` (capture exit) green.
+- [ ] Commit: `feat(ui): CourseEditor DragHandle uses GripIcon (D-163 Batch C)`.
 
-**Gate:** full suite + lint + build green → owner checkpoint → expand Batch D.
+### Task C2: `SortableModuleCard` numbered chapter card + gating chips
+
+- [ ] **Test first** — extend `CourseEditor.test.tsx`: a `gatedModuleFixture` (module `hasPassword:true`) → assert the password gating chip renders (`teach.module.passwordChip` EN label) and the edit control fires the module dialog: click the module edit button (`teach.module.edit` label) → the module drawer/dialog opens (assert its heading/text). Run (capture exit) — edit-fires guard likely passes pre-change; the chip assertion guards the `Chip`→`ModernChip` swap.
+- [ ] **Implement** — widen `PaletteKey` (134) to add `"warning"`. In `SortableModuleCard` set `const accent: PaletteKey = locked ? "warning" : "primary";` (straw badge + stripe when gated). Edit/delete `IconButton`s (1665–1674): `EditOutlined`→`<PencilIcon size={18} />`, `DeleteOutlined`→`<TrashIcon size={18} />` (keep `color="error"` on delete, `onEdit`/`onDelete`, tooltips). In the main render (1279–1298) swap both gating `Chip`s → `ModernChip`: password `tone="warning" icon={<LockIcon size={14}/>}` label `teach.module.passwordChip`; schedule `tone="info" icon={<ClockIcon size={14}/>}` label `teach.module.scheduleChip`.
+- [ ] Green (lint + vitest, capture exit) → commit `feat(ui): CourseEditor module card — straw gated badge, ModernChip gating, Pencil/Trash (D-163 Batch C)`.
+
+### Task C3: `SortableLessonRow` readiness dot + icons
+
+- [ ] **Test first** — extend: render `moduleFixture()` with `readiness={ l1:false }` then `{ l1:true }`; assert a readiness dot exposes state via `data-ready` (`"false"` vs `"true"`). Add the `data-ready` hook in impl. Run (capture exit) — fails until the dot exists.
+- [ ] **Implement** — in `SortableLessonRow` add a leading dot `Box` (before `DragHandle`) `data-ready={incomplete ? "false" : "true"}`, `width/height 8`, `borderRadius:"50%"`, `bgcolor: incomplete ? "action.disabled" : "success.main"`, `flexShrink:0`. Edit/delete (1753–1762): `EditOutlined`→`<PencilIcon size={18}/>` (keep `component={Link} href`), `DeleteOutlined`→`<TrashIcon size={18}/>`. Incomplete `Chip` (1738) → `ModernChip tone="warning" label={incompleteLabel}`. Add `"&:focus-within .lesson-actions": { opacity: 1 }` beside the existing `&:hover` reveal (a11y, spec §6).
+- [ ] Green → commit `feat(ui): CourseEditor lesson row — readiness dot + Pencil/Trash + focus-within reveal (D-163 Batch C)`.
+
+### Task C4: `SortableSection` + add-actions
+
+- [ ] **Test first** — extend: assert the footer add-module control (`teach.module.add`) fires the module create dialog (click → module dialog opens). Run (capture exit).
+- [ ] **Implement** — `SortableSection`: `FolderOutlined` (1815) → `<FolderIcon size={17} />`; edit/delete → `PencilIcon`/`TrashIcon`. Add-lesson-to-section `Button` (1404) → `<ModernButton buttonVariant="ghost" size="small" startIcon={<PlusIcon size={16}/>}>`. Module-level (1420–1437): add-lesson → `ModernButton buttonVariant="secondary" size="small" startIcon={<PlusIcon size={16}/>}`; add-section → `ModernButton buttonVariant="ghost" size="small" startIcon={<FolderIcon size={16}/>}`. Header add-module (1230) → `ModernButton buttonVariant="ghost" size="small" startIcon={<PlusIcon size={16}/>}`. Footer dashed add-module (1447) → keep the `radius.md` dashed affordance but render as `ModernButton buttonVariant="ghost" startIcon={<PlusIcon size={18}/>}` with the dashed `sx` retained. Drop now-unused `Add`/`FolderOutlined` MUI imports (grep first — `FolderOutlined` may remain elsewhere).
+- [ ] Green → commit `feat(ui): CourseEditor section + add actions — FolderIcon/PlusIcon + ModernButton (D-163 Batch C)`.
+
+### Task C5: `OnboardingEmpty` → `ModernEmptyState`
+
+- [ ] **Test first** — extend: empty-course fixture (`modules:[]`) → assert the onboarding CTA (`teach.onboarding.cta`) renders and clicking it opens the module create dialog. Run (capture exit) — passes pre-change (CTA exists); guards the swap.
+- [ ] **Implement** — replace the bespoke `OnboardingEmpty` body with `ModernEmptyState` (`icon={<BookOpenIcon size={38} />}`, `title={t("teach.onboarding.title")}`, `description={t("teach.onboarding.body")}`, `action={<ModernButton buttonVariant="primary" withArrow onClick={onAdd}>{t("teach.onboarding.cta")}</ModernButton>}`). Per spec §4.3 the 4 step-chips are dropped (recompose, owner-approved mockup). Remove now-unused `AutoStories`/`RocketLaunchOutlined`/`ArrowForwardRounded`/`Fragment` imports **iff** unused elsewhere (grep).
+- [ ] Green → commit `feat(ui): CourseEditor onboarding empty → ModernEmptyState (D-163 Batch C)`.
+
+### Task C6: `BuilderAside` light restyle
+
+- [ ] **Implement** (pure restyle, no new logic) — keep `CourseOutline` + legend; give the legend title the editorial eyebrow treatment (uppercase, letter-spacing, `secondary.dark`) and, if it reads well, a subtle pine-tinted container on the legend group (`rgba(primary.mainChannel / 0.04)`, `radius.md`). Keep copy + `LessonTypeIcon` legend. No test (presentational). Lint + vitest (capture exit) green.
+- [ ] Commit `feat(ui): CourseEditor BuilderAside editorial eyebrow + pine tint (D-163 Batch C)`.
+
+### Batch C gate
+
+- [ ] Full suite `npm run test` green (capture exit) + `npm run lint` + `npm run build` green.
+- [ ] **Owner checkpoint** — owner eyeballs the `/teach` module tree live. On approval, expand Batch D below.
 
 ---
 
