@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { SafeCourseDetail } from "@/utils/get-course";
@@ -89,5 +90,22 @@ describe("CourseEditor masthead (Batch B)", () => {
   it("disables Publish when the viewer does not own the draft", () => {
     renderEditor(courseFixture({ visibility: "DRAFT", ownerId: "someone-else" }));
     expect(screen.getByRole("button", { name: "Publish" })).toBeDisabled();
+  });
+});
+
+describe("CourseEditor action bar (Batch B)", () => {
+  it("renders the structural + external action entry points", () => {
+    renderEditor(courseFixture({ ownerId: null }));
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Classroom" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Gradebook" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
+  });
+
+  it("opens the course details drawer from the Settings action", async () => {
+    renderEditor(courseFixture({ ownerId: null }));
+    expect(screen.queryByRole("heading", { name: "Course details" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    expect(await screen.findByRole("heading", { name: "Course details" })).toBeInTheDocument();
   });
 });

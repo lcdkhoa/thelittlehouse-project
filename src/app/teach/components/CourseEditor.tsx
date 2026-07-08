@@ -8,27 +8,21 @@ import {
   DragIndicator,
   EditNoteOutlined,
   EditOutlined,
-  GradeOutlined,
   FolderOutlined,
   ImageOutlined,
   KeyboardArrowDownRounded,
   LockOutlined,
   MenuBookOutlined,
   AutoStories,
-  OpenInNew,
   OpenWithRounded,
   PublicOutlined,
   RestartAltOutlined,
   RocketLaunchOutlined,
   ScheduleOutlined,
-  SettingsBackupRestoreOutlined,
-  SettingsOutlined,
   ViewModuleOutlined,
-  WorkspacePremiumOutlined,
   CampaignOutlined,
   PeopleOutlined,
   VideocamOutlined,
-  ClassOutlined,
 } from "@mui/icons-material";
 import {
   Box,
@@ -46,7 +40,6 @@ import {
   Switch,
   Tooltip,
   Typography,
-  Badge,
   type SvgIconProps,
 } from "@mui/material";
 import {
@@ -86,7 +79,16 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernButton from "@/components/ModernButton";
 import ModernChip, { type ChipTone } from "@/components/ModernChip";
-import { PublishIcon, CheckCircleIcon } from "@/components/icons";
+import {
+  PublishIcon,
+  CheckCircleIcon,
+  GearIcon,
+  ChatIcon,
+  MedalIcon,
+  RestoreIcon,
+  ChartBarIcon,
+  ExternalLinkIcon,
+} from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
@@ -580,80 +582,94 @@ export default function CourseEditor({
             )}
           </Stack>
         </Box>
-        <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
-          <Button
+        {/* Soft action bar: structural entry points · divider · external links. */}
+        <Paper
+          variant="outlined"
+          sx={{
+            borderRadius: `${tokens.radius.md}px`,
+            p: 0.75,
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 0.5,
+          }}
+        >
+          <ModernButton
+            buttonVariant="ghost"
             size="small"
-            variant="outlined"
-            startIcon={
-              <Badge
-                badgeContent={hasAttemptedLeave && changedCount > 0 ? changedCount : 0}
-                color="warning"
-                sx={{
-                  "& .MuiBadge-badge": {
-                    backgroundColor: "warning.main",
-                    color: "warning.contrastText",
-                    fontSize: 10,
-                    height: 16,
-                    minWidth: 16,
-                    padding: "0 4px",
-                  },
-                }}
-              >
-                <SettingsOutlined />
-              </Badge>
-            }
+            startIcon={<GearIcon size={18} />}
             onClick={() => setInfoOpen(true)}
           >
             {t("teach.course.settings")}
-          </Button>
-          <Button
+            {hasAttemptedLeave && changedCount > 0 ? (
+              <Box
+                component="span"
+                sx={{
+                  ml: 0.75,
+                  px: 0.5,
+                  minWidth: 16,
+                  display: "inline-block",
+                  textAlign: "center",
+                  borderRadius: `${tokens.radius.pill}px`,
+                  bgcolor: "warning.main",
+                  color: "warning.contrastText",
+                  fontSize: 10,
+                  lineHeight: "16px",
+                }}
+              >
+                {changedCount}
+              </Box>
+            ) : null}
+          </ModernButton>
+          <ModernButton
+            buttonVariant="ghost"
             size="small"
-            variant="outlined"
-            startIcon={<ClassOutlined />}
+            startIcon={<ChatIcon size={18} />}
             onClick={() => setClassroomOpen(true)}
           >
             {t("teach.classroom.title")}
-          </Button>
+          </ModernButton>
           {isOwner ? (
-            <Button
+            <ModernButton
+              buttonVariant="ghost"
               size="small"
-              variant="outlined"
-              startIcon={<WorkspacePremiumOutlined />}
+              startIcon={<MedalIcon size={18} />}
               onClick={() => setCertOpen(true)}
             >
               {t("certs.sectionTitle")}
-            </Button>
+            </ModernButton>
           ) : null}
           {isOwner ? (
-            <Button
+            <ModernButton
+              buttonVariant="ghost"
               size="small"
-              variant="outlined"
-              startIcon={<SettingsBackupRestoreOutlined />}
+              startIcon={<RestoreIcon size={18} />}
               onClick={() => setBackupOpen(true)}
             >
               {t("teach.backup.sectionTitle")}
-            </Button>
+            </ModernButton>
           ) : null}
-          <Button
+          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
+          <ModernButton
             component={Link}
             href={`/teach/courses/${course.id}/gradebook`}
+            buttonVariant="ghost"
             size="small"
-            variant="outlined"
-            startIcon={<GradeOutlined />}
+            startIcon={<ChartBarIcon size={18} />}
           >
             {t("teach.gradebook.link")}
-          </Button>
-          <Button
+          </ModernButton>
+          <ModernButton
             component={Link}
             href={`/courses/${course.slug}/learn?preview=1`}
             target="_blank"
+            buttonVariant="ghost"
             size="small"
-            variant="outlined"
-            endIcon={<OpenInNew />}
+            endIcon={<ExternalLinkIcon size={18} />}
           >
             {t("teach.common.preview")}
-          </Button>
-        </Stack>
+          </ModernButton>
+        </Paper>
       </Stack>
 
       {error ? (
