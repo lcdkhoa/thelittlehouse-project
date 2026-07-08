@@ -1,18 +1,6 @@
 "use client";
 
 import {
-  AutoFixHighOutlined,
-  DeleteOutlined,
-  EmojiEventsOutlined,
-  FactCheckOutlined,
-  ImageOutlined,
-  KeyboardArrowUp,
-  LockOutlined,
-  ScheduleOutlined,
-  SmartDisplayOutlined,
-  SubjectOutlined,
-} from "@mui/icons-material";
-import {
   Box,
   Button,
   Fab,
@@ -26,7 +14,20 @@ import {
 } from "@mui/material";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
-import { ExternalLinkIcon, GearIcon } from "@/components/icons";
+import {
+  ChevronIcon,
+  ClipboardCheckIcon,
+  ClockIcon,
+  ExternalLinkIcon,
+  GearIcon,
+  ImageIcon,
+  LockIcon,
+  MedalIcon,
+  PlayIcon,
+  SparkleIcon,
+  TextIcon,
+  TrashIcon,
+} from "@/components/icons";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
@@ -583,13 +584,13 @@ export default function LessonEditor({
         <>
           <StatStrip>
             <Stat
-              icon={<SubjectOutlined />}
+              icon={<TextIcon size={20} />}
               palette="primary"
               value={wordCount.toLocaleString()}
               label={t("teach.lesson.stats.words")}
             />
             <Stat
-              icon={<ScheduleOutlined />}
+              icon={<ClockIcon size={20} />}
               palette="info"
               value={
                 readingMinutes > 0 ? t("teach.builder.minutes", { count: readingMinutes }) : "—"
@@ -597,7 +598,7 @@ export default function LessonEditor({
               label={t("teach.lesson.stats.readingTime")}
             />
             <Stat
-              icon={<ImageOutlined />}
+              icon={<ImageIcon size={20} />}
               palette="success"
               value={imageCount}
               label={t("teach.lesson.stats.images")}
@@ -612,20 +613,20 @@ export default function LessonEditor({
       ) : type === "VIDEO" ? (
         <StatStrip>
           <Stat
-            icon={<ScheduleOutlined />}
+            icon={<ClockIcon size={20} />}
             palette="info"
             value={videoSeconds != null ? formatDuration(videoSeconds) : "—"}
             label={t("teach.lesson.stats.duration")}
           />
           <Stat
-            icon={<SmartDisplayOutlined />}
+            icon={<PlayIcon size={20} />}
             palette="error"
             value={videoProvider ? t(`teach.lesson.provider.${videoProvider}`) : "—"}
             label={t("teach.lesson.stats.source")}
           />
           {quizStats.questions > 0 ? (
             <Stat
-              icon={<FactCheckOutlined />}
+              icon={<ClipboardCheckIcon size={20} />}
               palette="secondary"
               value={quizStats.questions}
               label={t("teach.lesson.stats.videoQuestions")}
@@ -635,20 +636,20 @@ export default function LessonEditor({
       ) : type === "QUIZ" ? (
         <StatStrip>
           <Stat
-            icon={<FactCheckOutlined />}
+            icon={<ClipboardCheckIcon size={20} />}
             palette="secondary"
             value={quizStats.questions}
             label={t("teach.lesson.stats.questions")}
           />
           <Stat
-            icon={<EmojiEventsOutlined />}
+            icon={<MedalIcon size={20} />}
             palette="success"
             value={`${passingScore}%`}
             label={t("teach.lesson.stats.passingScore")}
           />
           {Number(minutes) > 0 ? (
             <Stat
-              icon={<ScheduleOutlined />}
+              icon={<ClockIcon size={20} />}
               palette="info"
               value={t("teach.builder.minutes", { count: Number(minutes) })}
               label={t("teach.lesson.stats.timeLimit")}
@@ -758,7 +759,7 @@ export default function LessonEditor({
                     }
                     label={
                       <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                        <AutoFixHighOutlined sx={{ fontSize: 16, color: "text.secondary" }} />
+                        <SparkleIcon size={16} sx={{ color: "text.secondary" }} />
                         {type === "VIDEO"
                           ? t("teach.lesson.autoDurationVideo")
                           : t("teach.lesson.autoDuration")}
@@ -848,7 +849,7 @@ export default function LessonEditor({
                 sx={{ alignItems: "center", gap: 0.5, cursor: "pointer", color: "text.secondary" }}
                 onClick={() => openUpgrade(FEATURES.AUTOSAVE)}
               >
-                <LockOutlined sx={{ fontSize: 16 }} />
+                <LockIcon size={16} />
                 <Typography variant="body2">{t("teach.lesson.autosave.lockedHint")}</Typography>
               </Stack>
             ) : autosaveOn ? (
@@ -1153,7 +1154,7 @@ export default function LessonEditor({
               },
             }}
           >
-            <KeyboardArrowUp />
+            <ChevronIcon size={22} sx={{ transform: "rotate(180deg)" }} />
           </Fab>
         </Tooltip>
       </Zoom>
@@ -1267,9 +1268,13 @@ function VideoPreview({
           p: 2,
         }}
       >
-        <Button variant="outlined" startIcon={<SmartDisplayOutlined />} onClick={onChange}>
+        <ModernButton
+          buttonVariant="secondary"
+          startIcon={<PlayIcon size={18} />}
+          onClick={onChange}
+        >
           {t("teach.lesson.chooseVideo")}
-        </Button>
+        </ModernButton>
       </Box>
     );
   }
@@ -1334,18 +1339,18 @@ function VideoPreview({
         {url}
       </Typography>
       <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
-        <Button
+        <ModernButton
+          buttonVariant="secondary"
           size="small"
-          variant="outlined"
-          startIcon={<SmartDisplayOutlined />}
+          startIcon={<PlayIcon size={18} />}
           onClick={onChange}
         >
           {t("teach.lesson.changeVideo")}
-        </Button>
+        </ModernButton>
         <Button
           size="small"
           color="error"
-          startIcon={<DeleteOutlined />}
+          startIcon={<TrashIcon size={18} />}
           sx={{ ml: "auto" }}
           onClick={onRemove}
         >
