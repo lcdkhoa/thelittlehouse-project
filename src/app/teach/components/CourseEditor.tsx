@@ -5,7 +5,6 @@ import {
   ArrowForwardRounded,
   CheckRounded,
   DeleteOutlined,
-  DragIndicator,
   EditNoteOutlined,
   EditOutlined,
   FolderOutlined,
@@ -90,6 +89,7 @@ import {
   BookIcon,
   LockIcon,
   ClockIcon,
+  GripIcon,
 } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
@@ -169,7 +169,7 @@ function DragHandle({
           },
         }}
       >
-        <DragIndicator fontSize="small" />
+        <GripIcon size={18} />
       </Box>
     </Tooltip>
   );
