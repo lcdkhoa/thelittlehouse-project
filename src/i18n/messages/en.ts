@@ -1247,6 +1247,7 @@ export const en: Messages = {
       },
     },
     builder: {
+      eyebrow: "Course builder",
       heading: "Course content",
       hint: "Drag to reorder. Each chapter holds lessons; group them into sections if needed.",
       lessonsCount: "{count} lessons",

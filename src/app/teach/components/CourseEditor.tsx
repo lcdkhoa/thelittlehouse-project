@@ -3,7 +3,6 @@
 import {
   Add,
   ArrowForwardRounded,
-  CheckCircleRounded,
   CheckRounded,
   DeleteOutlined,
   DragIndicator,
@@ -19,7 +18,6 @@ import {
   OpenInNew,
   OpenWithRounded,
   PublicOutlined,
-  PublishOutlined,
   RestartAltOutlined,
   RocketLaunchOutlined,
   ScheduleOutlined,
@@ -86,6 +84,9 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
+import ModernButton from "@/components/ModernButton";
+import ModernChip, { type ChipTone } from "@/components/ModernChip";
+import { PublishIcon, CheckCircleIcon } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
@@ -467,18 +468,12 @@ export default function CourseEditor({
 
   const lessonIds = (list: Lesson[]) => list.map((l) => l.id);
 
+  const visibilityTone: ChipTone =
+    course.visibility === "PUBLIC" ? "success" : course.visibility === "PRIVATE" ? "info" : "warning";
   const visibilityChip = (
-    <Chip
-      size="small"
+    <ModernChip
+      tone={visibilityTone}
       label={t(`teach.visibility.${course.visibility.toLowerCase()}`)}
-      color={
-        course.visibility === "PUBLIC"
-          ? "success"
-          : course.visibility === "PRIVATE"
-            ? "info"
-            : "warning"
-      }
-      sx={{ fontWeight: 600, height: 24 }}
     />
   );
 
@@ -522,26 +517,68 @@ export default function CourseEditor({
         }}
       >
         <Box sx={{ width: "100%" }}>
-          <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
-            <Typography
-              variant="h3"
-              sx={{
-                fontSize: "clamp(1.35rem, 1.05rem + 1.8vw, 2.1rem)",
-                lineHeight: 1.2,
-                wordBreak: "break-word",
-              }}
-            >
-              {course.title}
-            </Typography>
-            {visibilityChip}
-          </Stack>
           <Typography
-            variant="body2"
-            color="text.secondary"
-            sx={{ mt: 0.5, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}
+            component="span"
+            sx={{
+              display: "block",
+              fontSize: 11,
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.1em",
+              color: "secondary.dark",
+              mb: 0.75,
+            }}
           >
-            /courses/{course.slug}
+            {t("teach.builder.eyebrow")}
           </Typography>
+          <Stack
+            direction="row"
+            sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1.5, flexWrap: "wrap" }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
+                <Typography
+                  variant="h3"
+                  sx={{
+                    fontSize: "clamp(1.35rem, 1.05rem + 1.8vw, 2.1rem)",
+                    lineHeight: 1.2,
+                    wordBreak: "break-word",
+                  }}
+                >
+                  {course.title}
+                </Typography>
+                {visibilityChip}
+              </Stack>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+                sx={{ mt: 0.5, fontFamily: "var(--font-mono)", wordBreak: "break-all" }}
+              >
+                /courses/{course.slug}
+              </Typography>
+            </Box>
+            {isDraft ? (
+              <ModernButton
+                buttonVariant="primary"
+                withArrow
+                startIcon={<PublishIcon size={18} />}
+                disabled={busy || !isOwner}
+                onClick={isOwner ? publish : undefined}
+                sx={{ flexShrink: 0 }}
+              >
+                {t("teach.course.publish")}
+              </ModernButton>
+            ) : (
+              <ModernButton
+                buttonVariant="ghost"
+                disabled
+                startIcon={<CheckCircleIcon size={18} />}
+                sx={{ flexShrink: 0, color: "success.dark", "&.Mui-disabled": { color: "success.dark" } }}
+              >
+                {t("teach.course.published")}
+              </ModernButton>
+            )}
+          </Stack>
         </Box>
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap" }}>
           <Button
@@ -615,16 +652,6 @@ export default function CourseEditor({
             endIcon={<OpenInNew />}
           >
             {t("teach.common.preview")}
-          </Button>
-          <Button
-            size="small"
-            variant="contained"
-            color={isDraft ? "primary" : "success"}
-            startIcon={isDraft ? <PublishOutlined /> : <CheckCircleRounded />}
-            disabled={busy || !isDraft || !isOwner}
-            onClick={isDraft && isOwner ? publish : undefined}
-          >
-            {isDraft ? t("teach.course.publish") : t("teach.course.published")}
           </Button>
         </Stack>
       </Stack>
