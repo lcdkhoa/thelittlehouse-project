@@ -201,6 +201,13 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 - **`LessonTypeIcon`** (`src/components/LessonTypeIcon`) — bản sắc "phòng" của loại bài học, **một nguồn** dùng chung editor + player rail (thay các bản `LESSON_TYPE_META` trùng lặp). `tile` (mặc định) = ô vuông bo góc nền nhạt, icon nghiêng/scale khi hover (tắt khi reduced-motion); `tile={false}` = chỉ icon (rail). READING=primary·VIDEO=error·QUIZ=secondary·DISCUSSION=success·ASSIGNMENT=info, mỗi loại một icon riêng.
 - **Quiz option** — option SINGLE/MULTIPLE là **thẻ bấm được** (cả thẻ là target, bọc `<label>` giữ Radio/Checkbox cho a11y): chọn/chấm tô viền + nền nhạt (pine chọn, leaf đúng, crimson sai); dấu tick reveal **tự vẽ** (`CheckCircleIcon animate="draw"`), sai = `XIcon`. TRUE_FALSE giữ dropdown, chỉ đổi icon reveal.
 
+### 8.4 Ngôn ngữ component — forms & overlays (Foundation C, Batch 3, D-162)
+
+- **Input** — mọi outlined input/select/textarea bo góc `radius.sm` (12) qua override `MuiOutlinedInput` trong theme (toàn cục, không sửa từng field). Label-on-top qua `FieldLabel` sẵn có; focus ring pine là `*:focus-visible` toàn cục.
+- **`ModernDropzone`** (`src/components/ModernDropzone`) — vùng upload gạch đứt dùng chung: bấm để chọn **hoặc** kéo-thả (viền tô pine khi drag-over), `UploadIcon`; **không** giữ danh sách file (parent render file chip). Copy (`label`/`hint`) truyền qua prop để i18n ở phía gọi. Đang dùng ở `AssignmentSubmit`.
+- **`ModernDialog`** — vỏ confirm (icon · title · body · footer); radius `radius.lg`, close = `XIcon`. Action ghost + son là `ModernButton` đặt ở footer theo từng call-site.
+- **`ModernSnackbar`** (toast) — radius `radius.md`, icon severity dùng bộ icon riêng (success=`CheckCircleIcon`, error=`XIcon`, warning=`AlertIcon`, info=`HelpIcon`).
+
 ## 9. Component conventions (set trong theme)
 
 - **Button**: `textTransform: none`, radius 12px, weight **700**, `disableElevation` (D-162).
