@@ -45,7 +45,7 @@ function lessonFixture(overrides: Partial<LessonProp> = {}): LessonProp {
     optional: false,
     estimatedMinutes: null,
     videoUrl: null,
-    completionRule: "",
+    completionRule: "MANUAL",
     completionThreshold: null,
     completionEnforced: false,
     sectionId: null,
@@ -89,5 +89,22 @@ describe("LessonEditor header (Batch D)", () => {
   it("mounts the BlockEditor host for a reading lesson", () => {
     renderEditor();
     expect(screen.getByTestId("block-editor")).toBeInTheDocument();
+  });
+});
+
+describe("LessonEditor drawer footer (Batch D)", () => {
+  it("shows a disabled primary Save control when nothing changed", async () => {
+    renderEditor();
+    await userEvent.click(screen.getByRole("button", { name: /lesson details/i }));
+    const save = screen.getByRole("button", { name: /save lesson details/i });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAttribute("data-variant", "primary");
+  });
+
+  it("opens the delete confirm dialog from the drawer footer", async () => {
+    renderEditor();
+    await userEvent.click(screen.getByRole("button", { name: /lesson details/i }));
+    await userEvent.click(screen.getByRole("button", { name: /delete lesson/i }));
+    expect(screen.getByText("Confirm deletion")).toBeInTheDocument();
   });
 });

@@ -676,12 +676,16 @@ export default function LessonEditor({
               {t("teach.lesson.deleteButton")}
             </Button>
             <Stack direction="row" spacing={1.5}>
-              <Button variant="outlined" onClick={() => setInfoOpen(false)} disabled={busy}>
+              <ModernButton buttonVariant="ghost" onClick={() => setInfoOpen(false)} disabled={busy}>
                 {t("common.close")}
-              </Button>
-              <Button variant="contained" onClick={saveMeta} disabled={busy || !metaDirty}>
+              </ModernButton>
+              <ModernButton
+                buttonVariant="primary"
+                onClick={saveMeta}
+                disabled={busy || !metaDirty}
+              >
                 {t("teach.lesson.saveMeta")}
-              </Button>
+              </ModernButton>
             </Stack>
           </Stack>
         }
