@@ -1,12 +1,13 @@
 "use client";
 
-import { Add } from "@mui/icons-material";
-import { Button, Stack } from "@mui/material";
+import { Stack } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
+import { PlusIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { apiFetch } from "@/lib/api-fetch";
 
@@ -50,9 +51,13 @@ export default function CreateCourseButton() {
 
   return (
     <>
-      <Button variant="contained" startIcon={<Add />} onClick={() => setOpen(true)}>
+      <ModernButton
+        buttonVariant="primary"
+        startIcon={<PlusIcon size={18} />}
+        onClick={() => setOpen(true)}
+      >
         {t("teach.createCourse.button")}
-      </Button>
+      </ModernButton>
       <ModernDialog
         open={open}
         onClose={() => {
@@ -60,19 +65,19 @@ export default function CreateCourseButton() {
         }}
         maxWidth="sm"
         title={t("teach.createCourse.dialogTitle")}
-        icon={<Add />}
+        icon={<PlusIcon size={20} />}
         footer={
           <>
-            <Button onClick={() => setOpen(false)} disabled={pending}>
+            <ModernButton buttonVariant="ghost" onClick={() => setOpen(false)} disabled={pending}>
               {t("common.cancel")}
-            </Button>
-            <Button
-              variant="contained"
+            </ModernButton>
+            <ModernButton
+              buttonVariant="primary"
               onClick={create}
               disabled={pending || !title.trim() || !excerpt.trim()}
             >
               {pending ? t("teach.createCourse.creating") : t("teach.createCourse.submit")}
-            </Button>
+            </ModernButton>
           </>
         }
       >
