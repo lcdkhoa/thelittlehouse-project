@@ -195,6 +195,12 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 - **`ModernChip`** (`src/components/ModernChip`) — chip trạng thái chuẩn. `tone`: neutral / success / warning / error / info / `son` / `ultra`. `ultra` = straw + `SparkleIcon`; tone feedback dùng leaf/crimson (≠ brand pine/son).
 - **`ModernTabs`** — pill nav; active = primary contained. Giữ nguyên hành vi, radius theo token (`radius.sm`/`radius.xs`).
 
+### 8.3 Ngôn ngữ component — object identity (Foundation C, Batch 2, D-162)
+
+- **Course card** — giữ **nguyên layout + thông tin** (yêu cầu owner), chỉ restyle: radius `radius.md`, chip → `ModernChip` (category = tone `brand`), meta icon → bộ icon riêng (`StackIcon`/`BookIcon`/`ClockIcon`/`CheckCircleIcon`), cover fallback = `BookOpenIcon`.
+- **`LessonTypeIcon`** (`src/components/LessonTypeIcon`) — bản sắc "phòng" của loại bài học, **một nguồn** dùng chung editor + player rail (thay các bản `LESSON_TYPE_META` trùng lặp). `tile` (mặc định) = ô vuông bo góc nền nhạt, icon nghiêng/scale khi hover (tắt khi reduced-motion); `tile={false}` = chỉ icon (rail). READING=primary·VIDEO=error·QUIZ=secondary·DISCUSSION=success·ASSIGNMENT=info, mỗi loại một icon riêng.
+- **Quiz option** — option SINGLE/MULTIPLE là **thẻ bấm được** (cả thẻ là target, bọc `<label>` giữ Radio/Checkbox cho a11y): chọn/chấm tô viền + nền nhạt (pine chọn, leaf đúng, crimson sai); dấu tick reveal **tự vẽ** (`CheckCircleIcon animate="draw"`), sai = `XIcon`. TRUE_FALSE giữ dropdown, chỉ đổi icon reveal.
+
 ## 9. Component conventions (set trong theme)
 
 - **Button**: `textTransform: none`, radius 12px, weight **700**, `disableElevation` (D-162).
