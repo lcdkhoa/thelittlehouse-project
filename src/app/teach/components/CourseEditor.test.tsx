@@ -109,3 +109,45 @@ describe("CourseEditor action bar (Batch B)", () => {
     expect(await screen.findByRole("heading", { name: "Course details" })).toBeInTheDocument();
   });
 });
+
+const moduleFixture = () =>
+  courseFixture({
+    modules: [
+      {
+        id: "m1",
+        title: "Chương 1",
+        sortOrder: 0,
+        locked: false,
+        lockReasons: [],
+        hasPassword: false,
+        availableFrom: null,
+        availableUntil: null,
+        sections: [],
+        lessons: [
+          {
+            id: "l1",
+            title: "Bài 1",
+            type: "READING",
+            sortOrder: 0,
+            estimatedMinutes: 0,
+            sectionId: null,
+            videoUrl: null,
+          },
+        ],
+      },
+    ],
+  });
+
+describe("CourseEditor summary + readiness (Batch B)", () => {
+  it("renders the module and lesson summary stats", () => {
+    renderEditor(moduleFixture(), { l1: true });
+    expect(screen.getByText("Modules")).toBeInTheDocument();
+    expect(screen.getByText("Lessons")).toBeInTheDocument();
+  });
+
+  it("renders the readiness meter reflecting ready/total lessons", () => {
+    renderEditor(moduleFixture(), { l1: false });
+    expect(screen.getByText("Completeness")).toBeInTheDocument();
+    expect(screen.getByText("0/1 lessons have content")).toBeInTheDocument();
+  });
+});

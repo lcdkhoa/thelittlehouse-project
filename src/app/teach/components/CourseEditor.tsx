@@ -12,14 +12,12 @@ import {
   ImageOutlined,
   KeyboardArrowDownRounded,
   LockOutlined,
-  MenuBookOutlined,
   AutoStories,
   OpenWithRounded,
   PublicOutlined,
   RestartAltOutlined,
   RocketLaunchOutlined,
   ScheduleOutlined,
-  ViewModuleOutlined,
   CampaignOutlined,
   PeopleOutlined,
   VideocamOutlined,
@@ -88,6 +86,10 @@ import {
   RestoreIcon,
   ChartBarIcon,
   ExternalLinkIcon,
+  StackIcon,
+  BookIcon,
+  LockIcon,
+  ClockIcon,
 } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
@@ -682,20 +684,20 @@ export default function CourseEditor({
       {course.modules.length > 0 ? (
         <StatStrip>
           <Stat
-            icon={<ViewModuleOutlined />}
+            icon={<StackIcon size={20} />}
             palette="primary"
             value={course.modules.length}
             label={t("teach.course.summaryModules")}
           />
           <Stat
-            icon={<MenuBookOutlined />}
+            icon={<BookIcon size={20} />}
             palette="success"
             value={lessonCount}
             label={t("teach.course.summaryLessons")}
           />
           {gatedCount > 0 ? (
             <Stat
-              icon={<LockOutlined />}
+              icon={<LockIcon size={20} />}
               palette="warning"
               value={gatedCount}
               label={t("teach.course.summaryLocked")}
@@ -703,7 +705,7 @@ export default function CourseEditor({
           ) : null}
           {totalMinutes > 0 ? (
             <Stat
-              icon={<ScheduleOutlined />}
+              icon={<ClockIcon size={20} />}
               palette="info"
               value={t("teach.builder.minutes", { count: totalMinutes })}
               label={t("teach.course.summaryDuration")}
@@ -722,13 +724,27 @@ export default function CourseEditor({
                 direction="row"
                 sx={{ justifyContent: "space-between", alignItems: "baseline", mb: 0.75 }}
               >
-                <Typography variant="caption" color="text.secondary">
+                <Typography
+                  component="span"
+                  sx={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.1em",
+                    color: "text.secondary",
+                  }}
+                >
                   {t("teach.course.completeness")}
                 </Typography>
                 <Typography
-                  variant="caption"
-                  color={completionPct === 100 ? "success.main" : "text.secondary"}
-                  sx={{ fontFamily: "var(--font-mono)", fontWeight: 600 }}
+                  component="span"
+                  sx={{
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 700,
+                    fontSize: 14,
+                    lineHeight: 1.2,
+                    color: completionPct === 100 ? "success.main" : "text.primary",
+                  }}
                 >
                   {t("teach.course.completenessDetail", { ready: readyCount, total: lessonCount })}
                 </Typography>
