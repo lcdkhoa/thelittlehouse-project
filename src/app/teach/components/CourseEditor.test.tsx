@@ -182,4 +182,10 @@ describe("CourseEditor module tree (Batch C)", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Add module" })[0]);
     expect(await screen.findByRole("heading", { name: "Add module" })).toBeInTheDocument();
   });
+
+  it("opens the module create dialog from the onboarding empty-state CTA", async () => {
+    renderEditor(courseFixture({ modules: [] }));
+    await userEvent.click(screen.getByRole("button", { name: "Add your first module" }));
+    expect(await screen.findByRole("heading", { name: "Add module" })).toBeInTheDocument();
+  });
 });

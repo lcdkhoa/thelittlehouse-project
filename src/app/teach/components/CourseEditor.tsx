@@ -2,18 +2,15 @@
 
 import {
   Add,
-  ArrowForwardRounded,
   CheckRounded,
   DeleteOutlined,
   EditNoteOutlined,
   ImageOutlined,
   KeyboardArrowDownRounded,
   LockOutlined,
-  AutoStories,
   OpenWithRounded,
   PublicOutlined,
   RestartAltOutlined,
-  RocketLaunchOutlined,
   CampaignOutlined,
   PeopleOutlined,
   VideocamOutlined,
@@ -21,7 +18,6 @@ import {
 import {
   Box,
   Button,
-  Chip,
   Divider,
   FormControlLabel,
   IconButton,
@@ -59,7 +55,6 @@ import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import {
-  Fragment,
   useEffect,
   useMemo,
   useRef,
@@ -91,9 +86,11 @@ import {
   TrashIcon,
   PlusIcon,
   FolderIcon,
+  BookOpenIcon,
 } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
+import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import ModernTabs from "@/components/ModernTabs";
@@ -1863,121 +1860,18 @@ function SortableSection({
 /** Onboarding empty-state shown when a course has no modules yet. */
 function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
   const { t } = useTranslation();
-  const steps = [
-    t("teach.onboarding.step1"),
-    t("teach.onboarding.step2"),
-    t("teach.onboarding.step3"),
-    t("teach.onboarding.step4"),
-  ];
   return (
-    <Paper
-      variant="outlined"
-      sx={{
-        mt: 2,
-        p: { xs: 3, sm: 5 },
-        borderRadius: `${tokens.radius.md}px`,
-        borderStyle: "dashed",
-        textAlign: "center",
-      }}
-    >
-      <Box
-        sx={{
-          width: 56,
-          height: 56,
-          mx: "auto",
-          mb: 2,
-          borderRadius: `${tokens.radius.md}px`,
-          display: "grid",
-          placeItems: "center",
-          color: "common.white",
-          background: (theme) =>
-            `linear-gradient(135deg, ${theme.palette.primary.light}, ${theme.palette.primary.dark})`,
-          "& svg": { fontSize: 28 },
-        }}
-      >
-        <AutoStories />
-      </Box>
-      <Typography variant="h5">{t("teach.onboarding.title")}</Typography>
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        sx={{ mt: 1, mb: 3, maxWidth: 460, mx: "auto" }}
-      >
-        {t("teach.onboarding.body")}
-      </Typography>
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{
-          justifyContent: "center",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 1,
-          mb: 3,
-        }}
-      >
-        {steps.map((label, i) => {
-          const colorKey = ["primary", "info", "secondary", "success"][i] as
-            | "primary"
-            | "info"
-            | "secondary"
-            | "success";
-          return (
-            <Fragment key={i}>
-              <Chip
-                label={`${label}`}
-                variant="outlined"
-                color={colorKey}
-                icon={
-                  <Box
-                    component="span"
-                    sx={{
-                      width: 18,
-                      height: 18,
-                      borderRadius: "50%",
-                      bgcolor: `${colorKey}.main`,
-                      color: `${colorKey}.contrastText`,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      display: "grid",
-                      placeItems: "center",
-                    }}
-                  >
-                    {i + 1}
-                  </Box>
-                }
-                sx={{
-                  "& .MuiChip-icon": { ml: 0.75 },
-                  fontWeight: 600,
-                  bgcolor: (theme) =>
-                    `rgba(${(theme.vars || theme).palette[colorKey].mainChannel} / 0.04)`,
-                  borderColor: (theme) =>
-                    `rgba(${(theme.vars || theme).palette[colorKey].mainChannel} / 0.25)`,
-                  "&:hover": {
-                    bgcolor: (theme) =>
-                      `rgba(${(theme.vars || theme).palette[colorKey].mainChannel} / 0.08)`,
-                    borderColor: `${colorKey}.main`,
-                  },
-                }}
-              />
-              {i < steps.length - 1 && (
-                <ArrowForwardRounded
-                  sx={{
-                    fontSize: 16,
-                    color: "text.secondary",
-                    opacity: 0.5,
-                    mx: 0.25,
-                  }}
-                />
-              )}
-            </Fragment>
-          );
-        })}
-      </Stack>
-      <Button variant="contained" size="large" startIcon={<RocketLaunchOutlined />} onClick={onAdd}>
-        {t("teach.onboarding.cta")}
-      </Button>
-    </Paper>
+    <ModernEmptyState
+      sx={{ mt: 2 }}
+      icon={<BookOpenIcon size={38} />}
+      title={t("teach.onboarding.title")}
+      description={t("teach.onboarding.body")}
+      action={
+        <ModernButton buttonVariant="primary" withArrow onClick={onAdd}>
+          {t("teach.onboarding.cta")}
+        </ModernButton>
+      }
+    />
   );
 }
 
