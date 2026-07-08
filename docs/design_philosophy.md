@@ -208,6 +208,14 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 - **`ModernDialog`** — vỏ confirm (icon · title · body · footer); radius `radius.lg`, close = `XIcon`. Action ghost + son là `ModernButton` đặt ở footer theo từng call-site.
 - **`ModernSnackbar`** (toast) — radius `radius.md`, icon severity dùng bộ icon riêng (success=`CheckCircleIcon`, error=`XIcon`, warning=`AlertIcon`, info=`HelpIcon`).
 
+### 8.5 Ngôn ngữ component — status, data & momentum (Foundation C, Batch 4, D-162)
+
+- **`ModernAlert`** — radius `radius.sm`, icon severity custom (như `ModernSnackbar`), close = `XIcon`.
+- **`ModernEmptyState`** — radius `radius.md`; icon nằm trong **ô tile tròn nền pine nhạt** (không còn icon trơ màu xám).
+- **`ModernTable`** — header **in hoa + giãn chữ** (eyebrow sans, mono đã bỏ ở Foundation A), số dùng `tabular-nums`; row hover sẵn có.
+- **`ResumeHero`** (Continue-learning) — radius `radius.md`, eyebrow bỏ `var(--font-mono)` cũ (Be Vietnam Pro in hoa + tracking), nút = `ModernButton withArrow`.
+- **Momentum shells (streak pill / XP ring / badge shelf) — DEFER** (quyết định owner 2026-07-08): là presentational thuần, chưa có dữ liệu và chưa gắn surface → dựng khi rollout student-experience (nơi chúng được đặt + có dữ liệu), tránh code chưa dùng. Xem §7 spec (gamification engine tách spec sau).
+
 ## 9. Component conventions (set trong theme)
 
 - **Button**: `textTransform: none`, radius 12px, weight **700**, `disableElevation` (D-162).
