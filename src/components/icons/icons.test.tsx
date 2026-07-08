@@ -41,6 +41,14 @@ import RestoreIcon from "./RestoreIcon";
 import TextIcon from "./TextIcon";
 import ImageIcon from "./ImageIcon";
 import ClipboardCheckIcon from "./ClipboardCheckIcon";
+import RadioDotIcon from "./RadioDotIcon";
+import CheckSquareIcon from "./CheckSquareIcon";
+import TrueFalseIcon from "./TrueFalseIcon";
+import BlankIcon from "./BlankIcon";
+import MatchIcon from "./MatchIcon";
+import PieIcon from "./PieIcon";
+import CalculatorIcon from "./CalculatorIcon";
+import VideoIcon from "./VideoIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -176,5 +184,42 @@ describe("icon batch E (lesson-editor stats)", () => {
     expect(
       BATCH_A.length + BATCH_B.length + BATCH_C.length + BATCH_D.length + BATCH_E.length,
     ).toBe(41);
+  });
+});
+
+const BATCH_F: Array<[string, IconComp, string]> = [
+  ["radio-dot", RadioDotIcon, 'cx="12" cy="12" r="8.5"'],
+  ["check-square", CheckSquareIcon, "m8 12 2.5 2.5 4.5-5"],
+  ["true-false", TrueFalseIcon, 'x="3" y="8" width="18" height="8"'],
+  ["blank", BlankIcon, "M3 16h4M10 16h4M17 16h3"],
+  ["match", MatchIcon, "M6 9h11l-3-3"],
+  ["pie", PieIcon, "M12 12V3.5M12 12l7.5 4"],
+  ["calculator", CalculatorIcon, 'x="5" y="3" width="14" height="18"'],
+  ["video", VideoIcon, "m15 10 6-3v10l-6-3"],
+];
+
+describe("icon batch F (quiz builder)", () => {
+  it.each(BATCH_F)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 49 across six batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length,
+    ).toBe(49);
+  });
+
+  it("CheckSquareIcon marks a [data-draw] stroke for self-draw", () => {
+    expect(
+      renderWithProviders(<CheckSquareIcon />).container.querySelector("[data-draw]"),
+    ).not.toBeNull();
   });
 });
