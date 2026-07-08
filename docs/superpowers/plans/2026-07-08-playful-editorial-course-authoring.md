@@ -496,18 +496,84 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
 
 ## Batch B — Editor shell (masthead · action bar · summary/readiness)
 
-**Status: outline — expand into TDD tasks after the Batch A checkpoint.**
+**Status: EXPANDED (post-A-checkpoint, 2026-07-08). Ready to execute.**
 
-**Files:** `src/app/teach/components/CourseEditor.tsx` (top render, ~lines 485–702) + new i18n key `teach.builder.eyebrow`.
+**Target file:** `src/app/teach/components/CourseEditor.tsx`, top-render region verified at **lines 470–702** (`visibilityChip` 470–483; masthead `Stack` 516–545; action `Stack` 546–629 incl. Publish at 619–628; `StatStrip` summary + readiness 638–702). Props: `CourseEditor({ course: SafeCourseDetail, readiness: LessonReadiness | null, categories })` (line 182). Ownership: `isOwner = user?.role==="admin" || !course.ownerId || course.ownerId===user?.id` (line 325) — with no `AuthProvider` in tests `useAuth()` returns ANONYMOUS (`user` null), so **`ownerId:null` ⇒ isOwner true; `ownerId:"other" ⇒ isOwner false`** (no auth mock needed to exercise the gate).
 
-**Scope (from spec §4.2):**
-1. **Masthead** — add eyebrow above the title; visibility `Chip`→`ModernChip`; keep slug mono line; promote **Publish** to `<ModernButton buttonVariant="primary" withArrow>` (`isDraft`) / success state (`CheckCircleIcon`) preserving the `isOwner && isDraft` disabled gate.
-2. **Action bar** — the six secondary buttons → one `radius.md` bar, grouped structural (Settings·Classroom·Certs·Backup) · divider · external (Gradebook·Preview); all `ModernButton` (`secondary`/`ghost`); icons → `GearIcon`/`ChatIcon`/`MedalIcon`/`RestoreIcon`/`ChartBarIcon`/`ExternalLinkIcon`. Settings keeps its unsaved-count as a **small count adornment** on `ModernButton` (reuse `changedCount`/`hasAttemptedLeave`).
-3. **Summary + readiness** — merge the `StatStrip` (icons → `StackIcon`/`BookIcon`/`LockIcon`/`ClockIcon`) and the completeness `LinearProgress` into one card; keep the `completionPct===100`→success rule.
+**Verified facts driving the expansion:**
+- `ModernButton` (`buttonVariant` `primary|secondary|ghost|son|straw`, `withArrow`, passes `component`/`href`/`target`/`disabled`/`onClick`/`startIcon` through to MUI `Button`). `ModernChip` (`tone` incl. `success|warning|info`, `label`). Both already imported patterns exist in the file's ecosystem.
+- All Batch-B icons already exported from `@/components/icons`: `PublishIcon`, `CheckCircleIcon`, `GearIcon`, `ChatIcon`, `MedalIcon`, `RestoreIcon`, `ChartBarIcon`, `ExternalLinkIcon`, `StackIcon`, `BookIcon`, `LockIcon`, `ClockIcon`.
+- `Stat` icon slot sizes MUI icons via `"& svg": { fontSize:20 }`, which does **not** size a fixed-dimension custom SVG — pass `size={20}` explicitly (as Batch A's dashboard StatStrip did).
+- `StatStrip` already wraps both the `Stat`s **and** the readiness `Box` in one `radius.md` `Paper` (638–702) — the "merge into one card" is structurally already true; B3 only swaps the 4 stat icons + restyles the readiness meter internals (no `StatStrip`/`Stat` API change).
+- Eyebrow style: body face, uppercase, `letterSpacing:"0.1em"`, `fontWeight:700`, `color:"secondary.dark"`, `fontSize:11` (matches `PageHeader`'s eyebrow minus the retired mono family, per spec §4.2 "eyebrow = body face uppercase").
+- **Test wiring** (mirror `TeachCourseCard.test.tsx`): `vi.mock("nextjs-toploader/app", …)` for `useRouter`; wrap render in `SnackbarProvider`; `renderWithProviders(node, { locale:"en" })`; build the `course` fixture as `{…} as unknown as SafeCourseDetail` (the real Prisma type is too large to hand-author — cast a minimal shape covering `id/title/slug/visibility/ownerId/modules[]/…`).
 
-**Tests:** publish-gate disabled states (`isDraft`/`isOwner`), unsaved-count adornment shows `changedCount` after an attempted leave, readiness meter renders `readyCount/lessonCount`.
+### Task B1: Masthead — eyebrow + visibility `ModernChip` + Publish `ModernButton`
 
-**Gate:** full suite + lint + build green → owner checkpoint → expand Batch C.
+**Files:** modify `CourseEditor.tsx`; add i18n `teach.builder.eyebrow` (vi+en); create `CourseEditor.test.tsx`.
+
+- [ ] **Step 1 — i18n.** Add to the `teach.builder` group: **en** `eyebrow: "Course builder"` (after `heading`, ~line 1250 en.ts); **vi** `eyebrow: "Trình soạn khoá học"` at the matching spot in vi.ts. (Locale-parity test guards the mirror.)
+- [ ] **Step 2 — failing test.** Create `src/app/teach/components/CourseEditor.test.tsx`. Mock `nextjs-toploader/app`; helper `withSnackbar`; `courseFixture(overrides)` returning `{ id:"c1", title:"Đại số 10", slug:"dai-so-10", visibility:"DRAFT", ownerId:null, excerpt:"", description:null, coverImage:null, coverPosition:null, categoryId:null, level:"BEGINNER", tags:[], accentKey:null, outcomes:[], seriesId:null, seriesOrder:0, modules:[], ...overrides } as unknown as SafeCourseDetail`. Tests:
+  - `renders the course-builder eyebrow` → `getByText("Course builder")`.
+  - `draft + owner → Publish is enabled` → `getByRole("button", { name: /publish/i })` not disabled.
+  - `published course → shows Published, disabled` → fixture `visibility:"PUBLIC"`; `getByRole("button", { name: /published/i })` has `disabled`.
+  - `draft + non-owner → Publish disabled` → fixture `ownerId:"other"`; publish button disabled.
+  Run `npx vitest run src/app/teach/components/CourseEditor.test.tsx` — expect FAIL (eyebrow text absent; publish is still an MUI `Button` — the enabled/disabled assertions may pass, the eyebrow one must fail). **Capture the real exit code to a file** (gotcha 3): `npx vitest run … ; echo $? > /tmp/vitest_exit` then read it — never pipe to `tail`.
+- [ ] **Step 3 — implement.** In `CourseEditor.tsx`:
+  - Import `ModernButton`, `ModernChip`, and `{ PublishIcon, CheckCircleIcon }` (plus the action-bar icons land in B2). Keep the MUI `Chip` import only if still used elsewhere (it isn't after this — remove once B2/B3 drop the rest).
+  - Replace `visibilityChip` (470–483) with a `ModernChip`: `tone` = `PUBLIC→"success" | PRIVATE→"info" | DRAFT→"warning"`, `label={t(\`teach.visibility.${course.visibility.toLowerCase()}\`)}`.
+  - Recompose the masthead `Box` (524–545): prepend an eyebrow `Typography` (`t("teach.builder.eyebrow")`, style above). Wrap title-row + slug in a left `Box`, and put the **Publish** control on the right of a `Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap`. Publish:
+    ```tsx
+    isDraft ? (
+      <ModernButton buttonVariant="primary" withArrow startIcon={<PublishIcon size={18} />}
+        disabled={busy || !isOwner} onClick={isOwner ? publish : undefined}>
+        {t("teach.course.publish")}
+      </ModernButton>
+    ) : (
+      <ModernButton buttonVariant="ghost" disabled startIcon={<CheckCircleIcon size={18} />}
+        sx={{ color: "success.dark" }}>
+        {t("teach.course.published")}
+      </ModernButton>
+    )
+    ```
+    Remove the old Publish `Button` from the action `Stack` (619–628).
+- [ ] **Step 4 — green.** `npx vitest run src/app/teach/components/CourseEditor.test.tsx` (capture exit) → PASS. `npx eslint src/app/teach/components/CourseEditor.tsx` → clean.
+- [ ] **Step 5 — commit.** `git add … && git commit -m "feat(ui): CourseEditor masthead — eyebrow + ModernChip visibility + ModernButton Publish (D-163 Batch B)"`
+
+### Task B2: Action bar — one soft bar (`ModernButton` + custom icons + Settings count)
+
+**Files:** modify `CourseEditor.tsx`; extend `CourseEditor.test.tsx`.
+
+- [ ] **Step 1 — failing/guard test.** Add tests to `CourseEditor.test.tsx` (owner fixture, `ownerId:null`):
+  - `renders the action entry points` → `getByRole("button", { name: /settings/i })`, `/classroom|lớp/i`… assert Settings, Classroom, Gradebook, Preview present (and Certs/Backup for owner). Use the real EN labels (`t` keys: `teach.course.settings`, `teach.classroom.title`, `teach.gradebook.link`, `teach.common.preview`).
+  - `clicking Settings opens the course info drawer` → `await userEvent.click(getByRole("button",{name:/settings/i}))` then `getByText(<info drawer title>)` (`teach.course.info`). This guards the Settings entry-point wiring survives the swap.
+  Run + capture exit — the entry-point tests likely PASS pre-change (regression guards); that is fine per plan (they guard behaviour through the swap).
+- [ ] **Step 2 — implement.** Import `{ GearIcon, ChatIcon, MedalIcon, RestoreIcon, ChartBarIcon, ExternalLinkIcon }`. Replace the action `Stack` (546–629, now Publish-free) with a **soft bar**: a `Paper variant="outlined"` at `borderRadius:\`${tokens.radius.md}px\``, `p:0.75`, `display:flex`, `flexWrap:"wrap"`, `alignItems:"center"`, `gap:0.5`. Inside, grouped:
+  - **Structural:** Settings · Classroom · (owner) Certs · (owner) Backup — each `<ModernButton buttonVariant="ghost" size="small" startIcon={…}>`; icons `GearIcon`/`ChatIcon`/`MedalIcon`/`RestoreIcon`. Keep every `onClick` (`setInfoOpen`/`setClassroomOpen`/`setCertOpen`/`setBackupOpen`).
+  - `<Divider orientation="vertical" flexItem sx={{ mx:0.5, my:0.5 }} />`.
+  - **External:** Gradebook (`component={Link}` `href={\`/teach/courses/${course.id}/gradebook\`}` `startIcon={<ChartBarIcon size={18}/>}`) · Preview (`component={Link}` `href={\`/courses/${course.slug}/learn?preview=1\`}` `target="_blank"` `endIcon={<ExternalLinkIcon size={18}/>}`) — both `buttonVariant="ghost" size="small"`.
+  - **Settings count adornment** (reuse `hasAttemptedLeave && changedCount > 0`): render the count as a small trailing span inside the Settings button children — `<>{t("teach.course.settings")}{showCount ? <Box component="span" sx={{ ml:0.75, px:0.75, borderRadius:"pill", bgcolor:"warning.main", color:"warning.contrastText", fontSize:10, lineHeight:"16px", minWidth:16, textAlign:"center" }}>{changedCount}</Box> : null}</>`. Drop the MUI `Badge` wrapper. Keep `SettingsOutlined`→`GearIcon`. (`Badge` import may become unused — remove if so.)
+  - Remove now-unused MUI icon imports for this region (`ClassOutlined`, `WorkspacePremiumOutlined`, `SettingsBackupRestoreOutlined`, `GradeOutlined`, `OpenInNew`, `PublishOutlined`, `SettingsOutlined`) **only if** no other in-file use remains (grep first).
+- [ ] **Step 3 — green.** vitest (capture exit) + `npx eslint …CourseEditor.tsx`.
+- [ ] **Step 4 — commit.** `feat(ui): CourseEditor action bar — soft ModernButton bar + custom icons + Settings count (D-163 Batch B)`
+
+### Task B3: Summary + readiness card
+
+**Files:** modify `CourseEditor.tsx`; extend `CourseEditor.test.tsx`.
+
+- [ ] **Step 1 — failing/guard test.** Fixture with **one module holding one lesson** and a `readiness` map (`{ l1:false }` → 0/1). Assert:
+  - summary labels render → `getByText(<summaryModules label>)` & `<summaryLessons label>` (keys `teach.course.summaryModules`/`summaryLessons`).
+  - readiness detail renders → text matching `teach.course.completenessDetail` with `ready:0,total:1` (assert the "0" / "1" appear via a regex on the rendered detail).
+  Note: pass `readiness` as the 2nd prop. Run + capture exit.
+- [ ] **Step 2 — implement.** In the `StatStrip` block (638–702): swap `Stat` icons → `<StackIcon size={20}/>` (modules), `<BookIcon size={20}/>` (lessons), `<LockIcon size={20}/>` (locked), `<ClockIcon size={20}/>` (duration) — palettes unchanged. Restyle the readiness `Box` (669–700): replace the `caption` label with an **eyebrow** `Typography` (same eyebrow style as B1) reading `t("teach.course.completeness")`; render `ready/total` (`completenessDetail`) in the **display face** (`fontFamily:"var(--font-display)"`, drop `var(--font-mono)`), keeping the `completionPct===100 ? "success.main":"text.secondary"` colour rule; keep the `LinearProgress` at `radius.pill` and the `completionPct===100 ? "success":"primary"` bar colour. Remove now-unused `ViewModuleOutlined`/`MenuBookOutlined`/`LockOutlined`/`ScheduleOutlined` imports (grep first).
+- [ ] **Step 3 — green.** vitest (capture exit) + eslint.
+- [ ] **Step 4 — commit.** `feat(ui): CourseEditor summary+readiness — custom stat icons + editorial readiness meter (D-163 Batch B)`
+
+### Batch B gate
+
+- [ ] `npm run test` full suite green (1137 + new CourseEditor tests). Capture the real exit code (gotcha 3).
+- [ ] `npm run lint` + `npm run build` green.
+- [ ] **Owner checkpoint** — owner eyeballs the `/teach` course editor live. On approval, expand Batch C below.
 
 ---
 
