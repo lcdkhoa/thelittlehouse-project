@@ -189,11 +189,17 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 - **Motion:** `animate="flicker"` (ngọn lửa) hoặc `animate="draw"` (nét tự vẽ, nhắm path `[data-draw]`). Mọi animation **tự tắt** khi `prefers-reduced-motion: reduce`. `PlayIcon` phơi hook `[data-pulse]` để parent pulse khi hover.
 - **Luật coexistence:** icon riêng chạy **song song** `@mui/icons-material` trong quá trình rollout theo từng surface. Component mới/được restyle **bắt buộc** dùng icon riêng; MUI icon chỉ còn ở surface chưa chuyển, và bị gỡ khi surface đó được làm lại. (Chưa bật ESLint ban — vì sẽ vỡ ~99 file còn dùng MUI icon.)
 
+### 8.2 Ngôn ngữ component — hành động & điều hướng (Foundation C, Batch 1, D-162)
+
+- **`ModernButton`** (`src/components/ModernButton`) — button chuẩn. 5 variant qua `buttonVariant`: `primary` (pine đặc), `secondary` (viền pine), `ghost`, `son` (accent ăn mừng / hành động mạnh — hiếm, ≤1/màn), `straw` (chỉ Ultra). radius 12 / weight 700 / `textTransform:none` lấy từ theme; variant chỉ set màu. Delight: nhấc 1px khi hover + (với `withArrow`) icon mũi tên trượt — đều tắt khi `prefers-reduced-motion`. Thay `ActionButton` cũ (migrate theo từng surface).
+- **`ModernChip`** (`src/components/ModernChip`) — chip trạng thái chuẩn. `tone`: neutral / success / warning / error / info / `son` / `ultra`. `ultra` = straw + `SparkleIcon`; tone feedback dùng leaf/crimson (≠ brand pine/son).
+- **`ModernTabs`** — pill nav; active = primary contained. Giữ nguyên hành vi, radius theo token (`radius.sm`/`radius.xs`).
+
 ## 9. Component conventions (set trong theme)
 
-- **Button**: `textTransform: none`, radius 10px, weight **800**, `disableElevation`.
-- **Chip**: radius 6px, weight 600.
-- **Paper/Card**: radius 14px; card mặc định trắng trên nền linen + border `divider` mảnh (thay vì chỉ dựa bóng).
+- **Button**: `textTransform: none`, radius 12px, weight **700**, `disableElevation` (D-162).
+- **Chip**: radius 8px, weight 600 (D-162).
+- **Paper/Card**: radius 18px (D-162); card mặc định trắng trên nền linen + border `divider` mảnh (thay vì chỉ dựa bóng).
 - **Focus ring**: 2px primary + offset 2px trên `:focus-visible`.
 - **Selection**: nền pine 100 (`#D9EAE0`) / dark `rgba(140,195,164,.30)`.
 - `WebkitFontSmoothing: antialiased`.
