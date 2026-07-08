@@ -1,6 +1,7 @@
 "use client";
 
 import { Box, Paper, Typography, type SxProps, type Theme } from "@mui/material";
+import { radius } from "@/styles/brand.config";
 
 interface ModernEmptyStateProps {
   /** Large leading icon, e.g. <SchoolOutlined />. Sized/tinted by the wrapper. */
@@ -31,7 +32,7 @@ export default function ModernEmptyState({
       sx={[
         {
           p: 3,
-          borderRadius: "16px",
+          borderRadius: `${radius.md}px`,
           border: "1px solid",
           borderColor: "divider",
           textAlign: "center",
@@ -40,7 +41,21 @@ export default function ModernEmptyState({
       ]}
     >
       <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 4 }}>
-        <Box sx={{ color: "text.secondary", mb: 2, "& > svg": { fontSize: 52 } }}>{icon}</Box>
+        <Box
+          sx={(theme) => ({
+            display: "inline-grid",
+            placeItems: "center",
+            width: 76,
+            height: 76,
+            mb: 2,
+            borderRadius: `${radius.md}px`,
+            bgcolor: `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
+            color: "primary.main",
+            "& > svg": { fontSize: 38 },
+          })}
+        >
+          {icon}
+        </Box>
         {title ? (
           <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.75 }}>
             {title}

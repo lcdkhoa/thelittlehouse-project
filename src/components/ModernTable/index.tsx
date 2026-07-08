@@ -250,7 +250,7 @@ export default function ModernTable<T>({
           backgroundColor: (theme) => theme.palette.table.rowBg,
         }}
       >
-        <Table size="small" stickyHeader={stickyHeader}>
+        <Table size="small" stickyHeader={stickyHeader} sx={{ fontVariantNumeric: "tabular-nums" }}>
           <TableHead>
             <TableRow>
               {columns.map((col) => (
@@ -258,7 +258,10 @@ export default function ModernTable<T>({
                   key={col.key}
                   align={col.align ?? "left"}
                   sx={{
-                    fontWeight: 600,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: 0.4,
+                    fontSize: "0.72rem",
                     width: col.width,
                     backgroundColor: (theme) => theme.palette.table.headerBg,
                     color: (theme) => theme.palette.table.headerText,

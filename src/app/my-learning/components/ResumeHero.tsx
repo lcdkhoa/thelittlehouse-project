@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowForward } from "@mui/icons-material";
-import { Box, Button, Card, CardContent, LinearProgress, Stack, Typography } from "@mui/material";
+import { Box, Card, CardContent, LinearProgress, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useMemo } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
+import ModernButton from "@/components/ModernButton";
+import { radius } from "@/styles/brand.config";
 import type { SerializedEnrollment } from "../data";
 
 /** "Continue learning" hero — the most recently touched in-progress course.
@@ -28,7 +29,7 @@ export default function ResumeHero({
       elevation={1}
       sx={{
         mb: 4,
-        borderRadius: "16px",
+        borderRadius: `${radius.md}px`,
         border: "1px solid",
         borderColor: "divider",
         overflow: "hidden",
@@ -41,10 +42,9 @@ export default function ResumeHero({
           sx={{
             display: "block",
             mb: 1,
-            fontFamily: "var(--font-mono)",
             fontWeight: 700,
             textTransform: "uppercase",
-            letterSpacing: "0.06em",
+            letterSpacing: "0.08em",
             fontSize: "0.625rem",
           }}
         >
@@ -75,17 +75,16 @@ export default function ResumeHero({
               sx={{ height: 6, borderRadius: 3 }}
             />
           </Box>
-          <Button
+          <ModernButton
             component={Link}
             href={`/courses/${enrollment.course.slug}/learn${
               enrollment.lastLessonId ? `?lesson=${enrollment.lastLessonId}` : ""
             }`}
-            variant="contained"
-            endIcon={<ArrowForward />}
-            sx={{ borderRadius: "10px", textTransform: "none", flexShrink: 0 }}
+            withArrow
+            sx={{ flexShrink: 0 }}
           >
             {t("myLearning.resume")}
-          </Button>
+          </ModernButton>
         </Stack>
       </CardContent>
     </Card>

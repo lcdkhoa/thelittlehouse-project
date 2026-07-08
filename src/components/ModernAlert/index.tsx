@@ -1,20 +1,23 @@
 "use client";
 
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import CloseIcon from "@mui/icons-material/Close";
-import ErrorRoundedIcon from "@mui/icons-material/ErrorRounded";
-import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
-import WarningRoundedIcon from "@mui/icons-material/WarningRounded";
-import { Box, IconButton, type SvgIconProps, type SxProps, type Theme } from "@mui/material";
+import { Box, IconButton, type SxProps, type Theme } from "@mui/material";
 import type { ComponentType, ReactNode } from "react";
+import {
+  CheckCircleIcon,
+  XIcon,
+  AlertIcon,
+  HelpIcon,
+  type IconProps,
+} from "@/components/icons";
+import { radius } from "@/styles/brand.config";
 
 export type ModernAlertSeverity = "success" | "error" | "warning" | "info";
 
-const SEVERITY_ICON: Record<ModernAlertSeverity, ComponentType<SvgIconProps>> = {
-  success: CheckCircleRoundedIcon,
-  error: ErrorRoundedIcon,
-  warning: WarningRoundedIcon,
-  info: InfoRoundedIcon,
+const SEVERITY_ICON: Record<ModernAlertSeverity, ComponentType<IconProps>> = {
+  success: CheckCircleIcon,
+  error: XIcon,
+  warning: AlertIcon,
+  info: HelpIcon,
 };
 
 interface ModernAlertProps {
@@ -51,7 +54,7 @@ export default function ModernAlert({
             gap: 1,
             px: 1.5,
             py: 1,
-            borderRadius: "12px",
+            borderRadius: `${radius.sm}px`,
             border: `1px solid rgba(${channel} / 0.3)`,
             backgroundColor: `rgba(${channel} / 0.1)`,
             color: `${severity}.dark`,
@@ -62,7 +65,7 @@ export default function ModernAlert({
         ...(Array.isArray(sx) ? sx : [sx]),
       ]}
     >
-      <Icon fontSize="small" sx={{ color: `${severity}.main`, mt: "1px", flexShrink: 0 }} />
+      <Icon size={18} sx={{ color: `${severity}.main`, mt: "1px", flexShrink: 0 }} />
       <Box sx={{ flex: 1, minWidth: 0 }}>{children}</Box>
       {onClose && (
         <IconButton
@@ -71,7 +74,7 @@ export default function ModernAlert({
           onClick={onClose}
           sx={{ m: -0.5, color: "inherit" }}
         >
-          <CloseIcon sx={{ fontSize: 16 }} />
+          <XIcon size={16} />
         </IconButton>
       )}
     </Box>
