@@ -12,7 +12,8 @@ export type ChipTone =
   | "error"
   | "info"
   | "son"
-  | "ultra";
+  | "ultra"
+  | "brand";
 
 export interface ModernChipProps extends Omit<ChipProps, "color" | "icon" | "variant"> {
   /** Semantic tone. Defaults to "neutral". `ultra` = straw + sparkle. */
@@ -51,6 +52,10 @@ const toneSx: Record<ChipTone, SxProps<Theme>> = {
   son: (theme) => {
     const p = (theme.vars || theme).palette;
     return { backgroundColor: `rgba(${p.secondary.mainChannel} / 0.16)`, color: p.secondary.dark };
+  },
+  brand: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return { backgroundColor: p.primary.main, color: p.primary.contrastText };
   },
   ultra: (theme) => {
     const p = (theme.vars || theme).palette;

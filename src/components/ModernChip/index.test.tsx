@@ -13,7 +13,16 @@ describe("<ModernChip />", () => {
     expect(container.querySelector(".MuiChip-root")).toHaveAttribute("data-tone", "neutral");
   });
 
-  it.each(["neutral", "success", "warning", "error", "info", "son", "ultra"] as const)(
+  it.each([
+    "neutral",
+    "success",
+    "warning",
+    "error",
+    "info",
+    "son",
+    "ultra",
+    "brand",
+  ] as const)(
     "reflects the %s tone via data-tone",
     (tone) => {
       const { container } = renderWithProviders(<ModernChip tone={tone} label="X" />);
