@@ -2056,11 +2056,26 @@ function BuilderAside({ course }: { course: SafeCourseDetail }) {
     >
       <CourseOutline course={course} />
 
-      <Box>
+      <Box
+        sx={(theme) => ({
+          p: 2,
+          borderRadius: `${tokens.radius.md}px`,
+          bgcolor: `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.04)`,
+          border: "1px solid",
+          borderColor: `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
+        })}
+      >
         <Typography
-          variant="overline"
-          color="text.secondary"
-          sx={{ letterSpacing: ".12em", display: "block", mb: 1.25 }}
+          component="span"
+          sx={{
+            display: "block",
+            mb: 1.25,
+            fontSize: 11,
+            fontWeight: 700,
+            textTransform: "uppercase",
+            letterSpacing: "0.1em",
+            color: "secondary.dark",
+          }}
         >
           {t("teach.builder.legendTitle")}
         </Typography>
