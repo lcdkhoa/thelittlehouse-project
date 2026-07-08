@@ -1860,6 +1860,12 @@ function SortableSection({
 /** Onboarding empty-state shown when a course has no modules yet. */
 function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
   const { t } = useTranslation();
+  const steps = [
+    t("teach.onboarding.step1"),
+    t("teach.onboarding.step2"),
+    t("teach.onboarding.step3"),
+    t("teach.onboarding.step4"),
+  ];
   return (
     <ModernEmptyState
       sx={{ mt: 2 }}
@@ -1867,9 +1873,42 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
       title={t("teach.onboarding.title")}
       description={t("teach.onboarding.body")}
       action={
-        <ModernButton buttonVariant="primary" withArrow onClick={onAdd}>
-          {t("teach.onboarding.cta")}
-        </ModernButton>
+        <Stack spacing={2.5} sx={{ alignItems: "center" }}>
+          {/* The four-step guidance, kept from the old empty state (owner ask). */}
+          <Stack
+            direction="row"
+            sx={{ flexWrap: "wrap", justifyContent: "center", gap: 1 }}
+          >
+            {steps.map((label, i) => (
+              <ModernChip
+                key={i}
+                tone="neutral"
+                label={label}
+                icon={
+                  <Box
+                    component="span"
+                    sx={{
+                      width: 18,
+                      height: 18,
+                      borderRadius: "50%",
+                      bgcolor: "primary.main",
+                      color: "primary.contrastText",
+                      fontSize: 11,
+                      fontWeight: 700,
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    {i + 1}
+                  </Box>
+                }
+              />
+            ))}
+          </Stack>
+          <ModernButton buttonVariant="primary" withArrow onClick={onAdd}>
+            {t("teach.onboarding.cta")}
+          </ModernButton>
+        </Stack>
       }
     />
   );
