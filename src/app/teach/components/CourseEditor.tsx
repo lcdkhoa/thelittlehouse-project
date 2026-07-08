@@ -3,16 +3,12 @@
 import {
   Add,
   ArrowForwardRounded,
-  AssignmentOutlined,
-  AutoStoriesOutlined,
-  ChatBubbleOutlineOutlined,
   CheckCircleRounded,
   CheckRounded,
   DeleteOutlined,
   DragIndicator,
   EditNoteOutlined,
   EditOutlined,
-  FactCheckOutlined,
   GradeOutlined,
   FolderOutlined,
   ImageOutlined,
@@ -29,7 +25,6 @@ import {
   ScheduleOutlined,
   SettingsBackupRestoreOutlined,
   SettingsOutlined,
-  SmartDisplayOutlined,
   ViewModuleOutlined,
   WorkspacePremiumOutlined,
   CampaignOutlined,
@@ -100,6 +95,7 @@ import CertificateSettings from "./CertificateSettings";
 import CourseBackupSettings from "./CourseBackupSettings";
 import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
+import LessonTypeIcon, { LESSON_TYPE_META } from "@/components/LessonTypeIcon";
 import type { CourseAccentKey } from "@/configs/course-accents";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
@@ -132,39 +128,8 @@ type Section = Module["sections"][number];
 type LessonType = (typeof LESSON_TYPES)[number];
 type PaletteKey = "primary" | "secondary" | "success" | "error" | "info";
 
-// Each lesson type carries a fixed icon + palette colour so it reads the same
-// in the outline, the type picker and (eventually) the player. See design doc.
-const LESSON_TYPE_META: Record<
-  LessonType,
-  { icon: (p: SvgIconProps) => ReactNode; palette: PaletteKey }
-> = {
-  READING: { icon: (p) => <AutoStoriesOutlined {...p} />, palette: "primary" },
-  VIDEO: { icon: (p) => <SmartDisplayOutlined {...p} />, palette: "error" },
-  QUIZ: { icon: (p) => <FactCheckOutlined {...p} />, palette: "secondary" },
-  DISCUSSION: { icon: (p) => <ChatBubbleOutlineOutlined {...p} />, palette: "success" },
-  ASSIGNMENT: { icon: (p) => <AssignmentOutlined {...p} />, palette: "info" },
-};
-
-/** Soft-tinted square holding a lesson type's icon. */
-function LessonTypeIcon({ type, size = 32 }: { type: LessonType; size?: number }) {
-  const meta = LESSON_TYPE_META[type];
-  return (
-    <Box
-      sx={(theme) => ({
-        width: size,
-        height: size,
-        borderRadius: `${tokens.radius.sm}px`,
-        display: "grid",
-        placeItems: "center",
-        flexShrink: 0,
-        bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.12)`,
-        color: `${meta.palette}.main`,
-      })}
-    >
-      {meta.icon({ sx: { fontSize: Math.round(size * 0.55) } })}
-    </Box>
-  );
-}
+// Lesson-type identity (icon + palette per "room") is the shared LessonTypeIcon
+// primitive, imported above — one source across the editor and the player rail.
 
 /** Drag handle wired to a dnd-kit sortable; shared by every reorderable row. */
 function DragHandle({

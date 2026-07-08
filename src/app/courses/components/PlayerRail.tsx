@@ -2,17 +2,12 @@
 
 import {
   ArrowBack,
-  AssignmentOutlined,
   CheckCircle,
   EventBusyOutlined,
   ExpandMore,
-  ForumOutlined,
   GradeOutlined,
   KeyOutlined,
   LockOutlined,
-  MenuBookOutlined,
-  PlayCircleOutlined,
-  QuizOutlined,
   RadioButtonUnchecked,
   ScheduleOutlined,
   StickyNote2Outlined,
@@ -22,15 +17,8 @@ import { format } from "date-fns";
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
+import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import type { PlayerModule } from "@/utils/get-course-player";
-
-const TYPE_ICON: Record<string, typeof MenuBookOutlined> = {
-  READING: MenuBookOutlined,
-  VIDEO: PlayCircleOutlined,
-  QUIZ: QuizOutlined,
-  DISCUSSION: ForumOutlined,
-  ASSIGNMENT: AssignmentOutlined,
-};
 
 /**
  * Left rail: collapsible module tree with per-module progress, per-lesson
@@ -295,7 +283,6 @@ export default function PlayerRail({
                       </Typography>
                     ) : null}
                     {group.lessons.map((lesson) => {
-                      const TypeIcon = TYPE_ICON[lesson.type] ?? MenuBookOutlined;
                       const active = lesson.id === currentLessonId;
                       const lessonDone = lesson.status === "COMPLETED";
                       return (
@@ -336,7 +323,12 @@ export default function PlayerRail({
                               direction="row"
                               sx={{ alignItems: "center", gap: 0.5, mt: 0.25 }}
                             >
-                              <TypeIcon sx={{ fontSize: 13, color: "text.secondary" }} />
+                              <LessonTypeIcon
+                                type={lesson.type as LessonType}
+                                tile={false}
+                                size={13}
+                                sx={{ color: "text.secondary" }}
+                              />
                               <Typography variant="caption" sx={{ color: "text.secondary" }}>
                                 {labelForType(lesson.type, t)}
                                 {lesson.estimatedMinutes
