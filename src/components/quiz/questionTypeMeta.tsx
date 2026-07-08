@@ -1,53 +1,64 @@
 "use client";
 
+import { Box } from "@mui/material";
+import type { ComponentType } from "react";
+import { radius } from "@/styles/brand.config";
 import {
-  CheckBoxOutlined,
-  CompareArrowsOutlined,
-  PieChartOutlined,
-  RadioButtonChecked,
-  RuleOutlined,
-  ShortTextOutlined,
-} from "@mui/icons-material";
-import { Box, type SvgIconProps } from "@mui/material";
-import type { ReactNode } from "react";
-import { tokens } from "@/styles/color";
+  RadioDotIcon,
+  CheckSquareIcon,
+  TrueFalseIcon,
+  BlankIcon,
+  MatchIcon,
+  PieIcon,
+  type IconProps,
+} from "@/components/icons";
 
 type QPalette = "primary" | "info" | "secondary" | "success" | "error" | "warning";
 
 /**
- * Shared visual identity for each question type — a fixed palette + icon — so
- * the quiz editor cards and the lesson stats breakdown stay colour-consistent
- * and instantly recognisable.
+ * Shared visual identity for each question type — a fixed palette + custom
+ * line-icon — so the quiz editor cards and the lesson stats breakdown stay
+ * colour-consistent and instantly recognisable. Palette values are stable
+ * (the lesson-stats bar chart reads `.palette`); only the icon changed (D-164).
  */
 export const QUESTION_TYPE_META: Record<
   string,
-  { palette: QPalette; icon: (p: SvgIconProps) => ReactNode }
+  { palette: QPalette; Icon: ComponentType<IconProps> }
 > = {
-  SINGLE_CHOICE: { palette: "primary", icon: (p) => <RadioButtonChecked {...p} /> },
-  MULTIPLE_CHOICE: { palette: "info", icon: (p) => <CheckBoxOutlined {...p} /> },
-  TRUE_FALSE: { palette: "secondary", icon: (p) => <RuleOutlined {...p} /> },
-  FILL_BLANK: { palette: "success", icon: (p) => <ShortTextOutlined {...p} /> },
-  MATCHING: { palette: "error", icon: (p) => <CompareArrowsOutlined {...p} /> },
-  CHART: { palette: "warning", icon: (p) => <PieChartOutlined {...p} /> },
+  SINGLE_CHOICE: { palette: "primary", Icon: RadioDotIcon },
+  MULTIPLE_CHOICE: { palette: "info", Icon: CheckSquareIcon },
+  TRUE_FALSE: { palette: "secondary", Icon: TrueFalseIcon },
+  FILL_BLANK: { palette: "success", Icon: BlankIcon },
+  MATCHING: { palette: "error", Icon: MatchIcon },
+  CHART: { palette: "warning", Icon: PieIcon },
 };
 
-/** Soft-tinted square holding a question type's icon. */
+/** Soft-tinted square holding a question type's icon; tilts on hover (reduced-motion-gated). */
 export function QuestionTypeIcon({ type, size = 34 }: { type: string; size?: number }) {
   const meta = QUESTION_TYPE_META[type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
+  const Icon = meta.Icon;
   return (
     <Box
       sx={(theme) => ({
         width: size,
         height: size,
-        borderRadius: `${tokens.radius.sm}px`,
+        borderRadius: `${radius.sm}px`,
         display: "grid",
         placeItems: "center",
         flexShrink: 0,
         bgcolor: `rgba(${(theme.vars || theme).palette[meta.palette].mainChannel} / 0.12)`,
         color: `${meta.palette}.main`,
+        "& > svg": { transition: "transform 0.15s ease" },
+        "@media (hover: hover)": {
+          "&:hover > svg": { transform: "rotate(-4deg) scale(1.08)" },
+        },
+        "@media (prefers-reduced-motion: reduce)": {
+          "& > svg": { transition: "none" },
+          "&:hover > svg": { transform: "none" },
+        },
       })}
     >
-      {meta.icon({ sx: { fontSize: Math.round(size * 0.55) } })}
+      <Icon size={Math.round(size * 0.55)} />
     </Box>
   );
 }
