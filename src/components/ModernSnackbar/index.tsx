@@ -1,10 +1,5 @@
 "use client";
 
-import CheckCircleRoundedIcon from "@mui/icons-material/CheckCircleRounded";
-import CloseIcon from "@mui/icons-material/Close";
-import ErrorRoundedIcon from "@mui/icons-material/ErrorRounded";
-import InfoRoundedIcon from "@mui/icons-material/InfoRounded";
-import WarningRoundedIcon from "@mui/icons-material/WarningRounded";
 import {
   Box,
   IconButton,
@@ -13,17 +8,24 @@ import {
   useTheme,
   Portal,
   type SnackbarOrigin,
-  type SvgIconProps,
 } from "@mui/material";
 import type { ComponentType, ReactNode } from "react";
+import {
+  CheckCircleIcon,
+  XIcon,
+  AlertIcon,
+  HelpIcon,
+  type IconProps,
+} from "@/components/icons";
+import { radius } from "@/styles/brand.config";
 
 export type ModernSnackbarSeverity = "success" | "error" | "warning" | "info";
 
-const SEVERITY_ICON: Record<ModernSnackbarSeverity, ComponentType<SvgIconProps>> = {
-  success: CheckCircleRoundedIcon,
-  error: ErrorRoundedIcon,
-  warning: WarningRoundedIcon,
-  info: InfoRoundedIcon,
+const SEVERITY_ICON: Record<ModernSnackbarSeverity, ComponentType<IconProps>> = {
+  success: CheckCircleIcon,
+  error: XIcon,
+  warning: AlertIcon,
+  info: HelpIcon,
 };
 
 interface ModernSnackbarProps {
@@ -43,8 +45,8 @@ interface ModernSnackbarProps {
 /**
  * ModernSnackbar — a self-contained floating toast. Wraps MUI's Snackbar with a
  * severity-coloured, rounded content surface (replaces the Snackbar + Alert
- * combo). Matches the repo's modern treatment: pill radius, soft shadow, a
- * leading severity icon and an optional close button.
+ * combo). Playful-Editorial: radius.md, soft shadow, a leading custom severity
+ * icon and an optional close button.
  */
 export default function ModernSnackbar({
   open,
@@ -70,7 +72,7 @@ export default function ModernSnackbar({
         <SnackbarContent
           sx={{
             flexWrap: "nowrap",
-            borderRadius: "16px",
+            borderRadius: `${radius.md}px`,
             px: 2,
             backgroundColor: palette.main,
             color: palette.contrastText,
@@ -80,7 +82,7 @@ export default function ModernSnackbar({
           }}
           message={
             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <Icon fontSize="small" sx={{ flexShrink: 0 }} />
+              <Icon size={18} sx={{ flexShrink: 0 }} />
               <Box component="span" sx={{ minWidth: 0 }}>
                 {message}
               </Box>
@@ -94,7 +96,7 @@ export default function ModernSnackbar({
                 onClick={onClose}
                 sx={{ color: "inherit", ml: 1 }}
               >
-                <CloseIcon sx={{ fontSize: 18 }} />
+                <XIcon size={18} />
               </IconButton>
             ) : undefined
           }

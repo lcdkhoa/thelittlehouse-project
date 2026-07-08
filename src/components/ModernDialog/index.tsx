@@ -1,7 +1,8 @@
 "use client";
 
-import CloseIcon from "@mui/icons-material/Close";
 import { Box, Dialog, IconButton, Typography, type Breakpoint } from "@mui/material";
+import { XIcon } from "@/components/icons";
+import { radius } from "@/styles/brand.config";
 
 interface ModernDialogProps {
   open: boolean;
@@ -21,8 +22,8 @@ interface ModernDialogProps {
 
 /**
  * ModernDialog — shared dialog shell with three regions: header (title),
- * content (children) and footer (controls). Styled to match the repo's indigo
- * palette and dark-mode treatment (rounded corners, accent bar, soft borders).
+ * content (children) and footer (controls). Pine palette, light-only: rounded
+ * corners (radius.lg), soft border + primary-tinted glow (Playful-Editorial §6).
  */
 export default function ModernDialog({
   open,
@@ -50,6 +51,7 @@ export default function ModernDialog({
               display: "flex",
               flexDirection: "column",
               maxHeight: "calc(100% - 64px)",
+              borderRadius: `${radius.lg}px`,
               border: `1px solid ${p.divider}`,
               backgroundImage: "none",
               background: `linear-gradient(145deg, ${p.background.paper} 0%, ${p.background.body} 100%)`,
@@ -90,7 +92,7 @@ export default function ModernDialog({
             size="small"
             sx={{ color: "text.secondary", mr: -0.5 }}
           >
-            <CloseIcon sx={{ fontSize: 18 }} />
+            <XIcon size={18} />
           </IconButton>
         )}
       </Box>
