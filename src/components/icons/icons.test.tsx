@@ -27,6 +27,17 @@ import StackIcon from "./StackIcon";
 import SproutIcon from "./SproutIcon";
 import PencilIcon from "./PencilIcon";
 import SparkleIcon from "./SparkleIcon";
+import SearchIcon from "./SearchIcon";
+import EyeIcon from "./EyeIcon";
+import TrashIcon from "./TrashIcon";
+import GearIcon from "./GearIcon";
+import ExternalLinkIcon from "./ExternalLinkIcon";
+import ChartBarIcon from "./ChartBarIcon";
+import GripIcon from "./GripIcon";
+import PlusIcon from "./PlusIcon";
+import FolderIcon from "./FolderIcon";
+import PublishIcon from "./PublishIcon";
+import RestoreIcon from "./RestoreIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -114,5 +125,32 @@ describe("icon batch C", () => {
     // matchMedia is undefined here → useReducedMotion returns false → animation on.
     const { container } = renderWithProviders(<FlameIcon animate="flicker" />);
     expect(container.querySelector("svg")).toHaveAttribute("data-animate", "flicker");
+  });
+});
+
+const BATCH_D: Array<[string, IconComp, string]> = [
+  ["search", SearchIcon, "m21 21-4-4"],
+  ["eye", EyeIcon, "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"],
+  ["trash", TrashIcon, "M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"],
+  ["gear", GearIcon, "M19 12a7 7 0 0 0-.1-1.2"],
+  ["external-link", ExternalLinkIcon, "M14 4h6v6"],
+  ["chart-bar", ChartBarIcon, "M8 19v-6M12 19V8M16 19v-9"],
+  ["grip", GripIcon, 'cx="9" cy="6"'],
+  ["plus", PlusIcon, "M12 5v14M5 12h14"],
+  ["folder", FolderIcon, "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"],
+  ["publish", PublishIcon, "M12 3v12M8 7l4-4 4 4"],
+  ["restore", RestoreIcon, "M4 12a8 8 0 1 1 2.3 5.6"],
+];
+
+describe("icon batch D (course authoring)", () => {
+  it.each(BATCH_D)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 38 across four batches", () => {
+    expect(BATCH_A.length + BATCH_B.length + BATCH_C.length + BATCH_D.length).toBe(38);
   });
 });

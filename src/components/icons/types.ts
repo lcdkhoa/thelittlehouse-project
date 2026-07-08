@@ -40,4 +40,15 @@ export type IconName =
   | "chevron"
   | "sprout"
   | "pencil"
-  | "sparkle";
+  | "sparkle"
+  | "search"
+  | "eye"
+  | "trash"
+  | "gear"
+  | "external-link"
+  | "chart-bar"
+  | "grip"
+  | "plus"
+  | "folder"
+  | "publish"
+  | "restore";
