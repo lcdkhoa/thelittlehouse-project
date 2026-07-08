@@ -164,4 +164,15 @@ describe("CourseEditor module tree (Batch C)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Delete module" }));
     expect(await screen.findByText(/and all its lessons/i)).toBeInTheDocument();
   });
+
+  it("marks the lesson readiness dot ready when the lesson has content", () => {
+    const { container } = renderEditor(moduleFixture(), { l1: true });
+    expect(container.querySelector('[data-ready="true"]')).not.toBeNull();
+    expect(container.querySelector('[data-ready="false"]')).toBeNull();
+  });
+
+  it("marks the lesson readiness dot not-ready when the lesson is empty", () => {
+    const { container } = renderEditor(moduleFixture(), { l1: false });
+    expect(container.querySelector('[data-ready="false"]')).not.toBeNull();
+  });
 });

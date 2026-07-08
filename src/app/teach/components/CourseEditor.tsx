@@ -1718,9 +1718,21 @@ function SortableLessonRow({
         bgcolor: isDragging ? "action.hover" : "transparent",
         "&:hover": { bgcolor: "action.hover" },
         "&:hover .lesson-actions": { opacity: 1 },
+        "&:focus-within .lesson-actions": { opacity: 1 },
       }}
     >
       <DragHandle attributes={attributes} listeners={listeners} label={dragLabel} />
+      {/* Readiness dot: leaf when the lesson has content, faint when still empty. */}
+      <Box
+        data-ready={incomplete ? "false" : "true"}
+        sx={{
+          width: 8,
+          height: 8,
+          flexShrink: 0,
+          borderRadius: "50%",
+          bgcolor: incomplete ? "action.disabled" : "success.main",
+        }}
+      />
       <LessonTypeIcon type={lesson.type} />
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
@@ -1731,13 +1743,7 @@ function SortableLessonRow({
         </Typography>
       </Box>
       {incomplete ? (
-        <Chip
-          size="small"
-          color="warning"
-          variant="outlined"
-          label={incompleteLabel}
-          sx={{ height: 22, fontSize: 11, flexShrink: 0 }}
-        />
+        <ModernChip tone="warning" label={incompleteLabel} sx={{ flexShrink: 0 }} />
       ) : null}
       <Stack
         direction="row"
@@ -1747,12 +1753,12 @@ function SortableLessonRow({
       >
         <Tooltip title={editLabel}>
           <IconButton size="small" component={Link} href={`/teach/lessons/${lesson.id}`}>
-            <EditOutlined fontSize="small" />
+            <PencilIcon size={18} />
           </IconButton>
         </Tooltip>
         <Tooltip title={deleteLabel}>
           <IconButton size="small" color="error" onClick={onDelete}>
-            <DeleteOutlined fontSize="small" />
+            <TrashIcon size={18} />
           </IconButton>
         </Tooltip>
       </Stack>
