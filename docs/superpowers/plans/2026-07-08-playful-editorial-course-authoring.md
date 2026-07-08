@@ -626,15 +626,57 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
 
 ## Batch D — Lesson editor shell
 
-**Status: outline — expand after the Batch C checkpoint.**
+**Status: EXPANDED (post-C-checkpoint, 2026-07-08). Ready to execute.**
 
-**Files:** `src/app/teach/components/LessonEditor.tsx` (header/breadcrumb/meta-fields/save-publish chrome only — **not** the BlockEditor canvas).
+**Target file:** `src/app/teach/components/LessonEditor.tsx` (1357 lines). Verified line map:
+- Imports: MUI icons block 3–16; MUI `{ Box, Button, Chip, Fab, …, Badge }` 17–30. `import { tokens } from "@/styles/color"` already present (47) → `tokens.radius.pill` usable.
+- **Header chrome (in scope):** `ModernBreadcrumb` 500–513 (already the shared primitive — unchanged); masthead `Stack` 514–583: title `Typography` 525–534, **type `Chip`** 535–540, module subline 542–544; action `Stack` 546–582 with the **Details `Button`** (outlined, `Badge`+`TuneOutlined`, opens `setInfoOpen(true)`) 547–571 and the **Preview `Button`** (`component={Link}`, `target="_blank"`, `endIcon={<OpenInNew/>}`) 572–581.
+- **Meta drawer footer (in scope, "save controls"):** `ModernFormDrawer` footer 677–691 — Delete `Button color="error"` 679–681, Close `Button variant="outlined"` 683–685, SaveMeta `Button variant="contained"` (`disabled={busy||!metaDirty}`) 686–688.
+- **Out of scope (canvas / content-adjacent):** the per-type `StatStrip`s 585–664 and their MUI stat icons (`SubjectOutlined`/`ScheduleOutlined`/`ImageOutlined`/`SmartDisplayOutlined`/`FactCheckOutlined`/`EmojiEventsOutlined`); `VideoPreview` helper 1243–1357 + its `Button`s/icons; the `Fab` scroll-to-top 1137–1159 (`KeyboardArrowUp`); the drawer *fields* (autosave `LockOutlined`/`AutoFixHighOutlined`); the `confirmDelete`/`leaveDialog` **destructive** footers 992–1045; `BlockEditor`/`QuizEditor`/`AssignmentConfigPanel`/`VideoUrlDialog` children. These keep their MUI icons/Buttons this batch.
 
-**Scope (from spec §4.4):** MUI `Button`→`ModernButton`, MUI icons→custom set, token radii on header/meta panels. Lightest touch; no canvas recompose.
+**Scope decision (chrome-only, aligned with spec §4.4 "lightest touch" + shipped precedent):**
+1. Restyle only the **header action row + type chip + drawer footer save controls**. No layout recompose; no new icons; no new i18n keys (all copy already keyed).
+2. Icon swaps limited to chrome: `TuneOutlined`→`GearIcon`, `OpenInNew`→`ExternalLinkIcon` (both already exported from `@/components/icons`, Batch A).
+3. **Destructive buttons stay MUI `Button color="error"`** — matches the shipped `CourseEditor.tsx` precedent (its `leaveDialog`/delete-confirm footers were left as MUI error Buttons through Batch B/C). So LessonEditor's drawer **Delete**, the `confirmDelete` dialog, and the `leaveDialog` keep MUI error Buttons. Only the non-destructive Close + SaveMeta swap.
+4. The per-type `StatStrip` icons, `VideoPreview`, and the `Fab` **intentionally keep MUI icons** — restyling them needs net-new icons (word-count/image/video-source/quiz glyphs), which contradicts "lightest touch." Flag this at the checkpoint; owner may request a follow-up icon batch.
 
-**Tests:** save/publish controls fire their handlers; guard that the BlockEditor host still mounts.
+**Test wiring** (mirror `CourseEditor.test.tsx`): `vi.mock("nextjs-toploader/app", …)`; `vi.mock("@/contexts/EntitlementContext", …)` (LessonEditor calls `useFeature(FEATURES.AUTOSAVE)` + `useEntitlements()`); `vi.mock("pdfjs-dist", …)` (defensive); **stub the heavy children** — `vi.mock("@/components/BlockEditor/BlockEditor", () => ({ default: () => <div data-testid="block-editor" /> }))`, plus `./QuizEditor`, `./AssignmentConfigPanel`, `@/components/Media/VideoUrlDialog` as trivial stubs (keeps the test fast + focused on chrome). Wrap render in `SnackbarProvider`; `renderWithProviders(node, { locale: "en" })`. `lessonFixture(overrides)` returns a full `LessonData` (all 13 fields — `id/title/type/optional/estimatedMinutes/videoUrl/completionRule/completionThreshold/completionEnforced/sectionId/moduleTitle/courseId/courseSlug`); pass `sections={[]}`. `ModernButton` sets `data-variant` on its root `<Button>` → assert it for a genuine red→green on each swap. Capture the **real** vitest exit code to a file, never pipe to `tail` (gotcha 4).
 
-**Gate:** full suite + lint + build green → owner checkpoint → **course-authoring surface complete**; update D-163 status + the epic memory.
+### Task D1: Header controls — Details/Preview `ModernButton` + type `ModernChip` + icon swaps
+
+**Files:** modify `LessonEditor.tsx`; create `src/app/teach/components/LessonEditor.test.tsx`.
+
+- [ ] **Step 1 — failing test.** Create `LessonEditor.test.tsx` with the mocks above + `lessonFixture`. Tests:
+  - `renders the lesson type chip` → `getByText("Reading")` (READING fixture, `teach.lessonType.reading.label`).
+  - `Details opens the info drawer` → `getByRole("button", { name: /details/i })` → **`toHaveAttribute("data-variant", "secondary")`** (RED pre-change) → `await userEvent.click` → `getByText(<drawer basics section title>)` (`teach.lesson.sectionBasic`, drawer-only text).
+  - `Preview is an external link` → `getByRole("link", { name: /preview/i })` has `href` containing `/courses/lh-course/learn?lesson=` + `target="_blank"` + **`data-variant="primary"`** (RED pre-change).
+  - `mounts the BlockEditor host for a reading lesson` → `getByTestId("block-editor")`.
+  Run `npx vitest run src/app/teach/components/LessonEditor.test.tsx ; echo $? > /tmp/led_exit` then read `/tmp/led_exit` — expect FAIL (the two `data-variant` assertions).
+- [ ] **Step 2 — implement.** In `LessonEditor.tsx`:
+  - Imports: drop `TuneOutlined`, `OpenInNew` from the `@mui/icons-material` block; drop `Badge` from the `@mui/material` block; drop `Chip` from `@mui/material` (used only at 535). Add `import ModernButton from "@/components/ModernButton";`, `import ModernChip from "@/components/ModernChip";`, and `import { GearIcon, ExternalLinkIcon } from "@/components/icons";`. Keep MUI `Button` (still used by the destructive footers + VideoPreview).
+  - **Type chip** (535–540) → `<ModernChip label={t(\`teach.lessonType.${type.toLowerCase()}.label\`)} />` (neutral tone; drop `variant="outlined"`/`sx`).
+  - **Details** (547–571) → `<ModernButton buttonVariant="secondary" size="small" startIcon={<GearIcon size={18} />} onClick={() => setInfoOpen(true)}>{t("teach.lesson.details")}{hasAttemptedLeave && changedCount > 0 ? <Box component="span" sx={{ ml: 0.75, px: 0.5, minWidth: 16, display: "inline-block", textAlign: "center", borderRadius: \`${tokens.radius.pill}px\`, bgcolor: "warning.main", color: "warning.contrastText", fontSize: 10, lineHeight: "16px" }}>{changedCount}</Box> : null}</ModernButton>` — count adornment copied verbatim from the shipped `CourseEditor.tsx` Settings button (596–623).
+  - **Preview** (572–581) → `<ModernButton component={Link} href={…same…} target="_blank" buttonVariant="primary" size="small" endIcon={<ExternalLinkIcon size={18} />}>{t("teach.common.preview")}</ModernButton>` (keep the exact `href`).
+- [ ] **Step 3 — green.** vitest (capture exit) PASS; `npx eslint src/app/teach/components/LessonEditor.tsx` clean.
+- [ ] **Step 4 — commit.** `feat(ui): LessonEditor header — ModernButton Details/Preview + ModernChip type + Gear/ExternalLink icons (D-163 Batch D)`
+
+### Task D2: Drawer footer save controls → `ModernButton`
+
+**Files:** modify `LessonEditor.tsx`; extend `LessonEditor.test.tsx`.
+
+- [ ] **Step 1 — failing/guard test.** Add: open the drawer (click Details), then:
+  - `save-meta button is disabled when nothing changed` → `getByRole("button", { name: /save/i })` (`teach.lesson.saveMeta`) is `disabled` **and** `toHaveAttribute("data-variant", "primary")` (RED pre-change).
+  - `delete opens the confirm dialog` → click `getByRole("button", { name: /delete/i })` (drawer footer `teach.lesson.deleteButton`) → `getByText(<deleteConfirm text>)` (`teach.lesson.deleteConfirm`). (Guards the destructive flow — Delete stays MUI error.)
+  Run (capture exit) — RED on the `data-variant` assertion.
+- [ ] **Step 2 — implement.** In the `ModernFormDrawer` footer (677–691): Close (683–685) → `<ModernButton buttonVariant="ghost" onClick={() => setInfoOpen(false)} disabled={busy}>{t("common.close")}</ModernButton>`; SaveMeta (686–688) → `<ModernButton buttonVariant="primary" onClick={saveMeta} disabled={busy || !metaDirty}>{t("teach.lesson.saveMeta")}</ModernButton>`. **Leave the Delete `Button color="error"` (679–681) as-is** (destructive precedent). Leave `confirmDelete`/`leaveDialog` footers unchanged.
+- [ ] **Step 3 — green.** vitest (capture exit) + eslint clean.
+- [ ] **Step 4 — commit.** `feat(ui): LessonEditor drawer footer — ModernButton Close/Save (D-163 Batch D)`
+
+### Batch D gate
+
+- [ ] Full suite `npm run test` green (1153 + new LessonEditor tests). Capture the real exit code (gotcha 4) — never pipe vitest to `tail`.
+- [ ] `npm run lint` + `npm run build` green.
+- [ ] **Owner checkpoint** — owner eyeballs the `/teach` lesson editor live; flag the intentionally-retained MUI stat-strip/VideoPreview/Fab icons. On approval → **course-authoring surface complete**: update **D-163** status in `docs/learning-platform-redesign.md` + the `ui-rebuild-playful-editorial` memory.
 
 ---
 
