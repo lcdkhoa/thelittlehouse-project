@@ -16,7 +16,6 @@ import {
   PublicOutlined,
   RestartAltOutlined,
   RocketLaunchOutlined,
-  ScheduleOutlined,
   CampaignOutlined,
   PeopleOutlined,
   VideocamOutlined,
@@ -90,6 +89,8 @@ import {
   LockIcon,
   ClockIcon,
   GripIcon,
+  PencilIcon,
+  TrashIcon,
 } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
@@ -131,7 +132,7 @@ type Module = SafeCourseDetail["modules"][number];
 type Lesson = Module["lessons"][number];
 type Section = Module["sections"][number];
 type LessonType = (typeof LESSON_TYPES)[number];
-type PaletteKey = "primary" | "secondary" | "success" | "error" | "info";
+type PaletteKey = "primary" | "secondary" | "success" | "error" | "info" | "warning";
 
 // Lesson-type identity (icon + palette per "room") is the shared LessonTypeIcon
 // primitive, imported above — one source across the editor and the player rail.
@@ -1277,23 +1278,17 @@ export default function CourseEditor({
                       chips={
                         <>
                           {mod.hasPassword ? (
-                            <Chip
-                              size="small"
-                              color="warning"
-                              variant="outlined"
-                              icon={<LockOutlined sx={{ fontSize: 14 }} />}
+                            <ModernChip
+                              tone="warning"
+                              icon={<LockIcon size={14} />}
                               label={t("teach.module.passwordChip")}
-                              sx={{ height: 22 }}
                             />
                           ) : null}
                           {mod.availableFrom || mod.availableUntil ? (
-                            <Chip
-                              size="small"
-                              color="info"
-                              variant="outlined"
-                              icon={<ScheduleOutlined sx={{ fontSize: 14 }} />}
+                            <ModernChip
+                              tone="info"
+                              icon={<ClockIcon size={14} />}
                               label={t("teach.module.scheduleChip")}
-                              sx={{ height: 22 }}
                             />
                           ) : null}
                         </>
@@ -1600,7 +1595,7 @@ function SortableModuleCard({
     id,
     disabled: busy,
   });
-  const accent: PaletteKey = locked ? "secondary" : "primary";
+  const accent: PaletteKey = locked ? "warning" : "primary";
 
   return (
     <Paper
@@ -1664,12 +1659,12 @@ function SortableModuleCard({
         >
           <Tooltip title={editLabel}>
             <IconButton size="small" onClick={onEdit}>
-              <EditOutlined fontSize="small" />
+              <PencilIcon size={18} />
             </IconButton>
           </Tooltip>
           <Tooltip title={deleteLabel}>
             <IconButton size="small" color="error" onClick={onDelete}>
-              <DeleteOutlined fontSize="small" />
+              <TrashIcon size={18} />
             </IconButton>
           </Tooltip>
         </Stack>

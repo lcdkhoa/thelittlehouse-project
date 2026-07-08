@@ -110,7 +110,7 @@ describe("CourseEditor action bar (Batch B)", () => {
   });
 });
 
-const moduleFixture = () =>
+const moduleFixture = (modOverrides: Record<string, unknown> = {}) =>
   courseFixture({
     modules: [
       {
@@ -134,6 +134,7 @@ const moduleFixture = () =>
             videoUrl: null,
           },
         ],
+        ...modOverrides,
       },
     ],
   });
@@ -149,5 +150,18 @@ describe("CourseEditor summary + readiness (Batch B)", () => {
     renderEditor(moduleFixture(), { l1: false });
     expect(screen.getByText("Completeness")).toBeInTheDocument();
     expect(screen.getByText("0/1 lessons have content")).toBeInTheDocument();
+  });
+});
+
+describe("CourseEditor module tree (Batch C)", () => {
+  it("renders the password gating chip on a locked module", () => {
+    renderEditor(moduleFixture({ hasPassword: true }), { l1: true });
+    expect(screen.getByText("Password")).toBeInTheDocument();
+  });
+
+  it("opens the delete confirm dialog from the module trash action", async () => {
+    renderEditor(moduleFixture(), { l1: true });
+    await userEvent.click(screen.getByRole("button", { name: "Delete module" }));
+    expect(await screen.findByText(/and all its lessons/i)).toBeInTheDocument();
   });
 });
