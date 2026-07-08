@@ -12,7 +12,7 @@ import { Box, Button, Chip, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import type { ComponentType } from "react";
 import type { SvgIconProps } from "@mui/material";
-import ActionButton from "@/components/Buttons/ActionButton";
+import ModernButton from "@/components/ModernButton";
 import { AUTH } from "@/configs/constants";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
 import { formatVnd } from "@/utils/format";
@@ -317,9 +317,9 @@ export default function MarketingSections({
             {t("landing.cta.body")}
           </Typography>
           <Link href={AUTH.routes.signUp} style={{ textDecoration: "none" }}>
-            <ActionButton
+            <ModernButton
               buttonVariant="primary"
-              endIcon={<ArrowForward />}
+              withArrow
               sx={(theme) => {
                 const p = (theme.vars || theme).palette;
                 return {
@@ -333,7 +333,7 @@ export default function MarketingSections({
               }}
             >
               {t("landing.cta.button")}
-            </ActionButton>
+            </ModernButton>
           </Link>
         </Box>
       </Box>

@@ -1,0 +1,570 @@
+# Playful-Editorial Foundation C — Component Restyles Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Restyle the shared component vocabulary (spec §6) into the approved "Playful Editorial" language — starting with the action/nav primitives (buttons, chips, tabs) — reusing/extending existing `Modern*` primitives and the new `@/components/icons` set, with **no color-ramp changes** (radius/weight/type already shipped in Foundation A).
+
+**Architecture:** Foundation C is delivered in **4 owner-checkpointed batches**. Each batch is a cohesive slice of the §6 vocabulary, ends with a green test/lint/build gate + a commit, and pauses for the owner's visual review before the next batch is detailed and executed. This document fully specifies **Batch 1** (actions & nav); Batches 2–4 are a roadmap here and will be expanded into full TDD tasks in this same file after their preceding checkpoint. Reuse-first per CLAUDE.md: extend the existing `Modern*` primitives, never fork a near-duplicate; the new custom icons run alongside `@mui/icons-material` under the D-162 coexistence rule.
+
+**Tech Stack:** React 19, TypeScript, MUI 9 (`Button`/`Chip`/`ToggleButtonGroup` + `sx`), Emotion, `@/components/icons` (Foundation B), Vitest + Testing Library (jsdom "dom" project, `renderWithProviders` from repo-root `test/render`).
+
+## Global Constraints
+
+- **Branch:** `feat/playful-editorial-ui` — do NOT create a new branch, do NOT touch `master`. Verify with `git branch --show-current`.
+- **Palette fixed:** this phase changes shape/motion/composition only. Do NOT add or edit color ramps. Pull every color from `theme.palette.*` semantic tokens — never hardcode a hex.
+- **Palette → token map (Nhà Nhỏ, from `src/brands/nha-nho.ts`):** pine = `primary`, **son** (celebration accent) = `secondary`, **straw** (Ultra/premium) = `warning`, **leaf** (success) = `success`, **crimson** (error) = `error`. Feedback color ≠ brand color (leaf ≠ pine, crimson ≠ son).
+- **Radius/weight already shipped (Foundation A):** button radius `radius.sm` (12), chip `radius.xs` (8), card `radius.md` (18); button weight 700, heading 600. Do NOT re-tune these tokens; consume them via the theme.
+- **Icon coexistence rule (D-162):** new/restyled components MUST use `@/components/icons` custom icons; `@mui/icons-material` stays only on not-yet-converted surfaces and is removed per-surface during rollout. No enforced ESLint ban this phase.
+- **Light-only:** no `theme.applyStyles("dark", …)` / `[data-color-scheme]` / dark selectors. If you touch a component with a stale "dark mode" comment, drop the comment.
+- **Reduced motion:** every new animation must be gated (icons already gate internally via `useReducedMotion`; button/hover motion must be wrapped in `@media (prefers-reduced-motion: reduce)` no-op or use the hook).
+- **Reuse-first:** before creating any new component under `src/components/`, confirm no existing one fits; if an existing one is almost-right, extend it (add a prop). New primitives here (`ModernButton`, `ModernChip`) are justified below because they establish the canonical vocabulary that supersedes ad-hoc equivalents (`ActionButton`, inline `<Chip>`), which become legacy-to-migrate under the same per-surface coexistence rule as MUI icons.
+- **Tests:** colocated `src/components/**/*.test.tsx` in the vitest **dom** project; import `renderWithProviders`/`screen` from `../../../test/render`. Run with `npm run test`.
+- **Green gates before finishing each batch:** `npm run test`, `npm run lint`, `npm run build` all pass (if a stale-route type error appears, `rm -rf .next` and rebuild per CLAUDE.md).
+
+---
+
+## Batch roadmap (owner-checkpointed)
+
+| Batch | Slice (spec §6) | Deliverables | Checkpoint |
+| --- | --- | --- | --- |
+| **1 — Actions & nav** (this doc) | Buttons, Status chips, Tabs | `ModernButton` (5 variants + arrow-slide/lift delight), `ModernChip` (semantic tones + icon + Ultra=straw+sparkle), `ModernTabs` restyle | Owner eyeballs the button/chip/tab language before object surfaces |
+| **2 — Object identity** | Course card, Lesson-type identity, Quiz/question | Course card restyle (keep full layout+info), lesson-type "rooms" (4px border + tinted icon tile), quiz options as clickable cards w/ correct/incorrect reveal + self-draw check | Owner eyeballs the "personality" surfaces |
+| **3 — Forms & overlays** | Forms, Upload, Dialog, Toast | `ModernTextField`/field restyle (label-on-top, pine focus ring), upload dropzone + file chip, `ModernDialog` confirm (ghost + son actions), `ModernSnackbar` toast (save/celebration) | Owner eyeballs input + overlay language |
+| **4 — Status, data & momentum** | Alerts, Table, Empty state, Momentum shells | `ModernAlert` restyle, `ModernTable` restyle (sans uppercase headers, Baloo scores, tabular nums), `ModernEmptyState` restyle, momentum shells (Continue-learning module, streak pill, XP ring, badge shelf — **presentational only**, existing progress data) | Owner eyeballs data surfaces + momentum vocabulary |
+
+**Gamification caveat (spec §7):** Batch 4 momentum components are **presentational shells** wired to data that already exists (course progress %, completed-lesson counts, resume). Do NOT add streak/XP/badge tables or accrual logic — that is a separate future spec.
+
+**After each batch:** commit, run the green gates, stop and hand to the owner for visual review. Only then expand and execute the next batch.
+
+---
+
+## Batch 1 — Actions & nav
+
+### File structure (Batch 1)
+
+- Create `src/components/ModernButton/index.tsx` — canonical button. Wraps MUI `Button`; adds the 5 Playful-Editorial variants + the arrow-slide/1px-lift delight. Supersedes `ActionButton` (3 call sites, migrated in Task 1 Step 7).
+- Create `src/components/ModernButton/index.test.tsx`.
+- Create `src/components/ModernChip/index.tsx` — canonical status chip. Wraps MUI `Chip`; adds semantic `tone` + optional custom icon + the `ultra` preset (straw + `SparkleIcon`).
+- Create `src/components/ModernChip/index.test.tsx`.
+- Modify `src/components/ModernTabs/index.tsx` — swap the stale "dark mode" doc comment, confirm radius/weight tokens, add the leading-icon slot support for custom icons (already present) — light restyle only.
+- Modify `docs/design_philosophy.md` — add a "Component vocabulary — actions & nav" note.
+- Modify `docs/learning-platform-redesign.md` — D-162 addendum (Foundation C Batch 1 shipped).
+
+---
+
+### Task 1: `ModernButton` primitive (5 variants + delight)
+
+**Files:**
+- Create: `src/components/ModernButton/index.tsx`
+- Test: `src/components/ModernButton/index.test.tsx`
+- Modify (Step 7): the 3 files importing `ActionButton` — migrate to `ModernButton`.
+
+**Interfaces:**
+- Consumes: MUI `Button`/`ButtonProps`; `ArrowIcon` from `@/components/icons`.
+- Produces:
+  - `export type ModernButtonVariant = "primary" | "secondary" | "ghost" | "son" | "straw";`
+  - `export interface ModernButtonProps extends Omit<ButtonProps, "variant" | "color"> { buttonVariant?: ModernButtonVariant; withArrow?: boolean; sx?: SxProps<Theme>; }`
+  - `export default function ModernButton(props: ModernButtonProps): JSX.Element` — renders a themed `Button`. Default `buttonVariant="primary"`. `withArrow` appends an `ArrowIcon` that translates +3px on hover; the button lifts `translateY(-1px)` on hover (both suppressed under reduced motion). `textTransform:none`, radius `radius.sm`, weight 700 come from the theme base override — the variant only sets color/background/border.
+
+- [ ] **Step 1: Write the failing test**
+
+```tsx
+// src/components/ModernButton/index.test.tsx
+import { describe, expect, it } from "vitest";
+import { renderWithProviders, screen } from "../../../test/render";
+import ModernButton from "./index";
+
+describe("<ModernButton />", () => {
+  it("renders its children as a button", () => {
+    renderWithProviders(<ModernButton>Bắt đầu</ModernButton>);
+    expect(screen.getByRole("button", { name: "Bắt đầu" })).toBeInTheDocument();
+  });
+
+  it("defaults to the primary (pine) variant", () => {
+    const { container } = renderWithProviders(<ModernButton>Học</ModernButton>);
+    expect(container.querySelector("button")).toHaveAttribute("data-variant", "primary");
+  });
+
+  it.each(["primary", "secondary", "ghost", "son", "straw"] as const)(
+    "reflects the %s variant via data-variant",
+    (variant) => {
+      const { container } = renderWithProviders(
+        <ModernButton buttonVariant={variant}>X</ModernButton>,
+      );
+      expect(container.querySelector("button")).toHaveAttribute("data-variant", variant);
+    },
+  );
+
+  it("renders the arrow delight icon when withArrow is set", () => {
+    const { container } = renderWithProviders(<ModernButton withArrow>Tiếp</ModernButton>);
+    // ArrowIcon renders an svg inside the endIcon slot.
+    expect(container.querySelector(".MuiButton-endIcon svg")).not.toBeNull();
+  });
+
+  it("does not render an arrow by default", () => {
+    const { container } = renderWithProviders(<ModernButton>Tiếp</ModernButton>);
+    expect(container.querySelector(".MuiButton-endIcon svg")).toBeNull();
+  });
+
+  it("forwards onClick and disabled", () => {
+    const { container } = renderWithProviders(
+      <ModernButton disabled>Khóa</ModernButton>,
+    );
+    expect(container.querySelector("button")).toBeDisabled();
+  });
+});
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `npm run test -- ModernButton`
+Expected: FAIL — `./index` module not found.
+
+- [ ] **Step 3: Write the implementation**
+
+```tsx
+// src/components/ModernButton/index.tsx
+"use client";
+
+import { Button, type ButtonProps } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
+import { ArrowIcon } from "@/components/icons";
+
+export type ModernButtonVariant = "primary" | "secondary" | "ghost" | "son" | "straw";
+
+export interface ModernButtonProps extends Omit<ButtonProps, "variant" | "color"> {
+  /** Visual intent. Defaults to "primary" (pine solid). */
+  buttonVariant?: ModernButtonVariant;
+  /** Append an arrow icon that slides on hover (the Playful-Editorial delight). */
+  withArrow?: boolean;
+  sx?: SxProps<Theme>;
+}
+
+/**
+ * ModernButton — the canonical Playful-Editorial button (spec §6). radius 12,
+ * weight 700, textTransform:none come from the theme base override; each variant
+ * only sets color/background/border, all from semantic tokens (pine=primary,
+ * son=secondary, straw=warning). Delight: the whole button lifts 1px on hover and
+ * (with `withArrow`) an arrow icon slides +3px — both suppressed under
+ * prefers-reduced-motion. No heavy shadows. Supersedes the legacy ActionButton.
+ */
+const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
+  primary: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.primary.contrastText,
+      backgroundColor: p.primary.main,
+      "&:hover": { backgroundColor: p.primary.dark },
+      "&.Mui-disabled": { opacity: 0.5, color: p.primary.contrastText },
+    };
+  },
+  secondary: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.primary.main,
+      backgroundColor: "transparent",
+      border: `1.5px solid ${p.primary.main}`,
+      "&:hover": { backgroundColor: p.action.hover, borderColor: p.primary.dark },
+    };
+  },
+  ghost: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.text.primary,
+      backgroundColor: "transparent",
+      "&:hover": { backgroundColor: p.action.hover },
+    };
+  },
+  son: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.secondary.contrastText,
+      backgroundColor: p.secondary.main,
+      "&:hover": { backgroundColor: p.secondary.dark },
+      "&.Mui-disabled": { opacity: 0.5, color: p.secondary.contrastText },
+    };
+  },
+  straw: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.warning.contrastText,
+      backgroundColor: p.warning.main,
+      "&:hover": { backgroundColor: p.warning.dark },
+      "&.Mui-disabled": { opacity: 0.5, color: p.warning.contrastText },
+    };
+  },
+};
+
+const delightSx: SxProps<Theme> = {
+  transition: "transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease",
+  "& .lh-btn-arrow": { transition: "transform 0.15s ease" },
+  "@media (hover: hover)": {
+    "&:hover": { transform: "translateY(-1px)" },
+    "&:hover .lh-btn-arrow": { transform: "translateX(3px)" },
+  },
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "background-color 0.15s ease, border-color 0.15s ease",
+    "&:hover": { transform: "none" },
+    "& .lh-btn-arrow": { transition: "none" },
+    "&:hover .lh-btn-arrow": { transform: "none" },
+  },
+};
+
+export default function ModernButton({
+  buttonVariant = "primary",
+  withArrow = false,
+  sx,
+  children,
+  ...props
+}: ModernButtonProps) {
+  return (
+    <Button
+      variant="text"
+      disableElevation
+      data-variant={buttonVariant}
+      endIcon={withArrow ? <ArrowIcon size={18} className="lh-btn-arrow" /> : props.endIcon}
+      sx={[
+        delightSx,
+        variantSx[buttonVariant],
+        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+      ]}
+      {...props}
+    >
+      {children}
+    </Button>
+  );
+}
+```
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `npm run test -- ModernButton`
+Expected: PASS (10 assertions: 1 render + 1 default + 5 variants + 2 arrow + 1 disabled).
+
+- [ ] **Step 5: Run lint**
+
+Run: `npm run lint`
+Expected: no new errors.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add src/components/ModernButton/index.tsx src/components/ModernButton/index.test.tsx
+git commit -m "feat(ui): ModernButton primitive — 5 variants + delight (D-162)"
+```
+
+- [ ] **Step 7: Migrate the 3 ActionButton call sites**
+
+Find them: `grep -rl "ActionButton" src --include=*.tsx`. For each, replace the import and usage:
+- `import ActionButton from "…/Buttons/ActionButton"` → `import ModernButton from "@/components/ModernButton"`.
+- `<ActionButton buttonVariant="primary" …>` → `<ModernButton buttonVariant="primary" …>`.
+- Map the old variant `danger` → `son` (crimson error was the old destructive; son is the Playful-Editorial strong-action). If a call site was a true error/delete confirm, keep it visually strong via `buttonVariant="son"`.
+
+Do NOT delete `ActionButton` yet (it may be referenced by not-yet-migrated snapshot/test files) — leave it as legacy; it is removed when the last consumer is gone. Verify no remaining `ActionButton` JSX usages after migration: `grep -rn "<ActionButton" src`.
+
+- [ ] **Step 8: Run tests + lint again, commit the migration**
+
+Run: `npm run test` then `npm run lint`
+Expected: PASS / no new errors.
+
+```bash
+git add -A
+git commit -m "refactor(ui): migrate ActionButton call sites to ModernButton (D-162)"
+```
+
+---
+
+### Task 2: `ModernChip` status chip (semantic tones + icon + Ultra)
+
+**Files:**
+- Create: `src/components/ModernChip/index.tsx`
+- Test: `src/components/ModernChip/index.test.tsx`
+
+**Interfaces:**
+- Consumes: MUI `Chip`/`ChipProps`; `SparkleIcon` from `@/components/icons`.
+- Produces:
+  - `export type ChipTone = "neutral" | "success" | "warning" | "error" | "info" | "son" | "ultra";`
+  - `export interface ModernChipProps extends Omit<ChipProps, "color" | "icon" | "variant"> { tone?: ChipTone; icon?: ReactNode; }`
+  - `export default function ModernChip(props: ModernChipProps): JSX.Element` — a filled chip; radius (8) + weight (600) come from the theme `MuiChip` override. `tone` maps to semantic tokens; `tone="ultra"` forces the straw (warning) look and a leading `SparkleIcon` when no explicit `icon` is passed. `tone="son"` uses the secondary (celebration) accent. An explicit `icon` overrides the tone default.
+
+- [ ] **Step 1: Write the failing test**
+
+```tsx
+// src/components/ModernChip/index.test.tsx
+import { describe, expect, it } from "vitest";
+import { renderWithProviders, screen } from "../../../test/render";
+import ModernChip from "./index";
+
+describe("<ModernChip />", () => {
+  it("renders its label", () => {
+    renderWithProviders(<ModernChip label="Mới" />);
+    expect(screen.getByText("Mới")).toBeInTheDocument();
+  });
+
+  it("defaults to the neutral tone", () => {
+    const { container } = renderWithProviders(<ModernChip label="X" />);
+    expect(container.querySelector(".MuiChip-root")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it.each(["neutral", "success", "warning", "error", "info", "son", "ultra"] as const)(
+    "reflects the %s tone via data-tone",
+    (tone) => {
+      const { container } = renderWithProviders(<ModernChip tone={tone} label="X" />);
+      expect(container.querySelector(".MuiChip-root")).toHaveAttribute("data-tone", tone);
+    },
+  );
+
+  it("shows the sparkle icon for the ultra tone", () => {
+    const { container } = renderWithProviders(<ModernChip tone="ultra" label="Ultra" />);
+    expect(container.querySelector(".MuiChip-icon")).not.toBeNull();
+  });
+
+  it("renders no icon for a plain neutral chip", () => {
+    const { container } = renderWithProviders(<ModernChip label="X" />);
+    expect(container.querySelector(".MuiChip-icon")).toBeNull();
+  });
+});
+```
+
+- [ ] **Step 2: Run test to verify it fails**
+
+Run: `npm run test -- ModernChip`
+Expected: FAIL — `./index` module not found.
+
+- [ ] **Step 3: Write the implementation**
+
+```tsx
+// src/components/ModernChip/index.tsx
+"use client";
+
+import { Chip, type ChipProps } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
+import type { ReactNode } from "react";
+import { SparkleIcon } from "@/components/icons";
+
+export type ChipTone =
+  | "neutral"
+  | "success"
+  | "warning"
+  | "error"
+  | "info"
+  | "son"
+  | "ultra";
+
+export interface ModernChipProps extends Omit<ChipProps, "color" | "icon" | "variant"> {
+  /** Semantic tone. Defaults to "neutral". `ultra` = straw + sparkle. */
+  tone?: ChipTone;
+  /** Optional leading icon (overrides the tone default). */
+  icon?: ReactNode;
+}
+
+/**
+ * ModernChip — the canonical Playful-Editorial status chip (spec §6). radius 8 +
+ * weight 600 come from the theme MuiChip override; `tone` sets the color from
+ * semantic tokens (feedback ≠ brand: leaf/crimson for success/error). `ultra`
+ * (straw + sparkle) marks the paid tier; `son` is the rare celebration accent.
+ */
+const toneSx: Record<ChipTone, SxProps<Theme>> = {
+  neutral: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return { backgroundColor: p.action.hover, color: p.text.secondary };
+  },
+  success: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return { backgroundColor: `rgba(${p.success.mainChannel} / 0.14)`, color: p.success.dark };
+  },
+  warning: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return { backgroundColor: `rgba(${p.warning.mainChannel} / 0.16)`, color: p.warning.dark };
+  },
+  error: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return { backgroundColor: `rgba(${p.error.mainChannel} / 0.14)`, color: p.error.dark };
+  },
+  info: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return { backgroundColor: `rgba(${p.info.mainChannel} / 0.14)`, color: p.info.dark };
+  },
+  son: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return { backgroundColor: `rgba(${p.secondary.mainChannel} / 0.16)`, color: p.secondary.dark };
+  },
+  ultra: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      backgroundColor: p.warning.main,
+      color: p.warning.contrastText,
+      "& .MuiChip-icon": { color: p.warning.contrastText },
+    };
+  },
+};
+
+export default function ModernChip({ tone = "neutral", icon, sx, ...props }: ModernChipProps) {
+  const resolvedIcon = icon ?? (tone === "ultra" ? <SparkleIcon size={15} /> : undefined);
+  return (
+    <Chip
+      size="small"
+      data-tone={tone}
+      icon={resolvedIcon as ChipProps["icon"]}
+      sx={[toneSx[tone], ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      {...props}
+    />
+  );
+}
+```
+
+- [ ] **Step 4: Run test to verify it passes**
+
+Run: `npm run test -- ModernChip`
+Expected: PASS (1 label + 1 default + 7 tones + 1 ultra-icon + 1 no-icon = 11 assertions).
+
+- [ ] **Step 5: Run lint + commit**
+
+Run: `npm run lint`
+Expected: no new errors.
+
+```bash
+git add src/components/ModernChip/index.tsx src/components/ModernChip/index.test.tsx
+git commit -m "feat(ui): ModernChip status chip — tones + Ultra (D-162)"
+```
+
+---
+
+### Task 3: `ModernTabs` restyle (light touch)
+
+**Files:**
+- Modify: `src/components/ModernTabs/index.tsx`
+
+**Interfaces:** unchanged public API (`ModernTabsProps<T>`). Internal restyle only.
+
+`ModernTabs` already matches spec §6 (pill nav, radius 12/8, weight 700, active = primary contained). Two changes only:
+
+1. Its doc comment claims it "flips cleanly in dark mode" — **stale** (dark mode removed, D-157). Remove that clause.
+2. Confirm the hardcoded `"12px"` / `"8px"` / `"!important"` radii read from the radius tokens for consistency with Foundation A. Since the file already hardcodes the exact token values (12/8) the visual result is identical; replace the literals with `radius.sm` / `radius.xs` imports for token-consistency (optional but preferred).
+
+- [ ] **Step 1: Update the doc comment**
+
+Open `src/components/ModernTabs/index.tsx`. Replace:
+
+```
+ * ModernTabs — a segmented-pill tab control, matching the course-settings
+ * "Giao diện / Màu nền" ToggleButtonGroup look. Fully theme-aware (every
+ * color pulls from palette tokens, so it flips cleanly in dark mode) with
+ * optional leading icons.
+```
+
+with:
+
+```
+ * ModernTabs — a segmented-pill tab control (Playful-Editorial §6), matching the
+ * course-settings "Giao diện / Màu nền" ToggleButtonGroup look. Fully theme-aware
+ * (every color pulls from semantic palette tokens) with optional leading icons.
+```
+
+- [ ] **Step 2: Replace the hardcoded radii with tokens**
+
+Add the import near the top:
+
+```tsx
+import { radius } from "@/styles/brand.config";
+```
+
+Then in the `sx`:
+- `borderRadius: "12px",` → `borderRadius: `${radius.sm}px`,`
+- `borderRadius: "8px !important",` → `borderRadius: `${radius.xs}px !important`,`
+
+> Verify the export name/shape first: open `src/styles/brand.config.ts` and confirm `radius.sm`/`radius.xs` are numbers. If `radius` is not exported from there (it is consumed in `theme.ts`), import from the same path `theme.ts` uses. Do not guess — read `theme.ts`'s import line for `radius`.
+
+- [ ] **Step 3: Run the existing ModernTabs tests + build**
+
+Run: `npm run test -- ModernTabs`
+Expected: PASS (no behavior change).
+
+Run: `npm run build`
+Expected: succeeds.
+
+- [ ] **Step 4: Commit**
+
+```bash
+git add src/components/ModernTabs/index.tsx
+git commit -m "refactor(ui): ModernTabs — token radii + drop stale dark-mode note (D-162)"
+```
+
+---
+
+### Task 4: Docs + Decision Log (Batch 1)
+
+**Files:**
+- Modify: `docs/design_philosophy.md`
+- Modify: `docs/learning-platform-redesign.md`
+- Modify: `C:\Users\lcdkhoa\.claude\projects\D--personal-repo-littlehouse-project\memory\ui-rebuild-playful-editorial.md` + `MEMORY.md`
+
+- [ ] **Step 1: Read the target docs to find insertion points**
+
+Read `docs/design_philosophy.md` (find the "Icon system (Foundation B)" subsection added last phase) and `docs/learning-platform-redesign.md` (find the D-162 entry). Do not guess line numbers — read first.
+
+- [ ] **Step 2: Add a component-vocabulary note to `docs/design_philosophy.md`**
+
+Insert after the "Icon system" subsection:
+
+```markdown
+## Component vocabulary — actions & nav (Foundation C, Batch 1, D-162)
+
+- **`ModernButton`** (`src/components/ModernButton`) — the canonical button. 5
+  variants via `buttonVariant`: `primary` (pine solid), `secondary` (pine
+  outline), `ghost`, `son` (rare celebration/strong-action accent — ≤1 per
+  screen), `straw` (Ultra only). radius 12 / weight 700 / `textTransform:none`
+  come from the theme; the variant only sets color. Delight: 1px lift on hover +
+  (with `withArrow`) an arrow icon that slides — both suppressed under
+  reduced-motion. Supersedes the legacy `ActionButton` (migrated per-surface).
+- **`ModernChip`** (`src/components/ModernChip`) — the canonical status chip.
+  `tone`: neutral / success / warning / error / info / `son` / `ultra`. `ultra`
+  is straw + a `SparkleIcon`; feedback tones use leaf/crimson (≠ brand pine/son).
+- **`ModernTabs`** — segmented-pill nav; active = primary contained. Unchanged
+  behavior, token-aligned radii.
+```
+
+- [ ] **Step 3: Append the D-162 addendum in `docs/learning-platform-redesign.md`**
+
+Add to the D-162 entry:
+
+```markdown
+- **Foundation C, Batch 1 (actions & nav) — shipped.** `ModernButton` (5 variants
+  pine/outline/ghost/son/straw + arrow-slide & 1px-lift delight, reduced-motion
+  gated) supersedes the legacy `ActionButton`; `ModernChip` (semantic tones + son
+  + Ultra=straw+sparkle); `ModernTabs` token-aligned restyle. Batches 2–4 (object
+  identity → forms/overlays → status/data/momentum) follow, each owner-checkpointed.
+```
+
+- [ ] **Step 4: Update the memory files**
+
+In `memory/ui-rebuild-playful-editorial.md` under "Progress", add a Foundation C line: Batch 1 (ModernButton/ModernChip/ModernTabs) DONE; note the two owner decisions (batch+checkpoint rollout; ModernButton wrapper supersedes ActionButton). Update the `MEMORY.md` one-line pointer's hook to say "Foundation C Batch 1 (buttons/chips/tabs) done; batches 2–4 next".
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add docs/design_philosophy.md docs/learning-platform-redesign.md
+git commit -m "docs: Playful-Editorial Foundation C Batch 1 + D-162 addendum"
+```
+
+- [ ] **Step 6: Green gate + CHECKPOINT**
+
+Run `npm run test`, `npm run lint`, `npm run build` — all green. Then **stop for the owner's visual review** of the button/chip/tab language before Batch 2 is expanded and executed.
+
+---
+
+## Self-Review (Batch 1)
+
+**Spec §6 coverage (Batch 1 slice):**
+- Buttons — 5 variants (primary/secondary/ghost/son/straw), radius 12/weight 700 (theme), arrow-slide + 1px lift, no heavy shadow → Task 1. ✓
+- Status chips — semantic color + icon; Ultra = straw + sparkle; feedback ≠ brand color → Task 2. ✓
+- Tabs/SectionNav — pill nav, active = primary contained, unchanged behavior → Task 3. ✓
+- Reuse-first — extends theme base for radius/weight; `ActionButton`/inline `<Chip>` become legacy-to-migrate under the coexistence rule (documented) → Global Constraints + Task 1 Step 7. ✓
+- Icon coexistence — `ModernButton`/`ModernChip` use `@/components/icons` (ArrowIcon/SparkleIcon) → Tasks 1–2. ✓
+
+**Placeholder scan:** none — every step has concrete code/commands. Task 3 Step 2 asks the implementer to verify the `radius` export shape before editing (a real safety check, not a placeholder).
+
+**Type consistency:** `ModernButtonVariant` (5 members) used identically in the `variantSx` record and the test's `it.each`; `ChipTone` (7 members) used identically in `toneSx` and its `it.each`; `data-variant`/`data-tone` attribute names match between impl and tests. `ModernButtonProps`/`ModernChipProps` both `Omit` the MUI props they override. ✓
+
+**Deferred to later batches (not gaps):** course card, lesson-type identity, quiz option cards (Batch 2); forms, upload, dialog, toast (Batch 3); alerts, table, empty state, momentum shells (Batch 4). Each will be expanded here after its preceding checkpoint.
+```

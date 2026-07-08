@@ -6,13 +6,12 @@
 // site.
 "use client";
 
-import { ArrowForward } from "@mui/icons-material";
 import { Box, Typography } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import ActionButton from "@/components/Buttons/ActionButton";
+import ModernButton from "@/components/ModernButton";
 import UtilityControls from "@/components/Header/components/UtilityControls";
 import { AUTH } from "@/configs/constants";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -205,22 +204,15 @@ export default function Landing({
                   {copy.subline}
                 </Typography>
 
-                <ActionButton
+                <ModernButton
                   component={Link}
                   href={AUTH.routes.signIn}
                   size="large"
-                  endIcon={<ArrowForward />}
-                  sx={{
-                    mt: 3.5,
-                    px: 4,
-                    py: 1.4,
-                    fontSize: "1rem",
-                    "& .MuiButton-endIcon": { transition: "transform .2s" },
-                    "&:hover .MuiButton-endIcon": { transform: "translateX(3px)" },
-                  }}
+                  withArrow
+                  sx={{ mt: 3.5, px: 4, py: 1.4, fontSize: "1rem" }}
                 >
                   {copy.cta}
-                </ActionButton>
+                </ModernButton>
               </Box>
 
               {/* Character (no backdrop frame) */}
