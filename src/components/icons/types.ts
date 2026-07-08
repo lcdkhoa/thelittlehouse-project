@@ -51,4 +51,7 @@ export type IconName =
   | "plus"
   | "folder"
   | "publish"
-  | "restore";
+  | "restore"
+  | "text"
+  | "image"
+  | "clipboard-check";

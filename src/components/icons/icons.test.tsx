@@ -38,6 +38,9 @@ import PlusIcon from "./PlusIcon";
 import FolderIcon from "./FolderIcon";
 import PublishIcon from "./PublishIcon";
 import RestoreIcon from "./RestoreIcon";
+import TextIcon from "./TextIcon";
+import ImageIcon from "./ImageIcon";
+import ClipboardCheckIcon from "./ClipboardCheckIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -152,5 +155,26 @@ describe("icon batch D (course authoring)", () => {
 
   it("brings the icon set to 38 across four batches", () => {
     expect(BATCH_A.length + BATCH_B.length + BATCH_C.length + BATCH_D.length).toBe(38);
+  });
+});
+
+const BATCH_E: Array<[string, IconComp, string]> = [
+  ["text", TextIcon, "M4 6h16M4 12h16M4 18h10"],
+  ["image", ImageIcon, "m4 18 5-5 3 3 3-2 5 4"],
+  ["clipboard-check", ClipboardCheckIcon, "m9 14 2 2 4-4"],
+];
+
+describe("icon batch E (lesson-editor stats)", () => {
+  it.each(BATCH_E)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 41 across five batches", () => {
+    expect(
+      BATCH_A.length + BATCH_B.length + BATCH_C.length + BATCH_D.length + BATCH_E.length,
+    ).toBe(41);
   });
 });

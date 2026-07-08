@@ -40,3 +40,6 @@ export { default as PlusIcon } from "./PlusIcon";
 export { default as FolderIcon } from "./FolderIcon";
 export { default as PublishIcon } from "./PublishIcon";
 export { default as RestoreIcon } from "./RestoreIcon";
+export { default as TextIcon } from "./TextIcon";
+export { default as ImageIcon } from "./ImageIcon";
+export { default as ClipboardCheckIcon } from "./ClipboardCheckIcon";
