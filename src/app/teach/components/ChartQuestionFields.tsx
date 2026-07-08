@@ -1,10 +1,7 @@
 "use client";
 
-import { Add, DeleteOutlined } from "@mui/icons-material";
 import {
   Box,
-  Button,
-  Chip,
   Divider,
   FormControlLabel,
   IconButton,
@@ -16,8 +13,11 @@ import {
 import { useState } from "react";
 import ChartInteractive from "@/components/quiz/ChartInteractive";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import ModernTextField from "@/components/ModernTextField";
+import { PlusIcon, TrashIcon } from "@/components/icons";
 import { CHART_KINDS, type ChartData, type ChartKind } from "@/lib/chart-question";
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
@@ -290,13 +290,18 @@ export default function ChartQuestionFields({
                   disabled={(chart.xLabels?.length ?? 0) <= 2}
                   onClick={() => removeXLabel(j)}
                 >
-                  <DeleteOutlined sx={{ fontSize: 16 }} />
+                  <TrashIcon size={16} />
                 </IconButton>
               </Stack>
             ))}
-            <Button size="small" startIcon={<Add />} onClick={addXLabel}>
+            <ModernButton
+              buttonVariant="ghost"
+              size="small"
+              startIcon={<PlusIcon size={16} />}
+              onClick={addXLabel}
+            >
               {t("teach.quiz.chart.addXLabel")}
-            </Button>
+            </ModernButton>
           </Stack>
         </Box>
       ) : null}
@@ -329,19 +334,20 @@ export default function ChartQuestionFields({
                 disabled={chart.series.length <= (chart.kind === "BAR" ? 1 : 2)}
                 onClick={() => removeSeries(i)}
               >
-                <DeleteOutlined fontSize="small" />
+                <TrashIcon size={18} />
               </IconButton>
             </Stack>
           ))}
           <Box>
-            <Button
+            <ModernButton
+              buttonVariant="ghost"
               size="small"
-              startIcon={<Add />}
+              startIcon={<PlusIcon size={16} />}
               onClick={addSeries}
               disabled={chart.series.length >= 12}
             >
               {t("teach.quiz.chart.addSeries")}
-            </Button>
+            </ModernButton>
           </Box>
         </Stack>
       </Box>
@@ -359,9 +365,8 @@ export default function ChartQuestionFields({
         </Stack>
         <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
           {(chart.distractors ?? []).map((d, di) => (
-            <Chip
+            <ModernChip
               key={di}
-              size="small"
               label={d}
               onDelete={() =>
                 patch({ distractors: (chart.distractors ?? []).filter((_, j) => j !== di) })
@@ -381,14 +386,15 @@ export default function ChartQuestionFields({
             }}
             sx={{ width: 160 }}
           />
-          <Button
+          <ModernButton
+            buttonVariant="ghost"
             size="small"
-            startIcon={<Add />}
+            startIcon={<PlusIcon size={16} />}
             onClick={addDistractor}
             disabled={(chart.distractors?.length ?? 0) >= 12}
           >
             {t("teach.quiz.chart.addDistractor")}
-          </Button>
+          </ModernButton>
         </Stack>
       </Box>
 

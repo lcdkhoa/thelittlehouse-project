@@ -1,9 +1,7 @@
 "use client";
 
-import { Add, DeleteOutlined, VideocamOutlined } from "@mui/icons-material";
 import {
   Box,
-  Button,
   Checkbox,
   CircularProgress,
   Divider,
@@ -574,14 +572,15 @@ const QuestionEditorItem = memo(
                           updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
                         }
                       >
-                        <DeleteOutlined fontSize="small" />
+                        <TrashIcon size={18} />
                       </IconButton>
                     </Stack>
                   ))}
                   <Box>
-                    <Button
+                    <ModernButton
+                      buttonVariant="ghost"
                       size="small"
-                      startIcon={<Add />}
+                      startIcon={<PlusIcon size={16} />}
                       onClick={() =>
                         updateQuestion(qi, {
                           options: [...q.options, { text: "", isCorrect: false, media: null }],
@@ -589,7 +588,7 @@ const QuestionEditorItem = memo(
                       }
                     >
                       {t("teach.quiz.addOption")}
-                    </Button>
+                    </ModernButton>
                   </Box>
                 </Stack>
               ) : (
@@ -660,14 +659,15 @@ const QuestionEditorItem = memo(
                           updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
                         }
                       >
-                        <DeleteOutlined fontSize="small" />
+                        <TrashIcon size={18} />
                       </IconButton>
                     </Stack>
                   ))}
                   <Box>
-                    <Button
+                    <ModernButton
+                      buttonVariant="ghost"
                       size="small"
-                      startIcon={<Add />}
+                      startIcon={<PlusIcon size={16} />}
                       onClick={() =>
                         updateQuestion(qi, {
                           options: [...q.options, { text: "", isCorrect: false, media: null }],
@@ -675,7 +675,7 @@ const QuestionEditorItem = memo(
                       }
                     >
                       {t("teach.quiz.addOption")}
-                    </Button>
+                    </ModernButton>
                   </Box>
                 </>
               )}
@@ -793,18 +793,19 @@ function FillBlankFields({
               disabled={q.blanks.length <= 1}
               onClick={() => updateQuestion(qi, { blanks: q.blanks.filter((_, j) => j !== bi) })}
             >
-              <DeleteOutlined fontSize="small" />
+              <TrashIcon size={18} />
             </IconButton>
           </Stack>
         ))}
         <Box>
-          <Button
+          <ModernButton
+            buttonVariant="ghost"
             size="small"
-            startIcon={<Add />}
+            startIcon={<PlusIcon size={16} />}
             onClick={() => updateQuestion(qi, { blanks: [...q.blanks, { accept: "" }] })}
           >
             {t("teach.quiz.addBlank")}
-          </Button>
+          </ModernButton>
         </Box>
       </Stack>
     </Box>
@@ -954,14 +955,15 @@ function MatchingFields({
               disabled={q.pairs.length <= 2}
               onClick={() => updateQuestion(qi, { pairs: q.pairs.filter((_, j) => j !== pi) })}
             >
-              <DeleteOutlined fontSize="small" />
+              <TrashIcon size={18} />
             </IconButton>
           </Stack>
         ))}
         <Box>
-          <Button
+          <ModernButton
+            buttonVariant="ghost"
             size="small"
-            startIcon={<Add />}
+            startIcon={<PlusIcon size={16} />}
             onClick={() =>
               updateQuestion(qi, {
                 pairs: [...q.pairs, { left: "", right: "", leftMedia: null, rightMedia: null }],
@@ -969,7 +971,7 @@ function MatchingFields({
             }
           >
             {t("teach.quiz.addPair")}
-          </Button>
+          </ModernButton>
         </Box>
         <FormControlLabel
           control={
@@ -1944,10 +1946,11 @@ function QuizEditor({
         title={t("teach.quiz.import.dialogTitle")}
         footer={
           <>
-            <Button onClick={() => setPendingFile(null)}>{t("teach.quiz.import.cancel")}</Button>
-            <Button
-              variant="contained"
-              color="warning"
+            <ModernButton buttonVariant="ghost" onClick={() => setPendingFile(null)}>
+              {t("teach.quiz.import.cancel")}
+            </ModernButton>
+            <ModernButton
+              buttonVariant="straw"
               onClick={() => {
                 const f = pendingFile;
                 setPendingFile(null);
@@ -1955,7 +1958,7 @@ function QuizEditor({
               }}
             >
               {t("teach.quiz.import.confirm")}
-            </Button>
+            </ModernButton>
           </>
         }
       >
@@ -1992,19 +1995,20 @@ function QuizEditor({
         }}
         maxWidth="sm"
         title={t("teach.quiz.insert.videoDialogTitle")}
-        icon={<VideocamOutlined />}
+        icon={<VideoIcon size={20} />}
         footer={
           <>
-            <Button
+            <ModernButton
+              buttonVariant="ghost"
               onClick={() => {
                 setMediaTarget(null);
                 setVideoUrl("");
               }}
             >
               {t("common.cancel")}
-            </Button>
-            <Button
-              variant="contained"
+            </ModernButton>
+            <ModernButton
+              buttonVariant="primary"
               disabled={!/^https?:\/\//i.test(videoUrl.trim())}
               onClick={() => {
                 mediaTarget?.onPick(videoUrl.trim());
@@ -2013,7 +2017,7 @@ function QuizEditor({
               }}
             >
               {t("teach.quiz.insert.videoInsert")}
-            </Button>
+            </ModernButton>
           </>
         }
       >
