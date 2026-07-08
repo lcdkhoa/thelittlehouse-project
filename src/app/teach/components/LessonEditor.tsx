@@ -8,16 +8,13 @@ import {
   ImageOutlined,
   KeyboardArrowUp,
   LockOutlined,
-  OpenInNew,
   ScheduleOutlined,
   SmartDisplayOutlined,
   SubjectOutlined,
-  TuneOutlined,
 } from "@mui/icons-material";
 import {
   Box,
   Button,
-  Chip,
   Fab,
   FormControlLabel,
   MenuItem,
@@ -26,8 +23,10 @@ import {
   Tooltip,
   Typography,
   Zoom,
-  Badge,
 } from "@mui/material";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import { ExternalLinkIcon, GearIcon } from "@/components/icons";
 import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
@@ -532,53 +531,50 @@ export default function LessonEditor({
             >
               {title || t("teach.lesson.editTitle")}
             </Typography>
-            <Chip
-              size="small"
-              label={t(`teach.lessonType.${type.toLowerCase()}.label`)}
-              variant="outlined"
-              sx={{ fontWeight: 600, height: 24 }}
-            />
+            <ModernChip label={t(`teach.lessonType.${type.toLowerCase()}.label`)} />
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             {lesson.moduleTitle}
           </Typography>
         </Box>
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexShrink: 0, flexWrap: "wrap" }}>
-          <Button
+          <ModernButton
+            buttonVariant="secondary"
             size="small"
-            variant="outlined"
-            startIcon={
-              <Badge
-                badgeContent={hasAttemptedLeave && changedCount > 0 ? changedCount : 0}
-                color="warning"
-                sx={{
-                  "& .MuiBadge-badge": {
-                    backgroundColor: "warning.main",
-                    color: "warning.contrastText",
-                    fontSize: 10,
-                    height: 16,
-                    minWidth: 16,
-                    padding: "0 4px",
-                  },
-                }}
-              >
-                <TuneOutlined />
-              </Badge>
-            }
+            startIcon={<GearIcon size={18} />}
             onClick={() => setInfoOpen(true)}
           >
             {t("teach.lesson.details")}
-          </Button>
-          <Button
+            {hasAttemptedLeave && changedCount > 0 ? (
+              <Box
+                component="span"
+                sx={{
+                  ml: 0.75,
+                  px: 0.5,
+                  minWidth: 16,
+                  display: "inline-block",
+                  textAlign: "center",
+                  borderRadius: `${tokens.radius.pill}px`,
+                  bgcolor: "warning.main",
+                  color: "warning.contrastText",
+                  fontSize: 10,
+                  lineHeight: "16px",
+                }}
+              >
+                {changedCount}
+              </Box>
+            ) : null}
+          </ModernButton>
+          <ModernButton
             component={Link}
             href={`/courses/${lesson.courseSlug}/learn?lesson=${lesson.id}&preview=1`}
             target="_blank"
+            buttonVariant="primary"
             size="small"
-            variant="contained"
-            endIcon={<OpenInNew />}
+            endIcon={<ExternalLinkIcon size={18} />}
           >
             {t("teach.common.preview")}
-          </Button>
+          </ModernButton>
         </Stack>
       </Stack>
 
