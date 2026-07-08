@@ -3,6 +3,7 @@
 import { Stack, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
+import { radius } from "@/styles/brand.config";
 
 // ── Types ──────────────────────────────────────────────────────────────
 
@@ -35,10 +36,9 @@ export interface ModernTabsProps<T extends string | number> {
 // ── Component ──────────────────────────────────────────────────────────
 
 /**
- * ModernTabs — a segmented-pill tab control, matching the course-settings
- * "Giao diện / Màu nền" ToggleButtonGroup look. Fully theme-aware (every
- * color pulls from palette tokens, so it flips cleanly in dark mode) with
- * optional leading icons.
+ * ModernTabs — a segmented-pill tab control (Playful-Editorial §6), matching the
+ * course-settings "Giao diện / Màu nền" ToggleButtonGroup look. Fully theme-aware
+ * (every color pulls from semantic palette tokens) with optional leading icons.
  *
  * Controlled only: pass `value` + `onChange`. Deselecting is not allowed —
  * clicking the active tab is a no-op, matching normal tab semantics.
@@ -81,14 +81,14 @@ export default function ModernTabs<T extends string | number>({
         // Rounded "track" that hosts the segments.
         p: 0.5,
         gap: 0.5,
-        borderRadius: "12px",
+        borderRadius: `${radius.sm}px`,
         border: "1px solid",
         borderColor: "divider",
         backgroundColor: "action.hover",
         "& .MuiToggleButtonGroup-grouped": {
           m: 0,
           border: 0,
-          borderRadius: "8px !important",
+          borderRadius: `${radius.xs}px !important`,
         },
         "& .MuiToggleButton-root": {
           textTransform: "none",
