@@ -268,6 +268,13 @@ function buildBrandTheme(brand: BrandConfig): Theme {
           },
         },
       },
+      // Round every outlined input/select/textarea to match the buttons/cards
+      // (Playful-Editorial §6 forms). Global — no per-field edits.
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: { borderRadius: radius.sm }, // 12px
+        },
+      },
       MuiChip: {
         styleOverrides: {
           root: { borderRadius: radius.xs, fontWeight: 600 }, // 8px

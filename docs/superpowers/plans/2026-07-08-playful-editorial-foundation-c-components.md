@@ -659,4 +659,81 @@ Add `"brand"` to the `ChipTone` union. Run `npm run test -- ModernChip` → PASS
 ## Self-Review (Batch 2)
 
 **Spec §6 coverage:** course card (keep layout+info, restyle) → Task 1 ✓; lesson-type four rooms (border+tile+label, hover tilt, custom SVG) → Task 2 ✓; quiz options as clickable cards + reveal + self-draw check → Task 3 ✓. **Reuse-first:** `LessonTypeIcon` centralizes 3 duplicate definitions; `ModernChip` extended (not forked). **A11y:** quiz cards keep native controls hidden. **Deferred (not gaps):** Batches 3–4.
+
+---
+
+## Batch 3 — Forms & overlays
+
+> Expanded after the Batch 2 checkpoint (owner: "tiếp Batch 3"). Four surfaces: input fields, upload, dialog, toast. **Design decisions:** (1) input rounding = a **global theme** `MuiOutlinedInput` radius override (`radius.sm`) — no per-field edits, matches the button/card radii. (2) create ONE shared `ModernDropzone` (dashed droppable + click-to-browse + file-chip list) — reuse-first (none exists), adopted by `AssignmentSubmit`. (3) `ModernDialog`/`ModernSnackbar` restyle = token radii + custom icons + drop stale dark-mode comments (shells already compliant); confirm-dialog ghost+son actions are per-call-site (`ModernButton`), not shell changes.
+
+### File structure (Batch 3)
+
+- Modify `src/styles/theme.ts` — add `MuiOutlinedInput` (root `borderRadius: radius.sm`) override.
+- Modify `src/components/ModernDialog/index.tsx` — paper `radius.lg`, `XIcon`, fix comment.
+- Modify `src/components/ModernSnackbar/index.tsx` — token radius, custom severity icons.
+- Create `src/components/ModernDropzone/index.tsx` (+test) — dashed dropzone + file chips.
+- Modify `src/app/courses/components/AssignmentSubmit.tsx` — adopt `ModernDropzone`.
+
+---
+
+### Task 1: Global input radius (forms)
+
+**Files:** Modify `src/styles/theme.ts`.
+
+- [ ] **Step 1:** In `buildBrandTheme`'s `components`, add after `MuiButton`:
+
+```ts
+MuiOutlinedInput: {
+  styleOverrides: {
+    root: { borderRadius: radius.sm }, // 12 — match buttons/inputs
+  },
+},
+```
+`radius` is already imported in `theme.ts`. This rounds every outlined input/select/textarea globally (`ModernTextField`, drawers, filters) with zero per-field edits.
+- [ ] **Step 2:** `npm run build` (high blast radius — verify it compiles) + `npm run test`. Green. Commit: `feat(ui): global 12px input radius (D-162)`. **Owner eyeball flag:** every input changes shape — note in the checkpoint.
+
+---
+
+### Task 2: `ModernDialog` restyle
+
+**Files:** Modify `src/components/ModernDialog/index.tsx`.
+
+- [ ] **Step 1:** Fix the stale doc comment ("indigo palette and dark-mode treatment") → "pine palette (light-only): rounded corners, soft border + glow". Replace `import CloseIcon from "@mui/icons-material/Close"` usage: import `{ XIcon }` from `@/components/icons` and render `<XIcon size={18} />` in the close `IconButton` (remove the MUI `CloseIcon`). Add `import { radius } from "@/styles/brand.config"` and set the paper `sx` `borderRadius: `${radius.lg}px`` (24, modal token).
+- [ ] **Step 2:** `npm run build` + `npm run test`. Green. Commit: `refactor(ui): ModernDialog — radius.lg + custom close icon (D-162)`.
+
+---
+
+### Task 3: `ModernSnackbar` (toast) restyle
+
+**Files:** Modify `src/components/ModernSnackbar/index.tsx`.
+
+- [ ] **Step 1:** Replace the MUI severity icons in `SEVERITY_ICON` with custom ones from `@/components/icons`: success=`CheckCircleIcon`, error=`XIcon`, warning=`AlertIcon`, info=`HelpIcon` (adjust `SEVERITY_ICON` value type to `ComponentType<IconProps>`; render `<Icon size={18} />` instead of `fontSize="small"`). Swap the header close `CloseIcon`→`XIcon`. Replace the hardcoded `borderRadius: "16px"` with `` `${radius.md}px` `` (import `radius`). Fix the stale comment ("dark-mode"/"pill radius").
+- [ ] **Step 2:** `npm run build` + `npm run test`. Green. Commit: `refactor(ui): ModernSnackbar — token radius + custom icons (D-162)`.
+
+---
+
+### Task 4: `ModernDropzone` + adopt in AssignmentSubmit
+
+**Files:** Create `src/components/ModernDropzone/index.tsx` (+ `index.test.tsx`); Modify `src/app/courses/components/AssignmentSubmit.tsx`.
+
+**Interfaces:**
+- `export interface ModernDropzoneProps { onFiles: (files: FileList | null) => void; disabled?: boolean; multiple?: boolean; accept?: string; hint?: ReactNode; busy?: boolean; }`
+- Renders a dashed rounded droppable area (`UploadIcon` + label + hint) that is click-to-browse (hidden `<input type="file">`) AND drag-and-drop (`onDragOver`/`onDrop` → `onFiles(e.dataTransfer.files)`), highlighting the border on drag-over. Does not own the file list (parent renders file chips) — keeps it reusable. `busy` shows a spinner + disables.
+
+- [ ] **Step 1:** Write `index.test.tsx` — assert (a) renders a file input + the hint; (b) clicking the zone triggers the input (mock click); (c) `onDrop` with `dataTransfer.files` calls `onFiles`; (d) `disabled` prevents `onFiles` on drop. Run → FAIL.
+- [ ] **Step 2:** Implement `ModernDropzone` per the interface (dashed `1.5px` border `radius.md`, `UploadIcon`, pine border + tint on drag-over, reduced-motion irrelevant). Run test → PASS. Commit: `feat(ui): ModernDropzone primitive (D-162)`.
+- [ ] **Step 3:** In `AssignmentSubmit.tsx`, replace the "Add files" `Button` + hidden input (the `allowsFile` block ~264–290) with `<ModernDropzone onFiles={handleFiles} busy={uploading} disabled={uploading || files.length >= assignment.maxFiles} hint={t("courses.assignment.fileHint", …)} />`. Keep the existing file-chip list + `handleFiles` as-is. Remove now-unused `CloudUploadOutlined` import if fully replaced.
+- [ ] **Step 4:** `npm run build` + `npm run test` + `npm run lint`. Green. Commit: `feat(ui): assignment upload uses ModernDropzone (D-162)`.
+
+---
+
+### Task 5: Docs + Decision Log + memory (Batch 3)
+
+- [ ] Update `docs/design_philosophy.md` (§8.4 forms/overlays note), append the D-162 "Foundation C Batch 3 — shipped" addendum, update the memory files. Green gate. **CHECKPOINT** for owner visual review (esp. the global input radius) before Batch 4.
+
+---
+
+## Self-Review (Batch 3)
+
+**Spec §6 coverage:** forms (label-on-top via existing `FieldLabel`; rounded inputs; pine focus ring already global) → Task 1 ✓; upload (dashed dropzone + file chip) → Task 4 ✓; dialog (icon/title/body/ghost+son) → Task 2 (shell) + per-call-site buttons ✓; toast → Task 3 ✓. **Reuse-first:** `ModernDropzone` new (none existed); dialog/snackbar/textfield extended, not forked. **Deferred (not gaps):** Batch 4.
 ```
