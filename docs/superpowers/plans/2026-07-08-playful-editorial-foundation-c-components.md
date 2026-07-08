@@ -567,4 +567,96 @@ Run `npm run test`, `npm run lint`, `npm run build` — all green. Then **stop f
 **Type consistency:** `ModernButtonVariant` (5 members) used identically in the `variantSx` record and the test's `it.each`; `ChipTone` (7 members) used identically in `toneSx` and its `it.each`; `data-variant`/`data-tone` attribute names match between impl and tests. `ModernButtonProps`/`ModernChipProps` both `Omit` the MUI props they override. ✓
 
 **Deferred to later batches (not gaps):** course card, lesson-type identity, quiz option cards (Batch 2); forms, upload, dialog, toast (Batch 3); alerts, table, empty state, momentum shells (Batch 4). Each will be expanded here after its preceding checkpoint.
+
+---
+
+## Batch 2 — Object identity
+
+> Expanded after the Batch 1 checkpoint (owner: "tiếp Batch 2 luôn"). Three surfaces get "personality." **Design decisions (defaults, documented per working-style):** (1) course card = restyle **in place** (spec §6: "keep the full existing app layout & information … restyle only"), do NOT extract a shared card across the 3 differently-shaped usages. (2) lesson-type = create ONE shared `LessonTypeIcon` component with the custom icon set + hover tilt, adopted by the duplicated local definitions (reuse-first). (3) quiz options = clickable cards that keep the native `Radio`/`Checkbox` as a **visually-hidden accessible control** (preserve keyboard/AT semantics), reveal via custom `CheckCircleIcon` (self-draw) / `XIcon`. (4) extend `ModernChip` with a `brand` (pine) tone for the category chip.
+
+### File structure (Batch 2)
+
+- Modify `src/components/ModernChip/index.tsx` (+test) — add `brand` tone.
+- Create `src/components/LessonTypeIcon/index.tsx` (+test) — shared tinted icon tile using custom icons, with `LESSON_TYPE_META` (palette + custom icon) exported.
+- Modify `src/app/courses/components/CoursesIndexClient.tsx` — `CourseCard` restyle (radius token, custom meta icons, `ModernChip`, Baloo title weight).
+- Modify `src/app/teach/components/CourseEditor.tsx` + `src/app/teach/components/LessonEditor.tsx` + `src/app/courses/components/PlayerRail.tsx` — adopt shared `LessonTypeIcon`/meta.
+- Modify `src/app/courses/components/QuizRunner.tsx` — SINGLE/MULTIPLE/TRUE_FALSE options → clickable cards.
+
+---
+
+### Task 1: `ModernChip` `brand` tone + Course card restyle
+
+**Files:**
+- Modify: `src/components/ModernChip/index.tsx`, `src/components/ModernChip/index.test.tsx`
+- Modify: `src/app/courses/components/CoursesIndexClient.tsx` (`CourseCard`, ~704–1015)
+
+**Interfaces:**
+- `ChipTone` gains `"brand"` (pine solid: `primary.main` bg / `primary.contrastText`). `toneSx.brand` added; `it.each` in the test extended to 8 tones.
+
+- [ ] **Step 1: Extend the ModernChip test** — add `"brand"` to the `it.each` tone list (now 8) and one assertion that `tone="brand"` yields a filled look (`data-tone="brand"`). Run `npm run test -- ModernChip` → FAIL (brand not in `toneSx`).
+- [ ] **Step 2: Add the `brand` tone** to `ChipTone` and `toneSx`:
+
+```tsx
+brand: (theme) => {
+  const p = (theme.vars || theme).palette;
+  return { backgroundColor: p.primary.main, color: p.primary.contrastText };
+},
+```
+Add `"brand"` to the `ChipTone` union. Run `npm run test -- ModernChip` → PASS. Commit: `feat(ui): ModernChip brand tone (D-162)`.
+
+- [ ] **Step 3: Restyle `CourseCard`** in `CoursesIndexClient.tsx`:
+  - Import `radius` from `@/styles/brand.config`, `ModernChip` from `@/components/ModernChip`, and `{ BookOpenIcon, BookIcon, StackIcon, ClockIcon, CheckCircleIcon }` from `@/components/icons`.
+  - `Card` `borderRadius: "16px"` → `` `${radius.md}px` `` (18).
+  - Cover fallback icon `<SchoolOutlined sx={{ fontSize: 44, opacity: 0.5 }} />` → `<BookOpenIcon size={44} style={{ opacity: 0.5 }} />` (color already `primary.main` on the wrapper).
+  - Category chip → `<ModernChip tone="brand" label={…} />` (drop the hardcoded `borderRadius: "6px"`).
+  - Level chip → `<ModernChip tone="neutral" label={levelLabel(...)} sx={{ bgcolor: "var(--lh-card-glass)", color: "text.primary", backdropFilter: "blur(4px)" }} />`.
+  - Visibility chip → `<ModernChip tone={course.visibility === "DRAFT" ? "warning" : "info"} label={visChip.label} />`.
+  - Meta footer icons: `MenuBookOutlined`→`<StackIcon size={16} />` (modules/chương), `BookOutlined`→`<BookIcon size={16} />` (lessons/bài), `AccessTimeOutlined`→`<ClockIcon size={16} />` (minutes), `CheckCircle`→`<CheckCircleIcon size={16} />` (completed).
+  - Remove now-unused MUI icon imports **only if no other usage remains in the file** (grep each before removing).
+  - Keep everything else (layout, clamps, progress bar, hover lift) unchanged.
+- [ ] **Step 4:** `npm run test -- CoursesIndex` (if a test exists) + `npm run lint` + `npm run build` → green. Commit: `feat(ui): course card restyle — tokens/custom icons/ModernChip (D-162)`.
+
+---
+
+### Task 2: Shared `LessonTypeIcon` (four "rooms")
+
+**Files:**
+- Create: `src/components/LessonTypeIcon/index.tsx`, `src/components/LessonTypeIcon/index.test.tsx`
+- Modify: `src/app/teach/components/CourseEditor.tsx`, `src/app/teach/components/LessonEditor.tsx`, `src/app/courses/components/PlayerRail.tsx`
+
+**Interfaces:**
+- Produces:
+  - `export const LESSON_TYPE_META: Record<LessonType, { palette: PaletteKey; Icon: (p: IconProps) => JSX.Element }>` — READING=primary/`BookOpenIcon`, VIDEO=error/`PlayIcon`, QUIZ=secondary/`HelpIcon`, DISCUSSION=success/`ChatIcon`, ASSIGNMENT=info/`FileIcon`.
+  - `export default function LessonTypeIcon({ type, size?, tile? }: { type: LessonType; size?: number; tile?: boolean }): JSX.Element` — when `tile` (default true): soft-tinted square (`rgba(mainChannel/0.12)` bg, `radius.sm`, `<meta.Icon>` at `size*0.55`, color `{palette}.main`) with a hover tilt/scale on the icon (`@media (hover:hover)` → `transform: rotate(-4deg) scale(1.08)`, suppressed under reduced-motion). When `tile=false`: just the icon at `size`.
+
+- [ ] **Step 1:** Write `index.test.tsx` — assert (a) renders an svg for each of the 5 types; (b) tile mode wraps it in a box with the type's palette color; (c) `tile={false}` renders only the icon. Run → FAIL.
+- [ ] **Step 2:** Implement `LessonTypeIcon` per the interface above (mirror the existing `LessonTypeIcon` in `CourseEditor.tsx:148` but with custom icons + hover tilt). Run test → PASS. Commit.
+- [ ] **Step 3:** Replace the local `LESSON_TYPE_META` + `LessonTypeIcon` in `CourseEditor.tsx` with imports from `@/components/LessonTypeIcon`; keep `.palette` reads (`LESSON_TYPE_META[l.type].palette`) working (same shape). Replace `PlayerRail.tsx`'s `TYPE_ICON` map usage (line ~298/339) with `<LessonTypeIcon type={lesson.type} tile={false} size={13} />`. Update `LessonEditor.tsx` similarly if it renders the icon. Remove now-unused MUI icon imports where fully replaced.
+- [ ] **Step 4:** `npm run test` + `npm run lint` + `npm run build` → green. Commit: `refactor(ui): shared LessonTypeIcon with custom icons + hover tilt (D-162)`.
+
+---
+
+### Task 3: Quiz options as clickable cards
+
+**Files:**
+- Modify: `src/app/courses/components/QuizRunner.tsx` (SINGLE/MULTIPLE block ~1007–1060; TRUE_FALSE block ~909–1005)
+
+**Interfaces:** no public API change. Internal render restyle preserving `select(q, o.id)` behavior and `pickState` grading semantics.
+
+- [ ] **Step 1:** Restyle each SINGLE/MULTIPLE option: wrap in a clickable `Box`/`ButtonBase` card — `border: 1.5px solid`, `borderRadius: radius.sm`, padding, `cursor: pointer`, hover tint (`action.hover`). Selected (unGraded) → pine border + `rgba(primary/0.06)` tint. After grading, `pickState==="correct"` → leaf border + tint + trailing `<CheckCircleIcon size={18} animate="draw" sx={{ color: "success.main" }} />`; `pickState==="wrong"` → crimson border + tint + `<XIcon size={18} sx={{ color: "error.main" }} />`. Keep the native `Radio`/`Checkbox` but visually hidden (`sx={{ position:"absolute", opacity:0, width:0, height:0 }}` or MUI `visuallyHidden`) wired to the same `checked`/`onChange` so keyboard + AT still work; the card's `onClick` calls `select(q, o.id)`. Preserve `MathText` + `QuizFieldMedia` label content.
+- [ ] **Step 2:** Apply the same card treatment to the TRUE_FALSE options block (two cards).
+- [ ] **Step 3:** Manually verify (dev server) all three types: pick/deselect toggles, keyboard focus works, grading reveal shows the right colors + self-draw check. `npm run test` (QuizRunner has tests — keep them green; update selectors if they assert on Radio/Cancel that changed). `npm run lint` + `npm run build`.
+- [ ] **Step 4:** Commit: `feat(ui): quiz options as clickable cards + self-draw reveal (D-162)`.
+
+---
+
+### Task 4: Docs + Decision Log + memory (Batch 2)
+
+- [ ] Update `docs/design_philosophy.md` §8.2/§10 (lesson-type "rooms" now custom icons; note `LessonTypeIcon`), append a D-162 "Foundation C Batch 2 — shipped" addendum, update the memory files. Green gate. **CHECKPOINT** for owner visual review before Batch 3.
+
+---
+
+## Self-Review (Batch 2)
+
+**Spec §6 coverage:** course card (keep layout+info, restyle) → Task 1 ✓; lesson-type four rooms (border+tile+label, hover tilt, custom SVG) → Task 2 ✓; quiz options as clickable cards + reveal + self-draw check → Task 3 ✓. **Reuse-first:** `LessonTypeIcon` centralizes 3 duplicate definitions; `ModernChip` extended (not forked). **A11y:** quiz cards keep native controls hidden. **Deferred (not gaps):** Batches 3–4.
 ```

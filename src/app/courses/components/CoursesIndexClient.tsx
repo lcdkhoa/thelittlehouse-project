@@ -12,17 +12,17 @@ import {
   Typography,
 } from "@mui/material";
 import Link from "next/link";
-import {
-  MenuBookOutlined,
-  SchoolOutlined,
-  CheckCircle,
-  ArrowForward,
-  Search,
-  BookOutlined,
-  AccessTimeOutlined,
-  Favorite,
-} from "@mui/icons-material";
+import { SchoolOutlined, ArrowForward, Search, Favorite } from "@mui/icons-material";
 import ModernFavoriteButton from "@/components/ModernFavoriteButton";
+import ModernChip from "@/components/ModernChip";
+import {
+  BookOpenIcon,
+  BookIcon,
+  StackIcon,
+  ClockIcon,
+  CheckCircleIcon,
+} from "@/components/icons";
+import { radius } from "@/styles/brand.config";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { computeCourseProgress } from "@/utils/course-progress";
@@ -749,7 +749,7 @@ function CourseCard({
           accent ? ({ "--card-accent": accent.main } as React.CSSProperties) : undefined
         }
         sx={{
-          borderRadius: "16px",
+          borderRadius: `${radius.md}px`,
           overflow: "hidden",
           height: "100%",
           display: "flex",
@@ -797,7 +797,7 @@ function CourseCard({
                 transition: "transform 0.5s ease",
               }}
             >
-              <SchoolOutlined sx={{ fontSize: 44, opacity: 0.5 }} />
+              <BookOpenIcon size={44} sx={{ opacity: 0.5 }} />
             </Box>
           )}
 
@@ -820,21 +820,18 @@ function CourseCard({
           {/* Overlaid Badges */}
           <Stack direction="row" spacing={1} sx={{ position: "absolute", top: 12, left: 12 }}>
             {course.category && (
-              <Chip
-                size="small"
-                color="primary"
+              <ModernChip
+                tone="brand"
                 label={resolveLocale(course.category.name, locale)}
-                sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
+                sx={{ fontSize: "0.75rem" }}
               />
             )}
             {course.level && course.level !== "MOI_CAP" && (
-              <Chip
-                size="small"
+              <ModernChip
+                tone="neutral"
                 label={levelLabel(course.level)}
                 sx={{
-                  fontWeight: 600,
                   fontSize: "0.75rem",
-                  borderRadius: "6px",
                   bgcolor: "var(--lh-card-glass)",
                   color: "text.primary",
                   backdropFilter: "blur(4px)",
@@ -842,11 +839,10 @@ function CourseCard({
               />
             )}
             {visChip && (
-              <Chip
-                size="small"
-                color={visChip.color}
+              <ModernChip
+                tone={course.visibility === "DRAFT" ? "warning" : "info"}
                 label={visChip.label}
-                sx={{ fontWeight: 600, fontSize: "0.75rem", borderRadius: "6px" }}
+                sx={{ fontSize: "0.75rem" }}
               />
             )}
           </Stack>
@@ -935,7 +931,7 @@ function CourseCard({
                   spacing={0.5}
                   sx={{ alignItems: "center", color: "text.secondary" }}
                 >
-                  <MenuBookOutlined sx={{ fontSize: 16 }} />
+                  <StackIcon size={16} />
                   <Typography variant="caption">
                     {t("courses.index.modulesCount", { n: course.modules.length })}
                   </Typography>
@@ -945,7 +941,7 @@ function CourseCard({
                   spacing={0.5}
                   sx={{ alignItems: "center", color: "text.secondary" }}
                 >
-                  <BookOutlined sx={{ fontSize: 16 }} />
+                  <BookIcon size={16} />
                   <Typography variant="caption">
                     {t("courses.index.lessonsCount", { n: progress.total })}
                   </Typography>
@@ -957,7 +953,7 @@ function CourseCard({
                 spacing={0.5}
                 sx={{ alignItems: "center", color: "text.secondary" }}
               >
-                <AccessTimeOutlined sx={{ fontSize: 16 }} />
+                <ClockIcon size={16} />
                 <Typography variant="caption">
                   {t("courses.player.minutes", { n: totalMinutes })}
                 </Typography>
@@ -979,7 +975,7 @@ function CourseCard({
                     spacing={0.75}
                     sx={{ alignItems: "center", color: "success.main" }}
                   >
-                    <CheckCircle sx={{ fontSize: 16 }} />
+                    <CheckCircleIcon size={16} />
                     <Typography variant="caption" sx={{ fontWeight: 700 }}>
                       {t("courses.index.completed")}
                     </Typography>
