@@ -1,30 +1,17 @@
 "use client";
 
-import {
-  DeleteOutlined,
-  GroupsOutlined,
-  MenuBookOutlined,
-  SchoolOutlined,
-  VisibilityOutlined,
-} from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  IconButton,
-  Stack,
-  Tooltip,
-  Typography,
-} from "@mui/material";
+import { Box, Card, CardContent, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import type { Visibility } from "@prisma/client";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
+import ModernButton from "@/components/ModernButton";
+import ModernChip, { type ChipTone } from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
+import { BookOpenIcon, EyeIcon, StackIcon, TrashIcon, UsersIcon } from "@/components/icons";
+import { tokens } from "@/styles/color";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -57,12 +44,12 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
 
   const isOwner = user?.role === "admin" || !course.ownerId || course.ownerId === user?.id;
 
-  const vis =
+  const vis: { tone: ChipTone; label: string } =
     course.visibility === "PUBLIC"
-      ? { color: "success" as const, label: t("teach.visibility.public") }
+      ? { tone: "success", label: t("teach.visibility.public") }
       : course.visibility === "PRIVATE"
-        ? { color: "info" as const, label: t("teach.visibility.private") }
-        : { color: "warning" as const, label: t("teach.visibility.draft") };
+        ? { tone: "info", label: t("teach.visibility.private") }
+        : { tone: "warning", label: t("teach.visibility.draft") };
 
   const onDelete = async () => {
     setBusy(true);
@@ -83,7 +70,16 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
   return (
     <>
       <LoadingOverlay open={busy} />
-      <Card elevation={1} sx={{ borderRadius: "14px", "&:hover": { boxShadow: 4 } }}>
+      <Card
+        elevation={1}
+        sx={{
+          borderRadius: `${tokens.radius.md}px`,
+          transition: "transform .12s ease, box-shadow .12s ease",
+          "@media (hover: hover)": {
+            "&:hover": { transform: "translateY(-2px)", boxShadow: 4 },
+          },
+        }}
+      >
         <CardContent>
           <Stack direction="row" sx={{ alignItems: "center", gap: 2, flexWrap: "wrap" }}>
             {/* Cover thumbnail (media gradient placeholder when absent). */}
@@ -111,7 +107,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                     }),
               }}
             >
-              {!course.coverImage ? <SchoolOutlined sx={{ fontSize: 22, opacity: 0.5 }} /> : null}
+              {!course.coverImage ? <BookOpenIcon size={22} sx={{ opacity: 0.5 }} /> : null}
             </Box>
 
             <Box
@@ -130,7 +126,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                   direction="row"
                   sx={{ gap: 0.5, alignItems: "center", color: "text.secondary" }}
                 >
-                  <GroupsOutlined sx={{ fontSize: 15 }} />
+                  <UsersIcon size={15} />
                   <Typography variant="caption">
                     {t("teach.course.studentsCount", { n: course.students })}
                   </Typography>
@@ -139,7 +135,7 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                   direction="row"
                   sx={{ gap: 0.5, alignItems: "center", color: "text.secondary" }}
                 >
-                  <MenuBookOutlined sx={{ fontSize: 15 }} />
+                  <StackIcon size={15} />
                   <Typography variant="caption">
                     {t("courses.index.modulesCount", { n: course.modules })}
                   </Typography>
@@ -152,14 +148,9 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
               </Stack>
             </Box>
             {!isOwner ? (
-              <Chip
-                size="small"
-                color="secondary"
-                label={t("teach.classroom.coTeachers.badge")}
-                sx={{ fontWeight: 600, height: 24 }}
-              />
+              <ModernChip tone="son" label={t("teach.classroom.coTeachers.badge")} />
             ) : null}
-            <Chip size="small" color={vis.color} label={vis.label} />
+            <ModernChip tone={vis.tone} label={vis.label} />
             <Tooltip title={t("teach.course.preview")}>
               <IconButton
                 size="small"
@@ -167,13 +158,18 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
                 href={`/courses/${course.slug}/learn?preview=1`}
                 aria-label={t("teach.course.preview")}
               >
-                <VisibilityOutlined fontSize="small" />
+                <EyeIcon size={18} />
               </IconButton>
             </Tooltip>
             {isOwner ? (
               <Tooltip title={t("teach.course.delete")}>
-                <IconButton size="small" color="error" onClick={() => setConfirm(true)}>
-                  <DeleteOutlined fontSize="small" />
+                <IconButton
+                  size="small"
+                  color="error"
+                  aria-label={t("teach.course.delete")}
+                  onClick={() => setConfirm(true)}
+                >
+                  <TrashIcon size={18} />
                 </IconButton>
               </Tooltip>
             ) : null}
@@ -188,12 +184,21 @@ export default function TeachCourseCard({ course }: { course: CourseCard }) {
         title={t("teach.confirmDelete.title")}
         footer={
           <>
-            <Button onClick={() => setConfirm(false)} disabled={busy}>
+            <ModernButton buttonVariant="ghost" onClick={() => setConfirm(false)} disabled={busy}>
               {t("common.cancel")}
-            </Button>
-            <Button variant="contained" color="error" onClick={onDelete} disabled={busy}>
+            </ModernButton>
+            <ModernButton
+              buttonVariant="son"
+              onClick={onDelete}
+              disabled={busy}
+              sx={(theme) => ({
+                backgroundColor: theme.palette.error.main,
+                color: theme.palette.error.contrastText,
+                "&:hover": { backgroundColor: theme.palette.error.dark },
+              })}
+            >
               {t("common.delete")}
-            </Button>
+            </ModernButton>
           </>
         }
       >
