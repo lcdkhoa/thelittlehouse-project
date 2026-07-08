@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
-import { GroupsOutlined, MenuBookOutlined, PublicOutlined, Search } from "@mui/icons-material";
 import { Box, Stack, Typography } from "@mui/material";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
@@ -10,6 +9,8 @@ import ModernPagination from "@/components/ModernPagination";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import StatStrip, { Stat } from "@/components/StatStrip";
+import { BookIcon, GlobeIcon, SearchIcon, UsersIcon } from "@/components/icons";
+import { tokens } from "@/styles/color";
 import CreateCourseButton from "./components/CreateCourseButton";
 import TeachCourseCard from "./components/TeachCourseCard";
 
@@ -84,6 +85,7 @@ export default async function TeachDashboard({
   return (
     <PageContainer tier="wide">
       <PageHeader
+        eyebrow={t("teach.dashboard.eyebrow")}
         title={t("teach.dashboard.title")}
         subtitle={t("teach.dashboard.subtitle")}
         action={<CreateCourseButton />}
@@ -92,19 +94,19 @@ export default async function TeachDashboard({
       {/* Teaching at a glance. */}
       <StatStrip>
         <Stat
-          icon={<MenuBookOutlined />}
+          icon={<BookIcon size={20} />}
           value={courseCount}
           label={t("teach.dashboard.stats.courses")}
           palette="primary"
         />
         <Stat
-          icon={<GroupsOutlined />}
+          icon={<UsersIcon size={20} />}
           value={studentCount}
           label={t("teach.dashboard.stats.students")}
           palette="info"
         />
         <Stat
-          icon={<PublicOutlined />}
+          icon={<GlobeIcon size={20} />}
           value={publicCount}
           label={t("teach.dashboard.stats.published")}
           palette="success"
@@ -123,14 +125,14 @@ export default async function TeachDashboard({
           px: 2,
           mb: 3,
           maxWidth: 420,
-          borderRadius: "10px",
+          borderRadius: `${tokens.radius.sm}px`,
           border: "1px solid",
           borderColor: "divider",
           backgroundColor: "var(--lh-overlay-faint)",
           "&:focus-within": { borderColor: "primary.main" },
         }}
       >
-        <Search sx={{ fontSize: 20, color: "text.secondary", mr: 1 }} />
+        <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
         <input
           name="q"
           defaultValue={q}

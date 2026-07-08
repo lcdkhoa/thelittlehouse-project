@@ -1159,6 +1159,7 @@ export const en: Messages = {
       moveDown: "Move down",
     },
     dashboard: {
+      eyebrow: "Dashboard",
       title: "My courses",
       subtitle: "Create and manage courses, modules, and lessons.",
       empty: "You don't have any courses yet. Click “Create course” to get started.",

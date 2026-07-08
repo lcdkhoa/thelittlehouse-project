@@ -1147,6 +1147,7 @@ export const vi = {
       moveDown: "Di chuyển xuống",
     },
     dashboard: {
+      eyebrow: "Bảng điều khiển",
       title: "Khóa học của tôi",
       subtitle: "Tạo và quản lý khóa học, chương, bài học.",
       empty: "Bạn chưa có khóa học nào. Bấm “Tạo khóa học” để bắt đầu.",
