@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  Add,
-  AddCircleOutlined,
-  CalculateOutlined,
-  Close,
-  DeleteOutlined,
-  ImageOutlined,
-  LockOutlined,
-  VideocamOutlined,
-} from "@mui/icons-material";
+import { Add, DeleteOutlined, VideocamOutlined } from "@mui/icons-material";
 import {
   Box,
   Button,
@@ -32,7 +23,16 @@ import {
 } from "@mui/material";
 import MathText, { hasMath } from "@/components/BlockEditor/render/MathText";
 import ModernButton from "@/components/ModernButton";
-import { UploadIcon, PlusIcon, LockIcon } from "@/components/icons";
+import {
+  UploadIcon,
+  PlusIcon,
+  LockIcon,
+  TrashIcon,
+  CalculatorIcon,
+  ImageIcon,
+  VideoIcon,
+  XIcon,
+} from "@/components/icons";
 import { tokens } from "@/styles/color";
 import MathInputDialog from "@/components/quiz/MathInputDialog";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
@@ -195,20 +195,20 @@ function InsertMenu({
           onClick={(e) => setAnchor(e.currentTarget)}
           sx={{ color: "text.secondary" }}
         >
-          <AddCircleOutlined fontSize="small" />
+          <PlusIcon size={18} />
         </IconButton>
       </Tooltip>
       <Menu anchorEl={anchor} open={anchor !== null} onClose={() => setAnchor(null)}>
         <MenuItem onClick={() => run(onFormula)}>
           <ListItemIcon>
-            <CalculateOutlined fontSize="small" />
+            <CalculatorIcon size={18} />
           </ListItemIcon>
           <ListItemText>{t("teach.quiz.insert.formula")}</ListItemText>
         </MenuItem>
         {mediaEnabled ? (
           <MenuItem onClick={() => run(canMedia ? onImage : onLockedMedia)}>
             <ListItemIcon>
-              {canMedia ? <ImageOutlined fontSize="small" /> : <LockOutlined fontSize="small" />}
+              {canMedia ? <ImageIcon size={18} /> : <LockIcon size={18} />}
             </ListItemIcon>
             <ListItemText>{t("teach.quiz.insert.image")}</ListItemText>
           </MenuItem>
@@ -216,7 +216,7 @@ function InsertMenu({
         {mediaEnabled ? (
           <MenuItem onClick={() => run(canMedia ? onVideo : onLockedMedia)}>
             <ListItemIcon>
-              {canMedia ? <VideocamOutlined fontSize="small" /> : <LockOutlined fontSize="small" />}
+              {canMedia ? <VideoIcon size={18} /> : <LockIcon size={18} />}
             </ListItemIcon>
             <ListItemText>{t("teach.quiz.insert.video")}</ListItemText>
           </MenuItem>
@@ -252,7 +252,7 @@ function MediaThumb({ media, onRemove, t }: { media: Media | null; onRemove: () 
         />
       ) : (
         <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 1.5, py: 1, maxWidth: 260 }}>
-          <VideocamOutlined fontSize="small" sx={{ color: "primary.main", flexShrink: 0 }} />
+          <VideoIcon size={18} sx={{ color: "primary.main", flexShrink: 0 }} />
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: "block" }}>
               {t("teach.quiz.insert.video")}
@@ -275,7 +275,7 @@ function MediaThumb({ media, onRemove, t }: { media: Media | null; onRemove: () 
           "&:hover": { bgcolor: "action.hover" },
         }}
       >
-        <Close sx={{ fontSize: 15 }} />
+        <XIcon size={15} />
       </IconButton>
     </Box>
   );
@@ -345,7 +345,7 @@ const QuestionEditorItem = memo(
         sx={{
           p: 2,
           pl: 2.25,
-          borderRadius: "14px",
+          borderRadius: `${tokens.radius.md}px`,
           position: "relative",
           overflow: "hidden",
           // Coloured accent stripe + icon give each question type its own identity.
@@ -364,9 +364,16 @@ const QuestionEditorItem = memo(
           <QuestionTypeIcon type={q.type} size={34} />
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block", lineHeight: 1.2 }}
+              component="span"
+              sx={{
+                display: "block",
+                fontSize: 11,
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.1em",
+                color: "text.secondary",
+                lineHeight: 1.4,
+              }}
             >
               {t("teach.quiz.questionNumber", { number: qi + 1 })}
             </Typography>
@@ -380,7 +387,7 @@ const QuestionEditorItem = memo(
             disabled={totalQuestions === 1}
             onClick={() => deleteQuestion(qi)}
           >
-            <DeleteOutlined fontSize="small" />
+            <TrashIcon size={18} />
           </IconButton>
         </Stack>
         <Stack spacing={1.5}>
@@ -449,7 +456,7 @@ const QuestionEditorItem = memo(
                 <MenuItem key={type} value={type}>
                   {type === "CHART" && !canChart ? (
                     <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-                      <LockOutlined sx={{ fontSize: 15, color: "warning.main" }} />
+                      <LockIcon size={15} sx={{ color: "warning.main" }} />
                       {t(`teach.quiz.types.${type}`)}
                     </Stack>
                   ) : (
@@ -1885,12 +1892,13 @@ function QuizEditor({
           ))}
 
           <Box>
-            <Button
-              startIcon={<Add />}
+            <ModernButton
+              buttonVariant="ghost"
+              startIcon={<PlusIcon size={18} />}
               onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])}
             >
               {t("teach.quiz.addQuestion")}
-            </Button>
+            </ModernButton>
           </Box>
         </>
       ) : null}

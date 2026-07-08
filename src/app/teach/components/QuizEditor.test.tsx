@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
@@ -100,6 +101,22 @@ describe("QuizEditor exam settings (Batch B)", () => {
     renderQuiz();
     const locked = await screen.findByRole("button", { name: /upgrade to shuffle/i });
     expect(locked).toHaveAttribute("data-variant", "ghost");
+  });
+});
+
+describe("QuizEditor question card (Batch C)", () => {
+  it("renders Add-question as a ghost ModernButton", async () => {
+    renderQuiz();
+    const add = await screen.findByRole("button", { name: /add question/i });
+    expect(add).toHaveAttribute("data-variant", "ghost");
+  });
+
+  it("opens the insert menu with a formula action from a question card", async () => {
+    const user = userEvent.setup();
+    renderQuiz();
+    const insert = (await screen.findAllByRole("button", { name: /insert/i }))[0];
+    await user.click(insert);
+    expect(await screen.findByText(/formula/i)).toBeInTheDocument();
   });
 });
 
