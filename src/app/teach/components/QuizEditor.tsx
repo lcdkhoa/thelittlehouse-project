@@ -8,7 +8,6 @@ import {
   DeleteOutlined,
   ImageOutlined,
   LockOutlined,
-  UploadFileOutlined,
   VideocamOutlined,
 } from "@mui/icons-material";
 import {
@@ -32,6 +31,9 @@ import {
   Typography,
 } from "@mui/material";
 import MathText, { hasMath } from "@/components/BlockEditor/render/MathText";
+import ModernButton from "@/components/ModernButton";
+import { UploadIcon, PlusIcon, LockIcon } from "@/components/icons";
+import { tokens } from "@/styles/color";
 import MathInputDialog from "@/components/quiz/MathInputDialog";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
 import VideoEmbed from "@/components/content/VideoEmbed";
@@ -1676,9 +1678,9 @@ function QuizEditor({
         <>
           {/* Import-from-.docx toolbar: seed the builder from a Word test. */}
           <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-            <Button
-              variant="outlined"
-              startIcon={canImportDocx ? <UploadFileOutlined /> : <LockOutlined />}
+            <ModernButton
+              buttonVariant="secondary"
+              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
               disabled={importing}
               onClick={() =>
                 canImportDocx
@@ -1687,15 +1689,19 @@ function QuizEditor({
               }
             >
               {importing ? t("teach.quiz.import.importing") : t("teach.quiz.import.button")}
-            </Button>
+            </ModernButton>
             <ModernHelpTooltip
               title={t("teach.quiz.import.hint")}
               html
               ariaLabel={t("teach.quiz.import.button")}
             />
-            <Button variant="text" startIcon={<Add />} onClick={() => setBankOpen(true)}>
+            <ModernButton
+              buttonVariant="ghost"
+              startIcon={<PlusIcon size={18} />}
+              onClick={() => setBankOpen(true)}
+            >
               {t("teach.quiz.fromBank.button")}
-            </Button>
+            </ModernButton>
             <input
               ref={fileInputRef}
               type="file"
@@ -1733,8 +1739,19 @@ function QuizEditor({
           {/* Exam settings (quiz lessons only): time limit is free; pool + shuffle
               are premium (quiz_random_pool). */}
           {!videoMode ? (
-            <Paper variant="outlined" sx={{ p: 2, borderRadius: 3 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1.5 }}>
+            <Paper variant="outlined" sx={{ p: 2, borderRadius: `${tokens.radius.md}px` }}>
+              <Typography
+                component="span"
+                sx={{
+                  display: "block",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.1em",
+                  color: "secondary.dark",
+                  mb: 1.5,
+                }}
+              >
                 {t("teach.quiz.exam.title")}
               </Typography>
               <Stack spacing={2}>
@@ -1804,14 +1821,14 @@ function QuizEditor({
                     />
                   </>
                 ) : (
-                  <Button
-                    variant="text"
-                    startIcon={<LockOutlined sx={{ fontSize: 16 }} />}
+                  <ModernButton
+                    buttonVariant="ghost"
+                    startIcon={<LockIcon size={16} />}
                     onClick={() => openUpgrade(FEATURES.QUIZ_RANDOM_POOL)}
                     sx={{ color: "text.secondary", alignSelf: "flex-start" }}
                   >
                     {t("teach.quiz.exam.locked")}
-                  </Button>
+                  </ModernButton>
                 )}
               </Stack>
             </Paper>
@@ -1890,13 +1907,13 @@ function QuizEditor({
       >
         <Tooltip title={t("teach.quiz.saveTooltip")} arrow>
           <span style={{ display: "inline-flex" }}>
-            <Button
-              variant="contained"
+            <ModernButton
+              buttonVariant="primary"
               onClick={() => save()}
               disabled={saving || loading || !dirty || fillInvalid || chartInvalid}
             >
               {saving ? t("common.saving") : t("teach.quiz.save")}
-            </Button>
+            </ModernButton>
           </span>
         </Tooltip>
         {fillInvalid ? (
