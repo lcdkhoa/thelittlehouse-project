@@ -1,0 +1,106 @@
+"use client";
+
+import { Button, type ButtonProps } from "@mui/material";
+import type { SxProps, Theme } from "@mui/material/styles";
+import { ArrowIcon } from "@/components/icons";
+
+export type ModernButtonVariant = "primary" | "secondary" | "ghost" | "son" | "straw";
+
+export interface ModernButtonProps extends Omit<ButtonProps, "variant" | "color"> {
+  /** Visual intent. Defaults to "primary" (pine solid). */
+  buttonVariant?: ModernButtonVariant;
+  /** Append an arrow icon that slides on hover (the Playful-Editorial delight). */
+  withArrow?: boolean;
+  sx?: SxProps<Theme>;
+}
+
+/**
+ * ModernButton — the canonical Playful-Editorial button (spec §6). radius 12,
+ * weight 700, textTransform:none come from the theme base override; each variant
+ * only sets color/background/border, all from semantic tokens (pine=primary,
+ * son=secondary, straw=warning). Delight: the whole button lifts 1px on hover and
+ * (with `withArrow`) an arrow icon slides +3px — both suppressed under
+ * prefers-reduced-motion. No heavy shadows. Supersedes the legacy ActionButton.
+ */
+const variantSx: Record<ModernButtonVariant, SxProps<Theme>> = {
+  primary: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.primary.contrastText,
+      backgroundColor: p.primary.main,
+      "&:hover": { backgroundColor: p.primary.dark },
+      "&.Mui-disabled": { opacity: 0.5, color: p.primary.contrastText },
+    };
+  },
+  secondary: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.primary.main,
+      backgroundColor: "transparent",
+      border: `1.5px solid ${p.primary.main}`,
+      "&:hover": { backgroundColor: p.action.hover, borderColor: p.primary.dark },
+    };
+  },
+  ghost: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.text.primary,
+      backgroundColor: "transparent",
+      "&:hover": { backgroundColor: p.action.hover },
+    };
+  },
+  son: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.secondary.contrastText,
+      backgroundColor: p.secondary.main,
+      "&:hover": { backgroundColor: p.secondary.dark },
+      "&.Mui-disabled": { opacity: 0.5, color: p.secondary.contrastText },
+    };
+  },
+  straw: (theme) => {
+    const p = (theme.vars || theme).palette;
+    return {
+      color: p.warning.contrastText,
+      backgroundColor: p.warning.main,
+      "&:hover": { backgroundColor: p.warning.dark },
+      "&.Mui-disabled": { opacity: 0.5, color: p.warning.contrastText },
+    };
+  },
+};
+
+const delightSx: SxProps<Theme> = {
+  transition: "transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease",
+  "& .lh-btn-arrow": { transition: "transform 0.15s ease" },
+  "@media (hover: hover)": {
+    "&:hover": { transform: "translateY(-1px)" },
+    "&:hover .lh-btn-arrow": { transform: "translateX(3px)" },
+  },
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "background-color 0.15s ease, border-color 0.15s ease",
+    "&:hover": { transform: "none" },
+    "& .lh-btn-arrow": { transition: "none" },
+    "&:hover .lh-btn-arrow": { transform: "none" },
+  },
+};
+
+export default function ModernButton({
+  buttonVariant = "primary",
+  withArrow = false,
+  sx,
+  children,
+  ...props
+}: ModernButtonProps) {
+  return (
+    <Button
+      variant="text"
+      disableElevation
+      data-variant={buttonVariant}
+      endIcon={withArrow ? <ArrowIcon size={18} className="lh-btn-arrow" /> : props.endIcon}
+      sx={[delightSx, variantSx[buttonVariant], ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
+      {...props}
+    >
+      {children}
+    </Button>
+  );
+}
