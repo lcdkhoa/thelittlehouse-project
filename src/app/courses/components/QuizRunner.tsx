@@ -7,7 +7,6 @@ import {
   Checkbox,
   Chip,
   CircularProgress,
-  FormControlLabel,
   MenuItem,
   Paper,
   Radio,
@@ -21,6 +20,8 @@ import ModernAlert from "@/components/ModernAlert";
 import MathText from "@/components/BlockEditor/render/MathText";
 import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartInteractive";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
+import { CheckCircleIcon, XIcon } from "@/components/icons";
+import { radius } from "@/styles/brand.config";
 import {
   encodeChartAnswerPart,
   parseChartAnswerPart,
@@ -960,9 +961,9 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                           }}
                         >
                           {isSubCorrect ? (
-                            <CheckCircle sx={{ fontSize: 15 }} />
+                            <CheckCircleIcon size={15} />
                           ) : (
-                            <Cancel sx={{ fontSize: 15 }} />
+                            <XIcon size={15} />
                           )}
                           {isSubCorrect ? t("courses.quiz.accurate") : t("courses.quiz.inaccurate")}
                         </Typography>
@@ -1010,52 +1011,87 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             // revealing the answer key (un-picked options stay neutral).
             const pickState =
               r && checked ? (r.correctOptionIds.includes(o.id) ? "correct" : "wrong") : undefined;
+            // Clickable "card" option (Playful-Editorial §6): the whole card is
+            // the click target (wrapped in <label>) so the native Radio/Checkbox
+            // still drives keyboard + AT selection. Selected/graded state paints
+            // the border + a soft tint; the reveal check self-draws.
             return (
-              <Stack key={o.id} direction="row" sx={{ alignItems: "center" }}>
-                <FormControlLabel
-                  sx={{ flex: 1, mr: 0 }}
-                  control={
-                    q.type === "MULTIPLE_CHOICE" ? (
-                      <Checkbox
-                        checked={checked}
-                        disabled={disabled}
-                        onChange={() => select(q, o.id)}
-                      />
-                    ) : (
-                      <Radio
-                        checked={checked}
-                        disabled={disabled}
-                        onChange={() => select(q, o.id)}
-                      />
-                    )
-                  }
-                  label={
-                    <Box>
-                      <MathText text={o.text} />
-                      <QuizFieldMedia
-                        media={{ mediaUrl: o.mediaUrl, mediaKind: o.mediaKind }}
-                        maxHeight={160}
-                      />
-                    </Box>
-                  }
-                  slotProps={{
-                    typography: {
-                      sx: {
-                        fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
-                        ...(pickState && {
-                          fontWeight: 600,
-                          color: pickState === "correct" ? "success.main" : "error.main",
-                        }),
-                      },
-                    },
+              <Box
+                key={o.id}
+                component="label"
+                sx={(theme) => {
+                  const p = (theme.vars || theme).palette;
+                  const edge =
+                    pickState === "correct"
+                      ? p.success.main
+                      : pickState === "wrong"
+                        ? p.error.main
+                        : checked
+                          ? p.primary.main
+                          : p.divider;
+                  const tint =
+                    pickState === "correct"
+                      ? `rgba(${p.success.mainChannel} / 0.08)`
+                      : pickState === "wrong"
+                        ? `rgba(${p.error.mainChannel} / 0.08)`
+                        : checked
+                          ? `rgba(${p.primary.mainChannel} / 0.06)`
+                          : "transparent";
+                  return {
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1,
+                    p: 1.25,
+                    border: "1.5px solid",
+                    borderColor: edge,
+                    borderRadius: `${radius.sm}px`,
+                    bgcolor: tint,
+                    cursor: disabled ? "default" : "pointer",
+                    transition: "border-color 0.15s ease, background-color 0.15s ease",
+                    "&:hover":
+                      disabled || pickState || checked
+                        ? undefined
+                        : { bgcolor: "action.hover", borderColor: p.text.disabled },
+                  };
+                }}
+              >
+                {q.type === "MULTIPLE_CHOICE" ? (
+                  <Checkbox
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={() => select(q, o.id)}
+                    sx={{ p: 0 }}
+                  />
+                ) : (
+                  <Radio
+                    checked={checked}
+                    disabled={disabled}
+                    onChange={() => select(q, o.id)}
+                    sx={{ p: 0 }}
+                  />
+                )}
+                <Box
+                  sx={{
+                    flex: 1,
+                    fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
+                    ...(pickState && {
+                      fontWeight: 600,
+                      color: pickState === "correct" ? "success.main" : "error.main",
+                    }),
                   }}
-                />
+                >
+                  <MathText text={o.text} />
+                  <QuizFieldMedia
+                    media={{ mediaUrl: o.mediaUrl, mediaKind: o.mediaKind }}
+                    maxHeight={160}
+                  />
+                </Box>
                 {pickState === "correct" ? (
-                  <CheckCircle sx={{ fontSize: 18, color: "success.main" }} />
+                  <CheckCircleIcon size={18} animate="draw" sx={{ color: "success.main" }} />
                 ) : pickState === "wrong" ? (
-                  <Cancel sx={{ fontSize: 18, color: "error.main" }} />
+                  <XIcon size={18} sx={{ color: "error.main" }} />
                 ) : null}
-              </Stack>
+              </Box>
             );
           })
         )}
