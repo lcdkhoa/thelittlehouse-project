@@ -38,4 +38,15 @@ describe("<ModernButton />", () => {
     const { container } = renderWithProviders(<ModernButton disabled>Khóa</ModernButton>);
     expect(container.querySelector("button")).toBeDisabled();
   });
+
+  it("renders as an anchor and forwards target/rel when used as a link", () => {
+    renderWithProviders(
+      <ModernButton component="a" href="/x" target="_blank" rel="noopener noreferrer">
+        Xem
+      </ModernButton>,
+    );
+    const link = screen.getByRole("link", { name: "Xem" });
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
 });

@@ -11,6 +11,9 @@ export interface ModernButtonProps extends Omit<ButtonProps, "variant" | "color"
   buttonVariant?: ModernButtonVariant;
   /** Append an arrow icon that slides on hover (the Playful-Editorial delight). */
   withArrow?: boolean;
+  /** Anchor attributes, used when rendered as a link (`component={Link}` / `component="a"`). */
+  target?: string;
+  rel?: string;
   sx?: SxProps<Theme>;
 }
 
