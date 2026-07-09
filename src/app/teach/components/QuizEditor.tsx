@@ -295,6 +295,7 @@ const QuestionEditorItem = memo(
     onOpenMediaPicker,
     canChart,
     onLockedChart,
+    errors = {},
   }: {
     q: Question;
     qi: number;
@@ -314,6 +315,7 @@ const QuestionEditorItem = memo(
     onOpenMediaPicker: OpenMediaPicker;
     canChart: boolean;
     onLockedChart: () => void;
+    errors?: Record<string, string>;
   }) => {
     const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
     const promptRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
@@ -399,6 +401,8 @@ const QuestionEditorItem = memo(
               fullWidth
               kind="textarea"
               minRows={2}
+              error={!!errors.prompt}
+              helperText={errors.prompt}
               slotProps={{
                 input: {
                   endAdornment: (
@@ -483,13 +487,20 @@ const QuestionEditorItem = memo(
           </Stack>
 
           {q.type === "FILL_BLANK" ? (
-            <FillBlankFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} />
+            <FillBlankFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} errors={errors} />
           ) : q.type === "CHART" ? (
-            <ChartQuestionFields
-              chart={q.chart}
-              onChange={(chart) => updateQuestion(qi, { chart })}
-              t={t}
-            />
+            <Box>
+              {errors.chart ? (
+                <ModernAlert severity="error" sx={{ mb: 1.5 }}>
+                  {errors.chart}
+                </ModernAlert>
+              ) : null}
+              <ChartQuestionFields
+                chart={q.chart}
+                onChange={(chart) => updateQuestion(qi, { chart })}
+                t={t}
+              />
+            </Box>
           ) : q.type === "MATCHING" ? (
             <MatchingFields
               q={q}
@@ -500,6 +511,7 @@ const QuestionEditorItem = memo(
               canMedia={canMedia}
               onLockedMedia={onLockedMedia}
               onOpenMediaPicker={onOpenMediaPicker}
+              errors={errors}
             />
           ) : (
             <>
@@ -510,6 +522,16 @@ const QuestionEditorItem = memo(
                     : t("teach.quiz.optionsLabelSingle")}
                 </Typography>
               </Divider>
+              {errors.correct ? (
+                <Typography variant="caption" color="error.main" sx={{ mt: 0.5, display: "block" }}>
+                  {errors.correct}
+                </Typography>
+              ) : null}
+              {errors.options ? (
+                <Typography variant="caption" color="error.main" sx={{ mt: 0.5, display: "block" }}>
+                  {errors.options}
+                </Typography>
+              ) : null}
               {q.type === "TRUE_FALSE" ? (
                 <Stack spacing={1.5} sx={{ py: 1 }}>
                   {q.options.map((o, oi) => (
@@ -539,6 +561,8 @@ const QuestionEditorItem = memo(
                           size="small"
                           kind="textarea"
                           minRows={1}
+                          error={!!errors[`option_${oi}`]}
+                          helperText={errors[`option_${oi}`]}
                           slotProps={{
                             input: {
                               endAdornment: (
@@ -626,6 +650,8 @@ const QuestionEditorItem = memo(
                           size="small"
                           kind="textarea"
                           minRows={1}
+                          error={!!errors[`option_${oi}`]}
+                          helperText={errors[`option_${oi}`]}
                           slotProps={{
                             input: {
                               endAdornment: (
@@ -741,11 +767,13 @@ function FillBlankFields({
   qi,
   updateQuestion,
   t,
+  errors = {},
 }: {
   q: Question;
   qi: number;
   updateQuestion: (qi: number, patch: Partial<Question>) => void;
   t: TFn;
+  errors?: Record<string, string>;
 }) {
   // The prompt must contain markers <1>..<n> (n = number of blanks), each once.
   const invalid = !fillBlankValid(q);
@@ -786,6 +814,8 @@ function FillBlankFields({
               required
               fullWidth
               size="small"
+              error={!!errors[`blank_${bi}`]}
+              helperText={errors[`blank_${bi}`]}
             />
             <IconButton
               size="small"
@@ -822,6 +852,7 @@ function MatchingFields({
   canMedia,
   onLockedMedia,
   onOpenMediaPicker,
+  errors = {},
 }: {
   q: Question;
   qi: number;
@@ -835,6 +866,7 @@ function MatchingFields({
   canMedia: boolean;
   onLockedMedia: () => void;
   onOpenMediaPicker: OpenMediaPicker;
+  errors?: Record<string, string>;
 }) {
   const pairLeftRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
   const pairRightRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
@@ -867,6 +899,11 @@ function MatchingFields({
           ariaLabel={t("teach.quiz.pairsLabel")}
         />
       </Stack>
+      {errors.pairs ? (
+        <Typography variant="caption" color="error.main" sx={{ mb: 1.5, display: "block" }}>
+          {errors.pairs}
+        </Typography>
+      ) : null}
       <Stack spacing={1.5}>
         {q.pairs.map((p, pi) => (
           <Stack
@@ -889,6 +926,8 @@ function MatchingFields({
                 required
                 fullWidth
                 size="small"
+                error={!!errors[`pair_${pi}_left`]}
+                helperText={errors[`pair_${pi}_left`]}
                 slotProps={{
                   input: {
                     endAdornment: (
@@ -927,6 +966,8 @@ function MatchingFields({
                 required
                 fullWidth
                 size="small"
+                error={!!errors[`pair_${pi}_right`]}
+                helperText={errors[`pair_${pi}_right`]}
                 slotProps={{
                   input: {
                     endAdornment: (
@@ -1049,6 +1090,16 @@ function QuizEditor({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+
+  const clearValidationError = useCallback((key: string) => {
+    setValidationErrors((prev) => {
+      if (!prev[key]) return prev;
+      const copy = { ...prev };
+      delete copy[key];
+      return copy;
+    });
+  }, []);
   // Passing score: internal by default, or controlled by the parent (QUIZ
   // lessons surface it in the completion-criteria section of the info drawer).
   const [internalScore, setInternalScore] = useState(70);
@@ -1367,10 +1418,48 @@ function QuizEditor({
 
   const updateQuestion = useCallback((qi: number, patch: Partial<Question>) => {
     setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
-  }, []);
+    if (patch.prompt !== undefined) {
+      clearValidationError(`q_${qi}_prompt`);
+    }
+    if (patch.blanks !== undefined) {
+      setValidationErrors((prev) => {
+        const copy = { ...prev };
+        let changed = false;
+        Object.keys(copy).forEach((key) => {
+          if (key.startsWith(`q_${qi}_blank_`)) {
+            delete copy[key];
+            changed = true;
+          }
+        });
+        return changed ? copy : prev;
+      });
+    }
+    if (patch.pairs !== undefined) {
+      setValidationErrors((prev) => {
+        const copy = { ...prev };
+        let changed = false;
+        Object.keys(copy).forEach((key) => {
+          if (key.startsWith(`q_${qi}_pair_`) || key === `q_${qi}_pairs`) {
+            delete copy[key];
+            changed = true;
+          }
+        });
+        return changed ? copy : prev;
+      });
+    }
+    if (patch.options !== undefined) {
+      clearValidationError(`q_${qi}_correct`);
+      clearValidationError(`q_${qi}_options`);
+    }
+    if (patch.chart !== undefined) {
+      clearValidationError(`q_${qi}_chart`);
+    }
+  }, [clearValidationError]);
 
   const deleteQuestion = useCallback((qi: number) => {
     setQuestions((qs) => qs.filter((_, i) => i !== qi));
+    // Re-index/clear validation errors for deleted question or just clear all
+    setValidationErrors({});
   }, []);
 
   const setOption = useCallback((qi: number, oi: number, patch: Partial<Option>) => {
@@ -1387,7 +1476,13 @@ function QuizEditor({
         return { ...q, options };
       }),
     );
-  }, []);
+    if (patch.text !== undefined) {
+      clearValidationError(`q_${qi}_option_${oi}`);
+    }
+    if (patch.isCorrect !== undefined) {
+      clearValidationError(`q_${qi}_correct`);
+    }
+  }, [clearValidationError]);
 
   // True when the builder holds real content (not just the blank default), so we
   // only confirm before clobbering work the teacher has actually entered.
@@ -1534,6 +1629,95 @@ function QuizEditor({
         setSavedAt(new Date().toLocaleTimeString());
         return;
       }
+
+      // CLIENT-SIDE VALIDATION
+      const valErrors: Record<string, string> = {};
+
+      if (!videoMode) {
+        if (timeLimitMin !== "") {
+          const val = Number(timeLimitMin);
+          if (isNaN(val) || val <= 0 || !Number.isInteger(val)) {
+            valErrors.timeLimit = t("teach.quiz.validation.timeLimitPositive");
+          }
+        }
+        if (poolSize !== "") {
+          const val = Number(poolSize);
+          if (isNaN(val) || val <= 0 || !Number.isInteger(val)) {
+            valErrors.poolSize = t("teach.quiz.validation.poolSizePositive");
+          } else if (val > questions.length) {
+            valErrors.poolSize = t("teach.quiz.validation.poolSizeMax", { count: questions.length });
+          }
+        }
+      }
+
+      if (required && !controlled) {
+        const val = Number(passingScore);
+        if (isNaN(val) || val < 0 || val > 100 || !Number.isInteger(val)) {
+          valErrors.passingScore = t("teach.quiz.validation.passingScoreRange");
+        }
+      }
+
+      questions.forEach((q, qi) => {
+        if (q.prompt.trim() === "") {
+          valErrors[`q_${qi}_prompt`] = t("teach.quiz.validation.promptRequired");
+        }
+
+        if (q.type === "FILL_BLANK") {
+          const nums = blankMarkers(q.prompt);
+          const n = q.blanks.length;
+          const sorted = [...nums].sort((a, b) => a - b);
+          const ok = nums.length === n && sorted.every((v, i) => v === i + 1);
+          if (!ok) {
+            valErrors[`q_${qi}_prompt`] = t("teach.quiz.blankMismatch", { markers: nums.length, blanks: n });
+          }
+          q.blanks.forEach((b, bi) => {
+            if (b.accept.trim() === "") {
+              valErrors[`q_${qi}_blank_${bi}`] = t("teach.quiz.validation.blankRequired");
+            }
+          });
+        } else if (q.type === "MATCHING") {
+          if (q.pairs.length < 2) {
+            valErrors[`q_${qi}_pairs`] = t("teach.quiz.validation.pairsMin");
+          }
+          q.pairs.forEach((p, pi) => {
+            if (p.left.trim() === "") {
+              valErrors[`q_${qi}_pair_${pi}_left`] = t("teach.quiz.validation.pairLeftRequired");
+            }
+            if (p.right.trim() === "") {
+              valErrors[`q_${qi}_pair_${pi}_right`] = t("teach.quiz.validation.pairRightRequired");
+            }
+          });
+        } else if (q.type === "CHART") {
+          const issues = chartDraftIssues(q.chart);
+          if (issues.length > 0) {
+            valErrors[`q_${qi}_chart`] = issues.join(", ");
+          }
+        } else {
+          if (q.options.length < 2) {
+            valErrors[`q_${qi}_options`] = t("teach.quiz.validation.optionsMin");
+          }
+          q.options.forEach((o, oi) => {
+            if (o.text.trim() === "") {
+              valErrors[`q_${qi}_option_${oi}`] = t("teach.quiz.validation.optionRequired");
+            }
+          });
+
+          const hasCorrect = q.options.some((o) => o.isCorrect);
+          if (!hasCorrect) {
+            valErrors[`q_${qi}_correct`] = t("teach.quiz.validation.correctRequired");
+          }
+        }
+      });
+
+      if (Object.keys(valErrors).length > 0) {
+        setValidationErrors(valErrors);
+        setError(t("teach.quiz.validation.failedAlert"));
+        if (!silent) setSaving(false);
+        return;
+      }
+
+      setValidationErrors({});
+
       const res = await fetch(`/api/lessons/${lessonId}/quiz`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -1771,7 +1955,12 @@ function QuizEditor({
                       size="small"
                       label={t("teach.quiz.exam.timeLimit")}
                       value={timeLimitMin}
-                      onChange={(e) => setTimeLimitMin(e.target.value)}
+                      onChange={(e) => {
+                        setTimeLimitMin(e.target.value);
+                        clearValidationError("timeLimit");
+                      }}
+                      error={!!validationErrors.timeLimit}
+                      helperText={validationErrors.timeLimit}
                       slotProps={{
                         input: {
                           endAdornment: (
@@ -1800,7 +1989,12 @@ function QuizEditor({
                           size="small"
                           label={t("teach.quiz.exam.poolSize")}
                           value={poolSize}
-                          onChange={(e) => setPoolSize(e.target.value)}
+                          onChange={(e) => {
+                            setPoolSize(e.target.value);
+                            clearValidationError("poolSize");
+                          }}
+                          error={!!validationErrors.poolSize}
+                          helperText={validationErrors.poolSize}
                           sx={{ width: 200 }}
                         />
                         <ModernHelpTooltip
@@ -1868,30 +2062,45 @@ function QuizEditor({
               label={t("teach.quiz.passingScore")}
               type="number"
               value={passingScore}
-              onChange={(e) => setPassingScore(Number(e.target.value))}
+              onChange={(e) => {
+                setPassingScore(Number(e.target.value));
+                clearValidationError("passingScore");
+              }}
+              error={!!validationErrors.passingScore}
+              helperText={validationErrors.passingScore}
               sx={{ width: 160 }}
             />
           ) : null}
 
-          {questions.map((q, qi) => (
-            <QuestionEditorItem
-              key={qi}
-              q={q}
-              qi={qi}
-              totalQuestions={questions.length}
-              videoMode={videoMode}
-              updateQuestion={updateQuestion}
-              deleteQuestion={deleteQuestion}
-              setOption={setOption}
-              t={t}
-              onOpenMathEditor={handleOpenMathEditor}
-              canMedia={canMedia}
-              onLockedMedia={onLockedMedia}
-              onOpenMediaPicker={handleOpenMediaPicker}
-              canChart={canChart}
-              onLockedChart={onLockedChart}
-            />
-          ))}
+          {questions.map((q, qi) => {
+            const qErrors = Object.entries(validationErrors)
+              .filter(([key]) => key.startsWith(`q_${qi}_`))
+              .reduce((acc, [key, val]) => {
+                acc[key.substring(`q_${qi}_`.length)] = val;
+                return acc;
+              }, {} as Record<string, string>);
+
+            return (
+              <QuestionEditorItem
+                key={qi}
+                q={q}
+                qi={qi}
+                totalQuestions={questions.length}
+                videoMode={videoMode}
+                updateQuestion={updateQuestion}
+                deleteQuestion={deleteQuestion}
+                setOption={setOption}
+                t={t}
+                onOpenMathEditor={handleOpenMathEditor}
+                canMedia={canMedia}
+                onLockedMedia={onLockedMedia}
+                onOpenMediaPicker={handleOpenMediaPicker}
+                canChart={canChart}
+                onLockedChart={onLockedChart}
+                errors={qErrors}
+              />
+            );
+          })}
 
           <Box>
             <ModernButton
