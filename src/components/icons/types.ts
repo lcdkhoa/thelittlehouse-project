@@ -54,4 +54,13 @@ export type IconName =
   | "restore"
   | "text"
   | "image"
-  | "clipboard-check";
+  | "clipboard-check"
+  | "radio-dot"
+  | "check-square"
+  | "true-false"
+  | "blank"
+  | "match"
+  | "pie"
+  | "calculator"
+  | "video"
+  | "download";

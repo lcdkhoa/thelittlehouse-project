@@ -1573,6 +1573,7 @@ export const vi = {
       viewSubmissions: "Xem bài nộp",
     },
     bank: {
+      eyebrow: "Ngân hàng",
       title: "Ngân hàng câu hỏi",
       subtitle: "Kho lưu trữ câu hỏi. Dùng nút 'Thêm từ ngân hàng' khi làm bài trắc nghiệm.",
       link: "Ngân hàng câu hỏi",
@@ -1645,6 +1646,7 @@ export const vi = {
       returnedNotifBody: 'Giáo viên yêu cầu sửa bài "{title}".',
     },
     gradebook: {
+      eyebrow: "Sổ điểm",
       title: "Sổ điểm",
       subtitle: "Bảng điểm trắc nghiệm và bài tập của học viên.",
       link: "Sổ điểm",
