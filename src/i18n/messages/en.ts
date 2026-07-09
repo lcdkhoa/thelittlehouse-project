@@ -1593,6 +1593,7 @@ export const en: Messages = {
       viewSubmissions: "View submissions",
     },
     bank: {
+      eyebrow: "Question bank",
       title: "Question bank",
       subtitle:
         'A reusable pool of questions across courses. Add them to a quiz with "Add from bank".',
@@ -1666,6 +1667,7 @@ export const en: Messages = {
       returnedNotifBody: 'Your teacher returned the assignment "{title}" for revision.',
     },
     gradebook: {
+      eyebrow: "Gradebook",
       title: "Gradebook",
       subtitle: "A summary of each student's quiz and assignment scores.",
       link: "Gradebook",

@@ -51,3 +51,5 @@ export { default as MatchIcon } from "./MatchIcon";
 export { default as PieIcon } from "./PieIcon";
 export { default as CalculatorIcon } from "./CalculatorIcon";
 export { default as VideoIcon } from "./VideoIcon";
+export { default as DownloadIcon } from "./DownloadIcon";
+

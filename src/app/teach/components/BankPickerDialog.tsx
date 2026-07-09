@@ -3,14 +3,14 @@
 import {
   Box,
   Checkbox,
-  Chip,
   CircularProgress,
   MenuItem,
   Pagination,
   Stack,
   Typography,
 } from "@mui/material";
-import { Button } from "@mui/material";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
@@ -119,10 +119,10 @@ export default function BankPickerDialog({
       title={t("teach.quiz.fromBank.title")}
       footer={
         <>
-          <Button onClick={onClose}>{t("common.cancel")}</Button>
-          <Button variant="contained" onClick={confirm} disabled={count === 0}>
+          <ModernButton buttonVariant="ghost" onClick={onClose}>{t("common.cancel")}</ModernButton>
+          <ModernButton buttonVariant="primary" onClick={confirm} disabled={count === 0}>
             {t("teach.quiz.fromBank.add", { count })}
-          </Button>
+          </ModernButton>
         </>
       }
     >
@@ -192,14 +192,13 @@ export default function BankPickerDialog({
                   {row.prompt.length > 140 ? `${row.prompt.slice(0, 140)}…` : row.prompt}
                 </Typography>
                 <Stack direction="row" sx={{ gap: 0.5, mt: 0.5, flexWrap: "wrap" }}>
-                  <Chip
-                    size="small"
-                    variant="outlined"
+                  <ModernChip
+                    tone="neutral"
                     label={t(`teach.quiz.types.${row.type}`)}
                     sx={{ height: 20 }}
                   />
                   {row.tags.map((tag) => (
-                    <Chip key={tag} size="small" label={tag} sx={{ height: 20 }} />
+                    <ModernChip key={tag} tone="neutral" label={tag} sx={{ height: 20 }} />
                   ))}
                 </Stack>
               </Box>

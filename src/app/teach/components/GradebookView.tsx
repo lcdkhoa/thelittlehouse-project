@@ -1,7 +1,9 @@
 "use client";
 
-import { FileDownloadOutlined, LockOutlined } from "@mui/icons-material";
-import { Avatar, Box, Button, Chip, Stack, Typography } from "@mui/material";
+import { Avatar, Box, Stack, Typography } from "@mui/material";
+import { DownloadIcon, LockIcon } from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable/types";
@@ -63,10 +65,8 @@ export default function GradebookView({
           // Distinguish "submitted, awaiting grade" from "nothing yet".
           if (cell?.status === "SUBMITTED" || cell?.status === "RETURNED") {
             return (
-              <Chip
-                size="small"
-                variant="outlined"
-                color="warning"
+              <ModernChip
+                tone="warning"
                 label={t(`teach.submissions.status${cell.status}`)}
               />
             );
@@ -133,30 +133,39 @@ export default function GradebookView({
         sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 3 }}
       >
         <Box>
+          <Typography
+            component="span"
+            sx={{
+              display: "block",
+              fontSize: 11,
+              fontWeight: 700,
+              textTransform: "uppercase",
+              letterSpacing: "0.1em",
+              color: "secondary.dark",
+            }}
+          >
+            {t("teach.gradebook.eyebrow")}
+          </Typography>
           <Typography variant="h4">{t("teach.gradebook.title")}</Typography>
           <Typography variant="body2" color="text.secondary">
             {t("teach.gradebook.subtitle")}
           </Typography>
         </Box>
-        {canExport ? (
-          <Button
-            component="a"
-            href={`/api/courses/${courseId}/gradebook/export`}
-            variant="outlined"
-            startIcon={<FileDownloadOutlined />}
-          >
-            {t("teach.gradebook.export")}
-          </Button>
-        ) : (
-          <Button
-            variant="outlined"
-            startIcon={<LockOutlined />}
-            onClick={() => openUpgrade(FEATURES.GRADEBOOK_EXPORT)}
-            sx={{ color: "text.secondary" }}
-          >
-            {t("teach.gradebook.export")}
-          </Button>
-        )}
+        <ModernButton
+          buttonVariant="secondary"
+          {...(canExport
+            ? {
+                component: "a",
+                href: `/api/courses/${courseId}/gradebook/export`,
+                startIcon: <DownloadIcon size={18} />,
+              }
+            : {
+                startIcon: <LockIcon size={18} />,
+                onClick: () => openUpgrade(FEATURES.GRADEBOOK_EXPORT),
+              })}
+        >
+          {t("teach.gradebook.export")}
+        </ModernButton>
       </Stack>
 
       <Box sx={{ overflowX: "auto" }}>
