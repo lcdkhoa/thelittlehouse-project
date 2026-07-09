@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import BankManager from "./BankManager";
@@ -108,3 +109,21 @@ describe("BankManager card list (Batch B)", () => {
     expect(tagChip.closest("[data-tone]")).toHaveAttribute("data-tone", "neutral");
   });
 });
+
+describe("BankManager dialogs (Batch C)", () => {
+  it("opens QuestionDialog and renders ModernButtons in footer", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    const newBtn = await screen.findByRole("button", { name: /new question/i });
+    await user.click(newBtn);
+
+    const cancelBtn = await screen.findByRole("button", { name: /cancel/i });
+    const saveBtn = await screen.findByRole("button", { name: /save/i });
+    expect(cancelBtn).toHaveAttribute("data-variant", "ghost");
+    expect(saveBtn).toHaveAttribute("data-variant", "primary");
+
+    const addOptionBtn = screen.getByRole("button", { name: /add option/i });
+    expect(addOptionBtn).toHaveAttribute("data-variant", "ghost");
+  });
+});
+

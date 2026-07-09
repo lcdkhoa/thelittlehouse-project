@@ -1,15 +1,9 @@
 "use client";
 
 import {
-  AddOutlined,
-  DeleteOutlined,
-  LockOutlined,
-} from "@mui/icons-material";
-import {
   Box,
   Button,
   Checkbox,
-  Chip,
   FormControlLabel,
   IconButton,
   MenuItem,
@@ -356,9 +350,9 @@ export default function BankManager() {
         title={t("teach.bank.deleteConfirm")}
         footer={
           <>
-            <Button onClick={() => setDeleteId(null)} disabled={busy}>
+            <ModernButton buttonVariant="ghost" onClick={() => setDeleteId(null)} disabled={busy}>
               {t("common.cancel")}
-            </Button>
+            </ModernButton>
             <Button variant="contained" color="error" onClick={remove} disabled={busy}>
               {t("common.delete")}
             </Button>
@@ -470,12 +464,12 @@ function QuestionDialog({
       title={isEdit ? t("teach.bank.editTitle") : t("teach.bank.createTitle")}
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>
+          <ModernButton buttonVariant="ghost" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
-          </Button>
-          <Button variant="contained" onClick={save} disabled={busy}>
+          </ModernButton>
+          <ModernButton buttonVariant="primary" onClick={save} disabled={busy}>
             {t("teach.bank.save")}
-          </Button>
+          </ModernButton>
         </>
       }
     >
@@ -517,7 +511,7 @@ function QuestionDialog({
                 <MenuItem key={qt} value={qt}>
                   {qt === "CHART" && !canChart ? (
                     <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-                      <LockOutlined sx={{ fontSize: 15, color: "warning.main" }} />
+                      <LockIcon size={15} sx={{ color: "warning.main" }} />
                       {t(`teach.quiz.types.${qt}`)}
                     </Stack>
                   ) : (
@@ -576,18 +570,19 @@ function QuestionDialog({
                     onClick={() => setOptions((os) => os.filter((_, idx) => idx !== i))}
                     disabled={options.length <= 2}
                   >
-                    <DeleteOutlined fontSize="small" />
+                    <TrashIcon size={18} />
                   </IconButton>
                 </Stack>
               ))}
-              <Button
+              <ModernButton
+                buttonVariant="ghost"
                 size="small"
-                startIcon={<AddOutlined />}
+                startIcon={<PlusIcon size={18} />}
                 onClick={() => setOptions((os) => [...os, { text: "", isCorrect: false }])}
                 sx={{ alignSelf: "flex-start" }}
               >
                 {t("teach.bank.addOption")}
-              </Button>
+              </ModernButton>
             </Stack>
           </Box>
         ) : isChart ? (
@@ -610,10 +605,10 @@ function QuestionDialog({
         <DrawerSection title={t("teach.bank.tags")}>
           <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap", mb: 1 }}>
             {tags.map((tag) => (
-              <Chip
+              <ModernChip
                 key={tag}
+                tone="neutral"
                 label={tag}
-                size="small"
                 onDelete={() => setTags(tags.filter((x) => x !== tag))}
               />
             ))}
