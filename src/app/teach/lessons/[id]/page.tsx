@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import LessonEditor from "../../components/LessonEditor";
@@ -19,12 +19,13 @@ export async function generateMetadata({
     where: { id },
     select: {
       title: true,
-      module: { select: { course: { select: { ownerId: true } } } },
+      module: { select: { course: { select: { id: true } } } },
     },
   });
   if (!lesson) return {};
 
-  const allowed = user && (user.role === "admin" || user.id === lesson.module.course.ownerId);
+  const allowed =
+    user && (user.role === "admin" || (await isCourseTeacher(user.id, lesson.module.course.id)));
   if (!allowed) return {};
 
   return pageTitleFromLabel(lesson.title, "teach.lesson.editTitle");
@@ -47,7 +48,8 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
   });
   if (!lesson) notFound();
 
-  const allowed = user && (user.role === "admin" || user.id === lesson.module.course.ownerId);
+  const allowed =
+    user && (user.role === "admin" || (await isCourseTeacher(user.id, lesson.module.course.id)));
   if (!allowed) notFound();
 
   return (

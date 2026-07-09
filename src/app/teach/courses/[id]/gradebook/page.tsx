@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
 import { buildGradebook } from "@/lib/gradebook";
 import { prisma } from "@/lib/prisma";
 import GradebookView from "../../../components/GradebookView";
@@ -25,7 +25,8 @@ export default async function GradebookPage({
   });
   if (!course) notFound();
 
-  const allowed = user && (user.role === "admin" || user.id === course.ownerId);
+  const allowed =
+    user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
   if (!allowed) notFound();
 
   const page = Math.max(1, Number(pageParam) || 1);

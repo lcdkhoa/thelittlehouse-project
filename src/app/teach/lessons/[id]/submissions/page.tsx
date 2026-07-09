@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import SubmissionsManager from "../../../components/SubmissionsManager";
 
@@ -27,7 +27,8 @@ export default async function SubmissionsPage({ params }: { params: Promise<{ id
   });
   if (!lesson) notFound();
 
-  const allowed = user && (user.role === "admin" || user.id === lesson.module.course.ownerId);
+  const allowed =
+    user && (user.role === "admin" || (await isCourseTeacher(user.id, lesson.module.course.id)));
   if (!allowed) notFound();
 
   const rubric = (lesson.assignment?.rubric as { criteria: RubricCriterion[] } | null) ?? null;
