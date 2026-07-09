@@ -621,6 +621,7 @@ export default function CourseEditor({
               </Box>
             ) : null}
           </ModernButton>
+          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
           <ModernButton
             buttonVariant="ghost"
             size="small"
@@ -630,24 +631,30 @@ export default function CourseEditor({
             {t("teach.classroom.title")}
           </ModernButton>
           {isOwner ? (
-            <ModernButton
-              buttonVariant="ghost"
-              size="small"
-              startIcon={<MedalIcon size={18} />}
-              onClick={() => setCertOpen(true)}
-            >
-              {t("certs.sectionTitle")}
-            </ModernButton>
+            <>
+              <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
+              <ModernButton
+                buttonVariant="ghost"
+                size="small"
+                startIcon={<MedalIcon size={18} />}
+                onClick={() => setCertOpen(true)}
+              >
+                {t("certs.sectionTitle")}
+              </ModernButton>
+            </>
           ) : null}
           {isOwner ? (
-            <ModernButton
-              buttonVariant="ghost"
-              size="small"
-              startIcon={<RestoreIcon size={18} />}
-              onClick={() => setBackupOpen(true)}
-            >
-              {t("teach.backup.sectionTitle")}
-            </ModernButton>
+            <>
+              <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
+              <ModernButton
+                buttonVariant="ghost"
+                size="small"
+                startIcon={<RestoreIcon size={18} />}
+                onClick={() => setBackupOpen(true)}
+              >
+                {t("teach.backup.sectionTitle")}
+              </ModernButton>
+            </>
           ) : null}
           <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
           <ModernButton
@@ -659,6 +666,7 @@ export default function CourseEditor({
           >
             {t("teach.gradebook.link")}
           </ModernButton>
+          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
           <ModernButton
             component={Link}
             href={`/courses/${course.slug}/learn?preview=1`}
