@@ -1710,9 +1710,13 @@ function QuizEditor({
       });
 
       if (Object.keys(valErrors).length > 0) {
+        // Silent autosave stays unobtrusive (see D-90): skip quietly instead of
+        // painting fields red / surfacing the failure banner while the teacher is
+        // still mid-edit. Highlighting is reserved for the manual Save action.
+        if (silent) return;
         setValidationErrors(valErrors);
         setError(t("teach.quiz.validation.failedAlert"));
-        if (!silent) setSaving(false);
+        setSaving(false);
         return;
       }
 
