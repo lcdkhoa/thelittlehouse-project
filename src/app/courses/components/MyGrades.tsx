@@ -1,8 +1,8 @@
 "use client";
 
-import { AssignmentOutlined, QuizOutlined } from "@mui/icons-material";
 import { Box, CircularProgress, Divider, Paper, Stack, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
+import LessonTypeIcon from "@/components/LessonTypeIcon";
 import ModernAlert from "@/components/ModernAlert";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -57,11 +57,21 @@ export default function MyGrades({ courseId }: { courseId: string }) {
   return (
     <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
       <Box sx={{ maxWidth: 760, mx: "auto", p: { xs: 3, md: 6 } }}>
-        <Typography variant="h2" sx={{ fontSize: { xs: "1.5rem", md: "2rem" }, mb: 0.5 }}>
-          {t("courses.grades.title")}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        <Typography
+          component="p"
+          sx={{
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: "0.12em",
+            textTransform: "uppercase",
+            color: "primary.main",
+            mb: 0.75,
+          }}
+        >
           {t("courses.grades.subtitle")}
+        </Typography>
+        <Typography variant="h2" sx={{ fontSize: { xs: "1.5rem", md: "2rem" }, mb: 3 }}>
+          {t("courses.grades.title")}
         </Typography>
 
         {loading ? (
@@ -95,16 +105,26 @@ export default function MyGrades({ courseId }: { courseId: string }) {
                     direction="row"
                     sx={{ alignItems: "center", gap: 1.5, px: { xs: 2, md: 3 }, py: 1.75 }}
                   >
-                    {item.type === "QUIZ" ? (
-                      <QuizOutlined sx={{ color: "text.secondary", fontSize: 20 }} />
-                    ) : (
-                      <AssignmentOutlined sx={{ color: "text.secondary", fontSize: 20 }} />
-                    )}
+                    <LessonTypeIcon
+                      type={item.type === "QUIZ" ? "QUIZ" : "ASSIGNMENT"}
+                      tile={false}
+                      size={20}
+                    />
                     <Typography variant="body2" sx={{ flex: 1, fontWeight: 500 }}>
                       {item.title}
                     </Typography>
                     {graded ? (
-                      <Typography variant="body2" sx={{ fontWeight: 700, color }}>
+                      <Typography
+                        component="span"
+                        sx={{
+                          fontFamily: "var(--font-display)",
+                          fontWeight: 700,
+                          fontSize: "1.15rem",
+                          lineHeight: 1,
+                          fontVariantNumeric: "tabular-nums",
+                          color,
+                        }}
+                      >
                         {cell.score}
                         <Typography component="span" variant="caption" color="text.secondary">
                           /{item.max}
@@ -130,13 +150,23 @@ export default function MyGrades({ courseId }: { courseId: string }) {
                     alignItems: "center",
                     px: { xs: 2, md: 3 },
                     py: 1.75,
-                    bgcolor: "action.hover",
+                    bgcolor: "action.selected",
                   }}
                 >
                   <Typography variant="body2" sx={{ flex: 1, fontWeight: 700 }}>
                     {t("courses.grades.average")}
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                  <Typography
+                    component="span"
+                    sx={{
+                      fontFamily: "var(--font-display)",
+                      fontWeight: 700,
+                      fontSize: "1.15rem",
+                      lineHeight: 1,
+                      fontVariantNumeric: "tabular-nums",
+                      color: "primary.main",
+                    }}
+                  >
                     {average}%
                   </Typography>
                 </Stack>

@@ -1,18 +1,7 @@
 "use client";
 
 import {
-  AttachFileOutlined,
-  CheckCircleOutlined,
-  DeleteOutlined,
-  DownloadOutlined,
-  GradeOutlined,
-  ReplayOutlined,
-  ScheduleOutlined,
-} from "@mui/icons-material";
-import {
   Box,
-  Button,
-  Chip,
   CircularProgress,
   Divider,
   IconButton,
@@ -23,8 +12,20 @@ import {
 } from "@mui/material";
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
+import GroupCard from "@/components/GroupCard";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernDropzone from "@/components/ModernDropzone";
+import {
+  CalendarIcon,
+  CheckCircleIcon,
+  DownloadIcon,
+  GradeIcon,
+  PaperclipIcon,
+  RestoreIcon,
+  TrashIcon,
+} from "@/components/icons";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -209,18 +210,15 @@ export default function AssignmentSubmit({
 
       {/* Due date + status header */}
       <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1.5, mb: 2 }}>
-        <Chip
-          icon={<GradeOutlined />}
+        <ModernChip
+          tone="neutral"
+          icon={<GradeIcon size={15} />}
           label={`${assignment.maxPoints} ${t("courses.player.type.assignment").toLowerCase()}`}
-          size="small"
-          variant="outlined"
         />
         {due ? (
-          <Chip
-            icon={<ScheduleOutlined />}
-            size="small"
-            color={closed ? "error" : overdue ? "warning" : "default"}
-            variant="outlined"
+          <ModernChip
+            tone={closed ? "error" : overdue ? "warning" : "neutral"}
+            icon={<CalendarIcon size={15} />}
             label={t("courses.assignment.dueAt", { date: format(due, "HH:mm dd/MM/yyyy") })}
           />
         ) : null}
@@ -249,18 +247,11 @@ export default function AssignmentSubmit({
 
       {/* Submission form */}
       {editing && (canEdit || !submission) && !closed ? (
-        <Paper
-          variant="outlined"
-          sx={{ p: { xs: 2, md: 3 }, borderRadius: `${tokens.radius.lg}px` }}
-        >
-          <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1.5 }}>
-            {t("courses.assignment.yourWork")}
-          </Typography>
-
+        <GroupCard label={t("courses.assignment.yourWork")} sx={{ gap: 2 }}>
           {allowsText ? <SubmissionEditor initialContent={content} onChange={setContent} /> : null}
 
           {allowsFile ? (
-            <Box sx={{ mt: allowsText ? 2 : 0 }}>
+            <Box>
               <ModernDropzone
                 onFiles={handleFiles}
                 busy={uploading}
@@ -281,16 +272,16 @@ export default function AssignmentSubmit({
             </Box>
           ) : null}
 
-          <Box sx={{ mt: 2.5, textAlign: "right" }}>
-            <Button variant="contained" onClick={submit} disabled={busy || uploading}>
+          <Box sx={{ textAlign: "right" }}>
+            <ModernButton onClick={submit} disabled={busy || uploading}>
               {busy
                 ? t("courses.assignment.submitting")
                 : submission
                   ? t("courses.assignment.resubmit")
                   : t("courses.assignment.submit")}
-            </Button>
+            </ModernButton>
           </Box>
-        </Paper>
+        </GroupCard>
       ) : null}
     </Box>
   );
@@ -323,14 +314,25 @@ function StatusCard({
         borderColor: graded ? "success.light" : returned ? "warning.light" : "divider",
       }}
     >
-      <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1.5 }}>
-        {graded ? (
-          <CheckCircleOutlined color="success" />
-        ) : returned ? (
-          <ReplayOutlined color="warning" />
-        ) : (
-          <CheckCircleOutlined color="action" />
-        )}
+      <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, mb: 1.5 }}>
+        <Box
+          sx={{
+            flexShrink: 0,
+            width: 40,
+            height: 40,
+            borderRadius: "12px",
+            display: "grid",
+            placeItems: "center",
+            bgcolor: graded ? "success.main" : returned ? "warning.main" : "info.50",
+            color: graded
+              ? "success.contrastText"
+              : returned
+                ? "warning.contrastText"
+                : "info.main",
+          }}
+        >
+          {returned ? <RestoreIcon size={22} /> : <CheckCircleIcon size={22} />}
+        </Box>
         <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
           {graded
             ? t("courses.assignment.gradedTitle")
@@ -339,9 +341,8 @@ function StatusCard({
               : t("courses.assignment.submitted")}
         </Typography>
         {graded && submission.grade != null ? (
-          <Chip
-            color="success"
-            size="small"
+          <ModernChip
+            tone="success"
             sx={{ ml: "auto", fontWeight: 700 }}
             label={t("courses.assignment.gradeLabel", {
               grade: submission.grade,
@@ -363,35 +364,32 @@ function StatusCard({
 
       {/* Rubric breakdown */}
       {graded && submission.rubricScores?.length ? (
-        <Box sx={{ my: 1.5 }}>
-          <Typography variant="caption" sx={{ fontWeight: 700 }}>
-            {t("courses.assignment.rubricLabel")}
-          </Typography>
-          <Stack spacing={0.5} sx={{ mt: 0.5 }}>
+        <GroupCard label={t("courses.assignment.rubricLabel")} sx={{ my: 1.5 }}>
+          <Stack spacing={0.5}>
             {submission.rubricScores.map((r, i) => (
               <Stack key={i} direction="row" sx={{ justifyContent: "space-between" }}>
                 <Typography variant="body2" color="text.secondary">
                   {r.title}
                 </Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                <Typography
+                  variant="body2"
+                  sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}
+                >
                   {r.score}
                 </Typography>
               </Stack>
             ))}
           </Stack>
-        </Box>
+        </GroupCard>
       ) : null}
 
       {/* Feedback */}
       {submission.feedback ? (
-        <Box sx={{ my: 1.5 }}>
-          <Typography variant="caption" sx={{ fontWeight: 700 }}>
-            {t("courses.assignment.feedbackLabel")}
-          </Typography>
-          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", mt: 0.25 }}>
+        <GroupCard label={t("courses.assignment.feedbackLabel")} sx={{ my: 1.5 }}>
+          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
             {submission.feedback}
           </Typography>
-        </Box>
+        </GroupCard>
       ) : null}
 
       {/* Submitted work (read-only) */}
@@ -413,9 +411,13 @@ function StatusCard({
 
       {canEdit ? (
         <Box sx={{ mt: 2 }}>
-          <Button variant="outlined" startIcon={<ReplayOutlined />} onClick={onEdit}>
+          <ModernButton
+            buttonVariant="secondary"
+            startIcon={<RestoreIcon size={18} />}
+            onClick={onEdit}
+          >
             {t("courses.assignment.editResubmit")}
-          </Button>
+          </ModernButton>
         </Box>
       ) : null}
     </Paper>
@@ -447,7 +449,7 @@ function FileList({
             bgcolor: "action.hover",
           }}
         >
-          <AttachFileOutlined sx={{ fontSize: 18, color: "text.secondary" }} />
+          <PaperclipIcon size={18} sx={{ color: "text.secondary" }} />
           {f.url ? (
             <MuiLink
               href={f.url}
@@ -471,16 +473,17 @@ function FileList({
               target="_blank"
               aria-label={t("courses.assignment.download")}
             >
-              <DownloadOutlined fontSize="small" />
+              <DownloadIcon size={18} />
             </IconButton>
           ) : null}
           {onRemove ? (
             <IconButton
               size="small"
+              color="error"
               onClick={() => onRemove(i)}
               aria-label={t("courses.assignment.removeFile")}
             >
-              <DeleteOutlined fontSize="small" />
+              <TrashIcon size={18} />
             </IconButton>
           ) : null}
         </Stack>
