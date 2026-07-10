@@ -1,9 +1,7 @@
 "use client";
 
-import { AddOutlined, DeleteOutlined, LockOutlined, OpenInNew } from "@mui/icons-material";
 import {
   Box,
-  Button,
   Divider,
   FormControlLabel,
   IconButton,
@@ -16,8 +14,10 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { ExternalLinkIcon, LockIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import { FieldLabel } from "@/components/ModernFormDrawer";
 import ModernTextField from "@/components/ModernTextField";
@@ -186,15 +186,15 @@ export default function AssignmentConfigPanel({
         }}
       >
         <Typography variant="h6">{t("teach.assignment.configTitle")}</Typography>
-        <Button
+        <ModernButton
           component={Link}
           href={`/teach/lessons/${lessonId}/submissions`}
           size="small"
-          variant="outlined"
-          endIcon={<OpenInNew />}
+          buttonVariant="secondary"
+          endIcon={<ExternalLinkIcon size={18} />}
         >
           {t("teach.assignment.viewSubmissions")}
-        </Button>
+        </ModernButton>
       </Stack>
 
       {error ? (
@@ -296,14 +296,15 @@ export default function AssignmentConfigPanel({
                 label={t("teach.assignment.enableRubric")}
               />
             ) : (
-              <Button
+              <ModernButton
                 size="small"
-                startIcon={<LockOutlined sx={{ fontSize: 16 }} />}
+                buttonVariant="ghost"
+                startIcon={<LockIcon size={16} />}
                 onClick={() => openUpgrade(FEATURES.GRADING_RUBRIC)}
                 sx={{ color: "text.secondary" }}
               >
                 {t("teach.assignment.rubricLocked")}
-              </Button>
+              </ModernButton>
             )}
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
@@ -346,14 +347,15 @@ export default function AssignmentConfigPanel({
                       )
                     }
                   >
-                    <DeleteOutlined />
+                    <TrashIcon size={20} />
                   </IconButton>
                 </Stack>
               ))}
               <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-                <Button
+                <ModernButton
                   size="small"
-                  startIcon={<AddOutlined />}
+                  buttonVariant="ghost"
+                  startIcon={<PlusIcon size={18} />}
                   onClick={() =>
                     setCfg((c) =>
                       c.rubric
@@ -368,7 +370,7 @@ export default function AssignmentConfigPanel({
                   }
                 >
                   {t("teach.assignment.addCriterion")}
-                </Button>
+                </ModernButton>
                 <Typography
                   variant="caption"
                   sx={{ color: rubricValid ? "text.secondary" : "error.main", fontWeight: 600 }}
@@ -381,9 +383,9 @@ export default function AssignmentConfigPanel({
         </Box>
 
         <Box sx={{ textAlign: "right" }}>
-          <Button variant="contained" onClick={save} disabled={busy || loading || !dirty}>
+          <ModernButton buttonVariant="primary" onClick={save} disabled={busy || loading || !dirty}>
             {t("teach.assignment.save")}
-          </Button>
+          </ModernButton>
         </Box>
       </Stack>
     </Paper>

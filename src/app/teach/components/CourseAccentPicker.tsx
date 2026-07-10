@@ -1,7 +1,7 @@
 "use client";
 
-import { CheckRounded, PaletteOutlined } from "@mui/icons-material";
 import { Box, Stack, Tooltip } from "@mui/material";
+import { CheckIcon, PaletteIcon } from "@/components/icons";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 import { COURSE_ACCENTS, COURSE_ACCENT_KEYS, type CourseAccentKey } from "@/configs/course-accents";
 import { FEATURES } from "@/configs/features";
@@ -58,7 +58,7 @@ export default function CourseAccentPicker({
             "@media (prefers-reduced-motion: reduce)": { transition: "none" },
           }}
         >
-          {selected ? <CheckRounded sx={{ fontSize: 18, color: "common.white" }} /> : null}
+          {selected ? <CheckIcon size={18} sx={{ color: "common.white" }} /> : null}
         </Box>
       </Tooltip>
     );
@@ -68,7 +68,7 @@ export default function CourseAccentPicker({
     <Stack direction="row" sx={{ gap: 1.25, flexWrap: "wrap", alignItems: "center" }}>
       <ModernPremiumFeature
         allowed={allowed}
-        icon={<PaletteOutlined sx={{ fontSize: 20, color: "text.secondary" }} />}
+        icon={<PaletteIcon size={20} sx={{ color: "text.secondary" }} />}
       />
       {swatch(null)}
       {COURSE_ACCENT_KEYS.map((k) => swatch(k))}

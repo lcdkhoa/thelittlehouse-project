@@ -2,11 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { LockOutlined, WorkspacePremiumOutlined } from "@mui/icons-material";
 import {
   Box,
   Button,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -30,6 +28,9 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useBrand } from "@/brands/BrandContext";
 import CertAnchorEditor, { type Anchor } from "./CertAnchorEditor";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import { LockIcon, MedalIcon } from "@/components/icons";
 
 interface CertConfig {
   enabled: boolean;
@@ -219,16 +220,16 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
         variant="outlined"
         sx={{ p: 4, borderRadius: "16px", textAlign: "center", borderStyle: "dashed" }}
       >
-        <LockOutlined sx={{ fontSize: 44, color: "warning.main", mb: 1.5 }} />
+        <LockIcon size={44} sx={{ color: "warning.main", mb: 1.5 }} />
         <Typography variant="h6" sx={{ fontWeight: 700 }}>
           {t("certs.lockedTitle")}
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 2 }}>
           {t("certs.lockedBody")}
         </Typography>
-        <Button component={Link} href="/pricing" variant="contained">
+        <ModernButton buttonVariant="primary" component={Link} href="/pricing">
           {t("certs.upgradeCta")}
-        </Button>
+        </ModernButton>
       </Paper>
     );
   }
@@ -316,7 +317,11 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
       {cfg.mode === "custom" && (
         <Stack spacing={2}>
           <Box>
-            <Button variant="outlined" component="label" disabled={uploading === "logo"}>
+            <ModernButton
+              buttonVariant="secondary"
+              component="label"
+              disabled={uploading === "logo"}
+            >
               {uploading === "logo" ? <CircularProgress size={16} /> : t("certs.uploadTemplate")}
               <input
                 hidden
@@ -324,7 +329,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
                 accept="image/png,image/jpeg,application/pdf"
                 onChange={(e) => e.target.files?.[0] && uploadTemplate(e.target.files[0])}
               />
-            </Button>
+            </ModernButton>
             <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
               {t("certs.templateHint")}
             </Typography>
@@ -398,7 +403,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
       {/* Branding uploads (built-in templates only) */}
       {cfg.mode === "builtin" && (
         <Stack direction="row" spacing={2}>
-          <Button variant="outlined" component="label" disabled={uploading === "logo"}>
+          <ModernButton buttonVariant="secondary" component="label" disabled={uploading === "logo"}>
             {uploading === "logo" ? <CircularProgress size={16} /> : t("certs.logo")}
             <input
               hidden
@@ -406,9 +411,13 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
               accept="image/png"
               onChange={(e) => e.target.files?.[0] && uploadAsset("logo", e.target.files[0])}
             />
-          </Button>
-          {cfg.logoKey && <Chip size="small" color="success" label="✓" />}
-          <Button variant="outlined" component="label" disabled={uploading === "signature"}>
+          </ModernButton>
+          {cfg.logoKey && <ModernChip tone="success" size="small" label="✓" />}
+          <ModernButton
+            buttonVariant="secondary"
+            component="label"
+            disabled={uploading === "signature"}
+          >
             {uploading === "signature" ? <CircularProgress size={16} /> : t("certs.signature")}
             <input
               hidden
@@ -416,19 +425,19 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
               accept="image/png"
               onChange={(e) => e.target.files?.[0] && uploadAsset("signature", e.target.files[0])}
             />
-          </Button>
-          {cfg.signatureKey && <Chip size="small" color="success" label="✓" />}
+          </ModernButton>
+          {cfg.signatureKey && <ModernChip tone="success" size="small" label="✓" />}
         </Stack>
       )}
 
       {/* Actions */}
       <Stack direction="row" spacing={2}>
-        <Button variant="outlined" onClick={preview} disabled={previewing}>
+        <ModernButton buttonVariant="secondary" onClick={preview} disabled={previewing}>
           {previewing ? <CircularProgress size={16} /> : t("certs.preview")}
-        </Button>
-        <Button variant="contained" onClick={save} disabled={saving}>
+        </ModernButton>
+        <ModernButton buttonVariant="primary" onClick={save} disabled={saving}>
           {saving ? <CircularProgress size={16} color="inherit" /> : t("certs.save")}
-        </Button>
+        </ModernButton>
       </Stack>
 
       {previewUrl && (
@@ -486,9 +495,9 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
                   }).format(new Date(c.issuedAt))}
                 </Typography>
                 {c.revoked ? (
-                  <Chip size="small" color="error" label={t("certs.revoked")} />
+                  <ModernChip size="small" tone="error" label={t("certs.revoked")} />
                 ) : c.requestPending ? (
-                  <Chip size="small" color="warning" label={t("certs.requestPending")} />
+                  <ModernChip size="small" tone="warning" label={t("certs.requestPending")} />
                 ) : (
                   <Button size="small" color="error" onClick={() => setRevokeTarget(c)}>
                     {t("certs.requestRevoke")}
@@ -509,7 +518,7 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
       >
         <DialogTitle>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-            <WorkspacePremiumOutlined color="error" />
+            <MedalIcon size={24} sx={{ color: "error.main" }} />
             <span>{t("certs.requestRevoke")}</span>
           </Stack>
         </DialogTitle>
@@ -526,7 +535,9 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
           />
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setRevokeTarget(null)}>{t("common.cancel")}</Button>
+          <ModernButton buttonVariant="ghost" onClick={() => setRevokeTarget(null)}>
+            {t("common.cancel")}
+          </ModernButton>
           <Button
             variant="contained"
             color="error"

@@ -3,16 +3,8 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import {
-  CloudDownloadOutlined,
-  LockOutlined,
-  RestorePageOutlined,
-  WarningAmberOutlined,
-} from "@mui/icons-material";
-import {
   Alert,
   Box,
-  Button,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -26,6 +18,9 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import { LockIcon, DownloadIcon, RestoreIcon, AlertIcon } from "@/components/icons";
 import { FEATURES } from "@/configs/features";
 import { useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -88,16 +83,16 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
         variant="outlined"
         sx={{ p: 4, borderRadius: "16px", textAlign: "center", borderStyle: "dashed" }}
       >
-        <LockOutlined sx={{ fontSize: 44, color: "warning.main", mb: 1.5 }} />
+        <LockIcon size={44} sx={{ color: "warning.main", mb: 1.5 }} />
         <Typography variant="h6" sx={{ fontWeight: 700 }}>
           {t("teach.backup.lockedTitle")}
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 2 }}>
           {t("teach.backup.lockedBody")}
         </Typography>
-        <Button component={Link} href="/pricing" variant="contained">
+        <ModernButton buttonVariant="primary" component={Link} href="/pricing">
           {t("teach.backup.upgradeCta")}
-        </Button>
+        </ModernButton>
       </Paper>
     );
   }
@@ -186,22 +181,22 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
       </Typography>
 
       <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap" }}>
-        <Button
-          variant="outlined"
-          startIcon={downloading ? <CircularProgress size={16} /> : <CloudDownloadOutlined />}
+        <ModernButton
+          buttonVariant="secondary"
+          startIcon={downloading ? <CircularProgress size={16} /> : <DownloadIcon size={18} />}
           disabled={downloading}
           onClick={handleDownload}
         >
           {t("teach.backup.download")}
-        </Button>
-        <Button
-          variant="outlined"
-          startIcon={previewing ? <CircularProgress size={16} /> : <RestorePageOutlined />}
+        </ModernButton>
+        <ModernButton
+          buttonVariant="secondary"
+          startIcon={previewing ? <CircularProgress size={16} /> : <RestoreIcon size={18} />}
           disabled={previewing}
           onClick={() => fileInputRef.current?.click()}
         >
           {t("teach.backup.restore")}
-        </Button>
+        </ModernButton>
         <input
           ref={fileInputRef}
           type="file"
@@ -215,18 +210,28 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
         {t("teach.backup.rateLimitNote")}
       </Alert>
 
-      <Dialog open={!!diff} onClose={() => (!restoring ? setDiff(null) : undefined)} maxWidth="sm" fullWidth>
+      <Dialog
+        open={!!diff}
+        onClose={() => (!restoring ? setDiff(null) : undefined)}
+        maxWidth="sm"
+        fullWidth
+      >
         <DialogTitle>{t("teach.backup.confirmTitle")}</DialogTitle>
         <DialogContent dividers>
           {hasRemovals ? (
-            <Alert severity="warning" icon={<WarningAmberOutlined />} sx={{ mb: 2 }}>
+            <Alert severity="warning" icon={<AlertIcon size={22} />} sx={{ mb: 2 }}>
               {t("teach.backup.confirmWarning")}
             </Alert>
           ) : null}
           {diff ? (
             <Stack spacing={2}>
               <Box>
-                <Chip size="small" label={t("teach.backup.modulesLabel")} sx={{ mb: 1 }} />
+                <ModernChip
+                  tone="neutral"
+                  size="small"
+                  label={t("teach.backup.modulesLabel")}
+                  sx={{ mb: 1 }}
+                />
                 <Bucket label={t("teach.backup.added")} entries={diff.modules.added} />
                 <Bucket label={t("teach.backup.removed")} entries={diff.modules.removed} />
                 <Typography variant="caption" color="text.secondary">
@@ -235,7 +240,12 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
               </Box>
               <Divider />
               <Box>
-                <Chip size="small" label={t("teach.backup.lessonsLabel")} sx={{ mb: 1 }} />
+                <ModernChip
+                  tone="neutral"
+                  size="small"
+                  label={t("teach.backup.lessonsLabel")}
+                  sx={{ mb: 1 }}
+                />
                 <Bucket label={t("teach.backup.added")} entries={diff.lessons.added} />
                 <Bucket label={t("teach.backup.removed")} entries={diff.lessons.removed} />
                 <Typography variant="caption" color="text.secondary">
@@ -246,18 +256,17 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
           ) : null}
         </DialogContent>
         <DialogActions>
-          <Button disabled={restoring} onClick={() => setDiff(null)}>
+          <ModernButton buttonVariant="ghost" disabled={restoring} onClick={() => setDiff(null)}>
             {t("common.cancel")}
-          </Button>
-          <Button
-            variant="contained"
-            color={hasRemovals ? "warning" : "primary"}
+          </ModernButton>
+          <ModernButton
+            buttonVariant={hasRemovals ? "straw" : "primary"}
             disabled={restoring}
             startIcon={restoring ? <CircularProgress size={16} /> : undefined}
             onClick={handleConfirmRestore}
           >
             {t("teach.backup.confirmRestore")}
-          </Button>
+          </ModernButton>
         </DialogActions>
       </Dialog>
     </Stack>
