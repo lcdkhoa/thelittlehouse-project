@@ -171,3 +171,40 @@ describe("QuizEditor fill-blank recompose (D-167)", () => {
     expect(await screen.findByText("cerulean")).toBeInTheDocument();
   });
 });
+
+describe("QuizEditor matching recompose (D-167)", () => {
+  const matchingQuiz = {
+    success: true,
+    data: {
+      passingScore: 70,
+      required: true,
+      questions: [
+        {
+          prompt: "Match capitals",
+          type: "MATCHING",
+          points: 1,
+          explanation: null,
+          atSeconds: null,
+          options: [],
+          data: {
+            pairs: [
+              { left: "Hanoi", right: "Vietnam" },
+              { left: "Tokyo", right: "Japan" },
+            ],
+            matchPartial: true,
+          },
+        },
+      ],
+    },
+  };
+
+  it("renders each pair as a numbered card with the partial-credit setting", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => matchingQuiz })));
+    renderQuiz();
+    expect(await screen.findByText("Pair 1")).toBeInTheDocument();
+    expect(screen.getByText("Pair 2")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Hanoi")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("Vietnam")).toBeInTheDocument();
+    expect(screen.getByText(/score each correct pair/i)).toBeInTheDocument();
+  });
+});

@@ -1741,6 +1741,7 @@ export const en: Messages = {
       blanksMatch: "{count} blank(s) match the prompt",
       pairsLabel: "Matching pairs",
       pairsHint: "Learners match each left item to its right item. Right items are shuffled.",
+      pairLabel: "Pair {number}",
       pairLeft: "Left item",
       pairRight: "Right item",
       addPair: "Add pair",

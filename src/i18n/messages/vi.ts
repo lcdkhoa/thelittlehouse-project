@@ -1719,6 +1719,7 @@ export const vi = {
       blanksMatch: "{count} chỗ trống khớp đề bài",
       pairsLabel: "Các cặp nối",
       pairsHint: "Học viên nối cột trái với cột phải. Cột phải sẽ bị xáo trộn khi làm bài.",
+      pairLabel: "Cặp {number}",
       pairLeft: "Trái",
       pairRight: "Phải",
       addPair: "Thêm cặp",

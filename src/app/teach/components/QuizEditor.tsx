@@ -763,6 +763,30 @@ function fillBlankValid(q: Question): boolean {
   return sorted.every((v, i) => v === i + 1);
 }
 
+/** Small pine number badge shared by the recomposed per-type editor cards (D-167). */
+function NumberBadge({ n }: { n: number }) {
+  return (
+    <Box
+      aria-hidden
+      sx={{
+        width: 26,
+        height: 26,
+        flexShrink: 0,
+        borderRadius: "999px",
+        bgcolor: "primary.main",
+        color: "primary.contrastText",
+        display: "grid",
+        placeItems: "center",
+        fontFamily: "var(--font-display)",
+        fontWeight: 700,
+        fontSize: 13,
+      }}
+    >
+      {n}
+    </Box>
+  );
+}
+
 /**
  * Fill-in-the-blank editor (D-167 recompose): one numbered card per blank, each
  * holding the correct answer plus accepted variants as chips. The wire model is
@@ -894,24 +918,7 @@ function BlankCard({
         sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}
       >
         <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-          <Box
-            aria-hidden
-            sx={{
-              width: 26,
-              height: 26,
-              flexShrink: 0,
-              borderRadius: "999px",
-              bgcolor: "primary.main",
-              color: "primary.contrastText",
-              display: "grid",
-              placeItems: "center",
-              fontFamily: "var(--font-display)",
-              fontWeight: 700,
-              fontSize: 13,
-            }}
-          >
-            {number}
-          </Box>
+          <NumberBadge n={number} />
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
             {t("teach.quiz.blankLabel", { number })}
           </Typography>
@@ -1037,99 +1044,122 @@ function MatchingFields({
       ) : null}
       <Stack spacing={1.5}>
         {q.pairs.map((p, pi) => (
-          <Stack
+          <Box
             key={pi}
-            direction={{ xs: "column", sm: "row" }}
-            sx={{ alignItems: { sm: "center" }, gap: 1 }}
+            sx={{
+              border: 1,
+              borderColor: "divider",
+              borderRadius: `${tokens.radius.sm}px`,
+              p: 1.75,
+              display: "flex",
+              flexDirection: "column",
+              gap: 1.25,
+            }}
           >
-            <Box sx={{ flex: 1 }}>
-              <ModernTextField
-                inputRef={(el) => {
-                  pairLeftRefs.current[pi] = el;
-                }}
-                value={p.left}
-                onChange={(e) =>
-                  updateQuestion(qi, {
-                    pairs: q.pairs.map((x, j) => (j === pi ? { ...x, left: e.target.value } : x)),
-                  })
-                }
-                placeholder={t("teach.quiz.pairLeft")}
-                required
-                fullWidth
-                size="small"
-                error={!!errors[`pair_${pi}_left`]}
-                helperText={errors[`pair_${pi}_left`]}
-                slotProps={{
-                  input: {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        {pairInsert(
-                          p.left,
-                          (val) => setPair(pi, { left: val }),
-                          () => pairLeftRefs.current[pi],
-                          (m) => setPair(pi, { leftMedia: m }),
-                        )}
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
-              <MathPreview text={p.left} />
-              <MediaThumb
-                media={p.leftMedia}
-                onRemove={() => setPair(pi, { leftMedia: null })}
-                t={t}
-              />
-            </Box>
-            <Typography sx={{ color: "text.disabled", px: 0.5 }}>↔</Typography>
-            <Box sx={{ flex: 1 }}>
-              <ModernTextField
-                inputRef={(el) => {
-                  pairRightRefs.current[pi] = el;
-                }}
-                value={p.right}
-                onChange={(e) =>
-                  updateQuestion(qi, {
-                    pairs: q.pairs.map((x, j) => (j === pi ? { ...x, right: e.target.value } : x)),
-                  })
-                }
-                placeholder={t("teach.quiz.pairRight")}
-                required
-                fullWidth
-                size="small"
-                error={!!errors[`pair_${pi}_right`]}
-                helperText={errors[`pair_${pi}_right`]}
-                slotProps={{
-                  input: {
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        {pairInsert(
-                          p.right,
-                          (val) => setPair(pi, { right: val }),
-                          () => pairRightRefs.current[pi],
-                          (m) => setPair(pi, { rightMedia: m }),
-                        )}
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
-              <MathPreview text={p.right} />
-              <MediaThumb
-                media={p.rightMedia}
-                onRemove={() => setPair(pi, { rightMedia: null })}
-                t={t}
-              />
-            </Box>
-            <IconButton
-              size="small"
-              color="error"
-              disabled={q.pairs.length <= 2}
-              onClick={() => updateQuestion(qi, { pairs: q.pairs.filter((_, j) => j !== pi) })}
+            <Stack
+              direction="row"
+              sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}
             >
-              <TrashIcon size={18} />
-            </IconButton>
-          </Stack>
+              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                <NumberBadge n={pi + 1} />
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {t("teach.quiz.pairLabel", { number: pi + 1 })}
+                </Typography>
+              </Stack>
+              <IconButton
+                size="small"
+                color="error"
+                disabled={q.pairs.length <= 2}
+                onClick={() => updateQuestion(qi, { pairs: q.pairs.filter((_, j) => j !== pi) })}
+              >
+                <TrashIcon size={18} />
+              </IconButton>
+            </Stack>
+            <Stack
+              direction={{ xs: "column", sm: "row" }}
+              sx={{ alignItems: { sm: "flex-start" }, gap: 1 }}
+            >
+              <Box sx={{ flex: 1 }}>
+                <ModernTextField
+                  inputRef={(el) => {
+                    pairLeftRefs.current[pi] = el;
+                  }}
+                  value={p.left}
+                  onChange={(e) =>
+                    updateQuestion(qi, {
+                      pairs: q.pairs.map((x, j) => (j === pi ? { ...x, left: e.target.value } : x)),
+                    })
+                  }
+                  placeholder={t("teach.quiz.pairLeft")}
+                  required
+                  fullWidth
+                  size="small"
+                  error={!!errors[`pair_${pi}_left`]}
+                  helperText={errors[`pair_${pi}_left`]}
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          {pairInsert(
+                            p.left,
+                            (val) => setPair(pi, { left: val }),
+                            () => pairLeftRefs.current[pi],
+                            (m) => setPair(pi, { leftMedia: m }),
+                          )}
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+                <MathPreview text={p.left} />
+                <MediaThumb
+                  media={p.leftMedia}
+                  onRemove={() => setPair(pi, { leftMedia: null })}
+                  t={t}
+                />
+              </Box>
+              <Typography sx={{ color: "text.disabled", px: 0.5, alignSelf: "center" }}>↔</Typography>
+              <Box sx={{ flex: 1 }}>
+                <ModernTextField
+                  inputRef={(el) => {
+                    pairRightRefs.current[pi] = el;
+                  }}
+                  value={p.right}
+                  onChange={(e) =>
+                    updateQuestion(qi, {
+                      pairs: q.pairs.map((x, j) => (j === pi ? { ...x, right: e.target.value } : x)),
+                    })
+                  }
+                  placeholder={t("teach.quiz.pairRight")}
+                  required
+                  fullWidth
+                  size="small"
+                  error={!!errors[`pair_${pi}_right`]}
+                  helperText={errors[`pair_${pi}_right`]}
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          {pairInsert(
+                            p.right,
+                            (val) => setPair(pi, { right: val }),
+                            () => pairRightRefs.current[pi],
+                            (m) => setPair(pi, { rightMedia: m }),
+                          )}
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+                <MathPreview text={p.right} />
+                <MediaThumb
+                  media={p.rightMedia}
+                  onRemove={() => setPair(pi, { rightMedia: null })}
+                  t={t}
+                />
+              </Box>
+            </Stack>
+          </Box>
         ))}
         <Box>
           <ModernButton
@@ -1145,26 +1175,39 @@ function MatchingFields({
             {t("teach.quiz.addPair")}
           </ModernButton>
         </Box>
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={q.matchPartial}
-              onChange={(e) => updateQuestion(qi, { matchPartial: e.target.checked })}
-            />
-          }
-          label={
-            <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-              {t("teach.quiz.matchPartial")}
-              <ModernHelpTooltip
-                title={t("teach.quiz.matchPartialHint")}
-                variant="info"
-                bare
-                ariaLabel={t("teach.quiz.matchPartial")}
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 0.5,
+            px: 1.5,
+            py: 0.5,
+            borderRadius: `${tokens.radius.sm}px`,
+            bgcolor: "primary.50",
+          }}
+        >
+          <FormControlLabel
+            sx={{ mr: 0.5 }}
+            control={
+              <Switch
+                size="small"
+                checked={q.matchPartial}
+                onChange={(e) => updateQuestion(qi, { matchPartial: e.target.checked })}
               />
-            </Stack>
-          }
-        />
+            }
+            label={
+              <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
+                {t("teach.quiz.matchPartial")}
+              </Typography>
+            }
+          />
+          <ModernHelpTooltip
+            title={t("teach.quiz.matchPartialHint")}
+            variant="info"
+            bare
+            ariaLabel={t("teach.quiz.matchPartial")}
+          />
+        </Box>
       </Stack>
     </Box>
   );
