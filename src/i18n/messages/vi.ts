@@ -1745,6 +1745,8 @@ export const vi = {
         CHART: "Biểu đồ tương tác",
       },
       chart: {
+        groupAxis: "Cấu hình trục",
+        groupGrading: "Chấm điểm",
         kind: "Loại biểu đồ",
         kinds: { PIE: "Tròn", BAR: "Cột", AREA: "Miền" },
         seriesLabel: "Thành phần & giá trị",

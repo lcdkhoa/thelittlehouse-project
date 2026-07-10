@@ -10,7 +10,7 @@ import {
   Switch,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import ChartInteractive from "@/components/quiz/ChartInteractive";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
@@ -19,8 +19,54 @@ import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import ModernTextField from "@/components/ModernTextField";
 import { PlusIcon, TrashIcon } from "@/components/icons";
 import { CHART_KINDS, type ChartData, type ChartKind } from "@/lib/chart-question";
+import { tokens } from "@/styles/color";
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
+
+/**
+ * A labelled config group for the chart editor (D-167 recompose): a bordered card
+ * with an uppercase pine eyebrow so "axis config" reads apart from "data" at a glance.
+ */
+function GroupCard({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Box
+      sx={{
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${tokens.radius.sm}px`,
+        p: 1.75,
+        display: "flex",
+        flexDirection: "column",
+        gap: 1.25,
+      }}
+    >
+      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+        <Typography
+          component="span"
+          sx={{
+            fontSize: 10.5,
+            fontWeight: 700,
+            letterSpacing: "0.1em",
+            textTransform: "uppercase",
+            color: "primary.main",
+          }}
+        >
+          {label}
+        </Typography>
+        {hint}
+      </Stack>
+      {children}
+    </Box>
+  );
+}
 
 /** Fresh CHART draft: a 50/50 pie with both tasks on (the common geo case). */
 export function emptyChartData(): ChartData {
@@ -212,68 +258,69 @@ export default function ChartQuestionFields({
 
   return (
     <Stack spacing={1.5}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-        <ModernTextField
-          select
-          label={t("teach.quiz.chart.kind")}
-          value={chart.kind}
-          onChange={(e) => setKind(e.target.value as ChartKind)}
-          sx={{ minWidth: 140 }}
-          size="small"
-        >
-          {CHART_KINDS.map((k) => (
-            <MenuItem key={k} value={k}>
-              {t(`teach.quiz.chart.kinds.${k}`)}
-            </MenuItem>
-          ))}
-        </ModernTextField>
-        {chart.kind === "BAR" ? (
-          <>
-            <ModernTextField
-              type="number"
-              size="small"
-              label={t("teach.quiz.chart.axisMax")}
-              value={chart.axis?.max ?? 100}
-              onChange={(e) =>
-                patch({
-                  axis: {
-                    max: Math.max(1, Number(e.target.value) || 100),
-                    unit: chart.axis?.unit ?? "%",
-                  },
-                })
-              }
-              sx={{ width: 140 }}
-            />
-            <ModernTextField
-              size="small"
-              label={t("teach.quiz.chart.axisUnit")}
-              value={chart.axis?.unit ?? "%"}
-              onChange={(e) =>
-                patch({ axis: { max: chart.axis?.max ?? 100, unit: e.target.value.slice(0, 10) } })
-              }
-              sx={{ width: 100 }}
-            />
-          </>
-        ) : null}
-        <ModernTextField
-          select
-          size="small"
-          label={t("teach.quiz.chart.initial")}
-          value={chart.initial ?? "equal"}
-          onChange={(e) => patch({ initial: e.target.value as "equal" | "zero" })}
-          sx={{ minWidth: 140 }}
-        >
-          <MenuItem value="equal">{t("teach.quiz.chart.initialEqual")}</MenuItem>
-          <MenuItem value="zero">{t("teach.quiz.chart.initialZero")}</MenuItem>
-        </ModernTextField>
-      </Stack>
+      <GroupCard label={t("teach.quiz.chart.groupAxis")}>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+          <ModernTextField
+            select
+            label={t("teach.quiz.chart.kind")}
+            value={chart.kind}
+            onChange={(e) => setKind(e.target.value as ChartKind)}
+            sx={{ minWidth: 140 }}
+            size="small"
+          >
+            {CHART_KINDS.map((k) => (
+              <MenuItem key={k} value={k}>
+                {t(`teach.quiz.chart.kinds.${k}`)}
+              </MenuItem>
+            ))}
+          </ModernTextField>
+          {chart.kind === "BAR" ? (
+            <>
+              <ModernTextField
+                type="number"
+                size="small"
+                label={t("teach.quiz.chart.axisMax")}
+                value={chart.axis?.max ?? 100}
+                onChange={(e) =>
+                  patch({
+                    axis: {
+                      max: Math.max(1, Number(e.target.value) || 100),
+                      unit: chart.axis?.unit ?? "%",
+                    },
+                  })
+                }
+                sx={{ width: 140 }}
+              />
+              <ModernTextField
+                size="small"
+                label={t("teach.quiz.chart.axisUnit")}
+                value={chart.axis?.unit ?? "%"}
+                onChange={(e) =>
+                  patch({
+                    axis: { max: chart.axis?.max ?? 100, unit: e.target.value.slice(0, 10) },
+                  })
+                }
+                sx={{ width: 100 }}
+              />
+            </>
+          ) : null}
+          <ModernTextField
+            select
+            size="small"
+            label={t("teach.quiz.chart.initial")}
+            value={chart.initial ?? "equal"}
+            onChange={(e) => patch({ initial: e.target.value as "equal" | "zero" })}
+            sx={{ minWidth: 140 }}
+          >
+            <MenuItem value="equal">{t("teach.quiz.chart.initialEqual")}</MenuItem>
+            <MenuItem value="zero">{t("teach.quiz.chart.initialZero")}</MenuItem>
+          </ModernTextField>
+        </Stack>
+      </GroupCard>
 
       {/* AREA x-axis points. */}
       {chart.kind === "AREA" ? (
-        <Box>
-          <Typography variant="caption" sx={{ display: "block", mb: 0.75 }}>
-            {t("teach.quiz.chart.xLabelsLabel")}
-          </Typography>
+        <GroupCard label={t("teach.quiz.chart.xLabelsLabel")}>
           <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1, alignItems: "center" }}>
             {(chart.xLabels ?? []).map((x, j) => (
               <Stack key={j} direction="row" sx={{ alignItems: "center", gap: 0.25 }}>
@@ -303,20 +350,21 @@ export default function ChartQuestionFields({
               {t("teach.quiz.chart.addXLabel")}
             </ModernButton>
           </Stack>
-        </Box>
+        </GroupCard>
       ) : null}
 
       {/* Part rows: label text; correct values are edited on the preview below. */}
-      <Box>
-        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 0.75 }}>
-          <Typography variant="caption">{t("teach.quiz.chart.seriesLabel")}</Typography>
+      <GroupCard
+        label={t("teach.quiz.chart.seriesLabel")}
+        hint={
           <ModernHelpTooltip
             title={t("teach.quiz.chart.seriesHint")}
             variant="info"
             bare
             ariaLabel={t("teach.quiz.chart.seriesLabel")}
           />
-        </Stack>
+        }
+      >
         <Stack spacing={1}>
           {chart.series.map((s, i) => (
             <Stack key={i} direction="row" sx={{ alignItems: "center", gap: 1 }}>
@@ -350,19 +398,20 @@ export default function ChartQuestionFields({
             </ModernButton>
           </Box>
         </Stack>
-      </Box>
+      </GroupCard>
 
       {/* Distractor labels (chip list). */}
-      <Box>
-        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 0.75 }}>
-          <Typography variant="caption">{t("teach.quiz.chart.distractorsLabel")}</Typography>
+      <GroupCard
+        label={t("teach.quiz.chart.distractorsLabel")}
+        hint={
           <ModernHelpTooltip
             title={t("teach.quiz.chart.distractorsHint")}
             variant="info"
             bare
             ariaLabel={t("teach.quiz.chart.distractorsLabel")}
           />
-        </Stack>
+        }
+      >
         <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
           {(chart.distractors ?? []).map((d, di) => (
             <ModernChip
@@ -396,80 +445,82 @@ export default function ChartQuestionFields({
             {t("teach.quiz.chart.addDistractor")}
           </ModernButton>
         </Stack>
-      </Box>
+      </GroupCard>
 
       {/* Student tasks + grading config. */}
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={1.5}
-        sx={{ alignItems: { sm: "center" }, flexWrap: "wrap" }}
-      >
-        <Typography variant="caption">{t("teach.quiz.chart.tasksLabel")}</Typography>
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={chart.tasks.values}
-              onChange={(e) => patch({ tasks: { ...chart.tasks, values: e.target.checked } })}
-            />
-          }
-          label={t("teach.quiz.chart.taskValues")}
-        />
-        <FormControlLabel
-          control={
-            <Switch
-              size="small"
-              checked={chart.tasks.labels}
-              onChange={(e) => patch({ tasks: { ...chart.tasks, labels: e.target.checked } })}
-            />
-          }
-          label={t("teach.quiz.chart.taskLabels")}
-        />
-      </Stack>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        spacing={1.5}
-        sx={{ alignItems: { sm: "center" }, flexWrap: "wrap" }}
-      >
-        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-          <ModernTextField
-            type="number"
-            size="small"
-            label={t("teach.quiz.chart.tolerance")}
-            value={chart.tolerance}
-            onChange={(e) =>
-              patch({ tolerance: Math.min(20, Math.max(0, Number(e.target.value) || 0)) })
+      <GroupCard label={t("teach.quiz.chart.groupGrading")}>
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1.5}
+          sx={{ alignItems: { sm: "center" }, flexWrap: "wrap" }}
+        >
+          <Typography variant="caption">{t("teach.quiz.chart.tasksLabel")}</Typography>
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={chart.tasks.values}
+                onChange={(e) => patch({ tasks: { ...chart.tasks, values: e.target.checked } })}
+              />
             }
-            sx={{ width: 170 }}
+            label={t("teach.quiz.chart.taskValues")}
           />
-          <ModernHelpTooltip
-            title={t("teach.quiz.chart.toleranceHint")}
-            variant="info"
-            bare
-            ariaLabel={t("teach.quiz.chart.tolerance")}
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={chart.tasks.labels}
+                onChange={(e) => patch({ tasks: { ...chart.tasks, labels: e.target.checked } })}
+              />
+            }
+            label={t("teach.quiz.chart.taskLabels")}
           />
         </Stack>
-        <FormControlLabel
-          control={
-            <Switch
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1.5}
+          sx={{ alignItems: { sm: "center" }, flexWrap: "wrap" }}
+        >
+          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+            <ModernTextField
+              type="number"
               size="small"
-              checked={chart.partialCredit}
-              onChange={(e) => patch({ partialCredit: e.target.checked })}
+              label={t("teach.quiz.chart.tolerance")}
+              value={chart.tolerance}
+              onChange={(e) =>
+                patch({ tolerance: Math.min(20, Math.max(0, Number(e.target.value) || 0)) })
+              }
+              sx={{ width: 170 }}
             />
-          }
-          label={
-            <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-              {t("teach.quiz.chart.partialCredit")}
-              <ModernHelpTooltip
-                title={t("teach.quiz.chart.partialCreditHint")}
-                variant="info"
-                bare
-                ariaLabel={t("teach.quiz.chart.partialCredit")}
+            <ModernHelpTooltip
+              title={t("teach.quiz.chart.toleranceHint")}
+              variant="info"
+              bare
+              ariaLabel={t("teach.quiz.chart.tolerance")}
+            />
+          </Stack>
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={chart.partialCredit}
+                onChange={(e) => patch({ partialCredit: e.target.checked })}
               />
-            </Stack>
-          }
-        />
-      </Stack>
+            }
+            label={
+              <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                {t("teach.quiz.chart.partialCredit")}
+                <ModernHelpTooltip
+                  title={t("teach.quiz.chart.partialCreditHint")}
+                  variant="info"
+                  bare
+                  ariaLabel={t("teach.quiz.chart.partialCredit")}
+                />
+              </Stack>
+            }
+          />
+        </Stack>
+      </GroupCard>
 
       {issues.length > 0 ? (
         <ModernAlert severity="warning">

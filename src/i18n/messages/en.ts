@@ -1767,6 +1767,8 @@ export const en: Messages = {
         CHART: "Interactive chart (pie / bar / area)",
       },
       chart: {
+        groupAxis: "Axis & type",
+        groupGrading: "Grading",
         kind: "Chart type",
         kinds: { PIE: "Pie", BAR: "Bar", AREA: "Stacked area" },
         seriesLabel: "Parts & correct answers",
