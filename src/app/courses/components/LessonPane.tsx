@@ -1,30 +1,20 @@
 "use client";
 
-import {
-  ArrowBack,
-  ArrowForward,
-  EmojiEvents as EmojiEventsIcon,
-  EventBusyOutlined,
-  FileDownload as FileDownloadIcon,
-  KeyboardArrowUp,
-  LockOutlined,
-  ScheduleOutlined,
-} from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Fab,
-  Paper,
-  Stack,
-  Tooltip,
-  Typography,
-  Zoom,
-} from "@mui/material";
+import { Box, CircularProgress, Fab, Stack, Tooltip, Typography, Zoom } from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ArrowIcon,
+  CalendarIcon,
+  ChevronIcon,
+  DownloadIcon,
+  LockIcon,
+  MedalIcon,
+} from "@/components/icons";
+import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernAlert from "@/components/ModernAlert";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
@@ -276,9 +266,29 @@ export default function LessonPane({
               {t("courses.player.previewBanner")}
             </ModernAlert>
           ) : null}
+          {/* Editorial eyebrow — lesson type identity above a display-font title. */}
           <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
-            <Chip size="small" label={labelForType(lesson.type, t)} variant="outlined" />
-            {lesson.optional ? <Chip size="small" label={t("courses.player.optional")} /> : null}
+            <LessonTypeIcon
+              type={lesson.type as LessonType}
+              tile={false}
+              size={18}
+              sx={{ color: "primary.main" }}
+            />
+            <Typography
+              component="span"
+              variant="caption"
+              sx={{
+                fontWeight: 800,
+                letterSpacing: "0.09em",
+                textTransform: "uppercase",
+                color: "primary.main",
+              }}
+            >
+              {labelForType(lesson.type, t)}
+            </Typography>
+            {lesson.optional ? (
+              <ModernChip tone="neutral" label={t("courses.player.optional")} />
+            ) : null}
           </Stack>
           <Typography
             variant="h2"
@@ -288,15 +298,16 @@ export default function LessonPane({
           </Typography>
 
           {isCourseCompleted && (
-            <Paper
-              elevation={0}
+            <Box
               sx={{
-                p: 2,
+                p: 2.5,
                 mb: 3,
-                borderRadius: "12px",
+                borderRadius: "18px",
                 border: "1px solid",
-                borderColor: "success.light",
-                bgcolor: "success.50",
+                borderColor: "warning.main",
+                background: (theme) =>
+                  `linear-gradient(135deg, rgba(${(theme.vars || theme).palette.warning.mainChannel} / 0.22), ${(theme.vars || theme).palette.background.paper})`,
+                boxShadow: 1,
                 display: "flex",
                 flexDirection: { xs: "column", sm: "row" },
                 alignItems: { xs: "stretch", sm: "center" },
@@ -306,23 +317,22 @@ export default function LessonPane({
               <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flex: 1 }}>
                 <Box
                   sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    width: 36,
-                    height: 36,
-                    borderRadius: "50%",
-                    bgcolor: "success.main",
-                    color: "common.white",
+                    display: "grid",
+                    placeItems: "center",
+                    width: 52,
+                    height: 52,
+                    borderRadius: "14px",
+                    bgcolor: "warning.main",
+                    color: "warning.contrastText",
                     flexShrink: 0,
                   }}
                 >
-                  <EmojiEventsIcon sx={{ fontSize: 20 }} />
+                  <MedalIcon size={28} />
                 </Box>
                 <Box sx={{ flex: 1 }}>
                   <Typography
-                    variant="subtitle2"
-                    sx={{ fontWeight: 700, color: "success.main", mb: 0.25 }}
+                    variant="subtitle1"
+                    sx={{ fontWeight: 700, color: "warning.dark", mb: 0.25 }}
                   >
                     {t("courses.player.congratsTitle")}
                   </Typography>
@@ -334,33 +344,28 @@ export default function LessonPane({
                   </Typography>
                 </Box>
               </Box>
-              <Button
-                variant="contained"
-                color="success"
+              <ModernButton
                 size="small"
                 startIcon={
                   downloadingCert ? (
                     <CircularProgress size={14} color="inherit" />
                   ) : (
-                    <FileDownloadIcon />
+                    <DownloadIcon size={18} />
                   )
                 }
                 disabled={downloadingCert}
                 onClick={handleDownloadCert}
                 sx={{
-                  borderRadius: "8px",
-                  textTransform: "none",
                   flexShrink: 0,
-                  py: 0.75,
-                  px: 2.5,
-                  fontSize: "0.875rem",
-                  fontWeight: 600,
                   alignSelf: { xs: "stretch", sm: "center" },
+                  bgcolor: "success.main",
+                  color: "success.contrastText",
+                  "&:hover": { bgcolor: "success.dark" },
                 }}
               >
                 {t("courses.player.downloadCert")}
-              </Button>
-            </Paper>
+              </ModernButton>
+            </Box>
           )}
 
           {module.lock.locked ? (
@@ -464,11 +469,13 @@ export default function LessonPane({
             py: { xs: 1.5, md: 2 },
           }}
         >
-          <Button
+          <ModernButton
             component={Link}
             href={prevHref ?? "#"}
             disabled={!prevHref}
-            startIcon={<ArrowBack />}
+            buttonVariant="ghost"
+            size="small"
+            startIcon={<ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />}
             sx={{
               visibility: prevHref ? "visible" : "hidden",
               flexShrink: 0,
@@ -478,13 +485,14 @@ export default function LessonPane({
             }}
           >
             {t("courses.player.prevItem")}
-          </Button>
-          <Button
+          </ModernButton>
+          <ModernButton
             component={Link}
             href={nextHref ?? "#"}
             disabled={!nextHref}
-            endIcon={<ArrowForward />}
-            variant="contained"
+            buttonVariant="primary"
+            withArrow
+            size="small"
             sx={{
               visibility: nextHref ? "visible" : "hidden",
               flexShrink: 0,
@@ -494,7 +502,7 @@ export default function LessonPane({
             }}
           >
             {t("courses.player.nextItem")}
-          </Button>
+          </ModernButton>
         </Stack>
       </Box>
       <Zoom in={showScrollTop}>
@@ -516,7 +524,7 @@ export default function LessonPane({
               },
             }}
           >
-            <KeyboardArrowUp />
+            <ChevronIcon size={22} sx={{ transform: "rotate(180deg)" }} />
           </Fab>
         </Tooltip>
       </Zoom>
@@ -652,38 +660,72 @@ function LockedView({ module, t }: { module: PlayerModule; t: TFn }) {
   const needsPassword = lock.reasons.includes("password");
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{ p: { xs: 3, md: 5 }, borderRadius: "20px", borderStyle: "dashed", textAlign: "left" }}
+    <Box
+      sx={{
+        p: { xs: 3, md: 4 },
+        borderRadius: "18px",
+        border: "1px dashed",
+        borderColor: "divider",
+        bgcolor: "background.paper",
+        boxShadow: 1,
+      }}
     >
-      {scheduleBefore && lock.availableFrom ? (
-        <Stack spacing={1.5} sx={{ alignItems: "flex-start" }}>
-          <ScheduleOutlined sx={{ fontSize: 40, color: "text.secondary" }} />
-          <Typography variant="h5">{t("courses.player.lock.notOpenTitle")}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {t("courses.player.lock.opensAt", {
-              date: format(lock.availableFrom, "HH:mm dd/MM/yyyy"),
-            })}
-          </Typography>
-        </Stack>
-      ) : scheduleAfter && lock.availableUntil ? (
-        <Stack spacing={1.5} sx={{ alignItems: "flex-start" }}>
-          <EventBusyOutlined sx={{ fontSize: 40, color: "text.secondary" }} />
-          <Typography variant="h5">{t("courses.player.lock.closedTitle")}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {t("courses.player.lock.closedAt", {
-              date: format(lock.availableUntil, "HH:mm dd/MM/yyyy"),
-            })}
-          </Typography>
-        </Stack>
-      ) : needsPassword ? (
+      {needsPassword ? (
+        // UnlockForm carries its own heading + fields (recomposed in a later batch).
         <UnlockForm moduleId={module.id} />
       ) : (
-        <Typography variant="body2" color="text.secondary">
-          {t("courses.player.lock.locked")}
-        </Typography>
+        <Stack spacing={1.5} sx={{ alignItems: "center", textAlign: "center" }}>
+          <LockedTile
+            icon={
+              scheduleBefore || scheduleAfter ? <CalendarIcon size={28} /> : <LockIcon size={28} />
+            }
+          />
+          {scheduleBefore && lock.availableFrom ? (
+            <>
+              <Typography variant="h5">{t("courses.player.lock.notOpenTitle")}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {t("courses.player.lock.opensAt", {
+                  date: format(lock.availableFrom, "HH:mm dd/MM/yyyy"),
+                })}
+              </Typography>
+            </>
+          ) : scheduleAfter && lock.availableUntil ? (
+            <>
+              <Typography variant="h5">{t("courses.player.lock.closedTitle")}</Typography>
+              <Typography variant="body2" color="text.secondary">
+                {t("courses.player.lock.closedAt", {
+                  date: format(lock.availableUntil, "HH:mm dd/MM/yyyy"),
+                })}
+              </Typography>
+            </>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              {t("courses.player.lock.locked")}
+            </Typography>
+          )}
+        </Stack>
       )}
-    </Paper>
+    </Box>
+  );
+}
+
+/** The soft-tinted lake tile that fronts a locked-panel schedule/generic state. */
+function LockedTile({ icon }: { icon: React.ReactNode }) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        placeItems: "center",
+        width: 56,
+        height: 56,
+        borderRadius: "16px",
+        bgcolor: "info.50",
+        color: "info.main",
+        mb: 0.5,
+      }}
+    >
+      {icon}
+    </Box>
   );
 }
 
@@ -704,7 +746,7 @@ function RequirementHint({ text }: { text: string }) {
         bgcolor: (theme) => `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.06)`,
       }}
     >
-      <LockOutlined sx={{ fontSize: 20, color: "primary.main", flexShrink: 0 }} />
+      <LockIcon size={20} sx={{ color: "primary.main", flexShrink: 0 }} />
       <Typography variant="body2" sx={{ color: "text.secondary" }}>
         {text}
       </Typography>

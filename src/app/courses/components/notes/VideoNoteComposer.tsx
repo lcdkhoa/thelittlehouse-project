@@ -1,14 +1,11 @@
 "use client";
 
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlayCircleOutlined,
-  StickyNote2Outlined,
-} from "@mui/icons-material";
-import { Box, Button, Chip, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
 import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernTextField from "@/components/ModernTextField";
+import { PencilIcon, PlayIcon, StickyNoteIcon, TrashIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { PlayerControls } from "../VideoLessonPlayer";
 import type { CreateNoteInput, LessonNoteDto } from "./useLessonNotes";
@@ -72,20 +69,19 @@ export default function VideoNoteComposer({
   return (
     <Box sx={{ mt: 2 }}>
       {draftAt == null ? (
-        <Button
+        <ModernButton
+          buttonVariant="secondary"
           size="small"
-          variant="outlined"
-          startIcon={<StickyNote2Outlined />}
+          startIcon={<StickyNoteIcon size={18} />}
           disabled={!controls}
           onClick={startDraft}
-          sx={{ textTransform: "none", borderRadius: "10px" }}
         >
           {t("courses.notes.saveVideoNote")}
-        </Button>
+        </ModernButton>
       ) : (
         <Paper variant="outlined" sx={{ p: 1.5, borderRadius: "12px" }}>
           <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
-            <Chip size="small" label={formatTimestamp(draftAt)} />
+            <ModernChip tone="info" label={formatTimestamp(draftAt)} />
             <Typography variant="body2" color="text.secondary">
               {t("courses.notes.videoNoteAt")}
             </Typography>
@@ -103,18 +99,16 @@ export default function VideoNoteComposer({
             slotProps={{ htmlInput: { maxLength: 4000 } }}
           />
           <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mt: 1 }}>
-            <Button size="small" onClick={() => setDraftAt(null)} sx={{ textTransform: "none" }}>
+            <ModernButton buttonVariant="ghost" size="small" onClick={() => setDraftAt(null)}>
               {t("common.cancel")}
-            </Button>
-            <Button
+            </ModernButton>
+            <ModernButton
               size="small"
-              variant="contained"
               disabled={!body.trim() || saving}
               onClick={() => void saveDraft()}
-              sx={{ textTransform: "none" }}
             >
               {t("common.save")}
-            </Button>
+            </ModernButton>
           </Stack>
         </Paper>
       )}
@@ -125,9 +119,10 @@ export default function VideoNoteComposer({
             <Paper key={note.id} variant="outlined" sx={{ p: 1.5, borderRadius: "12px" }}>
               <Stack direction="row" sx={{ alignItems: "flex-start", gap: 1 }}>
                 <Tooltip title={t("courses.notes.seekTo")}>
-                  <Chip
-                    size="small"
-                    icon={<PlayCircleOutlined />}
+                  <ModernChip
+                    tone="info"
+                    clickable
+                    icon={<PlayIcon size={14} />}
                     label={formatTimestamp(note.timestampSec ?? 0)}
                     onClick={() => controls?.seekTo(note.timestampSec ?? 0)}
                     sx={{ flexShrink: 0 }}
@@ -147,25 +142,23 @@ export default function VideoNoteComposer({
                       slotProps={{ htmlInput: { maxLength: 4000 } }}
                     />
                     <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mt: 0.5 }}>
-                      <Button
+                      <ModernButton
+                        buttonVariant="ghost"
                         size="small"
                         onClick={() => setEditingId(null)}
-                        sx={{ textTransform: "none" }}
                       >
                         {t("common.cancel")}
-                      </Button>
-                      <Button
+                      </ModernButton>
+                      <ModernButton
                         size="small"
-                        variant="contained"
                         disabled={!editBody.trim()}
                         onClick={() => {
                           onUpdate(note.id, { body: editBody.trim() });
                           setEditingId(null);
                         }}
-                        sx={{ textTransform: "none" }}
                       >
                         {t("common.save")}
-                      </Button>
+                      </ModernButton>
                     </Stack>
                   </Box>
                 ) : (
@@ -183,14 +176,15 @@ export default function VideoNoteComposer({
                         setEditBody(note.body);
                       }}
                     >
-                      <EditOutlined fontSize="small" />
+                      <PencilIcon size={18} />
                     </IconButton>
                     <IconButton
                       size="small"
+                      color="error"
                       aria-label={t("common.delete")}
                       onClick={() => onDelete(note.id)}
                     >
-                      <DeleteOutlined fontSize="small" />
+                      <TrashIcon size={18} />
                     </IconButton>
                   </Stack>
                 ) : null}

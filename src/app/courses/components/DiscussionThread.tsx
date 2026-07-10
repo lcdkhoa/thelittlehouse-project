@@ -1,11 +1,9 @@
 "use client";
 
-import { Close, DeleteOutlined, ImageOutlined, Reply, Send } from "@mui/icons-material";
 import {
   Avatar,
   Box,
   Button,
-  Chip,
   CircularProgress,
   IconButton,
   Stack,
@@ -17,7 +15,11 @@ import { format } from "date-fns";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
+import ModernEmptyState from "@/components/ModernEmptyState";
+import { ArrowIcon, ChatIcon, ImageIcon, SendIcon, TrashIcon, XIcon } from "@/components/icons";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 
@@ -105,19 +107,18 @@ const Composer = memo(function Composer({
               disabled={busy || uploading || !!imageUrl}
               sx={{ mt: 0.5 }}
             >
-              {uploading ? <CircularProgress size={20} /> : <ImageOutlined />}
+              {uploading ? <CircularProgress size={20} /> : <ImageIcon size={20} />}
             </IconButton>
           </span>
         </Tooltip>
-        <Button
-          variant="contained"
-          startIcon={<Send />}
+        <ModernButton
+          startIcon={<SendIcon size={18} />}
           disabled={busy || uploading || (!value.trim() && !imageUrl)}
           onClick={submit}
-          sx={{ mt: 0.5 }}
+          sx={{ mt: 0.5, flexShrink: 0 }}
         >
           {t("courses.discussion.send")}
-        </Button>
+        </ModernButton>
         <input
           ref={fileRef}
           type="file"
@@ -145,7 +146,7 @@ const Composer = memo(function Composer({
               "&:hover": { bgcolor: "background.paper" },
             }}
           >
-            <Close fontSize="small" />
+            <XIcon size={16} />
           </IconButton>
         </Box>
       ) : null}
@@ -186,26 +187,30 @@ const MessageItem = memo(function MessageItem({
     <Stack direction="row" spacing={1.5} sx={{ ...(isReply ? { ml: 5, mt: 1.5 } : {}) }}>
       <Avatar
         src={m.author?.image ?? undefined}
-        sx={{ width: 36, height: 36, bgcolor: "primary.main", fontSize: 14 }}
+        sx={{
+          width: 40,
+          height: 40,
+          bgcolor: "primary.main",
+          fontFamily: "var(--font-display)",
+          fontWeight: 700,
+          fontSize: 16,
+        }}
       >
         {(m.author?.name ?? "?").charAt(0).toUpperCase()}
       </Avatar>
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>
             {m.author?.name ?? t("courses.discussion.anonymous")}
           </Typography>
           {m.author?.role === "teacher" || m.author?.role === "admin" ? (
-            <Chip
-              size="small"
+            <ModernChip
+              tone="brand"
               label={
                 m.author.role === "admin"
                   ? t("courses.discussion.roleAdmin")
                   : t("courses.discussion.roleTeacher")
               }
-              color="primary"
-              variant="outlined"
-              sx={{ height: 18 }}
             />
           ) : null}
           <Typography variant="caption" color="text.secondary">
@@ -213,9 +218,21 @@ const MessageItem = memo(function MessageItem({
           </Typography>
         </Stack>
         {m.body ? (
-          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", mt: 0.25 }}>
-            {m.body}
-          </Typography>
+          <Box
+            sx={{
+              mt: 0.75,
+              px: 1.5,
+              py: 1,
+              bgcolor: "background.default",
+              border: "1px solid",
+              borderColor: "divider",
+              borderRadius: "14px",
+            }}
+          >
+            <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+              {m.body}
+            </Typography>
+          </Box>
         ) : null}
         {m.imageUrl ? (
           <Box
@@ -237,17 +254,18 @@ const MessageItem = memo(function MessageItem({
         ) : null}
         <Stack direction="row" sx={{ gap: 0.5, mt: 0.25 }}>
           {!isReply && isAuthenticated ? (
-            <Button
+            <ModernButton
+              buttonVariant="ghost"
               size="small"
-              startIcon={<Reply fontSize="small" />}
+              startIcon={<ArrowIcon size={16} sx={{ transform: "scaleX(-1)" }} />}
               onClick={() => onToggleReply(m.id)}
             >
               {t("courses.discussion.reply")}
-            </Button>
+            </ModernButton>
           ) : null}
           {canDelete ? (
             <IconButton size="small" color="error" onClick={() => onDelete(m.id)} disabled={busy}>
-              <DeleteOutlined fontSize="small" />
+              <TrashIcon size={18} />
             </IconButton>
           ) : null}
         </Stack>
@@ -422,9 +440,10 @@ export default function DiscussionThread({
       )}
 
       {topLevel.length === 0 ? (
-        <Typography variant="body2" color="text.secondary">
-          {t("courses.discussion.empty")}
-        </Typography>
+        <ModernEmptyState
+          icon={<ChatIcon size={38} />}
+          description={t("courses.discussion.empty")}
+        />
       ) : (
         <Stack spacing={2.5}>
           {topLevel.map((m) => (
@@ -467,7 +486,9 @@ export default function DiscussionThread({
         title={t("courses.discussion.deleteTitle")}
         footer={
           <>
-            <Button onClick={() => setPendingDelete(null)}>{t("common.cancel")}</Button>
+            <ModernButton buttonVariant="ghost" onClick={() => setPendingDelete(null)}>
+              {t("common.cancel")}
+            </ModernButton>
             <Button
               variant="contained"
               color="error"

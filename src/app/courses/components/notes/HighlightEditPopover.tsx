@@ -1,9 +1,10 @@
 "use client";
 
-import { DeleteOutlined } from "@mui/icons-material";
-import { Box, Button, IconButton, Paper, Popper, Stack, Tooltip } from "@mui/material";
+import { Box, IconButton, Paper, Popper, Stack, Tooltip } from "@mui/material";
 import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
 import ModernTextField from "@/components/ModernTextField";
+import { TrashIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { NoteColorKey } from "@/lib/validation";
 import { NOTE_COLOR_KEYS, NOTE_COLORS } from "./noteColors";
@@ -74,10 +75,11 @@ export default function HighlightEditPopover({
           <Tooltip title={t("courses.notes.deleteHighlight")}>
             <IconButton
               size="small"
+              color="error"
               aria-label={t("courses.notes.deleteHighlight")}
               onClick={() => onDelete(note.id)}
             >
-              <DeleteOutlined fontSize="small" />
+              <TrashIcon size={18} />
             </IconButton>
           </Tooltip>
         </Stack>
@@ -93,18 +95,16 @@ export default function HighlightEditPopover({
           slotProps={{ htmlInput: { maxLength: 4000 } }}
         />
         <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mt: 1 }}>
-          <Button size="small" onClick={onDismiss} sx={{ textTransform: "none" }}>
+          <ModernButton buttonVariant="ghost" size="small" onClick={onDismiss}>
             {t("common.close")}
-          </Button>
-          <Button
+          </ModernButton>
+          <ModernButton
             size="small"
-            variant="contained"
             disabled={!dirty}
             onClick={() => onSave(note.id, { body: body.trim() })}
-            sx={{ textTransform: "none" }}
           >
             {t("common.save")}
-          </Button>
+          </ModernButton>
         </Stack>
       </Paper>
     </Popper>

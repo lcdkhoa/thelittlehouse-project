@@ -1,6 +1,6 @@
 "use client";
 
-import { PaletteOutlined } from "@mui/icons-material";
+import { PaletteIcon } from "@/components/icons";
 import {
   Box,
   Button,
@@ -176,7 +176,7 @@ export default function CourseSettingsDialog({
                       color: "primary.main",
                     }}
                   >
-                    <PaletteOutlined />
+                    <PaletteIcon size={20} />
                   </IconButton>
                 </Tooltip>
                 <Box

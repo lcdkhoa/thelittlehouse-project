@@ -2,7 +2,6 @@
 
 import {
   Box,
-  Button,
   Checkbox,
   FormControlLabel,
   MenuItem,
@@ -14,6 +13,7 @@ import {
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -844,9 +844,9 @@ export default function VideoLessonPlayer({
             : t("courses.quiz.failed", { score: result.passingScore })}
           {!result.passed ? (
             <Box sx={{ mt: 1 }}>
-              <Button size="small" variant="outlined" onClick={retry}>
+              <ModernButton size="small" buttonVariant="secondary" onClick={retry}>
                 {t("courses.video.rewatch")}
-              </Button>
+              </ModernButton>
             </Box>
           ) : null}
         </ModernAlert>
@@ -862,17 +862,21 @@ export default function VideoLessonPlayer({
         footer={
           <>
             {gradedCheckpoint ? (
-              <Button variant="outlined" disabled={submitting} onClick={rewatchCheckpoint}>
+              <ModernButton
+                buttonVariant="secondary"
+                disabled={submitting}
+                onClick={rewatchCheckpoint}
+              >
                 {t("courses.video.rewatch")}
-              </Button>
+              </ModernButton>
             ) : null}
-            <Button
-              variant="contained"
+            <ModernButton
+              buttonVariant="primary"
               disabled={!activeQ || (answers[activeQ.id]?.length ?? 0) === 0 || submitting}
               onClick={confirmAnswer}
             >
               {t(gradedCheckpoint ? "courses.video.answer" : "courses.video.continue")}
-            </Button>
+            </ModernButton>
           </>
         }
       >

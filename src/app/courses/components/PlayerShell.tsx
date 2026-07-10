@@ -1,17 +1,11 @@
 "use client";
 
-import {
-  FullscreenExitOutlined,
-  FullscreenOutlined,
-  MenuOutlined,
-  SettingsOutlined,
-  TimerOutlined,
-} from "@mui/icons-material";
 import { Box, Drawer, IconButton, Tooltip, Typography } from "@mui/material";
 import type { Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { Fragment, useState, useEffect } from "react";
 import HeaderClockWidget from "@/components/Header/components/HeaderClockWidget";
+import { ClockIcon, GearIcon, MaximizeIcon, MenuIcon, MinimizeIcon } from "@/components/icons";
 import ModernShareButton from "@/components/ModernShareButton";
 import { courseAccentCssVars, isCourseAccentKey } from "@/configs/course-accents";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
@@ -203,7 +197,7 @@ function Chrome({
           };
         }}
       >
-        <TimerOutlined sx={{ fontSize: 18 }} />
+        <ClockIcon size={18} />
         <Typography variant="body2" sx={{ fontWeight: 700 }}>
           {(() => {
             const m = Math.floor(remainingSeconds / 60);
@@ -294,7 +288,7 @@ function Chrome({
                     edge="start"
                     aria-label={t("courses.player.lessonsMenu")}
                   >
-                    <MenuOutlined />
+                    <MenuIcon size={20} />
                   </IconButton>
                 </Tooltip>
               ) : null}
@@ -332,12 +326,12 @@ function Chrome({
                   size="small"
                   aria-label={t("courses.player.focusMode")}
                 >
-                  <FullscreenOutlined />
+                  <MaximizeIcon size={20} />
                 </IconButton>
               </Tooltip>
               <Tooltip title={t("courses.settings.title")}>
                 <IconButton onClick={() => setOpen(true)} size="small">
-                  <SettingsOutlined />
+                  <GearIcon size={20} />
                 </IconButton>
               </Tooltip>
             </Box>
@@ -370,7 +364,7 @@ function Chrome({
                   "&:hover": { bgcolor: "background.paper" },
                 })}
               >
-                <FullscreenExitOutlined />
+                <MinimizeIcon size={20} />
               </IconButton>
             </Tooltip>
           </Box>

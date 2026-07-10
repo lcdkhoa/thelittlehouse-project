@@ -1,16 +1,16 @@
 "use client";
 
-import {
-  FormatBold,
-  FormatItalic,
-  FormatListBulleted,
-  FormatListNumbered,
-  FormatQuote,
-} from "@mui/icons-material";
 import { Box, Divider, IconButton, Stack } from "@mui/material";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect } from "react";
 import { buildExtensions } from "@/components/BlockEditor/extensions";
+import {
+  BoldIcon,
+  ItalicIcon,
+  BulletListIcon,
+  NumberedListIcon,
+  QuoteIcon,
+} from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
@@ -74,14 +74,14 @@ export default function SubmissionEditor({
             sx={btn(editor.isActive("bold"))}
             onClick={() => editor.chain().focus().toggleBold().run()}
           >
-            <FormatBold fontSize="small" />
+            <BoldIcon size={18} />
           </IconButton>
           <IconButton
             size="small"
             sx={btn(editor.isActive("italic"))}
             onClick={() => editor.chain().focus().toggleItalic().run()}
           >
-            <FormatItalic fontSize="small" />
+            <ItalicIcon size={18} />
           </IconButton>
           <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
           <IconButton
@@ -89,21 +89,21 @@ export default function SubmissionEditor({
             sx={btn(editor.isActive("bulletList"))}
             onClick={() => editor.chain().focus().toggleBulletList().run()}
           >
-            <FormatListBulleted fontSize="small" />
+            <BulletListIcon size={18} />
           </IconButton>
           <IconButton
             size="small"
             sx={btn(editor.isActive("orderedList"))}
             onClick={() => editor.chain().focus().toggleOrderedList().run()}
           >
-            <FormatListNumbered fontSize="small" />
+            <NumberedListIcon size={18} />
           </IconButton>
           <IconButton
             size="small"
             sx={btn(editor.isActive("blockquote"))}
             onClick={() => editor.chain().focus().toggleBlockquote().run()}
           >
-            <FormatQuote fontSize="small" />
+            <QuoteIcon size={18} />
           </IconButton>
         </Stack>
       ) : null}

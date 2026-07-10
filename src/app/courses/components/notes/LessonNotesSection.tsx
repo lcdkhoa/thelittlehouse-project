@@ -1,9 +1,10 @@
 "use client";
 
-import { DeleteOutlined, EditOutlined, StickyNote2Outlined } from "@mui/icons-material";
-import { Box, Button, IconButton, Paper, Stack, Typography } from "@mui/material";
+import { Box, IconButton, Paper, Stack, Typography } from "@mui/material";
 import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
 import ModernTextField from "@/components/ModernTextField";
+import { PencilIcon, StickyNoteIcon, TrashIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { CreateNoteInput, LessonNoteDto } from "./useLessonNotes";
 
@@ -46,14 +47,15 @@ export default function LessonNotesSection({
   if (freeNotes.length === 0 && !composing) {
     return (
       <Box sx={{ mt: 4 }}>
-        <Button
+        <ModernButton
+          buttonVariant="ghost"
           size="small"
-          startIcon={<StickyNote2Outlined />}
+          startIcon={<StickyNoteIcon size={18} />}
           onClick={() => setComposing(true)}
-          sx={{ textTransform: "none", color: "text.secondary" }}
+          sx={{ color: "text.secondary" }}
         >
           {t("courses.notes.addLessonNote")}
-        </Button>
+        </ModernButton>
       </Box>
     );
   }
@@ -64,7 +66,7 @@ export default function LessonNotesSection({
         variant="subtitle2"
         sx={{ mb: 1.5, display: "flex", alignItems: "center", gap: 0.75 }}
       >
-        <StickyNote2Outlined fontSize="small" />
+        <StickyNoteIcon size={18} />
         {t("courses.notes.lessonNotes")}
       </Typography>
       <Stack sx={{ gap: 1 }}>
@@ -83,25 +85,19 @@ export default function LessonNotesSection({
                 slotProps={{ htmlInput: { maxLength: 4000 } }}
               />
               <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mt: 1 }}>
-                <Button
-                  size="small"
-                  onClick={() => setEditingId(null)}
-                  sx={{ textTransform: "none" }}
-                >
+                <ModernButton buttonVariant="ghost" size="small" onClick={() => setEditingId(null)}>
                   {t("common.cancel")}
-                </Button>
-                <Button
+                </ModernButton>
+                <ModernButton
                   size="small"
-                  variant="contained"
                   disabled={!editBody.trim()}
                   onClick={() => {
                     onUpdate(note.id, { body: editBody.trim() });
                     setEditingId(null);
                   }}
-                  sx={{ textTransform: "none" }}
                 >
                   {t("common.save")}
-                </Button>
+                </ModernButton>
               </Stack>
             </Paper>
           ) : (
@@ -119,14 +115,15 @@ export default function LessonNotesSection({
                       setEditBody(note.body);
                     }}
                   >
-                    <EditOutlined fontSize="small" />
+                    <PencilIcon size={18} />
                   </IconButton>
                   <IconButton
                     size="small"
+                    color="error"
                     aria-label={t("common.delete")}
                     onClick={() => onDelete(note.id)}
                   >
-                    <DeleteOutlined fontSize="small" />
+                    <TrashIcon size={18} />
                   </IconButton>
                 </Stack>
               </Stack>
@@ -148,37 +145,36 @@ export default function LessonNotesSection({
               slotProps={{ htmlInput: { maxLength: 4000 } }}
             />
             <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mt: 1 }}>
-              <Button
+              <ModernButton
+                buttonVariant="ghost"
                 size="small"
                 onClick={() => {
                   setComposing(false);
                   setBody("");
                 }}
-                sx={{ textTransform: "none" }}
               >
                 {t("common.cancel")}
-              </Button>
-              <Button
+              </ModernButton>
+              <ModernButton
                 size="small"
-                variant="contained"
                 disabled={!body.trim() || saving}
                 onClick={() => void save()}
-                sx={{ textTransform: "none" }}
               >
                 {t("common.save")}
-              </Button>
+              </ModernButton>
             </Stack>
           </Paper>
         ) : (
           <Box>
-            <Button
+            <ModernButton
+              buttonVariant="ghost"
               size="small"
-              startIcon={<StickyNote2Outlined />}
+              startIcon={<StickyNoteIcon size={18} />}
               onClick={() => setComposing(true)}
-              sx={{ textTransform: "none", color: "text.secondary" }}
+              sx={{ color: "text.secondary" }}
             >
               {t("courses.notes.addLessonNote")}
-            </Button>
+            </ModernButton>
           </Box>
         )}
       </Stack>

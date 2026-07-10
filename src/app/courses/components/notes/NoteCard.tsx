@@ -1,15 +1,12 @@
 "use client";
 
-import {
-  DeleteOutlined,
-  EditOutlined,
-  FormatQuoteOutlined,
-  PlayCircleOutlined,
-} from "@mui/icons-material";
-import { Box, Button, Chip, IconButton, Paper, Stack, Typography } from "@mui/material";
+import { Box, IconButton, Paper, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernTextField from "@/components/ModernTextField";
+import { PencilIcon, PlayIcon, QuoteIcon, TrashIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { NOTE_COLORS } from "./noteColors";
@@ -50,16 +47,16 @@ export default function NoteCard({
     >
       {note.anchor ? (
         <Stack direction="row" sx={{ gap: 0.75, mb: note.body ? 1 : 0 }}>
-          <FormatQuoteOutlined sx={{ fontSize: 18, color: "text.disabled", flexShrink: 0 }} />
+          <QuoteIcon size={18} sx={{ color: "text.disabled", flexShrink: 0 }} />
           <Typography variant="body2" sx={{ color: "text.secondary", fontStyle: "italic" }}>
             {note.anchor.exact}
           </Typography>
         </Stack>
       ) : null}
       {note.timestampSec != null ? (
-        <Chip
-          size="small"
-          icon={<PlayCircleOutlined />}
+        <ModernChip
+          tone="info"
+          icon={<PlayIcon size={14} />}
           label={formatTimestamp(note.timestampSec)}
           {...(timestampHref ? { component: Link, href: timestampHref, clickable: true } : {})}
           sx={{ mb: note.body ? 1 : 0 }}
@@ -80,22 +77,20 @@ export default function NoteCard({
             slotProps={{ htmlInput: { maxLength: 4000 } }}
           />
           <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1, mt: 1 }}>
-            <Button size="small" onClick={() => setEditing(false)} sx={{ textTransform: "none" }}>
+            <ModernButton buttonVariant="ghost" size="small" onClick={() => setEditing(false)}>
               {t("common.cancel")}
-            </Button>
-            <Button
+            </ModernButton>
+            <ModernButton
               size="small"
-              variant="contained"
               // Highlights may carry an empty note; other kinds must keep a body.
               disabled={!editBody.trim() && !note.anchor}
               onClick={() => {
                 onSave(note.id, editBody.trim());
                 setEditing(false);
               }}
-              sx={{ textTransform: "none" }}
             >
               {t("common.save")}
-            </Button>
+            </ModernButton>
           </Stack>
         </Box>
       ) : (
@@ -118,14 +113,15 @@ export default function NoteCard({
                 setEditing(true);
               }}
             >
-              <EditOutlined fontSize="small" />
+              <PencilIcon size={18} />
             </IconButton>
             <IconButton
               size="small"
+              color="error"
               aria-label={t("common.delete")}
               onClick={() => onDelete(note.id)}
             >
-              <DeleteOutlined fontSize="small" />
+              <TrashIcon size={18} />
             </IconButton>
           </Stack>
         </Stack>

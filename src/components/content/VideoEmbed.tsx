@@ -1,7 +1,7 @@
 "use client";
 
-import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutlined";
 import { Box, Typography } from "@mui/material";
+import { PlayIcon } from "@/components/icons";
 
 /**
  * Shared video block — YouTube / Vimeo / direct file. Used by the editor
@@ -48,7 +48,7 @@ export default function VideoEmbed({
       sx={{ my: 4, display: "flex", flexDirection: "column", width: "100%", mx: "auto" }}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, mb: 1.5 }}>
-        <PlayCircleOutlineIcon sx={{ fontSize: "1rem", color: accent }} />
+        <PlayIcon size={16} sx={{ color: accent }} />
         <Typography
           variant="caption"
           sx={{

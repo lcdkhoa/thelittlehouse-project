@@ -1,10 +1,8 @@
 "use client";
 
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
-import WarningAmberIcon from "@mui/icons-material/WarningAmber";
 import { Box } from "@mui/material";
 import type { ReactNode } from "react";
+import { AlertIcon, InfoIcon, LightbulbIcon } from "@/components/icons";
 
 /**
  * Shared callout block — used by both the Tiptap editor NodeView and the player
@@ -19,22 +17,22 @@ const CONFIG: Record<
   { icon: ReactNode; paletteKey: "success" | "info" | "warning"; label: string }
 > = {
   tip: {
-    icon: <LightbulbOutlinedIcon sx={{ fontSize: 18 }} />,
+    icon: <LightbulbIcon size={18} />,
     paletteKey: "success",
     label: "Tip",
   },
   info: {
-    icon: <InfoOutlinedIcon sx={{ fontSize: 18 }} />,
+    icon: <InfoIcon size={18} />,
     paletteKey: "info",
     label: "Note",
   },
   warning: {
-    icon: <WarningAmberIcon sx={{ fontSize: 18 }} />,
+    icon: <AlertIcon size={18} />,
     paletteKey: "warning",
     label: "Warning",
   },
   note: {
-    icon: <InfoOutlinedIcon sx={{ fontSize: 18 }} />,
+    icon: <InfoIcon size={18} />,
     paletteKey: "info",
     label: "Note",
   },

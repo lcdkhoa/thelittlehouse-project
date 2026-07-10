@@ -1,9 +1,10 @@
 "use client";
 
-import { StickyNote2Outlined } from "@mui/icons-material";
-import { Box, Button, IconButton, Paper, Popper, Stack, Tooltip } from "@mui/material";
+import { Box, IconButton, Paper, Popper, Stack, Tooltip } from "@mui/material";
 import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
 import ModernTextField from "@/components/ModernTextField";
+import { StickyNoteIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { NoteColorKey } from "@/lib/validation";
 import { NOTE_COLOR_KEYS, NOTE_COLORS } from "./noteColors";
@@ -76,14 +77,15 @@ export default function SelectionPopover({
             </Tooltip>
           ))}
           {!composing ? (
-            <Button
+            <ModernButton
+              buttonVariant="ghost"
               size="small"
-              startIcon={<StickyNote2Outlined />}
+              startIcon={<StickyNoteIcon size={18} />}
               onClick={() => setComposing(true)}
-              sx={{ textTransform: "none", whiteSpace: "nowrap", ml: 0.5 }}
+              sx={{ whiteSpace: "nowrap", ml: 0.5 }}
             >
               {t("courses.notes.addNote")}
-            </Button>
+            </ModernButton>
           ) : null}
         </Stack>
         {composing ? (
@@ -100,18 +102,16 @@ export default function SelectionPopover({
               slotProps={{ htmlInput: { maxLength: 4000 } }}
             />
             <Stack direction="row" sx={{ justifyContent: "flex-end", gap: 1 }}>
-              <Button size="small" onClick={onDismiss} sx={{ textTransform: "none" }}>
+              <ModernButton buttonVariant="ghost" size="small" onClick={onDismiss}>
                 {t("common.cancel")}
-              </Button>
-              <Button
+              </ModernButton>
+              <ModernButton
                 size="small"
-                variant="contained"
                 disabled={!body.trim()}
                 onClick={() => onNote(color, body.trim())}
-                sx={{ textTransform: "none" }}
               >
                 {t("common.save")}
-              </Button>
+              </ModernButton>
             </Stack>
           </Stack>
         ) : null}
