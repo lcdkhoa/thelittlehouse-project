@@ -355,6 +355,25 @@ export const en: Messages = {
     notesBackToCourses: "All courses",
     emptyInProgress: "You have no courses in progress. Explore the catalog to get started.",
     emptyCompleted: "No completed courses yet. Keep going!",
+    momentum: {
+      eyebrow: "Your momentum",
+      title: "Momentum",
+      streak: "Day streak",
+      streakUnit: "days",
+      streakRecord: "Record: {count} days",
+      level: "Level {level}",
+      xp: "{current} / {total} XP",
+      badges: "Badges",
+      badgesLocked: "{count} more to unlock",
+      badgeNames: {
+        firstLesson: "First lesson",
+        streak5: "5-day streak",
+        lessons50: "50 lessons done",
+        firstCourse: "First course completed",
+        courses3: "3 courses completed",
+        firstCertificate: "First certificate",
+      },
+    },
   },
   notifications: {
     title: "Notifications",
@@ -588,7 +607,8 @@ export const en: Messages = {
     },
     discounts: {
       title: "Discounts",
-      subtitle: "Create and manage discount codes and auto-applied campaigns for subscription plans.",
+      subtitle:
+        "Create and manage discount codes and auto-applied campaigns for subscription plans.",
       listTitle: "Discounts",
       newDiscount: "New discount",
       editDiscount: "Edit discount",
@@ -637,7 +657,8 @@ export const en: Messages = {
       fMaxPerUser: "Max uses per user",
       unlimitedHint: "Empty = unlimited",
       fKind: "Mechanism",
-      kindHint: "Code = typed by the buyer at checkout · Campaign = auto-applied to matching orders.",
+      kindHint:
+        "Code = typed by the buyer at checkout · Campaign = auto-applied to matching orders.",
       kindCode: "Discount code",
       kindAuto: "Auto campaign",
     },
@@ -1372,7 +1393,8 @@ export const en: Messages = {
         inviteNotifBody: 'You\'ve been invited to co-teach "{course}".',
         badge: "Co-teacher",
         inviteTitle: "Co-teaching Invitation",
-        inviteText: "You have been invited to co-teach \"{course}\". Co-teachers can help edit content, grade, and manage the course.",
+        inviteText:
+          'You have been invited to co-teach "{course}". Co-teachers can help edit content, grade, and manage the course.',
         accept: "Accept Invitation",
         decline: "Decline",
         acceptSuccess: "Accepted invitation successfully!",
