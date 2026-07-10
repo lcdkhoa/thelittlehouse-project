@@ -3,8 +3,6 @@
 import {
   Avatar,
   Box,
-  Button,
-  Chip,
   FormControlLabel,
   Paper,
   Radio,
@@ -12,14 +10,19 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import UploadIcon from "@mui/icons-material/Upload";
-import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
-import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
-import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import { format as fmtDate } from "date-fns";
 import { useRef, useState, useEffect } from "react";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import {
+  UploadIcon,
+  CheckCircleIcon,
+  AlertIcon,
+  CalendarIcon,
+  CrownIcon,
+} from "@/components/icons";
 import { authClient } from "@/lib/auth-client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
@@ -76,20 +79,18 @@ export default function ProfileSection() {
     .toUpperCase()
     .slice(0, 2);
 
-  // Account badges. Colors map to Lumen semantic tokens (never raw hex):
-  // role admin → Son (secondary), teacher → Pine (primary), student → neutral;
-  // tier premium → Pine, ultra → Straw (warning); free → subtle outlined.
+  // Account badges. Tones map to Lumen semantic tokens (never raw hex):
+  // role admin → son, teacher → brand (pine), student → neutral;
+  // tier ultra → straw+crown, premium → brand, free → neutral.
   // Tier is read from the entitlement layer (planKey), never `user.tier`.
-  const roleColor =
-    user?.role === "admin" ? "secondary" : user?.role === "teacher" ? "primary" : "default";
+  const roleTone = user?.role === "admin" ? "son" : user?.role === "teacher" ? "brand" : "neutral";
   const tierLabel =
     planKey === "ultra"
       ? t("account.profile.tierUltra")
       : planKey === "premium"
         ? t("account.profile.tierPremium")
         : t("account.profile.tierFree");
-  const tierColor = planKey === "ultra" ? "warning" : planKey === "premium" ? "primary" : "default";
-  const isPaidTier = planKey === "premium" || planKey === "ultra";
+  const tierTone = planKey === "ultra" ? "ultra" : planKey === "premium" ? "brand" : "neutral";
   const joinedDate = user?.createdAt
     ? new Date(user.createdAt).toLocaleDateString(locale === "vi" ? "vi-VN" : "en-US", {
         year: "numeric",
@@ -220,35 +221,22 @@ export default function ProfileSection() {
             sx={{ flexWrap: "wrap", alignItems: "center", gap: 0.75, mt: 1 }}
           >
             {/* Role */}
-            {user?.role && (
-              <Chip
-                size="small"
-                label={t(`account.role.${user.role}`)}
-                color={roleColor}
-                variant={roleColor === "default" ? "outlined" : "filled"}
-                sx={{ fontWeight: 600 }}
-              />
-            )}
+            {user?.role && <ModernChip tone={roleTone} label={t(`account.role.${user.role}`)} />}
             {/* Subscription tier */}
-            <Chip
-              size="small"
+            <ModernChip
+              tone={tierTone}
               label={tierLabel}
-              color={tierColor}
-              variant={isPaidTier ? "filled" : "outlined"}
-              sx={{ fontWeight: 600 }}
+              icon={tierTone === "ultra" ? <CrownIcon size={15} /> : undefined}
             />
             {/* Email verification */}
-            <Chip
-              size="small"
-              icon={user?.emailVerified ? <VerifiedOutlinedIcon /> : <WarningAmberOutlinedIcon />}
+            <ModernChip
+              tone={user?.emailVerified ? "success" : "warning"}
+              icon={user?.emailVerified ? <CheckCircleIcon size={15} /> : <AlertIcon size={15} />}
               label={
                 user?.emailVerified
                   ? t("account.profile.emailVerified")
                   : t("account.profile.emailUnverified")
               }
-              color={user?.emailVerified ? "success" : "warning"}
-              variant={user?.emailVerified ? "filled" : "outlined"}
-              sx={{ fontWeight: 600 }}
             />
             {/* Joined date */}
             {joinedDate && (
@@ -256,7 +244,7 @@ export default function ProfileSection() {
                 direction="row"
                 sx={{ alignItems: "center", gap: 0.5, color: "text.secondary", ml: 0.5 }}
               >
-                <CalendarMonthOutlinedIcon sx={{ fontSize: 16 }} />
+                <CalendarIcon size={16} />
                 <Typography variant="caption">
                   {t("account.profile.joined", { date: joinedDate })}
                 </Typography>
@@ -267,24 +255,22 @@ export default function ProfileSection() {
 
         {/* Upload control */}
         <Box>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={handleAvatarChange}
-            id="avatar-file-input"
-          />
-          <Button
+          <ModernButton
+            buttonVariant="ghost"
             component="label"
-            htmlFor="avatar-file-input"
-            variant="outlined"
             size="small"
-            startIcon={<UploadIcon />}
+            startIcon={<UploadIcon size={18} />}
             disabled={uploadingAvatar}
           >
             {uploadingAvatar ? t("common.processing") : t("account.profile.avatarUpload")}
-          </Button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={handleAvatarChange}
+            />
+          </ModernButton>
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 0.5 }}>
             {t("account.profile.avatarHint")}
           </Typography>
@@ -385,9 +371,9 @@ export default function ProfileSection() {
         </Box>
 
         <Stack direction="row" sx={{ justifyContent: "flex-end", mt: 3 }}>
-          <Button variant="contained" onClick={handleSave} disabled={saving}>
+          <ModernButton buttonVariant="primary" onClick={handleSave} disabled={saving}>
             {saving ? t("account.profile.saving") : t("common.save")}
-          </Button>
+          </ModernButton>
         </Stack>
       </Box>
     </Paper>
