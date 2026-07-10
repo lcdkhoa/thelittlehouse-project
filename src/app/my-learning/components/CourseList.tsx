@@ -1,17 +1,8 @@
 "use client";
 
 import {
-  ArrowForward,
-  CheckCircle,
-  LogoutOutlined,
-  MenuBookOutlined,
-  MoreVert,
-  SchoolOutlined,
-} from "@mui/icons-material";
-import {
   Avatar,
   Box,
-  Button,
   Card,
   CardContent,
   IconButton,
@@ -26,6 +17,14 @@ import {
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useMemo, useState } from "react";
+import {
+  BookOpenIcon,
+  CheckCircleIcon,
+  GraduationCapIcon,
+  MoreVertIcon,
+  UserMinusIcon,
+} from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import UnenrollDialog from "@/components/UnenrollDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -57,7 +56,7 @@ export default function CourseList({
   const [unenrollOpen, setUnenrollOpen] = useState(false);
 
   if (enrollments.length === 0) {
-    return <ModernEmptyState icon={<SchoolOutlined />} description={emptyText} />;
+    return <ModernEmptyState icon={<GraduationCapIcon />} description={emptyText} />;
   }
 
   return (
@@ -85,9 +84,16 @@ export default function CourseList({
                 <Avatar
                   src={e.course.coverImage ?? undefined}
                   variant="rounded"
-                  sx={{ width: 64, height: 64, flexShrink: 0, borderRadius: "10px" }}
+                  sx={{
+                    width: 64,
+                    height: 64,
+                    flexShrink: 0,
+                    borderRadius: "13px",
+                    bgcolor: "action.hover",
+                    color: "primary.main",
+                  }}
                 >
-                  <SchoolOutlined />
+                  <GraduationCapIcon size={30} />
                 </Avatar>
 
                 <Box sx={{ flex: 1, minWidth: 0 }}>
@@ -107,7 +113,7 @@ export default function CourseList({
                       spacing={0.75}
                       sx={{ alignItems: "center", color: "success.main" }}
                     >
-                      <CheckCircle sx={{ fontSize: 16 }} />
+                      <CheckCircleIcon size={16} />
                       <Typography variant="caption" sx={{ fontWeight: 700 }}>
                         {t("courses.index.completed")}
                       </Typography>
@@ -123,7 +129,7 @@ export default function CourseList({
                           spacing={0.5}
                           sx={{ alignItems: "center", color: "text.secondary" }}
                         >
-                          <MenuBookOutlined sx={{ fontSize: 15 }} />
+                          <BookOpenIcon size={15} />
                           <Typography variant="caption">
                             {t("courses.player.progressCount", {
                               completed: progress.completed,
@@ -144,17 +150,17 @@ export default function CourseList({
                   )}
                 </Box>
 
-                <Button
+                <ModernButton
                   component={Link}
                   href={`/courses/${e.course.slug}/learn${
                     e.lastLessonId ? `?lesson=${e.lastLessonId}` : ""
                   }`}
-                  variant={done ? "outlined" : "contained"}
-                  endIcon={done ? undefined : <ArrowForward />}
-                  sx={{ borderRadius: "10px", textTransform: "none", flexShrink: 0 }}
+                  buttonVariant={done ? "secondary" : "primary"}
+                  withArrow={!done}
+                  sx={{ flexShrink: 0 }}
                 >
                   {ctaLabel}
-                </Button>
+                </ModernButton>
                 {/* Unenroll only while eligible — canUnenroll is server-computed
                     with the exact DELETE-guard rule (D-151). */}
                 {e.canUnenroll ? (
@@ -167,7 +173,7 @@ export default function CourseList({
                     }}
                     sx={{ flexShrink: 0, alignSelf: { xs: "flex-end", sm: "center" } }}
                   >
-                    <MoreVert fontSize="small" />
+                    <MoreVertIcon size={20} />
                   </IconButton>
                 ) : null}
               </Stack>
@@ -184,7 +190,7 @@ export default function CourseList({
           }}
         >
           <ListItemIcon>
-            <LogoutOutlined fontSize="small" />
+            <UserMinusIcon size={20} />
           </ListItemIcon>
           <ListItemText>{t("courses.unenroll.cta")}</ListItemText>
         </MenuItem>
