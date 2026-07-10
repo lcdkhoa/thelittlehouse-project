@@ -1,11 +1,8 @@
 "use client";
 
-import { CheckCircle, Cancel, TimerOutlined } from "@mui/icons-material";
 import {
   Box,
-  Button,
   Checkbox,
-  Chip,
   CircularProgress,
   MenuItem,
   Paper,
@@ -17,10 +14,13 @@ import {
 } from "@mui/material";
 import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import NumberBadge from "@/components/NumberBadge";
 import MathText from "@/components/BlockEditor/render/MathText";
 import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartInteractive";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
-import { CheckCircleIcon, XIcon } from "@/components/icons";
+import { CheckCircleIcon, XIcon, ClockIcon, MedalIcon, InfoIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 import {
   encodeChartAnswerPart,
@@ -511,11 +511,11 @@ export default function QuizRunner({
 
       {/* Exam countdown chip (server time wins at submit). */}
       {examMode && examServed && !result && secondsLeft != null ? (
-        <Chip
-          icon={<TimerOutlined />}
-          color={secondsLeft <= 30 ? "error" : "default"}
+        <ModernChip
+          tone={secondsLeft <= 30 ? "error" : "warning"}
+          icon={<ClockIcon size={15} />}
           label={t("courses.quiz.timeRemaining", { time: fmtTime(secondsLeft) })}
-          sx={{ alignSelf: "flex-start", fontWeight: 600 }}
+          sx={{ alignSelf: "flex-start" }}
         />
       ) : null}
 
@@ -523,8 +523,8 @@ export default function QuizRunner({
       {showExamGate && isAuthenticated ? (
         <Paper variant="outlined" sx={{ p: 4, textAlign: "center", borderRadius: "14px" }}>
           <Stack spacing={3} sx={{ maxWidth: 460, mx: "auto", alignItems: "center" }}>
-            <TimerOutlined sx={{ fontSize: 56, color: "primary.main" }} />
-            <Typography variant="h5" sx={{ fontWeight: 600 }}>
+            <GateTile icon={<ClockIcon size={28} />} />
+            <Typography variant="h5">
               {quiz.timeLimitSeconds
                 ? t("courses.quiz.timeLimitTitle", {
                     minutes: Math.round(quiz.timeLimitSeconds / 60),
@@ -538,27 +538,82 @@ export default function QuizRunner({
                   })
                 : t("courses.quiz.examStartBody")}
             </Typography>
-            <Button
-              variant="contained"
-              size="large"
-              onClick={handleExamStart}
-              disabled={examStarting}
-              sx={{ px: 4, py: 1.5, borderRadius: "10px", fontWeight: 600 }}
-            >
+            <ModernButton size="large" onClick={handleExamStart} disabled={examStarting}>
               {examStarting ? t("courses.quiz.submitting") : t("courses.quiz.start")}
-            </Button>
+            </ModernButton>
           </Stack>
         </Paper>
       ) : null}
 
       <Collapse in={!!result} timeout={400}>
         {result && (
-          <ModernAlert severity={result.passed ? "success" : "warning"}>
-            {t("courses.quiz.yourScore")} <b>{result.score}%</b> —{" "}
-            {result.passed
-              ? t("courses.quiz.passed")
-              : t("courses.quiz.failed", { score: result.passingScore })}
-          </ModernAlert>
+          <Box
+            sx={{
+              p: 2.5,
+              borderRadius: "18px",
+              border: "1px solid",
+              borderColor: result.passed ? "success.main" : "warning.main",
+              background: (theme) => {
+                const p = (theme.vars || theme).palette;
+                const tone = result.passed ? p.success : p.warning;
+                return `linear-gradient(135deg, rgba(${tone.mainChannel} / 0.22), ${p.background.paper})`;
+              },
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              alignItems: { xs: "stretch", sm: "center" },
+              gap: 2,
+            }}
+          >
+            <Box
+              sx={{
+                display: "grid",
+                placeItems: "center",
+                width: 52,
+                height: 52,
+                borderRadius: "14px",
+                bgcolor: result.passed ? "success.main" : "warning.main",
+                color: result.passed ? "success.contrastText" : "warning.contrastText",
+                flexShrink: 0,
+              }}
+            >
+              {result.passed ? <MedalIcon size={28} /> : <InfoIcon size={28} />}
+            </Box>
+            <Box sx={{ flex: 1 }}>
+              <Typography
+                component="p"
+                sx={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  letterSpacing: "0.1em",
+                  textTransform: "uppercase",
+                  color: result.passed ? "success.dark" : "warning.dark",
+                  mb: 0.25,
+                }}
+              >
+                {t("courses.quiz.yourScore")}
+              </Typography>
+              <Stack direction="row" sx={{ alignItems: "baseline", gap: 1, flexWrap: "wrap" }}>
+                <Typography
+                  component="span"
+                  sx={{
+                    fontFamily: "var(--font-display)",
+                    fontWeight: 700,
+                    fontSize: "2rem",
+                    lineHeight: 1,
+                    fontVariantNumeric: "tabular-nums",
+                    color: result.passed ? "success.dark" : "warning.dark",
+                  }}
+                >
+                  {result.score}%
+                </Typography>
+                <Typography variant="body2" sx={{ color: "text.secondary" }}>
+                  {result.passed
+                    ? t("courses.quiz.passed")
+                    : t("courses.quiz.failed", { score: result.passingScore })}
+                </Typography>
+              </Stack>
+            </Box>
+          </Box>
         )}
       </Collapse>
 
@@ -605,21 +660,16 @@ export default function QuizRunner({
             }}
           >
             <Stack spacing={3} sx={{ maxWidth: 450, alignItems: "center" }}>
-              <TimerOutlined sx={{ fontSize: 60, color: "primary.main" }} />
-              <Typography variant="h5" sx={{ fontWeight: 600 }}>
+              <GateTile icon={<ClockIcon size={28} />} />
+              <Typography variant="h5">
                 {t("courses.quiz.timeLimitTitle", { minutes: durationMinutes ?? 0 })}
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 {t("courses.quiz.quizTimeLimit", { minutes: durationMinutes ?? 0 })}
               </Typography>
-              <Button
-                variant="contained"
-                size="large"
-                onClick={handleStart}
-                sx={{ px: 4, py: 1.5, borderRadius: "10px", fontWeight: 600 }}
-              >
+              <ModernButton size="large" onClick={handleStart}>
                 {t("courses.quiz.start")}
-              </Button>
+              </ModernButton>
             </Stack>
           </Paper>
         )}
@@ -658,19 +708,22 @@ export default function QuizRunner({
       {!showExamGate ? (
         <Box>
           {result ? (
-            <Button variant="outlined" onClick={retake} sx={{ width: { xs: "100%", sm: "auto" } }}>
+            <ModernButton
+              buttonVariant="secondary"
+              onClick={retake}
+              sx={{ width: { xs: "100%", sm: "auto" } }}
+            >
               {t("courses.quiz.retake")}
-            </Button>
+            </ModernButton>
           ) : (
             <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
-              <Button
-                variant="contained"
+              <ModernButton
                 onClick={() => submit()}
                 disabled={submitting || !isAuthenticated || (isActive && !isStarted)}
                 sx={{ width: { xs: "100%", sm: "auto" } }}
               >
                 {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
-              </Button>
+              </ModernButton>
               {!preview && maxAttempts > 0 && maxAttempts < 999 && (
                 <Typography variant="caption" sx={{ color: "text.secondary" }}>
                   {t("courses.quiz.maxAttempts", { n: maxAttempts })}
@@ -685,6 +738,25 @@ export default function QuizRunner({
 }
 
 const EMPTY_ANSWERS: string[] = [];
+
+/** The soft-tinted lake tile fronting a quiz start / exam-start gate. */
+function GateTile({ icon }: { icon: React.ReactNode }) {
+  return (
+    <Box
+      sx={{
+        display: "grid",
+        placeItems: "center",
+        width: 56,
+        height: 56,
+        borderRadius: "16px",
+        bgcolor: "info.50",
+        color: "info.main",
+      }}
+    >
+      {icon}
+    </Box>
+  );
+}
 
 /** An inline fill-in blank: a small "(n)" marker + an underline text input that
  *  grows with its content. Colours green/red once results are in. */
@@ -805,44 +877,46 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
 
   return (
     <Paper variant="outlined" sx={{ p: 2, borderRadius: "14px" }}>
-      <Stack direction="row" sx={{ gap: 1, mb: 1, alignItems: "center" }}>
-        <Typography
-          component="div"
-          variant="body1"
-          sx={{
-            flex: 1,
-            fontWeight: 600,
-            fontSize: { xs: "0.9375rem", sm: "1rem", md: "1.0625rem" },
-            ...(hasInlineBlanks ? { lineHeight: 2 } : {}),
-          }}
-        >
-          {qi + 1}. {hasInlineBlanks ? fillParts() : <MathText text={q.prompt} />}
-        </Typography>
-        {/* Points badge (Coursera-style): max points, or earned/total after grading. */}
-        <Box
-          sx={{
-            flexShrink: 0,
-            px: 1,
-            py: 0.25,
-            borderRadius: 1,
-            bgcolor: "action.hover",
-            color: "text.secondary",
-            fontSize: "0.72rem",
-            fontWeight: 600,
-            whiteSpace: "nowrap",
-          }}
-        >
-          {r ? `${fmtPoints(r.earned ?? 0)}/${r.points ?? q.points}` : q.points}{" "}
-          {t("courses.quiz.points")}
+      <Stack direction="row" sx={{ gap: 1.5, mb: 1, alignItems: "flex-start" }}>
+        <NumberBadge n={qi + 1} sx={{ mt: 0.25 }} />
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          {/* Editorial eyebrow: question type · points (earned/total after grading). */}
+          <Typography
+            component="p"
+            sx={{
+              fontSize: 11,
+              fontWeight: 700,
+              letterSpacing: "0.1em",
+              textTransform: "uppercase",
+              color: "primary.main",
+              mb: 0.5,
+            }}
+          >
+            {t(`teach.quiz.types.${q.type}`)} ·{" "}
+            {r ? `${fmtPoints(r.earned ?? 0)}/${r.points ?? q.points}` : q.points}{" "}
+            {t("courses.quiz.points")}
+          </Typography>
+          <Typography
+            component="div"
+            variant="body1"
+            sx={{
+              fontWeight: 600,
+              fontSize: { xs: "0.9375rem", sm: "1rem", md: "1.0625rem" },
+              ...(hasInlineBlanks ? { lineHeight: 2 } : {}),
+            }}
+          >
+            {hasInlineBlanks ? fillParts() : <MathText text={q.prompt} />}
+          </Typography>
         </Box>
         {r ? (
           <Fade in={!!result} timeout={500}>
-            <Chip
-              size="small"
-              color={r.correct ? "success" : "error"}
-              icon={r.correct ? <CheckCircle /> : <Cancel />}
-              label={r.correct ? t("courses.quiz.correct") : t("courses.quiz.incorrect")}
-            />
+            <Box sx={{ flexShrink: 0, display: "inline-flex" }}>
+              <ModernChip
+                tone={r.correct ? "success" : "error"}
+                icon={r.correct ? <CheckCircleIcon size={15} /> : <XIcon size={15} />}
+                label={r.correct ? t("courses.quiz.correct") : t("courses.quiz.incorrect")}
+              />
+            </Box>
           </Fade>
         ) : null}
       </Stack>
@@ -960,11 +1034,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                             mt: 0.5,
                           }}
                         >
-                          {isSubCorrect ? (
-                            <CheckCircleIcon size={15} />
-                          ) : (
-                            <XIcon size={15} />
-                          )}
+                          {isSubCorrect ? <CheckCircleIcon size={15} /> : <XIcon size={15} />}
                           {isSubCorrect ? t("courses.quiz.accurate") : t("courses.quiz.inaccurate")}
                         </Typography>
                       </Fade>
