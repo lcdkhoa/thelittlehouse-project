@@ -1,26 +1,19 @@
 "use client";
 
-import {
-  AccessTimeOutlined,
-  CategoryOutlined,
-  CheckCircleOutlined,
-  GridViewOutlined,
-  MenuBookOutlined,
-  SignalCellularAltOutlined,
-} from "@mui/icons-material";
-import {
-  Avatar,
-  Box,
-  Chip,
-  Grid,
-  Link as MuiLink,
-  Paper,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Avatar, Box, Grid, Link as MuiLink, Paper, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useState } from "react";
+import GroupCard from "@/components/GroupCard";
+import {
+  BookOpenIcon,
+  ChartBarIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  FolderIcon,
+  StackIcon,
+} from "@/components/icons";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
+import ModernChip from "@/components/ModernChip";
 import ModernFavoriteButton from "@/components/ModernFavoriteButton";
 import ModernShareButton from "@/components/ModernShareButton";
 import ModernTabs, { type ModernTabItem } from "@/components/ModernTabs";
@@ -64,9 +57,9 @@ export default function CourseOverview({
 
   const visChip =
     course.visibility === "DRAFT"
-      ? { color: "warning" as const, label: t("courses.visibility.draft") }
+      ? { tone: "warning" as const, label: t("courses.visibility.draft") }
       : course.visibility === "PRIVATE"
-        ? { color: "info" as const, label: t("courses.visibility.private") }
+        ? { tone: "info" as const, label: t("courses.visibility.private") }
         : null;
 
   return (
@@ -95,14 +88,9 @@ export default function CourseOverview({
           <Grid size={{ xs: 12, md: course.coverImage ? 7 : 12 }}>
             <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
               {course.category ? (
-                <Chip
-                  size="small"
-                  color="primary"
-                  label={resolveLocale(course.category.name, locale)}
-                  sx={{ fontWeight: 600 }}
-                />
+                <ModernChip tone="brand" label={resolveLocale(course.category.name, locale)} />
               ) : null}
-              {visChip ? <Chip size="small" color={visChip.color} label={visChip.label} /> : null}
+              {visChip ? <ModernChip tone={visChip.tone} label={visChip.label} /> : null}
             </Stack>
             <Typography variant="h3" component="h1" sx={{ mt: 1.5 }}>
               {course.title}
@@ -191,34 +179,34 @@ export default function CourseOverview({
         }}
       >
         <Stat
-          icon={<GridViewOutlined />}
+          icon={<StackIcon size={20} />}
           value={stats.moduleCount}
           label={t("courses.overview.stats.modules")}
           palette="primary"
         />
         <Stat
-          icon={<MenuBookOutlined />}
+          icon={<BookOpenIcon size={20} />}
           value={stats.lessonCount}
           label={t("courses.overview.stats.lessons")}
           palette="success"
         />
         {stats.totalMinutes > 0 ? (
           <Stat
-            icon={<AccessTimeOutlined />}
+            icon={<ClockIcon size={20} />}
             value={t("courses.player.minutes", { n: stats.totalMinutes })}
             label={t("courses.overview.stats.duration")}
             palette="info"
           />
         ) : null}
         <Stat
-          icon={<SignalCellularAltOutlined />}
+          icon={<ChartBarIcon size={20} />}
           value={levelLabel(course.level)}
           label={t("courses.overview.stats.level")}
           palette="warning"
         />
         {course.category ? (
           <Stat
-            icon={<CategoryOutlined />}
+            icon={<FolderIcon size={20} />}
             value={resolveLocale(course.category.name, locale)}
             label={t("courses.overview.stats.category")}
             palette="secondary"
@@ -246,51 +234,47 @@ export default function CourseOverview({
           />
 
           {tab === 0 ? (
-            <Box role="tabpanel" id="overview-tabpanel-0" aria-labelledby="overview-tab-0">
+            <Stack
+              spacing={2}
+              role="tabpanel"
+              id="overview-tabpanel-0"
+              aria-labelledby="overview-tab-0"
+            >
               {course.outcomes.length > 0 ? (
-                <Box sx={{ mb: 4 }}>
-                  <Typography variant="h5" sx={{ mb: 1.5 }}>
-                    {t("courses.overview.outcomesTitle")}
-                  </Typography>
+                <GroupCard label={t("courses.overview.outcomesTitle")}>
                   <Grid container spacing={1.5}>
                     {course.outcomes.map((outcome, i) => (
                       <Grid key={i} size={{ xs: 12, sm: 6 }}>
                         <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-                          <CheckCircleOutlined
-                            sx={{ fontSize: 20, color: "success.main", mt: 0.25 }}
+                          <CheckCircleIcon
+                            size={20}
+                            sx={{ color: "success.main", mt: 0.25, flexShrink: 0 }}
                           />
                           <Typography variant="body2">{outcome}</Typography>
                         </Stack>
                       </Grid>
                     ))}
                   </Grid>
-                </Box>
+                </GroupCard>
               ) : null}
 
-              <Typography variant="h5" sx={{ mb: 1.5 }}>
-                {t("courses.overview.aboutTitle")}
-              </Typography>
-              <Typography variant="body1" sx={{ whiteSpace: "pre-line" }}>
-                {course.description || course.excerpt}
-              </Typography>
+              <GroupCard label={t("courses.overview.aboutTitle")}>
+                <Typography variant="body1" sx={{ whiteSpace: "pre-line" }}>
+                  {course.description || course.excerpt}
+                </Typography>
+              </GroupCard>
 
               {course.tags.length > 0 ? (
-                <Box sx={{ mt: 4 }}>
-                  <Typography variant="h5" sx={{ mb: 1.5 }}>
-                    {t("courses.overview.tagsTitle")}
-                  </Typography>
+                <GroupCard label={t("courses.overview.tagsTitle")}>
                   <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
                     {course.tags.map((tag) => (
-                      <Chip key={tag} label={tag} variant="outlined" />
+                      <ModernChip key={tag} tone="neutral" label={tag} />
                     ))}
                   </Stack>
-                </Box>
+                </GroupCard>
               ) : null}
 
-              <Box sx={{ mt: 4 }}>
-                <Typography variant="h5" sx={{ mb: 1.5 }}>
-                  {t("courses.overview.detailsTitle")}
-                </Typography>
+              <GroupCard label={t("courses.overview.detailsTitle")}>
                 <Stack spacing={1}>
                   <DetailRow
                     label={t("courses.overview.details.level")}
@@ -314,8 +298,8 @@ export default function CourseOverview({
                     )}
                   />
                 </Stack>
-              </Box>
-            </Box>
+              </GroupCard>
+            </Stack>
           ) : null}
 
           {tab === 1 ? (

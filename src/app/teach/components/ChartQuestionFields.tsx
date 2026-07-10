@@ -10,8 +10,9 @@ import {
   Switch,
   Typography,
 } from "@mui/material";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import ChartInteractive from "@/components/quiz/ChartInteractive";
+import GroupCard from "@/components/GroupCard";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -19,54 +20,8 @@ import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import ModernTextField from "@/components/ModernTextField";
 import { PlusIcon, TrashIcon } from "@/components/icons";
 import { CHART_KINDS, type ChartData, type ChartKind } from "@/lib/chart-question";
-import { tokens } from "@/styles/color";
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
-
-/**
- * A labelled config group for the chart editor (D-167 recompose): a bordered card
- * with an uppercase pine eyebrow so "axis config" reads apart from "data" at a glance.
- */
-function GroupCard({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Box
-      sx={{
-        border: 1,
-        borderColor: "divider",
-        borderRadius: `${tokens.radius.sm}px`,
-        p: 1.75,
-        display: "flex",
-        flexDirection: "column",
-        gap: 1.25,
-      }}
-    >
-      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-        <Typography
-          component="span"
-          sx={{
-            fontSize: 10.5,
-            fontWeight: 700,
-            letterSpacing: "0.1em",
-            textTransform: "uppercase",
-            color: "primary.main",
-          }}
-        >
-          {label}
-        </Typography>
-        {hint}
-      </Stack>
-      {children}
-    </Box>
-  );
-}
 
 /** Fresh CHART draft: a 50/50 pie with both tasks on (the common geo case). */
 export function emptyChartData(): ChartData {

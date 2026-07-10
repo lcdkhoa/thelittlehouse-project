@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowForward, InfoOutlined, PlayArrowOutlined, TuneOutlined } from "@mui/icons-material";
-import { Box, Button, LinearProgress, Stack, Typography } from "@mui/material";
+import { Box, LinearProgress, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
+import { AlertIcon, GearIcon, PlayIcon } from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
 import UnenrollDialog from "@/components/UnenrollDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -55,23 +56,22 @@ export default function EnrollCta({
   if (isOwnerOrAdmin) {
     return (
       <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1 }}>
-        <Button
+        <ModernButton
           component={Link}
           href={`${learnHref}?preview=1`}
-          variant="contained"
-          startIcon={<PlayArrowOutlined />}
+          startIcon={<PlayIcon size={18} />}
           sx={ctaSx}
         >
           {t("courses.overview.preview")}
-        </Button>
-        <Button
+        </ModernButton>
+        <ModernButton
           component={Link}
           href={`/teach/courses/${courseId}`}
-          variant="outlined"
-          startIcon={<TuneOutlined />}
+          buttonVariant="secondary"
+          startIcon={<GearIcon size={18} />}
         >
           {t("courses.overview.manage")}
-        </Button>
+        </ModernButton>
       </Stack>
     );
   }
@@ -79,15 +79,9 @@ export default function EnrollCta({
   if (enrolled) {
     return (
       <Box sx={{ maxWidth: 360 }}>
-        <Button
-          component={Link}
-          href={resumeHref}
-          variant="contained"
-          endIcon={<ArrowForward />}
-          sx={{ ...ctaSx, width: "100%" }}
-        >
+        <ModernButton component={Link} href={resumeHref} withArrow sx={{ ...ctaSx, width: "100%" }}>
           {t("courses.overview.continueLearning")}
-        </Button>
+        </ModernButton>
         {progressPercent != null ? (
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mt: 1.25 }}>
             <LinearProgress
@@ -103,14 +97,14 @@ export default function EnrollCta({
         ) : null}
         {canUnenroll ? (
           <>
-            <Button
+            <ModernButton
+              buttonVariant="ghost"
               size="small"
-              color="inherit"
               onClick={() => setUnenrollOpen(true)}
-              sx={{ mt: 0.75, color: "text.secondary", textTransform: "none" }}
+              sx={{ mt: 0.75, color: "text.secondary" }}
             >
               {t("courses.unenroll.cta")}
-            </Button>
+            </ModernButton>
             <UnenrollDialog
               courseId={courseId}
               courseTitle={courseTitle}
@@ -128,7 +122,7 @@ export default function EnrollCta({
   if (isTeacher) {
     return (
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", color: "text.secondary" }}>
-        <InfoOutlined sx={{ fontSize: 18 }} />
+        <AlertIcon size={18} />
         <Typography variant="body2">{t("courses.overview.teacherCannotEnroll")}</Typography>
       </Stack>
     );
@@ -136,14 +130,13 @@ export default function EnrollCta({
 
   if (!isAuthenticated) {
     return (
-      <Button
+      <ModernButton
         component={Link}
         href={`/login?next=${encodeURIComponent(`/courses/${courseSlug}`)}`}
-        variant="contained"
         sx={ctaSx}
       >
         {t("courses.overview.signInToEnroll")}
-      </Button>
+      </ModernButton>
     );
   }
 
@@ -168,8 +161,8 @@ export default function EnrollCta({
   };
 
   return (
-    <Button variant="contained" onClick={enroll} disabled={pending} sx={ctaSx}>
+    <ModernButton onClick={enroll} disabled={pending} sx={ctaSx}>
       {pending ? t("courses.overview.enrolling") : t("courses.overview.enroll")}
-    </Button>
+    </ModernButton>
   );
 }

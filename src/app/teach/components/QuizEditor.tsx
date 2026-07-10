@@ -46,6 +46,7 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
+import NumberBadge from "@/components/NumberBadge";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
@@ -761,30 +762,6 @@ function fillBlankValid(q: Question): boolean {
   if (nums.length !== n) return false;
   const sorted = [...nums].sort((a, b) => a - b);
   return sorted.every((v, i) => v === i + 1);
-}
-
-/** Small pine number badge shared by the recomposed per-type editor cards (D-167). */
-function NumberBadge({ n }: { n: number }) {
-  return (
-    <Box
-      aria-hidden
-      sx={{
-        width: 26,
-        height: 26,
-        flexShrink: 0,
-        borderRadius: "999px",
-        bgcolor: "primary.main",
-        color: "primary.contrastText",
-        display: "grid",
-        placeItems: "center",
-        fontFamily: "var(--font-display)",
-        fontWeight: 700,
-        fontSize: 13,
-      }}
-    >
-      {n}
-    </Box>
-  );
 }
 
 /**

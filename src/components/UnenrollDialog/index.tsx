@@ -1,8 +1,8 @@
 "use client";
 
-import { LogoutOutlined } from "@mui/icons-material";
 import { Button, Typography } from "@mui/material";
 import { useState } from "react";
+import { UserMinusIcon } from "@/components/icons";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -56,7 +56,7 @@ export default function UnenrollDialog({
       open={open}
       onClose={pending ? () => {} : onClose}
       title={t("courses.unenroll.confirmTitle")}
-      icon={<LogoutOutlined />}
+      icon={<UserMinusIcon />}
       footer={
         <>
           <Button onClick={onClose} disabled={pending} color="inherit">
