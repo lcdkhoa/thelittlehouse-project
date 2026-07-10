@@ -1,7 +1,9 @@
 "use client";
 
-import { HelpOutlineOutlined } from "@mui/icons-material";
-import { Button, Chip, Paper, Stack, Typography } from "@mui/material";
+import { Paper, Stack, Typography } from "@mui/material";
+import { HelpIcon } from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 
@@ -14,7 +16,7 @@ export default function QaPlaceholderCard() {
   return (
     <Paper variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-        <HelpOutlineOutlined sx={{ color: "text.secondary" }} />
+        <HelpIcon size={22} sx={{ color: "text.secondary" }} />
         <Typography variant="h6" sx={{ fontSize: "1rem" }}>
           {t("courses.overview.qaTitle")}
         </Typography>
@@ -23,10 +25,10 @@ export default function QaPlaceholderCard() {
         {t("courses.overview.qaBody")}
       </Typography>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center", mt: 1.5 }}>
-        <Button size="small" variant="outlined" disabled>
+        <ModernButton buttonVariant="secondary" size="small" disabled>
           {t("courses.overview.qaCta")}
-        </Button>
-        <Chip size="small" variant="outlined" label={t("courses.overview.qaComingSoon")} />
+        </ModernButton>
+        <ModernChip tone="neutral" label={t("courses.overview.qaComingSoon")} />
       </Stack>
     </Paper>
   );

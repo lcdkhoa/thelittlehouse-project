@@ -1,44 +1,33 @@
 "use client";
 
 import {
-  AssignmentOutlined,
-  ExpandMoreOutlined,
-  ForumOutlined,
-  MenuBookOutlined,
-  PlayCircleOutlined,
-  QuizOutlined,
-} from "@mui/icons-material";
-import {
   Accordion,
   AccordionDetails,
   AccordionSummary,
   Box,
-  Chip,
   Stack,
   Typography,
 } from "@mui/material";
+import { ChevronIcon } from "@/components/icons";
+import LessonTypeIcon, { LESSON_TYPE_META, type LessonType } from "@/components/LessonTypeIcon";
+import ModernChip from "@/components/ModernChip";
+import NumberBadge from "@/components/NumberBadge";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import type { OverviewLesson, OverviewModule } from "./types";
 
-const TYPE_ICON: Record<string, typeof MenuBookOutlined> = {
-  READING: MenuBookOutlined,
-  VIDEO: PlayCircleOutlined,
-  QUIZ: QuizOutlined,
-  DISCUSSION: ForumOutlined,
-  ASSIGNMENT: AssignmentOutlined,
-};
-
 /**
  * "Nội dung" tab (D-147): the course structure as a metadata-only syllabus —
- * module accordions with lesson titles, types, and durations. Nothing links
- * into the player and no lesson bodies/videoUrls exist in the payload.
+ * numbered module accordions with lesson titles, types, and durations. Nothing
+ * links into the player and no lesson bodies/videoUrls exist in the payload.
+ * Lesson icons reuse the shared `LessonTypeIcon` (D-169), so a type's identity
+ * matches the teacher editor + player rail.
  */
 export default function SyllabusAccordion({ modules }: { modules: OverviewModule[] }) {
   const { t } = useTranslation();
 
   const lessonRow = (lesson: OverviewLesson) => {
-    const TypeIcon = TYPE_ICON[lesson.type] ?? MenuBookOutlined;
+    const type = (lesson.type in LESSON_TYPE_META ? lesson.type : "READING") as LessonType;
     return (
       <Stack
         key={lesson.id}
@@ -46,14 +35,13 @@ export default function SyllabusAccordion({ modules }: { modules: OverviewModule
         spacing={1.5}
         sx={{ alignItems: "center", py: 1, px: 0.5 }}
       >
-        <TypeIcon sx={{ fontSize: 20, color: "text.secondary" }} />
+        <LessonTypeIcon type={type} size={20} tile={false} />
         <Typography variant="body2" sx={{ flex: 1, minWidth: 0 }}>
           {lesson.title}
         </Typography>
         {lesson.optional ? (
-          <Chip
-            size="small"
-            variant="outlined"
+          <ModernChip
+            tone="neutral"
             label={t("courses.overview.optionalBadge")}
             sx={{ fontSize: "0.7rem" }}
           />
@@ -94,16 +82,19 @@ export default function SyllabusAccordion({ modules }: { modules: OverviewModule
               "&:before": { display: "none" },
             }}
           >
-            <AccordionSummary expandIcon={<ExpandMoreOutlined />} sx={{ px: 2.5 }}>
-              <Box sx={{ pr: 2 }}>
-                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
-                  {module.title}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  {t("courses.index.lessonsCount", { n: module.lessons.length })}
-                  {minutes > 0 ? ` · ${t("courses.player.minutes", { n: minutes })}` : ""}
-                </Typography>
-              </Box>
+            <AccordionSummary expandIcon={<ChevronIcon size={20} />} sx={{ px: 2.5 }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", pr: 2 }}>
+                <NumberBadge n={i + 1} />
+                <Box>
+                  <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                    {module.title}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("courses.index.lessonsCount", { n: module.lessons.length })}
+                    {minutes > 0 ? ` · ${t("courses.player.minutes", { n: minutes })}` : ""}
+                  </Typography>
+                </Box>
+              </Stack>
             </AccordionSummary>
             <AccordionDetails sx={{ px: 2.5, pt: 0 }}>
               {module.summary ? (

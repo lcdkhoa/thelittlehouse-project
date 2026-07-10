@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowForward } from "@mui/icons-material";
-import { Avatar, Button, Paper, Stack, Typography } from "@mui/material";
+import { Avatar, Paper, Stack, Typography } from "@mui/material";
 import Link from "next/link";
+import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 
@@ -44,15 +44,16 @@ export default function InstructorCard({
           {instructor.bio}
         </Typography>
       ) : null}
-      <Button
+      <ModernButton
         component={Link}
         href={`/instructor/${instructor.id}`}
+        buttonVariant="secondary"
         size="small"
-        endIcon={<ArrowForward />}
+        withArrow
         sx={{ mt: 1.5 }}
       >
         {t("courses.overview.viewProfile")}
-      </Button>
+      </ModernButton>
     </Paper>
   );
 }

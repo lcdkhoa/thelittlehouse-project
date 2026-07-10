@@ -1,8 +1,10 @@
 "use client";
 
-import { SchoolOutlined } from "@mui/icons-material";
-import { Box, Card, CardContent, Chip, Stack, Typography } from "@mui/material";
+import { Box, Card, CardContent, Stack, Typography } from "@mui/material";
 import Link from "next/link";
+import { GraduationCapIcon } from "@/components/icons";
+import ModernChip from "@/components/ModernChip";
+import NumberBadge from "@/components/NumberBadge";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import type { OverviewData, OverviewSeriesCourse } from "./types";
@@ -57,18 +59,16 @@ export default function SeriesCoursesTab({
                 }),
           }}
         >
-          {!course.coverImage ? <SchoolOutlined sx={{ fontSize: 32, opacity: 0.5 }} /> : null}
+          {!course.coverImage ? <GraduationCapIcon size={32} sx={{ opacity: 0.5 }} /> : null}
         </Box>
         <CardContent sx={{ py: 1.5, minWidth: 0 }}>
           <Stack direction="row" spacing={1} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700 }}>
-              {t("courses.overview.seriesCourseN", { n: index + 1 })}
-            </Typography>
+            <NumberBadge n={index + 1} size={22} />
             {course.level && course.level !== "MOI_CAP" ? (
-              <Chip size="small" variant="outlined" label={levelLabel(course.level)} />
+              <ModernChip tone="neutral" label={levelLabel(course.level)} />
             ) : null}
             {isCurrent ? (
-              <Chip size="small" color="primary" label={t("courses.overview.seriesCurrent")} />
+              <ModernChip tone="brand" label={t("courses.overview.seriesCurrent")} />
             ) : null}
           </Stack>
           <Typography variant="h6" sx={{ fontSize: "1rem", mt: 0.5 }}>
