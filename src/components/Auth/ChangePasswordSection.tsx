@@ -1,7 +1,8 @@
 "use client";
 
-import { Box, Button, Paper, Stack, Typography } from "@mui/material";
+import { Box, Paper, Stack, Typography } from "@mui/material";
 import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -108,13 +109,13 @@ export default function ChangePasswordSection() {
       </Box>
 
       <Stack direction="row" sx={{ justifyContent: "flex-end", mt: 3 }}>
-        <Button
-          variant="contained"
+        <ModernButton
+          buttonVariant="primary"
           onClick={handleChange}
           disabled={changing || !form.currentPassword || !form.newPassword || !form.confirm}
         >
           {changing ? t("account.password.changing") : t("account.password.title")}
-        </Button>
+        </ModernButton>
       </Stack>
     </Paper>
   );

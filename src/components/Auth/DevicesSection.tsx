@@ -1,10 +1,11 @@
 "use client";
 
-import { DevicesOutlined, LogoutOutlined } from "@mui/icons-material";
-import { Box, Button, Chip, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { Box, Button, CircularProgress, Paper, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
+import ModernChip from "@/components/ModernChip";
+import { MonitorIcon, LogOutIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { authClient } from "@/lib/auth-client";
@@ -66,7 +67,7 @@ export default function DevicesSection() {
       sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
     >
       <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1.5 }}>
-        <DevicesOutlined sx={{ color: "text.primary" }} />
+        <MonitorIcon size={22} sx={{ color: "text.primary" }} />
         <Typography variant="h6" sx={{ fontWeight: 700 }}>
           {t("auth.devices.title")}
         </Typography>
@@ -92,7 +93,7 @@ export default function DevicesSection() {
                         {shortUa(s.userAgent, t)}
                       </Typography>
                       {isCurrent ? (
-                        <Chip size="small" color="success" label={t("auth.devices.thisDevice")} />
+                        <ModernChip tone="brand" label={t("auth.devices.thisDevice")} />
                       ) : null}
                     </Stack>
                     <Typography variant="caption" color="text.secondary">
@@ -106,7 +107,7 @@ export default function DevicesSection() {
                     <Button
                       size="small"
                       color="error"
-                      startIcon={<LogoutOutlined />}
+                      startIcon={<LogOutIcon size={18} />}
                       disabled={busy === s.token}
                       onClick={() => revoke(s.token)}
                     >
