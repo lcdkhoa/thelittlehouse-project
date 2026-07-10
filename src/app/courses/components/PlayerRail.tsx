@@ -1,23 +1,24 @@
 "use client";
 
-import {
-  ArrowBack,
-  CheckCircle,
-  EventBusyOutlined,
-  ExpandMore,
-  GradeOutlined,
-  KeyOutlined,
-  LockOutlined,
-  RadioButtonUnchecked,
-  ScheduleOutlined,
-  StickyNote2Outlined,
-} from "@mui/icons-material";
-import { Box, Chip, LinearProgress, Stack, Typography } from "@mui/material";
+import { Box, LinearProgress, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
+import {
+  ArrowIcon,
+  CalendarIcon,
+  CheckCircleIcon,
+  ChevronIcon,
+  CircleIcon,
+  ClipboardCheckIcon,
+  KeyIcon,
+  LockIcon,
+  PencilIcon,
+} from "@/components/icons";
 import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
+import ModernChip from "@/components/ModernChip";
+import NumberBadge from "@/components/NumberBadge";
 import type { PlayerModule } from "@/utils/get-course-player";
 
 /**
@@ -95,7 +96,7 @@ export default function PlayerRail({
           "&:hover": { color: "primary.main" },
         }}
       >
-        <ArrowBack sx={{ fontSize: 18 }} />
+        <ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />
         <Typography variant="body2" sx={{ fontWeight: 500 }}>
           {t("courses.player.backToCourses")}
         </Typography>
@@ -124,7 +125,7 @@ export default function PlayerRail({
             "&:hover": { bgcolor: "action.hover" },
           }}
         >
-          <GradeOutlined sx={{ fontSize: 20 }} />
+          <ClipboardCheckIcon size={20} />
           <Typography variant="body2" sx={{ fontWeight: gradesActive ? 700 : 500 }}>
             {t("courses.grades.title")}
           </Typography>
@@ -150,7 +151,7 @@ export default function PlayerRail({
             "&:hover": { bgcolor: "action.hover" },
           }}
         >
-          <StickyNote2Outlined sx={{ fontSize: 20 }} />
+          <PencilIcon size={20} />
           <Typography variant="body2" sx={{ fontWeight: notesActive ? 700 : 500 }}>
             {t("courses.notes.title")}
           </Typography>
@@ -183,14 +184,10 @@ export default function PlayerRail({
               }}
             >
               <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                <ExpandMore
-                  sx={{
-                    fontSize: 18,
-                    color: "text.secondary",
-                    transition: "transform 160ms",
-                    transform: isCollapsed ? "rotate(-90deg)" : "none",
-                    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-                  }}
+                <NumberBadge
+                  n={i + 1}
+                  size={24}
+                  sx={mod.lock.locked ? { bgcolor: "text.disabled" } : undefined}
                 />
                 <Typography
                   variant="caption"
@@ -200,9 +197,9 @@ export default function PlayerRail({
                 </Typography>
                 {mod.lock.locked ? (
                   mod.lock.reasons.includes("password") ? (
-                    <KeyOutlined sx={{ fontSize: 15, color: "warning.dark" }} />
+                    <KeyIcon size={15} sx={{ color: "warning.dark" }} />
                   ) : (
-                    <LockOutlined sx={{ fontSize: 15, color: "text.secondary" }} />
+                    <LockIcon size={15} sx={{ color: "text.secondary" }} />
                   )
                 ) : null}
                 {total > 0 ? (
@@ -217,6 +214,15 @@ export default function PlayerRail({
                     {done}/{total}
                   </Typography>
                 ) : null}
+                <ChevronIcon
+                  size={18}
+                  sx={{
+                    color: "text.secondary",
+                    transition: "transform 160ms",
+                    transform: isCollapsed ? "rotate(-90deg)" : "none",
+                    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+                  }}
+                />
               </Stack>
               {total > 0 && !mod.lock.locked ? (
                 <LinearProgress
@@ -225,7 +231,7 @@ export default function PlayerRail({
                   color={done === total ? "success" : "primary"}
                   sx={{
                     mt: 0.75,
-                    ml: "26px",
+                    ml: "32px",
                     height: 3,
                     borderRadius: 2,
                     bgcolor: "var(--lh-track)",
@@ -234,10 +240,10 @@ export default function PlayerRail({
               ) : null}
               {/* Lock detail: why + when. */}
               {mod.lock.locked ? (
-                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mt: 0.5, ml: "26px" }}>
+                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mt: 0.5, ml: "32px" }}>
                   {mod.lock.reasons.includes("schedule_before") && mod.lock.availableFrom ? (
                     <>
-                      <ScheduleOutlined sx={{ fontSize: 13, color: "text.secondary" }} />
+                      <CalendarIcon size={13} sx={{ color: "text.secondary" }} />
                       <Typography variant="caption" sx={{ color: "text.secondary" }}>
                         {t("courses.player.lockOpensAt", {
                           date: format(new Date(mod.lock.availableFrom), "dd/MM/yyyy"),
@@ -246,7 +252,7 @@ export default function PlayerRail({
                     </>
                   ) : mod.lock.reasons.includes("schedule_after") && mod.lock.availableUntil ? (
                     <>
-                      <EventBusyOutlined sx={{ fontSize: 13, color: "text.secondary" }} />
+                      <CalendarIcon size={13} sx={{ color: "text.secondary" }} />
                       <Typography variant="caption" sx={{ color: "text.secondary" }}>
                         {t("courses.player.lockClosedAt", {
                           date: format(new Date(mod.lock.availableUntil), "dd/MM/yyyy"),
@@ -305,11 +311,11 @@ export default function PlayerRail({
                           }}
                         >
                           {mod.lock.locked ? (
-                            <LockOutlined sx={{ fontSize: 18, color: "text.disabled" }} />
+                            <LockIcon size={18} sx={{ color: "text.disabled" }} />
                           ) : lessonDone ? (
-                            <CheckCircle sx={{ fontSize: 18, color: "success.main" }} />
+                            <CheckCircleIcon size={18} sx={{ color: "success.main" }} />
                           ) : (
-                            <RadioButtonUnchecked sx={{ fontSize: 18, color: "text.disabled" }} />
+                            <CircleIcon size={18} sx={{ color: "text.disabled" }} />
                           )}
                           <Box sx={{ flex: 1, minWidth: 0 }}>
                             <Typography
@@ -363,7 +369,7 @@ export default function PlayerRail({
       })}
 
       {modules.length === 0 ? (
-        <Chip label={t("courses.player.noContent")} sx={{ mx: 2.5 }} />
+        <ModernChip tone="neutral" label={t("courses.player.noContent")} sx={{ mx: 2.5 }} />
       ) : null}
     </Box>
   );
