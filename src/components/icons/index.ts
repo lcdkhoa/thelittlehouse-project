@@ -75,3 +75,6 @@ export { default as ItalicIcon } from "./ItalicIcon";
 export { default as BulletListIcon } from "./BulletListIcon";
 export { default as NumberedListIcon } from "./NumberedListIcon";
 export { default as MoreVertIcon } from "./MoreVertIcon";
+export { default as MonitorIcon } from "./MonitorIcon";
+export { default as CreditCardIcon } from "./CreditCardIcon";
+export { default as LogOutIcon } from "./LogOutIcon";

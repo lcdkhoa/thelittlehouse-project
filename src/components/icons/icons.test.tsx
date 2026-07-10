@@ -73,6 +73,9 @@ import ItalicIcon from "./ItalicIcon";
 import BulletListIcon from "./BulletListIcon";
 import NumberedListIcon from "./NumberedListIcon";
 import MoreVertIcon from "./MoreVertIcon";
+import MonitorIcon from "./MonitorIcon";
+import CreditCardIcon from "./CreditCardIcon";
+import LogOutIcon from "./LogOutIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -405,5 +408,37 @@ describe("icon batch K (student my-learning + momentum)", () => {
         BATCH_J.length +
         BATCH_K.length,
     ).toBe(73);
+  });
+});
+
+const BATCH_L: Array<[string, IconComp, string]> = [
+  ["monitor", MonitorIcon, "M8 20h8M12 16v4"],
+  ["credit-card", CreditCardIcon, "M3 10h18M7 15h4"],
+  ["log-out", LogOutIcon, "m16 17 5-5-5-5M21 12H9"],
+];
+
+describe("icon batch L (account)", () => {
+  it.each(BATCH_L)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 76 across twelve batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length +
+        BATCH_K.length +
+        BATCH_L.length,
+    ).toBe(76);
   });
 });
