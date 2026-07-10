@@ -55,7 +55,10 @@ export default function ResumeHero({
           sx={{ alignItems: { sm: "center" }, gap: 2 }}
         >
           <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography variant="h5" sx={{ fontWeight: 700, mb: 1.5 }}>
+            <Typography
+              variant="h5"
+              sx={{ fontFamily: "var(--font-display)", fontWeight: 700, mb: 1.5 }}
+            >
               {enrollment.course.title}
             </Typography>
             <Stack direction="row" sx={{ justifyContent: "space-between", mb: 0.5 }}>
