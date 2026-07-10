@@ -1,21 +1,6 @@
 "use client";
 
 import {
-  Add,
-  CheckRounded,
-  DeleteOutlined,
-  EditNoteOutlined,
-  ImageOutlined,
-  KeyboardArrowDownRounded,
-  LockOutlined,
-  OpenWithRounded,
-  PublicOutlined,
-  RestartAltOutlined,
-  CampaignOutlined,
-  PeopleOutlined,
-  VideocamOutlined,
-} from "@mui/icons-material";
-import {
   Box,
   Button,
   Divider,
@@ -30,7 +15,6 @@ import {
   Switch,
   Tooltip,
   Typography,
-  type SvgIconProps,
 } from "@mui/material";
 import {
   DndContext,
@@ -87,6 +71,13 @@ import {
   PlusIcon,
   FolderIcon,
   BookOpenIcon,
+  MegaphoneIcon,
+  UsersIcon,
+  VideoIcon,
+  ChevronIcon,
+  GlobeIcon,
+  CheckIcon,
+  ImageIcon,
 } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
@@ -471,7 +462,11 @@ export default function CourseEditor({
   const lessonIds = (list: Lesson[]) => list.map((l) => l.id);
 
   const visibilityTone: ChipTone =
-    course.visibility === "PUBLIC" ? "success" : course.visibility === "PRIVATE" ? "info" : "warning";
+    course.visibility === "PUBLIC"
+      ? "success"
+      : course.visibility === "PRIVATE"
+        ? "info"
+        : "warning";
   const visibilityChip = (
     <ModernChip
       tone={visibilityTone}
@@ -535,7 +530,12 @@ export default function CourseEditor({
           </Typography>
           <Stack
             direction="row"
-            sx={{ justifyContent: "space-between", alignItems: "flex-start", gap: 1.5, flexWrap: "wrap" }}
+            sx={{
+              justifyContent: "space-between",
+              alignItems: "flex-start",
+              gap: 1.5,
+              flexWrap: "wrap",
+            }}
           >
             <Box sx={{ minWidth: 0 }}>
               <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, flexWrap: "wrap" }}>
@@ -575,7 +575,11 @@ export default function CourseEditor({
                 buttonVariant="ghost"
                 disabled
                 startIcon={<CheckCircleIcon size={18} />}
-                sx={{ flexShrink: 0, color: "success.dark", "&.Mui-disabled": { color: "success.dark" } }}
+                sx={{
+                  flexShrink: 0,
+                  color: "success.dark",
+                  "&.Mui-disabled": { color: "success.dark" },
+                }}
               >
                 {t("teach.course.published")}
               </ModernButton>
@@ -893,12 +897,12 @@ export default function CourseEditor({
                       setMeta((m) => ({ ...m, outcomes: m.outcomes.filter((_, j) => j !== i) }))
                     }
                   >
-                    <DeleteOutlined fontSize="small" />
+                    <TrashIcon size={18} />
                   </IconButton>
                 </Stack>
               ))}
               <Button
-                startIcon={<Add />}
+                startIcon={<PlusIcon size={18} />}
                 size="small"
                 disabled={meta.outcomes.length >= 12}
                 onClick={() => setMeta((m) => ({ ...m, outcomes: [...m.outcomes, ""] }))}
@@ -1023,7 +1027,11 @@ export default function CourseEditor({
               </ModernTextField>
             </Box>
             <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flexWrap: "wrap" }}>
-              <Button startIcon={<Add />} size="small" onClick={() => setSeriesDialogOpen(true)}>
+              <Button
+                startIcon={<PlusIcon size={18} />}
+                size="small"
+                onClick={() => setSeriesDialogOpen(true)}
+              >
                 {t("teach.series.create")}
               </Button>
               {meta.seriesId ? (
@@ -1114,19 +1122,19 @@ export default function CourseEditor({
             {
               value: 0,
               label: t("teach.classroom.announcements.title"),
-              icon: <CampaignOutlined />,
+              icon: <MegaphoneIcon size={18} />,
               id: "classroom-tab-announcements",
             },
             {
               value: 1,
               label: t("teach.classroom.coTeachers.title"),
-              icon: <PeopleOutlined />,
+              icon: <UsersIcon size={18} />,
               id: "classroom-tab-teachers",
             },
             {
               value: 2,
               label: t("teach.classroom.liveSessions.title"),
-              icon: <VideocamOutlined />,
+              icon: <VideoIcon size={18} />,
               id: "classroom-tab-sessions",
             },
           ]}
@@ -1883,10 +1891,7 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
       action={
         <Stack spacing={2.5} sx={{ alignItems: "center" }}>
           {/* The four-step guidance, kept from the old empty state (owner ask). */}
-          <Stack
-            direction="row"
-            sx={{ flexWrap: "wrap", justifyContent: "center", gap: 1 }}
-          >
+          <Stack direction="row" sx={{ flexWrap: "wrap", justifyContent: "center", gap: 1 }}>
             {steps.map((label, i) => (
               <ModernChip
                 key={i}
@@ -2071,7 +2076,7 @@ function CourseOutline({ course }: { course: SafeCourseDetail }) {
               background: `linear-gradient(to top, ${theme.palette.background.paper}, transparent)`,
             })}
           >
-            <KeyboardArrowDownRounded sx={{ fontSize: 18, color: "text.secondary", mb: 0.25 }} />
+            <ChevronIcon size={18} sx={{ color: "text.secondary", mb: 0.25 }} />
           </Box>
         </Box>
       )}
@@ -2153,11 +2158,11 @@ function BuilderAside({ course }: { course: SafeCourseDetail }) {
 type VisibilityKey = "DRAFT" | "PRIVATE" | "PUBLIC";
 const VISIBILITY_META: Record<
   VisibilityKey,
-  { icon: (p: SvgIconProps) => ReactNode; palette: "warning" | "primary" | "success" }
+  { icon: (size: number) => ReactNode; palette: "warning" | "primary" | "success" }
 > = {
-  DRAFT: { icon: (p) => <EditNoteOutlined {...p} />, palette: "warning" },
-  PRIVATE: { icon: (p) => <LockOutlined {...p} />, palette: "primary" },
-  PUBLIC: { icon: (p) => <PublicOutlined {...p} />, palette: "success" },
+  DRAFT: { icon: (size) => <PencilIcon size={size} />, palette: "warning" },
+  PRIVATE: { icon: (size) => <LockIcon size={size} />, palette: "primary" },
+  PUBLIC: { icon: (size) => <GlobeIcon size={size} />, palette: "success" },
 };
 
 /** Visibility chooser as three explanatory cards (clearer than a dropdown). */
@@ -2239,7 +2244,7 @@ function VisibilitySelector({
                 color: `${m.palette}.main`,
               })}
             >
-              <ModernPremiumFeature allowed={!locked} icon={m.icon({ sx: { fontSize: 21 } })} />
+              <ModernPremiumFeature allowed={!locked} icon={m.icon(21)} />
             </Box>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
@@ -2247,7 +2252,7 @@ function VisibilitySelector({
                   {t(`teach.visibility.${v.toLowerCase()}`)}
                 </Typography>
                 {active ? (
-                  <CheckRounded sx={{ fontSize: 18, ml: "auto", color: `${m.palette}.main` }} />
+                  <CheckIcon size={18} sx={{ ml: "auto", color: `${m.palette}.main` }} />
                 ) : null}
               </Stack>
               <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
@@ -2320,7 +2325,7 @@ function CoverReposition({
         <Typography variant="caption" color="text.secondary">
           {t("teach.course.coverEmpty")}
         </Typography>
-        <Button variant="outlined" startIcon={<ImageOutlined />} onClick={onChange}>
+        <Button variant="outlined" startIcon={<ImageIcon size={18} />} onClick={onChange}>
           {t("teach.course.addCover")}
         </Button>
       </Box>
@@ -2392,17 +2397,22 @@ function CoverReposition({
             fontWeight: 600,
           }}
         >
-          <OpenWithRounded sx={{ fontSize: 18 }} />
+          <GripIcon size={18} />
           {t("teach.course.coverReposition")}
         </Box>
       </Box>
       <Stack direction="row" spacing={1} sx={{ mt: 1.25, flexWrap: "wrap", alignItems: "center" }}>
-        <Button size="small" variant="outlined" startIcon={<ImageOutlined />} onClick={onChange}>
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<ImageIcon size={18} />}
+          onClick={onChange}
+        >
           {t("teach.course.changeCover")}
         </Button>
         <Button
           size="small"
-          startIcon={<RestartAltOutlined />}
+          startIcon={<RestoreIcon size={18} />}
           sx={{ color: "text.secondary" }}
           onClick={() => onPosition("50% 50%")}
         >
@@ -2411,7 +2421,7 @@ function CoverReposition({
         <Button
           size="small"
           color="error"
-          startIcon={<DeleteOutlined />}
+          startIcon={<TrashIcon size={18} />}
           sx={{ ml: "auto" }}
           onClick={onRemove}
         >
@@ -2669,7 +2679,7 @@ function LessonDialog({
                         {t(`teach.lessonType.${lt.toLowerCase()}.label`)}
                       </Typography>
                       {active ? (
-                        <CheckRounded sx={{ fontSize: 18, ml: "auto", color: `${palette}.main` }} />
+                        <CheckIcon size={18} sx={{ ml: "auto", color: `${palette}.main` }} />
                       ) : null}
                     </Stack>
                     <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
@@ -2834,7 +2844,7 @@ function InvitesManager({ courseId }: { courseId: string }) {
                 {inv.email}
               </Typography>
               <IconButton size="small" color="error" disabled={busy} onClick={() => remove(inv.id)}>
-                <DeleteOutlined fontSize="small" />
+                <TrashIcon size={18} />
               </IconButton>
             </Stack>
           ))
