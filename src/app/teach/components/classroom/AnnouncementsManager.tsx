@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Button, Checkbox, FormControlLabel, Stack, Tooltip, Typography } from "@mui/material";
-import { CampaignOutlined, LockOutlined } from "@mui/icons-material";
+import { Box, Checkbox, FormControlLabel, Stack, Tooltip, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import { LockIcon, MegaphoneIcon } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
@@ -132,7 +133,7 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
               <Typography variant="body2">
                 {t("teach.classroom.announcements.emailToggle")}
               </Typography>
-              {!emailAllowed ? <LockOutlined sx={{ fontSize: 14, color: "warning.main" }} /> : null}
+              {!emailAllowed ? <LockIcon size={14} sx={{ color: "warning.main" }} /> : null}
             </Stack>
           }
         />
@@ -144,15 +145,15 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
         </ModernAlert>
       ) : null}
 
-      <Button
-        variant="contained"
-        startIcon={<CampaignOutlined />}
+      <ModernButton
+        buttonVariant="primary"
+        startIcon={<MegaphoneIcon size={18} />}
         onClick={send}
         disabled={busy || !title.trim() || !body.trim()}
         sx={{ alignSelf: "flex-start" }}
       >
         {t("teach.classroom.announcements.send")}
-      </Button>
+      </ModernButton>
 
       <Box>
         <Typography variant="subtitle2" sx={{ mb: 1 }}>

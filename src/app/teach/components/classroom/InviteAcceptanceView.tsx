@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Box, Button, Paper, Stack, Typography } from "@mui/material";
-import { AssignmentIndOutlined, CancelOutlined, CheckCircleOutlined } from "@mui/icons-material";
+import { Box, Paper, Stack, Typography } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
+import ModernButton from "@/components/ModernButton";
+import { UsersIcon, CheckCircleIcon, XIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { apiClient } from "@/utils/api-client";
@@ -73,7 +74,7 @@ export default function InviteAcceptanceView({
             color: "primary.main",
           }}
         >
-          <AssignmentIndOutlined sx={{ fontSize: 40 }} />
+          <UsersIcon size={40} />
         </Box>
 
         <Typography variant="h5" sx={{ fontWeight: 700, mb: 1 }}>
@@ -94,15 +95,15 @@ export default function InviteAcceptanceView({
               {t("teach.classroom.coTeachers.canDo")}
             </Typography>
             <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-              <CheckCircleOutlined sx={{ fontSize: 18, color: "success.main", mt: 0.25 }} />
+              <CheckCircleIcon size={18} sx={{ color: "success.main", mt: 0.25 }} />
               <Typography variant="body2">{t("teach.classroom.coTeachers.canDo1")}</Typography>
             </Stack>
             <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-              <CheckCircleOutlined sx={{ fontSize: 18, color: "success.main", mt: 0.25 }} />
+              <CheckCircleIcon size={18} sx={{ color: "success.main", mt: 0.25 }} />
               <Typography variant="body2">{t("teach.classroom.coTeachers.canDo2")}</Typography>
             </Stack>
             <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-              <CheckCircleOutlined sx={{ fontSize: 18, color: "success.main", mt: 0.25 }} />
+              <CheckCircleIcon size={18} sx={{ color: "success.main", mt: 0.25 }} />
               <Typography variant="body2">{t("teach.classroom.coTeachers.canDo3")}</Typography>
             </Stack>
           </Stack>
@@ -116,19 +117,19 @@ export default function InviteAcceptanceView({
               {t("teach.classroom.coTeachers.cannotDo")}
             </Typography>
             <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-              <CancelOutlined sx={{ fontSize: 18, color: "error.main", mt: 0.25 }} />
+              <XIcon size={18} sx={{ color: "error.main", mt: 0.25 }} />
               <Typography variant="body2" color="text.secondary">
                 {t("teach.classroom.coTeachers.cannotDo1")}
               </Typography>
             </Stack>
             <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-              <CancelOutlined sx={{ fontSize: 18, color: "error.main", mt: 0.25 }} />
+              <XIcon size={18} sx={{ color: "error.main", mt: 0.25 }} />
               <Typography variant="body2" color="text.secondary">
                 {t("teach.classroom.coTeachers.cannotDo2")}
               </Typography>
             </Stack>
             <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-              <CancelOutlined sx={{ fontSize: 18, color: "error.main", mt: 0.25 }} />
+              <XIcon size={18} sx={{ color: "error.main", mt: 0.25 }} />
               <Typography variant="body2" color="text.secondary">
                 {t("teach.classroom.coTeachers.cannotDo3")}
               </Typography>
@@ -141,41 +142,17 @@ export default function InviteAcceptanceView({
           spacing={2}
           sx={{ width: "100%", justifyContent: "center" }}
         >
-          <Button
-            variant="outlined"
+          <ModernButton
+            buttonVariant="secondary"
             onClick={() => respond("decline")}
             disabled={busy}
             sx={{ px: 4, py: 1, borderRadius: 2.5, flex: 1, maxWidth: 180 }}
           >
             {t("teach.classroom.coTeachers.decline")}
-          </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            onClick={() => respond("accept")}
-            disabled={busy}
-            sx={(theme) => {
-              const p = (theme.vars || theme).palette;
-              // Brand primary gradient (was hardcoded Material-blue fallbacks
-              // #3f51b5/#2196f3 — the referenced --lh-primary-gradient-* vars are
-              // defined nowhere, so it rendered off-brand). Resolve from tokens.
-              return {
-                px: 4,
-                py: 1,
-                borderRadius: 2.5,
-                flex: 1,
-                maxWidth: 180,
-                color: p.primary.contrastText,
-                background: `linear-gradient(135deg, ${p.primary.main} 0%, ${p.primary.dark} 100%)`,
-                boxShadow: `0 4px 14px rgba(${p.primary.mainChannel} / 0.3)`,
-                "&:hover": {
-                  background: `linear-gradient(135deg, ${p.primary.dark} 0%, ${p.primary.main} 100%)`,
-                },
-              };
-            }}
-          >
+          </ModernButton>
+          <ModernButton buttonVariant="primary" onClick={() => respond("accept")} disabled={busy}>
             {t("teach.classroom.coTeachers.accept")}
-          </Button>
+          </ModernButton>
         </Stack>
       </Paper>
     </PageContainer>

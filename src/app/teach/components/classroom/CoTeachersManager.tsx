@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Avatar, Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
-import { LockOutlined, PersonAddOutlined, PersonRemoveOutlined } from "@mui/icons-material";
+import { Avatar, Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import { LockIcon, UserPlusIcon, UserMinusIcon } from "@/components/icons";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
 import { useLimit } from "@/contexts/EntitlementContext";
@@ -99,7 +101,7 @@ export default function CoTeachersManager({
   }
 
   const statusColor = (s: CoTeacher["status"]) =>
-    s === "ACCEPTED" ? "success" : s === "PENDING" ? "warning" : "default";
+    s === "ACCEPTED" ? "success" : s === "PENDING" ? "warning" : "neutral";
 
   return (
     <Stack spacing={2}>
@@ -119,15 +121,15 @@ export default function CoTeachersManager({
         />
         <Tooltip title={canInvite ? "" : t("teach.classroom.coTeachers.help")}>
           <span>
-            <Button
-              variant="contained"
-              startIcon={canInvite ? <PersonAddOutlined /> : <LockOutlined />}
+            <ModernButton
+              buttonVariant="primary"
+              startIcon={canInvite ? <UserPlusIcon size={18} /> : <LockIcon size={18} />}
               onClick={invite}
               disabled={busy || !email.trim() || !canInvite}
               sx={{ whiteSpace: "nowrap" }}
             >
               {t("teach.classroom.coTeachers.invite")}
-            </Button>
+            </ModernButton>
           </span>
         </Tooltip>
       </Stack>
@@ -177,15 +179,14 @@ export default function CoTeachersManager({
                     {ct.user.email}
                   </Typography>
                 </Box>
-                <Chip
+                <ModernChip
                   label={t(`teach.classroom.coTeachers.status.${ct.status}`)}
-                  color={statusColor(ct.status)}
+                  tone={statusColor(ct.status)}
                   size="small"
-                  variant="outlined"
                 />
                 <Tooltip title={t("teach.classroom.coTeachers.remove")}>
                   <IconButton size="small" onClick={() => remove(ct.userId, ct.user.email)}>
-                    <PersonRemoveOutlined fontSize="small" />
+                    <UserMinusIcon size={18} />
                   </IconButton>
                 </Tooltip>
               </Box>

@@ -1,22 +1,15 @@
 "use client";
 
-import { AttachFileOutlined, DownloadOutlined } from "@mui/icons-material";
-import {
-  Avatar,
-  Box,
-  Button,
-  Chip,
-  Divider,
-  Link as MuiLink,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Avatar, Box, Divider, Link as MuiLink, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
+import { PaperclipIcon, DownloadIcon } from "@/components/icons";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import ModernTable from "@/components/ModernTable";
 import ModernTextField from "@/components/ModernTextField";
@@ -180,9 +173,9 @@ export default function SubmissionsManager({
       key: "status",
       title: t("teach.submissions.status"),
       renderFn: (r) => (
-        <Chip
+        <ModernChip
           size="small"
-          color={STATUS_COLOR[r.status]}
+          tone={STATUS_COLOR[r.status]}
           label={t(`teach.submissions.status${r.status}`)}
         />
       ),
@@ -255,17 +248,12 @@ export default function SubmissionsManager({
         title={t("teach.submissions.drawerTitle")}
         footer={
           <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
-            <Button
-              color="warning"
-              variant="outlined"
-              onClick={() => grade_("RETURNED")}
-              disabled={busy}
-            >
+            <ModernButton buttonVariant="straw" onClick={() => grade_("RETURNED")} disabled={busy}>
               {t("teach.submissions.returnForRevision")}
-            </Button>
-            <Button variant="contained" onClick={() => grade_("GRADED")} disabled={busy}>
+            </ModernButton>
+            <ModernButton buttonVariant="primary" onClick={() => grade_("GRADED")} disabled={busy}>
               {t("teach.submissions.saveGrade")}
-            </Button>
+            </ModernButton>
           </Stack>
         }
       >
@@ -307,7 +295,7 @@ export default function SubmissionsManager({
                           bgcolor: "action.hover",
                         }}
                       >
-                        <AttachFileOutlined sx={{ fontSize: 18, color: "text.secondary" }} />
+                        <PaperclipIcon size={18} sx={{ color: "text.secondary" }} />
                         <MuiLink
                           href={a.url ?? "#"}
                           target="_blank"
@@ -324,7 +312,7 @@ export default function SubmissionsManager({
                             rel="noopener"
                             aria-label={t("teach.submissions.download")}
                           >
-                            <DownloadOutlined fontSize="small" />
+                            <DownloadIcon size={18} />
                           </MuiLink>
                         ) : null}
                       </Stack>

@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
-import { DeleteOutlined, EditOutlined, LockOutlined, VideocamOutlined } from "@mui/icons-material";
+import { Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import { VideoIcon, LockIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
@@ -138,8 +140,8 @@ export default function LiveSessionsPanel({
   const now = Date.now();
   const statusChip = (status: SessionStatus) => {
     const label = t(`teach.classroom.liveSessions.${status}`);
-    const color = status === "joinable" ? "success" : status === "upcoming" ? "info" : "default";
-    return <Chip label={label} color={color} size="small" variant="outlined" />;
+    const tone = status === "joinable" ? "success" : status === "upcoming" ? "info" : "neutral";
+    return <ModernChip label={label} tone={tone} size="small" />;
   };
 
   return (
@@ -202,9 +204,9 @@ export default function LiveSessionsPanel({
             </ModernAlert>
           ) : null}
 
-          <Button
-            variant="contained"
-            startIcon={canCreate ? <VideocamOutlined /> : <LockOutlined />}
+          <ModernButton
+            buttonVariant="primary"
+            startIcon={canCreate ? <VideoIcon size={18} /> : <LockIcon size={18} />}
             onClick={save}
             disabled={busy || !title.trim() || !url.trim() || !startsAt || !canCreate}
             sx={{ alignSelf: "flex-start" }}
@@ -212,11 +214,16 @@ export default function LiveSessionsPanel({
             {editingId
               ? t("teach.classroom.liveSessions.save")
               : t("teach.classroom.liveSessions.add")}
-          </Button>
+          </ModernButton>
           {editingId ? (
-            <Button size="small" onClick={resetForm} sx={{ alignSelf: "flex-start" }}>
+            <ModernButton
+              buttonVariant="ghost"
+              size="small"
+              onClick={resetForm}
+              sx={{ alignSelf: "flex-start" }}
+            >
               {t("common.cancel")}
-            </Button>
+            </ModernButton>
           ) : null}
         </>
       ) : null}
@@ -268,28 +275,28 @@ export default function LiveSessionsPanel({
 
                   {/* Join button for students within window, or always for teachers */}
                   {(status === "joinable" || isTeacher) && s.url ? (
-                    <Button
+                    <ModernButton
                       size="small"
-                      variant={status === "joinable" ? "contained" : "outlined"}
+                      buttonVariant={status === "joinable" ? "primary" : "secondary"}
                       href={s.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      startIcon={<VideocamOutlined />}
+                      startIcon={<VideoIcon size={18} />}
                     >
                       {t("teach.classroom.liveSessions.join")}
-                    </Button>
+                    </ModernButton>
                   ) : null}
 
                   {isTeacher ? (
                     <>
                       <Tooltip title={t("teach.classroom.liveSessions.edit")}>
                         <IconButton size="small" onClick={() => startEdit(s)}>
-                          <EditOutlined fontSize="small" />
+                          <PencilIcon size={18} />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title={t("teach.classroom.liveSessions.remove")}>
                         <IconButton size="small" onClick={() => remove(s)}>
-                          <DeleteOutlined fontSize="small" />
+                          <TrashIcon size={18} />
                         </IconButton>
                       </Tooltip>
                     </>
