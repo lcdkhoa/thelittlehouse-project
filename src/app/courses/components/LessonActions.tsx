@@ -1,13 +1,14 @@
 "use client";
 
-import { CheckCircle, CheckCircleOutlined } from "@mui/icons-material";
 import { Button, Stack, Box } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState, useEffect } from "react";
+import { useBrand } from "@/brands/BrandContext";
+import { CheckCircleIcon } from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
 import { AUTH } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { useBrand } from "@/brands/BrandContext";
 
 /**
  * Per-lesson actions for the player: enroll, mark-complete, and login prompt.
@@ -60,9 +61,9 @@ export default function LessonActions({
 
   if (!isAuthenticated) {
     return (
-      <Button component={Link} href={AUTH.routes.signIn} variant="outlined">
+      <ModernButton component={Link} href={AUTH.routes.signIn} buttonVariant="secondary">
         {t("courses.actions.signInToTrack")}
-      </Button>
+      </ModernButton>
     );
   }
 
@@ -115,9 +116,9 @@ export default function LessonActions({
 
   const enrollBtn =
     !enrolled && !preview ? (
-      <Button variant="outlined" onClick={enroll} disabled={pending !== null}>
+      <ModernButton buttonVariant="secondary" onClick={enroll} disabled={pending !== null}>
         {pending === "enroll" ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
-      </Button>
+      </ModernButton>
     ) : null;
 
   // Quiz lessons complete by passing — no manual mark-complete button.
@@ -149,15 +150,15 @@ export default function LessonActions({
                   : "none",
             }}
           >
-            {isCompleted ? <CheckCircle /> : <CheckCircleOutlined />}
+            <CheckCircleIcon size={20} />
           </Box>
         }
         sx={{
           position: "relative",
           overflow: "visible",
-          borderRadius: "24px",
+          borderRadius: "12px",
           textTransform: "none",
-          fontWeight: 600,
+          fontWeight: 700,
           px: 3,
           py: 1,
           transition: "all 0.5s cubic-bezier(0.4, 0, 0.2, 1)",

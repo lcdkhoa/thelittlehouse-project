@@ -1,10 +1,11 @@
 "use client";
 
-import { LockOutlined } from "@mui/icons-material";
-import { Box, Button, Stack, Typography } from "@mui/material";
-import ModernTextField from "@/components/ModernTextField";
+import { Box, Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
+import { LockIcon } from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
+import ModernTextField from "@/components/ModernTextField";
 import ModernAlert from "@/components/ModernAlert";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -45,7 +46,7 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
   return (
     <Box component="form" onSubmit={submit} sx={{ maxWidth: 360 }}>
       <Stack spacing={2} sx={{ alignItems: "flex-start" }}>
-        <LockOutlined sx={{ fontSize: 40, color: "text.secondary" }} />
+        <LockIcon size={40} sx={{ color: "text.secondary" }} />
         <Typography variant="h5">{t("courses.unlock.title")}</Typography>
         <Typography variant="body2" color="text.secondary">
           {t("courses.unlock.description")}
@@ -64,9 +65,9 @@ export default function UnlockForm({ moduleId }: { moduleId: string }) {
           fullWidth
           autoComplete="off"
         />
-        <Button type="submit" variant="contained" disabled={pending}>
+        <ModernButton type="submit" disabled={pending}>
           {pending ? t("courses.unlock.submitting") : t("courses.unlock.submit")}
-        </Button>
+        </ModernButton>
       </Stack>
     </Box>
   );
