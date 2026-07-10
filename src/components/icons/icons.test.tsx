@@ -72,6 +72,7 @@ import BoldIcon from "./BoldIcon";
 import ItalicIcon from "./ItalicIcon";
 import BulletListIcon from "./BulletListIcon";
 import NumberedListIcon from "./NumberedListIcon";
+import MoreVertIcon from "./MoreVertIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -377,5 +378,32 @@ describe("icon batch J (student learning activities)", () => {
         BATCH_I.length +
         BATCH_J.length,
     ).toBe(72);
+  });
+});
+
+const BATCH_K: Array<[string, IconComp, string]> = [["more-vert", MoreVertIcon, 'cx="12" cy="5"']];
+
+describe("icon batch K (student my-learning + momentum)", () => {
+  it.each(BATCH_K)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 73 across eleven batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length +
+        BATCH_K.length,
+    ).toBe(73);
   });
 });

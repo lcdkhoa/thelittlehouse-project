@@ -85,4 +85,5 @@ export type IconName =
   | "bold"
   | "italic"
   | "bullet-list"
-  | "numbered-list";
+  | "numbered-list"
+  | "more-vert";
