@@ -350,6 +350,25 @@ export const vi = {
     notesBackToCourses: "Tất cả khóa học",
     emptyInProgress: "Bạn chưa có khóa học nào đang học. Khám phá danh mục để bắt đầu.",
     emptyCompleted: "Bạn chưa hoàn thành khóa học nào. Tiếp tục cố gắng nhé!",
+    momentum: {
+      eyebrow: "Đà học tập",
+      title: "Momentum",
+      streak: "Chuỗi liên tiếp",
+      streakUnit: "ngày",
+      streakRecord: "Kỷ lục: {count} ngày",
+      level: "Cấp {level}",
+      xp: "{current} / {total} XP",
+      badges: "Huy hiệu",
+      badgesLocked: "Mở khóa {count} mốc nữa",
+      badgeNames: {
+        firstLesson: "Bài học đầu tiên",
+        streak5: "Chuỗi 5 ngày",
+        lessons50: "Hoàn thành 50 bài",
+        firstCourse: "Hoàn thành khóa đầu tiên",
+        courses3: "Hoàn thành 3 khóa",
+        firstCertificate: "Chứng chỉ đầu tiên",
+      },
+    },
   },
   notifications: {
     title: "Thông báo",
@@ -583,7 +602,8 @@ export const vi = {
     },
     discounts: {
       title: "Mã giảm giá",
-      subtitle: "Tạo và quản lý mã giảm giá và chương trình khuyến mãi tự động cho các gói đăng ký.",
+      subtitle:
+        "Tạo và quản lý mã giảm giá và chương trình khuyến mãi tự động cho các gói đăng ký.",
       listTitle: "Danh sách giảm giá",
       newDiscount: "Tạo mới",
       editDiscount: "Sửa mã giảm giá",
@@ -1357,7 +1377,8 @@ export const vi = {
         inviteNotifBody: 'Bạn được mời làm trợ giảng khóa "{course}".',
         badge: "Trợ giảng",
         inviteTitle: "Lời mời làm trợ giảng",
-        inviteText: "Bạn được mời làm trợ giảng cho khóa học \"{course}\". Trợ giảng có thể cùng tham gia soạn bài, chấm điểm và quản lý lớp học.",
+        inviteText:
+          'Bạn được mời làm trợ giảng cho khóa học "{course}". Trợ giảng có thể cùng tham gia soạn bài, chấm điểm và quản lý lớp học.',
         accept: "Đồng ý nhận lời",
         decline: "Từ chối",
         acceptSuccess: "Đã đồng ý tham gia trợ giảng!",
@@ -1404,7 +1425,8 @@ export const vi = {
         "Tải xuống toàn bộ nội dung khóa học (chương/bài/câu hỏi) để lưu trữ trên máy của bạn, hoặc khôi phục lại từ một bản đã tải trước đó. Đây là công cụ dùng khi có sự cố — không dùng để lưu thường xuyên.",
       download: "Tải xuống bản sao lưu",
       restore: "Khôi phục từ file",
-      rateLimitNote: "Giới hạn: tải xuống tối đa 5 lần/ngày, khôi phục tối đa 3 lần/ngày cho mỗi khóa học.",
+      rateLimitNote:
+        "Giới hạn: tải xuống tối đa 5 lần/ngày, khôi phục tối đa 3 lần/ngày cho mỗi khóa học.",
       downloadOk: "Đã tải xuống bản sao lưu.",
       downloadFailed: "Tải xuống thất bại.",
       previewFailed: "Không đọc được file sao lưu.",

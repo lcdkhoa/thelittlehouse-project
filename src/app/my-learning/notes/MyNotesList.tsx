@@ -1,14 +1,16 @@
 "use client";
 
-import {
-  ArrowBackOutlined,
-  EditNoteOutlined,
-  LaunchOutlined,
-  MenuBookOutlined,
-} from "@mui/icons-material";
-import { Box, Button, Card, CardActionArea, CardContent, Stack, Typography } from "@mui/material";
+import { Box, Card, CardActionArea, CardContent, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import {
+  ArrowIcon,
+  BookOpenIcon,
+  ExternalLinkIcon,
+  GraduationCapIcon,
+  StickyNoteIcon,
+} from "@/components/icons";
+import ModernButton from "@/components/ModernButton";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -89,9 +91,7 @@ export default function MyNotesList({ initialNotes }: { initialNotes: MyNoteDto[
   };
 
   if (notes.length === 0) {
-    return (
-      <ModernEmptyState icon={<EditNoteOutlined />} description={t("myLearning.notesEmpty")} />
-    );
+    return <ModernEmptyState icon={<StickyNoteIcon />} description={t("myLearning.notesEmpty")} />;
   }
 
   // Deleting a course's last note drops its group — fall back to the grid.
@@ -166,7 +166,7 @@ function CourseNotesCard({ group, onOpen }: { group: CourseGroup; onOpen: () => 
           }}
         >
           {!course.coverImage ? (
-            <MenuBookOutlined sx={{ fontSize: 36, color: "text.secondary" }} />
+            <GraduationCapIcon size={36} sx={{ color: "text.secondary" }} />
           ) : null}
         </Box>
         <CardContent sx={{ p: 2 }}>
@@ -210,29 +210,31 @@ function CourseNotesDetail({
   const { course } = group;
   return (
     <Box>
-      <Button
+      <ModernButton
         onClick={onBack}
+        buttonVariant="ghost"
         size="small"
-        startIcon={<ArrowBackOutlined />}
-        sx={{ textTransform: "none", mb: 2 }}
+        startIcon={<ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />}
+        sx={{ mb: 2 }}
       >
         {t("myLearning.notesBackToCourses")}
-      </Button>
+      </ModernButton>
 
       <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 2.5, flexWrap: "wrap" }}>
-        <MenuBookOutlined sx={{ color: "text.secondary", fontSize: 20 }} />
+        <BookOpenIcon size={20} sx={{ color: "text.secondary" }} />
         <Typography variant="h6" sx={{ fontWeight: 700, flex: 1, minWidth: 0 }}>
           {course.title}
         </Typography>
-        <Button
+        <ModernButton
           component={Link}
           href={`/courses/${course.slug}/learn?view=notes`}
+          buttonVariant="ghost"
           size="small"
-          endIcon={<LaunchOutlined />}
-          sx={{ textTransform: "none", flexShrink: 0 }}
+          endIcon={<ExternalLinkIcon size={16} />}
+          sx={{ flexShrink: 0 }}
         >
           {t("myLearning.notesOpenCourse")}
-        </Button>
+        </ModernButton>
       </Stack>
 
       <Stack sx={{ gap: 2.5 }}>
@@ -245,14 +247,15 @@ function CourseNotesDetail({
               >
                 {lessonNotes[0].lesson.title}
               </Typography>
-              <Button
+              <ModernButton
                 component={Link}
                 href={`/courses/${course.slug}/learn?lesson=${lessonId}`}
+                buttonVariant="ghost"
                 size="small"
-                sx={{ textTransform: "none", flexShrink: 0 }}
+                sx={{ flexShrink: 0 }}
               >
                 {t("courses.notes.goToLesson")}
-              </Button>
+              </ModernButton>
             </Stack>
             <Stack sx={{ gap: 1 }}>
               {lessonNotes.map((note) => (

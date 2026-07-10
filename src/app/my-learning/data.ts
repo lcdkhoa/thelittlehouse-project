@@ -11,15 +11,20 @@ import { prisma } from "@/lib/prisma";
  */
 export async function getMyLearning(): Promise<{
   completedLessonIds: string[];
+  /** ISO completedAt of every COMPLETED lesson (for the Momentum streak, D-172). */
+  completedAt: string[];
+  /** Non-revoked certificates earned (for the Momentum badges, D-172). */
+  certificateCount: number;
   enrollments: SerializedEnrollment[];
 }> {
   const user = await getCurrentUser();
-  if (!user) return { completedLessonIds: [], enrollments: [] };
+  if (!user)
+    return { completedLessonIds: [], completedAt: [], certificateCount: 0, enrollments: [] };
 
   const [progressRows, certRows, enrollments] = await Promise.all([
     prisma.lessonProgress.findMany({
       where: { userId: user.id, status: "COMPLETED" },
-      select: { lessonId: true },
+      select: { lessonId: true, completedAt: true },
     }),
     prisma.certificate.findMany({
       where: { userId: user.id, revoked: false },
@@ -74,6 +79,11 @@ export async function getMyLearning(): Promise<{
 
   return {
     completedLessonIds: progressRows.map((r) => r.lessonId),
+    completedAt: progressRows
+      .map((r) => r.completedAt)
+      .filter((d): d is Date => d != null)
+      .map((d) => d.toISOString()),
+    certificateCount: certRows.length,
     enrollments: withEligibility as SerializedEnrollment[],
   };
 }

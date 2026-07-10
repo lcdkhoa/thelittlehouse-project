@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { computeCourseProgress } from "@/utils/course-progress";
 import CourseList from "./components/CourseList";
+import MomentumPanel from "./components/MomentumPanel";
 import ResumeHero from "./components/ResumeHero";
 import { getMyLearning } from "./data";
 
@@ -19,17 +20,29 @@ export async function generateMetadata(): Promise<Metadata> {
  *  completed, plus a "continue learning" hero for the most recent one. */
 export default async function MyLearningInProgressPage() {
   const t = await getT();
-  const { completedLessonIds, enrollments } = await getMyLearning();
+  const { completedLessonIds, completedAt, certificateCount, enrollments } = await getMyLearning();
   const completedSet = new Set(completedLessonIds);
   const inProgress = enrollments.filter(
     (e) => computeCourseProgress(e.course.modules, completedSet).percent < 100,
   );
+  const coursesCompletedCount = enrollments.filter((e) => {
+    const p = computeCourseProgress(e.course.modules, completedSet);
+    return p.total > 0 && p.percent === 100;
+  }).length;
   // Enrollments come ordered by updatedAt desc, so the first is the resume target.
   const resume = inProgress[0] ?? null;
 
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("myLearning.tabs.inProgress")} subtitle={t("myLearning.subtitle")} />
+      <MomentumPanel
+        input={{
+          completedAtISO: completedAt,
+          completedCount: completedLessonIds.length,
+          coursesCompletedCount,
+          certificateCount,
+        }}
+      />
       <ResumeHero enrollment={resume} completedLessonIds={completedLessonIds} />
       <CourseList
         enrollments={inProgress}
