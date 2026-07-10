@@ -63,4 +63,9 @@ export type IconName =
   | "pie"
   | "calculator"
   | "video"
-  | "download";
+  | "download"
+  | "palette"
+  | "megaphone"
+  | "user-plus"
+  | "user-minus"
+  | "paperclip";

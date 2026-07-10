@@ -49,6 +49,12 @@ import MatchIcon from "./MatchIcon";
 import PieIcon from "./PieIcon";
 import CalculatorIcon from "./CalculatorIcon";
 import VideoIcon from "./VideoIcon";
+import DownloadIcon from "./DownloadIcon";
+import PaletteIcon from "./PaletteIcon";
+import MegaphoneIcon from "./MegaphoneIcon";
+import UserPlusIcon from "./UserPlusIcon";
+import UserMinusIcon from "./UserMinusIcon";
+import PaperclipIcon from "./PaperclipIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -221,5 +227,35 @@ describe("icon batch F (quiz builder)", () => {
     expect(
       renderWithProviders(<CheckSquareIcon />).container.querySelector("[data-draw]"),
     ).not.toBeNull();
+  });
+});
+
+const BATCH_G: Array<[string, IconComp, string]> = [
+  ["download", DownloadIcon, "M12 15V3M8 11l4 4 4-4"],
+  ["palette", PaletteIcon, "M12 3a9 9 0 0 0 0 18"],
+  ["megaphone", MegaphoneIcon, "M20 9.5a3.5 3.5 0 0 1 0 5"],
+  ["user-plus", UserPlusIcon, "M18 8.5v6M15 11.5h6"],
+  ["user-minus", UserMinusIcon, "M15 11.5h6"],
+  ["paperclip", PaperclipIcon, "M20 11.5 11.5 20a5 5 0 0 1-7-7"],
+];
+
+describe("icon batch G (gradebook + studio mop-up)", () => {
+  it.each(BATCH_G)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 55 across seven batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length,
+    ).toBe(55);
   });
 });

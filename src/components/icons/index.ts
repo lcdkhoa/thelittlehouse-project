@@ -52,4 +52,9 @@ export { default as PieIcon } from "./PieIcon";
 export { default as CalculatorIcon } from "./CalculatorIcon";
 export { default as VideoIcon } from "./VideoIcon";
 export { default as DownloadIcon } from "./DownloadIcon";
+export { default as PaletteIcon } from "./PaletteIcon";
+export { default as MegaphoneIcon } from "./MegaphoneIcon";
+export { default as UserPlusIcon } from "./UserPlusIcon";
+export { default as UserMinusIcon } from "./UserMinusIcon";
+export { default as PaperclipIcon } from "./PaperclipIcon";
 
