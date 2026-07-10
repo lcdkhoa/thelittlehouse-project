@@ -1,26 +1,20 @@
 "use client";
 
-import {
-  Avatar,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  Chip,
-  LinearProgress,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Avatar, Box, Card, CardContent, LinearProgress, Stack, Typography } from "@mui/material";
 import Link from "next/link";
-import { SchoolOutlined, ArrowForward, Search, Favorite } from "@mui/icons-material";
-import ModernFavoriteButton from "@/components/ModernFavoriteButton";
+import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
+import ModernEmptyState from "@/components/ModernEmptyState";
+import ModernFavoriteButton from "@/components/ModernFavoriteButton";
 import {
   BookOpenIcon,
   BookIcon,
   StackIcon,
   ClockIcon,
   CheckCircleIcon,
+  GraduationCapIcon,
+  HeartIcon,
+  SearchIcon,
 } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
@@ -209,13 +203,13 @@ export default function CoursesIndexClient({
     return sections.length > 1 ? sections : null;
   }, [hasFilters, categoryGroups, courses, groupBySlug]);
 
-  const chipSx = (active: boolean) => ({
-    borderRadius: "20px",
+  // Filter chips stay pill-shaped (toggle affordance); active = brand pine fill,
+  // inactive = soft neutral with a hairline so the row still reads as chips.
+  const pillSx = (active: boolean) => ({
+    borderRadius: "999px",
     px: 1,
     py: 2,
-    fontWeight: 600,
-    border: "1px solid",
-    borderColor: active ? "primary.main" : "divider",
+    ...(active ? {} : { border: "1px solid", borderColor: "divider" }),
   });
 
   return (
@@ -262,10 +256,9 @@ export default function CoursesIndexClient({
                       mb: 1.5,
                       display: "block",
                       textTransform: "uppercase",
-                      fontWeight: 700,
-                      fontFamily: "var(--font-mono)",
-                      fontSize: "0.625rem",
-                      letterSpacing: "0.06em",
+                      fontWeight: 800,
+                      fontSize: "0.7rem",
+                      letterSpacing: "0.09em",
                     }}
                   >
                     {t("courses.index.welcomeBack")}
@@ -302,7 +295,7 @@ export default function CoursesIndexClient({
                       maxWidth: 400,
                     }}
                   >
-                    <Search sx={{ fontSize: 20, color: "text.secondary", mr: 1 }} />
+                    <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
                     <input
                       name="q"
                       defaultValue={query}
@@ -338,7 +331,7 @@ export default function CoursesIndexClient({
                     <CardContent sx={{ p: 3 }}>
                       <Stack direction="row" spacing={1.5} sx={{ mb: 2, alignItems: "center" }}>
                         <Avatar sx={{ bgcolor: "primary.main", width: 32, height: 32 }}>
-                          <SchoolOutlined sx={{ fontSize: 18 }} />
+                          <GraduationCapIcon size={18} />
                         </Avatar>
                         <Typography variant="h6" sx={{ fontSize: "0.95rem" }}>
                           {resolveLocale(activeEnrollment.course.category?.name, locale) ||
@@ -379,28 +372,19 @@ export default function CoursesIndexClient({
                         />
                       </Stack>
 
-                      <Link
+                      <ModernButton
+                        component={Link}
                         href={`/courses/${activeEnrollment.course.slug}/learn${
                           activeEnrollment.lastLessonId
                             ? `?lesson=${activeEnrollment.lastLessonId}`
                             : ""
                         }`}
-                        style={{ textDecoration: "none" }}
+                        fullWidth
+                        withArrow
+                        sx={{ py: 1.2 }}
                       >
-                        <Button
-                          variant="contained"
-                          fullWidth
-                          endIcon={<ArrowForward />}
-                          sx={{
-                            borderRadius: "10px",
-                            py: 1.2,
-                            textTransform: "none",
-                            fontWeight: 600,
-                          }}
-                        >
-                          {t("courses.index.resumeLearning")}
-                        </Button>
-                      </Link>
+                        {t("courses.index.resumeLearning")}
+                      </ModernButton>
                     </CardContent>
                   </Card>
                 </Box>
@@ -434,7 +418,7 @@ export default function CoursesIndexClient({
                       maxWidth: 420,
                     }}
                   >
-                    <Search sx={{ fontSize: 20, color: "text.secondary", mr: 1 }} />
+                    <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
                     <input
                       name="q"
                       defaultValue={query}
@@ -467,20 +451,12 @@ export default function CoursesIndexClient({
           {isSignedIn && (
             <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
               <Link href={buildFilterLink({ fav: !favFilter })} style={{ textDecoration: "none" }}>
-                <Chip
-                  icon={<Favorite sx={{ fontSize: 15 }} />}
+                <ModernChip
+                  tone={favFilter ? "son" : "neutral"}
+                  icon={<HeartIcon size={15} />}
                   label={t("courses.index.favFilter")}
                   clickable
-                  color={favFilter ? "secondary" : "default"}
-                  variant={favFilter ? "filled" : "outlined"}
-                  sx={{
-                    borderRadius: "20px",
-                    px: 1,
-                    py: 2,
-                    fontWeight: 600,
-                    border: "1px solid",
-                    borderColor: favFilter ? "secondary.main" : "divider",
-                  }}
+                  sx={pillSx(favFilter)}
                 />
               </Link>
             </Stack>
@@ -489,12 +465,11 @@ export default function CoursesIndexClient({
           {categories.length > 0 && (
             <Stack direction="row" sx={{ flexWrap: "wrap", gap: 1.5, alignItems: "center" }}>
               <Link href={buildFilterLink({ category: "all" })} style={{ textDecoration: "none" }}>
-                <Chip
+                <ModernChip
+                  tone={!categoryFilter || categoryFilter === "all" ? "brand" : "neutral"}
                   label={t("courses.index.allCategories")}
                   clickable
-                  color={!categoryFilter || categoryFilter === "all" ? "primary" : "default"}
-                  variant={!categoryFilter || categoryFilter === "all" ? "filled" : "outlined"}
-                  sx={chipSx(!categoryFilter || categoryFilter === "all")}
+                  sx={pillSx(!categoryFilter || categoryFilter === "all")}
                 />
               </Link>
               {categoryGroups.map((g) => (
@@ -518,12 +493,11 @@ export default function CoursesIndexClient({
                         href={buildFilterLink({ category: cat.slug })}
                         style={{ textDecoration: "none" }}
                       >
-                        <Chip
+                        <ModernChip
+                          tone={active ? "brand" : "neutral"}
                           label={resolveLocale(cat.name, locale)}
                           clickable
-                          color={active ? "primary" : "default"}
-                          variant={active ? "filled" : "outlined"}
-                          sx={chipSx(active)}
+                          sx={pillSx(active)}
                         />
                       </Link>
                     );
@@ -544,12 +518,11 @@ export default function CoursesIndexClient({
                 {t("courses.index.levelLabel")}:
               </Typography>
               <Link href={buildFilterLink({ level: "all" })} style={{ textDecoration: "none" }}>
-                <Chip
+                <ModernChip
+                  tone={!levelFilter || levelFilter === "all" ? "brand" : "neutral"}
                   label={t("courses.index.allLevels")}
                   clickable
-                  color={!levelFilter || levelFilter === "all" ? "primary" : "default"}
-                  variant={!levelFilter || levelFilter === "all" ? "filled" : "outlined"}
-                  sx={chipSx(!levelFilter || levelFilter === "all")}
+                  sx={pillSx(!levelFilter || levelFilter === "all")}
                 />
               </Link>
               {levelOptions.map((lvl) => {
@@ -560,12 +533,11 @@ export default function CoursesIndexClient({
                     href={buildFilterLink({ level: lvl })}
                     style={{ textDecoration: "none" }}
                   >
-                    <Chip
+                    <ModernChip
+                      tone={active ? "brand" : "neutral"}
                       label={levelLabel(lvl)}
                       clickable
-                      color={active ? "primary" : "default"}
-                      variant={active ? "filled" : "outlined"}
-                      sx={chipSx(active)}
+                      sx={pillSx(active)}
                     />
                   </Link>
                 );
@@ -584,48 +556,39 @@ export default function CoursesIndexClient({
           <Typography variant="body2" color="text.secondary">
             {t("courses.index.foundCount", { count: courses.length })}
           </Typography>
-          <Link href="/courses" style={{ textDecoration: "none" }}>
-            <Button size="small" variant="text" color="error" sx={{ fontWeight: 600 }}>
-              {t("courses.index.clearFilters")}
-            </Button>
-          </Link>
+          <ModernButton
+            component={Link}
+            href="/courses"
+            buttonVariant="ghost"
+            size="small"
+            sx={{ color: "text.secondary" }}
+          >
+            {t("courses.index.clearFilters")}
+          </ModernButton>
         </Stack>
       )}
 
       {/* ─── Courses: group rails (browse) or flat grid (filtered/single group) ─── */}
       {courses.length === 0 ? (
-        <Box
-          sx={{
-            py: 8,
-            textAlign: "center",
-            border: "1px dashed",
-            borderColor: "divider",
-            borderRadius: "16px",
-            bgcolor: "var(--lh-overlay-faint)",
-          }}
-        >
-          <Typography variant="h5" sx={{ mb: 1, color: "text.secondary" }}>
-            {t("courses.index.noCoursesFound")}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            {t("courses.index.noResultsHint")}
-          </Typography>
-          <Link href="/courses" style={{ textDecoration: "none" }}>
-            <Button variant="outlined" sx={{ borderRadius: "10px", textTransform: "none" }}>
+        <ModernEmptyState
+          icon={<GraduationCapIcon />}
+          title={t("courses.index.noCoursesFound")}
+          description={t("courses.index.noResultsHint")}
+          action={
+            <ModernButton component={Link} href="/courses" buttonVariant="secondary">
               {t("courses.index.clearFilters")}
-            </Button>
-          </Link>
-        </Box>
+            </ModernButton>
+          }
+        />
       ) : courseSections ? (
         <Stack sx={{ gap: 5 }}>
           <Typography
             variant="caption"
             sx={{
-              fontFamily: "var(--font-mono)",
-              letterSpacing: "0.08em",
+              letterSpacing: "0.09em",
               textTransform: "uppercase",
-              color: "text.secondary",
-              fontWeight: 600,
+              color: "primary.main",
+              fontWeight: 800,
               mb: -3,
             }}
           >
@@ -745,9 +708,7 @@ function CourseCard({
     >
       <Card
         elevation={1}
-        style={
-          accent ? ({ "--card-accent": accent.main } as React.CSSProperties) : undefined
-        }
+        style={accent ? ({ "--card-accent": accent.main } as React.CSSProperties) : undefined}
         sx={{
           borderRadius: `${radius.md}px`,
           overflow: "hidden",
