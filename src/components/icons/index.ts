@@ -57,4 +57,5 @@ export { default as MegaphoneIcon } from "./MegaphoneIcon";
 export { default as UserPlusIcon } from "./UserPlusIcon";
 export { default as UserMinusIcon } from "./UserMinusIcon";
 export { default as PaperclipIcon } from "./PaperclipIcon";
+export { default as GraduationCapIcon } from "./GraduationCapIcon";
 

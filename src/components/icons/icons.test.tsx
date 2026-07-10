@@ -55,6 +55,7 @@ import MegaphoneIcon from "./MegaphoneIcon";
 import UserPlusIcon from "./UserPlusIcon";
 import UserMinusIcon from "./UserMinusIcon";
 import PaperclipIcon from "./PaperclipIcon";
+import GraduationCapIcon from "./GraduationCapIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -257,5 +258,31 @@ describe("icon batch G (gradebook + studio mop-up)", () => {
         BATCH_F.length +
         BATCH_G.length,
     ).toBe(55);
+  });
+});
+
+const BATCH_H: Array<[string, IconComp, string]> = [
+  ["graduation-cap", GraduationCapIcon, "M12 3.5 22 7.5 12 11.5 2 7.5 12 3.5Z"],
+];
+
+describe("icon batch H (student discovery + overview)", () => {
+  it.each(BATCH_H)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 56 across eight batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length,
+    ).toBe(56);
   });
 });

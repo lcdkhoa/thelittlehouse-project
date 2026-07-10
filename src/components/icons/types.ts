@@ -68,4 +68,5 @@ export type IconName =
   | "megaphone"
   | "user-plus"
   | "user-minus"
-  | "paperclip";
+  | "paperclip"
+  | "graduation-cap";
