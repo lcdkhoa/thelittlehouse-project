@@ -1,12 +1,13 @@
 "use client";
 
-import { LaunchOutlined } from "@mui/icons-material";
-import { Box, Button, CircularProgress, MenuItem, Stack, Typography } from "@mui/material";
+import { Box, CircularProgress, MenuItem, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import ModernTextField from "@/components/ModernTextField";
+import { ExternalLinkIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import NoteCard from "./NoteCard";
 import type { LessonNoteDto } from "./useLessonNotes";
@@ -103,11 +104,21 @@ export default function CourseNotes({
   return (
     <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
       <Box sx={{ maxWidth: 760, mx: "auto", p: { xs: 3, md: 6 } }}>
-        <Typography variant="h2" sx={{ fontSize: { xs: "1.5rem", md: "2rem" }, mb: 0.5 }}>
-          {t("courses.notes.title")}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        <Typography
+          component="p"
+          sx={{
+            fontSize: 12,
+            fontWeight: 700,
+            letterSpacing: "0.12em",
+            textTransform: "uppercase",
+            color: "primary.main",
+            mb: 0.75,
+          }}
+        >
           {t("courses.notes.subtitle")}
+        </Typography>
+        <Typography variant="h2" sx={{ fontSize: { xs: "1.5rem", md: "2rem" }, mb: 3 }}>
+          {t("courses.notes.title")}
         </Typography>
 
         {loading ? (
@@ -147,15 +158,16 @@ export default function CourseNotes({
                     <Typography variant="subtitle1" sx={{ fontWeight: 700, flex: 1, minWidth: 0 }}>
                       {lessonNotes[0].lesson.title}
                     </Typography>
-                    <Button
+                    <ModernButton
+                      buttonVariant="ghost"
                       component={Link}
                       href={`/courses/${courseSlug}/learn?lesson=${lessonId}`}
                       size="small"
-                      endIcon={<LaunchOutlined />}
-                      sx={{ textTransform: "none", flexShrink: 0 }}
+                      endIcon={<ExternalLinkIcon size={16} />}
+                      sx={{ flexShrink: 0 }}
                     >
                       {t("courses.notes.goToLesson")}
-                    </Button>
+                    </ModernButton>
                   </Stack>
                   <Stack sx={{ gap: 1 }}>
                     {lessonNotes.map((note) => (
