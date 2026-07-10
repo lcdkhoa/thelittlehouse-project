@@ -56,6 +56,14 @@ import UserPlusIcon from "./UserPlusIcon";
 import UserMinusIcon from "./UserMinusIcon";
 import PaperclipIcon from "./PaperclipIcon";
 import GraduationCapIcon from "./GraduationCapIcon";
+import MenuIcon from "./MenuIcon";
+import InfoIcon from "./InfoIcon";
+import LightbulbIcon from "./LightbulbIcon";
+import KeyIcon from "./KeyIcon";
+import CircleIcon from "./CircleIcon";
+import CalendarIcon from "./CalendarIcon";
+import MaximizeIcon from "./MaximizeIcon";
+import MinimizeIcon from "./MinimizeIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -155,7 +163,11 @@ const BATCH_D: Array<[string, IconComp, string]> = [
   ["chart-bar", ChartBarIcon, "M8 19v-6M12 19V8M16 19v-9"],
   ["grip", GripIcon, 'cx="9" cy="6"'],
   ["plus", PlusIcon, "M12 5v14M5 12h14"],
-  ["folder", FolderIcon, "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"],
+  [
+    "folder",
+    FolderIcon,
+    "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+  ],
   ["publish", PublishIcon, "M12 3v12M8 7l4-4 4 4"],
   ["restore", RestoreIcon, "M4 12a8 8 0 1 1 2.3 5.6"],
 ];
@@ -188,9 +200,9 @@ describe("icon batch E (lesson-editor stats)", () => {
   });
 
   it("brings the icon set to 41 across five batches", () => {
-    expect(
-      BATCH_A.length + BATCH_B.length + BATCH_C.length + BATCH_D.length + BATCH_E.length,
-    ).toBe(41);
+    expect(BATCH_A.length + BATCH_B.length + BATCH_C.length + BATCH_D.length + BATCH_E.length).toBe(
+      41,
+    );
   });
 });
 
@@ -284,5 +296,43 @@ describe("icon batch H (student discovery + overview)", () => {
         BATCH_G.length +
         BATCH_H.length,
     ).toBe(56);
+  });
+});
+
+const BATCH_I: Array<[string, IconComp, string]> = [
+  ["menu", MenuIcon, "M4 7h16M4 12h16M4 17h16"],
+  ["info", InfoIcon, "M12 11v5"],
+  [
+    "lightbulb",
+    LightbulbIcon,
+    "M12 3a6 6 0 0 1 4 10.5c-.7.6-1 1.2-1 2H9c0-.8-.3-1.4-1-2A6 6 0 0 1 12 3Z",
+  ],
+  ["key", KeyIcon, "m11 11 9 9M18 18l2-2M15 15l2-2"],
+  ["circle", CircleIcon, 'cx="12" cy="12" r="9"'],
+  ["calendar", CalendarIcon, "M4 9h16M9 3v4M15 3v4"],
+  ["maximize", MaximizeIcon, "M9 4H4v5M20 9V4h-5M4 15v5h5M15 20h5v-5"],
+  ["minimize", MinimizeIcon, "M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"],
+];
+
+describe("icon batch I (student player)", () => {
+  it.each(BATCH_I)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 64 across nine batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length,
+    ).toBe(64);
   });
 });

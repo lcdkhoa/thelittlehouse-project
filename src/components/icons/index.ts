@@ -58,4 +58,12 @@ export { default as UserPlusIcon } from "./UserPlusIcon";
 export { default as UserMinusIcon } from "./UserMinusIcon";
 export { default as PaperclipIcon } from "./PaperclipIcon";
 export { default as GraduationCapIcon } from "./GraduationCapIcon";
+export { default as MenuIcon } from "./MenuIcon";
+export { default as InfoIcon } from "./InfoIcon";
+export { default as LightbulbIcon } from "./LightbulbIcon";
+export { default as KeyIcon } from "./KeyIcon";
+export { default as CircleIcon } from "./CircleIcon";
+export { default as CalendarIcon } from "./CalendarIcon";
+export { default as MaximizeIcon } from "./MaximizeIcon";
+export { default as MinimizeIcon } from "./MinimizeIcon";
 

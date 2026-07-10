@@ -69,4 +69,12 @@ export type IconName =
   | "user-plus"
   | "user-minus"
   | "paperclip"
-  | "graduation-cap";
+  | "graduation-cap"
+  | "menu"
+  | "info"
+  | "lightbulb"
+  | "key"
+  | "circle"
+  | "calendar"
+  | "maximize"
+  | "minimize";
