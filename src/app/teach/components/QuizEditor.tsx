@@ -30,6 +30,7 @@ import {
   ImageIcon,
   VideoIcon,
   XIcon,
+  CheckIcon,
 } from "@/components/icons";
 import { tokens } from "@/styles/color";
 import MathInputDialog from "@/components/quiz/MathInputDialog";
@@ -44,6 +45,7 @@ import { QUESTION_TYPE_META, QuestionTypeIcon } from "@/components/quiz/question
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import ModernChip from "@/components/ModernChip";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
@@ -761,7 +763,12 @@ function fillBlankValid(q: Question): boolean {
   return sorted.every((v, i) => v === i + 1);
 }
 
-/** Fill-in-the-blank editor: one row per blank, accepted answers joined by "|". */
+/**
+ * Fill-in-the-blank editor (D-167 recompose): one numbered card per blank, each
+ * holding the correct answer plus accepted variants as chips. The wire model is
+ * still a single "|"-joined `accept` string per blank (split on save); `BlankCard`
+ * parses/rejoins it so the "|" convention stays hidden from the teacher.
+ */
 function FillBlankFields({
   q,
   qi,
@@ -778,16 +785,31 @@ function FillBlankFields({
   // The prompt must contain markers <1>..<n> (n = number of blanks), each once.
   const invalid = !fillBlankValid(q);
   const markerCount = blankMarkers(q.prompt).length;
+  const setAccept = (bi: number, accept: string) =>
+    updateQuestion(qi, { blanks: q.blanks.map((x, j) => (j === bi ? { accept } : x)) });
   return (
     <Box>
-      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
-        <Typography variant="caption">{t("teach.quiz.blanksLabel")}</Typography>
-        <ModernHelpTooltip
-          title={t("teach.quiz.blankHint")}
-          variant="info"
-          bare
-          ariaLabel={t("teach.quiz.blanksLabel")}
-        />
+      <Stack
+        direction="row"
+        sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1.5 }}
+      >
+        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+          <Typography variant="caption">{t("teach.quiz.blanksLabel")}</Typography>
+          <ModernHelpTooltip
+            title={t("teach.quiz.blankHint")}
+            variant="info"
+            bare
+            ariaLabel={t("teach.quiz.blanksLabel")}
+          />
+        </Stack>
+        {!invalid ? (
+          <ModernChip
+            tone="success"
+            size="small"
+            icon={<CheckIcon size={14} />}
+            label={t("teach.quiz.blanksMatch", { count: q.blanks.length })}
+          />
+        ) : null}
       </Stack>
       {invalid ? (
         <ModernAlert severity="warning" sx={{ mb: 1.5 }}>
@@ -796,36 +818,16 @@ function FillBlankFields({
       ) : null}
       <Stack spacing={1.5}>
         {q.blanks.map((b, bi) => (
-          <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-            <Typography
-              variant="body2"
-              sx={{ flexShrink: 0, whiteSpace: "nowrap", color: "text.secondary" }}
-            >
-              {t("teach.quiz.blankLabel", { number: bi + 1 })}
-            </Typography>
-            <ModernTextField
-              value={b.accept}
-              onChange={(e) =>
-                updateQuestion(qi, {
-                  blanks: q.blanks.map((x, j) => (j === bi ? { accept: e.target.value } : x)),
-                })
-              }
-              placeholder={t("teach.quiz.blankAcceptPlaceholder")}
-              required
-              fullWidth
-              size="small"
-              error={!!errors[`blank_${bi}`]}
-              helperText={errors[`blank_${bi}`]}
-            />
-            <IconButton
-              size="small"
-              color="error"
-              disabled={q.blanks.length <= 1}
-              onClick={() => updateQuestion(qi, { blanks: q.blanks.filter((_, j) => j !== bi) })}
-            >
-              <TrashIcon size={18} />
-            </IconButton>
-          </Stack>
+          <BlankCard
+            key={bi}
+            number={bi + 1}
+            accept={b.accept}
+            onChange={(accept) => setAccept(bi, accept)}
+            onRemove={() => updateQuestion(qi, { blanks: q.blanks.filter((_, j) => j !== bi) })}
+            canRemove={q.blanks.length > 1}
+            error={errors[`blank_${bi}`]}
+            t={t}
+          />
         ))}
         <Box>
           <ModernButton
@@ -838,6 +840,135 @@ function FillBlankFields({
           </ModernButton>
         </Box>
       </Stack>
+    </Box>
+  );
+}
+
+/**
+ * One numbered blank card: the correct-answer field plus accepted-variant chips.
+ * Splits the "|"-joined `accept` into [primary, ...variants] and rejoins on every
+ * edit — the stored wire shape (a single joined string) is unchanged.
+ */
+function BlankCard({
+  number,
+  accept,
+  onChange,
+  onRemove,
+  canRemove,
+  error,
+  t,
+}: {
+  number: number;
+  accept: string;
+  onChange: (accept: string) => void;
+  onRemove: () => void;
+  canRemove: boolean;
+  error?: string;
+  t: TFn;
+}) {
+  const [newVariant, setNewVariant] = useState("");
+  const segments = accept.split("|");
+  const primary = segments[0] ?? "";
+  const variants = segments.slice(1);
+  const join = (p: string, vs: string[]) => [p, ...vs].join("|");
+  const addVariant = () => {
+    const v = newVariant.trim();
+    if (!v) return;
+    onChange(join(primary, [...variants, v]));
+    setNewVariant("");
+  };
+  return (
+    <Box
+      sx={{
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${tokens.radius.sm}px`,
+        p: 1.75,
+        display: "flex",
+        flexDirection: "column",
+        gap: 1.25,
+      }}
+    >
+      <Stack
+        direction="row"
+        sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}
+      >
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+          <Box
+            aria-hidden
+            sx={{
+              width: 26,
+              height: 26,
+              flexShrink: 0,
+              borderRadius: "999px",
+              bgcolor: "primary.main",
+              color: "primary.contrastText",
+              display: "grid",
+              placeItems: "center",
+              fontFamily: "var(--font-display)",
+              fontWeight: 700,
+              fontSize: 13,
+            }}
+          >
+            {number}
+          </Box>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {t("teach.quiz.blankLabel", { number })}
+          </Typography>
+        </Stack>
+        <IconButton size="small" color="error" disabled={!canRemove} onClick={onRemove}>
+          <TrashIcon size={18} />
+        </IconButton>
+      </Stack>
+      <ModernTextField
+        value={primary}
+        onChange={(e) => onChange(join(e.target.value, variants))}
+        label={t("teach.quiz.blankAnswerLabel")}
+        placeholder={t("teach.quiz.blankAcceptPlaceholder")}
+        required
+        fullWidth
+        size="small"
+        error={!!error}
+        helperText={error}
+      />
+      <Box>
+        <Typography variant="caption" sx={{ display: "block", mb: 0.5, color: "text.secondary" }}>
+          {t("teach.quiz.blankVariantsLabel")}
+        </Typography>
+        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
+          {variants.map((v, vi) =>
+            v ? (
+              <ModernChip
+                key={vi}
+                size="small"
+                label={v}
+                onDelete={() => onChange(join(primary, variants.filter((_, j) => j !== vi)))}
+              />
+            ) : null,
+          )}
+          <ModernTextField
+            size="small"
+            value={newVariant}
+            onChange={(e) => setNewVariant(e.target.value)}
+            placeholder={t("teach.quiz.blankVariantPlaceholder")}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addVariant();
+              }
+            }}
+            sx={{ width: 150 }}
+          />
+          <ModernButton
+            buttonVariant="ghost"
+            size="small"
+            startIcon={<PlusIcon size={16} />}
+            onClick={addVariant}
+          >
+            {t("teach.quiz.addVariant")}
+          </ModernButton>
+        </Stack>
+      </Box>
     </Box>
   );
 }

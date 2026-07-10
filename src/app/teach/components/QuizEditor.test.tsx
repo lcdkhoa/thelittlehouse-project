@@ -128,3 +128,46 @@ describe("QuizEditor footer save-bar (Batch B)", () => {
     expect(save).toBeDisabled();
   });
 });
+
+describe("QuizEditor fill-blank recompose (D-167)", () => {
+  const fillBlankQuiz = {
+    success: true,
+    data: {
+      passingScore: 70,
+      required: true,
+      questions: [
+        {
+          prompt: "The sky is <1>",
+          type: "FILL_BLANK",
+          points: 1,
+          explanation: null,
+          atSeconds: null,
+          options: [],
+          data: { blanks: [{ accept: ["blue", "azure"] }] },
+        },
+      ],
+    },
+  };
+
+  it("surfaces the answer as a field and extra accepted answers as variant chips", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => fillBlankQuiz })));
+    renderQuiz();
+    // Numbered card header
+    expect(await screen.findByText("Blank 1")).toBeInTheDocument();
+    // Primary accepted answer gets its own field (no hidden "|" convention)
+    expect(screen.getByDisplayValue("blue")).toBeInTheDocument();
+    // The second accepted answer becomes a deletable variant chip
+    expect(screen.getByText("azure")).toBeInTheDocument();
+    // Prompt has <1> and one blank → valid → success status chip
+    expect(screen.getByText(/1 blank\(s\) match the prompt/i)).toBeInTheDocument();
+  });
+
+  it("adds a typed variant as a chip on Enter", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => fillBlankQuiz })));
+    renderQuiz();
+    await screen.findByText("Blank 1");
+    await user.type(screen.getByPlaceholderText(/variant/i), "cerulean{Enter}");
+    expect(await screen.findByText("cerulean")).toBeInTheDocument();
+  });
+});
