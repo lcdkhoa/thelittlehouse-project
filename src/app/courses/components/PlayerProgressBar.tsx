@@ -1,17 +1,7 @@
 "use client";
 
 import {
-  CheckCircle,
-  ExpandMore,
-  FileDownload as FileDownloadIcon,
-  ForumOutlined,
-  MenuBookOutlined,
-  PlayCircleOutlined,
-  QuizOutlined,
-} from "@mui/icons-material";
-import {
   Box,
-  Button,
   CircularProgress,
   Divider,
   LinearProgress,
@@ -20,14 +10,10 @@ import {
   Typography,
 } from "@mui/material";
 import { useState } from "react";
+import { CheckCircleIcon, ChevronIcon, DownloadIcon } from "@/components/icons";
+import LessonTypeIcon, { LESSON_TYPE_META, type LessonType } from "@/components/LessonTypeIcon";
+import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
-
-const TYPE_ICON: Record<string, typeof MenuBookOutlined> = {
-  READING: MenuBookOutlined,
-  VIDEO: PlayCircleOutlined,
-  QUIZ: QuizOutlined,
-  DISCUSSION: ForumOutlined,
-};
 
 type TypeProgress = { type: string; total: number; completed: number };
 type TFn = (key: string, params?: Record<string, string | number>) => string;
@@ -131,9 +117,9 @@ export default function PlayerProgressBar({
         >
           {pct}%
         </Typography>
-        <ExpandMore
+        <ChevronIcon
+          size={20}
           sx={{
-            fontSize: 20,
             color: "text.secondary",
             transform: open ? "rotate(180deg)" : "none",
             transition: "transform .2s",
@@ -166,46 +152,40 @@ export default function PlayerProgressBar({
         </Typography>
         {pct === 100 && courseId && !preview && (
           <Box sx={{ mt: 1.5 }}>
-            <Button
+            <ModernButton
               id={`player-cert-download-${courseId}`}
-              variant="contained"
-              color="success"
               fullWidth
               startIcon={
-                downloading ? <CircularProgress size={16} color="inherit" /> : <FileDownloadIcon />
+                downloading ? (
+                  <CircularProgress size={16} color="inherit" />
+                ) : (
+                  <DownloadIcon size={18} />
+                )
               }
               disabled={downloading}
               onClick={handleDownload}
-              sx={{ borderRadius: "10px", textTransform: "none", py: 1, fontWeight: 700 }}
+              sx={{
+                py: 1,
+                bgcolor: "success.main",
+                color: "success.contrastText",
+                "&:hover": { bgcolor: "success.dark" },
+              }}
             >
               {t("courses.player.downloadCert")}
-            </Button>
+            </ModernButton>
           </Box>
         )}
         <Divider sx={{ my: 1.5 }} />
 
         <Stack spacing={1.5}>
           {byType.map((row) => {
-            const Icon = TYPE_ICON[row.type] ?? MenuBookOutlined;
+            const type = (row.type in LESSON_TYPE_META ? row.type : "READING") as LessonType;
             const done = row.total > 0 && row.completed >= row.total;
             const rpct = row.total > 0 ? Math.round((row.completed / row.total) * 100) : 0;
             return (
               <Box key={row.type}>
                 <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 0.5 }}>
-                  <Box
-                    sx={{
-                      display: "flex",
-                      width: 28,
-                      height: 28,
-                      borderRadius: "9px",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      bgcolor: done ? "success.main" : "action.hover",
-                      color: done ? "common.white" : "primary.main",
-                    }}
-                  >
-                    <Icon sx={{ fontSize: 17 }} />
-                  </Box>
+                  <LessonTypeIcon type={type} size={28} />
                   <Typography variant="body2" sx={{ flex: 1, fontWeight: 500 }}>
                     {labelForType(row.type, t)}
                   </Typography>
@@ -215,7 +195,7 @@ export default function PlayerProgressBar({
                   >
                     {row.completed}/{row.total}
                   </Typography>
-                  {done ? <CheckCircle sx={{ fontSize: 17, color: "success.main" }} /> : null}
+                  {done ? <CheckCircleIcon size={17} sx={{ color: "success.main" }} /> : null}
                 </Stack>
                 <LinearProgress
                   variant="determinate"
