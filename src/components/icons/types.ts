@@ -77,4 +77,12 @@ export type IconName =
   | "circle"
   | "calendar"
   | "maximize"
-  | "minimize";
+  | "minimize"
+  | "send"
+  | "quote"
+  | "sticky-note"
+  | "grade"
+  | "bold"
+  | "italic"
+  | "bullet-list"
+  | "numbered-list";

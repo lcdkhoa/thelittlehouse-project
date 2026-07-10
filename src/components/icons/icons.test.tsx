@@ -64,6 +64,14 @@ import CircleIcon from "./CircleIcon";
 import CalendarIcon from "./CalendarIcon";
 import MaximizeIcon from "./MaximizeIcon";
 import MinimizeIcon from "./MinimizeIcon";
+import SendIcon from "./SendIcon";
+import QuoteIcon from "./QuoteIcon";
+import StickyNoteIcon from "./StickyNoteIcon";
+import GradeIcon from "./GradeIcon";
+import BoldIcon from "./BoldIcon";
+import ItalicIcon from "./ItalicIcon";
+import BulletListIcon from "./BulletListIcon";
+import NumberedListIcon from "./NumberedListIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -334,5 +342,40 @@ describe("icon batch I (student player)", () => {
         BATCH_H.length +
         BATCH_I.length,
     ).toBe(64);
+  });
+});
+
+const BATCH_J: Array<[string, IconComp, string]> = [
+  ["send", SendIcon, "M21 4 3 11l7 3 3 7 8-17Z"],
+  ["quote", QuoteIcon, "M9 8H6a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1a2 2 0 0 1-2 2"],
+  ["sticky-note", StickyNoteIcon, "M5 4h14v9l-6 6H5Z"],
+  ["grade", GradeIcon, "M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9"],
+  ["bold", BoldIcon, "M7 5v14M7 5h6a3.5 3.5 0 0 1 0 7H7"],
+  ["italic", ItalicIcon, "M10 5h8M6 19h8M14 5l-4 14"],
+  ["bullet-list", BulletListIcon, "M9 6h11M9 12h11M9 18h11"],
+  ["numbered-list", NumberedListIcon, "M10 6h10M10 12h10M10 18h10"],
+];
+
+describe("icon batch J (student learning activities)", () => {
+  it.each(BATCH_J)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 72 across ten batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length,
+    ).toBe(72);
   });
 });

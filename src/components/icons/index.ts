@@ -66,4 +66,11 @@ export { default as CircleIcon } from "./CircleIcon";
 export { default as CalendarIcon } from "./CalendarIcon";
 export { default as MaximizeIcon } from "./MaximizeIcon";
 export { default as MinimizeIcon } from "./MinimizeIcon";
-
+export { default as SendIcon } from "./SendIcon";
+export { default as QuoteIcon } from "./QuoteIcon";
+export { default as StickyNoteIcon } from "./StickyNoteIcon";
+export { default as GradeIcon } from "./GradeIcon";
+export { default as BoldIcon } from "./BoldIcon";
+export { default as ItalicIcon } from "./ItalicIcon";
+export { default as BulletListIcon } from "./BulletListIcon";
+export { default as NumberedListIcon } from "./NumberedListIcon";
