@@ -1,9 +1,10 @@
 "use client";
 
-import { SchoolOutlined } from "@mui/icons-material";
-import { Avatar, Box, Card, CardContent, Chip, Grid, Stack, Typography } from "@mui/material";
+import { Avatar, Box, Card, CardContent, Grid, Stack, Typography } from "@mui/material";
 import Link from "next/link";
+import { GraduationCapIcon } from "@/components/icons";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
+import ModernChip from "@/components/ModernChip";
 import PageContainer from "@/components/PageContainer";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -128,17 +129,12 @@ export default function InstructorProfileClient({
                     }}
                   >
                     {!course.coverImage ? (
-                      <SchoolOutlined sx={{ fontSize: 40, opacity: 0.5 }} />
+                      <GraduationCapIcon size={40} sx={{ opacity: 0.5 }} />
                     ) : null}
                   </Box>
                   <CardContent sx={{ flexGrow: 1 }}>
                     {course.level && course.level !== "MOI_CAP" ? (
-                      <Chip
-                        size="small"
-                        variant="outlined"
-                        label={levelLabel(course.level)}
-                        sx={{ mb: 1 }}
-                      />
+                      <ModernChip tone="neutral" label={levelLabel(course.level)} sx={{ mb: 1 }} />
                     ) : null}
                     <Typography variant="h6" sx={{ fontSize: "1rem" }}>
                       {course.title}
