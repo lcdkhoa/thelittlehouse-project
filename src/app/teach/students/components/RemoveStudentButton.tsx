@@ -1,7 +1,7 @@
 "use client";
 
-import { PersonRemoveOutlined } from "@mui/icons-material";
 import { Button, IconButton, Tooltip, Typography } from "@mui/material";
+import { UserMinusIcon } from "@/components/icons";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import ModernDialog from "@/components/ModernDialog";
@@ -56,14 +56,14 @@ export default function RemoveStudentButton({
     <>
       <Tooltip title={t("teach.students.remove")}>
         <IconButton size="small" color="error" onClick={() => setOpen(true)}>
-          <PersonRemoveOutlined fontSize="small" />
+          <UserMinusIcon size={18} />
         </IconButton>
       </Tooltip>
       <ModernDialog
         open={open}
         onClose={pending ? () => {} : () => setOpen(false)}
         title={t("teach.students.removeConfirmTitle")}
-        icon={<PersonRemoveOutlined />}
+        icon={<UserMinusIcon size={20} />}
         footer={
           <>
             <Button onClick={() => setOpen(false)} disabled={pending} color="inherit">
