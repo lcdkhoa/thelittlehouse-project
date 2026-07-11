@@ -1,7 +1,8 @@
 "use client";
 
-import { Box, Button, Divider, Typography } from "@mui/material";
+import { Box, Divider, Typography } from "@mui/material";
 import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
 import { DEFAULT_ROUTE } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
@@ -33,19 +34,19 @@ export default function SocialButtons({ disabled, label }: { disabled?: boolean;
     <Box>
       <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
         {google ? (
-          <Button
-            variant="outlined"
+          <ModernButton
+            buttonVariant="secondary"
             fullWidth
             disabled={disabled || pending !== null}
             onClick={() => handle("google")}
             sx={{ color: "text.primary", borderColor: "divider" }}
           >
             {pending === "google" ? t("auth.social.redirecting") : t("auth.social.continueGoogle")}
-          </Button>
+          </ModernButton>
         ) : null}
         {microsoft ? (
-          <Button
-            variant="outlined"
+          <ModernButton
+            buttonVariant="secondary"
             fullWidth
             disabled={disabled || pending !== null}
             onClick={() => handle("microsoft")}
@@ -54,7 +55,7 @@ export default function SocialButtons({ disabled, label }: { disabled?: boolean;
             {pending === "microsoft"
               ? t("auth.social.redirecting")
               : t("auth.social.continueMicrosoft")}
-          </Button>
+          </ModernButton>
         ) : null}
       </Box>
       <Divider sx={{ my: 2.5 }}>
