@@ -922,7 +922,10 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
       </Stack>
       {/* Prompt media (image/video), shown under the question text. */}
       <QuizFieldMedia media={{ mediaUrl: q.mediaUrl, mediaKind: q.mediaKind }} />
-      <Stack>
+      {/* spacing only takes effect for MULTIPLE_CHOICE/SINGLE_CHOICE, whose
+          option cards map in as this Stack's direct children; every other
+          branch renders a single (already-spaced) child, so it's unaffected. */}
+      <Stack spacing={1.25}>
         {q.type === "FILL_BLANK" ? (
           <Stack spacing={1.5} sx={{ mt: 1 }}>
             {/* Fallback (no <n> markers): stacked, numbered inputs below. */}

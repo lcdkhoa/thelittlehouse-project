@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { renderLatexToHtml } from "./renderLatex";
 
 // Inline-LaTeX delimiters for plain-string fields (quiz prompts/options/
@@ -20,13 +20,29 @@ function restore(s: string): string {
 }
 
 /**
+ * Render a plain-text run, turning authored newlines (the teacher's Enter key
+ * in quiz prompts/options) into `<br/>` so line breaks survive HTML's default
+ * whitespace collapsing. Multiple spaces are still collapsed — only Enter is
+ * honored (see Decision Log D-175).
+ */
+function withBreaks(s: string, keyBase: number): ReactNode {
+  if (!s.includes("\n")) return s;
+  return s.split("\n").map((line, i) => (
+    <Fragment key={`${keyBase}-${i}`}>
+      {i > 0 ? <br /> : null}
+      {line}
+    </Fragment>
+  ));
+}
+
+/**
  * Render a plain string with inline LaTeX spans (KaTeX). Isomorphic — usable in
  * the server-rendered player and the client quiz editor preview. Non-math text
  * passes through untouched; invalid LaTeX shows KaTeX's inline error.
  */
 export default function MathText({ text }: { text: string | null | undefined }) {
   if (!text) return null;
-  if (!text.includes("$")) return <>{text}</>;
+  if (!text.includes("$")) return <>{withBreaks(text, 0)}</>;
 
   const src = text.split("\\$").join(ESC);
   const nodes: ReactNode[] = [];
@@ -35,7 +51,10 @@ export default function MathText({ text }: { text: string | null | undefined }) 
   MATH_RE.lastIndex = 0;
   let m: RegExpExecArray | null = MATH_RE.exec(src);
   while (m !== null) {
-    if (m.index > last) nodes.push(<span key={key++}>{restore(src.slice(last, m.index))}</span>);
+    if (m.index > last) {
+      const k = key++;
+      nodes.push(<span key={k}>{withBreaks(restore(src.slice(last, m.index)), k)}</span>);
+    }
     const display = m[1] !== undefined;
     const latex = (m[1] ?? m[2] ?? "").trim();
     nodes.push(
@@ -49,6 +68,9 @@ export default function MathText({ text }: { text: string | null | undefined }) 
     last = m.index + m[0].length;
     m = MATH_RE.exec(src);
   }
-  if (last < src.length) nodes.push(<span key={key++}>{restore(src.slice(last))}</span>);
+  if (last < src.length) {
+    const k = key++;
+    nodes.push(<span key={k}>{withBreaks(restore(src.slice(last)), k)}</span>);
+  }
   return <>{nodes}</>;
 }
