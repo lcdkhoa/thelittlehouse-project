@@ -4,7 +4,6 @@ import {
   Box,
   Checkbox,
   CircularProgress,
-  MenuItem,
   Paper,
   Radio,
   Stack,
@@ -1121,36 +1120,75 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                       </Fade>
                     ) : null}
                   </Box>
-                  <ModernTextField
-                    select
-                    value={currentValue}
-                    disabled={disabled}
-                    onChange={(e) => {
-                      const val = e.target.value as "true" | "false" | "";
-                      select(q, o.id, val);
-                    }}
-                    sx={{ minWidth: 120 }}
-                    size="small"
-                    slotProps={{
-                      select: {
-                        displayEmpty: true,
-                        renderValue: (val) => {
-                          if (!val) {
-                            return (
-                              <span style={{ opacity: 0.5 }}>
-                                {t("courses.quiz.selectPlaceholder")}
-                              </span>
-                            );
-                          }
-                          return val === "true" ? t("courses.quiz.true") : t("courses.quiz.false");
-                        },
-                      },
-                    }}
-                  >
-                    <MenuItem value="">{t("courses.quiz.selectPlaceholder")}</MenuItem>
-                    <MenuItem value="true">{t("courses.quiz.true")}</MenuItem>
-                    <MenuItem value="false">{t("courses.quiz.false")}</MenuItem>
-                  </ModernTextField>
+                  <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+                    {(["true", "false"] as const).map((val) => {
+                      const isSelected = currentValue === val;
+                      const pickState = r && isSelected ? (isSubCorrect ? "correct" : "wrong") : undefined;
+                      return (
+                        <Box
+                          key={val}
+                          component="label"
+                          sx={(theme) => {
+                            const p = (theme.vars || theme).palette;
+                            const edge =
+                              pickState === "correct"
+                                ? p.success.main
+                                : pickState === "wrong"
+                                  ? p.error.main
+                                  : isSelected
+                                    ? p.primary.main
+                                    : p.divider;
+                            const tint =
+                              pickState === "correct"
+                                ? `rgba(${p.success.mainChannel} / 0.08)`
+                                : pickState === "wrong"
+                                  ? `rgba(${p.error.mainChannel} / 0.08)`
+                                  : isSelected
+                                    ? `rgba(${p.primary.mainChannel} / 0.06)`
+                                    : "transparent";
+                            return {
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 0.5,
+                              px: 1.25,
+                              py: 0.75,
+                              minWidth: 84,
+                              justifyContent: "center",
+                              border: "1.5px solid",
+                              borderColor: edge,
+                              borderRadius: `${radius.sm}px`,
+                              bgcolor: tint,
+                              cursor: disabled ? "default" : "pointer",
+                              transition: "border-color 0.15s ease, background-color 0.15s ease",
+                              "&:hover":
+                                disabled || pickState || isSelected
+                                  ? undefined
+                                  : { bgcolor: "action.hover", borderColor: p.text.disabled },
+                            };
+                          }}
+                        >
+                          <Radio
+                            checked={isSelected}
+                            disabled={disabled}
+                            onChange={() => select(q, o.id, val)}
+                            name={`tf-${o.id}`}
+                            sx={{ p: 0 }}
+                          />
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              fontWeight: 600,
+                              ...(pickState && {
+                                color: pickState === "correct" ? "success.main" : "error.main",
+                              }),
+                            }}
+                          >
+                            {val === "true" ? t("courses.quiz.true") : t("courses.quiz.false")}
+                          </Typography>
+                        </Box>
+                      );
+                    })}
+                  </Stack>
                 </Stack>
               );
             })}

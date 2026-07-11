@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Button, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
+import ModernDialog from "@/components/ModernDialog";
 import { VideoIcon, LockIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
@@ -59,6 +60,8 @@ export default function LiveSessionsPanel({
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<LiveSession | null>(null);
+  const [removing, setRemoving] = useState(false);
 
   const load = async () => {
     try {
@@ -117,14 +120,18 @@ export default function LiveSessionsPanel({
     }
   };
 
-  const remove = async (s: LiveSession) => {
-    if (!confirm(t("teach.classroom.liveSessions.removeConfirm", { title: s.title }))) return;
+  const remove = async () => {
+    if (!confirmTarget) return;
+    setRemoving(true);
     try {
-      await apiClient(`/api/sessions/${s.id}`, "DELETE");
+      await apiClient(`/api/sessions/${confirmTarget.id}`, "DELETE");
       snackbar.success(t("teach.classroom.liveSessions.remove"));
+      setConfirmTarget(null);
       await load();
     } catch {
       snackbar.error(t("teach.common.requestFailed"));
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -295,7 +302,7 @@ export default function LiveSessionsPanel({
                         </IconButton>
                       </Tooltip>
                       <Tooltip title={t("teach.classroom.liveSessions.remove")}>
-                        <IconButton size="small" onClick={() => remove(s)}>
+                        <IconButton size="small" color="error" onClick={() => setConfirmTarget(s)}>
                           <TrashIcon size={18} />
                         </IconButton>
                       </Tooltip>
@@ -307,6 +314,29 @@ export default function LiveSessionsPanel({
           )}
         </Stack>
       </Box>
+
+      <ModernDialog
+        open={confirmTarget !== null}
+        onClose={removing ? () => {} : () => setConfirmTarget(null)}
+        title={t("teach.confirmDelete.title")}
+        icon={<TrashIcon size={20} />}
+        footer={
+          <>
+            <Button onClick={() => setConfirmTarget(null)} disabled={removing} color="inherit">
+              {t("common.cancel")}
+            </Button>
+            <Button onClick={remove} disabled={removing} variant="contained" color="error">
+              {t("teach.classroom.liveSessions.remove")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2" color="text.secondary">
+          {confirmTarget
+            ? t("teach.classroom.liveSessions.removeConfirm", { title: confirmTarget.title })
+            : ""}
+        </Typography>
+      </ModernDialog>
     </Stack>
   );
 }

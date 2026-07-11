@@ -1679,6 +1679,7 @@ function SortableModuleCard({
               <PencilIcon size={18} />
             </IconButton>
           </Tooltip>
+          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
           <Tooltip title={deleteLabel}>
             <IconButton size="small" color="error" onClick={onDelete}>
               <TrashIcon size={18} />
@@ -1773,6 +1774,7 @@ function SortableLessonRow({
             <PencilIcon size={18} />
           </IconButton>
         </Tooltip>
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
         <Tooltip title={deleteLabel}>
           <IconButton size="small" color="error" onClick={onDelete}>
             <TrashIcon size={18} />
@@ -1861,6 +1863,7 @@ function SortableSection({
               <PencilIcon size={18} />
             </IconButton>
           </Tooltip>
+          <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
           <Tooltip title={deleteLabel}>
             <IconButton size="small" color="error" onClick={onDelete}>
               <TrashIcon size={18} />
@@ -2474,23 +2477,22 @@ function ModuleDialog({
   };
 
   return (
-    <ModernDialog
+    <ModernFormDrawer
       open
       onClose={onClose}
-      maxWidth="sm"
       title={dialog.mode === "create" ? t("teach.module.add") : t("teach.module.edit")}
       footer={
-        <>
+        <Stack direction="row" spacing={1.25} sx={{ justifyContent: "flex-end" }}>
           <Button onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </Button>
           <Button variant="contained" onClick={submit} disabled={busy || !title.trim()}>
             {t("common.save")}
           </Button>
-        </>
+        </Stack>
       }
     >
-      <Stack spacing={2} sx={{ mt: 1 }}>
+      <DrawerSection title={t("teach.module.sectionBasic")}>
         <ModernTextField
           label={t("teach.fields.title")}
           value={title}
@@ -2509,23 +2511,23 @@ function ModuleDialog({
           minRows={2}
           autoComplete="off"
         />
-        <Divider textAlign="left">
-          <Stack
-            direction="row"
-            sx={{ alignItems: "center", gap: 0.75, cursor: canLock ? "default" : "pointer" }}
-            onClick={canLock ? undefined : () => openUpgrade(FEATURES.MODULE_ACCESS_LOCK)}
-          >
-            <ModernPremiumFeature
-              allowed={canLock}
-              icon={<Typography variant="caption">{t("teach.module.accessSection")}</Typography>}
-            />
-          </Stack>
-        </Divider>
-        {!canLock ? (
-          <Typography variant="caption" sx={{ color: "text.secondary", mt: -1 }}>
-            {t("features.gate.moduleLock")}
-          </Typography>
-        ) : null}
+      </DrawerSection>
+
+      <DrawerSection title={t("teach.module.accessSection")}>
+        <Stack
+          direction="row"
+          sx={{ alignItems: "center", gap: 0.75, cursor: canLock ? "default" : "pointer" }}
+          onClick={canLock ? undefined : () => openUpgrade(FEATURES.MODULE_ACCESS_LOCK)}
+        >
+          <ModernPremiumFeature
+            allowed={canLock}
+            icon={
+              <Typography variant="caption" color="text.secondary">
+                {t("features.gate.moduleLock")}
+              </Typography>
+            }
+          />
+        </Stack>
         <ModernTextField
           label={d.hasPassword ? t("teach.module.newPassword") : t("teach.module.password")}
           kind="password"
@@ -2546,6 +2548,7 @@ function ModuleDialog({
               <Switch
                 checked={clearPassword}
                 onChange={(e) => setClearPassword(e.target.checked)}
+                disabled={!canLock}
               />
             }
             label={t("teach.module.clearPassword")}
@@ -2570,8 +2573,8 @@ function ModuleDialog({
             disabled={!canLock}
           />
         </Stack>
-      </Stack>
-    </ModernDialog>
+      </DrawerSection>
+    </ModernFormDrawer>
   );
 }
 

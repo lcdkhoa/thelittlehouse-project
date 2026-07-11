@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Avatar, Box, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Avatar, Box, Button, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
+import ModernDialog from "@/components/ModernDialog";
 import { LockIcon, UserPlusIcon, UserMinusIcon } from "@/components/icons";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
@@ -41,6 +42,10 @@ export default function CoTeachersManager({
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [confirmTarget, setConfirmTarget] = useState<{ userId: string; email: string } | null>(
+    null,
+  );
+  const [removing, setRemoving] = useState(false);
 
   const load = async () => {
     try {
@@ -81,14 +86,18 @@ export default function CoTeachersManager({
     }
   };
 
-  const remove = async (userId: string, userEmail: string) => {
-    if (!confirm(t("teach.classroom.coTeachers.removeConfirm", { email: userEmail }))) return;
+  const remove = async () => {
+    if (!confirmTarget) return;
+    setRemoving(true);
     try {
-      await apiClient(`/api/courses/${courseId}/teachers/${userId}`, "DELETE");
+      await apiClient(`/api/courses/${courseId}/teachers/${confirmTarget.userId}`, "DELETE");
       snackbar.success(t("teach.classroom.coTeachers.remove"));
+      setConfirmTarget(null);
       await load();
     } catch {
       snackbar.error(t("teach.common.requestFailed"));
+    } finally {
+      setRemoving(false);
     }
   };
 
@@ -185,7 +194,11 @@ export default function CoTeachersManager({
                   size="small"
                 />
                 <Tooltip title={t("teach.classroom.coTeachers.remove")}>
-                  <IconButton size="small" onClick={() => remove(ct.userId, ct.user.email)}>
+                  <IconButton
+                    size="small"
+                    color="error"
+                    onClick={() => setConfirmTarget({ userId: ct.userId, email: ct.user.email })}
+                  >
                     <UserMinusIcon size={18} />
                   </IconButton>
                 </Tooltip>
@@ -194,6 +207,29 @@ export default function CoTeachersManager({
           )}
         </Stack>
       </Box>
+
+      <ModernDialog
+        open={confirmTarget !== null}
+        onClose={removing ? () => {} : () => setConfirmTarget(null)}
+        title={t("teach.confirmDelete.title")}
+        icon={<UserMinusIcon size={20} />}
+        footer={
+          <>
+            <Button onClick={() => setConfirmTarget(null)} disabled={removing} color="inherit">
+              {t("common.cancel")}
+            </Button>
+            <Button onClick={remove} disabled={removing} variant="contained" color="error">
+              {t("teach.classroom.coTeachers.remove")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2" color="text.secondary">
+          {confirmTarget
+            ? t("teach.classroom.coTeachers.removeConfirm", { email: confirmTarget.email })
+            : ""}
+        </Typography>
+      </ModernDialog>
     </Stack>
   );
 }

@@ -226,18 +226,48 @@ export default function CoursesIndexClient({
       {/* ─── Hero Section ─── */}
       <Box sx={{ mb: 5 }}>
         <Box
-          sx={{
-            borderRadius: "20px",
-            p: { xs: 3, md: 5 },
-            position: "relative",
-            overflow: "hidden",
-            border: "1px solid",
-            borderColor: "divider",
-            background: "var(--lh-hero-gradient)",
+          sx={(theme) => {
+            const p = (theme.vars || theme).palette;
+            return {
+              borderRadius: "20px",
+              p: { xs: 3, md: 5 },
+              position: "relative",
+              overflow: "hidden",
+              border: "1px solid",
+              borderColor: "divider",
+              background: "var(--lh-hero-gradient)",
+              // Ambient light blooms — the hero's one signature flourish, warm
+              // and soft rather than a hard illustration (keeps the "Nhà Nhỏ"
+              // restraint while reading as more than a flat gradient wash).
+              "&::before": {
+                content: '""',
+                position: "absolute",
+                top: -90,
+                right: -70,
+                width: 280,
+                height: 280,
+                borderRadius: "50%",
+                background: `radial-gradient(circle, rgba(${p.primary.mainChannel} / 0.22) 0%, rgba(${p.primary.mainChannel} / 0) 72%)`,
+                pointerEvents: "none",
+              },
+              "&::after": {
+                content: '""',
+                position: "absolute",
+                bottom: -120,
+                left: -80,
+                width: 340,
+                height: 340,
+                borderRadius: "50%",
+                background: `radial-gradient(circle, rgba(${p.secondary.mainChannel} / 0.16) 0%, rgba(${p.secondary.mainChannel} / 0) 72%)`,
+                pointerEvents: "none",
+              },
+            };
           }}
         >
           <Box
             sx={{
+              position: "relative",
+              zIndex: 1,
               display: "grid",
               gridTemplateColumns:
                 activeEnrollment && activeProgress ? { xs: "1fr", md: "1.2fr 0.8fr" } : "1fr",
@@ -619,7 +649,14 @@ export default function CoursesIndexClient({
                 }}
               >
                 {sec.items.map((course) => (
-                  <Box key={course.id} sx={{ width: 345, flexShrink: 0, scrollSnapAlign: "start" }}>
+                  <Box
+                    key={course.id}
+                    sx={{
+                      width: { xs: 240, sm: 280, md: 320 },
+                      flexShrink: 0,
+                      scrollSnapAlign: "start",
+                    }}
+                  >
                     <CourseCard
                       course={course}
                       progress={getCourseProgress(course.modules)}

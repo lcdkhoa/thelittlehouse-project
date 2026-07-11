@@ -2751,59 +2751,59 @@ function QuizEditor({
                   </Stack>
                 </Box>
 
-                {canRandomPool ? (
-                  <>
-                    <Box>
-                      <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                        <ModernTextField
-                          type="number"
-                          size="small"
-                          label={t("teach.quiz.exam.poolSize")}
-                          value={poolSize}
-                          onChange={(e) => {
-                            setPoolSize(e.target.value);
-                            clearValidationError("poolSize");
-                          }}
-                          error={!!validationErrors.poolSize}
-                          helperText={validationErrors.poolSize}
-                          sx={{ width: 200 }}
-                        />
-                        <ModernHelpTooltip
-                          title={t("teach.quiz.exam.poolSizeHint")}
-                          variant="info"
-                          ariaLabel={t("teach.quiz.exam.poolSize")}
-                        />
-                      </Stack>
-                    </Box>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={shuffleQuestions}
-                          onChange={(e) => setShuffleQuestions(e.target.checked)}
-                        />
-                      }
-                      label={t("teach.quiz.exam.shuffleQuestions")}
+                <Box>
+                  <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                    <ModernTextField
+                      type="number"
+                      size="small"
+                      label={t("teach.quiz.exam.poolSize")}
+                      value={poolSize}
+                      onChange={(e) => {
+                        setPoolSize(e.target.value);
+                        clearValidationError("poolSize");
+                      }}
+                      error={!!validationErrors.poolSize}
+                      helperText={validationErrors.poolSize}
+                      disabled={!canRandomPool}
+                      sx={{ width: 200 }}
                     />
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={shuffleOptions}
-                          onChange={(e) => setShuffleOptions(e.target.checked)}
-                        />
-                      }
-                      label={t("teach.quiz.exam.shuffleOptions")}
+                    <ModernHelpTooltip
+                      title={t("teach.quiz.exam.poolSizeHint")}
+                      variant="info"
+                      ariaLabel={t("teach.quiz.exam.poolSize")}
                     />
-                  </>
-                ) : (
-                  <ModernButton
-                    buttonVariant="ghost"
-                    startIcon={<LockIcon size={16} />}
+                  </Stack>
+                </Box>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={shuffleQuestions}
+                      disabled={!canRandomPool}
+                      onChange={(e) => setShuffleQuestions(e.target.checked)}
+                    />
+                  }
+                  label={t("teach.quiz.exam.shuffleQuestions")}
+                />
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={shuffleOptions}
+                      disabled={!canRandomPool}
+                      onChange={(e) => setShuffleOptions(e.target.checked)}
+                    />
+                  }
+                  label={t("teach.quiz.exam.shuffleOptions")}
+                />
+                {!canRandomPool ? (
+                  <Stack
+                    direction="row"
+                    sx={{ alignItems: "center", gap: 0.5, cursor: "pointer", color: "text.secondary" }}
                     onClick={() => openUpgrade(FEATURES.QUIZ_RANDOM_POOL)}
-                    sx={{ color: "text.secondary", alignSelf: "flex-start" }}
                   >
-                    {t("teach.quiz.exam.locked")}
-                  </ModernButton>
-                )}
+                    <LockIcon size={16} />
+                    <Typography variant="body2">{t("teach.quiz.exam.locked")}</Typography>
+                  </Stack>
+                ) : null}
               </Stack>
             </Paper>
           ) : null}

@@ -673,10 +673,20 @@ export default function LessonEditor({
         title={t("teach.lesson.details")}
         footer={
           <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
-            <Button color="error" onClick={() => setConfirmDelete(true)} disabled={busy}>
+            <Button
+              color="error"
+              variant="outlined"
+              onClick={() => setConfirmDelete(true)}
+              disabled={busy}
+              sx={{ borderColor: "error.light" }}
+            >
               {t("teach.lesson.deleteButton")}
             </Button>
-            <Stack direction="row" spacing={1.5}>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              sx={{ pl: 2, ml: 1, borderLeft: "1px solid", borderColor: "divider" }}
+            >
               <ModernButton buttonVariant="ghost" onClick={() => setInfoOpen(false)} disabled={busy}>
                 {t("common.close")}
               </ModernButton>

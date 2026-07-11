@@ -110,6 +110,18 @@ export default function ClassificationField({
     return correctFor.get(cardId) === chosen ? "correct" : "wrong";
   };
 
+  // Per-basket tally (graded only): among cards currently sitting in this
+  // basket, how many actually belong there — lets a learner spot which
+  // basket has a mistake without scanning every card individually.
+  const basketStats = (categoryId: string, binCards: PublicCard[]) => {
+    if (!graded) return null;
+    let correct = 0;
+    binCards.forEach((c) => {
+      if (correctFor.get(c.id) === categoryId) correct += 1;
+    });
+    return { correct, wrong: binCards.length - correct, total: binCards.length };
+  };
+
   // Small pill showing how many cards sit in a basket / tray.
   const countChip = (n: number, muted = false) => (
     <Box
@@ -285,6 +297,29 @@ export default function ClassificationField({
         {categories.map((cat) => {
           const binCards = cards.filter((c) => placement.get(c.id) === cat.id);
           const active = overZone === cat.id;
+          const stats = basketStats(cat.id, binCards);
+          const edge = stats
+            ? stats.wrong > 0
+              ? theme.palette.error.main
+              : stats.total > 0
+                ? theme.palette.success.main
+                : theme.palette.divider
+            : active
+              ? theme.palette.primary.main
+              : inviting
+                ? theme.palette.primary.light
+                : theme.palette.divider;
+          const tint = stats
+            ? stats.wrong > 0
+              ? `rgba(${(theme.vars || theme).palette.error.mainChannel} / 0.06)`
+              : stats.total > 0
+                ? `rgba(${(theme.vars || theme).palette.success.mainChannel} / 0.06)`
+                : "background.paper"
+            : active
+              ? "action.hover"
+              : inviting
+                ? "primary.50"
+                : "background.paper";
           return (
             <Box
               key={cat.id}
@@ -296,9 +331,9 @@ export default function ClassificationField({
                 p: 1.5,
                 minHeight: 96,
                 border: "1.5px solid",
-                borderColor: active ? "primary.main" : inviting ? "primary.light" : "divider",
+                borderColor: edge,
                 borderRadius: `${radius.lg}px`,
-                bgcolor: active ? "action.hover" : inviting ? "primary.50" : "background.paper",
+                bgcolor: tint,
                 boxShadow: active ? theme.shadows[2] : "none",
                 cursor: inviting ? "pointer" : "default",
                 transition: `border-color ${motion.base} ${motion.ease}, background-color ${motion.base} ${motion.ease}, box-shadow ${motion.base} ${motion.ease}`,
@@ -317,7 +352,29 @@ export default function ClassificationField({
                 >
                   {cat.label}
                 </Typography>
-                {binCards.length ? countChip(binCards.length) : null}
+                {stats && stats.total > 0 ? (
+                  <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                    {stats.wrong > 0 ? (
+                      <XIcon size={14} sx={{ color: "error.main" }} />
+                    ) : (
+                      <CheckCircleIcon size={14} sx={{ color: "success.main" }} />
+                    )}
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontWeight: 700,
+                        color: stats.wrong > 0 ? "error.main" : "success.main",
+                      }}
+                    >
+                      {t("courses.quiz.classifyBasketScore", {
+                        correct: stats.correct,
+                        total: stats.total,
+                      })}
+                    </Typography>
+                  </Stack>
+                ) : binCards.length ? (
+                  countChip(binCards.length)
+                ) : null}
               </Stack>
               <Box
                 sx={{
