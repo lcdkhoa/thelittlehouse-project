@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import { Paper, Stack, Typography } from "@mui/material";
 import PaymentSection from "@/components/Auth/PaymentSection";
 import ModernButton from "@/components/ModernButton";
+import ModernText from "@/components/ModernText";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import { GraduationCapIcon } from "@/components/icons";
@@ -50,9 +51,9 @@ export default async function AccountSubscriptionPage() {
             <Typography variant="h6" sx={{ fontWeight: 700 }}>
               {t("account.payment.studentTitle")}
             </Typography>
-            <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 460 }}>
+            <ModernText variant="body1" color="text.secondary" sx={{ maxWidth: 460 }}>
               {t("account.payment.studentBody")}
-            </Typography>
+            </ModernText>
             <ModernButton
               buttonVariant="primary"
               href="/courses"

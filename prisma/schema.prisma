@@ -327,6 +327,12 @@ enum QuestionType {
   FILL_BLANK
   MATCHING
   CHART
+  // Drag-and-drop classification: student drags cards into category bins. Whole
+  // config (categories + cards + answer key) lives in Question.data.classification.
+  CLASSIFICATION
+  // Composite question: one shared stimulus + several heterogeneous sub-exercises.
+  // The children (each a leaf question of another type) live in Question.data.group.
+  GROUP
 
   @@schema("littlehouse")
 }

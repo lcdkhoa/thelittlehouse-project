@@ -189,6 +189,24 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Authoring,
   },
+  // Whether a teacher may author drag-and-drop CLASSIFICATION questions (drag
+  // cards into category bins). Gated when saving a quiz/bank question of type
+  // CLASSIFICATION; players render existing ones for all learners regardless.
+  interactive_classification: {
+    key: "interactive_classification",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Authoring,
+  },
+  // Whether a teacher may author GROUP questions (one shared stimulus + several
+  // heterogeneous sub-exercises). Gated when saving a quiz/bank question of type
+  // GROUP; players render existing ones for all learners regardless.
+  question_groups: {
+    key: "question_groups",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Authoring,
+  },
   // ── Phase 13: class & communication (owner-tier gates, D-139) ──
   // Whether a course announcement may ALSO be emailed to enrolled students (the
   // in-app bell announcement itself is free baseline). Gated when sendEmail=true.

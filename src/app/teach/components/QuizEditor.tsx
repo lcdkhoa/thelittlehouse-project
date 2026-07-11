@@ -54,6 +54,7 @@ import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
 import { QUESTION_TYPES } from "@/lib/validation";
 import type { ChartData } from "@/lib/chart-question";
+import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
 import ChartQuestionFields, {
   chartDraftIssues,
@@ -113,6 +114,19 @@ function MathPreview({ text }: { text: string }) {
     </Box>
   );
 }
+// CLASSIFICATION drafts (D-175): categories (bins) + cards, each card assigned a
+// correct category. Text-only in the editor (media on cards is not authored here).
+type ClassCategory = { id: string; label: string };
+type ClassCard = { id: string; text: string; categoryId: string };
+type ClassificationDraft = {
+  categories: ClassCategory[];
+  cards: ClassCard[];
+  partialCredit: boolean;
+};
+// GROUP draft (D-175): a shared stimulus + child sub-exercises. Each child is a
+// Question draft (its own `group` stays empty — nesting is not allowed).
+type GroupDraft = { stimulus: string; children: Question[] };
+
 type Question = {
   prompt: string;
   type: string;
@@ -127,26 +141,69 @@ type Question = {
   matchPartial: boolean;
   // Interactive chart config incl. the answer key (CHART type, D-141).
   chart: ChartData;
+  // CLASSIFICATION / GROUP config incl. answer keys (D-175).
+  classification: ClassificationDraft;
+  group: GroupDraft;
+  // Stable id when this Question is used as a GROUP child (wire/composite key).
+  childId?: string;
 };
 
-const emptyQuestion = (): Question => ({
+// Deterministic client id generator (counter-based → stable across SSR/hydrate,
+// and monotonic so newly-added ids never collide within a session). Loaded
+// payloads are re-mapped through fresh ids, so cross-session stability isn't
+// required — category/card/child ids only need internal consistency per payload.
+let _cid = 0;
+const cid = (p = "c"): string => `${p}${_cid++}`;
+
+const emptyClassification = (): ClassificationDraft => {
+  const c1 = cid("cat");
+  const c2 = cid("cat");
+  return {
+    categories: [
+      { id: c1, label: "" },
+      { id: c2, label: "" },
+    ],
+    // Cards are authored per-category via the answers textarea (D-175 UX refresh).
+    cards: [],
+    partialCredit: true,
+  };
+};
+
+// Fields shared by every Question draft (excludes `type`/`group`/`childId`, which
+// each constructor sets — keeps GROUP construction non-recursive).
+const baseQuestionFields = () => ({
   prompt: "",
-  type: "SINGLE_CHOICE",
   points: 1,
   explanation: "",
   atSeconds: "",
-  media: null,
+  media: null as Media | null,
   options: [
     { text: "", isCorrect: true, media: null },
     { text: "", isCorrect: false, media: null },
-  ],
-  blanks: [{ accept: "" }],
+  ] as Option[],
+  blanks: [{ accept: "" }] as Blank[],
   pairs: [
     { left: "", right: "", leftMedia: null, rightMedia: null },
     { left: "", right: "", leftMedia: null, rightMedia: null },
-  ],
+  ] as Pair[],
   matchPartial: true,
   chart: emptyChartData(),
+  classification: emptyClassification(),
+});
+
+// A GROUP child: a Question draft with an empty (inert) group of its own.
+const emptyChild = (): Question => ({
+  ...baseQuestionFields(),
+  type: "SINGLE_CHOICE",
+  group: { stimulus: "", children: [] },
+  childId: cid("child"),
+});
+const emptyGroup = (): GroupDraft => ({ stimulus: "", children: [emptyChild()] });
+
+const emptyQuestion = (): Question => ({
+  ...baseQuestionFields(),
+  type: "SINGLE_CHOICE",
+  group: emptyGroup(),
 });
 
 /** Read a stored media pair (flat url+kind, or a nested object) into `Media | null`. */
@@ -157,6 +214,133 @@ function toMedia(url?: string | null, kind?: string | null): Media | null {
 /** Structural equality for two media slots (used by the dirty check). */
 function mediaEq(a: Media | null, b: Media | null): boolean {
   return (a?.url ?? null) === (b?.url ?? null) && (a?.kind ?? null) === (b?.kind ?? null);
+}
+
+// Wire question shape as returned by GET /quiz (owner/authoring view) — also the
+// shape of a GROUP child. `mapWireQuestion` handles both (children recurse).
+type WireQuestion = {
+  id?: string;
+  prompt: string;
+  type: string;
+  points: number;
+  explanation?: string | null;
+  atSeconds?: number | null;
+  mediaUrl?: string | null;
+  mediaKind?: string | null;
+  options?: { text: string; isCorrect: boolean; mediaUrl?: string | null; mediaKind?: string | null }[];
+  data?: {
+    blanks?: { accept: string[] }[];
+    pairs?: { left: string; right: string; leftMedia?: Media | null; rightMedia?: Media | null }[];
+    matchPartial?: boolean;
+    chart?: unknown;
+    classification?: {
+      categories: { id: string; label: string }[];
+      cards: { id: string; text?: string; categoryId: string }[];
+      partialCredit?: boolean;
+    };
+    group?: { stimulus?: string; children: WireQuestion[] };
+  } | null;
+};
+
+/** Map a wire question (or GROUP child) into an editor draft. */
+function mapWireQuestion(q: WireQuestion): Question {
+  const base = baseQuestionFields();
+  return {
+    ...base,
+    type: q.type,
+    prompt: q.prompt,
+    points: q.points,
+    explanation: q.explanation ?? "",
+    atSeconds: q.atSeconds != null ? String(q.atSeconds) : "",
+    media: toMedia(q.mediaUrl, q.mediaKind),
+    childId: q.id ?? cid("child"),
+    options: q.options?.length
+      ? q.options.map((o) => ({
+          text: o.text,
+          isCorrect: Boolean(o.isCorrect),
+          media: toMedia(o.mediaUrl, o.mediaKind),
+        }))
+      : base.options,
+    blanks: q.data?.blanks?.length
+      ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
+      : [{ accept: "" }],
+    pairs:
+      q.data?.pairs && q.data.pairs.length >= 2
+        ? q.data.pairs.map((p) => ({
+            left: p.left,
+            right: p.right,
+            leftMedia: p.leftMedia ?? null,
+            rightMedia: p.rightMedia ?? null,
+          }))
+        : base.pairs,
+    matchPartial: q.data?.matchPartial ?? true,
+    chart: q.data?.chart ? normalizeChartData(q.data.chart) : emptyChartData(),
+    classification: q.data?.classification
+      ? {
+          categories: q.data.classification.categories.map((c) => ({ id: c.id, label: c.label })),
+          cards: q.data.classification.cards.map((c) => ({
+            id: c.id,
+            text: c.text ?? "",
+            categoryId: c.categoryId,
+          })),
+          partialCredit: q.data.classification.partialCredit ?? true,
+        }
+      : emptyClassification(),
+    group: q.data?.group
+      ? { stimulus: q.data.group.stimulus ?? "", children: q.data.group.children.map(mapWireQuestion) }
+      : { stimulus: "", children: [] },
+  };
+}
+
+/** Serialize a GROUP child draft into its wire shape (options inline, no atSeconds). */
+function serializeChild(c: Question) {
+  const isChoice = c.type === "SINGLE_CHOICE" || c.type === "MULTIPLE_CHOICE";
+  return {
+    id: c.childId ?? cid("child"),
+    type: c.type,
+    prompt: c.prompt,
+    points: c.points,
+    explanation: c.explanation || undefined,
+    options: isChoice
+      ? c.options.map((o) => ({
+          text: o.text,
+          isCorrect: o.isCorrect,
+          mediaUrl: o.media?.url ?? null,
+          mediaKind: o.media?.kind ?? null,
+        }))
+      : [],
+    data:
+      c.type === "FILL_BLANK"
+        ? { blanks: serializeBlanks(c.blanks) }
+        : c.type === "MATCHING"
+          ? { pairs: serializePairs(c.pairs), matchPartial: c.matchPartial }
+          : c.type === "CLASSIFICATION"
+            ? { classification: serializeClassification(c.classification) }
+            : undefined,
+  };
+}
+
+function serializeBlanks(blanks: Blank[]) {
+  return blanks
+    .map((b) => ({ accept: b.accept.split("|").map((s) => s.trim()).filter(Boolean) }))
+    .filter((b) => b.accept.length > 0);
+}
+function serializePairs(pairs: Pair[]) {
+  return pairs
+    .filter((p) => p.left.trim() && p.right.trim())
+    .map((p) => ({
+      left: p.left.trim(),
+      right: p.right.trim(),
+      leftMedia: p.leftMedia ?? null,
+      rightMedia: p.rightMedia ?? null,
+    }));
+}
+function serializeClassification(c: ClassificationDraft) {
+  return {
+    categories: c.categories.map((x) => ({ id: x.id, label: x.label.trim() })),
+    cards: c.cards.map((x) => ({ id: x.id, text: x.text.trim(), categoryId: x.categoryId })),
+    partialCredit: c.partialCredit,
+  };
 }
 
 /**
@@ -298,6 +482,10 @@ const QuestionEditorItem = memo(
     onOpenMediaPicker,
     canChart,
     onLockedChart,
+    canClassify,
+    onLockedClassify,
+    canGroup,
+    onLockedGroup,
     errors = {},
   }: {
     q: Question;
@@ -318,6 +506,10 @@ const QuestionEditorItem = memo(
     onOpenMediaPicker: OpenMediaPicker;
     canChart: boolean;
     onLockedChart: () => void;
+    canClassify: boolean;
+    onLockedClassify: () => void;
+    canGroup: boolean;
+    onLockedGroup: () => void;
     errors?: Record<string, string>;
   }) => {
     const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
@@ -435,10 +627,18 @@ const QuestionEditorItem = memo(
               value={q.type}
               onChange={(e) => {
                 const newType = e.target.value;
-                // CHART is Ultra-only (interactive_chart): block the switch and
-                // open the upgrade modal instead.
+                // Premium/Ultra types (interactive_chart / interactive_classification
+                // / question_groups): block the switch and open the upgrade modal.
                 if (newType === "CHART" && !canChart) {
                   onLockedChart();
+                  return;
+                }
+                if (newType === "CLASSIFICATION" && !canClassify) {
+                  onLockedClassify();
+                  return;
+                }
+                if (newType === "GROUP" && !canGroup) {
+                  onLockedGroup();
                   return;
                 }
                 const patch: Partial<Question> = { type: newType };
@@ -453,22 +653,30 @@ const QuestionEditorItem = memo(
                     { text: "", isCorrect: false, media: null },
                   ];
                 }
+                // A GROUP must have at least one child to be editable/valid.
+                if (newType === "GROUP" && q.group.children.length === 0) patch.group = emptyGroup();
                 updateQuestion(qi, patch);
               }}
               sx={{ minWidth: 180 }}
             >
-              {QUESTION_TYPES.map((type) => (
-                <MenuItem key={type} value={type}>
-                  {type === "CHART" && !canChart ? (
-                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-                      <LockIcon size={15} sx={{ color: "warning.main" }} />
-                      {t(`teach.quiz.types.${type}`)}
-                    </Stack>
-                  ) : (
-                    t(`teach.quiz.types.${type}`)
-                  )}
-                </MenuItem>
-              ))}
+              {QUESTION_TYPES.map((type) => {
+                const locked =
+                  (type === "CHART" && !canChart) ||
+                  (type === "CLASSIFICATION" && !canClassify) ||
+                  (type === "GROUP" && !canGroup);
+                return (
+                  <MenuItem key={type} value={type}>
+                    {locked ? (
+                      <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
+                        <LockIcon size={15} sx={{ color: "warning.main" }} />
+                        {t(`teach.quiz.types.${type}`)}
+                      </Stack>
+                    ) : (
+                      t(`teach.quiz.types.${type}`)
+                    )}
+                  </MenuItem>
+                );
+              })}
             </ModernTextField>
             <ModernTextField
               label={t("teach.quiz.points")}
@@ -516,6 +724,35 @@ const QuestionEditorItem = memo(
               onOpenMediaPicker={onOpenMediaPicker}
               errors={errors}
             />
+          ) : q.type === "CLASSIFICATION" ? (
+            <Box>
+              {errors.classification ? (
+                <ModernAlert severity="error" sx={{ mb: 1.5 }}>
+                  {errors.classification}
+                </ModernAlert>
+              ) : null}
+              <ClassificationFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} />
+            </Box>
+          ) : q.type === "GROUP" ? (
+            <Box>
+              {errors.group ? (
+                <ModernAlert severity="error" sx={{ mb: 1.5 }}>
+                  {errors.group}
+                </ModernAlert>
+              ) : null}
+              <GroupFields
+                q={q}
+                qi={qi}
+                updateQuestion={updateQuestion}
+                t={t}
+                canClassify={canClassify}
+                onLockedClassify={onLockedClassify}
+                onOpenMathEditor={onOpenMathEditor}
+                canMedia={canMedia}
+                onLockedMedia={onLockedMedia}
+                onOpenMediaPicker={onOpenMediaPicker}
+              />
+            </Box>
           ) : (
             <>
               <Divider textAlign="left">
@@ -762,6 +999,34 @@ function fillBlankValid(q: Question): boolean {
   if (nums.length !== n) return false;
   const sorted = [...nums].sort((a, b) => a - b);
   return sorted.every((v, i) => v === i + 1);
+}
+
+/** A CLASSIFICATION draft is valid: ≥2 labelled categories, ≥1 card, every card
+ *  has text and points at an existing category. */
+function classificationValid(c: ClassificationDraft): boolean {
+  return (
+    c.categories.length >= 2 &&
+    c.categories.every((x) => x.label.trim() !== "") &&
+    c.cards.length >= 1 &&
+    c.cards.every(
+      (x) => x.text.trim() !== "" && c.categories.some((cat) => cat.id === x.categoryId),
+    )
+  );
+}
+
+/** A GROUP child draft is valid per its type (prompt + type-specific minimums). */
+function childValid(c: Question): boolean {
+  if (c.prompt.trim() === "") return false;
+  if (c.type === "FILL_BLANK")
+    return fillBlankValid(c) && c.blanks.every((b) => b.accept.trim() !== "");
+  if (c.type === "MATCHING")
+    return c.pairs.length >= 2 && c.pairs.every((p) => p.left.trim() !== "" && p.right.trim() !== "");
+  if (c.type === "CLASSIFICATION") return classificationValid(c.classification);
+  return (
+    c.options.length >= 2 &&
+    c.options.every((o) => o.text.trim() !== "") &&
+    c.options.some((o) => o.isCorrect)
+  );
 }
 
 /**
@@ -1190,6 +1455,412 @@ function MatchingFields({
   );
 }
 
+/** CLASSIFICATION editor (D-175): category bins + cards, each card → a category. */
+function ClassificationFields({
+  q,
+  qi,
+  updateQuestion,
+  t,
+}: {
+  q: Question;
+  qi: number;
+  updateQuestion: (qi: number, patch: Partial<Question>) => void;
+  t: TFn;
+}) {
+  const c = q.classification;
+  const setC = (patch: Partial<ClassificationDraft>) =>
+    updateQuestion(qi, { classification: { ...c, ...patch } });
+
+  // Raw textarea text per category, decoupled from the normalized card list so a
+  // trailing "," / ";" isn't swallowed while the cards are rebuilt each keystroke.
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const answersFor = (catId: string) =>
+    c.cards
+      .filter((cd) => cd.categoryId === catId)
+      .map((cd) => cd.text)
+      .join(", ");
+  const textFor = (catId: string) => texts[catId] ?? answersFor(catId);
+
+  // Split a category's textarea on comma/semicolon; trim; drop empties.
+  const splitAnswers = (raw: string) =>
+    raw
+      .split(/[,;]/)
+      .map((s) => s.trim())
+      .filter((s) => s !== "");
+
+  const addCat = () => setC({ categories: [...c.categories, { id: cid("cat"), label: "" }] });
+  const removeCat = (id: string) =>
+    setC({
+      categories: c.categories.filter((x) => x.id !== id),
+      cards: c.cards.filter((cd) => cd.categoryId !== id),
+    });
+
+  // Rebuild one category's cards from its textarea (ids reused by position to
+  // avoid churn); reassemble all cards in category order for stable output.
+  const setAnswers = (catId: string, raw: string) => {
+    setTexts((prev) => ({ ...prev, [catId]: raw }));
+    const existing = c.cards.filter((cd) => cd.categoryId === catId);
+    const rebuilt = splitAnswers(raw).map((text, i) => ({
+      id: existing[i]?.id ?? cid("card"),
+      text,
+      categoryId: catId,
+    }));
+    const cards = c.categories.flatMap((cat) =>
+      cat.id === catId ? rebuilt : c.cards.filter((cd) => cd.categoryId === cat.id),
+    );
+    setC({ cards });
+  };
+  return (
+    <Box>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
+        <Typography variant="caption">{t("teach.quiz.classification.categoriesLabel")}</Typography>
+        <ModernHelpTooltip
+          title={t("teach.quiz.classification.hint")}
+          variant="info"
+          bare
+          ariaLabel={t("teach.quiz.classification.categoriesLabel")}
+        />
+      </Stack>
+      <Stack spacing={1.5}>
+        {c.categories.map((cat, i) => (
+          <Box
+            key={cat.id}
+            sx={{
+              border: 1,
+              borderColor: "divider",
+              borderRadius: `${tokens.radius.sm}px`,
+              p: 1.25,
+            }}
+          >
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
+              <NumberBadge n={i + 1} />
+              <ModernTextField
+                value={cat.label}
+                onChange={(e) =>
+                  setC({
+                    categories: c.categories.map((x) =>
+                      x.id === cat.id ? { ...x, label: e.target.value } : x,
+                    ),
+                  })
+                }
+                placeholder={t("teach.quiz.classification.categoryPlaceholder")}
+                size="small"
+                fullWidth
+              />
+              <IconButton
+                size="small"
+                color="error"
+                disabled={c.categories.length <= 2}
+                onClick={() => removeCat(cat.id)}
+              >
+                <TrashIcon size={18} />
+              </IconButton>
+            </Stack>
+            <ModernTextField
+              value={textFor(cat.id)}
+              onChange={(e) => setAnswers(cat.id, e.target.value)}
+              placeholder={t("teach.quiz.classification.answersPlaceholder")}
+              size="small"
+              fullWidth
+              kind="textarea"
+              minRows={2}
+            />
+            <Typography
+              variant="caption"
+              sx={{ display: "block", mt: 0.5, textAlign: "right", color: "text.secondary" }}
+            >
+              {t("teach.quiz.classification.answerCount", {
+                count: c.cards.filter((cd) => cd.categoryId === cat.id).length,
+              })}
+            </Typography>
+          </Box>
+        ))}
+        <Box>
+          <ModernButton
+            buttonVariant="ghost"
+            size="small"
+            startIcon={<PlusIcon size={16} />}
+            onClick={addCat}
+          >
+            {t("teach.quiz.classification.addCategory")}
+          </ModernButton>
+        </Box>
+      </Stack>
+
+      <Box
+        sx={{
+          mt: 1.5,
+          display: "flex",
+          alignItems: "center",
+          gap: 0.5,
+          px: 1.5,
+          py: 0.5,
+          borderRadius: `${tokens.radius.sm}px`,
+          bgcolor: "primary.50",
+        }}
+      >
+        <FormControlLabel
+          sx={{ mr: 0.5 }}
+          control={
+            <Switch
+              size="small"
+              checked={c.partialCredit}
+              onChange={(e) => setC({ partialCredit: e.target.checked })}
+            />
+          }
+          label={
+            <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
+              {t("teach.quiz.classification.partialCredit")}
+            </Typography>
+          }
+        />
+        <ModernHelpTooltip
+          title={t("teach.quiz.classification.partialCreditHint")}
+          variant="info"
+          bare
+          ariaLabel={t("teach.quiz.classification.partialCredit")}
+        />
+      </Box>
+    </Box>
+  );
+}
+
+/** GROUP editor (D-175): shared stimulus + child sub-exercises (nested editors). */
+function GroupFields({
+  q,
+  qi,
+  updateQuestion,
+  t,
+  canClassify,
+  onLockedClassify,
+  onOpenMathEditor,
+  canMedia,
+  onLockedMedia,
+  onOpenMediaPicker,
+}: {
+  q: Question;
+  qi: number;
+  updateQuestion: (qi: number, patch: Partial<Question>) => void;
+  t: TFn;
+  canClassify: boolean;
+  onLockedClassify: () => void;
+  onOpenMathEditor: (
+    currentValue: string,
+    onConfirm: (newValue: string) => void,
+    inputElement: HTMLTextAreaElement | HTMLInputElement | null,
+  ) => void;
+  canMedia: boolean;
+  onLockedMedia: () => void;
+  onOpenMediaPicker: OpenMediaPicker;
+}) {
+  const g = q.group;
+  const setG = (patch: Partial<GroupDraft>) => updateQuestion(qi, { group: { ...g, ...patch } });
+  const updateChild = (ci: number, patch: Partial<Question>) =>
+    setG({ children: g.children.map((c, i) => (i === ci ? { ...c, ...patch } : c)) });
+
+  return (
+    <Box>
+      <ModernTextField
+        label={t("teach.quiz.group.stimulusLabel")}
+        value={g.stimulus}
+        onChange={(e) => setG({ stimulus: e.target.value })}
+        placeholder={t("teach.quiz.group.stimulusPlaceholder")}
+        fullWidth
+        kind="textarea"
+        minRows={2}
+        helperText={t("teach.quiz.group.stimulusHint")}
+      />
+
+      <Stack spacing={1.5} sx={{ mt: 1.5 }}>
+        {g.children.map((child, ci) => {
+          return (
+            <Box
+              key={child.childId ?? ci}
+              sx={{
+                border: 1,
+                borderColor: "divider",
+                borderRadius: `${tokens.radius.sm}px`,
+                p: 1.5,
+                display: "flex",
+                flexDirection: "column",
+                gap: 1.25,
+              }}
+            >
+              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                <NumberBadge n={ci + 1} />
+                <Typography variant="body2" sx={{ fontWeight: 700, flex: 1 }}>
+                  {t("teach.quiz.group.subExercise", { number: ci + 1 })}
+                </Typography>
+                <IconButton
+                  size="small"
+                  color="error"
+                  disabled={g.children.length <= 1}
+                  onClick={() => setG({ children: g.children.filter((_, i) => i !== ci) })}
+                >
+                  <TrashIcon size={18} />
+                </IconButton>
+              </Stack>
+
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                <ModernTextField
+                  select
+                  label={t("teach.quiz.questionType")}
+                  value={child.type}
+                  onChange={(e) => {
+                    const newType = e.target.value;
+                    if (newType === "CLASSIFICATION" && !canClassify) {
+                      onLockedClassify();
+                      return;
+                    }
+                    updateChild(ci, { type: newType });
+                  }}
+                  size="small"
+                  sx={{ minWidth: 170 }}
+                >
+                  {GROUP_CHILD_TYPES.map((type) => (
+                    <MenuItem key={type} value={type}>
+                      {type === "CLASSIFICATION" && !canClassify ? (
+                        <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
+                          <LockIcon size={15} sx={{ color: "warning.main" }} />
+                          {t(`teach.quiz.types.${type}`)}
+                        </Stack>
+                      ) : (
+                        t(`teach.quiz.types.${type}`)
+                      )}
+                    </MenuItem>
+                  ))}
+                </ModernTextField>
+                <ModernTextField
+                  label={t("teach.quiz.points")}
+                  type="number"
+                  value={child.points}
+                  onChange={(e) => updateChild(ci, { points: Math.max(1, Number(e.target.value)) })}
+                  size="small"
+                  sx={{ width: 110 }}
+                />
+              </Stack>
+
+              <ModernTextField
+                label={t("teach.quiz.prompt")}
+                value={child.prompt}
+                onChange={(e) => updateChild(ci, { prompt: e.target.value })}
+                required
+                fullWidth
+                size="small"
+                kind="textarea"
+                minRows={1}
+              />
+              <MathPreview text={child.prompt} />
+
+              {child.type === "FILL_BLANK" ? (
+                <FillBlankFields q={child} qi={ci} updateQuestion={updateChild} t={t} />
+              ) : child.type === "MATCHING" ? (
+                <MatchingFields
+                  q={child}
+                  qi={ci}
+                  updateQuestion={updateChild}
+                  t={t}
+                  onOpenMathEditor={onOpenMathEditor}
+                  canMedia={canMedia}
+                  onLockedMedia={onLockedMedia}
+                  onOpenMediaPicker={onOpenMediaPicker}
+                />
+              ) : child.type === "CLASSIFICATION" ? (
+                <ClassificationFields q={child} qi={ci} updateQuestion={updateChild} t={t} />
+              ) : (
+                <Stack spacing={1}>
+                  <Typography variant="caption" color="text.secondary">
+                    {child.type === "MULTIPLE_CHOICE"
+                      ? t("teach.quiz.optionsLabelMulti")
+                      : t("teach.quiz.optionsLabelSingle")}
+                  </Typography>
+                  {child.options.map((o, oi) => (
+                    <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                      {child.type === "MULTIPLE_CHOICE" ? (
+                        <Checkbox
+                          checked={o.isCorrect}
+                          onChange={(e) =>
+                            updateChild(ci, {
+                              options: child.options.map((x, j) =>
+                                j === oi ? { ...x, isCorrect: e.target.checked } : x,
+                              ),
+                            })
+                          }
+                          sx={{ p: 0.5 }}
+                        />
+                      ) : (
+                        <Radio
+                          checked={o.isCorrect}
+                          onChange={() =>
+                            updateChild(ci, {
+                              options: child.options.map((x, j) => ({
+                                ...x,
+                                isCorrect: j === oi,
+                              })),
+                            })
+                          }
+                          sx={{ p: 0.5 }}
+                        />
+                      )}
+                      <ModernTextField
+                        value={o.text}
+                        onChange={(e) =>
+                          updateChild(ci, {
+                            options: child.options.map((x, j) =>
+                              j === oi ? { ...x, text: e.target.value } : x,
+                            ),
+                          })
+                        }
+                        placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                        size="small"
+                        fullWidth
+                      />
+                      <IconButton
+                        size="small"
+                        color="error"
+                        disabled={child.options.length <= 2}
+                        onClick={() =>
+                          updateChild(ci, { options: child.options.filter((_, j) => j !== oi) })
+                        }
+                      >
+                        <TrashIcon size={18} />
+                      </IconButton>
+                    </Stack>
+                  ))}
+                  <Box>
+                    <ModernButton
+                      buttonVariant="ghost"
+                      size="small"
+                      startIcon={<PlusIcon size={16} />}
+                      onClick={() =>
+                        updateChild(ci, {
+                          options: [...child.options, { text: "", isCorrect: false, media: null }],
+                        })
+                      }
+                    >
+                      {t("teach.quiz.addOption")}
+                    </ModernButton>
+                  </Box>
+                </Stack>
+              )}
+            </Box>
+          );
+        })}
+        <Box>
+          <ModernButton
+            buttonVariant="ghost"
+            size="small"
+            startIcon={<PlusIcon size={16} />}
+            onClick={() => setG({ children: [...g.children, emptyChild()] })}
+          >
+            {t("teach.quiz.group.addChild")}
+          </ModernButton>
+        </Box>
+      </Stack>
+    </Box>
+  );
+}
+
 // Memoized for the same reason as BlockEditor: avoid re-rendering the quiz
 // builder on every metadata keystroke in the parent lesson editor.
 function QuizEditor({
@@ -1235,9 +1906,16 @@ function QuizEditor({
   const { allowed: canRandomPool } = useFeature(FEATURES.QUIZ_RANDOM_POOL);
   const { allowed: canMedia } = useFeature(FEATURES.QUIZ_MEDIA);
   const { allowed: canChart } = useFeature(FEATURES.INTERACTIVE_CHART);
+  const { allowed: canClassify } = useFeature(FEATURES.INTERACTIVE_CLASSIFICATION);
+  const { allowed: canGroup } = useFeature(FEATURES.QUESTION_GROUPS);
   const { openUpgrade } = useEntitlements();
   const onLockedMedia = useCallback(() => openUpgrade(FEATURES.QUIZ_MEDIA), [openUpgrade]);
   const onLockedChart = useCallback(() => openUpgrade(FEATURES.INTERACTIVE_CHART), [openUpgrade]);
+  const onLockedClassify = useCallback(
+    () => openUpgrade(FEATURES.INTERACTIVE_CLASSIFICATION),
+    [openUpgrade],
+  );
+  const onLockedGroup = useCallback(() => openUpgrade(FEATURES.QUESTION_GROUPS), [openUpgrade]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1390,58 +2068,7 @@ function QuizEditor({
             loadedShuffleQ = !!json.data.shuffleQuestions;
             loadedShuffleO = !!json.data.shuffleOptions;
             if (videoMode) loadedEnabled = (json.data.questions?.length ?? 0) > 0;
-            loadedQuestions = json.data.questions.map(
-              (q: {
-                prompt: string;
-                type: string;
-                points: number;
-                explanation: string | null;
-                atSeconds: number | null;
-                mediaUrl?: string | null;
-                mediaKind?: string | null;
-                options: {
-                  text: string;
-                  isCorrect: boolean;
-                  mediaUrl?: string | null;
-                  mediaKind?: string | null;
-                }[];
-                data: {
-                  blanks?: { accept: string[] }[];
-                  pairs?: { left: string; right: string; leftMedia?: Media; rightMedia?: Media }[];
-                  matchPartial?: boolean;
-                  chart?: unknown;
-                } | null;
-              }) => ({
-                prompt: q.prompt,
-                type: q.type,
-                points: q.points,
-                explanation: q.explanation ?? "",
-                atSeconds: q.atSeconds != null ? String(q.atSeconds) : "",
-                media: toMedia(q.mediaUrl, q.mediaKind),
-                options: q.options.map((o) => ({
-                  text: o.text,
-                  isCorrect: Boolean(o.isCorrect),
-                  media: toMedia(o.mediaUrl, o.mediaKind),
-                })),
-                blanks: q.data?.blanks?.length
-                  ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
-                  : [{ accept: "" }],
-                pairs:
-                  q.data?.pairs && q.data.pairs.length >= 2
-                    ? q.data.pairs.map((p) => ({
-                        left: p.left,
-                        right: p.right,
-                        leftMedia: p.leftMedia ?? null,
-                        rightMedia: p.rightMedia ?? null,
-                      }))
-                    : [
-                        { left: "", right: "", leftMedia: null, rightMedia: null },
-                        { left: "", right: "", leftMedia: null, rightMedia: null },
-                      ],
-                matchPartial: q.data?.matchPartial ?? true,
-                chart: q.data?.chart ? normalizeChartData(q.data.chart) : emptyChartData(),
-              }),
-            );
+            loadedQuestions = (json.data.questions as WireQuestion[]).map(mapWireQuestion);
 
             if (loadedQuestions.length === 0) {
               loadedQuestions = [emptyQuestion()];
@@ -1537,6 +2164,15 @@ function QuizEditor({
         }
       }
       if (q1.type === "CHART" && JSON.stringify(q1.chart) !== JSON.stringify(q2.chart)) {
+        return true;
+      }
+      if (
+        q1.type === "CLASSIFICATION" &&
+        JSON.stringify(q1.classification) !== JSON.stringify(q2.classification)
+      ) {
+        return true;
+      }
+      if (q1.type === "GROUP" && JSON.stringify(q1.group) !== JSON.stringify(q2.group)) {
         return true;
       }
     }
@@ -1688,6 +2324,8 @@ function QuizEditor({
             ],
             matchPartial: true,
             chart: emptyChartData(),
+            classification: emptyClassification(),
+            group: emptyGroup(),
           }),
         );
 
@@ -1714,35 +2352,9 @@ function QuizEditor({
   // the bank later never touches this quiz.
   const addFromBank = useCallback(
     (picked: BankQuestionFull[]) => {
-      const mapped: Question[] = picked.map((q) => ({
-        prompt: q.prompt,
-        type: q.type,
-        points: q.points,
-        explanation: q.explanation ?? "",
-        atSeconds: "",
-        media: toMedia(q.mediaUrl, q.mediaKind),
-        options: q.options.map((o) => ({
-          text: o.text,
-          isCorrect: Boolean(o.isCorrect),
-          media: toMedia(o.mediaUrl, o.mediaKind),
-        })),
-        blanks: q.data?.blanks?.length
-          ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
-          : [{ accept: "" }],
-        pairs: q.data?.pairs?.length
-          ? q.data.pairs.map((p) => ({
-              left: p.left,
-              right: p.right,
-              leftMedia: p.leftMedia ?? null,
-              rightMedia: p.rightMedia ?? null,
-            }))
-          : [
-              { left: "", right: "", leftMedia: null, rightMedia: null },
-              { left: "", right: "", leftMedia: null, rightMedia: null },
-            ],
-        matchPartial: q.data?.matchPartial ?? true,
-        chart: q.data?.chart ? normalizeChartData(q.data.chart) : emptyChartData(),
-      }));
+      // Bank questions share the wire question shape (+ CLASSIFICATION/GROUP data),
+      // so the load mapper handles every type uniformly.
+      const mapped: Question[] = picked.map((q) => mapWireQuestion(q as unknown as WireQuestion));
       // Replace a single empty starter question; otherwise append.
       setQuestions((qs) => {
         const isStarter =
@@ -1843,6 +2455,16 @@ function QuizEditor({
           if (issues.length > 0) {
             valErrors[`q_${qi}_chart`] = issues.join(", ");
           }
+        } else if (q.type === "CLASSIFICATION") {
+          if (!classificationValid(q.classification)) {
+            valErrors[`q_${qi}_classification`] = t("teach.quiz.classification.invalid");
+          }
+        } else if (q.type === "GROUP") {
+          if (q.group.children.length < 1) {
+            valErrors[`q_${qi}_group`] = t("teach.quiz.group.childrenMin");
+          } else if (!q.group.children.every(childValid)) {
+            valErrors[`q_${qi}_group`] = t("teach.quiz.group.childInvalid");
+          }
         } else {
           if (q.options.length < 2) {
             valErrors[`q_${qi}_options`] = t("teach.quiz.validation.optionsMin");
@@ -1892,7 +2514,11 @@ function QuizEditor({
             mediaUrl: q.media?.url ?? null,
             mediaKind: q.media?.kind ?? null,
             options:
-              q.type === "FILL_BLANK" || q.type === "MATCHING" || q.type === "CHART"
+              q.type === "FILL_BLANK" ||
+              q.type === "MATCHING" ||
+              q.type === "CHART" ||
+              q.type === "CLASSIFICATION" ||
+              q.type === "GROUP"
                 ? []
                 : q.options.map((o) => ({
                     text: o.text,
@@ -1902,31 +2528,21 @@ function QuizEditor({
                   })),
             data:
               q.type === "FILL_BLANK"
-                ? {
-                    blanks: q.blanks
-                      .map((b) => ({
-                        accept: b.accept
-                          .split("|")
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      }))
-                      .filter((b) => b.accept.length > 0),
-                  }
+                ? { blanks: serializeBlanks(q.blanks) }
                 : q.type === "MATCHING"
-                  ? {
-                      pairs: q.pairs
-                        .filter((p) => p.left.trim() && p.right.trim())
-                        .map((p) => ({
-                          left: p.left.trim(),
-                          right: p.right.trim(),
-                          leftMedia: p.leftMedia ?? null,
-                          rightMedia: p.rightMedia ?? null,
-                        })),
-                      matchPartial: q.matchPartial,
-                    }
+                  ? { pairs: serializePairs(q.pairs), matchPartial: q.matchPartial }
                   : q.type === "CHART"
                     ? { chart: toWireChart(q.chart) }
-                    : undefined,
+                    : q.type === "CLASSIFICATION"
+                      ? { classification: serializeClassification(q.classification) }
+                      : q.type === "GROUP"
+                        ? {
+                            group: {
+                              stimulus: q.group.stimulus.trim() || undefined,
+                              children: q.group.children.map(serializeChild),
+                            },
+                          }
+                        : undefined,
           })),
         }),
       });
@@ -2252,6 +2868,10 @@ function QuizEditor({
                 onOpenMediaPicker={handleOpenMediaPicker}
                 canChart={canChart}
                 onLockedChart={onLockedChart}
+                canClassify={canClassify}
+                onLockedClassify={onLockedClassify}
+                canGroup={canGroup}
+                onLockedGroup={onLockedGroup}
                 errors={qErrors}
               />
             );

@@ -10,6 +10,8 @@ import {
   BlankIcon,
   MatchIcon,
   PieIcon,
+  FolderIcon,
+  StackIcon,
   type IconProps,
 } from "@/components/icons";
 
@@ -31,6 +33,8 @@ export const QUESTION_TYPE_META: Record<
   FILL_BLANK: { palette: "success", Icon: BlankIcon },
   MATCHING: { palette: "error", Icon: MatchIcon },
   CHART: { palette: "warning", Icon: PieIcon },
+  CLASSIFICATION: { palette: "secondary", Icon: FolderIcon },
+  GROUP: { palette: "info", Icon: StackIcon },
 };
 
 /** Soft-tinted square holding a question type's icon; tilts on hover (reduced-motion-gated). */

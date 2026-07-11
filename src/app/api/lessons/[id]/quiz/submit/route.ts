@@ -8,6 +8,8 @@ import { getLimit, requireWithin } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { gradeChart, type ChartData } from "@/lib/chart-question";
+import { gradeClassification, type ClassificationData } from "@/lib/classification-question";
+import { gradeGroup, groupAnswerKey, type GroupData } from "@/lib/group-question";
 import { isExamQuiz, parseServed } from "@/lib/quiz-exam";
 import { RateLimitError } from "@/lib/rate-limit";
 import { quizSubmitSchema } from "@/lib/validation";
@@ -73,6 +75,8 @@ export async function POST(req: NextRequest, { params }: Params) {
         pairs?: { left: string; right: string }[];
         matchPartial?: boolean;
         chart?: ChartData;
+        classification?: ClassificationData;
+        group?: GroupData;
       };
 
       // Fill-in-the-blank: every blank must match one of its accepted answers
@@ -140,6 +144,45 @@ export async function POST(req: NextRequest, { params }: Params) {
             xLabels: data.chart.xLabels ?? null,
             tolerance: data.chart.tolerance ?? 2,
           },
+          explanation: q.explanation,
+        };
+      }
+
+      // Classification (D-175): answers[qid][i] is a JSON-encoded placement
+      // {"card","cat"}. Card-based grading; partial credit per teacher config.
+      if (q.type === "CLASSIFICATION" && data.classification) {
+        const g = gradeClassification(data.classification, given);
+        const got = q.points * g.fraction;
+        earned += got;
+        return {
+          questionId: q.id,
+          correct: g.correct,
+          earned: got,
+          points: q.points,
+          correctOptionIds: [] as string[],
+          // Answer key for the review overlay (each card's correct category).
+          correctClassification: {
+            categories: data.classification.categories,
+            cards: data.classification.cards.map((c) => ({ id: c.id, categoryId: c.categoryId })),
+          },
+          explanation: q.explanation,
+        };
+      }
+
+      // Group (D-175): a composite of heterogeneous children. Each child's answers
+      // live under the composite wire key "<qid>::<childId>"; grade per-child and
+      // sum. q.points was stored as Σ child points (see the PUT route), so the
+      // top-of-loop `totalPoints += q.points` is already the group's total.
+      if (q.type === "GROUP" && data.group) {
+        const g = gradeGroup(data.group, (childId) => answers[groupAnswerKey(q.id, childId)] ?? []);
+        earned += g.earned;
+        return {
+          questionId: q.id,
+          correct: g.correct,
+          earned: g.earned,
+          points: q.points,
+          correctOptionIds: [] as string[],
+          group: { children: g.children },
           explanation: q.explanation,
         };
       }

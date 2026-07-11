@@ -31,6 +31,13 @@ import {
   type PublicChartData,
 } from "@/lib/chart-question";
 import MatchingField from "./MatchingField";
+import ClassificationField from "./ClassificationField";
+import GroupField from "./GroupField";
+import {
+  parseClassificationAnswers,
+  type PublicClassificationData,
+} from "@/lib/classification-question";
+import { groupAnswerKey, type LeafResult, type PublicGroupData } from "@/lib/group-question";
 import { useRouter } from "nextjs-toploader/app";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -62,6 +69,9 @@ interface QuestionData {
   // CHART (D-141): learners get the stripped public shape; owner preview gets
   // the full authoring payload (normalized by publicChart below).
   chart?: PublicChartData | ChartData;
+  // CLASSIFICATION / GROUP (D-175): learners get the stripped public shape.
+  classification?: PublicClassificationData;
+  group?: PublicGroupData;
 }
 interface Question {
   id: string;
@@ -102,6 +112,13 @@ interface QResult {
     xLabels: string[] | null;
     tolerance: number;
   };
+  // CLASSIFICATION answer key: each card's correct category.
+  correctClassification?: {
+    categories: { id: string; label: string }[];
+    cards: { id: string; categoryId: string }[];
+  };
+  // GROUP: per-child grading detail.
+  group?: { children: LeafResult[] };
   explanation: string | null;
 }
 
@@ -293,11 +310,13 @@ export default function QuizRunner({
     [isActive, lessonId],
   );
 
-  // Replace a question's whole answer array (CHART serializes all parts at once).
-  const setWhole = useCallback(
-    (q: Question, values: string[]) => {
+  // Replace the whole answer array stored under an arbitrary key. CHART/
+  // CLASSIFICATION serialize all parts at once (key = question id); GROUP children
+  // use the composite key "<qid>::<childId>".
+  const setByKey = useCallback(
+    (key: string, values: string[]) => {
       setAnswers((prev) => {
-        const updated = { ...prev, [q.id]: values };
+        const updated = { ...prev, [key]: values };
         if (isActive) {
           localStorage.setItem(`quiz_answers_${lessonId}`, JSON.stringify(updated));
         }
@@ -306,6 +325,7 @@ export default function QuizRunner({
     },
     [isActive, lessonId],
   );
+  const setWhole = useCallback((q: Question, values: string[]) => setByKey(q.id, values), [setByKey]);
 
   const submit = useCallback(
     async (currentAnswers = answersRef.current, force = false) => {
@@ -344,6 +364,33 @@ export default function QuizRunner({
             if (pub?.tasks.labels) {
               const parts = chartPartsFrom(pub, selected);
               if (parts.some((p) => !p.label)) {
+                setError(t("courses.quiz.unansweredError"));
+                return;
+              }
+            }
+          } else if (q.type === "CLASSIFICATION") {
+            const total = q.data?.classification?.cards.length ?? 0;
+            if (parseClassificationAnswers(selected).size < total) {
+              setError(t("courses.quiz.unansweredError"));
+              return;
+            }
+          } else if (q.type === "GROUP") {
+            const kids = q.data?.group?.children ?? [];
+            for (const child of kids) {
+              const sub = currentAnswers[groupAnswerKey(q.id, child.id)] ?? [];
+              let done = true;
+              if (child.type === "FILL_BLANK") {
+                const n = child.payload.blankCount ?? 0;
+                done = Array.from({ length: n }).every((_, i) => (sub[i] ?? "").trim() !== "");
+              } else if (child.type === "MATCHING") {
+                done = (child.payload.lefts ?? []).every((_, i) => (sub[i] ?? "") !== "");
+              } else if (child.type === "CLASSIFICATION") {
+                const total = child.payload.classification?.cards.length ?? 0;
+                done = parseClassificationAnswers(sub).size >= total;
+              } else {
+                done = sub.length > 0;
+              }
+              if (!done) {
                 setError(t("courses.quiz.unansweredError"));
                 return;
               }
@@ -697,6 +744,8 @@ export default function QuizRunner({
                 select={select}
                 setIndexed={setIndexed}
                 setWhole={setWhole}
+                setByKey={setByKey}
+                answers={answers}
                 t={t}
                 result={result}
               />
@@ -832,6 +881,8 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   select,
   setIndexed,
   setWhole,
+  setByKey,
+  answers,
   t,
   result,
 }: {
@@ -843,6 +894,8 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   select: (q: Question, optionId: string, trueFalseVal?: "true" | "false" | "") => void;
   setIndexed: (q: Question, index: number, value: string) => void;
   setWhole: (q: Question, values: string[]) => void;
+  setByKey: (key: string, values: string[]) => void;
+  answers: Record<string, string[]>;
   t: (key: string, values?: Record<string, string | number>) => string;
   result: SubmitResult | null;
 }) {
@@ -984,6 +1037,31 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               );
             })()}
           </Box>
+        ) : q.type === "CLASSIFICATION" ? (
+          q.data?.classification ? (
+            <ClassificationField
+              categories={q.data.classification.categories}
+              cards={q.data.classification.cards}
+              value={selected}
+              disabled={disabled}
+              onChange={(vals) => setWhole(q, vals)}
+              correctCards={r?.correctClassification?.cards ?? null}
+              t={t}
+            />
+          ) : null
+        ) : q.type === "GROUP" ? (
+          q.data?.group ? (
+            <GroupField
+              groupId={q.id}
+              stimulus={q.data.group.stimulus}
+              childrenList={q.data.group.children}
+              answers={answers}
+              disabled={disabled}
+              setByKey={setByKey}
+              childResults={r?.group?.children ?? null}
+              t={t}
+            />
+          ) : null
         ) : q.type === "TRUE_FALSE" ? (
           <Stack spacing={2} sx={{ mt: 1 }}>
             {q.options.map((o) => {

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CHART_KINDS } from "@/lib/chart-question";
+import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
 import { ADMIN_AUDIT_ACTIONS } from "@/configs/admin-audit-actions";
 
@@ -114,6 +115,8 @@ export const QUESTION_TYPES = [
   "FILL_BLANK",
   "MATCHING",
   "CHART",
+  "CLASSIFICATION",
+  "GROUP",
 ] as const;
 // How a lesson is marked complete. See `src/lib/lesson-completion.ts` for which
 // rules apply to which lesson type + per-rule defaults.
@@ -300,23 +303,123 @@ const chartDataSchema = z
       issue("labels must be unique across series and distractors", ["distractors"]);
   });
 
+// Extracted field schemas (reused by the top-level question `data` and by GROUP
+// children so the two never drift).
+const blanksField = z.array(z.object({ accept: z.array(z.string().trim().min(1)).min(1) }));
+const pairsField = z.array(
+  z.object({
+    left: z.string().trim().min(1),
+    right: z.string().trim().min(1),
+    leftMedia: pairMediaSchema,
+    rightMedia: pairMediaSchema,
+  }),
+);
+
+// ── CLASSIFICATION (drag-and-drop into bins, D-175) ──
+// Whole config lives in data.classification: categories + cards + the answer key
+// (each card's categoryId). See src/lib/classification-question.ts for the types.
+const classificationDataSchema = z
+  .object({
+    categories: z
+      .array(z.object({ id: z.string().min(1), label: z.string().trim().min(1) }))
+      .min(2)
+      .max(12),
+    cards: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1),
+            text: z.string().trim().min(1).optional(),
+            categoryId: z.string().min(1),
+            ...mediaFields,
+          })
+          .superRefine(mediaRefine),
+      )
+      .min(1)
+      .max(60),
+    partialCredit: z.boolean().default(true),
+  })
+  .superRefine((c, ctx) => {
+    const issue = (message: string, path: (string | number)[]) =>
+      ctx.addIssue({ code: "custom", message, path });
+    const catIds = c.categories.map((x) => x.id);
+    if (new Set(catIds).size !== catIds.length) issue("category ids must be unique", ["categories"]);
+    const cardIds = c.cards.map((x) => x.id);
+    if (new Set(cardIds).size !== cardIds.length) issue("card ids must be unique", ["cards"]);
+    const known = new Set(catIds);
+    c.cards.forEach((card, i) => {
+      if (!known.has(card.categoryId))
+        issue("card references an unknown category", ["cards", i, "categoryId"]);
+      if (!card.text && !card.mediaUrl) issue("card needs text or media", ["cards", i]);
+    });
+  });
+
+// The prompt must mark each blank with <1>..<n>, each exactly once.
+function fillBlankMarkersOk(prompt: string, n: number): boolean {
+  const nums = [...prompt.matchAll(/<(\d+)>/g)].map((m) => Number(m[1]));
+  const sorted = [...nums].sort((a, b) => a - b);
+  return nums.length === n && sorted.every((v, i) => v === i + 1);
+}
+
+// ── GROUP (composite: shared stimulus + heterogeneous children, D-175) ──
+// Each child is a leaf question of another type; its options live inline in JSON
+// (not the QuestionOption table). See src/lib/group-question.ts for the types.
+const leafChildSchema = z
+  .object({
+    id: z.string().min(1),
+    type: z.enum(GROUP_CHILD_TYPES),
+    prompt: z.string().trim().min(1, "prompt is required"),
+    points: z.number().int().positive().default(1),
+    explanation: z.string().trim().min(1).optional(),
+    options: z.array(quizOptionSchema).default([]),
+    data: z
+      .object({
+        blanks: blanksField.optional(),
+        pairs: pairsField.optional(),
+        matchPartial: z.boolean().optional(),
+        classification: classificationDataSchema.optional(),
+      })
+      .optional(),
+  })
+  .superRefine((child, ctx) => {
+    if (child.type === "FILL_BLANK") {
+      if (!child.data?.blanks || child.data.blanks.length < 1)
+        ctx.addIssue({ code: "custom", message: "at least 1 blank required", path: ["data", "blanks"] });
+      else if (!fillBlankMarkersOk(child.prompt, child.data.blanks.length))
+        ctx.addIssue({
+          code: "custom",
+          message: "prompt must contain markers <1>..<n> matching the blanks, each once",
+          path: ["prompt"],
+        });
+    } else if (child.type === "MATCHING") {
+      if (!child.data?.pairs || child.data.pairs.length < 2)
+        ctx.addIssue({ code: "custom", message: "at least 2 pairs required", path: ["data", "pairs"] });
+    } else if (child.type === "CLASSIFICATION") {
+      if (!child.data?.classification)
+        ctx.addIssue({
+          code: "custom",
+          message: "classification config required",
+          path: ["data", "classification"],
+        });
+    } else if (child.options.length < 2) {
+      ctx.addIssue({ code: "custom", message: "at least 2 options required", path: ["options"] });
+    }
+  });
+const groupDataSchema = z.object({
+  stimulus: z.string().trim().min(1).max(20000).optional(),
+  children: z.array(leafChildSchema).min(1, "at least 1 sub-exercise required").max(20),
+});
+
 // Exported so course-backup-schema.ts can validate a question's `data` payload
 // on restore without duplicating the blanks/pairs/chart shape here.
 export const questionDataSchema = z
   .object({
-    blanks: z.array(z.object({ accept: z.array(z.string().trim().min(1)).min(1) })).optional(),
-    pairs: z
-      .array(
-        z.object({
-          left: z.string().trim().min(1),
-          right: z.string().trim().min(1),
-          leftMedia: pairMediaSchema,
-          rightMedia: pairMediaSchema,
-        }),
-      )
-      .optional(),
+    blanks: blanksField.optional(),
+    pairs: pairsField.optional(),
     matchPartial: z.boolean().optional(),
     chart: chartDataSchema.optional(),
+    classification: classificationDataSchema.optional(),
+    group: groupDataSchema.optional(),
   })
   .optional();
 
@@ -369,6 +472,20 @@ const quizQuestionSchema = z
           message: "chart config required",
           path: ["data", "chart"],
         });
+    } else if (q.type === "CLASSIFICATION") {
+      if (!q.data?.classification)
+        ctx.addIssue({
+          code: "custom",
+          message: "classification config required",
+          path: ["data", "classification"],
+        });
+    } else if (q.type === "GROUP") {
+      if (!q.data?.group || q.data.group.children.length < 1)
+        ctx.addIssue({
+          code: "custom",
+          message: "at least 1 sub-exercise required",
+          path: ["data", "group"],
+        });
     } else if (q.options.length < 2) {
       ctx.addIssue({ code: "custom", message: "at least 2 options required", path: ["options"] });
     }
@@ -390,19 +507,49 @@ export const quizSchema = z.object({
 // True when any question, answer, or matching pair carries an image/video —
 // used to gate saving behind the quiz_media feature (D-140). Removing media
 // (none present) is never gated, matching the module_access_lock pattern.
+type MediaLeaf = {
+  mediaUrl?: string | null;
+  options?: { mediaUrl?: string | null }[];
+  data?: {
+    pairs?: { leftMedia?: unknown; rightMedia?: unknown }[];
+    classification?: { cards?: { mediaUrl?: string | null }[] };
+  } | null;
+};
+function leafUsesMedia(q: MediaLeaf): boolean {
+  return (
+    !!q.mediaUrl ||
+    (q.options ?? []).some((o) => !!o.mediaUrl) ||
+    (q.data?.pairs ?? []).some((p) => !!p.leftMedia || !!p.rightMedia) ||
+    (q.data?.classification?.cards ?? []).some((c) => !!c.mediaUrl)
+  );
+}
 export function questionsUseMedia(
-  questions: {
-    mediaUrl?: string | null;
-    options?: { mediaUrl?: string | null }[];
-    data?: { pairs?: { leftMedia?: unknown; rightMedia?: unknown }[] } | null;
-  }[],
+  questions: (MediaLeaf & { type?: string; data?: (MediaLeaf["data"] & { group?: { children?: MediaLeaf[] } }) | null })[],
 ): boolean {
   return questions.some(
     (q) =>
-      !!q.mediaUrl ||
-      (q.options ?? []).some((o) => !!o.mediaUrl) ||
-      (q.data?.pairs ?? []).some((p) => !!p.leftMedia || !!p.rightMedia),
+      leafUsesMedia(q) ||
+      (q.type === "GROUP" && (q.data?.group?.children ?? []).some((c) => leafUsesMedia(c))),
   );
+}
+
+// True when any question is a drag-and-drop CLASSIFICATION (top-level or inside a
+// GROUP child) — used to gate saving behind interactive_classification (D-175).
+export function questionsUseClassification(
+  questions: { type?: string; data?: { group?: { children?: { type?: string }[] } } | null }[],
+): boolean {
+  return questions.some(
+    (q) =>
+      q.type === "CLASSIFICATION" ||
+      (q.type === "GROUP" &&
+        (q.data?.group?.children ?? []).some((c) => c.type === "CLASSIFICATION")),
+  );
+}
+
+// True when any question is a composite GROUP — used to gate saving behind
+// question_groups (D-175).
+export function questionsUseGroup(questions: { type?: string }[]): boolean {
+  return questions.some((q) => q.type === "GROUP");
 }
 
 // True when any question is an interactive CHART — used to gate saving behind
@@ -445,7 +592,9 @@ const bankQuestionRefine = (
   q: { type: string; data?: unknown; options: unknown[] },
   ctx: z.RefinementCtx,
 ) => {
-  const data = q.data as { blanks?: unknown[]; pairs?: unknown[]; chart?: unknown } | undefined;
+  const data = q.data as
+    | { blanks?: unknown[]; pairs?: unknown[]; chart?: unknown; classification?: unknown; group?: { children?: unknown[] } }
+    | undefined;
   if (q.type === "FILL_BLANK") {
     if (!data?.blanks || data.blanks.length < 1)
       ctx.addIssue({
@@ -463,6 +612,20 @@ const bankQuestionRefine = (
   } else if (q.type === "CHART") {
     if (!data?.chart)
       ctx.addIssue({ code: "custom", message: "chart config required", path: ["data", "chart"] });
+  } else if (q.type === "CLASSIFICATION") {
+    if (!data?.classification)
+      ctx.addIssue({
+        code: "custom",
+        message: "classification config required",
+        path: ["data", "classification"],
+      });
+  } else if (q.type === "GROUP") {
+    if (!data?.group || (data.group.children ?? []).length < 1)
+      ctx.addIssue({
+        code: "custom",
+        message: "at least 1 sub-exercise required",
+        path: ["data", "group"],
+      });
   } else if (q.options.length < 2) {
     ctx.addIssue({ code: "custom", message: "at least 2 options required", path: ["options"] });
   }

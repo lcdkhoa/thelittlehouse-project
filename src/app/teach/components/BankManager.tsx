@@ -36,6 +36,10 @@ import ChartQuestionFields, {
   toWireChart,
 } from "./ChartQuestionFields";
 
+// The bank editor does not yet author CLASSIFICATION/GROUP (D-175) — those are
+// created directly inside a quiz. Hide them from the bank type pickers.
+const BANK_TYPES = QUESTION_TYPES.filter((t) => t !== "CLASSIFICATION" && t !== "GROUP");
+
 interface Option {
   text: string;
   isCorrect: boolean;
@@ -247,7 +251,7 @@ export default function BankManager() {
           sx={{ minWidth: 200 }}
         >
           <MenuItem value="">{t("teach.bank.allTypes")}</MenuItem>
-          {QUESTION_TYPES.map((qt) => (
+          {BANK_TYPES.map((qt) => (
             <MenuItem key={qt} value={qt}>
               {t(`teach.quiz.types.${qt}`)}
             </MenuItem>
@@ -507,7 +511,7 @@ function QuestionDialog({
               }}
               fullWidth
             >
-              {QUESTION_TYPES.map((qt) => (
+              {BANK_TYPES.map((qt) => (
                 <MenuItem key={qt} value={qt}>
                   {qt === "CHART" && !canChart ? (
                     <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>

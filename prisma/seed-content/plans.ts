@@ -254,6 +254,26 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "interactive_classification",
+    name: "Câu hỏi kéo-thả phân loại",
+    category: "Soạn thảo",
+    icon: "CategoryOutlined",
+    order: 22,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
+  {
+    key: "question_groups",
+    name: "Câu hỏi nhóm (nhiều bài con dùng chung đề)",
+    category: "Soạn thảo",
+    icon: "AccountTreeOutlined",
+    order: 23,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -284,6 +304,8 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     co_teachers_per_course: { enabled: true, value: "1" },
     live_sessions: { enabled: true },
     quiz_media: { enabled: true },
+    interactive_classification: { enabled: true },
+    question_groups: { enabled: true },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -307,6 +329,8 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     live_sessions: { enabled: true },
     quiz_media: { enabled: true },
     interactive_chart: { enabled: true },
+    interactive_classification: { enabled: true },
+    question_groups: { enabled: true },
     course_backup_restore: { enabled: true },
   },
 };

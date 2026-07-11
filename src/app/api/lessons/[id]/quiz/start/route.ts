@@ -8,6 +8,8 @@ import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { RateLimitError } from "@/lib/rate-limit";
 import { stripChart, type ChartData } from "@/lib/chart-question";
+import { stripClassification, type ClassificationData } from "@/lib/classification-question";
+import { stripGroup, type GroupData } from "@/lib/group-question";
 import { drawServed, isExamQuiz, type ServedEntry } from "@/lib/quiz-exam";
 
 export const runtime = "nodejs";
@@ -95,6 +97,18 @@ export async function POST(req: NextRequest, { params }: Params) {
       if (q.type === "CHART") {
         const d = (q.data ?? {}) as { chart?: ChartData };
         return { ...base, options: [], data: d.chart ? { chart: stripChart(d.chart) } : null };
+      }
+      if (q.type === "CLASSIFICATION") {
+        const d = (q.data ?? {}) as { classification?: ClassificationData };
+        return {
+          ...base,
+          options: [],
+          data: d.classification ? { classification: stripClassification(d.classification) } : null,
+        };
+      }
+      if (q.type === "GROUP") {
+        const d = (q.data ?? {}) as { group?: GroupData };
+        return { ...base, options: [], data: d.group ? { group: stripGroup(d.group) } : null };
       }
       // Choice types: options in served order, answer key stripped.
       const opts = s.optionIds

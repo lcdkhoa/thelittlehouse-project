@@ -7,7 +7,18 @@ import { requireFeature } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { stripChart, type ChartData } from "@/lib/chart-question";
-import { questionsUseChart, questionsUseMedia, quizSchema } from "@/lib/validation";
+import {
+  stripClassification,
+  type ClassificationData,
+} from "@/lib/classification-question";
+import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
+import {
+  questionsUseChart,
+  questionsUseClassification,
+  questionsUseGroup,
+  questionsUseMedia,
+  quizSchema,
+} from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -68,12 +79,23 @@ export async function GET(req: NextRequest, { params }: Params) {
           blanks?: { accept: string[] }[];
           pairs?: { left: string; right: string; leftMedia?: PairMedia; rightMedia?: PairMedia }[];
           chart?: ChartData;
+          classification?: ClassificationData;
+          group?: GroupData;
         };
         if (q.type === "FILL_BLANK") {
           return { ...base, data: { blankCount: d.blanks?.length ?? 0 } };
         }
         if (q.type === "CHART") {
           return { ...base, data: d.chart ? { chart: stripChart(d.chart) } : null };
+        }
+        if (q.type === "CLASSIFICATION") {
+          return {
+            ...base,
+            data: d.classification ? { classification: stripClassification(d.classification) } : null,
+          };
+        }
+        if (q.type === "GROUP") {
+          return { ...base, data: d.group ? { group: stripGroup(d.group) } : null };
         }
         if (q.type === "MATCHING") {
           const pairs = d.pairs ?? [];
@@ -136,6 +158,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // gate when the payload contains a CHART question; a CHART-free save is free.
     if (questionsUseChart(data.questions)) await requireFeature(req, FEATURES.INTERACTIVE_CHART);
 
+    // Drag-and-drop classification (top-level or inside a group) is premium+
+    // (interactive_classification, D-175); composite GROUP questions are premium+
+    // (question_groups). Only gate when the payload actually contains them.
+    if (questionsUseClassification(data.questions))
+      await requireFeature(req, FEATURES.INTERACTIVE_CLASSIFICATION);
+    if (questionsUseGroup(data.questions)) await requireFeature(req, FEATURES.QUESTION_GROUPS);
+
     const examFields = {
       timeLimitSeconds:
         data.timeLimitSeconds != null && data.timeLimitSeconds > 0 ? data.timeLimitSeconds : null,
@@ -173,7 +202,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
                 prompt: q.prompt,
                 type: q.type,
                 explanation: q.explanation,
-                points: q.points,
+                // A GROUP's points are the sum of its children's (its own `points`
+                // field is meaningless) — store the computed total so stats/gradebook
+                // that read Question.points stay correct.
+                points:
+                  q.type === "GROUP" && q.data?.group
+                    ? groupPoints(q.data.group as GroupData)
+                    : q.points,
                 sortOrder: qi,
                 atSeconds: q.atSeconds ?? null,
                 data: q.data ? (q.data as Prisma.InputJsonValue) : Prisma.JsonNull,
