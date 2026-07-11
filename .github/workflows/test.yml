@@ -15,6 +15,14 @@ jobs:
   unit:
     name: Lint & Unit
     runs-on: ubuntu-latest
+    env:
+      # prisma.config.ts eagerly resolves DIRECT_URL just to load the config,
+      # even for `prisma generate` (needed by `npm ci`'s postinstall hook and
+      # the db:generate step below). Unit tests mock the Prisma client
+      # (`vi.mock("@/lib/prisma", ...)`) so no real database is ever touched
+      # here — this is a placeholder, not a real connection.
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,6 +58,15 @@ jobs:
   e2e:
     name: E2E (Playwright)
     runs-on: ubuntu-latest
+    env:
+      # prisma.config.ts eagerly resolves DIRECT_URL just to load the config,
+      # even for `prisma generate` (needed by `npm ci`'s postinstall hook and
+      # the db:generate step below) — so this must be set job-wide, not just
+      # on the Playwright step. Provide a test DB + secrets via repo/environment
+      # secrets to enable the fixme'd flows; falls back to a placeholder so
+      # `npm ci`/db:generate and the DB-free smokes still work without them.
+      DATABASE_URL: ${{ secrets.TEST_DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/postgres' }}
+      DIRECT_URL: ${{ secrets.TEST_DIRECT_URL || 'postgresql://postgres:postgres@localhost:5432/postgres' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,11 +78,6 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Run Playwright
         continue-on-error: true # smokes need a running app + DB; ramp-up phase
-        env:
-          # Provide a test DB + secrets via repo/environment secrets to enable
-          # the fixme'd flows. Without them, only DB-free smokes are meaningful.
-          DATABASE_URL: ${{ secrets.TEST_DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.TEST_DIRECT_URL }}
         run: npm run test:e2e
       - name: Upload Playwright report
         if: always()
