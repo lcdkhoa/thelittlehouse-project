@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Chip, FormControlLabel, MenuItem, Stack, Switch, Typography } from "@mui/material";
+import { FormControlLabel, MenuItem, Stack, Typography } from "@mui/material";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
+import ModernToggle from "@/components/ModernToggle";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
@@ -155,12 +158,12 @@ export default function DiscountFormDialog({
       maxWidth="sm"
       footer={
         <>
-          <Button onClick={onClose} color="inherit" disabled={busy}>
+          <ModernButton buttonVariant="ghost" onClick={onClose} disabled={busy}>
             {t("admin.plans.cancel")}
-          </Button>
-          <Button onClick={save} variant="contained" disabled={busy || !canSave}>
+          </ModernButton>
+          <ModernButton buttonVariant="primary" onClick={save} disabled={busy || !canSave}>
             {t("admin.plans.save")}
-          </Button>
+          </ModernButton>
         </>
       }
     >
@@ -244,12 +247,10 @@ export default function DiscountFormDialog({
           </Typography>
           <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
             {plans.map((p) => (
-              <Chip
+              <ModernChip
                 key={p.key}
                 label={p.name}
-                size="small"
-                color={form.planKeys.includes(p.key) ? "primary" : "default"}
-                variant={form.planKeys.includes(p.key) ? "filled" : "outlined"}
+                tone={form.planKeys.includes(p.key) ? "brand" : "neutral"}
                 onClick={() => setForm({ ...form, planKeys: toggle(form.planKeys, p.key) })}
               />
             ))}
@@ -265,12 +266,10 @@ export default function DiscountFormDialog({
           </Typography>
           <Stack direction="row" spacing={1}>
             {(["MONTH", "YEAR"] as const).map((i) => (
-              <Chip
+              <ModernChip
                 key={i}
                 label={t(`admin.discounts.interval${i === "MONTH" ? "Month" : "Year"}`)}
-                size="small"
-                color={form.intervals.includes(i) ? "primary" : "default"}
-                variant={form.intervals.includes(i) ? "filled" : "outlined"}
+                tone={form.intervals.includes(i) ? "brand" : "neutral"}
                 onClick={() => setForm({ ...form, intervals: toggle(form.intervals, i) })}
               />
             ))}
@@ -316,7 +315,7 @@ export default function DiscountFormDialog({
 
         <FormControlLabel
           control={
-            <Switch
+            <ModernToggle
               checked={form.isActive}
               onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
             />

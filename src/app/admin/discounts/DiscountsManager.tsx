@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import AddIcon from "@mui/icons-material/Add";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/DeleteOutlined";
-import { Box, Button, Chip, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { bcp47, formatVnd } from "@/utils/format";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import ConfirmDialog from "../plans/ConfirmDialog";
 import DiscountFormDialog, { type DiscountData, type PlanOption } from "./DiscountFormDialog";
 
@@ -69,13 +69,7 @@ export default function DiscountsManager({
       renderFn: (d) => (
         <>
           {d.kind === "AUTO" ? (
-            <Chip
-              size="small"
-              color="secondary"
-              variant="outlined"
-              label={t("admin.discounts.kindAuto")}
-              sx={{ fontWeight: 700 }}
-            />
+            <ModernChip tone="son" label={t("admin.discounts.kindAuto")} />
           ) : (
             <Typography variant="body2" sx={{ fontFamily: "var(--font-mono)", fontWeight: 700 }}>
               {d.code}
@@ -115,14 +109,12 @@ export default function DiscountsManager({
         ) : (
           <Stack direction="row" spacing={0.5} sx={{ flexWrap: "wrap", gap: 0.5 }}>
             {d.planKeys.map((k) => (
-              <Chip key={k} size="small" variant="outlined" label={planName(k)} />
+              <ModernChip key={k} tone="neutral" label={planName(k)} />
             ))}
             {d.intervals.map((i) => (
-              <Chip
+              <ModernChip
                 key={i}
-                size="small"
-                variant="outlined"
-                color="info"
+                tone="info"
                 label={t(`admin.discounts.interval${i === "MONTH" ? "Month" : "Year"}`)}
               />
             ))}
@@ -166,14 +158,9 @@ export default function DiscountsManager({
       align: "center",
       renderFn: (d) =>
         d.isActive ? (
-          <Chip
-            size="small"
-            variant="outlined"
-            color="success"
-            label={t("admin.discounts.active")}
-          />
+          <ModernChip tone="success" label={t("admin.discounts.active")} />
         ) : (
-          <Chip size="small" color="warning" label={t("admin.discounts.inactive")} />
+          <ModernChip tone="warning" label={t("admin.discounts.inactive")} />
         ),
     },
     {
@@ -187,7 +174,7 @@ export default function DiscountsManager({
             aria-label={t("admin.discounts.edit")}
             onClick={() => setDialog({ open: true, initial: d })}
           >
-            <EditIcon fontSize="small" />
+            <PencilIcon size={16} />
           </IconButton>
           <Tooltip title={d.orderCount > 0 ? t("admin.discounts.inUse") : ""}>
             <span>
@@ -197,7 +184,7 @@ export default function DiscountsManager({
                 disabled={d.orderCount > 0}
                 onClick={() => setConfirm(d)}
               >
-                <DeleteIcon fontSize="small" />
+                <TrashIcon size={16} />
               </IconButton>
             </span>
           </Tooltip>
@@ -211,9 +198,13 @@ export default function DiscountsManager({
       <Paper sx={{ p: 2 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
           <Typography variant="h6">{t("admin.discounts.listTitle")}</Typography>
-          <Button startIcon={<AddIcon />} onClick={() => setDialog({ open: true, initial: null })}>
+          <ModernButton
+            buttonVariant="primary"
+            startIcon={<PlusIcon size={16} />}
+            onClick={() => setDialog({ open: true, initial: null })}
+          >
             {t("admin.discounts.newDiscount")}
-          </Button>
+          </ModernButton>
         </Box>
         <ModernTable<DiscountData>
           columns={columns}

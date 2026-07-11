@@ -2,20 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import AddIcon from "@mui/icons-material/Add";
-import EditIcon from "@mui/icons-material/Edit";
-import DeleteIcon from "@mui/icons-material/DeleteOutlined";
-import {
-  Box,
-  Button,
-  Chip,
-  IconButton,
-  MenuItem,
-  Paper,
-  Stack,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { Box, IconButton, MenuItem, Paper, Stack, Typography } from "@mui/material";
 import {
   FEATURE_CATEGORY_ORDER,
   FEATURE_REGISTRY,
@@ -26,7 +13,11 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { formatVnd } from "@/utils/format";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import ModernTextField from "@/components/ModernTextField";
 import ModernToggle from "@/components/ModernToggle";
+import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
 import ConfirmDialog from "./ConfirmDialog";
 import PlanFormDialog, { type PlanData } from "./PlanFormDialog";
 
@@ -191,7 +182,7 @@ export default function PlansManager({
     }
     if (f.valueType === "number") {
       return (
-        <TextField
+        <ModernTextField
           type="number"
           size="small"
           sx={{ width: 88 }}
@@ -204,7 +195,7 @@ export default function PlansManager({
       );
     }
     return (
-      <TextField
+      <ModernTextField
         select
         size="small"
         sx={{ minWidth: 100 }}
@@ -218,7 +209,7 @@ export default function PlansManager({
             {o}
           </MenuItem>
         ))}
-      </TextField>
+      </ModernTextField>
     );
   }
 
@@ -250,9 +241,9 @@ export default function PlansManager({
       align: "center",
       renderFn: (p) =>
         p.isActive ? (
-          <Chip size="small" variant="outlined" color="success" label={t("admin.plans.pActive")} />
+          <ModernChip tone="success" label={t("admin.plans.pActive")} />
         ) : (
-          <Chip size="small" color="warning" label={t("admin.plans.inactive")} />
+          <ModernChip tone="warning" label={t("admin.plans.inactive")} />
         ),
     },
     {
@@ -266,14 +257,14 @@ export default function PlansManager({
             aria-label={t("admin.plans.edit")}
             onClick={() => setPlanDialog({ open: true, initial: p })}
           >
-            <EditIcon fontSize="small" />
+            <PencilIcon size={16} />
           </IconButton>
           <IconButton
             size="small"
             aria-label={t("admin.plans.delete")}
             onClick={() => setConfirm({ id: p.id, message: t("admin.plans.confirmDeletePlan") })}
           >
-            <DeleteIcon fontSize="small" />
+            <TrashIcon size={16} />
           </IconButton>
         </>
       ),
@@ -308,12 +299,13 @@ export default function PlansManager({
       <Paper sx={{ p: 2 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
           <Typography variant="h6">{t("admin.plans.plans")}</Typography>
-          <Button
-            startIcon={<AddIcon />}
+          <ModernButton
+            buttonVariant="primary"
+            startIcon={<PlusIcon size={16} />}
             onClick={() => setPlanDialog({ open: true, initial: null })}
           >
             {t("admin.plans.newPlan")}
-          </Button>
+          </ModernButton>
         </Box>
         <ModernTable<PlanData>
           columns={planColumns}
