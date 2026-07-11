@@ -89,4 +89,6 @@ export type IconName =
   | "more-vert"
   | "monitor"
   | "credit-card"
-  | "log-out";
+  | "log-out"
+  | "ban"
+  | "tag";

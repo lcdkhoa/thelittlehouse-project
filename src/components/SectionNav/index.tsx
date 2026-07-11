@@ -1,8 +1,10 @@
 "use client";
 
-import { Box, Button, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ReactNode } from "react";
+import ModernButton from "@/components/ModernButton";
 import { tokens } from "@/styles/color";
 
 // ─── SectionNav — top sub-nav for an app area with sibling pages ─────────────
@@ -14,6 +16,8 @@ import { tokens } from "@/styles/color";
 export interface SectionNavItem {
   href: string;
   label: string;
+  /** Optional leading icon (e.g. a custom `@/components/icons` glyph). */
+  icon?: ReactNode;
 }
 
 interface SectionNavProps {
@@ -53,16 +57,17 @@ export default function SectionNav({ scope, items }: SectionNavProps) {
           {items.map((it) => {
             const active = it.href === activeHref;
             return (
-              <Button
+              <ModernButton
                 key={it.href}
                 component={Link}
                 href={it.href}
                 size="small"
-                variant={active ? "contained" : "text"}
+                buttonVariant={active ? "primary" : "ghost"}
+                startIcon={it.icon}
                 sx={active ? undefined : { color: "text.secondary" }}
               >
                 {it.label}
-              </Button>
+              </ModernButton>
             );
           })}
         </Stack>

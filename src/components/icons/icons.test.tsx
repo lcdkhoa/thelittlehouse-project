@@ -76,6 +76,8 @@ import MoreVertIcon from "./MoreVertIcon";
 import MonitorIcon from "./MonitorIcon";
 import CreditCardIcon from "./CreditCardIcon";
 import LogOutIcon from "./LogOutIcon";
+import BanIcon from "./BanIcon";
+import TagIcon from "./TagIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -440,5 +442,37 @@ describe("icon batch L (account)", () => {
         BATCH_K.length +
         BATCH_L.length,
     ).toBe(76);
+  });
+});
+
+const BATCH_M: Array<[string, IconComp, string]> = [
+  ["ban", BanIcon, "m6.5 17.5 11-11"],
+  ["tag", TagIcon, "M12.5 3.5H6a2 2 0 0 0-2 2v6.5"],
+];
+
+describe("icon batch M (admin)", () => {
+  it.each(BATCH_M)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 78 across thirteen batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length +
+        BATCH_K.length +
+        BATCH_L.length +
+        BATCH_M.length,
+    ).toBe(78);
   });
 });
