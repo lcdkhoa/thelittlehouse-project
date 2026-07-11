@@ -1,7 +1,5 @@
 "use client";
 
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import {
   Avatar,
   Box,
@@ -15,6 +13,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
+import { ChevronIcon, GraduationCapIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface CourseRow {
@@ -155,7 +154,7 @@ export default function CourseCommunicationsSection() {
                         color: "text.secondary",
                       }}
                     >
-                      <SchoolOutlinedIcon />
+                      <GraduationCapIcon />
                     </Avatar>
                   )}
                   <Box sx={{ minWidth: 0 }}>
@@ -180,7 +179,7 @@ export default function CourseCommunicationsSection() {
                   value={val}
                   onChange={(e) => handleSelectChange(course.id, e)}
                   size="small"
-                  IconComponent={KeyboardArrowDownIcon}
+                  IconComponent={ChevronIcon}
                   sx={{
                     minWidth: 160,
                     borderRadius: "10px",

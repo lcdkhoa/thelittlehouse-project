@@ -1,11 +1,12 @@
 "use client";
 
-import { Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { Box, CircularProgress, Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { QRCodeSVG } from "qrcode.react";
 import { useCallback, useEffect, useState } from "react";
 import { DEFAULT_ROUTE } from "@/configs/constants";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 
@@ -116,15 +117,15 @@ export default function QrLogin() {
       ) : null}
 
       {phase === "expired" ? (
-        <Button variant="outlined" onClick={create}>
+        <ModernButton buttonVariant="secondary" onClick={create}>
           {t("auth.qr.expiredRetry")}
-        </Button>
+        </ModernButton>
       ) : null}
 
       {phase === "error" ? (
-        <Button variant="outlined" onClick={create}>
+        <ModernButton buttonVariant="secondary" onClick={create}>
           {t("auth.qr.retry")}
-        </Button>
+        </ModernButton>
       ) : null}
     </Stack>
   );

@@ -3,11 +3,12 @@ import { getRequestBrand } from "@/brands/server";
 import "server-only";
 
 import type { Metadata } from "next";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import { Button, Paper, Stack, Typography } from "@mui/material";
+import { Paper, Stack, Typography } from "@mui/material";
 import PaymentSection from "@/components/Auth/PaymentSection";
+import ModernButton from "@/components/ModernButton";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import { GraduationCapIcon } from "@/components/icons";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getCurrentUser } from "@/lib/auth";
@@ -45,20 +46,20 @@ export default async function AccountSubscriptionPage() {
           sx={{ p: 6, borderRadius: `${tokens.radius.md}px`, textAlign: "center" }}
         >
           <Stack spacing={2} sx={{ alignItems: "center" }}>
-            <SchoolOutlinedIcon sx={{ fontSize: 48, color: "text.secondary" }} />
+            <GraduationCapIcon size={48} sx={{ color: "text.secondary" }} />
             <Typography variant="h6" sx={{ fontWeight: 700 }}>
               {t("account.payment.studentTitle")}
             </Typography>
             <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 460 }}>
               {t("account.payment.studentBody")}
             </Typography>
-            <Button
-              variant="contained"
+            <ModernButton
+              buttonVariant="primary"
               href="/courses"
-              sx={{ mt: 1, py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px`, fontWeight: 600 }}
+              sx={{ mt: 1, py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px` }}
             >
               {t("account.payment.browseCourses")}
-            </Button>
+            </ModernButton>
           </Stack>
         </Paper>
       </PageContainer>

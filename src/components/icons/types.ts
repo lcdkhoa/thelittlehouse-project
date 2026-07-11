@@ -86,4 +86,7 @@ export type IconName =
   | "italic"
   | "bullet-list"
   | "numbered-list"
-  | "more-vert";
+  | "more-vert"
+  | "monitor"
+  | "credit-card"
+  | "log-out";

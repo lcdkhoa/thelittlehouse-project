@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Button, CircularProgress, Link as MuiLink, Stack } from "@mui/material";
+import { Box, CircularProgress, Link as MuiLink, Stack } from "@mui/material";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
@@ -8,6 +8,7 @@ import { useBrand } from "@/brands/BrandContext";
 import QrLogin from "@/components/Auth/QrLogin";
 import SocialButtons from "@/components/Auth/SocialButtons";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import ModernTextField from "@/components/ModernTextField";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -136,9 +137,9 @@ export default function LoginForm() {
               fullWidth
             />
           ) : null}
-          <Button
+          <ModernButton
             type="submit"
-            variant="contained"
+            buttonVariant="primary"
             size="large"
             disabled={pending}
             fullWidth
@@ -151,7 +152,7 @@ export default function LoginForm() {
               : mode === "password"
                 ? t("common.signIn")
                 : t("auth.login.sendMagicLink")}
-          </Button>
+          </ModernButton>
         </Stack>
       </Box>
 

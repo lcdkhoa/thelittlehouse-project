@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import CreditCardOutlinedIcon from "@mui/icons-material/CreditCardOutlined";
-import { Box, Button, Card, CardContent, Paper, Stack, Typography } from "@mui/material";
+import { Box, Card, CardContent, Paper, Stack, Typography } from "@mui/material";
+import ModernButton from "@/components/ModernButton";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import { CreditCardIcon, CrownIcon } from "@/components/icons";
 import OrderStatusChip from "@/components/OrderStatusChip";
 import PlanIcon from "@/components/PlanIcon";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -46,6 +47,7 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
     mounted ? formatDate(isoString, locale, { withTime: true }) : "";
 
   const daysLeft = remainingDays();
+  const isUltra = userTier === "ultra";
 
   // Order-history columns (fixed 10-row list → no pagination). Custom cells via
   // renderFn keep the mono order code, uppercase plan, right-aligned amount, and
@@ -111,13 +113,17 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
                 sx={{
                   p: 2,
                   borderRadius: `${tokens.radius.sm}px`,
-                  bgcolor: "neutral.50",
+                  bgcolor: isUltra ? "warning.50" : "neutral.50",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <PlanIcon tier={userTier} size={40} />
+                {isUltra ? (
+                  <CrownIcon size={40} sx={{ color: "warning.main" }} />
+                ) : (
+                  <PlanIcon tier={userTier} size={40} />
+                )}
               </Box>
               <Stack spacing={0.5}>
                 <Typography
@@ -143,15 +149,15 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
                 )}
               </Stack>
             </Stack>
-            <Button
-              variant="contained"
+            <ModernButton
+              buttonVariant="primary"
               href="/pricing"
-              sx={{ py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px`, fontWeight: 600 }}
+              sx={{ py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px` }}
             >
               {userTier === "free"
                 ? t("account.payment.upgradeNow")
                 : t("account.payment.changePlan")}
-            </Button>
+            </ModernButton>
           </Stack>
         </CardContent>
       </Card>
@@ -171,7 +177,7 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
           }}
         >
           <Stack spacing={2} sx={{ alignItems: "center" }}>
-            <CreditCardOutlinedIcon sx={{ fontSize: 48, color: "text.secondary" }} />
+            <CreditCardIcon size={48} sx={{ color: "text.secondary" }} />
             <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
               {t("account.payment.noOrders")}
             </Typography>
