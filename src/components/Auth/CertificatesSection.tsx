@@ -1,22 +1,12 @@
 "use client";
 
-import EmojiEventsOutlinedIcon from "@mui/icons-material/EmojiEventsOutlined";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
-import {
-  Avatar,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Divider,
-  Paper,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { Avatar, Box, CircularProgress, Divider, Paper, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import { useEffect, useState } from "react";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import { MedalIcon, DownloadIcon, GraduationCapIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface EnrolledCourse {
@@ -95,7 +85,7 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
         }}
       >
         <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", py: 2 }}>
-          <SchoolOutlinedIcon sx={{ fontSize: 52, color: "text.secondary", mb: 2 }} />
+          <GraduationCapIcon size={52} sx={{ color: "text.secondary", mb: 2 }} />
           <Typography variant="h6" sx={{ mb: 1, fontWeight: 700 }}>
             {t("account.certificates.emptyTitle")}
           </Typography>
@@ -122,7 +112,7 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
         >
           <Box sx={{ px: 3, py: 2.5, bgcolor: "success.50" }}>
             <Stack sx={{ flexDirection: "row", alignItems: "center", gap: 1 }}>
-              <EmojiEventsOutlinedIcon sx={{ color: "success.main" }} />
+              <MedalIcon size={22} sx={{ color: "success.main" }} />
               <Typography variant="subtitle1" sx={{ fontWeight: 700, color: "success.main" }}>
                 {t("account.certificates.earnedTitle")} ({earned.length})
               </Typography>
@@ -149,7 +139,7 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
                   variant="rounded"
                   sx={{ width: 52, height: 52, flexShrink: 0 }}
                 >
-                  <SchoolOutlinedIcon />
+                  <GraduationCapIcon />
                 </Avatar>
 
                 {/* Info */}
@@ -175,36 +165,36 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
 
                 {/* Verify link */}
                 {course.code && (
-                  <Button
+                  <ModernButton
                     href={`/verify/${course.code}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    variant="text"
+                    buttonVariant="ghost"
                     size="small"
-                    sx={{ flexShrink: 0, borderRadius: "8px", textTransform: "none" }}
+                    sx={{ flexShrink: 0 }}
                   >
                     {t("account.certificates.verify")}
-                  </Button>
+                  </ModernButton>
                 )}
 
                 {/* Download button */}
-                <Button
+                <ModernButton
                   id={`cert-download-${course.id}`}
-                  variant="contained"
+                  buttonVariant="primary"
                   size="small"
                   startIcon={
                     downloadingId === course.id ? (
                       <CircularProgress size={14} color="inherit" />
                     ) : (
-                      <FileDownloadOutlinedIcon />
+                      <DownloadIcon size={16} />
                     )
                   }
                   disabled={downloadingId === course.id}
                   onClick={() => handleDownload(course.id)}
-                  sx={{ flexShrink: 0, borderRadius: "8px", textTransform: "none" }}
+                  sx={{ flexShrink: 0 }}
                 >
                   {t("account.certificates.download")}
-                </Button>
+                </ModernButton>
               </Box>
             ))}
           </Stack>
@@ -245,7 +235,7 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
                   variant="rounded"
                   sx={{ width: 52, height: 52, flexShrink: 0, opacity: 0.65 }}
                 >
-                  <SchoolOutlinedIcon />
+                  <GraduationCapIcon />
                 </Avatar>
                 <Box sx={{ flex: 1, minWidth: 0 }}>
                   <Typography
@@ -261,11 +251,10 @@ export default function CertificatesSection({ earnedOnly = false }: { earnedOnly
                     {course.title}
                   </Typography>
                 </Box>
-                <Chip
+                <ModernChip
+                  tone="neutral"
                   label={t("account.certificates.inProgress")}
-                  size="small"
-                  variant="outlined"
-                  sx={{ borderRadius: "6px", flexShrink: 0 }}
+                  sx={{ flexShrink: 0 }}
                 />
               </Box>
             ))}
