@@ -17,16 +17,16 @@ The owner locked two decisions (mirroring D-163/D-164):
 - **Scope = CORE:** swap MUI icon→custom, `Button`→`ModernButton`, `Chip`→`ModernChip`, MUI `Pagination`→`ModernPagination`; restyle chrome; both surfaces end MUI-icon-free. The `QuestionDialog` (create/edit form) gets in-place swaps only — its deep form layout recompose is a deferred TODO.
 - **Degree:**
   - **BankManager = recompose:** replace the `ModernTable` list with editorial **question cards** (`Paper radius.md`, `QuestionTypeIcon` tile from `questionTypeMeta`, prompt clamp 120, type+points, tags→`ModernChip`, hover-reveal edit/delete). Recompose the masthead (eyebrow + display title + usage chip + action buttons).
-  - **GradebookView = in-place:** keep `ModernTable` (it's a score matrix); only swap MUI icons/buttons/chips to Modern* primitives + add an eyebrow.
+  - **GradebookView = in-place:** keep `ModernTable` (it's a score matrix); only swap MUI icons/buttons/chips to Modern\* primitives + add an eyebrow.
 
 ## 2. Files in scope
 
-| Surface | File | Current MUI icons | Post-conversion |
-| --- | --- | --- | --- |
-| Bank list/CRUD | `BankManager.tsx` (623 L) | `AddOutlined`, `DeleteOutlined`, `EditOutlined`, `LockOutlined`, `UploadFileOutlined` | MUI-icon-free (use `PlusIcon`, `TrashIcon`, `PencilIcon`, `LockIcon`, `UploadIcon`) |
-| Bank picker | `BankPickerDialog.tsx` (222 L) | 0 (MUI `Button` ×2, `Chip` ×2, `Pagination` ×1) | `ModernButton` + `ModernChip` + `ModernPagination` — MUI-icon-free |
-| Gradebook | `GradebookView.tsx` (178 L) | `FileDownloadOutlined`, `LockOutlined` | MUI-icon-free (use new `DownloadIcon`, `LockIcon`) |
-| Pages | `teach/questions/page.tsx`, `teach/courses/[id]/gradebook/page.tsx` | 0 | Trivial server wrappers — leave as-is |
+| Surface        | File                                                                | Current MUI icons                                                                     | Post-conversion                                                                     |
+| -------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Bank list/CRUD | `BankManager.tsx` (623 L)                                           | `AddOutlined`, `DeleteOutlined`, `EditOutlined`, `LockOutlined`, `UploadFileOutlined` | MUI-icon-free (use `PlusIcon`, `TrashIcon`, `PencilIcon`, `LockIcon`, `UploadIcon`) |
+| Bank picker    | `BankPickerDialog.tsx` (222 L)                                      | 0 (MUI `Button` ×2, `Chip` ×2, `Pagination` ×1)                                       | `ModernButton` + `ModernChip` + `ModernPagination` — MUI-icon-free                  |
+| Gradebook      | `GradebookView.tsx` (178 L)                                         | `FileDownloadOutlined`, `LockOutlined`                                                | MUI-icon-free (use new `DownloadIcon`, `LockIcon`)                                  |
+| Pages          | `teach/questions/page.tsx`, `teach/courses/[id]/gradebook/page.tsx` | 0                                                                                     | Trivial server wrappers — leave as-is                                               |
 
 ## 3. New icons (BATCH_G)
 
@@ -38,10 +38,10 @@ Only **1 new icon** needed:
 
 Two new i18n keys for the header eyebrows:
 
-| Key | vi.ts (canonical) | en.ts (mirror) |
-| --- | --- | --- |
-| `teach.bank.eyebrow` | `"Ngân hàng"` | `"Question bank"` |
-| `teach.gradebook.eyebrow` | `"Sổ điểm"` | `"Gradebook"` |
+| Key                       | vi.ts (canonical) | en.ts (mirror)    |
+| ------------------------- | ----------------- | ----------------- |
+| `teach.bank.eyebrow`      | `"Ngân hàng"`     | `"Question bank"` |
+| `teach.gradebook.eyebrow` | `"Sổ điểm"`       | `"Gradebook"`     |
 
 ## 5. Component-level design
 
@@ -56,6 +56,7 @@ Two new i18n keys for the header eyebrows:
 ### 5.2 BankManager masthead (recompose)
 
 Lines 219–261 → recompose to:
+
 - **Eyebrow** above the h4 title: same inline style as GradebookView. Text: `t("teach.bank.eyebrow")`.
 - **Usage chip:** `<Chip color={...}>` → `<ModernChip tone={total>=limit ? "warning" : "neutral"}>`.
 - **Import docx button:** `<Button variant="outlined">` → `<ModernButton buttonVariant="secondary">` with `startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}`. Keeps `openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)`.
@@ -108,12 +109,14 @@ Already using `ModernTextField` — no change needed. Keep as-is.
 Three batches, batch+checkpoint, TDD, commit per task, owner eyeball each:
 
 ### Batch A — DownloadIcon + Gradebook (lowest risk, lightest)
+
 1. Add `DownloadIcon` to `@/components/icons` (+ barrel + update `IconName` type). Bring count to 50.
 2. `GradebookView.tsx`: export `Button` → `ModernButton secondary` + `DownloadIcon`/`LockIcon`; status `Chip` → `ModernChip tone="warning"`; add eyebrow. File → MUI-icon-free.
 3. Test: `GradebookView.test.tsx` — export button `data-variant="secondary"`, locked branch renders `LockIcon` when `GRADEBOOK_EXPORT` denied.
 4. i18n: add `teach.gradebook.eyebrow` to `vi.ts` + `en.ts`.
 
 ### Batch B — Bank masthead + list recompose (the weight)
+
 1. Masthead: eyebrow + usage `ModernChip` + Import `ModernButton secondary` + New `ModernButton primary`.
 2. List: remove `ModernTable` + columns; build editorial card list with `QuestionTypeIcon`, prompt clamp, type+points, tag `ModernChip`, hover-reveal actions.
 3. Pagination stays MUI `<Pagination>` (client-side, no icon import).
@@ -121,6 +124,7 @@ Three batches, batch+checkpoint, TDD, commit per task, owner eyeball each:
 5. i18n: add `teach.bank.eyebrow` to `vi.ts` + `en.ts`.
 
 ### Batch C — Bank dialogs + BankPickerDialog (in-place, → MUI-icon-free)
+
 1. `QuestionDialog` footer → `ModernButton` (cancel ghost / save primary); option delete → `TrashIcon`; add option → `ModernButton ghost` + `PlusIcon`; tag chips → `ModernChip`; CHART lock → `LockIcon`.
 2. Delete-confirm dialog footer → `ModernButton ghost` + MUI `Button color="error"`.
 3. `BankPickerDialog.tsx`: `Button` → `ModernButton`, `Chip` → `ModernChip`.

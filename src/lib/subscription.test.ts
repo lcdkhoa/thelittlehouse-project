@@ -69,7 +69,9 @@ describe("applySubscriptionForOrder", () => {
       expect.objectContaining({ where: { id: "o1" } }),
     );
     expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ type: "GRANT", toTier: "premium" }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ type: "GRANT", toTier: "premium" }),
+      }),
     );
     expect(invalidateEntitlements).toHaveBeenCalledOnce();
   });
@@ -84,7 +86,11 @@ describe("applySubscriptionForOrder", () => {
       interval: "MONTH",
       discountId: "d1",
     });
-    prismaMock.user.findUniqueOrThrow.mockResolvedValue({ id: "u1", tier: "free", tierExpiresAt: null });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "free",
+      tierExpiresAt: null,
+    });
 
     await applySubscriptionForOrder("o2", prismaMock);
 

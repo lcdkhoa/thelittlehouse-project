@@ -28,17 +28,20 @@ Full app UI rebuild for a teen (12–18) learning platform. **Palette unchanged 
 type, shape, motion, icons, component composition only. Approved direction "Playful Editorial".
 
 **Foundations (all SHIPPED + merged to master):**
+
 - **A — type + tokens:** fonts → Baloo 2 (`--font-display`) + Be Vietnam Pro (`--font-body`); radii enlarged, weights lightened (`src/styles/brand.config.ts`, `theme.ts`). Eyebrow role = body face uppercase + letter-spacing (mono retired from eyebrow).
 - **B — icon system:** custom 24×24 line-icons on `IconBase` at `src/components/icons/` (per-icon React components + barrel `index.ts`), `currentColor`, reduced-motion-gated animations. **Now 49 icons** after D-164.
 - **C — component restyles (4 batches):** `ModernButton`/`ModernChip`/`ModernTabs`/`ModernDialog`/`ModernSnackbar`/`ModernAlert`/`ModernTable`/`ModernEmptyState`/`ModernDropzone`/`LessonTypeIcon`.
 
 **Teacher-studio rollout (per-surface):**
+
 - **Surface 1 — course authoring (D-163):** ✅ SHIPPED + merged. Dashboard + `CourseEditor` shell + module tree + `LessonEditor` shell. Scope=core, degree=recompose.
 - **Surface 2 — quiz builder (D-164):** ✅ SHIPPED + merged (PR #1). `QuizEditor.tsx` + `questionTypeMeta.tsx`. Scope=core, degree=recompose shell + in-place deep. Added 8 icons (BATCH_F). Both `QuizEditor.tsx` & `ChartQuestionFields.tsx` MUI-icon-free.
 - **Surface 3 — bank + gradebook (D-165):** ⏳ THIS handoff — brainstorm done, spec/plan/exec pending.
 - Remaining after D-165: none major in teacher studio. **Deferred TODO:** full-scope recompose of the deep per-type editor LAYOUTS (FillBlank/Matching/Chart) inside the quiz builder.
 
 **Key primitives to reuse (don't fork; extend + ask):**
+
 - `ModernButton` (`src/components/ModernButton`): prop `buttonVariant` = `primary|secondary|ghost|son|straw` (NO `outline` — bordered style = **`secondary`**). Exposes `data-variant` on root (assert in tests). `withArrow` optional. Supports `component`/`target`/`rel` for links.
 - `ModernChip` (`src/components/ModernChip`): prop `tone` = `neutral|success|warning|error|info|son|ultra|brand`. Passes `onDelete` etc. through to MUI Chip.
 - `ModernTable` (`src/components/ModernTable`) + `ModernTableColumn` type — already used by GradebookView & BankManager.
@@ -50,12 +53,12 @@ type, shape, motion, icons, component composition only. Approved direction "Play
 
 ## 2. Recon of the D-165 surfaces (verified 2026-07-08)
 
-| Surface | File | Lines | MUI icons (all have custom equivalents) | Notes |
-| --- | --- | --- | --- | --- |
-| Question bank list/CRUD | `src/app/teach/components/BankManager.tsx` | 623 | `AddOutlined`(→Plus), `DeleteOutlined`(→Trash), `EditOutlined`(→Pencil), `LockOutlined`(→Lock), `UploadFileOutlined`(→Upload) | masthead + search/filter + **ModernTable list** + MUI `Pagination` + `QuestionDialog` (create/edit) + delete `ModernDialog` |
-| Bank picker (in QuizEditor) | `src/app/teach/components/BankPickerDialog.tsx` | 222 | 0 | MUI `Button`(2) + `Chip`(2) only |
-| Gradebook | `src/app/teach/components/GradebookView.tsx` | 178 | `FileDownloadOutlined`(→**new DownloadIcon**), `LockOutlined`(→Lock) | ALREADY uses `ModernTable` + `ModernBreadcrumb`; only export Button + status Chip + header need work |
-| pages | `teach/questions/page.tsx`(14), `teach/courses/[id]/gradebook/page.tsx`(45) | 0 | trivial server wrappers — leave |
+| Surface                     | File                                                                        | Lines | MUI icons (all have custom equivalents)                                                                                       | Notes                                                                                                                       |
+| --------------------------- | --------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Question bank list/CRUD     | `src/app/teach/components/BankManager.tsx`                                  | 623   | `AddOutlined`(→Plus), `DeleteOutlined`(→Trash), `EditOutlined`(→Pencil), `LockOutlined`(→Lock), `UploadFileOutlined`(→Upload) | masthead + search/filter + **ModernTable list** + MUI `Pagination` + `QuestionDialog` (create/edit) + delete `ModernDialog` |
+| Bank picker (in QuizEditor) | `src/app/teach/components/BankPickerDialog.tsx`                             | 222   | 0                                                                                                                             | MUI `Button`(2) + `Chip`(2) only                                                                                            |
+| Gradebook                   | `src/app/teach/components/GradebookView.tsx`                                | 178   | `FileDownloadOutlined`(→**new DownloadIcon**), `LockOutlined`(→Lock)                                                          | ALREADY uses `ModernTable` + `ModernBreadcrumb`; only export Button + status Chip + header need work                        |
+| pages                       | `teach/questions/page.tsx`(14), `teach/courses/[id]/gradebook/page.tsx`(45) | 0     | trivial server wrappers — leave                                                                                               |
 
 **Only ONE new icon needed:** `DownloadIcon` (gradebook CSV export) → BATCH_G.
 

@@ -237,24 +237,25 @@ await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });</cod
       <p>
         <strong>Cập nhật D-156:</strong> <code>AdminAuditLog</code> giờ là
         <strong>một bảng thống nhất</strong> cho mọi loại audit của admin, không chỉ user — nó có
-        thêm cột <code>resource</code> để phân biệt loại đối tượng bị tác động
-        (<code>user</code>, <code>plan</code>, <code>feature</code>, <code>discount</code>,
-        <code>order</code>, <code>certificate</code>, <code>plan_feature</code>,
-        <code>course</code>, <code>course_backup</code>), và hai cột tổng quát
-        <code>targetId</code>/<code>targetLabel</code> (trước đây là <code>targetUserId</code>/<code
-          >targetEmail</code
-        >, chỉ dùng được cho đối tượng là user). Bảng hẹp <code>CourseBackupAuditLog</code> (từng
-        ghi riêng lượt tải/khôi phục bản sao lưu khoá học) đã được gộp vào đây. Xem toàn bộ nhật ký
-        tại trang admin <code>/admin/audits</code> (<span class="file-ref"
+        thêm cột <code>resource</code> để phân biệt loại đối tượng bị tác động (<code>user</code>,
+        <code>plan</code>, <code>feature</code>, <code>discount</code>, <code>order</code>,
+        <code>certificate</code>, <code>plan_feature</code>, <code>course</code>,
+        <code>course_backup</code>), và hai cột tổng quát <code>targetId</code>/<code
+          >targetLabel</code
+        >
+        (trước đây là <code>targetUserId</code>/<code>targetEmail</code>, chỉ dùng được cho đối
+        tượng là user). Bảng hẹp <code>CourseBackupAuditLog</code> (từng ghi riêng lượt tải/khôi
+        phục bản sao lưu khoá học) đã được gộp vào đây. Xem toàn bộ nhật ký tại trang admin
+        <code>/admin/audits</code> (<span class="file-ref"
           >src/app/api/admin/audit-logs/route.ts</span
         >), có bộ lọc theo hành động, người thực hiện, và khoảng thời gian — thay cho trang
         <code>/admin/course-backup-logs</code> cũ. Để tránh bộ lọc "hành động" trên trang này bị
         lệch khỏi thực tế (ai đó thêm một loại hành động mới mà quên đăng ký vào danh sách hiển
-        thị), tham số <code>action</code>/<code>resource</code> của <code>logAdminAction</code>
-        được ràng buộc kiểu theo một danh sách trung tâm
-        (<span class="file-ref">src/configs/admin-audit-actions.ts</span>) — thêm một hành động
-        mới ở bất kỳ route nào mà quên đăng ký vào danh sách này sẽ báo lỗi biên dịch (TypeScript),
-        không phải âm thầm biến mất khỏi bộ lọc.
+        thị), tham số <code>action</code>/<code>resource</code> của <code>logAdminAction</code> được
+        ràng buộc kiểu theo một danh sách trung tâm (<span class="file-ref"
+          >src/configs/admin-audit-actions.ts</span
+        >) — thêm một hành động mới ở bất kỳ route nào mà quên đăng ký vào danh sách này sẽ báo lỗi
+        biên dịch (TypeScript), không phải âm thầm biến mất khỏi bộ lọc.
       </p>
 
       <h2>5. Best practice đã áp dụng</h2>

@@ -343,7 +343,8 @@ const classificationDataSchema = z
     const issue = (message: string, path: (string | number)[]) =>
       ctx.addIssue({ code: "custom", message, path });
     const catIds = c.categories.map((x) => x.id);
-    if (new Set(catIds).size !== catIds.length) issue("category ids must be unique", ["categories"]);
+    if (new Set(catIds).size !== catIds.length)
+      issue("category ids must be unique", ["categories"]);
     const cardIds = c.cards.map((x) => x.id);
     if (new Set(cardIds).size !== cardIds.length) issue("card ids must be unique", ["cards"]);
     const known = new Set(catIds);
@@ -384,7 +385,11 @@ const leafChildSchema = z
   .superRefine((child, ctx) => {
     if (child.type === "FILL_BLANK") {
       if (!child.data?.blanks || child.data.blanks.length < 1)
-        ctx.addIssue({ code: "custom", message: "at least 1 blank required", path: ["data", "blanks"] });
+        ctx.addIssue({
+          code: "custom",
+          message: "at least 1 blank required",
+          path: ["data", "blanks"],
+        });
       else if (!fillBlankMarkersOk(child.prompt, child.data.blanks.length))
         ctx.addIssue({
           code: "custom",
@@ -393,7 +398,11 @@ const leafChildSchema = z
         });
     } else if (child.type === "MATCHING") {
       if (!child.data?.pairs || child.data.pairs.length < 2)
-        ctx.addIssue({ code: "custom", message: "at least 2 pairs required", path: ["data", "pairs"] });
+        ctx.addIssue({
+          code: "custom",
+          message: "at least 2 pairs required",
+          path: ["data", "pairs"],
+        });
     } else if (child.type === "CLASSIFICATION") {
       if (!child.data?.classification)
         ctx.addIssue({
@@ -524,7 +533,10 @@ function leafUsesMedia(q: MediaLeaf): boolean {
   );
 }
 export function questionsUseMedia(
-  questions: (MediaLeaf & { type?: string; data?: (MediaLeaf["data"] & { group?: { children?: MediaLeaf[] } }) | null })[],
+  questions: (MediaLeaf & {
+    type?: string;
+    data?: (MediaLeaf["data"] & { group?: { children?: MediaLeaf[] } }) | null;
+  })[],
 ): boolean {
   return questions.some(
     (q) =>
@@ -593,7 +605,13 @@ const bankQuestionRefine = (
   ctx: z.RefinementCtx,
 ) => {
   const data = q.data as
-    | { blanks?: unknown[]; pairs?: unknown[]; chart?: unknown; classification?: unknown; group?: { children?: unknown[] } }
+    | {
+        blanks?: unknown[];
+        pairs?: unknown[];
+        chart?: unknown;
+        classification?: unknown;
+        group?: { children?: unknown[] };
+      }
     | undefined;
   if (q.type === "FILL_BLANK") {
     if (!data?.blanks || data.blanks.length < 1)

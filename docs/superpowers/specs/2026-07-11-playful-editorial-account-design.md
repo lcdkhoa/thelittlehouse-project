@@ -7,6 +7,7 @@ _Epic D-162 / account-admin phase, surface 1 (Account = S5). Companion plan: `do
 The learner/teacher self-service area at `/account/*` — which is **thin page wrappers** delegating to shared `src/components/Auth/*` sections — plus those sections themselves (the real work). Sub-nav (`AccountNav`): Hồ sơ (`/account`) · Gói & thanh toán (`/account/subscription`, hidden when `flags.billing:false`, D-154) · Liên lạc (`/account/communications`).
 
 Files:
+
 - **Pages (thin):** `account/page.tsx`, `subscription/page.tsx` (only page with a MUI icon + raw Button/Chip), `communications/page.tsx`, `certificates/page.tsx`, `notes/page.tsx`, `notifications/page.tsx`, `components/AccountNav.tsx`, `layout.tsx`.
 - **Shared `src/components/Auth/*` (the recompose surface):** `ProfileSection`, `ChangePasswordSection`, `DevicesSection`, `PaymentSection`, `CertificatesSection`, `CourseCommunicationsSection`, `NotificationPreferencesSection`. (5 bear `@mui/icons-material`; raw `Button`/`Chip` across 8 files, 39 occurrences.)
 - **Auth screens (login/signup sub-surface):** `LoginForm`, `QrLogin`, `SocialButtons`, `AuthShell` — **fold-in decision:** owner leaned OK on the mockup which recommended a **light fold at the final batch** (icons + `Button`→`ModernButton` only, no layout recompose); confirm at Batch E kickoff.
@@ -18,6 +19,7 @@ These write/auth-critical paths must stay byte-for-byte: profile PATCH + avatar 
 ## Design language (unchanged from S1–S4)
 
 Real Nhà Nhỏ tokens; palette unchanged; **light-only** (D-157). Coexistence:
+
 - `@mui/icons-material` → `@/components/icons`.
 - `Button` → `ModernButton` (bordered = `buttonVariant="secondary"`; `ghost`; `withArrow`). **Destructive stays MUI `color="error"`** (device revoke).
 - `Chip` → `ModernChip` (role/tier/verified badges → `brand`/`straw`/`success`/`neutral`).
@@ -38,6 +40,7 @@ Real Nhà Nhỏ tokens; palette unchanged; **light-only** (D-157). Coexistence:
 `MonitorIcon` (device), `CreditCardIcon`, `LogOutIcon` (sign-out arrow) = **3** → icon set **73 → 76**. Everything else reuses existing (Upload/CheckCircle/Alert/Calendar/GraduationCap/Download/Chevron/Crown/Medal/Trash/Pencil).
 
 ## Definition of done (surface)
+
 - All `/account/*` + `Auth/*` section files MUI-icon-free; `Button`/`Chip` → `Modern*`; device revoke keeps MUI `color="error"`.
 - Zero behavior change (profile/avatar/password/device-revoke/payment/certificate/prefs verified **live** per batch).
 - `npx tsc --noEmit` + lint + prettier green each batch.

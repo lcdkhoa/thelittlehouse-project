@@ -98,7 +98,11 @@ export async function POST(req: NextRequest, { params }: Params) {
       },
     });
     if (ctx.user!.role !== "admin") {
-      const ownerTier = effectiveTier(course?.owner?.tier, course?.owner?.tierExpiresAt, new Date());
+      const ownerTier = effectiveTier(
+        course?.owner?.tier,
+        course?.owner?.tierExpiresAt,
+        new Date(),
+      );
       await requireFeatureForTier(ownerTier, FEATURES.LIVE_SESSIONS);
     }
 

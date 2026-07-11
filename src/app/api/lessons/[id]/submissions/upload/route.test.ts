@@ -47,7 +47,13 @@ function makeReq(file: File | null): NextRequest {
 const params = { params: Promise.resolve({ id: "l1" }) };
 
 function gate(overrides: Record<string, unknown> = {}) {
-  return { canView: true, lock: { locked: false }, isOwnerOrAdmin: false, courseId: "c1", ...overrides };
+  return {
+    canView: true,
+    lock: { locked: false },
+    isOwnerOrAdmin: false,
+    courseId: "c1",
+    ...overrides,
+  };
 }
 function assignment(overrides: Record<string, unknown> = {}) {
   return { id: "a1", submissionTypes: ["FILE"], maxFileSizeMB: 5, ...overrides };

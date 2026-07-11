@@ -14,9 +14,12 @@ const t = (k: string) => k;
 
 describe("ChartQuestionFields groups (D-167 Batch 3)", () => {
   it("renders each config section as its own labelled group card", () => {
-    renderWithProviders(<ChartQuestionFields chart={emptyChartData()} onChange={() => {}} t={t} />, {
-      locale: "en",
-    });
+    renderWithProviders(
+      <ChartQuestionFields chart={emptyChartData()} onChange={() => {}} t={t} />,
+      {
+        locale: "en",
+      },
+    );
     expect(screen.getByText("teach.quiz.chart.groupAxis")).toBeInTheDocument();
     expect(screen.getByText("teach.quiz.chart.seriesLabel")).toBeInTheDocument();
     expect(screen.getByText("teach.quiz.chart.distractorsLabel")).toBeInTheDocument();

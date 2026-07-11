@@ -46,7 +46,11 @@ beforeEach(() => {
 describe("PUT /api/admin/plan-features", () => {
   it("upserts a boolean cell (value normalized to null)", async () => {
     prismaMock.feature.findUnique.mockResolvedValue({ valueType: "boolean", enumOptions: [] });
-    prismaMock.planFeature.upsert.mockResolvedValue({ planId: "p1", featureId: "f1", enabled: true });
+    prismaMock.planFeature.upsert.mockResolvedValue({
+      planId: "p1",
+      featureId: "f1",
+      enabled: true,
+    });
 
     const res = await PUT(makeReq({ planId: "p1", featureId: "f1", enabled: true }));
     const body = await res.json();

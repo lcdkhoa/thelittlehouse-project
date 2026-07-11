@@ -71,7 +71,9 @@ describe("POST /api/media/upload-image", () => {
   });
 
   it("rejects a non-image (400)", async () => {
-    const res = await POST(makeReq(new File([new Uint8Array(4)], "x.pdf", { type: "application/pdf" })));
+    const res = await POST(
+      makeReq(new File([new Uint8Array(4)], "x.pdf", { type: "application/pdf" })),
+    );
     expect(res.status).toBe(400);
   });
 

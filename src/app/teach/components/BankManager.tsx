@@ -158,8 +158,6 @@ export default function BankManager() {
     }
   };
 
-
-
   const pageCount = Math.ceil(total / PAGE_SIZE);
 
   return (
@@ -290,7 +288,10 @@ export default function BankManager() {
                   <Typography variant="body2" sx={{ fontWeight: 500 }}>
                     {r.prompt.length > 120 ? `${r.prompt.slice(0, 120)}…` : r.prompt}
                   </Typography>
-                  <Stack direction="row" sx={{ gap: 0.5, mt: 0.5, flexWrap: "wrap", alignItems: "center" }}>
+                  <Stack
+                    direction="row"
+                    sx={{ gap: 0.5, mt: 0.5, flexWrap: "wrap", alignItems: "center" }}
+                  >
                     <Typography variant="caption" color="text.secondary">
                       {t(`teach.quiz.types.${r.type}`)} · {r.points} {t("teach.bank.points")}
                     </Typography>

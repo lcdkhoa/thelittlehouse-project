@@ -7,6 +7,7 @@
 ### 1. Cấu trúc Component `HeaderWeatherWidget`
 
 Nằm tại [HeadeClockWidget.tsx](file:///d:/personal_repo/littlehouse-project/src/components/Header/components/HeadeClockWidget.tsx):
+
 - Thay đổi cấu trúc hiển thị thời gian:
   - Tách chuỗi thời gian trả về từ hook `useClockTick` (`timeStr` có dạng `HH:MM:SS`) thành hai phần: `hoursAndMinutes` (`HH:MM`) và `seconds` (`:SS`).
   - Sử dụng thẻ `span` hoặc `Box` riêng biệt để hiển thị và định dạng CSS cho từng phần.
@@ -42,10 +43,12 @@ Nằm tại [HeadeClockWidget.tsx](file:///d:/personal_repo/littlehouse-project/
 ## Kế hoạch Xác minh & Kiểm thử
 
 ### Kiểm thử Tự động
+
 - Chạy toàn bộ suite kiểm thử bằng `npm run test:unit` để chắc chắn không xảy ra lỗi biên dịch hoặc ảnh hưởng đến các logic hooks khác.
 - Kiểm tra các test liên quan đến thời gian và hooks trong `src/hooks/useClockTick.test.ts`.
 
 ### Kiểm thử Thủ công
+
 1. **Kiểm tra hiển thị trên Desktop:**
    - Đồng hồ phải hiển thị dạng viên thuốc kính mờ sang trọng.
    - Có chấm xanh lá nhấp nháy đều đặn.

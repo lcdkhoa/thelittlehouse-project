@@ -132,10 +132,7 @@ export default function ModernTabs<T extends string | number>({
               spacing={0.75}
               sx={{ alignItems: "center", justifyContent: "center" }}
             >
-              <Stack
-                component="span"
-                sx={{ "& svg": { fontSize: 18, display: "block" } }}
-              >
+              <Stack component="span" sx={{ "& svg": { fontSize: 18, display: "block" } }}>
                 {item.icon}
               </Stack>
               <span>{item.label}</span>

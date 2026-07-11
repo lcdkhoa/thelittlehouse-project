@@ -62,7 +62,14 @@ beforeEach(() => {
 describe("POST /api/bank/questions/import-docx", () => {
   it("parses and persists questions", async () => {
     mockedParse.mockResolvedValue({
-      questions: [{ prompt: "Q1", type: "SINGLE_CHOICE", points: 1, options: [{ text: "A", isCorrect: true }] }],
+      questions: [
+        {
+          prompt: "Q1",
+          type: "SINGLE_CHOICE",
+          points: 1,
+          options: [{ text: "A", isCorrect: true }],
+        },
+      ],
       warnings: [],
     } as never);
     prismaMock.bankQuestion.count.mockResolvedValue(0);

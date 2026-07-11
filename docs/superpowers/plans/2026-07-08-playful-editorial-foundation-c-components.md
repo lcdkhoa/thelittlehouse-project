@@ -25,12 +25,12 @@
 
 ## Batch roadmap (owner-checkpointed)
 
-| Batch | Slice (spec §6) | Deliverables | Checkpoint |
-| --- | --- | --- | --- |
-| **1 — Actions & nav** (this doc) | Buttons, Status chips, Tabs | `ModernButton` (5 variants + arrow-slide/lift delight), `ModernChip` (semantic tones + icon + Ultra=straw+sparkle), `ModernTabs` restyle | Owner eyeballs the button/chip/tab language before object surfaces |
-| **2 — Object identity** | Course card, Lesson-type identity, Quiz/question | Course card restyle (keep full layout+info), lesson-type "rooms" (4px border + tinted icon tile), quiz options as clickable cards w/ correct/incorrect reveal + self-draw check | Owner eyeballs the "personality" surfaces |
-| **3 — Forms & overlays** | Forms, Upload, Dialog, Toast | `ModernTextField`/field restyle (label-on-top, pine focus ring), upload dropzone + file chip, `ModernDialog` confirm (ghost + son actions), `ModernSnackbar` toast (save/celebration) | Owner eyeballs input + overlay language |
-| **4 — Status, data & momentum** ✅ **SHIPPED** | Alerts, Table, Empty state, Continue-learning | `ModernAlert` (token radius + custom icons), `ModernTable` (uppercase eyebrow headers + tabular-nums; sans already), `ModernEmptyState` (tinted icon tile), `ResumeHero` (Continue-learning restyle). **Momentum shells (streak/XP/badge) DEFERRED by owner** — presentational-only, no data/placement → built at student-experience rollout. | Owner eyeballs data surfaces |
+| Batch                                          | Slice (spec §6)                                  | Deliverables                                                                                                                                                                                                                                                                                                                                  | Checkpoint                                                         |
+| ---------------------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| **1 — Actions & nav** (this doc)               | Buttons, Status chips, Tabs                      | `ModernButton` (5 variants + arrow-slide/lift delight), `ModernChip` (semantic tones + icon + Ultra=straw+sparkle), `ModernTabs` restyle                                                                                                                                                                                                      | Owner eyeballs the button/chip/tab language before object surfaces |
+| **2 — Object identity**                        | Course card, Lesson-type identity, Quiz/question | Course card restyle (keep full layout+info), lesson-type "rooms" (4px border + tinted icon tile), quiz options as clickable cards w/ correct/incorrect reveal + self-draw check                                                                                                                                                               | Owner eyeballs the "personality" surfaces                          |
+| **3 — Forms & overlays**                       | Forms, Upload, Dialog, Toast                     | `ModernTextField`/field restyle (label-on-top, pine focus ring), upload dropzone + file chip, `ModernDialog` confirm (ghost + son actions), `ModernSnackbar` toast (save/celebration)                                                                                                                                                         | Owner eyeballs input + overlay language                            |
+| **4 — Status, data & momentum** ✅ **SHIPPED** | Alerts, Table, Empty state, Continue-learning    | `ModernAlert` (token radius + custom icons), `ModernTable` (uppercase eyebrow headers + tabular-nums; sans already), `ModernEmptyState` (tinted icon tile), `ResumeHero` (Continue-learning restyle). **Momentum shells (streak/XP/badge) DEFERRED by owner** — presentational-only, no data/placement → built at student-experience rollout. | Owner eyeballs data surfaces                                       |
 
 **Gamification caveat (spec §7):** Batch 4 momentum components are **presentational shells** wired to data that already exists (course progress %, completed-lesson counts, resume). Do NOT add streak/XP/badge tables or accrual logic — that is a separate future spec.
 
@@ -55,11 +55,13 @@
 ### Task 1: `ModernButton` primitive (5 variants + delight)
 
 **Files:**
+
 - Create: `src/components/ModernButton/index.tsx`
 - Test: `src/components/ModernButton/index.test.tsx`
 - Modify (Step 7): the 3 files importing `ActionButton` — migrate to `ModernButton`.
 
 **Interfaces:**
+
 - Consumes: MUI `Button`/`ButtonProps`; `ArrowIcon` from `@/components/icons`.
 - Produces:
   - `export type ModernButtonVariant = "primary" | "secondary" | "ghost" | "son" | "straw";`
@@ -107,9 +109,7 @@ describe("<ModernButton />", () => {
   });
 
   it("forwards onClick and disabled", () => {
-    const { container } = renderWithProviders(
-      <ModernButton disabled>Khóa</ModernButton>,
-    );
+    const { container } = renderWithProviders(<ModernButton disabled>Khóa</ModernButton>);
     expect(container.querySelector("button")).toBeDisabled();
   });
 });
@@ -223,11 +223,7 @@ export default function ModernButton({
       disableElevation
       data-variant={buttonVariant}
       endIcon={withArrow ? <ArrowIcon size={18} className="lh-btn-arrow" /> : props.endIcon}
-      sx={[
-        delightSx,
-        variantSx[buttonVariant],
-        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
-      ]}
+      sx={[delightSx, variantSx[buttonVariant], ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
       {...props}
     >
       {children}
@@ -256,6 +252,7 @@ git commit -m "feat(ui): ModernButton primitive — 5 variants + delight (D-162)
 - [ ] **Step 7: Migrate the 3 ActionButton call sites**
 
 Find them: `grep -rl "ActionButton" src --include=*.tsx`. For each, replace the import and usage:
+
 - `import ActionButton from "…/Buttons/ActionButton"` → `import ModernButton from "@/components/ModernButton"`.
 - `<ActionButton buttonVariant="primary" …>` → `<ModernButton buttonVariant="primary" …>`.
 - Map the old variant `danger` → `son` (crimson error was the old destructive; son is the Playful-Editorial strong-action). If a call site was a true error/delete confirm, keep it visually strong via `buttonVariant="son"`.
@@ -277,10 +274,12 @@ git commit -m "refactor(ui): migrate ActionButton call sites to ModernButton (D-
 ### Task 2: `ModernChip` status chip (semantic tones + icon + Ultra)
 
 **Files:**
+
 - Create: `src/components/ModernChip/index.tsx`
 - Test: `src/components/ModernChip/index.test.tsx`
 
 **Interfaces:**
+
 - Consumes: MUI `Chip`/`ChipProps`; `SparkleIcon` from `@/components/icons`.
 - Produces:
   - `export type ChipTone = "neutral" | "success" | "warning" | "error" | "info" | "son" | "ultra";`
@@ -342,14 +341,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import type { ReactNode } from "react";
 import { SparkleIcon } from "@/components/icons";
 
-export type ChipTone =
-  | "neutral"
-  | "success"
-  | "warning"
-  | "error"
-  | "info"
-  | "son"
-  | "ultra";
+export type ChipTone = "neutral" | "success" | "warning" | "error" | "info" | "son" | "ultra";
 
 export interface ModernChipProps extends Omit<ChipProps, "color" | "icon" | "variant"> {
   /** Semantic tone. Defaults to "neutral". `ultra` = straw + sparkle. */
@@ -433,6 +425,7 @@ git commit -m "feat(ui): ModernChip status chip — tones + Ultra (D-162)"
 ### Task 3: `ModernTabs` restyle (light touch)
 
 **Files:**
+
 - Modify: `src/components/ModernTabs/index.tsx`
 
 **Interfaces:** unchanged public API (`ModernTabsProps<T>`). Internal restyle only.
@@ -470,6 +463,7 @@ import { radius } from "@/styles/brand.config";
 ```
 
 Then in the `sx`:
+
 - `borderRadius: "12px",` → `borderRadius: `${radius.sm}px`,`
 - `borderRadius: "8px !important",` → `borderRadius: `${radius.xs}px !important`,`
 
@@ -495,6 +489,7 @@ git commit -m "refactor(ui): ModernTabs — token radii + drop stale dark-mode n
 ### Task 4: Docs + Decision Log (Batch 1)
 
 **Files:**
+
 - Modify: `docs/design_philosophy.md`
 - Modify: `docs/learning-platform-redesign.md`
 - Modify: `C:\Users\lcdkhoa\.claude\projects\D--personal-repo-littlehouse-project\memory\ui-rebuild-playful-editorial.md` + `MEMORY.md`
@@ -532,8 +527,8 @@ Add to the D-162 entry:
 - **Foundation C, Batch 1 (actions & nav) — shipped.** `ModernButton` (5 variants
   pine/outline/ghost/son/straw + arrow-slide & 1px-lift delight, reduced-motion
   gated) supersedes the legacy `ActionButton`; `ModernChip` (semantic tones + son
-  + Ultra=straw+sparkle); `ModernTabs` token-aligned restyle. Batches 2–4 (object
-  identity → forms/overlays → status/data/momentum) follow, each owner-checkpointed.
+  - Ultra=straw+sparkle); `ModernTabs` token-aligned restyle. Batches 2–4 (object
+    identity → forms/overlays → status/data/momentum) follow, each owner-checkpointed.
 ```
 
 - [ ] **Step 4: Update the memory files**
@@ -556,6 +551,7 @@ Run `npm run test`, `npm run lint`, `npm run build` — all green. Then **stop f
 ## Self-Review (Batch 1)
 
 **Spec §6 coverage (Batch 1 slice):**
+
 - Buttons — 5 variants (primary/secondary/ghost/son/straw), radius 12/weight 700 (theme), arrow-slide + 1px lift, no heavy shadow → Task 1. ✓
 - Status chips — semantic color + icon; Ultra = straw + sparkle; feedback ≠ brand color → Task 2. ✓
 - Tabs/SectionNav — pill nav, active = primary contained, unchanged behavior → Task 3. ✓
@@ -587,10 +583,12 @@ Run `npm run test`, `npm run lint`, `npm run build` — all green. Then **stop f
 ### Task 1: `ModernChip` `brand` tone + Course card restyle
 
 **Files:**
+
 - Modify: `src/components/ModernChip/index.tsx`, `src/components/ModernChip/index.test.tsx`
 - Modify: `src/app/courses/components/CoursesIndexClient.tsx` (`CourseCard`, ~704–1015)
 
 **Interfaces:**
+
 - `ChipTone` gains `"brand"` (pine solid: `primary.main` bg / `primary.contrastText`). `toneSx.brand` added; `it.each` in the test extended to 8 tones.
 
 - [ ] **Step 1: Extend the ModernChip test** — add `"brand"` to the `it.each` tone list (now 8) and one assertion that `tone="brand"` yields a filled look (`data-tone="brand"`). Run `npm run test -- ModernChip` → FAIL (brand not in `toneSx`).
@@ -602,6 +600,7 @@ brand: (theme) => {
   return { backgroundColor: p.primary.main, color: p.primary.contrastText };
 },
 ```
+
 Add `"brand"` to the `ChipTone` union. Run `npm run test -- ModernChip` → PASS. Commit: `feat(ui): ModernChip brand tone (D-162)`.
 
 - [ ] **Step 3: Restyle `CourseCard`** in `CoursesIndexClient.tsx`:
@@ -621,10 +620,12 @@ Add `"brand"` to the `ChipTone` union. Run `npm run test -- ModernChip` → PASS
 ### Task 2: Shared `LessonTypeIcon` (four "rooms")
 
 **Files:**
+
 - Create: `src/components/LessonTypeIcon/index.tsx`, `src/components/LessonTypeIcon/index.test.tsx`
 - Modify: `src/app/teach/components/CourseEditor.tsx`, `src/app/teach/components/LessonEditor.tsx`, `src/app/courses/components/PlayerRail.tsx`
 
 **Interfaces:**
+
 - Produces:
   - `export const LESSON_TYPE_META: Record<LessonType, { palette: PaletteKey; Icon: (p: IconProps) => JSX.Element }>` — READING=primary/`BookOpenIcon`, VIDEO=error/`PlayIcon`, QUIZ=secondary/`HelpIcon`, DISCUSSION=success/`ChatIcon`, ASSIGNMENT=info/`FileIcon`.
   - `export default function LessonTypeIcon({ type, size?, tile? }: { type: LessonType; size?: number; tile?: boolean }): JSX.Element` — when `tile` (default true): soft-tinted square (`rgba(mainChannel/0.12)` bg, `radius.sm`, `<meta.Icon>` at `size*0.55`, color `{palette}.main`) with a hover tilt/scale on the icon (`@media (hover:hover)` → `transform: rotate(-4deg) scale(1.08)`, suppressed under reduced-motion). When `tile=false`: just the icon at `size`.
@@ -639,6 +640,7 @@ Add `"brand"` to the `ChipTone` union. Run `npm run test -- ModernChip` → PASS
 ### Task 3: Quiz options as clickable cards
 
 **Files:**
+
 - Modify: `src/app/courses/components/QuizRunner.tsx` (SINGLE/MULTIPLE block ~1007–1060; TRUE_FALSE block ~909–1005)
 
 **Interfaces:** no public API change. Internal render restyle preserving `select(q, o.id)` behavior and `pickState` grading semantics.
@@ -689,7 +691,9 @@ MuiOutlinedInput: {
   },
 },
 ```
+
 `radius` is already imported in `theme.ts`. This rounds every outlined input/select/textarea globally (`ModernTextField`, drawers, filters) with zero per-field edits.
+
 - [ ] **Step 2:** `npm run build` (high blast radius — verify it compiles) + `npm run test`. Green. Commit: `feat(ui): global 12px input radius (D-162)`. **Owner eyeball flag:** every input changes shape — note in the checkpoint.
 
 ---
@@ -717,6 +721,7 @@ MuiOutlinedInput: {
 **Files:** Create `src/components/ModernDropzone/index.tsx` (+ `index.test.tsx`); Modify `src/app/courses/components/AssignmentSubmit.tsx`.
 
 **Interfaces:**
+
 - `export interface ModernDropzoneProps { onFiles: (files: FileList | null) => void; disabled?: boolean; multiple?: boolean; accept?: string; hint?: ReactNode; busy?: boolean; }`
 - Renders a dashed rounded droppable area (`UploadIcon` + label + hint) that is click-to-browse (hidden `<input type="file">`) AND drag-and-drop (`onDragOver`/`onDrop` → `onFiles(e.dataTransfer.files)`), highlighting the border on drag-over. Does not own the file list (parent renders file chips) — keeps it reusable. `busy` shows a spinner + disables.
 
@@ -736,4 +741,7 @@ MuiOutlinedInput: {
 ## Self-Review (Batch 3)
 
 **Spec §6 coverage:** forms (label-on-top via existing `FieldLabel`; rounded inputs; pine focus ring already global) → Task 1 ✓; upload (dashed dropzone + file chip) → Task 4 ✓; dialog (icon/title/body/ghost+son) → Task 2 (shell) + per-call-site buttons ✓; toast → Task 3 ✓. **Reuse-first:** `ModernDropzone` new (none existed); dialog/snackbar/textfield extended, not forked. **Deferred (not gaps):** Batch 4.
+
+```
+
 ```

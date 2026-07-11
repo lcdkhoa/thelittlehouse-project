@@ -37,21 +37,17 @@ describe("<InviteAcceptanceView />", () => {
     render();
     const buttons = screen.getAllByRole("button");
     await userEvent.click(buttons[1]); // accept
-    expect(mockedApi).toHaveBeenCalledWith(
-      "/api/teacher-invites/inv-1/respond",
-      "POST",
-      { action: "accept" },
-    );
+    expect(mockedApi).toHaveBeenCalledWith("/api/teacher-invites/inv-1/respond", "POST", {
+      action: "accept",
+    });
   });
 
   it("posts action=decline when the decline button is clicked", async () => {
     render();
     const buttons = screen.getAllByRole("button");
     await userEvent.click(buttons[0]); // decline
-    expect(mockedApi).toHaveBeenCalledWith(
-      "/api/teacher-invites/inv-1/respond",
-      "POST",
-      { action: "decline" },
-    );
+    expect(mockedApi).toHaveBeenCalledWith("/api/teacher-invites/inv-1/respond", "POST", {
+      action: "decline",
+    });
   });
 });

@@ -190,7 +190,9 @@ export default function ClassificationField({
           cursor: interactive ? "grab" : "default",
           userSelect: "none",
           // Picked-up (tap-selected) chips lift and wear a ring.
-          boxShadow: isSel ? `0 0 0 2px ${theme.palette.primary.main}, ${theme.shadows[4]}` : "none",
+          boxShadow: isSel
+            ? `0 0 0 2px ${theme.palette.primary.main}, ${theme.shadows[4]}`
+            : "none",
           transform: isSel && !reduce ? "translateY(-2px)" : "none",
           transition: `transform ${motion.fast} ${motion.ease}, box-shadow ${motion.fast} ${motion.ease}, border-color ${motion.fast} ${motion.ease}, background-color ${motion.fast} ${motion.ease}`,
           ...(interactive && {
@@ -395,7 +397,11 @@ export default function ClassificationField({
                       fontWeight: selected ? 600 : 400,
                     }}
                   >
-                    {t(selected ? "courses.quiz.classifyDropHintTap" : "courses.quiz.classifyDropHint")}
+                    {t(
+                      selected
+                        ? "courses.quiz.classifyDropHintTap"
+                        : "courses.quiz.classifyDropHint",
+                    )}
                   </Typography>
                 ) : null}
               </Box>

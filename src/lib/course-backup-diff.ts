@@ -38,10 +38,7 @@ export interface CourseBackupDiff {
   lessons: BackupDiffBucket;
 }
 
-function diffLevel(
-  current: BackupDiffEntry[],
-  backup: BackupDiffEntry[],
-): BackupDiffBucket {
+function diffLevel(current: BackupDiffEntry[], backup: BackupDiffEntry[]): BackupDiffBucket {
   const currentIds = new Set(current.map((e) => e.id));
   const backupIds = new Set(backup.map((e) => e.id));
   return {

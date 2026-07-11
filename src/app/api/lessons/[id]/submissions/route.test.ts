@@ -73,7 +73,10 @@ function assignment(overrides: Record<string, unknown> = {}) {
   };
 }
 
-const textDoc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }] };
+const textDoc = {
+  type: "doc",
+  content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
+};
 
 beforeEach(() => {
   resetPrismaMock();

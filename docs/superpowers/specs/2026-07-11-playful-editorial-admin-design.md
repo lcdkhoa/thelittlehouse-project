@@ -38,7 +38,7 @@ action**, matching the owner-approved mockup's legend (pine dot = recomposed, cr
 user ban/unban, session revoke, impersonate-user, delete-user, course-progress reset (any granularity),
 order cancel, certificate-revocation approve. These stay **raw MUI `Button`** with their **existing**
 semantic color (`error` or `warning` — do not force everything to `error`; e.g. `ban` keeps `color="warning"`
-as it is today). Only the *non*-destructive side of each screen (Cancel buttons, role-switch, send-reset,
+as it is today). Only the _non_-destructive side of each screen (Cancel buttons, role-switch, send-reset,
 "Reject" on the revocation queue, "Activate" on an order, edit/save CTAs) becomes `ModernButton`.
 Row-level `IconButton` Edit/Delete in `PlansManager`/`DiscountsManager` keep their `IconButton` host
 (D-163/168 in-place precedent) — only the glyph swaps; the delete one keeps its red tint.
@@ -99,7 +99,7 @@ four nav bars** (`/admin`, `/teach`, `/my-learning`, `/account`), not just admin
   `error`+`XIcon`, `EXPIRED`→`neutral`); its existing test (`index.test.tsx`, asserts `.MuiChip-color*`
   classes) is updated in the same change to assert the `data-tone` attribute `ModernChip` sets instead —
   this is the one non-icon-batch file allowed a test update, since it's the file being directly recomposed.
-  `RevocationQueue`: `BlockIcon` → new `BanIcon` (approve action, stays raw MUI `color="error"` — it *is*
+  `RevocationQueue`: `BlockIcon` → new `BanIcon` (approve action, stays raw MUI `color="error"` — it _is_
   the destructive action); `CloseIcon` → `XIcon` on "Reject" (→ `ModernButton secondary`); its hand-rolled
   empty state → `ModernEmptyState` (`CheckCircleIcon`, "queue empty" framing).
 - **Audits & Notifications** — `AuditLogsTable`: resource-type `Chip` → `ModernChip neutral`.

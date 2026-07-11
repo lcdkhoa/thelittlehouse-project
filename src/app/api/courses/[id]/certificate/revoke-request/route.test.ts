@@ -70,14 +70,22 @@ describe("POST /api/courses/[id]/certificate/revoke-request", () => {
   });
 
   it("returns 404 when the cert is not in this course", async () => {
-    prismaMock.certificate.findUnique.mockResolvedValue({ id: "cert1", courseId: "OTHER", revoked: false });
+    prismaMock.certificate.findUnique.mockResolvedValue({
+      id: "cert1",
+      courseId: "OTHER",
+      revoked: false,
+    });
     const res = await POST(makeReq({ certificateId: "cert1", reason: "reasonable" }), params);
     expect(res.status).toBe(404);
     expect(prismaMock.certRevocationRequest.create).not.toHaveBeenCalled();
   });
 
   it("returns 409 when the cert is already revoked", async () => {
-    prismaMock.certificate.findUnique.mockResolvedValue({ id: "cert1", courseId: "c1", revoked: true });
+    prismaMock.certificate.findUnique.mockResolvedValue({
+      id: "cert1",
+      courseId: "c1",
+      revoked: true,
+    });
     const res = await POST(makeReq({ certificateId: "cert1", reason: "reasonable" }), params);
     expect(res.status).toBe(409);
   });

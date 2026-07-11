@@ -149,10 +149,14 @@ describe("buildSnapshot", () => {
 
 describe("FeatureError", () => {
   it("defaults its message and status, and carries limit/current details", () => {
-    const err = new FeatureError("retries", { key: "premium", name: "Premium" }, {
-      limit: 10,
-      current: 11,
-    });
+    const err = new FeatureError(
+      "retries",
+      { key: "premium", name: "Premium" },
+      {
+        limit: 10,
+        current: 11,
+      },
+    );
     expect(err.status).toBe(403);
     expect(err.name).toBe("FeatureError");
     expect(err.feature).toBe("retries");

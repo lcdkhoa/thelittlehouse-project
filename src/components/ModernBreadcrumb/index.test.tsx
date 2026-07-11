@@ -33,10 +33,7 @@ describe("<ModernBreadcrumb />", () => {
     const onClick = vi.fn();
     renderWithProviders(
       <ModernBreadcrumb
-        items={[
-          { label: "Editor", href: "/editor", onClick },
-          { label: "Lesson" },
-        ]}
+        items={[{ label: "Editor", href: "/editor", onClick }, { label: "Lesson" }]}
       />,
     );
     await userEvent.click(screen.getByRole("button", { name: "Editor" }));

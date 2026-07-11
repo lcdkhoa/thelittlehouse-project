@@ -17,9 +17,7 @@ describe("<ModernEmptyState />", () => {
   });
 
   it("omits the title and action when not provided", () => {
-    renderWithProviders(
-      <ModernEmptyState icon={<span>◦</span>} description="Empty" />,
-    );
+    renderWithProviders(<ModernEmptyState icon={<span>◦</span>} description="Empty" />);
     expect(screen.queryByRole("button")).toBeNull();
   });
 

@@ -309,7 +309,8 @@ export default function UpgradeForm({
                       </Typography>
                     )}
                     <Typography variant="h5" sx={{ fontWeight: 700 }}>
-                      {t("upgrade.discount.total")}: {formatVnd(effectiveDiscount.finalAmount, locale)}
+                      {t("upgrade.discount.total")}:{" "}
+                      {formatVnd(effectiveDiscount.finalAmount, locale)}
                       {t("pricing.perMonth").toLowerCase()}
                     </Typography>
                   </Stack>

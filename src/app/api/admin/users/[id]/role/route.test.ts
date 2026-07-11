@@ -47,7 +47,11 @@ beforeEach(() => {
 
 describe("PATCH /api/admin/users/[id]/role", () => {
   it("promotes a student to teacher", async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ id: "u-target", email: "t@x.com", role: "student" });
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "t@x.com",
+      role: "student",
+    });
 
     const res = await PATCH(makeReq({ role: "teacher" }), params);
     const body = await res.json();
@@ -58,13 +62,19 @@ describe("PATCH /api/admin/users/[id]/role", () => {
   });
 
   it("refuses changing your own role (403)", async () => {
-    const res = await PATCH(makeReq({ role: "teacher" }), { params: Promise.resolve({ id: "admin1" }) });
+    const res = await PATCH(makeReq({ role: "teacher" }), {
+      params: Promise.resolve({ id: "admin1" }),
+    });
     expect(res.status).toBe(403);
     expect(mockedSetRole).not.toHaveBeenCalled();
   });
 
   it("refuses demoting the last admin (403)", async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ id: "u-target", email: "t@x.com", role: "admin" });
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "u-target",
+      email: "t@x.com",
+      role: "admin",
+    });
     prismaMock.user.count.mockResolvedValue(1);
 
     const res = await PATCH(makeReq({ role: "teacher" }), params);

@@ -73,11 +73,7 @@ export default function CampaignBadge({ name, label, endsAt, sx }: CampaignBadge
         <Chip size="small" color="primary" label={label} sx={{ height: 20, fontWeight: 700 }} />
       </Stack>
       {countdown && (
-        <Stack
-          direction="row"
-          spacing={0.5}
-          sx={{ alignItems: "center", color: "text.secondary" }}
-        >
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: "center", color: "text.secondary" }}>
           <HourglassBottomOutlinedIcon sx={{ fontSize: 14 }} />
           <Typography variant="caption" sx={{ fontFamily: "var(--font-mono)" }}>
             {countdown}

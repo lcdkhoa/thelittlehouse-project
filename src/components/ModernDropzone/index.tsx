@@ -79,9 +79,7 @@ export default function ModernDropzone({
             font: "inherit",
             textAlign: "center",
             transition: "border-color 0.15s ease, background-color 0.15s ease",
-            "&:hover": inert
-              ? undefined
-              : { borderColor: p.primary.main, bgcolor: p.action.hover },
+            "&:hover": inert ? undefined : { borderColor: p.primary.main, bgcolor: p.action.hover },
           };
         }}
       >

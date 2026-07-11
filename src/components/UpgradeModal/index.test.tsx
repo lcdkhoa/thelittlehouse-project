@@ -12,7 +12,12 @@ const requiredPlan = { key: "ultra", name: "Ultra" };
 describe("<UpgradeModal />", () => {
   it("renders nothing visible when closed", () => {
     renderWithProviders(
-      <UpgradeModal open={false} feature="quiz_media" requiredPlan={requiredPlan} onClose={() => {}} />,
+      <UpgradeModal
+        open={false}
+        feature="quiz_media"
+        requiredPlan={requiredPlan}
+        onClose={() => {}}
+      />,
     );
     expect(screen.queryByRole("dialog")).toBeNull();
   });

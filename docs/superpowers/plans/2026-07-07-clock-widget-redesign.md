@@ -4,7 +4,8 @@
 
 **Goal:** Thay đổi giao diện đồng hồ hiển thị trên Header (HeadeClockWidget.tsx) theo Phương án B (Glassmorphism capsule, đèn báo trạng thái xanh lá nhấp nháy, hiển thị giây nhỏ/mờ và tự động ẩn giây trên mobile).
 
-**Architecture:** 
+**Architecture:**
+
 - Trích xuất và phân tách chuỗi thời gian `timeStr` ("HH:MM:SS") từ hook `useClockTick` thành phần giờ:phút (`HH:MM`) và giây (`:SS`).
 - Thiết kế lại container thành viên thuốc (capsule) có bo góc lớn, màu nền trong suốt mờ ảo (glassmorphism) và đường viền mảnh.
 - Thêm đèn báo trạng thái (Green active dot) nhấp nháy liên tục ở trước chuỗi giờ.
@@ -13,6 +14,7 @@
 **Tech Stack:** ReactJS, Next.js, Material UI (MUI).
 
 ## Global Constraints
+
 - Không được làm ảnh hưởng đến các logic của hooks bên dưới (chỉ thay đổi phần hiển thị giao diện trong Widget).
 - Sử dụng các token màu semantic của hệ thống (ví dụ: `divider`, `text.primary`, `text.secondary`, `success.main`) để tự động hỗ trợ Light/Dark mode.
 - Viết test xác thực trước (TDD) để đảm bảo độ chính xác.
@@ -22,9 +24,11 @@
 ### Task 1: Viết test cho component HeadeClockWidget
 
 **Files:**
+
 - Create: `src/components/Header/components/HeadeClockWidget.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `useClockTick` từ `@/hooks/useClockTick`
 - Produces: Test suite kiểm thử hiển thị cấu trúc đồng hồ mới.
 
@@ -76,9 +80,11 @@ git commit -m "test: add component test for HeaderWeatherWidget (clock widget)"
 ### Task 2: Cập nhật component HeadeClockWidget theo thiết kế Glassmorphism
 
 **Files:**
+
 - Modify: `src/components/Header/components/HeadeClockWidget.tsx`
 
 **Interfaces:**
+
 - Consumes: Hook `useClockTick`
 - Produces: Component `HeaderWeatherWidget` được thiết kế mới theo Option B.
 

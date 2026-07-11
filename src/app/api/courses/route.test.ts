@@ -77,7 +77,12 @@ describe("POST /api/courses", () => {
     prismaMock.course.create.mockResolvedValue({ id: "c9", slug: "new-course" });
 
     const res = await POST(
-      makeReq({ slug: "new-course", title: "New Course", excerpt: "An excerpt", visibility: "PUBLIC" }),
+      makeReq({
+        slug: "new-course",
+        title: "New Course",
+        excerpt: "An excerpt",
+        visibility: "PUBLIC",
+      }),
     );
     const body = await res.json();
 
@@ -97,7 +102,9 @@ describe("POST /api/courses", () => {
     prismaMock.course.count.mockResolvedValue(0);
     prismaMock.course.create.mockResolvedValue({ id: "c10", slug: "secret" });
 
-    await POST(makeReq({ slug: "secret", title: "Secret", excerpt: "hidden", visibility: "PRIVATE" }));
+    await POST(
+      makeReq({ slug: "secret", title: "Secret", excerpt: "hidden", visibility: "PRIVATE" }),
+    );
 
     expect(prismaMock.course.count).toHaveBeenCalledWith({
       where: { ownerId: "u-teacher", visibility: "PRIVATE" },

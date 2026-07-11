@@ -87,7 +87,7 @@ describe("readAutosavePref / writeAutosavePref (stubbed window.localStorage)", (
     expect(readAutosavePref().intervalSec).toBe(AUTOSAVE_MAX_INTERVAL);
   });
 
-  it("treats only the exact string \"true\" as enabled", () => {
+  it('treats only the exact string "true" as enabled', () => {
     storage.setItem(AUTOSAVE_ENABLED_KEY, "yes");
     expect(readAutosavePref().enabled).toBe(false);
     storage.setItem(AUTOSAVE_ENABLED_KEY, "true");

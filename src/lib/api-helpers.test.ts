@@ -89,11 +89,15 @@ describe("handleApiError", () => {
   });
 
   it("maps FeatureError to 403 with the FEATURE_LOCKED payload", async () => {
-    const err = new FeatureError("autosave", { key: "premium", name: "Premium" }, {
-      message: "Upgrade needed",
-      limit: 10,
-      current: 12,
-    });
+    const err = new FeatureError(
+      "autosave",
+      { key: "premium", name: "Premium" },
+      {
+        message: "Upgrade needed",
+        limit: 10,
+        current: 12,
+      },
+    );
     const res = handleApiError(err, "t");
     expect(res.status).toBe(403);
     expect(await body(res)).toEqual({

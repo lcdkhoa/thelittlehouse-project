@@ -87,7 +87,10 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     mockedGetLimit.mockResolvedValue(3);
     prismaMock.quizAttempt.count.mockResolvedValue(0);
-    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1", startedAt: new Date("2026-01-01") });
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    });
 
     const res = await POST(makeReq({}), params);
     const body = await res.json();

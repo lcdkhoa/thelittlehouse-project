@@ -2,7 +2,7 @@
 
 > **Status:** approved direction (visual), pending implementation plan.
 > **Date:** 2026-07-08 · **Owner-facing goal:** rebuild the whole UI so it reads as a
-> *learning platform for teens*, not generic content SaaS. **Palette stays fixed**
+> _learning platform for teens_, not generic content SaaS. **Palette stays fixed**
 > (Nhà Nhỏ, `docs/design_philosophy.md`); this spec changes **type, shape, motion,
 > iconography, and the shared component vocabulary** — not the color ramps.
 > **Reference mockup:** the "Playful Editorial v2" lookbook (Baloo 2 + Be Vietnam Pro,
@@ -20,33 +20,33 @@ chips + hero. Diagnosis agreed with the owner:
 4. **Tests read as forms**, not activities.
 
 **Thesis (approved): "Playful Editorial."** Rounded, Vietnamese-first type and editorial calm
-keep the UI warm and trustworthy; the *play* is game mechanics (momentum, streaks, badges,
+keep the UI warm and trustworthy; the _play_ is game mechanics (momentum, streaks, badges,
 celebration) expressed through **motion and lively icons**, held with restraint. Target learner:
 **teen (12–18)** — "vui but cool," not childish.
 
 ## 2. Scope
 
 **This spec = the foundation ("Phase 0"):** the design-token changes + the shared component
-language. It defines *how every primitive looks and behaves* and updates the design-system files.
+language. It defines _how every primitive looks and behaves_ and updates the design-system files.
 It does **not** redesign individual pages — that is subsequent, per-surface work:
 
 - Later spec A — **teacher studio** (authoring, quiz builder, question bank, gradebook) — **first**, per §10.
 - Later spec B — **student experience** (catalog "my path" → overview → player → tests).
 - Later spec C — **account / admin**.
 
-**Non-goals here:** IA/route changes, new data models. Gamification *visuals* are specified;
-their *backing features* are called out as separate future work (§7).
+**Non-goals here:** IA/route changes, new data models. Gamification _visuals_ are specified;
+their _backing features_ are called out as separate future work (§7).
 
 ## 3. Typography change (design-system)
 
 Replace the Nhà Nhỏ brand faces. Reason: teachers reported the current pairing reads poorly for
 Vietnamese, and the owner wants **rounder** letterforms.
 
-| Role | Was | **Now** | Why |
-| --- | --- | --- | --- |
-| Display (h1–h4, hero, titles, scores) | Lora (serif) | **Baloo 2** | Rounded, warm, has weight/presence; excellent Vietnamese diacritics; teen-friendly without being childish at 600–700. |
-| Body / UI (all reading text, labels) | Nunito Sans | **Be Vietnam Pro** | Purpose-built for Vietnamese; humanist, legible, soft. Replaces the mono eyebrow role too (letter-spaced uppercase) so Vietnamese labels render cleanly. |
-| Mono | IBM Plex Mono | **dropped** | Mono rendered Vietnamese poorly; eyebrows/labels now use Be Vietnam Pro 600 uppercase + tracking. Numeric columns use `font-variant-numeric: tabular-nums`. |
+| Role                                  | Was           | **Now**            | Why                                                                                                                                                         |
+| ------------------------------------- | ------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Display (h1–h4, hero, titles, scores) | Lora (serif)  | **Baloo 2**        | Rounded, warm, has weight/presence; excellent Vietnamese diacritics; teen-friendly without being childish at 600–700.                                       |
+| Body / UI (all reading text, labels)  | Nunito Sans   | **Be Vietnam Pro** | Purpose-built for Vietnamese; humanist, legible, soft. Replaces the mono eyebrow role too (letter-spaced uppercase) so Vietnamese labels render cleanly.    |
+| Mono                                  | IBM Plex Mono | **dropped**        | Mono rendered Vietnamese poorly; eyebrows/labels now use Be Vietnam Pro 600 uppercase + tracking. Numeric columns use `font-variant-numeric: tabular-nums`. |
 
 **Files touched:** `src/styles/brand.config.ts` (Nhà Nhỏ ramp/font block — the single re-theme
 file), `src/app/layout.tsx` (`next/font/google` declarations — Baloo 2 + Be Vietnam Pro, subset
@@ -63,15 +63,15 @@ buttons (down from 800 — a deliberate weight reduction the owner asked for).
 Keep spacing, color ramps, elevation, motion timings. **Change only radius + type weight** to
 match the rounder faces:
 
-| Token | Was | **Now** |
-| --- | --- | --- |
-| radius `xs` (chip) | 6 | **8** |
-| radius `sm` (button, input) | 10 | **12** |
-| radius `md` (card) | 14 | **18** |
-| radius `lg` (modal) | 20 | **24** |
-| radius `xl` (hero) | 28 | **34** |
-| button weight | 800 | **700** |
-| heading weight | 700 | **600** (700 hero only) |
+| Token                       | Was | **Now**                 |
+| --------------------------- | --- | ----------------------- |
+| radius `xs` (chip)          | 6   | **8**                   |
+| radius `sm` (button, input) | 10  | **12**                  |
+| radius `md` (card)          | 14  | **18**                  |
+| radius `lg` (modal)         | 20  | **24**                  |
+| radius `xl` (hero)          | 28  | **34**                  |
+| button weight               | 800 | **700**                 |
+| heading weight              | 700 | **600** (700 hero only) |
 
 **File:** `src/styles/brand.config.ts` (`radius` scale) + `src/styles/theme.ts` (component weight
 overrides). Because these are read through the theme, existing `sx` code inherits the change with

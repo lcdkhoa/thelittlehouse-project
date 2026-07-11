@@ -61,10 +61,7 @@ function courseFixture(overrides: Record<string, unknown> = {}): SafeCourseDetai
   } as unknown as SafeCourseDetail;
 }
 
-function renderEditor(
-  course: SafeCourseDetail,
-  readiness: LessonReadiness | null = null,
-) {
+function renderEditor(course: SafeCourseDetail, readiness: LessonReadiness | null = null) {
   return renderWithProviders(
     withSnackbar(<CourseEditor course={course} readiness={readiness} categories={[]} />),
     { locale: "en" },

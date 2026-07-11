@@ -20,7 +20,10 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 beforeEach(() => {
-  vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: true }) as never));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve({ ok: true }) as never),
+  );
 });
 afterEach(() => vi.unstubAllGlobals());
 

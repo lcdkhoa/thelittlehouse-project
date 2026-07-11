@@ -25,7 +25,9 @@ function stubMatchMedia(matches: boolean) {
   );
 }
 
-const wrapper = ({ children }: { children: ReactNode }) => <DeviceProvider>{children}</DeviceProvider>;
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <DeviceProvider>{children}</DeviceProvider>
+);
 
 beforeEach(() => {
   vi.unstubAllGlobals();

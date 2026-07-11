@@ -28,7 +28,10 @@ import { AuthError, requireAdmin } from "@/lib/auth";
 const mockedRequireAdmin = vi.mocked(requireAdmin);
 
 function makeReq(query = ""): NextRequest {
-  return { headers: new Headers(), url: `http://x/api/admin/orders${query}` } as unknown as NextRequest;
+  return {
+    headers: new Headers(),
+    url: `http://x/api/admin/orders${query}`,
+  } as unknown as NextRequest;
 }
 
 beforeEach(() => {

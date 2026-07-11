@@ -85,7 +85,9 @@ describe("POST /api/notifications", () => {
     expect(res.status).toBe(201);
     expect(body.data.id).toBe("n1");
     expect(prismaMock.notification.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ audience: "ALL", createdBy: "admin1" }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ audience: "ALL", createdBy: "admin1" }),
+      }),
     );
   });
 

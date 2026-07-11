@@ -24,12 +24,12 @@ panel internals do not change).
 
 ## 2. Surfaces in scope
 
-| Surface | File(s) | Role |
-| --- | --- | --- |
-| Dashboard | `src/app/teach/page.tsx`, `TeachCourseCard.tsx`, `TeachNav.tsx`, `CreateCourseButton.tsx` | Course list, stats, search, pagination |
-| Editor shell | `CourseEditor.tsx` (masthead, action bar, summary/readiness strip) | Course-level chrome + publish |
-| Module tree | `CourseEditor.tsx` internals: `SortableModuleCard`, `SortableSection`, `SortableLessonRow`, `lessonRow`, `OnboardingEmpty`, `DragHandle`, `BuilderAside` | The chapter→section→lesson tree — the heart of authoring |
-| Lesson editor shell | `LessonEditor.tsx` (header, meta fields, save/publish chrome — **not** the BlockEditor internals) | Lesson-level authoring shell |
+| Surface             | File(s)                                                                                                                                                  | Role                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Dashboard           | `src/app/teach/page.tsx`, `TeachCourseCard.tsx`, `TeachNav.tsx`, `CreateCourseButton.tsx`                                                                | Course list, stats, search, pagination                   |
+| Editor shell        | `CourseEditor.tsx` (masthead, action bar, summary/readiness strip)                                                                                       | Course-level chrome + publish                            |
+| Module tree         | `CourseEditor.tsx` internals: `SortableModuleCard`, `SortableSection`, `SortableLessonRow`, `lessonRow`, `OnboardingEmpty`, `DragHandle`, `BuilderAside` | The chapter→section→lesson tree — the heart of authoring |
+| Lesson editor shell | `LessonEditor.tsx` (header, meta fields, save/publish chrome — **not** the BlockEditor internals)                                                        | Lesson-level authoring shell                             |
 
 **Explicitly preserved unchanged:** drag-drop reorder (dnd-kit), all Prisma fields and API calls, all i18n
 keys (new keys only where genuinely new copy appears), RBAC (`requirePermission` flows, `isOwner` gating),
@@ -42,7 +42,7 @@ form controls already ride the global themed inputs from Foundation C Batch 3).
 1. **Palette unchanged** — Nhà Nhỏ (pine action / linen ground / son celebration / straw premium / leaf
    success / lake info / crimson error). Pull from `theme.palette.*` + brand tokens; never hardcode hex.
 2. **Tokens** — radii from `src/styles/brand.config.ts` (`radius.xs 8 / sm 12 / md 18 / lg 24 / xl 34 /
-   pill`); display face for headings & numeric values, body face for text, **eyebrow = body face
+pill`); display face for headings & numeric values, body face for text, **eyebrow = body face
    uppercase + letter-spacing** (mono retired from the eyebrow role).
 3. **Primitives over bespoke** — use the shipped `ModernButton`, `ModernChip`, `ModernTabs`,
    `ModernDialog`, `ModernSnackbar`, `ModernAlert`, `ModernTable`, `ModernEmptyState`, `ModernDropzone`,
@@ -70,19 +70,19 @@ surfaces use the custom set") means every MUI icon here must map to a custom one
 **Missing — must be added to `@/components/icons` first** (24×24, stroke 2, round caps, `currentColor`, on
 `IconBase`, per Foundation B conventions; each with a test in `icons.test.tsx`):
 
-| New icon | Replaces (MUI) | Used by |
-| --- | --- | --- |
-| `SearchIcon` | `Search` | dashboard search, (later reused by header) |
-| `EyeIcon` | `VisibilityOutlined` | course preview |
-| `TrashIcon` | `DeleteOutlined` | delete course / module / section / lesson |
-| `GearIcon` | `SettingsOutlined` | course Settings entry |
-| `ExternalLinkIcon` | `OpenInNew` | Preview (open in new tab) |
-| `ChartBarIcon` | `GradeOutlined` | Gradebook entry |
-| `GripIcon` | `DragIndicator`/`OpenWithRounded` | drag handles (module/section/lesson) |
-| `PlusIcon` | `Add` | add module / section / lesson |
-| `FolderIcon` | `FolderOutlined` | section (lesson group) |
-| `PublishIcon` | `PublishOutlined` | Publish course (owner pick: draw new, not a rotated arrow) |
-| `RestoreIcon` | `SettingsBackupRestoreOutlined` | Backup/restore entry (owner pick: draw new restore-arrow) |
+| New icon           | Replaces (MUI)                    | Used by                                                    |
+| ------------------ | --------------------------------- | ---------------------------------------------------------- |
+| `SearchIcon`       | `Search`                          | dashboard search, (later reused by header)                 |
+| `EyeIcon`          | `VisibilityOutlined`              | course preview                                             |
+| `TrashIcon`        | `DeleteOutlined`                  | delete course / module / section / lesson                  |
+| `GearIcon`         | `SettingsOutlined`                | course Settings entry                                      |
+| `ExternalLinkIcon` | `OpenInNew`                       | Preview (open in new tab)                                  |
+| `ChartBarIcon`     | `GradeOutlined`                   | Gradebook entry                                            |
+| `GripIcon`         | `DragIndicator`/`OpenWithRounded` | drag handles (module/section/lesson)                       |
+| `PlusIcon`         | `Add`                             | add module / section / lesson                              |
+| `FolderIcon`       | `FolderOutlined`                  | section (lesson group)                                     |
+| `PublishIcon`      | `PublishOutlined`                 | Publish course (owner pick: draw new, not a rotated arrow) |
+| `RestoreIcon`      | `SettingsBackupRestoreOutlined`   | Backup/restore entry (owner pick: draw new restore-arrow)  |
 
 Reuse existing icons where semantics fit: certs → `MedalIcon`; classroom → `ChatIcon`. These **11 new
 icons are the first task of Batch A** (owner pick — fold the icon step into the dashboard batch, not a

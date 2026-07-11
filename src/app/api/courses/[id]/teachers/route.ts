@@ -84,7 +84,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     // Admin requesters bypass, matching the other owner-tier gates.
     if (ctx.user!.role !== "admin") {
-      const ownerTier = effectiveTier(course?.owner?.tier, course?.owner?.tierExpiresAt, new Date());
+      const ownerTier = effectiveTier(
+        course?.owner?.tier,
+        course?.owner?.tierExpiresAt,
+        new Date(),
+      );
       const current = await prisma.courseTeacher.count({
         where: { courseId: id, status: { in: ["PENDING", "ACCEPTED"] } },
       });

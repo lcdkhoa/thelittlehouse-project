@@ -52,7 +52,9 @@ describe("POST /api/device-link/[requestId]/approve", () => {
     expect(res.status).toBe(200);
     expect(body.data).toEqual({ ok: true });
     expect(prismaMock.deviceLoginRequest.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ status: "APPROVED", approvedById: "u-phone" }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ status: "APPROVED", approvedById: "u-phone" }),
+      }),
     );
   });
 

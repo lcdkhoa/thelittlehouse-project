@@ -24,16 +24,16 @@
 
 ## File Structure
 
-| File | Responsibility | Batch |
-| --- | --- | --- |
-| `src/components/icons/{RadioDot,CheckSquare,TrueFalse,Blank,Match,Pie,Calculator,Video}Icon.tsx` | 8 new line-icon components (Create) | A |
-| `src/components/icons/index.ts` | Barrel — add 8 exports (Modify) | A |
-| `src/components/icons/icons.test.tsx` | Add BATCH_F block + total count → 49 (Modify) | A |
-| `src/components/quiz/questionTypeMeta.tsx` | Restyle to custom icons + hover-tilt; keep API/palette (Modify) | A |
-| `src/components/quiz/questionTypeMeta.test.tsx` | New: `QuestionTypeIcon` renders right custom icon per type (Create) | A |
-| `src/app/teach/components/QuizEditor.tsx` | Import toolbar, exam-settings card, question-card chrome, footer, dialogs (Modify) | B/C/D |
-| `src/app/teach/components/QuizEditor.test.tsx` | New/extended chrome tests (Create/Modify) | B/C/D |
-| `src/app/teach/components/ChartQuestionFields.tsx` | Deep-editor icon/button sweep (Modify) | D |
+| File                                                                                             | Responsibility                                                                     | Batch |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ----- |
+| `src/components/icons/{RadioDot,CheckSquare,TrueFalse,Blank,Match,Pie,Calculator,Video}Icon.tsx` | 8 new line-icon components (Create)                                                | A     |
+| `src/components/icons/index.ts`                                                                  | Barrel — add 8 exports (Modify)                                                    | A     |
+| `src/components/icons/icons.test.tsx`                                                            | Add BATCH_F block + total count → 49 (Modify)                                      | A     |
+| `src/components/quiz/questionTypeMeta.tsx`                                                       | Restyle to custom icons + hover-tilt; keep API/palette (Modify)                    | A     |
+| `src/components/quiz/questionTypeMeta.test.tsx`                                                  | New: `QuestionTypeIcon` renders right custom icon per type (Create)                | A     |
+| `src/app/teach/components/QuizEditor.tsx`                                                        | Import toolbar, exam-settings card, question-card chrome, footer, dialogs (Modify) | B/C/D |
+| `src/app/teach/components/QuizEditor.test.tsx`                                                   | New/extended chrome tests (Create/Modify)                                          | B/C/D |
+| `src/app/teach/components/ChartQuestionFields.tsx`                                               | Deep-editor icon/button sweep (Modify)                                             | D     |
 
 ---
 
@@ -44,11 +44,13 @@ Two tasks. Lowest risk; unblocks the question-card header. Owner checkpoint at t
 ### Task A1: 8 new custom icons (BATCH_F)
 
 **Files:**
+
 - Create: `src/components/icons/RadioDotIcon.tsx`, `CheckSquareIcon.tsx`, `TrueFalseIcon.tsx`, `BlankIcon.tsx`, `MatchIcon.tsx`, `PieIcon.tsx`, `CalculatorIcon.tsx`, `VideoIcon.tsx`
 - Modify: `src/components/icons/index.ts`
 - Test: `src/components/icons/icons.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `IconBase` (default export, `src/components/icons/IconBase.tsx`), `IconProps` (`src/components/icons/types.ts`).
 - Produces: 8 default-exported components `(props: IconProps) => JSX.Element`, re-exported from the barrel. Consumed by Task A2 (`questionTypeMeta`) and Batches C/D.
 
@@ -99,7 +101,9 @@ describe("icon batch F (quiz builder)", () => {
   });
 
   it("CheckSquareIcon and PieIcon mark a [data-draw] stroke for self-draw", () => {
-    expect(renderWithProviders(<CheckSquareIcon />).container.querySelector("[data-draw]")).not.toBeNull();
+    expect(
+      renderWithProviders(<CheckSquareIcon />).container.querySelector("[data-draw]"),
+    ).not.toBeNull();
   });
 });
 ```
@@ -257,10 +261,12 @@ git commit -m "feat(icons): quiz-builder line icons — radio/check-square/true-
 ### Task A2: Restyle `questionTypeMeta.tsx` to custom icons + hover-tilt
 
 **Files:**
+
 - Modify: `src/components/quiz/questionTypeMeta.tsx`
 - Test: `src/components/quiz/questionTypeMeta.test.tsx` (Create)
 
 **Interfaces:**
+
 - Consumes: the 8 icons from Task A1 (`RadioDotIcon`, `CheckSquareIcon`, `TrueFalseIcon`, `BlankIcon`, `MatchIcon`, `PieIcon`), `radius` from `@/styles/brand.config`, `IconProps`.
 - Produces: unchanged public surface — `QUESTION_TYPE_META: Record<string, { palette; Icon: ComponentType<IconProps> }>` (field renamed `icon`→`Icon`, now a component) and `QuestionTypeIcon({ type, size })`. `palette` values are **unchanged** (LessonEditor stats consume only `.palette`).
 

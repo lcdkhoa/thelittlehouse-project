@@ -324,7 +324,10 @@ export default function QuizRunner({
     },
     [isActive, lessonId],
   );
-  const setWhole = useCallback((q: Question, values: string[]) => setByKey(q.id, values), [setByKey]);
+  const setWhole = useCallback(
+    (q: Question, values: string[]) => setByKey(q.id, values),
+    [setByKey],
+  );
 
   const submit = useCallback(
     async (currentAnswers = answersRef.current, force = false) => {
@@ -1123,7 +1126,8 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                   <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
                     {(["true", "false"] as const).map((val) => {
                       const isSelected = currentValue === val;
-                      const pickState = r && isSelected ? (isSubCorrect ? "correct" : "wrong") : undefined;
+                      const pickState =
+                        r && isSelected ? (isSubCorrect ? "correct" : "wrong") : undefined;
                       return (
                         <Box
                           key={val}

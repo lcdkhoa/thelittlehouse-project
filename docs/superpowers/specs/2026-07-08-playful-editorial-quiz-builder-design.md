@@ -30,13 +30,13 @@ The owner locked two decisions (mirroring D-163):
 
 Everything lives in `src/app/teach/components/QuizEditor.tsx` plus the shared quiz primitive:
 
-| Surface | Location | Role |
-| --- | --- | --- |
-| Shared question-type primitive | `src/components/quiz/questionTypeMeta.tsx` (`QUESTION_TYPE_META` + `QuestionTypeIcon`) | Per-type palette + icon tile — used by the quiz cards **and** the lesson-stats breakdown |
-| Import + exam-settings shell | `QuizEditor` container top (`QuizEditor.tsx:1654`–1848): master switch, import toolbar, exam-settings `Paper`, required/passing-score | Quiz-level chrome |
-| Question card chrome | `QuestionEditorItem`/`QuestionCard` (`:297`–711), `InsertMenu` (`:164`), `MediaThumb` (`:228`) | Per-question frame: type-icon header, prompt, type-selector, insert menu, media thumb, delete |
-| Footer save-bar + dialogs | `QuizEditor.tsx:1850`–2009: add-question, save-bar, import-confirm / math / image / video dialogs | Save chrome + modals |
-| Deep interior (sweep only) | `FillBlankFields` (`:730`), `MatchingFields` (`:806`), `ChartQuestionFields.tsx` (separate file, 509 lines) | Per-type editors — **layout untouched**, only stray MUI icon/button swapped |
+| Surface                        | Location                                                                                                                              | Role                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Shared question-type primitive | `src/components/quiz/questionTypeMeta.tsx` (`QUESTION_TYPE_META` + `QuestionTypeIcon`)                                                | Per-type palette + icon tile — used by the quiz cards **and** the lesson-stats breakdown      |
+| Import + exam-settings shell   | `QuizEditor` container top (`QuizEditor.tsx:1654`–1848): master switch, import toolbar, exam-settings `Paper`, required/passing-score | Quiz-level chrome                                                                             |
+| Question card chrome           | `QuestionEditorItem`/`QuestionCard` (`:297`–711), `InsertMenu` (`:164`), `MediaThumb` (`:228`)                                        | Per-question frame: type-icon header, prompt, type-selector, insert menu, media thumb, delete |
+| Footer save-bar + dialogs      | `QuizEditor.tsx:1850`–2009: add-question, save-bar, import-confirm / math / image / video dialogs                                     | Save chrome + modals                                                                          |
+| Deep interior (sweep only)     | `FillBlankFields` (`:730`), `MatchingFields` (`:806`), `ChartQuestionFields.tsx` (separate file, 509 lines)                           | Per-type editors — **layout untouched**, only stray MUI icon/button swapped                   |
 
 **Explicitly preserved unchanged:** all quiz save/validation/autosave logic (`save`, `isDirty`,
 `fillBlankValid`, `chartDraftIssues`, Ctrl+S), docx import + `BankPickerDialog` wiring, `quiz_import_docx` /
@@ -50,8 +50,8 @@ feature-gating structure.
 1. **Palette unchanged** — Nhà Nhỏ (pine action / linen ground / son celebration / straw premium / leaf
    success / lake info / crimson error). Pull from `theme.palette.*` + brand tokens; never hardcode hex.
 2. **Tokens** — radii from `src/styles/brand.config.ts` (`radius.xs 8 / sm 12 / md 18 / lg 24 / xl 34 /
-   pill`); display face for headings & numeric values, body face for text, **eyebrow = body face uppercase
-   + letter-spacing** (mono retired from the eyebrow role; mono stays only for genuine URLs/IDs).
+pill`); display face for headings & numeric values, body face for text, \*\*eyebrow = body face uppercase
+   - letter-spacing\*\* (mono retired from the eyebrow role; mono stays only for genuine URLs/IDs).
 3. **Primitives over bespoke** — reuse the shipped `ModernButton`, `ModernChip`, `ModernDialog`,
    `ModernAlert`, `ModernTextField`, `ModernHelpTooltip`, the `LessonTypeIcon`/`QuestionTypeIcon` pattern,
    and the custom `@/components/icons` set. Extend a primitive (add a prop) rather than fork; **ask the
@@ -77,16 +77,16 @@ inside `questionTypeMeta.tsx`) and two field-insert glyphs — must be drawn fir
 caps, `currentColor`, on `IconBase`, per Foundation B conventions; each with a test in `icons.test.tsx` —
 these form **BATCH_F**):
 
-| New icon | Replaces (MUI) | Question type / use |
-| --- | --- | --- |
-| `RadioDotIcon` | `RadioButtonChecked` | `SINGLE_CHOICE` |
-| `CheckSquareIcon` | `CheckBoxOutlined` | `MULTIPLE_CHOICE` |
-| `TrueFalseIcon` | `RuleOutlined` | `TRUE_FALSE` (toggle/rule glyph) |
-| `BlankIcon` | `ShortTextOutlined` | `FILL_BLANK` (underscored blank line) |
-| `MatchIcon` | `CompareArrowsOutlined` | `MATCHING` (two-column link) |
-| `PieIcon` | `PieChartOutlined` | `CHART` (distinct from existing `ChartBarIcon`) |
-| `CalculatorIcon` | `CalculateOutlined` | InsertMenu "insert formula" |
-| `VideoIcon` | `VideocamOutlined` | InsertMenu video, `MediaThumb`, video-attach dialog |
+| New icon          | Replaces (MUI)          | Question type / use                                 |
+| ----------------- | ----------------------- | --------------------------------------------------- |
+| `RadioDotIcon`    | `RadioButtonChecked`    | `SINGLE_CHOICE`                                     |
+| `CheckSquareIcon` | `CheckBoxOutlined`      | `MULTIPLE_CHOICE`                                   |
+| `TrueFalseIcon`   | `RuleOutlined`          | `TRUE_FALSE` (toggle/rule glyph)                    |
+| `BlankIcon`       | `ShortTextOutlined`     | `FILL_BLANK` (underscored blank line)               |
+| `MatchIcon`       | `CompareArrowsOutlined` | `MATCHING` (two-column link)                        |
+| `PieIcon`         | `PieChartOutlined`      | `CHART` (distinct from existing `ChartBarIcon`)     |
+| `CalculatorIcon`  | `CalculateOutlined`     | InsertMenu "insert formula"                         |
+| `VideoIcon`       | `VideocamOutlined`      | InsertMenu video, `MediaThumb`, video-attach dialog |
 
 (If a drawn `BlankIcon` reads poorly at 20px, the plan may fall back to reusing `TextIcon` for
 `FILL_BLANK` — decided during Batch A, owner eyeball.) `AddCircleOutlined` (the InsertMenu "Chèn" trigger)

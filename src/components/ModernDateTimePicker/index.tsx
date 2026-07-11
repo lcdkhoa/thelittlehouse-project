@@ -83,10 +83,8 @@ export interface ModernDateTimePickerProps {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 const isRange = (m: DateTimePickerMode) => m === "range";
-const asDate = (v: DateTimePickerValue): Date | null =>
-  v == null || Array.isArray(v) ? null : v;
-const asRange = (v: DateTimePickerValue): DateRange =>
-  Array.isArray(v) ? v : [null, null];
+const asDate = (v: DateTimePickerValue): Date | null => (v == null || Array.isArray(v) ? null : v);
+const asRange = (v: DateTimePickerValue): DateRange => (Array.isArray(v) ? v : [null, null]);
 
 function defaultFormat(mode: DateTimePickerMode): string {
   if (mode === "date") return "dd/MM/yyyy";
@@ -220,7 +218,12 @@ function TimeWheel({
 
   return (
     <Stack sx={{ alignItems: "stretch" }}>
-      <IconButton size="small" aria-label={ariaPrev} onClick={() => step(-1)} sx={{ borderRadius: 1.5, py: 0 }}>
+      <IconButton
+        size="small"
+        aria-label={ariaPrev}
+        onClick={() => step(-1)}
+        sx={{ borderRadius: 1.5, py: 0 }}
+      >
         <KeyboardArrowUp fontSize="small" />
       </IconButton>
       <Box
@@ -264,7 +267,12 @@ function TimeWheel({
         ))}
         {!cyclic && <Box sx={{ height: rowH * 2 }} />}
       </Box>
-      <IconButton size="small" aria-label={ariaNext} onClick={() => step(1)} sx={{ borderRadius: 1.5, py: 0 }}>
+      <IconButton
+        size="small"
+        aria-label={ariaNext}
+        onClick={() => step(1)}
+        sx={{ borderRadius: 1.5, py: 0 }}
+      >
         <KeyboardArrowDown fontSize="small" />
       </IconButton>
     </Stack>
@@ -286,7 +294,11 @@ function dayState(
       ? (rs && isSameDay(day, rs)) || (re && isSameDay(day, re))
       : single && isSameDay(day, single);
   const inRange =
-    mode === "range" && rs && re && isAfter(startOfDay(day), startOfDay(rs)) && isBefore(startOfDay(day), startOfDay(re));
+    mode === "range" &&
+    rs &&
+    re &&
+    isAfter(startOfDay(day), startOfDay(rs)) &&
+    isBefore(startOfDay(day), startOfDay(re));
   const isStart = mode === "range" && rs && isSameDay(day, rs);
   const isEnd = mode === "range" && re && isSameDay(day, re);
   return {
@@ -325,7 +337,9 @@ export default function ModernDateTimePicker({
   const dfLocale = locale === "vi" ? viLocale : enUS;
   const dispFormat = format ?? defaultFormat(mode);
 
-  const [val, setVal] = useState<DateTimePickerValue>(value ?? (isRange(mode) ? [null, null] : null));
+  const [val, setVal] = useState<DateTimePickerValue>(
+    value ?? (isRange(mode) ? [null, null] : null),
+  );
   useEffect(() => {
     if (value !== undefined) setVal(value);
   }, [value]);
@@ -394,7 +408,13 @@ export default function ModernDateTimePicker({
   const pm = h24 >= 12 ? 1 : 0;
 
   const setTime = (nextH24: number, nextMin: number) => {
-    const base = single ? new Date(single) : (() => { const d = new Date(); d.setSeconds(0, 0); return d; })();
+    const base = single
+      ? new Date(single)
+      : (() => {
+          const d = new Date();
+          d.setSeconds(0, 0);
+          return d;
+        })();
     base.setHours(nextH24, nextMin, 0, 0);
     commit(base);
   };
@@ -438,7 +458,9 @@ export default function ModernDateTimePicker({
   // ── styles ──
   const dow = useMemo(() => {
     const base = startOfWeek(new Date(), { weekStartsOn });
-    return Array.from({ length: 7 }, (_, i) => fmtDate(addDays(base, i), "EEEEEE", { locale: dfLocale }));
+    return Array.from({ length: 7 }, (_, i) =>
+      fmtDate(addDays(base, i), "EEEEEE", { locale: dfLocale }),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [weekStartsOn, locale]);
 
@@ -456,13 +478,25 @@ export default function ModernDateTimePicker({
         {dow.map((d, i) => (
           <Typography
             key={i}
-            sx={{ textAlign: "center", fontSize: 11, fontWeight: 700, color: "text.disabled", pb: 0.75 }}
+            sx={{
+              textAlign: "center",
+              fontSize: 11,
+              fontWeight: 700,
+              color: "text.disabled",
+              pb: 0.75,
+            }}
           >
             {d}
           </Typography>
         ))}
       </Box>
-      <Box sx={{ display: "grid", gridTemplateColumns: `repeat(7, ${cellSx}px)`, gridAutoRows: `${cellSx}px` }}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: `repeat(7, ${cellSx}px)`,
+          gridAutoRows: `${cellSx}px`,
+        }}
+      >
         {monthDays(m).map((day) => {
           const s = dayState(day, m, mode, single, range);
           const dis = dayDisabled(day);
@@ -497,7 +531,8 @@ export default function ModernDateTimePicker({
                   : s.inRange
                     ? alpha(th.palette.primary.main, 0.16)
                     : "transparent",
-                boxShadow: s.today && !s.selected ? `inset 0 0 0 1.5px ${th.palette.primary.main}` : "none",
+                boxShadow:
+                  s.today && !s.selected ? `inset 0 0 0 1.5px ${th.palette.primary.main}` : "none",
                 borderRadius: s.inRange
                   ? 0
                   : s.isStart
@@ -505,7 +540,13 @@ export default function ModernDateTimePicker({
                     : s.isEnd
                       ? "0 8px 8px 0"
                       : "8px",
-                "&:hover": { background: s.selected ? th.palette.primary.main : dis ? "transparent" : th.palette.action.hover },
+                "&:hover": {
+                  background: s.selected
+                    ? th.palette.primary.main
+                    : dis
+                      ? "transparent"
+                      : th.palette.action.hover,
+                },
               })}
             >
               {day.getDate()}
@@ -522,7 +563,9 @@ export default function ModernDateTimePicker({
   const wcol = mode === "time" ? 60 : 48;
   const apcol = mode === "time" ? 54 : 46;
   const hourLabels = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"));
-  const minLabels = Array.from({ length: Math.ceil(60 / minuteStep) }, (_, i) => String(i * minuteStep).padStart(2, "0"));
+  const minLabels = Array.from({ length: Math.ceil(60 / minuteStep) }, (_, i) =>
+    String(i * minuteStep).padStart(2, "0"),
+  );
 
   const timeBlock = (standalone: boolean) => (
     <Box sx={{ px: 1.75, py: 1, display: "flex", flexDirection: "column", position: "relative" }}>
@@ -531,7 +574,14 @@ export default function ModernDateTimePicker({
           {t("datetimePicker.selectTime")}
         </Typography>
       ) : (
-        <Box sx={{ display: "grid", gridTemplateColumns: `${wcol}px 14px ${wcol}px 10px ${apcol}px`, alignItems: "end", mb: 0.25 }}>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: `${wcol}px 14px ${wcol}px 10px ${apcol}px`,
+            alignItems: "end",
+            mb: 0.25,
+          }}
+        >
           <Head>{t("datetimePicker.hour")}</Head>
           <span />
           <Head>{t("datetimePicker.minute")}</Head>
@@ -559,7 +609,16 @@ export default function ModernDateTimePicker({
           ariaNext={t("datetimePicker.hour")}
           cyclic
         />
-        <Typography sx={{ alignSelf: "center", fontWeight: 800, fontSize: fs, color: "text.secondary", textAlign: "center", zIndex: 1 }}>
+        <Typography
+          sx={{
+            alignSelf: "center",
+            fontWeight: 800,
+            fontSize: fs,
+            color: "text.secondary",
+            textAlign: "center",
+            zIndex: 1,
+          }}
+        >
           :
         </Typography>
         <TimeWheel
@@ -609,12 +668,22 @@ export default function ModernDateTimePicker({
     <Stack
       direction="row"
       spacing={1}
-      sx={{ alignItems: "center", px: 1.75, py: 1.25, borderTop: 1, borderColor: "divider", bgcolor: "background.default" }}
+      sx={{
+        alignItems: "center",
+        px: 1.75,
+        py: 1.25,
+        borderTop: 1,
+        borderColor: "divider",
+        bgcolor: "background.default",
+      }}
     >
-      <Typography sx={{ flex: 1, fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}>
+      <Typography
+        sx={{ flex: 1, fontSize: 12, color: "text.secondary", fontVariantNumeric: "tabular-nums" }}
+      >
         {displayText ? (
           <>
-            {t("datetimePicker.selected")}: <b style={{ color: "var(--mui-palette-text-primary)" }}>{displayText}</b>
+            {t("datetimePicker.selected")}:{" "}
+            <b style={{ color: "var(--mui-palette-text-primary)" }}>{displayText}</b>
           </>
         ) : (
           t("datetimePicker.none")
@@ -639,7 +708,11 @@ export default function ModernDateTimePicker({
             {t("datetimePicker.clear")}
           </Button>
           {mode !== "range" && (
-            <Button size="small" onClick={() => setView(startOfMonth(new Date()))} sx={{ color: "text.secondary" }}>
+            <Button
+              size="small"
+              onClick={() => setView(startOfMonth(new Date()))}
+              sx={{ color: "text.secondary" }}
+            >
               {t("datetimePicker.today")}
             </Button>
           )}
@@ -653,10 +726,18 @@ export default function ModernDateTimePicker({
 
   const nav = (
     <Stack direction="row" sx={{ alignItems: "center", gap: 0.25 }}>
-      <IconButton size="small" aria-label={t("datetimePicker.prevMonth")} onClick={() => setView(addMonths(view, -1))}>
+      <IconButton
+        size="small"
+        aria-label={t("datetimePicker.prevMonth")}
+        onClick={() => setView(addMonths(view, -1))}
+      >
         <KeyboardArrowLeft fontSize="small" />
       </IconButton>
-      <IconButton size="small" aria-label={t("datetimePicker.nextMonth")} onClick={() => setView(addMonths(view, 1))}>
+      <IconButton
+        size="small"
+        aria-label={t("datetimePicker.nextMonth")}
+        onClick={() => setView(addMonths(view, 1))}
+      >
         <KeyboardArrowRight fontSize="small" />
       </IconButton>
     </Stack>
@@ -695,7 +776,9 @@ export default function ModernDateTimePicker({
           cursor: disabled ? "default" : "pointer",
           boxShadow: open ? `0 0 0 3px ${alpha(th.palette.primary.main, 0.12)}` : "none",
           transition: "border-color .12s, box-shadow .12s",
-          "&:hover": disabled ? {} : { borderColor: open ? th.palette.primary.main : th.palette.text.disabled },
+          "&:hover": disabled
+            ? {}
+            : { borderColor: open ? th.palette.primary.main : th.palette.text.disabled },
         })}
       >
         <Box
@@ -711,9 +794,15 @@ export default function ModernDateTimePicker({
           {displayText || ph}
         </Box>
         {mode === "time" ? (
-          <ScheduleOutlined fontSize="small" sx={{ color: open ? "primary.main" : "text.secondary" }} />
+          <ScheduleOutlined
+            fontSize="small"
+            sx={{ color: open ? "primary.main" : "text.secondary" }}
+          />
         ) : (
-          <CalendarTodayOutlined fontSize="small" sx={{ color: open ? "primary.main" : "text.secondary" }} />
+          <CalendarTodayOutlined
+            fontSize="small"
+            sx={{ color: open ? "primary.main" : "text.secondary" }}
+          />
         )}
         {label && (
           <Typography
@@ -736,7 +825,9 @@ export default function ModernDateTimePicker({
         )}
       </Box>
       {helperText && (
-        <Typography sx={{ mt: 0.5, ml: 0.5, fontSize: 12, color: error ? "error.main" : "text.disabled" }}>
+        <Typography
+          sx={{ mt: 0.5, ml: 0.5, fontSize: 12, color: error ? "error.main" : "text.disabled" }}
+        >
           {helperText}
         </Typography>
       )}
@@ -791,28 +882,48 @@ export default function ModernDateTimePicker({
                       background: th.palette.background.paper,
                       border: `1.5px solid ${activeF ? th.palette.primary.main : th.palette.divider}`,
                       borderRadius: "10px",
-                      boxShadow: activeF ? `0 0 0 3px ${alpha(th.palette.primary.main, 0.12)}` : "none",
+                      boxShadow: activeF
+                        ? `0 0 0 3px ${alpha(th.palette.primary.main, 0.12)}`
+                        : "none",
                     })}
                   >
-                    {d ? fmtDate(d, "dd/MM/yyyy", { locale: dfLocale }) : t(i === 0 ? "datetimePicker.start" : "datetimePicker.end")}
+                    {d
+                      ? fmtDate(d, "dd/MM/yyyy", { locale: dfLocale })
+                      : t(i === 0 ? "datetimePicker.start" : "datetimePicker.end")}
                   </Box>
                 );
               })}
             </Stack>
             {/* dual nav */}
             <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, px: 2, pt: 1.5, pb: 0.5 }}>
-              <IconButton size="small" aria-label={t("datetimePicker.prevYear")} onClick={() => setView(addMonths(view, -12))}>
+              <IconButton
+                size="small"
+                aria-label={t("datetimePicker.prevYear")}
+                onClick={() => setView(addMonths(view, -12))}
+              >
                 <KeyboardDoubleArrowLeft fontSize="small" />
               </IconButton>
-              <IconButton size="small" aria-label={t("datetimePicker.prevMonth")} onClick={() => setView(addMonths(view, -1))}>
+              <IconButton
+                size="small"
+                aria-label={t("datetimePicker.prevMonth")}
+                onClick={() => setView(addMonths(view, -1))}
+              >
                 <KeyboardArrowLeft fontSize="small" />
               </IconButton>
               {monthTitle(view)}
               {numberOfMonths === 2 && monthTitle(addMonths(view, 1))}
-              <IconButton size="small" aria-label={t("datetimePicker.nextMonth")} onClick={() => setView(addMonths(view, 1))}>
+              <IconButton
+                size="small"
+                aria-label={t("datetimePicker.nextMonth")}
+                onClick={() => setView(addMonths(view, 1))}
+              >
                 <KeyboardArrowRight fontSize="small" />
               </IconButton>
-              <IconButton size="small" aria-label={t("datetimePicker.nextYear")} onClick={() => setView(addMonths(view, 12))}>
+              <IconButton
+                size="small"
+                aria-label={t("datetimePicker.nextYear")}
+                onClick={() => setView(addMonths(view, 12))}
+              >
                 <KeyboardDoubleArrowRight fontSize="small" />
               </IconButton>
             </Stack>
@@ -826,12 +937,35 @@ export default function ModernDateTimePicker({
           <Box>
             <Stack direction="row" sx={{ alignItems: "stretch" }}>
               {showPresets && (
-                <Stack sx={{ width: 150, py: 1.25, px: 1, borderRight: 1, borderColor: "divider", bgcolor: "background.default", gap: 0.25 }}>
-                  <Typography sx={{ fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: ".1em", textTransform: "uppercase", color: "text.disabled", px: 1.25, pb: 0.75 }}>
+                <Stack
+                  sx={{
+                    width: 150,
+                    py: 1.25,
+                    px: 1,
+                    borderRight: 1,
+                    borderColor: "divider",
+                    bgcolor: "background.default",
+                    gap: 0.25,
+                  }}
+                >
+                  <Typography
+                    sx={{
+                      fontFamily: "var(--font-mono)",
+                      fontSize: 9,
+                      letterSpacing: ".1em",
+                      textTransform: "uppercase",
+                      color: "text.disabled",
+                      px: 1.25,
+                      pb: 0.75,
+                    }}
+                  >
                     {t("datetimePicker.quickPick")}
                   </Typography>
                   {presetList
-                    .filter((p) => mode !== "date" || !["now", "todayEnd", "tomorrow9"].includes(p.labelKey))
+                    .filter(
+                      (p) =>
+                        mode !== "date" || !["now", "todayEnd", "tomorrow9"].includes(p.labelKey),
+                    )
                     .map((p) => (
                       <Button
                         key={p.labelKey}
@@ -853,7 +987,16 @@ export default function ModernDateTimePicker({
                 </Stack>
               )}
               <Box>
-                <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", px: 2, pt: 1.75, pb: 1 }}>
+                <Stack
+                  direction="row"
+                  sx={{
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    px: 2,
+                    pt: 1.75,
+                    pb: 1,
+                  }}
+                >
                   {monthTitle(view)}
                   {nav}
                 </Stack>
@@ -872,7 +1015,16 @@ export default function ModernDateTimePicker({
 
 function Head({ children }: { children: React.ReactNode }) {
   return (
-    <Typography sx={{ textAlign: "center", fontFamily: "var(--font-mono)", fontSize: 9, letterSpacing: ".08em", textTransform: "uppercase", color: "text.disabled" }}>
+    <Typography
+      sx={{
+        textAlign: "center",
+        fontFamily: "var(--font-mono)",
+        fontSize: 9,
+        letterSpacing: ".08em",
+        textTransform: "uppercase",
+        color: "text.disabled",
+      }}
+    >
       {children}
     </Typography>
   );

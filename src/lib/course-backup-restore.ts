@@ -3,7 +3,11 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { deleteLessonContent, writeLessonContent } from "@/utils/lesson-content";
 import type { CourseBackup, CourseBackupLesson } from "@/lib/course-backup-schema";
-import { diffCourseBackup, type CourseBackupDiff, type CurrentTree } from "@/lib/course-backup-diff";
+import {
+  diffCourseBackup,
+  type CourseBackupDiff,
+  type CurrentTree,
+} from "@/lib/course-backup-diff";
 
 /**
  * Restore a course to a backup snapshot via ID-preserving diff-sync (never
@@ -121,10 +125,14 @@ export async function restoreCourseBackup(
       // children; the explicit lesson delete is a safety net for lessons
       // removed from a module that itself survives). ──
       if (diff.modules.removed.length) {
-        await tx.module.deleteMany({ where: { id: { in: diff.modules.removed.map((m) => m.id) } } });
+        await tx.module.deleteMany({
+          where: { id: { in: diff.modules.removed.map((m) => m.id) } },
+        });
       }
       if (diff.lessons.removed.length) {
-        await tx.lesson.deleteMany({ where: { id: { in: diff.lessons.removed.map((l) => l.id) } } });
+        await tx.lesson.deleteMany({
+          where: { id: { in: diff.lessons.removed.map((l) => l.id) } },
+        });
       }
 
       for (const mod of backup.modules) {

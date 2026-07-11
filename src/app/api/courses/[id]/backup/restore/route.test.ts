@@ -23,7 +23,9 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/course-backup-access", () => ({ requireCourseBackupAccess: vi.fn() }));
 vi.mock("@/lib/course-backup-upload", () => ({ parseCourseBackupUpload: vi.fn() }));
 vi.mock("@/lib/course-backup-restore", () => ({ restoreCourseBackup: vi.fn() }));
-vi.mock("@/lib/course-backup-diff", () => ({ summarizeDiff: vi.fn(() => ({ added: 1, updated: 0, removed: 0 })) }));
+vi.mock("@/lib/course-backup-diff", () => ({
+  summarizeDiff: vi.fn(() => ({ added: 1, updated: 0, removed: 0 })),
+}));
 vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {}

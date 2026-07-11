@@ -53,7 +53,9 @@ describe("POST /api/admin/courses/[id]/reset-progress", () => {
     expect(body.data).toEqual({ deleted: 12 });
     // Course-wide scope filters by the course relation.
     expect(prismaMock.lessonProgress.deleteMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: expect.objectContaining({ lesson: { module: { courseId: "c1" } } }) }),
+      expect.objectContaining({
+        where: expect.objectContaining({ lesson: { module: { courseId: "c1" } } }),
+      }),
     );
   });
 

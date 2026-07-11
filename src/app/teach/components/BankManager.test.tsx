@@ -126,4 +126,3 @@ describe("BankManager dialogs (Batch C)", () => {
     expect(addOptionBtn).toHaveAttribute("data-variant", "ghost");
   });
 });
-

@@ -169,9 +169,7 @@ describe("POST /api/payments/checkout", () => {
     prismaMock.user.findUnique.mockResolvedValue({ name: "Buyer" });
     createPaymentMock("http://localhost:3000/order?code=LH2");
 
-    const res = await POST(
-      makeReq({ planKey: "premium", interval: "MONTH", provider: "VIETQR" }),
-    );
+    const res = await POST(makeReq({ planKey: "premium", interval: "MONTH", provider: "VIETQR" }));
 
     expect(res.status).toBe(200);
     expect(mockedSendEmail).toHaveBeenCalledOnce();

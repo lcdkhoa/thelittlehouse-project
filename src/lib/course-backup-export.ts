@@ -1,7 +1,11 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { readLessonContent } from "@/utils/lesson-content";
-import { BACKUP_VERSION, type CourseBackup, type CourseBackupLesson } from "@/lib/course-backup-schema";
+import {
+  BACKUP_VERSION,
+  type CourseBackup,
+  type CourseBackupLesson,
+} from "@/lib/course-backup-schema";
 
 /**
  * Build a full course backup: everything the teacher authored (structure +

@@ -33,6 +33,7 @@
 ### Task 1: Add DownloadIcon + i18n keys
 
 **Files:**
+
 - Create: `src/components/icons/DownloadIcon.tsx`
 - Modify: `src/components/icons/index.ts` (barrel)
 - Modify: `src/components/icons/types.ts` (add `"download"` to `IconName`)
@@ -40,6 +41,7 @@
 - Modify: `src/i18n/messages/en.ts` (mirror)
 
 **Interfaces:**
+
 - Produces: `DownloadIcon` component (same API as all icons: `IconProps` → `<IconBase>` wrapper). Two new i18n keys.
 
 - [ ] **Step 1: Create `DownloadIcon.tsx`**
@@ -130,10 +132,12 @@ git commit -m "feat(icons): DownloadIcon + bank/gradebook eyebrow i18n keys (D-1
 ### Task 2: Restyle GradebookView + write test
 
 **Files:**
+
 - Modify: `src/app/teach/components/GradebookView.tsx`
 - Create: `src/app/teach/components/GradebookView.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `DownloadIcon`, `LockIcon` from `@/components/icons`; `ModernButton` from `@/components/ModernButton`; `ModernChip` from `@/components/ModernChip`; i18n key `teach.gradebook.eyebrow`.
 - Produces: Restyled `GradebookView` — MUI-icon-free, uses ModernButton/ModernChip.
 
@@ -187,7 +191,9 @@ afterEach(() => {
 describe("GradebookView eyebrow (Batch A)", () => {
   it("renders the eyebrow label above the title", () => {
     renderGradebook();
-    expect(screen.getByText("Gradebook", { selector: "span" }) || screen.getByText("Gradebook")).toBeInTheDocument();
+    expect(
+      screen.getByText("Gradebook", { selector: "span" }) || screen.getByText("Gradebook"),
+    ).toBeInTheDocument();
   });
 });
 
@@ -235,11 +241,14 @@ Expected: FAIL (GradebookView still uses MUI components, tests expect `data-vari
 Modify `src/app/teach/components/GradebookView.tsx`:
 
 **Import changes** — replace:
+
 ```tsx
 import { FileDownloadOutlined, LockOutlined } from "@mui/icons-material";
 import { Avatar, Box, Button, Chip, Stack, Typography } from "@mui/material";
 ```
+
 with:
+
 ```tsx
 import { Avatar, Box, Stack, Typography } from "@mui/material";
 import { DownloadIcon, LockIcon } from "@/components/icons";
@@ -248,55 +257,53 @@ import ModernChip from "@/components/ModernChip";
 ```
 
 **Status chip** — in the `renderFn` for each grade column (around line 66–72), replace `<Chip ... color="warning">` with `<ModernChip tone="warning">`:
+
 ```tsx
-            return (
-              <ModernChip
-                tone="warning"
-                label={t(`teach.submissions.status${cell.status}`)}
-              />
-            );
+return <ModernChip tone="warning" label={t(`teach.submissions.status${cell.status}`)} />;
 ```
 
 **Header section** — add eyebrow above the h4 title (around line 135–139):
+
 ```tsx
-        <Box>
-          <Typography
-            component="span"
-            sx={{
-              display: "block",
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.1em",
-              color: "secondary.dark",
-            }}
-          >
-            {t("teach.gradebook.eyebrow")}
-          </Typography>
-          <Typography variant="h4">{t("teach.gradebook.title")}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {t("teach.gradebook.subtitle")}
-          </Typography>
-        </Box>
+<Box>
+  <Typography
+    component="span"
+    sx={{
+      display: "block",
+      fontSize: 11,
+      fontWeight: 700,
+      textTransform: "uppercase",
+      letterSpacing: "0.1em",
+      color: "secondary.dark",
+    }}
+  >
+    {t("teach.gradebook.eyebrow")}
+  </Typography>
+  <Typography variant="h4">{t("teach.gradebook.title")}</Typography>
+  <Typography variant="body2" color="text.secondary">
+    {t("teach.gradebook.subtitle")}
+  </Typography>
+</Box>
 ```
 
 **Export button** — replace the two-branch `canExport ? ... : ...` (lines 141–159) with:
+
 ```tsx
-        <ModernButton
-          buttonVariant="secondary"
-          {...(canExport
-            ? {
-                component: "a",
-                href: `/api/courses/${courseId}/gradebook/export`,
-                startIcon: <DownloadIcon size={18} />,
-              }
-            : {
-                startIcon: <LockIcon size={18} />,
-                onClick: () => openUpgrade(FEATURES.GRADEBOOK_EXPORT),
-              })}
-        >
-          {t("teach.gradebook.export")}
-        </ModernButton>
+<ModernButton
+  buttonVariant="secondary"
+  {...(canExport
+    ? {
+        component: "a",
+        href: `/api/courses/${courseId}/gradebook/export`,
+        startIcon: <DownloadIcon size={18} />,
+      }
+    : {
+        startIcon: <LockIcon size={18} />,
+        onClick: () => openUpgrade(FEATURES.GRADEBOOK_EXPORT),
+      })}
+>
+  {t("teach.gradebook.export")}
+</ModernButton>
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
@@ -331,10 +338,12 @@ git commit -m "feat(gradebook): ModernButton + ModernChip + DownloadIcon + eyebr
 ### Task 3: Write BankManager test + restyle masthead + build card list
 
 **Files:**
+
 - Modify: `src/app/teach/components/BankManager.tsx`
 - Create: `src/app/teach/components/BankManager.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `PlusIcon`, `UploadIcon`, `LockIcon`, `PencilIcon`, `TrashIcon` from `@/components/icons`; `QuestionTypeIcon` from `@/components/quiz/questionTypeMeta`; `ModernButton` from `@/components/ModernButton`; `ModernChip` from `@/components/ModernChip`; `tokens` from `@/styles/color`; i18n key `teach.bank.eyebrow`.
 - Produces: Recomposed BankManager — editorial card list replaces ModernTable, masthead uses ModernButton/ModernChip, still keeps MUI icons in the QuestionDialog (Batch C).
 
@@ -467,6 +476,7 @@ Modify `src/app/teach/components/BankManager.tsx`:
 **Import changes** — replace `@mui/icons-material` imports and MUI components:
 
 Remove:
+
 ```tsx
 import {
   AddOutlined,
@@ -478,6 +488,7 @@ import {
 ```
 
 Remove `Button`, `Chip`, `Pagination` from the MUI import. Add:
+
 ```tsx
 import { Paper } from "@mui/material";
 import { LockIcon, PencilIcon, PlusIcon, TrashIcon, UploadIcon } from "@/components/icons";
@@ -491,135 +502,144 @@ Keep: `Box`, `Checkbox`, `FormControlLabel`, `IconButton`, `MenuItem`, `Paginati
 **Remove** the `columns` definition (lines 162–211) and the `ModernTable` import + `ModernTableColumn` type import.
 
 **Masthead** (lines 219–261) — rewrite to:
+
 ```tsx
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 1 }}
-      >
-        <Box>
-          <Typography
-            component="span"
-            sx={{
-              display: "block",
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.1em",
-              color: "secondary.dark",
-            }}
-          >
-            {t("teach.bank.eyebrow")}
-          </Typography>
-          <Typography variant="h4">{t("teach.bank.title")}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 640 }}>
-            {t("teach.bank.subtitle")}
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-          <ModernChip
-            tone={total >= limit ? "warning" : "neutral"}
-            label={t("teach.bank.usage", { used: total, limit })}
-          />
-          <ModernButton
-            buttonVariant="secondary"
-            startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
-            disabled={importing}
-            onClick={() =>
-              canImportDocx ? fileInputRef.current?.click() : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
-            }
-          >
-            {t("teach.bank.importDocx")}
-          </ModernButton>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            hidden
-            onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
-          />
-          <ModernButton
-            buttonVariant="primary"
-            startIcon={<PlusIcon size={18} />}
-            onClick={openCreate}
-            disabled={total >= limit}
-          >
-            {t("teach.bank.newQuestion")}
-          </ModernButton>
-        </Stack>
-      </Stack>
+<Stack
+  direction={{ xs: "column", sm: "row" }}
+  sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 1 }}
+>
+  <Box>
+    <Typography
+      component="span"
+      sx={{
+        display: "block",
+        fontSize: 11,
+        fontWeight: 700,
+        textTransform: "uppercase",
+        letterSpacing: "0.1em",
+        color: "secondary.dark",
+      }}
+    >
+      {t("teach.bank.eyebrow")}
+    </Typography>
+    <Typography variant="h4">{t("teach.bank.title")}</Typography>
+    <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 640 }}>
+      {t("teach.bank.subtitle")}
+    </Typography>
+  </Box>
+  <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+    <ModernChip
+      tone={total >= limit ? "warning" : "neutral"}
+      label={t("teach.bank.usage", { used: total, limit })}
+    />
+    <ModernButton
+      buttonVariant="secondary"
+      startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
+      disabled={importing}
+      onClick={() =>
+        canImportDocx ? fileInputRef.current?.click() : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
+      }
+    >
+      {t("teach.bank.importDocx")}
+    </ModernButton>
+    <input
+      ref={fileInputRef}
+      type="file"
+      accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+      hidden
+      onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
+    />
+    <ModernButton
+      buttonVariant="primary"
+      startIcon={<PlusIcon size={18} />}
+      onClick={openCreate}
+      disabled={total >= limit}
+    >
+      {t("teach.bank.newQuestion")}
+    </ModernButton>
+  </Stack>
+</Stack>
 ```
 
 **Card list** — replace the `<ModernTable>` + `<Pagination>` block (lines 300–317) with:
+
 ```tsx
-      {loading ? (
-        <LoadingOverlay open />
-      ) : rows.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: "center" }}>
-          {t("teach.bank.empty")}
-        </Typography>
-      ) : (
-        <Stack spacing={1.5}>
-          {rows.map((r) => (
-            <Paper
-              key={r.id}
-              elevation={0}
-              sx={{
-                p: 1.5,
-                borderRadius: `${tokens.radius.md}px`,
-                border: "1px solid",
-                borderColor: "divider",
-                transition: "border-color 0.15s ease",
-                "&:hover": { borderColor: "primary.light" },
-                "&:focus-within": { borderColor: "primary.main" },
-                "& .bank-card-actions": { opacity: 0, transition: "opacity 0.15s ease" },
-                "&:hover .bank-card-actions, &:focus-within .bank-card-actions": { opacity: 1 },
-                "@media (hover: none)": { "& .bank-card-actions": { opacity: 1 } },
-              }}
-            >
-              <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
-                <QuestionTypeIcon type={r.type} size={38} />
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                    {r.prompt.length > 120 ? `${r.prompt.slice(0, 120)}…` : r.prompt}
-                  </Typography>
-                  <Stack direction="row" sx={{ gap: 0.5, mt: 0.5, flexWrap: "wrap", alignItems: "center" }}>
-                    <Typography variant="caption" color="text.secondary">
-                      {t(`teach.quiz.types.${r.type}`)} · {r.points} {t("teach.bank.points")}
-                    </Typography>
-                    {r.tags.map((tag) => (
-                      <ModernChip key={tag} tone="neutral" label={tag} sx={{ height: 20 }} />
-                    ))}
-                  </Stack>
-                </Box>
-                <Stack direction="row" className="bank-card-actions" sx={{ flexShrink: 0 }}>
-                  <IconButton size="small" onClick={() => setEditing(r)} aria-label="edit">
-                    <PencilIcon size={18} />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    onClick={() => setDeleteId(r.id)}
-                    aria-label="delete"
-                  >
-                    <TrashIcon size={18} />
-                  </IconButton>
-                </Stack>
+{
+  loading ? (
+    <LoadingOverlay open />
+  ) : rows.length === 0 ? (
+    <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: "center" }}>
+      {t("teach.bank.empty")}
+    </Typography>
+  ) : (
+    <Stack spacing={1.5}>
+      {rows.map((r) => (
+        <Paper
+          key={r.id}
+          elevation={0}
+          sx={{
+            p: 1.5,
+            borderRadius: `${tokens.radius.md}px`,
+            border: "1px solid",
+            borderColor: "divider",
+            transition: "border-color 0.15s ease",
+            "&:hover": { borderColor: "primary.light" },
+            "&:focus-within": { borderColor: "primary.main" },
+            "& .bank-card-actions": { opacity: 0, transition: "opacity 0.15s ease" },
+            "&:hover .bank-card-actions, &:focus-within .bank-card-actions": { opacity: 1 },
+            "@media (hover: none)": { "& .bank-card-actions": { opacity: 1 } },
+          }}
+        >
+          <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
+            <QuestionTypeIcon type={r.type} size={38} />
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                {r.prompt.length > 120 ? `${r.prompt.slice(0, 120)}…` : r.prompt}
+              </Typography>
+              <Stack
+                direction="row"
+                sx={{ gap: 0.5, mt: 0.5, flexWrap: "wrap", alignItems: "center" }}
+              >
+                <Typography variant="caption" color="text.secondary">
+                  {t(`teach.quiz.types.${r.type}`)} · {r.points} {t("teach.bank.points")}
+                </Typography>
+                {r.tags.map((tag) => (
+                  <ModernChip key={tag} tone="neutral" label={tag} sx={{ height: 20 }} />
+                ))}
               </Stack>
-            </Paper>
-          ))}
-        </Stack>
-      )}
-      {pageCount > 1 ? (
-        <Stack sx={{ alignItems: "center", mt: 2 }}>
-          <Pagination
-            count={pageCount}
-            page={page}
-            onChange={(_, p) => setPage(p)}
-            color="primary"
-            shape="rounded"
-          />
-        </Stack>
-      ) : null}
+            </Box>
+            <Stack direction="row" className="bank-card-actions" sx={{ flexShrink: 0 }}>
+              <IconButton size="small" onClick={() => setEditing(r)} aria-label="edit">
+                <PencilIcon size={18} />
+              </IconButton>
+              <IconButton
+                size="small"
+                color="error"
+                onClick={() => setDeleteId(r.id)}
+                aria-label="delete"
+              >
+                <TrashIcon size={18} />
+              </IconButton>
+            </Stack>
+          </Stack>
+        </Paper>
+      ))}
+    </Stack>
+  );
+}
+{
+  pageCount > 1 ? (
+    <Stack sx={{ alignItems: "center", mt: 2 }}>
+      <Pagination
+        count={pageCount}
+        page={page}
+        onChange={(_, p) => setPage(p)}
+        color="primary"
+        shape="rounded"
+      />
+    </Stack>
+  ) : null;
+}
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
@@ -649,15 +669,18 @@ git commit -m "feat(bank): editorial card list + ModernButton/Chip masthead + ey
 ### Task 4: BankManager dialog in-place swaps
 
 **Files:**
+
 - Modify: `src/app/teach/components/BankManager.tsx`
 
 **Interfaces:**
+
 - Consumes: same icons + `ModernButton` from Task 3.
-- Produces: `QuestionDialog` and delete-confirm dialog both use Modern* primitives. Only the MUI `Button color="error"` remains (destructive precedent).
+- Produces: `QuestionDialog` and delete-confirm dialog both use Modern\* primitives. Only the MUI `Button color="error"` remains (destructive precedent).
 
 - [ ] **Step 1: Modify QuestionDialog footer (around line 456–465)**
 
 Replace the two `<Button>` elements:
+
 ```tsx
       footer={
         <>
@@ -678,39 +701,43 @@ Replace `<DeleteOutlined fontSize="small" />` with `<TrashIcon size={18} />`. Th
 - [ ] **Step 3: Replace add-option button (around line 568–575)**
 
 Replace:
+
 ```tsx
-              <Button
-                size="small"
-                startIcon={<AddOutlined />}
-                onClick={() => setOptions((os) => [...os, { text: "", isCorrect: false }])}
-                sx={{ alignSelf: "flex-start" }}
-              >
-                {t("teach.bank.addOption")}
-              </Button>
+<Button
+  size="small"
+  startIcon={<AddOutlined />}
+  onClick={() => setOptions((os) => [...os, { text: "", isCorrect: false }])}
+  sx={{ alignSelf: "flex-start" }}
+>
+  {t("teach.bank.addOption")}
+</Button>
 ```
+
 with:
+
 ```tsx
-              <ModernButton
-                buttonVariant="ghost"
-                size="small"
-                startIcon={<PlusIcon size={18} />}
-                onClick={() => setOptions((os) => [...os, { text: "", isCorrect: false }])}
-                sx={{ alignSelf: "flex-start" }}
-              >
-                {t("teach.bank.addOption")}
-              </ModernButton>
+<ModernButton
+  buttonVariant="ghost"
+  size="small"
+  startIcon={<PlusIcon size={18} />}
+  onClick={() => setOptions((os) => [...os, { text: "", isCorrect: false }])}
+  sx={{ alignSelf: "flex-start" }}
+>
+  {t("teach.bank.addOption")}
+</ModernButton>
 ```
 
 - [ ] **Step 4: Replace tag chips (around line 596–604)**
 
 Replace `<Chip>` with `<ModernChip tone="neutral">`:
+
 ```tsx
-              <ModernChip
-                key={tag}
-                tone="neutral"
-                label={tag}
-                onDelete={() => setTags(tags.filter((x) => x !== tag))}
-              />
+<ModernChip
+  key={tag}
+  tone="neutral"
+  label={tag}
+  onDelete={() => setTags(tags.filter((x) => x !== tag))}
+/>
 ```
 
 - [ ] **Step 5: Replace CHART lock icon (around line 505)**
@@ -720,6 +747,7 @@ Replace `<LockOutlined sx={{ fontSize: 15, color: "warning.main" }} />` with `<L
 - [ ] **Step 6: Modify delete-confirm dialog footer (around line 342–351)**
 
 Replace cancel button only (destructive stays as MUI):
+
 ```tsx
         footer={
           <>
@@ -757,11 +785,13 @@ git commit -m "feat(bank): QuestionDialog + delete dialog → ModernButton/Chip/
 ### Task 5: BankPickerDialog in-place swaps
 
 **Files:**
+
 - Modify: `src/app/teach/components/BankPickerDialog.tsx`
 
 **Interfaces:**
+
 - Consumes: `ModernButton` from `@/components/ModernButton`; `ModernChip` from `@/components/ModernChip`.
-- Produces: `BankPickerDialog` uses Modern* primitives. No MUI icon imports.
+- Produces: `BankPickerDialog` uses Modern\* primitives. No MUI icon imports.
 
 - [ ] **Step 1: Replace footer buttons (around line 121–126)**
 
@@ -779,20 +809,23 @@ git commit -m "feat(bank): QuestionDialog + delete dialog → ModernButton/Chip/
 - [ ] **Step 2: Replace type chip (around line 195–200)**
 
 Replace `<Chip size="small" variant="outlined" label={...}>` with:
+
 ```tsx
-                    <ModernChip tone="neutral" label={t(`teach.quiz.types.${row.type}`)} sx={{ height: 20 }} />
+<ModernChip tone="neutral" label={t(`teach.quiz.types.${row.type}`)} sx={{ height: 20 }} />
 ```
 
 - [ ] **Step 3: Replace tag chips (around line 201–203)**
 
 Replace `<Chip>` with:
+
 ```tsx
-                    <ModernChip key={tag} tone="neutral" label={tag} sx={{ height: 20 }} />
+<ModernChip key={tag} tone="neutral" label={tag} sx={{ height: 20 }} />
 ```
 
 - [ ] **Step 4: Clean up imports**
 
 Remove `Chip` from `@mui/material` imports (keep `Checkbox`, `CircularProgress`, `MenuItem`, `Pagination`, `Stack`, `Typography`, `Box`). Remove the separate `import { Button } from "@mui/material"` line. Add:
+
 ```tsx
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -816,14 +849,17 @@ git commit -m "feat(bank-picker): Button→ModernButton, Chip→ModernChip (D-16
 ### Task 6: Verify MUI-icon purge + full suite + Decision Log
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md` (append D-165 entry to Decision Log)
 
 - [ ] **Step 1: Verify no `@mui/icons-material` in the three files**
 
 Run:
+
 ```powershell
 Select-String -Pattern "@mui/icons-material" src/app/teach/components/GradebookView.tsx, src/app/teach/components/BankManager.tsx, src/app/teach/components/BankPickerDialog.tsx
 ```
+
 Expected: no matches
 
 - [ ] **Step 2: Run full test suite**
@@ -859,6 +895,7 @@ git commit -m "docs: Decision Log D-165 — bank + gradebook SHIPPED"
 ## Self-Review
 
 **1. Spec coverage:**
+
 - §3 BATCH_G (DownloadIcon) → Task 1 ✓
 - §5.1 GradebookView in-place → Task 2 ✓
 - §5.2 BankManager masthead → Task 3 ✓

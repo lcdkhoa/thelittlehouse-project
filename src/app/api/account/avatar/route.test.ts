@@ -67,7 +67,9 @@ describe("POST /api/account/avatar", () => {
   });
 
   it("rejects a non-image file (400)", async () => {
-    const res = await POST(makeReq(new File([new Uint8Array(4)], "x.pdf", { type: "application/pdf" })));
+    const res = await POST(
+      makeReq(new File([new Uint8Array(4)], "x.pdf", { type: "application/pdf" })),
+    );
     expect(res.status).toBe(400);
     expect(mockedUpload).not.toHaveBeenCalled();
   });

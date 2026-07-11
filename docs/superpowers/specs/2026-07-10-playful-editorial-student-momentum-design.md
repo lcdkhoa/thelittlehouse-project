@@ -41,6 +41,7 @@ This keeps the shells honest (real numbers where data exists) while adding **zer
 ## Design language (unchanged from S1–S3)
 
 Real Nhà Nhỏ tokens; palette unchanged; **light-only** (D-157). Coexistence:
+
 - `@mui/icons-material` → `@/components/icons`.
 - `Button` → `ModernButton` (bordered = `buttonVariant="secondary"`, no `outline`; `withArrow`; `ghost`).
 - `Chip` → `ModernChip`.

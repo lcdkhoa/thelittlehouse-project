@@ -63,12 +63,16 @@ describe("completionRequirementHint", () => {
       key: "criteriaWatch",
       params: { pct: 80 },
     });
-    expect(completionRequirementHint("WATCH_END", 100, false)).toEqual({ key: "criteriaWatchFull" });
+    expect(completionRequirementHint("WATCH_END", 100, false)).toEqual({
+      key: "criteriaWatchFull",
+    });
     expect(completionRequirementHint("WATCH_END", 80, true)).toEqual({
       key: "criteriaWatchQuiz",
       params: { pct: 80 },
     });
-    expect(completionRequirementHint("WATCH_END", 100, true)).toEqual({ key: "criteriaWatchFullQuiz" });
+    expect(completionRequirementHint("WATCH_END", 100, true)).toEqual({
+      key: "criteriaWatchFullQuiz",
+    });
   });
 
   it("other rules map to their own keys", () => {
@@ -77,7 +81,9 @@ describe("completionRequirementHint", () => {
       params: { secs: 30 },
     });
     expect(completionRequirementHint("SCROLL_END", 0, false)).toEqual({ key: "criteriaScroll" });
-    expect(completionRequirementHint("SUBMIT_ASSIGNMENT", 0, false)).toEqual({ key: "criteriaSubmit" });
+    expect(completionRequirementHint("SUBMIT_ASSIGNMENT", 0, false)).toEqual({
+      key: "criteriaSubmit",
+    });
     expect(completionRequirementHint("MANUAL", 0, false)).toEqual({ key: "criteriaPending" });
   });
 });

@@ -4,7 +4,9 @@ import type { CourseBackup } from "./course-backup-schema";
 
 // Build just enough of a CourseBackup for the diff (it only reads module/lesson
 // id + title). Cast through unknown — the diff never touches the other fields.
-function backup(modules: { id: string; title: string; lessons: { id: string; title: string }[] }[]): CourseBackup {
+function backup(
+  modules: { id: string; title: string; lessons: { id: string; title: string }[] }[],
+): CourseBackup {
   return { modules } as unknown as CourseBackup;
 }
 
@@ -58,7 +60,14 @@ describe("diffCourseBackup — lessons (flattened across modules)", () => {
     // l1 re-parented to a different module but still counts as updated (same id).
     const bk = backup([
       { id: "m1", title: "M1", lessons: [] },
-      { id: "m3", title: "M3", lessons: [{ id: "l1", title: "Keep" }, { id: "l3", title: "New" }] },
+      {
+        id: "m3",
+        title: "M3",
+        lessons: [
+          { id: "l1", title: "Keep" },
+          { id: "l3", title: "New" },
+        ],
+      },
     ]);
 
     const diff = diffCourseBackup(current, bk);

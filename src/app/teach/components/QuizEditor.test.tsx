@@ -150,7 +150,10 @@ describe("QuizEditor fill-blank recompose (D-167)", () => {
   };
 
   it("surfaces the answer as a field and extra accepted answers as variant chips", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => fillBlankQuiz })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => fillBlankQuiz })),
+    );
     renderQuiz();
     // Numbered card header
     expect(await screen.findByText("Blank 1")).toBeInTheDocument();
@@ -164,7 +167,10 @@ describe("QuizEditor fill-blank recompose (D-167)", () => {
 
   it("adds a typed variant as a chip on Enter", async () => {
     const user = userEvent.setup();
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => fillBlankQuiz })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => fillBlankQuiz })),
+    );
     renderQuiz();
     await screen.findByText("Blank 1");
     await user.type(screen.getByPlaceholderText(/variant/i), "cerulean{Enter}");
@@ -199,7 +205,10 @@ describe("QuizEditor matching recompose (D-167)", () => {
   };
 
   it("renders each pair as a numbered card with the partial-credit setting", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => matchingQuiz })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => matchingQuiz })),
+    );
     renderQuiz();
     expect(await screen.findByText("Pair 1")).toBeInTheDocument();
     expect(screen.getByText("Pair 2")).toBeInTheDocument();

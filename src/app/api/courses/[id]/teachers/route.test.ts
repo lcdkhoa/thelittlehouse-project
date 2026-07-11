@@ -135,10 +135,14 @@ describe("POST /api/courses/[id]/teachers", () => {
     });
     prismaMock.courseTeacher.count.mockResolvedValue(1);
     mockedRequireWithinForTier.mockRejectedValue(
-      new FeatureError("co_teachers_per_course", { key: "premium", name: "Premium" }, {
-        limit: 1,
-        current: 1,
-      }),
+      new FeatureError(
+        "co_teachers_per_course",
+        { key: "premium", name: "Premium" },
+        {
+          limit: 1,
+          current: 1,
+        },
+      ),
     );
 
     const res = await POST(makeReq({ email: "t2@x.com" }), params);

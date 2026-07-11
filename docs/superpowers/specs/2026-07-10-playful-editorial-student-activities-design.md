@@ -20,6 +20,7 @@ All twelve currently import `@mui/icons-material`. Goal: all twelve MUI-icon-fre
 These files write the DB (quiz submit + `quiz_retries` gate, assignment submit/upload to R2, discussion post/reply/delete, notes CRUD, gradebook fetch) and **have no automated tests**. The recompose is **layout/presentation only** — every effect, API call, state machine, ref, and derived flag stays byte-for-byte. **Each batch is verified by driving the running app**, not just tsc/lint.
 
 Preserve, per the inventory:
+
 - **QuizRunner**: `answers`/`answersRef` state, the three answer setters, localStorage autosave, `QuizTimerContext` wiring + start overlay gating, exam mode (`handleExamStart`, served set, countdown auto-submit), client validation, `submit()` (+ preview/attempt params, FEATURE_LOCKED 403 retry modal), `retake()`, all grading/normalization helpers, and the correct-answer non-reveal rule on un-picked options. Radio/Checkbox/select answer inputs stay MUI (S3-quiz language, per S2 Batch-E precedent).
 - **AssignmentSubmit**: `load()`, auth/preview gate, `handleFiles()` R2 upload + `maxFiles` cap, `submit()`, the derived state machine (`overdue`/`closed`/`allowsText`/`allowsFile`/`graded`/`canEdit`), index-based file removal, grade/rubric/feedback data flow.
 - **SubmissionEditor**: the controlled `useEditor` contract (`buildExtensions`, `onUpdate → getJSON()`, `setEditable` sync, null-editor guard) — schema parity with `renderDoc` must hold.
@@ -31,6 +32,7 @@ Preserve, per the inventory:
 ## Design language (unchanged from S1/S2)
 
 Real Nhà Nhỏ tokens; palette unchanged; **light-only** (D-157). Coexistence rules:
+
 - `@mui/icons-material` → `@/components/icons` (custom line icons).
 - `Button` → `ModernButton` (bordered = `buttonVariant="secondary"`, no `outline`; `withArrow`; `ghost`; `straw`).
 - `Chip` → `ModernChip` (tones: `brand`/`neutral`/`success`/`warning`/`info`/`son`).

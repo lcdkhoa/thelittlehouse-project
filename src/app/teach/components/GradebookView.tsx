@@ -65,10 +65,7 @@ export default function GradebookView({
           // Distinguish "submitted, awaiting grade" from "nothing yet".
           if (cell?.status === "SUBMITTED" || cell?.status === "RETURNED") {
             return (
-              <ModernChip
-                tone="warning"
-                label={t(`teach.submissions.status${cell.status}`)}
-              />
+              <ModernChip tone="warning" label={t(`teach.submissions.status${cell.status}`)} />
             );
           }
           return (

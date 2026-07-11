@@ -687,7 +687,11 @@ export default function LessonEditor({
               spacing={1.5}
               sx={{ pl: 2, ml: 1, borderLeft: "1px solid", borderColor: "divider" }}
             >
-              <ModernButton buttonVariant="ghost" onClick={() => setInfoOpen(false)} disabled={busy}>
+              <ModernButton
+                buttonVariant="ghost"
+                onClick={() => setInfoOpen(false)}
+                disabled={busy}
+              >
                 {t("common.close")}
               </ModernButton>
               <ModernButton

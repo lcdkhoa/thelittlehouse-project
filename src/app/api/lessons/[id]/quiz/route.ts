@@ -7,10 +7,7 @@ import { requireFeature } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { stripChart, type ChartData } from "@/lib/chart-question";
-import {
-  stripClassification,
-  type ClassificationData,
-} from "@/lib/classification-question";
+import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
 import {
   questionsUseChart,
@@ -91,7 +88,9 @@ export async function GET(req: NextRequest, { params }: Params) {
         if (q.type === "CLASSIFICATION") {
           return {
             ...base,
-            data: d.classification ? { classification: stripClassification(d.classification) } : null,
+            data: d.classification
+              ? { classification: stripClassification(d.classification) }
+              : null,
           };
         }
         if (q.type === "GROUP") {

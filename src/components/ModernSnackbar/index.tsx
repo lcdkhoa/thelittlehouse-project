@@ -10,13 +10,7 @@ import {
   type SnackbarOrigin,
 } from "@mui/material";
 import type { ComponentType, ReactNode } from "react";
-import {
-  CheckCircleIcon,
-  XIcon,
-  AlertIcon,
-  HelpIcon,
-  type IconProps,
-} from "@/components/icons";
+import { CheckCircleIcon, XIcon, AlertIcon, HelpIcon, type IconProps } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 
 export type ModernSnackbarSeverity = "success" | "error" | "warning" | "info";

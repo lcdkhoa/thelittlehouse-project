@@ -25,8 +25,7 @@ export default async function GradebookPage({
   });
   if (!course) notFound();
 
-  const allowed =
-    user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
+  const allowed = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
   if (!allowed) notFound();
 
   const page = Math.max(1, Number(pageParam) || 1);

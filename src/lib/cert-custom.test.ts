@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import fontkit from "pdf-fontkit";
 import { drawCustom } from "./cert-custom";
-import { generateQrPng, type CertAnchor, type CertRenderConfig, type CertRenderData } from "./cert-generator";
+import {
+  generateQrPng,
+  type CertAnchor,
+  type CertRenderConfig,
+  type CertRenderData,
+} from "./cert-generator";
 
 // drawCustom overlays field text + a verify QR onto a teacher-uploaded image/PDF.
 // Fully offline: bundled fonts + local pdf-lib/qrcode. We build a real (tiny) PNG
@@ -18,10 +23,42 @@ const data: CertRenderData = {
 };
 
 const anchors: CertAnchor[] = [
-  { field: "studentName", x: 0.5, y: 0.4, fontSize: 0.05, color: "#111111", align: "center", font: "sans" },
-  { field: "courseTitle", x: 0.1, y: 0.6, fontSize: 0.03, color: "#222222", align: "left", font: "serif" },
-  { field: "completionDate", x: 0.9, y: 0.7, fontSize: 0.02, color: "#333333", align: "right", font: "script" },
-  { field: "credentialId", x: 0.5, y: 0.8, fontSize: 0.02, color: "#444444", align: "left", font: "sans" },
+  {
+    field: "studentName",
+    x: 0.5,
+    y: 0.4,
+    fontSize: 0.05,
+    color: "#111111",
+    align: "center",
+    font: "sans",
+  },
+  {
+    field: "courseTitle",
+    x: 0.1,
+    y: 0.6,
+    fontSize: 0.03,
+    color: "#222222",
+    align: "left",
+    font: "serif",
+  },
+  {
+    field: "completionDate",
+    x: 0.9,
+    y: 0.7,
+    fontSize: 0.02,
+    color: "#333333",
+    align: "right",
+    font: "script",
+  },
+  {
+    field: "credentialId",
+    x: 0.5,
+    y: 0.8,
+    fontSize: 0.02,
+    color: "#444444",
+    align: "left",
+    font: "sans",
+  },
   { field: "qr", x: 0.85, y: 0.85, fontSize: 0.1, color: "#000000", align: "center", font: "sans" },
 ];
 

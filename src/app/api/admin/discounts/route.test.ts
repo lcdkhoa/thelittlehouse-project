@@ -60,7 +60,9 @@ describe("POST /api/admin/discounts", () => {
   it("creates a PERCENT code discount (normalized code)", async () => {
     prismaMock.discount.create.mockResolvedValue({ id: "d9", code: "SALE10" });
 
-    const res = await POST(makeReq({ code: "sale10", name: "Ten off", type: "PERCENT", value: 10 }));
+    const res = await POST(
+      makeReq({ code: "sale10", name: "Ten off", type: "PERCENT", value: 10 }),
+    );
     const body = await res.json();
 
     expect(res.status).toBe(201);

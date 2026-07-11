@@ -65,9 +65,7 @@ describe("GET /api/courses/[id]/gradebook/export", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
-    expect(res.headers.get("Content-Disposition")).toBe(
-      'attachment; filename="gradebook-c1.csv"',
-    );
+    expect(res.headers.get("Content-Disposition")).toBe('attachment; filename="gradebook-c1.csv"');
     // UTF-8 BOM prefix so Excel opens Vietnamese names correctly.
     expect([bytes[0], bytes[1], bytes[2]]).toEqual([0xef, 0xbb, 0xbf]);
     expect(new TextDecoder().decode(bytes)).toContain("name,grade");

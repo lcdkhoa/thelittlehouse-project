@@ -29,12 +29,12 @@ This strategy closes it.
 
 ### Baseline (measured 2026-07-06, `vitest run --coverage`)
 
-| Metric      | Covered / Total   | %      |
-| ----------- | ----------------- | ------ |
-| Statements  | 225 / 11,894      | 1.89%  |
-| Branches    | 51 / 9,040        | 0.56%  |
-| Functions   | 23 / 2,926        | 0.78%  |
-| Lines       | 217 / 10,626      | 2.04%  |
+| Metric     | Covered / Total | %     |
+| ---------- | --------------- | ----- |
+| Statements | 225 / 11,894    | 1.89% |
+| Branches   | 51 / 9,040      | 0.56% |
+| Functions  | 23 / 2,926      | 0.78% |
+| Lines      | 217 / 10,626    | 2.04% |
 
 Reaching 70% lines means covering **~7,400 of 10,626 lines**. That is a large
 but very tractable effort because coverage is concentrated: a relatively small
@@ -45,12 +45,12 @@ executable logic.
 
 ## 2. Tooling (decided)
 
-| Layer                     | Tool                                              | Why                                                                                             |
-| ------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Unit + API-handler tests  | **Vitest** (`node` env)                           | ESM/TS-native (matches the repo's `tsx`/ESM style), fast, built-in coverage. No Babel/ts-jest.  |
-| Component tests           | **Vitest** (`jsdom`) + **React Testing Library**  | RTL is the React standard; user-centric queries; works with MUI 9 + Emotion.                    |
-| End-to-end               | **Playwright**                                     | First-class Next.js support, parallel, trace viewer, auto-wait; better than Cypress for SSR.    |
-| Coverage                  | **@vitest/coverage-v8**                            | Native V8 coverage, no instrumentation overhead; 70% thresholds enforced in config.             |
+| Layer                    | Tool                                             | Why                                                                                            |
+| ------------------------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| Unit + API-handler tests | **Vitest** (`node` env)                          | ESM/TS-native (matches the repo's `tsx`/ESM style), fast, built-in coverage. No Babel/ts-jest. |
+| Component tests          | **Vitest** (`jsdom`) + **React Testing Library** | RTL is the React standard; user-centric queries; works with MUI 9 + Emotion.                   |
+| End-to-end               | **Playwright**                                   | First-class Next.js support, parallel, trace viewer, auto-wait; better than Cypress for SSR.   |
+| Coverage                 | **@vitest/coverage-v8**                          | Native V8 coverage, no instrumentation overhead; 70% thresholds enforced in config.            |
 
 Single command surface (see `package.json`):
 
@@ -236,13 +236,13 @@ lightweight pre-push hook later (not added now to avoid slowing local commits).
 
 ## 7. Phased roadmap to 70%
 
-| Phase | Scope | Exit criteria |
-| ----- | ----- | ------------- |
-| **0 — Foundation** ✅ | Vitest+RTL+Playwright wired, `test/` harness, CI, 1 sample per layer (5 files / 31 tests), this doc. | `npm run test` green; coverage report + E2E list run. |
-| **1 — BE core logic** 🟢 | Unit-test all pure `lib`/`utils`; migrate the `scripts/test-*.ts` into Vitest; every zod schema. | `unit` project ≥ 70% lines. |
-| **2 — API handlers** 🟢 | Cover the 97 `route.ts` handlers (happy + RBAC-deny + validation + gate), starting with courses/modules/lessons/enroll/quiz/payments/admin. | BE (unit+api) ≥ 70%; enough component tests to pull `dom` toward 70%. |
-| **3 — FE components** 🟡 | RTL for reused components, hooks, providers (esp. entitlement gates + player pieces). | `dom` project ≥ 70%; global ≥ 70% → flip coverage gate to blocking. |
-| **4 — Real E2E** | Provision test DB + seed + `loginAs`; unskip the 4 priority flows. | E2E job blocking; the 4 flows green in CI. |
+| Phase                    | Scope                                                                                                                                       | Exit criteria                                                         |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| **0 — Foundation** ✅    | Vitest+RTL+Playwright wired, `test/` harness, CI, 1 sample per layer (5 files / 31 tests), this doc.                                        | `npm run test` green; coverage report + E2E list run.                 |
+| **1 — BE core logic** 🟢 | Unit-test all pure `lib`/`utils`; migrate the `scripts/test-*.ts` into Vitest; every zod schema.                                            | `unit` project ≥ 70% lines.                                           |
+| **2 — API handlers** 🟢  | Cover the 97 `route.ts` handlers (happy + RBAC-deny + validation + gate), starting with courses/modules/lessons/enroll/quiz/payments/admin. | BE (unit+api) ≥ 70%; enough component tests to pull `dom` toward 70%. |
+| **3 — FE components** 🟡 | RTL for reused components, hooks, providers (esp. entitlement gates + player pieces).                                                       | `dom` project ≥ 70%; global ≥ 70% → flip coverage gate to blocking.   |
+| **4 — Real E2E**         | Provision test DB + seed + `loginAs`; unskip the 4 priority flows.                                                                          | E2E job blocking; the 4 flows green in CI.                            |
 
 **Rough sizing:** Phases 1–2 (BE) carry most of the coverage number because the
 logic is concentrated in `lib`/`utils` + funnelled through route handlers;
@@ -256,12 +256,12 @@ Phase 1 **pure-logic** goal is met: every deterministic, no-I/O module in
 `src/lib`/`src/utils` now has a colocated Vitest suite (**42 files / 436 tests,
 all green**). Per-folder lines coverage from `vitest run --project unit --coverage`:
 
-| Folder             | Lines %  | Note                                                      |
-| ------------------ | -------- | --------------------------------------------------------- |
-| `src/lib`          | **67.7** | all pure modules covered; remainder is I/O-bound (below)  |
-| `src/lib/email`    | **100**  | template builders                                         |
+| Folder             | Lines %  | Note                                                           |
+| ------------------ | -------- | -------------------------------------------------------------- |
+| `src/lib`          | **67.7** | all pure modules covered; remainder is I/O-bound (below)       |
+| `src/lib/email`    | **100**  | template builders                                              |
 | `src/lib/payments` | **66.7** | VNPay/MoMo signing + VietQR + config; `momo.ts` IPN paths left |
-| `src/utils`        | **11.8** | remaining files are DB/R2 fetchers → Phase 2              |
+| `src/utils`        | **11.8** | remaining files are DB/R2 fetchers → Phase 2                   |
 
 The `unit` project's own **≥70% lines** exit gate is **not yet met** — the gap is
 entirely **I/O-bound** modules that need mocked Prisma/R2, not pure logic:
@@ -324,10 +324,9 @@ view-heavy: the Tiptap `BlockEditor` (+ `render/renderDoc`, `extensions/*`,
 forms (Better-Auth-backed). Expect diminishing ROI here vs. the logic already
 covered — these are big and mostly presentational.
 
-**Reminder — the global 70% gate needs `app/**` too.** The `dom` project's include
-is only `components|hooks|contexts` (~1,938 executable lines). The ~6,760
-still-uncovered lines in `other` are **client components colocated under
-`src/app/**`** (teach/courses/account subtrees) which _no_ project's include reaches
+**Reminder — the global 70% gate needs `app/**`too.** The`dom`project's include
+is only`components|hooks|contexts`(~1,938 executable lines). The ~6,760
+still-uncovered lines in`other`are **client components colocated under`src/app/**`** (teach/courses/account subtrees) which _no_ project's include reaches
 today. Getting the global figure to 70% requires either widening the `dom` include
 to `src/app/**/*.tsx` (then RTL-testing those too) or covering them via real E2E
 (Phase 4). Reaching `dom` ≥ 70% (its own 1,938-line scope) does **not** by itself
@@ -341,7 +340,7 @@ silently omitted from coverage** — including the `OrderStatusChip` Phase-0 sam
 and every reusable primitive (`FeatureGate`, `PlanIcon`, `ModernEmptyState`, …).
 Consequence: the RTL tests written for those primitives pass and add real safety but
 register **zero measured coverage**, and the reported `components` figure (1,677
-lines) covers only the *non-index* component files. **Fix:** narrow the exclude so it
+lines) covers only the _non-index_ component files. **Fix:** narrow the exclude so it
 no longer matches `.tsx` (e.g. drop the barrel exclude — barrels are trivial
 re-exports — or list genuine `*.ts` barrels explicitly). Verified: removing the rule
 reclassifies 33 `components/*/index.tsx` files into the denominator and lets the
@@ -363,7 +362,7 @@ prerequisite for the `dom` number to reflect them.
 
 1. **Never deep-compare an assertion against the `prismaMock` proxy.**
    `toHaveBeenCalledWith(id, prismaMock)` throws `TypeError: b[IteratorSymbol] is
-   not a function` — the catch-all Proxy returns a truthy value for
+not a function` — the catch-all Proxy returns a truthy value for
    `Symbol.iterator`, so Vitest's equality checker thinks it's iterable. Assert
    positionally: `expect(fn.mock.calls[0][1]).toBe(prismaMock)`.
 2. **`vi.clearAllMocks()` clears call history but NOT implementations.** A test

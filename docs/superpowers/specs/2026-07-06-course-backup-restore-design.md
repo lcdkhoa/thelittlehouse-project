@@ -80,16 +80,16 @@ Five units:
 
 ### File-level map
 
-| Unit             | File                                                          | Purpose                                                             |
-| ---------------- | -------------------------------------------------------------- | -------------------------------------------------------------------- |
-| Backup schema     | `src/lib/course-backup-schema.ts` (new)                        | Zod schema for the export/import JSON shape + `CourseBackup` type   |
-| Exporter          | `src/lib/course-backup-export.ts` (new)                        | `buildCourseBackup(courseId) → CourseBackup` (DB + R2 reads)         |
-| Diff engine       | `src/lib/course-backup-diff.ts` (new)                          | Pure `diffCourseBackup(current, backup) → CourseBackupDiff`          |
-| Restorer          | `src/lib/course-backup-restore.ts` (new)                       | `restoreCourseBackup(courseId, backup) → CourseBackupDiff` (writes)  |
-| Content I/O       | `src/utils/lesson-content.ts` (existing)                       | `readLessonContent`/`writeLessonContent`/`deleteLessonContent`       |
-| API routes        | `src/app/api/courses/[id]/backup/**` (new, see below)          | download / restore/preview / restore                                 |
+| Unit              | File                                                            | Purpose                                                                                          |
+| ----------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Backup schema     | `src/lib/course-backup-schema.ts` (new)                         | Zod schema for the export/import JSON shape + `CourseBackup` type                                |
+| Exporter          | `src/lib/course-backup-export.ts` (new)                         | `buildCourseBackup(courseId) → CourseBackup` (DB + R2 reads)                                     |
+| Diff engine       | `src/lib/course-backup-diff.ts` (new)                           | Pure `diffCourseBackup(current, backup) → CourseBackupDiff`                                      |
+| Restorer          | `src/lib/course-backup-restore.ts` (new)                        | `restoreCourseBackup(courseId, backup) → CourseBackupDiff` (writes)                              |
+| Content I/O       | `src/utils/lesson-content.ts` (existing)                        | `readLessonContent`/`writeLessonContent`/`deleteLessonContent`                                   |
+| API routes        | `src/app/api/courses/[id]/backup/**` (new, see below)           | download / restore/preview / restore                                                             |
 | Admin viewer page | `src/app/admin/course-backup-logs/page.tsx` (new)               | Server-rendered table + action filter, admin-only (queries Prisma directly, like `/admin/users`) |
-| Teacher UI        | Course Settings → new `CourseBackupSection.tsx` (new component) | Download button, upload + diff-preview dialog + confirm             |
+| Teacher UI        | Course Settings → new `CourseBackupSection.tsx` (new component) | Download button, upload + diff-preview dialog + confirm                                          |
 
 ---
 
@@ -98,27 +98,45 @@ Five units:
 ```jsonc
 {
   "version": 1,
-  "courseId": "…",          // hard-checked against the target course on restore
-  "courseTitle": "…",        // human sanity display only, not trusted for logic
+  "courseId": "…", // hard-checked against the target course on restore
+  "courseTitle": "…", // human sanity display only, not trusted for logic
   "exportedAt": "2026-07-06T…Z",
   "modules": [
     {
-      "id": "…", "title": "…", "summary": "…", "sortOrder": 0,
-      "passwordHash": null, "availableFrom": null, "availableUntil": null,
+      "id": "…",
+      "title": "…",
+      "summary": "…",
+      "sortOrder": 0,
+      "passwordHash": null,
+      "availableFrom": null,
+      "availableUntil": null,
       "sections": [{ "id": "…", "title": "…", "sortOrder": 0 }],
       "lessons": [
         {
-          "id": "…", "sectionId": null, "title": "…", "type": "READING",
-          "sortOrder": 0, "optional": false, "estimatedMinutes": null,
-          "videoUrl": null, "completionRule": "MANUAL",
-          "completionThreshold": null, "completionEnforced": true,
-          "content": { /* Tiptap JSON, READING/ASSIGNMENT only, else omitted */ },
-          "quiz": { /* see below, QUIZ lessons only */ },
-          "assignment": { /* see below, ASSIGNMENT lessons only */ }
-        }
-      ]
-    }
-  ]
+          "id": "…",
+          "sectionId": null,
+          "title": "…",
+          "type": "READING",
+          "sortOrder": 0,
+          "optional": false,
+          "estimatedMinutes": null,
+          "videoUrl": null,
+          "completionRule": "MANUAL",
+          "completionThreshold": null,
+          "completionEnforced": true,
+          "content": {
+            /* Tiptap JSON, READING/ASSIGNMENT only, else omitted */
+          },
+          "quiz": {
+            /* see below, QUIZ lessons only */
+          },
+          "assignment": {
+            /* see below, ASSIGNMENT lessons only */
+          },
+        },
+      ],
+    },
+  ],
 }
 ```
 
@@ -266,12 +284,12 @@ Additive migration (no destructive changes) — regular `db:migrate:deploy`.
 
 ## API routes
 
-| Route | Method | Purpose | Auth/gate |
-| --- | --- | --- | --- |
-| `/api/courses/[id]/backup` | `GET` | Download the course backup JSON | owner-only + `course_backup_restore` + rate-limit 5/day |
-| `/api/courses/[id]/backup/restore/preview` | `POST` | Validate upload, return diff, write nothing | owner-only + gate |
-| `/api/courses/[id]/backup/restore` | `POST` | Re-validate, execute diff-sync, audit-log | owner-only + gate + rate-limit 3/day |
-(No separate admin list API — `/admin/course-backup-logs` is a server-rendered page that queries `CourseBackupAuditLog` directly via Prisma with `action`/`page` search params, mirroring the existing `/admin/users` pattern.) |
+| Route                                                                                                                                                                                                                           | Method | Purpose                                     | Auth/gate                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------- | ------------------------------------------------------- |
+| `/api/courses/[id]/backup`                                                                                                                                                                                                      | `GET`  | Download the course backup JSON             | owner-only + `course_backup_restore` + rate-limit 5/day |
+| `/api/courses/[id]/backup/restore/preview`                                                                                                                                                                                      | `POST` | Validate upload, return diff, write nothing | owner-only + gate                                       |
+| `/api/courses/[id]/backup/restore`                                                                                                                                                                                              | `POST` | Re-validate, execute diff-sync, audit-log   | owner-only + gate + rate-limit 3/day                    |
+| (No separate admin list API — `/admin/course-backup-logs` is a server-rendered page that queries `CourseBackupAuditLog` directly via Prisma with `action`/`page` search params, mirroring the existing `/admin/users` pattern.) |
 
 All follow the existing contract: `jsonOk`/`jsonError`/`handleApiError`,
 `runtime="nodejs"`, `dynamic="force-dynamic"`.

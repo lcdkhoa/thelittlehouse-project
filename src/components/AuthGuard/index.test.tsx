@@ -7,7 +7,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 vi.mock("@/lib/auth", () => ({ getCurrentUser: vi.fn() }));
-vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Map([["x-pathname", "/teach"]])) }));
+vi.mock("next/headers", () => ({
+  headers: vi.fn(async () => new Map([["x-pathname", "/teach"]])),
+}));
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((url: string) => {
     throw new Error("REDIRECT:" + url);

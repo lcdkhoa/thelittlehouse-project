@@ -44,8 +44,22 @@ beforeEach(() => {
 describe("GET /api/courses/[id]/certificate/issued", () => {
   it("maps each cert with a requestPending flag", async () => {
     prismaMock.certificate.findMany.mockResolvedValue([
-      { id: "cert1", code: "C1", studentName: "A", issuedAt: new Date(), revoked: false, revocationRequests: [{ id: "r1" }] },
-      { id: "cert2", code: "C2", studentName: "B", issuedAt: new Date(), revoked: false, revocationRequests: [] },
+      {
+        id: "cert1",
+        code: "C1",
+        studentName: "A",
+        issuedAt: new Date(),
+        revoked: false,
+        revocationRequests: [{ id: "r1" }],
+      },
+      {
+        id: "cert2",
+        code: "C2",
+        studentName: "B",
+        issuedAt: new Date(),
+        revoked: false,
+        revocationRequests: [],
+      },
     ]);
 
     const res = await GET(makeReq(), params);

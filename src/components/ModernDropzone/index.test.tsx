@@ -13,9 +13,7 @@ function fileList(files: File[]): FileList {
 
 describe("<ModernDropzone />", () => {
   it("renders a file input, label and hint", () => {
-    renderWithProviders(
-      <ModernDropzone onFiles={() => {}} label="Thêm tệp" hint="Tối đa 3 tệp" />,
-    );
+    renderWithProviders(<ModernDropzone onFiles={() => {}} label="Thêm tệp" hint="Tối đa 3 tệp" />);
     expect(screen.getByText("Thêm tệp")).toBeInTheDocument();
     expect(screen.getByText("Tối đa 3 tệp")).toBeInTheDocument();
     expect(document.querySelector('input[type="file"]')).not.toBeNull();

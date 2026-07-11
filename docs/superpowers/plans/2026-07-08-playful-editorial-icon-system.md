@@ -46,10 +46,12 @@ Docs touched (Task 6): `docs/design_philosophy.md`, `docs/learning-platform-rede
 ### Task 1: `useReducedMotion` hook
 
 **Files:**
+
 - Create: `src/components/icons/useReducedMotion.ts`
 - Test: `src/components/icons/useReducedMotion.test.tsx`
 
 **Interfaces:**
+
 - Produces: `export function useReducedMotion(): boolean` — `false` on the server / before mount / when `matchMedia` is unavailable; otherwise tracks `(prefers-reduced-motion: reduce)`.
 
 - [ ] **Step 1: Write the failing test**
@@ -146,11 +148,13 @@ git commit -m "feat(icons): reduced-motion hook for icon animations (D-162)"
 ### Task 2: `IconBase` primitive + types
 
 **Files:**
+
 - Create: `src/components/icons/types.ts`
 - Create: `src/components/icons/IconBase.tsx`
 - Test: `src/components/icons/IconBase.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `useReducedMotion` from Task 1.
 - Produces:
   - `export type IconAnimation = "flicker" | "draw";`
@@ -195,13 +199,19 @@ describe("<IconBase />", () => {
   });
 
   it("is decorative (aria-hidden) with no title", () => {
-    const { container } = renderWithProviders(<IconBase><path d="M0 0" /></IconBase>);
+    const { container } = renderWithProviders(
+      <IconBase>
+        <path d="M0 0" />
+      </IconBase>,
+    );
     expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
   });
 
   it("is an accessible image when given a title", () => {
     const { container, getByText } = renderWithProviders(
-      <IconBase title="Ngọn lửa"><path d="M0 0" /></IconBase>,
+      <IconBase title="Ngọn lửa">
+        <path d="M0 0" />
+      </IconBase>,
     );
     const svg = container.querySelector("svg");
     expect(svg).toHaveAttribute("role", "img");
@@ -211,7 +221,9 @@ describe("<IconBase />", () => {
 
   it("applies the size prop to width and height", () => {
     const { container } = renderWithProviders(
-      <IconBase size={40}><path d="M0 0" /></IconBase>,
+      <IconBase size={40}>
+        <path d="M0 0" />
+      </IconBase>,
     );
     const svg = container.querySelector("svg");
     expect(svg).toHaveAttribute("width", "40");
@@ -221,7 +233,9 @@ describe("<IconBase />", () => {
   it("reflects the animation via data-animate when motion is allowed", () => {
     stubMatchMedia(false);
     const { container } = renderWithProviders(
-      <IconBase animate="flicker"><path d="M0 0" /></IconBase>,
+      <IconBase animate="flicker">
+        <path d="M0 0" />
+      </IconBase>,
     );
     expect(container.querySelector("svg")).toHaveAttribute("data-animate", "flicker");
   });
@@ -229,7 +243,9 @@ describe("<IconBase />", () => {
   it("suppresses animation under prefers-reduced-motion", () => {
     stubMatchMedia(true);
     const { container } = renderWithProviders(
-      <IconBase animate="flicker"><path d="M0 0" /></IconBase>,
+      <IconBase animate="flicker">
+        <path d="M0 0" />
+      </IconBase>,
     );
     expect(container.querySelector("svg")).not.toHaveAttribute("data-animate");
   });
@@ -391,10 +407,12 @@ git commit -m "feat(icons): IconBase primitive + types (D-162)"
 ### Task 3: Icon batch A — navigation, action, lesson (10 icons)
 
 **Files:**
+
 - Create: `src/components/icons/BookOpenIcon.tsx`, `BookIcon.tsx`, `PlayIcon.tsx`, `HelpIcon.tsx`, `ChatIcon.tsx`, `ChevronIcon.tsx`, `ArrowIcon.tsx`, `XIcon.tsx`, `CheckIcon.tsx`, `CheckCircleIcon.tsx` (all under `src/components/icons/`)
 - Test: `src/components/icons/icons.test.tsx` (created here, extended in Tasks 4–5)
 
 **Interfaces:**
+
 - Consumes: `IconBase` (default export) + `IconProps` from Task 2.
 - Produces: 10 named default-export components, each `(props: IconProps) => JSX.Element`. `PlayIcon` marks its triangle `data-pulse` (for parent-hover pulse). `CheckIcon` marks its stroke `data-draw`; `CheckCircleIcon` marks only its check path `data-draw`.
 
@@ -625,10 +643,12 @@ git commit -m "feat(icons): batch A — nav/action/lesson icons (D-162)"
 ### Task 4: Icon batch B — meta & status (10 icons)
 
 **Files:**
+
 - Create: `src/components/icons/ClockIcon.tsx`, `HeartIcon.tsx`, `UsersIcon.tsx`, `LockIcon.tsx`, `GlobeIcon.tsx`, `AlertIcon.tsx`, `FileIcon.tsx`, `UploadIcon.tsx`, `HourglassIcon.tsx`, `TargetIcon.tsx`
 - Modify: `src/components/icons/icons.test.tsx` (add batch B block)
 
 **Interfaces:**
+
 - Consumes: `IconBase`, `IconProps`.
 - Produces: 10 named default-export components `(props: IconProps) => JSX.Element`.
 
@@ -658,7 +678,7 @@ const BATCH_B: Array<[string, IconComp, string]> = [
   ["file", FileIcon, "M13 3v6h6"],
   ["upload", UploadIcon, "M12 15V4M8 8l4-4 4 4"],
   ["hourglass", HourglassIcon, "M7 3c0 5 5 6 5 9M17 3c0 5-5 6-5 9"],
-  ["target", TargetIcon, "cx=\"12\" cy=\"12\" r=\"4.5\""],
+  ["target", TargetIcon, 'cx="12" cy="12" r="4.5"'],
 ];
 
 describe("icon batch B", () => {
@@ -846,11 +866,13 @@ git commit -m "feat(icons): batch B — meta/status icons (D-162)"
 ### Task 5: Icon batch C — gamification & brand (7 icons) + barrel
 
 **Files:**
+
 - Create: `src/components/icons/FlameIcon.tsx`, `MedalIcon.tsx`, `CrownIcon.tsx`, `StackIcon.tsx`, `SproutIcon.tsx`, `PencilIcon.tsx`, `SparkleIcon.tsx`
 - Create: `src/components/icons/index.ts`
 - Modify: `src/components/icons/icons.test.tsx` (add batch C block + full-count assertion)
 
 **Interfaces:**
+
 - Consumes: `IconBase`, `IconProps`, all 27 icon components.
 - Produces: 7 named default-export components; `src/components/icons/index.ts` barrel exporting `IconBase`, `useReducedMotion`, all 27 icons (named exports), and re-exporting `types`.
 
@@ -928,7 +950,11 @@ export default function MedalIcon(props: IconProps) {
     <IconBase {...props}>
       <circle cx="12" cy="14" r="5" />
       <path d="m8.5 9.5-3-6M15.5 9.5l3-6M12 14v0" />
-      <path d="m12 12.4 1 2 2 .2-1.5 1.4.4 2-1.9-1-1.9 1 .4-2L9 14.6l2-.2 1-2Z" fill="currentColor" stroke="none" />
+      <path
+        d="m12 12.4 1 2 2 .2-1.5 1.4.4 2-1.9-1-1.9 1 .4-2L9 14.6l2-.2 1-2Z"
+        fill="currentColor"
+        stroke="none"
+      />
     </IconBase>
   );
 }
@@ -1001,7 +1027,11 @@ import type { IconProps } from "./types";
 export default function SparkleIcon(props: IconProps) {
   return (
     <IconBase {...props}>
-      <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" fill="currentColor" stroke="none" />
+      <path
+        d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z"
+        fill="currentColor"
+        stroke="none"
+      />
     </IconBase>
   );
 }
@@ -1072,6 +1102,7 @@ git commit -m "feat(icons): batch C — gamification/brand icons + barrel (D-162
 ### Task 6: Documentation + Decision Log + memory
 
 **Files:**
+
 - Modify: `docs/design_philosophy.md` (add an "Icon system" subsection)
 - Modify: `docs/learning-platform-redesign.md` (D-162 addendum)
 - Modify: `C:\Users\lcdkhoa\.claude\projects\D--personal-repo-littlehouse-project\memory\ui-rebuild-playful-editorial.md` + `MEMORY.md` (progress update)
@@ -1095,7 +1126,7 @@ own React component (`<FlameIcon />`, `<CheckIcon />`, …) built on the shared
 `IconBase` primitive; import from `@/components/icons`.
 
 - **Color** comes from `currentColor` — set it on the consumer via `sx={{ color:
-  "primary.main" }}` (or any palette token). Never hardcode a color in an icon.
+"primary.main" }}` (or any palette token). Never hardcode a color in an icon.
 - **Size** via the `size` prop (px, default 24).
 - **Accessibility:** decorative by default (`aria-hidden`); pass `title` to make it
   an `role="img"` labelled graphic.
@@ -1142,6 +1173,7 @@ git commit -m "docs: icon system (Foundation B) + D-162 addendum"
 ## Self-Review
 
 **Spec coverage (§5 Icon system):**
+
 - 24×24, stroke 2, round caps → `IconBase` (Task 2). ✓
 - `currentColor` theming → `IconBase` stroke + docs (Tasks 2, 6). ✓
 - Animatable, respects reduced-motion → `animate` prop + `useReducedMotion` (Tasks 1, 2). ✓

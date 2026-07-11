@@ -24,9 +24,11 @@
 Swap the two `next/font` declarations that feed the `nha-nho` brand. Baloo 2 is already imported (used by `hoc-vui`); add Be Vietnam Pro; Lora and Nunito Sans become unused and must be removed from the import to keep lint green.
 
 **Files:**
+
 - Modify: `src/app/layout.tsx:2` (the `next/font/google` import) and `src/app/layout.tsx:27-38` (the `nhaNhoDisplay` / `nhaNhoBody` declarations)
 
 **Interfaces:**
+
 - Consumes: nothing from earlier tasks.
 - Produces: `--font-display` now resolves to Baloo 2 and `--font-body` to Be Vietnam Pro for the `nha-nho` brand class in `FONT_CLASSES` (unchanged name at `layout.tsx:59`).
 
@@ -107,9 +109,11 @@ git commit -m "feat(brand): load Baloo 2 + Be Vietnam Pro for Nhà Nhỏ (D-162)
 The brand `fonts` block holds the CSS-variable-plus-fallback stacks the theme reads. Update the display and body fallbacks to match the new faces so pre-swap render and no-JS fallback are correct.
 
 **Files:**
+
 - Modify: `src/brands/nha-nho.ts:189-194` (the `fonts` block)
 
 **Interfaces:**
+
 - Consumes: `--font-display` / `--font-body` from Task 1.
 - Produces: `nhaNho.fonts.display` / `.body` returning the new stacks that `buildTypography(brand)` in `theme.ts` consumes.
 
@@ -163,10 +167,12 @@ git commit -m "feat(brand): Nhà Nhỏ font stacks → Baloo 2 + Be Vietnam Pro 
 Adjust the brand-agnostic radius scale and the theme's weight overrides to match the rounder faces (spec §4). Because `theme.ts` reads `radius.*` and sets weights centrally, this is global with no per-component edits. Keep `h1` at 700 (hero) and `h4` at 600 (already).
 
 **Files:**
+
 - Modify: `src/styles/brand.config.ts:27-34` (the `radius` scale)
 - Modify: `src/styles/theme.ts` — heading/button weights: `h2` (`:80`), `h3` (`:87`), `h5` (`:100`), `h6` (`:106`), the `button` variant (`:141`), and the `MuiButton` root override (`:266`)
 
 **Interfaces:**
+
 - Consumes: nothing from earlier tasks.
 - Produces: `radius.md === 18` (theme `shape.borderRadius` at `theme.ts:235`), buttons/headings at the lighter weights below.
 
@@ -245,6 +251,7 @@ git commit -m "feat(theme): larger radii + lighter type weights (D-162)"
 Keep the canonical docs truthful: the type table and radius scale changed, and this is a logged decision.
 
 **Files:**
+
 - Modify: `docs/design_philosophy.md` — §2 Typography (the display/body/mono table + the "serif discipline" note) and §5 Border radius (the value line)
 - Modify: `docs/learning-platform-redesign.md` — append a `D-162` entry to the Decision Log
 
@@ -309,12 +316,13 @@ Expected: build + start succeed.
 - [ ] **Step 2: Eyeball the high-risk surfaces**
 
 Open each and confirm the checklist below:
+
 - `/courses` — catalog cards: rounded corners, Baloo 2 titles, meta legible, no clipping.
 - `/courses/<slug>/learn` (a reading lesson) — the 720px reading column rhythm still reads well with Be Vietnam Pro's x-height; body at 17px is comfortable; no line-height crowding.
 - `/teach/courses/<id>` — form fields, tabs, `PageHeader` titles.
 - An admin table (e.g. `/admin/courses`) — headers/rows, tabular numbers aligned.
 - A dialog and a chip/badge — corner radii and weights consistent.
-Expected: consistent rounded, lighter-weight look; Vietnamese diacritics clean everywhere; nothing overlaps, clips, or scrolls sideways.
+  Expected: consistent rounded, lighter-weight look; Vietnamese diacritics clean everywhere; nothing overlaps, clips, or scrolls sideways.
 
 - [ ] **Step 3: Confirm `hoc-vui` brand is unaffected**
 
@@ -337,5 +345,6 @@ Expected: all PASS. Foundation slice complete.
 ## Execution Handoff
 
 This plan covers only the **type + token foundation**. After it merges, two follow-up plans complete the foundation, then per-surface rollout begins (teacher studio first):
+
 - **Follow-up plan A — SVG icon system** (spec §5): a rounded, animated icon primitive + starter set, with real RTL tests (icon renders the correct symbol; hover/reduced-motion behavior).
 - **Follow-up plan B — component restyles** (spec §6): buttons, course card, lesson-type identity, quiz option, forms, upload, dialog, toast, chips/alerts, table, empty, tabs — grouped into testable batches, TDD where behavior exists (e.g. quiz option correct/incorrect reveal).

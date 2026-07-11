@@ -119,7 +119,9 @@ export default function BankPickerDialog({
       title={t("teach.quiz.fromBank.title")}
       footer={
         <>
-          <ModernButton buttonVariant="ghost" onClick={onClose}>{t("common.cancel")}</ModernButton>
+          <ModernButton buttonVariant="ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </ModernButton>
           <ModernButton buttonVariant="primary" onClick={confirm} disabled={count === 0}>
             {t("teach.quiz.fromBank.add", { count })}
           </ModernButton>

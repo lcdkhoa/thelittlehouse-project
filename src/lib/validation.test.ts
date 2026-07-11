@@ -83,7 +83,9 @@ describe("updateProfileSchema", () => {
 
 describe("changePasswordSchema", () => {
   it("requires an 8+ char new password", () => {
-    expect(ok(changePasswordSchema, { currentPassword: "x", newPassword: "longenough" })).toBe(true);
+    expect(ok(changePasswordSchema, { currentPassword: "x", newPassword: "longenough" })).toBe(
+      true,
+    );
     expect(ok(changePasswordSchema, { currentPassword: "x", newPassword: "short" })).toBe(false);
   });
 });
@@ -185,7 +187,13 @@ describe("questionDataSchema — chart rules", () => {
   it("rejects a PIE that does not sum to 100", () => {
     expect(
       ok(questionDataSchema, {
-        chart: { ...pieChart, series: [{ label: "A", values: [40] }, { label: "B", values: [40] }] },
+        chart: {
+          ...pieChart,
+          series: [
+            { label: "A", values: [40] },
+            { label: "B", values: [40] },
+          ],
+        },
       }),
     ).toBe(false);
   });
@@ -211,14 +219,25 @@ describe("questionDataSchema — chart rules", () => {
     // break a column sum
     expect(
       ok(questionDataSchema, {
-        chart: { ...area, series: [{ label: "A", values: [50, 30] }, { label: "B", values: [50, 40] }] },
+        chart: {
+          ...area,
+          series: [
+            { label: "A", values: [50, 30] },
+            { label: "B", values: [50, 40] },
+          ],
+        },
       }),
     ).toBe(false);
   });
   it("accepts blanks and matching-pairs payloads", () => {
     expect(ok(questionDataSchema, { blanks: [{ accept: ["x"] }] })).toBe(true);
     expect(
-      ok(questionDataSchema, { pairs: [{ left: "a", right: "1" }, { left: "b", right: "2" }] }),
+      ok(questionDataSchema, {
+        pairs: [
+          { left: "a", right: "1" },
+          { left: "b", right: "2" },
+        ],
+      }),
     ).toBe(true);
   });
 });
@@ -227,10 +246,7 @@ describe("quizSchema — question type rules", () => {
   const single = {
     prompt: "Q",
     type: "SINGLE_CHOICE",
-    options: [
-      { text: "a", isCorrect: true },
-      { text: "b" },
-    ],
+    options: [{ text: "a", isCorrect: true }, { text: "b" }],
   };
 
   it("accepts a valid single-choice quiz with defaults", () => {
@@ -242,33 +258,55 @@ describe("quizSchema — question type rules", () => {
     expect(ok(quizSchema, { questions: [] })).toBe(false);
   });
   it("rejects a choice question with fewer than 2 options", () => {
-    expect(ok(quizSchema, { questions: [{ prompt: "Q", type: "SINGLE_CHOICE", options: [{ text: "a" }] }] })).toBe(
-      false,
-    );
+    expect(
+      ok(quizSchema, {
+        questions: [{ prompt: "Q", type: "SINGLE_CHOICE", options: [{ text: "a" }] }],
+      }),
+    ).toBe(false);
   });
   it("enforces FILL_BLANK marker/blank alignment", () => {
     expect(
       ok(quizSchema, {
-        questions: [{ prompt: "The <1> is <2>.", type: "FILL_BLANK", data: { blanks: [{ accept: ["a"] }, { accept: ["b"] }] } }],
+        questions: [
+          {
+            prompt: "The <1> is <2>.",
+            type: "FILL_BLANK",
+            data: { blanks: [{ accept: ["a"] }, { accept: ["b"] }] },
+          },
+        ],
       }),
     ).toBe(true);
     expect(
       ok(quizSchema, {
-        questions: [{ prompt: "No markers", type: "FILL_BLANK", data: { blanks: [{ accept: ["a"] }] } }],
+        questions: [
+          { prompt: "No markers", type: "FILL_BLANK", data: { blanks: [{ accept: ["a"] }] } },
+        ],
       }),
     ).toBe(false);
   });
   it("requires 2+ pairs for MATCHING and a chart for CHART", () => {
     expect(
-      ok(quizSchema, { questions: [{ prompt: "Q", type: "MATCHING", data: { pairs: [{ left: "a", right: "1" }] } }] }),
+      ok(quizSchema, {
+        questions: [
+          { prompt: "Q", type: "MATCHING", data: { pairs: [{ left: "a", right: "1" }] } },
+        ],
+      }),
     ).toBe(false);
     expect(ok(quizSchema, { questions: [{ prompt: "Q", type: "CHART", data: {} }] })).toBe(false);
-    expect(ok(quizSchema, { questions: [{ prompt: "Q", type: "CHART", data: { chart: pieChart } }] })).toBe(true);
+    expect(
+      ok(quizSchema, { questions: [{ prompt: "Q", type: "CHART", data: { chart: pieChart } }] }),
+    ).toBe(true);
   });
   it("enforces media both-or-neither on an option", () => {
     expect(
       ok(quizSchema, {
-        questions: [{ prompt: "Q", type: "SINGLE_CHOICE", options: [{ text: "a", isCorrect: true, mediaUrl: "https://x/i.png" }, { text: "b" }] }],
+        questions: [
+          {
+            prompt: "Q",
+            type: "SINGLE_CHOICE",
+            options: [{ text: "a", isCorrect: true, mediaUrl: "https://x/i.png" }, { text: "b" }],
+          },
+        ],
       }),
     ).toBe(false);
   });
@@ -289,15 +327,34 @@ describe("quizSubmitSchema / quizCheckSchema", () => {
 describe("bankQuestion schemas", () => {
   it("create enforces the type-specific answer rules", () => {
     expect(
-      ok(bankQuestionCreateSchema, { prompt: "Q", type: "SINGLE_CHOICE", options: [{ text: "a", isCorrect: true }, { text: "b" }] }),
+      ok(bankQuestionCreateSchema, {
+        prompt: "Q",
+        type: "SINGLE_CHOICE",
+        options: [{ text: "a", isCorrect: true }, { text: "b" }],
+      }),
     ).toBe(true);
-    expect(ok(bankQuestionCreateSchema, { prompt: "Q", type: "SINGLE_CHOICE", options: [{ text: "a" }] })).toBe(false);
+    expect(
+      ok(bankQuestionCreateSchema, {
+        prompt: "Q",
+        type: "SINGLE_CHOICE",
+        options: [{ text: "a" }],
+      }),
+    ).toBe(false);
   });
   it("update re-validates the answer shape (zod 4 applies defaults under partial)", () => {
     expect(
-      ok(bankQuestionUpdateSchema, { prompt: "new", type: "SINGLE_CHOICE", options: [{ text: "a", isCorrect: true }, { text: "b" }] }),
+      ok(bankQuestionUpdateSchema, {
+        prompt: "new",
+        type: "SINGLE_CHOICE",
+        options: [{ text: "a", isCorrect: true }, { text: "b" }],
+      }),
     ).toBe(true);
-    expect(ok(bankQuestionUpdateSchema, { type: "MATCHING", data: { pairs: [{ left: "a", right: "1" }] } })).toBe(false);
+    expect(
+      ok(bankQuestionUpdateSchema, {
+        type: "MATCHING",
+        data: { pairs: [{ left: "a", right: "1" }] },
+      }),
+    ).toBe(false);
   });
 });
 
@@ -356,7 +413,9 @@ describe("discussionMessageSchema", () => {
 
 describe("lessonNoteCreateSchema", () => {
   it("accepts a highlight (anchor) with a color", () => {
-    expect(ok(lessonNoteCreateSchema, { anchor: { exact: "quoted text" }, color: "yellow" })).toBe(true);
+    expect(ok(lessonNoteCreateSchema, { anchor: { exact: "quoted text" }, color: "yellow" })).toBe(
+      true,
+    );
   });
   it("accepts a video note (timestamp + body)", () => {
     expect(ok(lessonNoteCreateSchema, { timestampSec: 30, body: "note" })).toBe(true);
@@ -380,8 +439,22 @@ describe("lessonNoteUpdateSchema", () => {
 // ─── Notifications & class comms ───────────────────────────────────────────────
 describe("notification schemas", () => {
   it("broadcast enforces an internal ctaUrl path", () => {
-    expect(ok(notificationBroadcastSchema, { type: "SYSTEM", title: "T", body: "B", ctaUrl: "/courses" })).toBe(true);
-    expect(ok(notificationBroadcastSchema, { type: "SYSTEM", title: "T", body: "B", ctaUrl: "https://evil.com" })).toBe(false);
+    expect(
+      ok(notificationBroadcastSchema, {
+        type: "SYSTEM",
+        title: "T",
+        body: "B",
+        ctaUrl: "/courses",
+      }),
+    ).toBe(true);
+    expect(
+      ok(notificationBroadcastSchema, {
+        type: "SYSTEM",
+        title: "T",
+        body: "B",
+        ctaUrl: "https://evil.com",
+      }),
+    ).toBe(false);
   });
   it("preference is a boolean opt-in", () => {
     expect(ok(notificationPreferenceSchema, { marketingOptIn: true })).toBe(true);
@@ -404,9 +477,15 @@ describe("courseAnnouncementSchema / co-teacher / live session", () => {
     expect(ok(teacherInviteRespondSchema, { action: "maybe" })).toBe(false);
   });
   it("live session requires an https url and defaults duration", () => {
-    const p = liveSessionSchema.parse({ title: "T", url: "https://meet/x", startsAt: "2026-08-01" });
+    const p = liveSessionSchema.parse({
+      title: "T",
+      url: "https://meet/x",
+      startsAt: "2026-08-01",
+    });
     expect(p.durationMinutes).toBe(60);
-    expect(ok(liveSessionSchema, { title: "T", url: "http://meet/x", startsAt: "2026-08-01" })).toBe(false);
+    expect(
+      ok(liveSessionSchema, { title: "T", url: "http://meet/x", startsAt: "2026-08-01" }),
+    ).toBe(false);
   });
 });
 
@@ -417,8 +496,12 @@ describe("deviceApproveSchema / checkoutSchema / downgradeSchema", () => {
     expect(ok(deviceApproveSchema, { token: "" })).toBe(false);
   });
   it("checkout validates interval + provider enums", () => {
-    expect(ok(checkoutSchema, { planKey: "premium", interval: "MONTH", provider: "VIETQR" })).toBe(true);
-    expect(ok(checkoutSchema, { planKey: "premium", interval: "WEEK", provider: "VIETQR" })).toBe(false);
+    expect(ok(checkoutSchema, { planKey: "premium", interval: "MONTH", provider: "VIETQR" })).toBe(
+      true,
+    );
+    expect(ok(checkoutSchema, { planKey: "premium", interval: "WEEK", provider: "VIETQR" })).toBe(
+      false,
+    );
   });
   it("downgrade needs a planKey", () => {
     expect(ok(downgradeSchema, { planKey: "free" })).toBe(true);
@@ -437,7 +520,9 @@ describe("discount schemas + cross-field rules", () => {
     expect(ok(discountCreateSchema, { ...base, value: 150 })).toBe(false);
   });
   it("rejects maxDiscountAmount on a FIXED discount", () => {
-    expect(ok(discountCreateSchema, { ...base, type: "FIXED", maxDiscountAmount: 1000 })).toBe(false);
+    expect(ok(discountCreateSchema, { ...base, type: "FIXED", maxDiscountAmount: 1000 })).toBe(
+      false,
+    );
   });
   it("rejects an endsAt at or before startsAt", () => {
     expect(
@@ -450,7 +535,15 @@ describe("discount schemas + cross-field rules", () => {
   });
   it("consistency schema checks a merged row", () => {
     expect(
-      ok(discountConsistencySchema, { kind: "CODE", code: "SUMMER24", type: "PERCENT", value: 20, maxDiscountAmount: null, startsAt: null, endsAt: null }),
+      ok(discountConsistencySchema, {
+        kind: "CODE",
+        code: "SUMMER24",
+        type: "PERCENT",
+        value: 20,
+        maxDiscountAmount: null,
+        startsAt: null,
+        endsAt: null,
+      }),
     ).toBe(true);
   });
   it("accepts an AUTO campaign without a code, rejects one with a code (D-160)", () => {
@@ -458,10 +551,14 @@ describe("discount schemas + cross-field rules", () => {
     expect(ok(discountCreateSchema, auto)).toBe(true);
     expect(ok(discountCreateSchema, { ...auto, code: "SUMMER24" })).toBe(false);
     // A CODE with no code is rejected.
-    expect(ok(discountCreateSchema, { kind: "CODE", name: "x", type: "PERCENT", value: 20 })).toBe(false);
+    expect(ok(discountCreateSchema, { kind: "CODE", name: "x", type: "PERCENT", value: 20 })).toBe(
+      false,
+    );
   });
   it("validate-preview needs code + plan + interval", () => {
-    expect(ok(discountValidatePreviewSchema, { code: "X", planKey: "premium", interval: "MONTH" })).toBe(true);
+    expect(
+      ok(discountValidatePreviewSchema, { code: "X", planKey: "premium", interval: "MONTH" }),
+    ).toBe(true);
   });
 });
 

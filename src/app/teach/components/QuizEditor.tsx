@@ -227,7 +227,12 @@ type WireQuestion = {
   atSeconds?: number | null;
   mediaUrl?: string | null;
   mediaKind?: string | null;
-  options?: { text: string; isCorrect: boolean; mediaUrl?: string | null; mediaKind?: string | null }[];
+  options?: {
+    text: string;
+    isCorrect: boolean;
+    mediaUrl?: string | null;
+    mediaKind?: string | null;
+  }[];
   data?: {
     blanks?: { accept: string[] }[];
     pairs?: { left: string; right: string; leftMedia?: Media | null; rightMedia?: Media | null }[];
@@ -287,7 +292,10 @@ function mapWireQuestion(q: WireQuestion): Question {
         }
       : emptyClassification(),
     group: q.data?.group
-      ? { stimulus: q.data.group.stimulus ?? "", children: q.data.group.children.map(mapWireQuestion) }
+      ? {
+          stimulus: q.data.group.stimulus ?? "",
+          children: q.data.group.children.map(mapWireQuestion),
+        }
       : { stimulus: "", children: [] },
   };
 }
@@ -322,7 +330,12 @@ function serializeChild(c: Question) {
 
 function serializeBlanks(blanks: Blank[]) {
   return blanks
-    .map((b) => ({ accept: b.accept.split("|").map((s) => s.trim()).filter(Boolean) }))
+    .map((b) => ({
+      accept: b.accept
+        .split("|")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    }))
     .filter((b) => b.accept.length > 0);
 }
 function serializePairs(pairs: Pair[]) {
@@ -654,7 +667,8 @@ const QuestionEditorItem = memo(
                   ];
                 }
                 // A GROUP must have at least one child to be editable/valid.
-                if (newType === "GROUP" && q.group.children.length === 0) patch.group = emptyGroup();
+                if (newType === "GROUP" && q.group.children.length === 0)
+                  patch.group = emptyGroup();
                 updateQuestion(qi, patch);
               }}
               sx={{ minWidth: 180 }}
@@ -1020,7 +1034,9 @@ function childValid(c: Question): boolean {
   if (c.type === "FILL_BLANK")
     return fillBlankValid(c) && c.blanks.every((b) => b.accept.trim() !== "");
   if (c.type === "MATCHING")
-    return c.pairs.length >= 2 && c.pairs.every((p) => p.left.trim() !== "" && p.right.trim() !== "");
+    return (
+      c.pairs.length >= 2 && c.pairs.every((p) => p.left.trim() !== "" && p.right.trim() !== "")
+    );
   if (c.type === "CLASSIFICATION") return classificationValid(c.classification);
   return (
     c.options.length >= 2 &&
@@ -1155,10 +1171,7 @@ function BlankCard({
         gap: 1.25,
       }}
     >
-      <Stack
-        direction="row"
-        sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}
-      >
+      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}>
         <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
           <NumberBadge n={number} />
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -1191,7 +1204,14 @@ function BlankCard({
                 key={vi}
                 size="small"
                 label={v}
-                onDelete={() => onChange(join(primary, variants.filter((_, j) => j !== vi)))}
+                onDelete={() =>
+                  onChange(
+                    join(
+                      primary,
+                      variants.filter((_, j) => j !== vi),
+                    ),
+                  )
+                }
               />
             ) : null,
           )}
@@ -1360,7 +1380,9 @@ function MatchingFields({
                   t={t}
                 />
               </Box>
-              <Typography sx={{ color: "text.disabled", px: 0.5, alignSelf: "center" }}>↔</Typography>
+              <Typography sx={{ color: "text.disabled", px: 0.5, alignSelf: "center" }}>
+                ↔
+              </Typography>
               <Box sx={{ flex: 1 }}>
                 <ModernTextField
                   inputRef={(el) => {
@@ -1369,7 +1391,9 @@ function MatchingFields({
                   value={p.right}
                   onChange={(e) =>
                     updateQuestion(qi, {
-                      pairs: q.pairs.map((x, j) => (j === pi ? { ...x, right: e.target.value } : x)),
+                      pairs: q.pairs.map((x, j) =>
+                        j === pi ? { ...x, right: e.target.value } : x,
+                      ),
                     })
                   }
                   placeholder={t("teach.quiz.pairRight")}
@@ -2203,45 +2227,48 @@ function QuizEditor({
     onStats({ questions: list.length, passingScore, byType });
   }, [loading, onStats, videoMode, enabled, questions, passingScore]);
 
-  const updateQuestion = useCallback((qi: number, patch: Partial<Question>) => {
-    setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
-    if (patch.prompt !== undefined) {
-      clearValidationError(`q_${qi}_prompt`);
-    }
-    if (patch.blanks !== undefined) {
-      setValidationErrors((prev) => {
-        const copy = { ...prev };
-        let changed = false;
-        Object.keys(copy).forEach((key) => {
-          if (key.startsWith(`q_${qi}_blank_`)) {
-            delete copy[key];
-            changed = true;
-          }
+  const updateQuestion = useCallback(
+    (qi: number, patch: Partial<Question>) => {
+      setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
+      if (patch.prompt !== undefined) {
+        clearValidationError(`q_${qi}_prompt`);
+      }
+      if (patch.blanks !== undefined) {
+        setValidationErrors((prev) => {
+          const copy = { ...prev };
+          let changed = false;
+          Object.keys(copy).forEach((key) => {
+            if (key.startsWith(`q_${qi}_blank_`)) {
+              delete copy[key];
+              changed = true;
+            }
+          });
+          return changed ? copy : prev;
         });
-        return changed ? copy : prev;
-      });
-    }
-    if (patch.pairs !== undefined) {
-      setValidationErrors((prev) => {
-        const copy = { ...prev };
-        let changed = false;
-        Object.keys(copy).forEach((key) => {
-          if (key.startsWith(`q_${qi}_pair_`) || key === `q_${qi}_pairs`) {
-            delete copy[key];
-            changed = true;
-          }
+      }
+      if (patch.pairs !== undefined) {
+        setValidationErrors((prev) => {
+          const copy = { ...prev };
+          let changed = false;
+          Object.keys(copy).forEach((key) => {
+            if (key.startsWith(`q_${qi}_pair_`) || key === `q_${qi}_pairs`) {
+              delete copy[key];
+              changed = true;
+            }
+          });
+          return changed ? copy : prev;
         });
-        return changed ? copy : prev;
-      });
-    }
-    if (patch.options !== undefined) {
-      clearValidationError(`q_${qi}_correct`);
-      clearValidationError(`q_${qi}_options`);
-    }
-    if (patch.chart !== undefined) {
-      clearValidationError(`q_${qi}_chart`);
-    }
-  }, [clearValidationError]);
+      }
+      if (patch.options !== undefined) {
+        clearValidationError(`q_${qi}_correct`);
+        clearValidationError(`q_${qi}_options`);
+      }
+      if (patch.chart !== undefined) {
+        clearValidationError(`q_${qi}_chart`);
+      }
+    },
+    [clearValidationError],
+  );
 
   const deleteQuestion = useCallback((qi: number) => {
     setQuestions((qs) => qs.filter((_, i) => i !== qi));
@@ -2249,27 +2276,30 @@ function QuizEditor({
     setValidationErrors({});
   }, []);
 
-  const setOption = useCallback((qi: number, oi: number, patch: Partial<Option>) => {
-    setQuestions((qs) =>
-      qs.map((q, i) => {
-        if (i !== qi) return q;
-        const single = q.type !== "MULTIPLE_CHOICE" && q.type !== "TRUE_FALSE";
-        const options = q.options.map((o, j) => {
-          if (j === oi) return { ...o, ...patch };
-          // single-answer types: turning one correct unsets the others
-          if (single && patch.isCorrect) return { ...o, isCorrect: false };
-          return o;
-        });
-        return { ...q, options };
-      }),
-    );
-    if (patch.text !== undefined) {
-      clearValidationError(`q_${qi}_option_${oi}`);
-    }
-    if (patch.isCorrect !== undefined) {
-      clearValidationError(`q_${qi}_correct`);
-    }
-  }, [clearValidationError]);
+  const setOption = useCallback(
+    (qi: number, oi: number, patch: Partial<Option>) => {
+      setQuestions((qs) =>
+        qs.map((q, i) => {
+          if (i !== qi) return q;
+          const single = q.type !== "MULTIPLE_CHOICE" && q.type !== "TRUE_FALSE";
+          const options = q.options.map((o, j) => {
+            if (j === oi) return { ...o, ...patch };
+            // single-answer types: turning one correct unsets the others
+            if (single && patch.isCorrect) return { ...o, isCorrect: false };
+            return o;
+          });
+          return { ...q, options };
+        }),
+      );
+      if (patch.text !== undefined) {
+        clearValidationError(`q_${qi}_option_${oi}`);
+      }
+      if (patch.isCorrect !== undefined) {
+        clearValidationError(`q_${qi}_correct`);
+      }
+    },
+    [clearValidationError],
+  );
 
   // True when the builder holds real content (not just the blank default), so we
   // only confirm before clobbering work the teacher has actually entered.
@@ -2408,7 +2438,9 @@ function QuizEditor({
           if (isNaN(val) || val <= 0 || !Number.isInteger(val)) {
             valErrors.poolSize = t("teach.quiz.validation.poolSizePositive");
           } else if (val > questions.length) {
-            valErrors.poolSize = t("teach.quiz.validation.poolSizeMax", { count: questions.length });
+            valErrors.poolSize = t("teach.quiz.validation.poolSizeMax", {
+              count: questions.length,
+            });
           }
         }
       }
@@ -2431,7 +2463,10 @@ function QuizEditor({
           const sorted = [...nums].sort((a, b) => a - b);
           const ok = nums.length === n && sorted.every((v, i) => v === i + 1);
           if (!ok) {
-            valErrors[`q_${qi}_prompt`] = t("teach.quiz.blankMismatch", { markers: nums.length, blanks: n });
+            valErrors[`q_${qi}_prompt`] = t("teach.quiz.blankMismatch", {
+              markers: nums.length,
+              blanks: n,
+            });
           }
           q.blanks.forEach((b, bi) => {
             if (b.accept.trim() === "") {
@@ -2797,7 +2832,12 @@ function QuizEditor({
                 {!canRandomPool ? (
                   <Stack
                     direction="row"
-                    sx={{ alignItems: "center", gap: 0.5, cursor: "pointer", color: "text.secondary" }}
+                    sx={{
+                      alignItems: "center",
+                      gap: 0.5,
+                      cursor: "pointer",
+                      color: "text.secondary",
+                    }}
                     onClick={() => openUpgrade(FEATURES.QUIZ_RANDOM_POOL)}
                   >
                     <LockIcon size={16} />
@@ -2846,10 +2886,13 @@ function QuizEditor({
           {questions.map((q, qi) => {
             const qErrors = Object.entries(validationErrors)
               .filter(([key]) => key.startsWith(`q_${qi}_`))
-              .reduce((acc, [key, val]) => {
-                acc[key.substring(`q_${qi}_`.length)] = val;
-                return acc;
-              }, {} as Record<string, string>);
+              .reduce(
+                (acc, [key, val]) => {
+                  acc[key.substring(`q_${qi}_`.length)] = val;
+                  return acc;
+                },
+                {} as Record<string, string>,
+              );
 
             return (
               <QuestionEditorItem

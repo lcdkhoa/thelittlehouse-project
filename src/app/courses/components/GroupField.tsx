@@ -77,11 +77,7 @@ export default function GroupField({
             sx={{
               pl: 1.5,
               borderLeft: "3px solid",
-              borderColor: cr
-                ? cr.correct
-                  ? "success.main"
-                  : "error.main"
-                : "divider",
+              borderColor: cr ? (cr.correct ? "success.main" : "error.main") : "divider",
             }}
           >
             <Stack
@@ -227,9 +223,7 @@ function ChildField({
     if (disabled || cr) return;
     if (multiple) {
       onSelect(
-        selected.includes(optKey)
-          ? selected.filter((k) => k !== optKey)
-          : [...selected, optKey],
+        selected.includes(optKey) ? selected.filter((k) => k !== optKey) : [...selected, optKey],
       );
     } else {
       onSelect([optKey]);
@@ -240,11 +234,7 @@ function ChildField({
       {options.map((o) => {
         const checked = selected.includes(o.key);
         const pickState =
-          cr && checked
-            ? cr.correctOptionKeys?.includes(o.key)
-              ? "correct"
-              : "wrong"
-            : undefined;
+          cr && checked ? (cr.correctOptionKeys?.includes(o.key) ? "correct" : "wrong") : undefined;
         const pal = (theme.vars || theme).palette;
         const edge =
           pickState === "correct"

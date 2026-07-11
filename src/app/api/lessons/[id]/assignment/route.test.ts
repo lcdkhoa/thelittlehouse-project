@@ -81,7 +81,9 @@ describe("GET /api/lessons/[id]/assignment", () => {
 
   it("returns 403 when locked for a non-owner", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
-    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false, lock: { locked: true } }));
+    mockedGetLessonGate.mockResolvedValue(
+      openGate({ isOwnerOrAdmin: false, lock: { locked: true } }),
+    );
 
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(403);
@@ -94,10 +96,7 @@ describe("PUT /api/lessons/[id]/assignment", () => {
     mockedRequirePermission.mockResolvedValue({} as never);
     prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
 
-    const res = await PUT(
-      makeReq({ maxPoints: 100, submissionTypes: ["TEXT"] }),
-      params,
-    );
+    const res = await PUT(makeReq({ maxPoints: 100, submissionTypes: ["TEXT"] }), params);
     const body = await res.json();
 
     expect(res.status).toBe(200);

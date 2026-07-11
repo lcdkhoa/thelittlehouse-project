@@ -27,12 +27,16 @@ const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProv
 
 describe("TeachCourseCard", () => {
   it("shows the public visibility chip", () => {
-    renderWithProviders(withSnackbar(<TeachCourseCard course={{ ...base, visibility: "PUBLIC" }} />));
+    renderWithProviders(
+      withSnackbar(<TeachCourseCard course={{ ...base, visibility: "PUBLIC" }} />),
+    );
     expect(screen.getByText("Public")).toBeInTheDocument();
   });
 
   it("opens the delete confirm dialog from the trash action", async () => {
-    renderWithProviders(withSnackbar(<TeachCourseCard course={{ ...base, visibility: "DRAFT" }} />));
+    renderWithProviders(
+      withSnackbar(<TeachCourseCard course={{ ...base, visibility: "DRAFT" }} />),
+    );
     await userEvent.click(screen.getByRole("button", { name: "Delete course" }));
     expect(screen.getByText(/and all its modules and lessons/i)).toBeInTheDocument();
   });

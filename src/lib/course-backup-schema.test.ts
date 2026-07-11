@@ -115,7 +115,9 @@ describe("courseBackupSchema — module", () => {
   });
 
   it("rejects an unknown key on a module (strict)", () => {
-    const b = clone(validBackup) as unknown as { modules: Record<string, unknown>[] } & typeof validBackup;
+    const b = clone(validBackup) as unknown as {
+      modules: Record<string, unknown>[];
+    } & typeof validBackup;
     (b.modules[0] as Record<string, unknown>).nope = true;
     expect(ok(b)).toBe(false);
   });

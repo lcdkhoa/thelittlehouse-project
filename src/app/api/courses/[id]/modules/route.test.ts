@@ -79,7 +79,9 @@ describe("POST /api/courses/[id]/modules", () => {
     expect(mockedRequireFeature).toHaveBeenCalledOnce();
     // The plaintext password is hashed, never stored raw.
     expect(prismaMock.module.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ passwordHash: expect.any(String) }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ passwordHash: expect.any(String) }),
+      }),
     );
   });
 

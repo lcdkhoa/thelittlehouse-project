@@ -56,9 +56,9 @@ describe("isDiscountApplicable", () => {
   });
 
   it("rejects when the total redemption cap is exhausted", () => {
-    expect(
-      isDiscountApplicable(discount({ maxRedemptions: 5, redemptionCount: 5 }), ctx),
-    ).toBe(false);
+    expect(isDiscountApplicable(discount({ maxRedemptions: 5, redemptionCount: 5 }), ctx)).toBe(
+      false,
+    );
   });
 });
 
@@ -69,7 +69,10 @@ describe("computeDiscountAmount", () => {
 
   it("PERCENT is capped by maxDiscountAmount", () => {
     expect(
-      computeDiscountAmount(99000, discount({ type: "PERCENT", value: 50, maxDiscountAmount: 20000 })),
+      computeDiscountAmount(
+        99000,
+        discount({ type: "PERCENT", value: 50, maxDiscountAmount: 20000 }),
+      ),
     ).toBe(20000);
   });
 
@@ -84,7 +87,9 @@ describe("computeDiscountAmount", () => {
   });
 
   it("clamps to 0 (never negative) at/below the floor", () => {
-    expect(computeDiscountAmount(MIN_ORDER_TOTAL, discount({ type: "FIXED", value: 5000 }))).toBe(0);
+    expect(computeDiscountAmount(MIN_ORDER_TOTAL, discount({ type: "FIXED", value: 5000 }))).toBe(
+      0,
+    );
   });
 });
 

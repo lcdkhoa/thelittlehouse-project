@@ -26,6 +26,7 @@
 ## File Structure
 
 **Batch A — new icons + dashboard**
+
 - Create: `src/components/icons/SearchIcon.tsx`, `EyeIcon.tsx`, `TrashIcon.tsx`, `GearIcon.tsx`, `ExternalLinkIcon.tsx`, `ChartBarIcon.tsx`, `GripIcon.tsx`, `PlusIcon.tsx`, `FolderIcon.tsx`, `PublishIcon.tsx`, `RestoreIcon.tsx` (11 icons).
 - Modify: `src/components/icons/index.ts` (barrel), `src/components/icons/types.ts` (`IconName` union), `src/components/icons/icons.test.tsx` (add `BATCH_D`, bump count assertion 27→38).
 - Modify: `src/app/teach/components/CreateCourseButton.tsx`, `TeachCourseCard.tsx`, `TeachNav.tsx`, `src/app/teach/page.tsx`.
@@ -44,11 +45,13 @@
 ### Task A1: Add the 11 new icons
 
 **Files:**
+
 - Create: `src/components/icons/{Search,Eye,Trash,Gear,ExternalLink,ChartBar,Grip,Plus,Folder,Publish,Restore}Icon.tsx`
 - Modify: `src/components/icons/index.ts`, `src/components/icons/types.ts`
 - Test: `src/components/icons/icons.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `IconBase` (default export from `./IconBase`), `IconProps` (from `./types`).
 - Produces: 11 named exports from `@/components/icons`: `SearchIcon`, `EyeIcon`, `TrashIcon`, `GearIcon`, `ExternalLinkIcon`, `ChartBarIcon`, `GripIcon`, `PlusIcon`, `FolderIcon`, `PublishIcon`, `RestoreIcon` — each `(props: IconProps) => JSX.Element`.
 
@@ -76,7 +79,11 @@ const BATCH_D: Array<[string, IconComp, string]> = [
   ["chart-bar", ChartBarIcon, "M8 19v-6M12 19V8M16 19v-9"],
   ["grip", GripIcon, 'cx="9" cy="6"'],
   ["plus", PlusIcon, "M12 5v14M5 12h14"],
-  ["folder", FolderIcon, "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"],
+  [
+    "folder",
+    FolderIcon,
+    "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z",
+  ],
   ["publish", PublishIcon, "M12 3v12M8 7l4-4 4 4"],
   ["restore", RestoreIcon, "M4 12a8 8 0 1 1 2.3 5.6"],
 ];
@@ -105,6 +112,7 @@ Expected: FAIL — cannot resolve `./SearchIcon` (module not found).
 - [ ] **Step 3: Create the 11 icon components** — each file follows the `StackIcon` pattern exactly (paths lifted verbatim from the approved mockup so the shipped icons match it):
 
 `SearchIcon.tsx`:
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -120,6 +128,7 @@ export default function SearchIcon(props: IconProps) {
 ```
 
 `EyeIcon.tsx`:
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -135,6 +144,7 @@ export default function EyeIcon(props: IconProps) {
 ```
 
 `TrashIcon.tsx`:
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -149,6 +159,7 @@ export default function TrashIcon(props: IconProps) {
 ```
 
 `GearIcon.tsx`:
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -164,6 +175,7 @@ export default function GearIcon(props: IconProps) {
 ```
 
 `ExternalLinkIcon.tsx`:
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -178,6 +190,7 @@ export default function ExternalLinkIcon(props: IconProps) {
 ```
 
 `ChartBarIcon.tsx`:
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -192,6 +205,7 @@ export default function ChartBarIcon(props: IconProps) {
 ```
 
 `GripIcon.tsx` (six dots; small filled circles read as a drag handle):
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -211,6 +225,7 @@ export default function GripIcon(props: IconProps) {
 ```
 
 `PlusIcon.tsx`:
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -225,6 +240,7 @@ export default function PlusIcon(props: IconProps) {
 ```
 
 `FolderIcon.tsx`:
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -239,6 +255,7 @@ export default function FolderIcon(props: IconProps) {
 ```
 
 `PublishIcon.tsx` (up-arrow into a tray):
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -253,6 +270,7 @@ export default function PublishIcon(props: IconProps) {
 ```
 
 `RestoreIcon.tsx` (counter-clockwise restore arrow):
+
 ```tsx
 import IconBase from "./IconBase";
 import type { IconProps } from "./types";
@@ -317,10 +335,12 @@ git commit -m "feat(icons): 11 course-authoring line icons (D-163 Batch A)"
 ### Task A2: `CreateCourseButton` → `ModernButton` + `PlusIcon`
 
 **Files:**
+
 - Modify: `src/app/teach/components/CreateCourseButton.tsx`
 - Test: `src/app/teach/components/CreateCourseButton.test.tsx` (create if absent)
 
 **Interfaces:**
+
 - Consumes: `ModernButton` (`@/components/ModernButton`), `PlusIcon` (`@/components/icons`).
 
 - [ ] **Step 1: Read the current file** to preserve its click/navigation behaviour (it POSTs `/api/courses` or opens a dialog — keep that logic verbatim).
@@ -356,7 +376,7 @@ import { PlusIcon } from "@/components/icons";
 // …
 <ModernButton buttonVariant="primary" startIcon={<PlusIcon size={18} />} onClick={handleCreate}>
   {t("teach.dashboard.create")}
-</ModernButton>
+</ModernButton>;
 ```
 
 Remove the now-unused `@mui/icons-material` import and MUI `Button` import if nothing else uses them.
@@ -373,10 +393,12 @@ git commit -m "feat(ui): CreateCourseButton uses ModernButton + PlusIcon (D-163 
 ### Task A3: `TeachCourseCard` restyle
 
 **Files:**
+
 - Modify: `src/app/teach/components/TeachCourseCard.tsx`
 - Test: `src/app/teach/components/TeachCourseCard.test.tsx` (create)
 
 **Interfaces:**
+
 - Consumes: `ModernChip` (`tone`), `ModernButton`, custom icons `UsersIcon`/`StackIcon`/`EyeIcon`/`TrashIcon`/`BookOpenIcon`.
 
 - [ ] **Step 1: Write the failing test** — guard the behaviour that must survive the restyle: visibility→tone mapping, co-teacher badge, and the delete-confirm flow.
@@ -389,8 +411,14 @@ import { renderWithProviders } from "../../../../test/render";
 import TeachCourseCard from "./TeachCourseCard";
 
 const base = {
-  id: "c1", title: "Toán 10", slug: "toan-10", coverImage: null,
-  updatedAt: new Date().toISOString(), students: 84, modules: 6, ownerId: "u1",
+  id: "c1",
+  title: "Toán 10",
+  slug: "toan-10",
+  coverImage: null,
+  updatedAt: new Date().toISOString(),
+  students: 84,
+  modules: 6,
+  ownerId: "u1",
 };
 
 describe("TeachCourseCard", () => {
@@ -412,6 +440,7 @@ describe("TeachCourseCard", () => {
 - [ ] **Step 3: Apply the restyle** — change imports and JSX (keep every handler, prop, `isOwner`/`vis` logic, and the `ModernDialog` flow):
 
 Imports — drop `DeleteOutlined, GroupsOutlined, MenuBookOutlined, SchoolOutlined, VisibilityOutlined` and MUI `Chip`, `Button`; add:
+
 ```tsx
 import { UsersIcon, StackIcon, EyeIcon, TrashIcon, BookOpenIcon } from "@/components/icons";
 import ModernChip, { type ChipTone } from "@/components/ModernChip";
@@ -419,6 +448,7 @@ import ModernButton from "@/components/ModernButton";
 ```
 
 Visibility map → tones:
+
 ```tsx
 const vis: { tone: ChipTone; label: string } =
   course.visibility === "PUBLIC"
@@ -429,6 +459,7 @@ const vis: { tone: ChipTone; label: string } =
 ```
 
 Card wrapper radius → `tokens.radius.md` (add `import { tokens } from "@/styles/color";`), hover lift:
+
 ```tsx
 <Card elevation={1} sx={{ borderRadius: `${tokens.radius.md}px`, transition: "transform .12s ease, box-shadow .12s ease",
   "@media (hover:hover)": { "&:hover": { transform: "translateY(-2px)", boxShadow: 4 } } }}>
@@ -454,10 +485,12 @@ git commit -m "feat(ui): TeachCourseCard restyle — ModernChip/ModernButton + c
 ### Task A4: Dashboard page restyle (`teach/page.tsx`)
 
 **Files:**
+
 - Modify: `src/app/teach/page.tsx`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` (new eyebrow key)
 
 **Interfaces:**
+
 - Consumes: custom icons `BookIcon`/`UsersIcon`/`GlobeIcon`/`SearchIcon`; existing `StatStrip`/`Stat`, `PageHeader`, `ModernPagination`.
 
 - [ ] **Step 1: Add the eyebrow i18n key** — in `src/i18n/messages/vi.ts` under the `teach.dashboard` group add `eyebrow: "Bảng điều khiển"`; mirror in `en.ts`: `eyebrow: "Dashboard"`. (Only add if the masthead eyebrow uses new copy; if `PageHeader` already renders an eyebrow slot, reuse it.)
@@ -482,6 +515,7 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
 ### Task A5: `TeachNav` verify
 
 **Files:**
+
 - Modify (only if needed): `src/app/teach/components/TeachNav.tsx`
 
 - [ ] **Step 1:** `TeachNav` wraps the shared `SectionNav` with i18n labels and has **no icons and no MUI Button/Chip** — it needs no change for this batch. Confirm with: `grep -n "@mui/icons-material\|<Button\|<Chip" src/app/teach/components/TeachNav.tsx` → expect no matches. No commit if unchanged.
@@ -501,6 +535,7 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
 **Target file:** `src/app/teach/components/CourseEditor.tsx`, top-render region verified at **lines 470–702** (`visibilityChip` 470–483; masthead `Stack` 516–545; action `Stack` 546–629 incl. Publish at 619–628; `StatStrip` summary + readiness 638–702). Props: `CourseEditor({ course: SafeCourseDetail, readiness: LessonReadiness | null, categories })` (line 182). Ownership: `isOwner = user?.role==="admin" || !course.ownerId || course.ownerId===user?.id` (line 325) — with no `AuthProvider` in tests `useAuth()` returns ANONYMOUS (`user` null), so **`ownerId:null` ⇒ isOwner true; `ownerId:"other" ⇒ isOwner false`** (no auth mock needed to exercise the gate).
 
 **Verified facts driving the expansion:**
+
 - `ModernButton` (`buttonVariant` `primary|secondary|ghost|son|straw`, `withArrow`, passes `component`/`href`/`target`/`disabled`/`onClick`/`startIcon` through to MUI `Button`). `ModernChip` (`tone` incl. `success|warning|info`, `label`). Both already imported patterns exist in the file's ecosystem.
 - All Batch-B icons already exported from `@/components/icons`: `PublishIcon`, `CheckCircleIcon`, `GearIcon`, `ChatIcon`, `MedalIcon`, `RestoreIcon`, `ChartBarIcon`, `ExternalLinkIcon`, `StackIcon`, `BookIcon`, `LockIcon`, `ClockIcon`.
 - `Stat` icon slot sizes MUI icons via `"& svg": { fontSize:20 }`, which does **not** size a fixed-dimension custom SVG — pass `size={20}` explicitly (as Batch A's dashboard StatStrip did).
@@ -518,23 +553,32 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
   - `draft + owner → Publish is enabled` → `getByRole("button", { name: /publish/i })` not disabled.
   - `published course → shows Published, disabled` → fixture `visibility:"PUBLIC"`; `getByRole("button", { name: /published/i })` has `disabled`.
   - `draft + non-owner → Publish disabled` → fixture `ownerId:"other"`; publish button disabled.
-  Run `npx vitest run src/app/teach/components/CourseEditor.test.tsx` — expect FAIL (eyebrow text absent; publish is still an MUI `Button` — the enabled/disabled assertions may pass, the eyebrow one must fail). **Capture the real exit code to a file** (gotcha 3): `npx vitest run … ; echo $? > /tmp/vitest_exit` then read it — never pipe to `tail`.
+    Run `npx vitest run src/app/teach/components/CourseEditor.test.tsx` — expect FAIL (eyebrow text absent; publish is still an MUI `Button` — the enabled/disabled assertions may pass, the eyebrow one must fail). **Capture the real exit code to a file** (gotcha 3): `npx vitest run … ; echo $? > /tmp/vitest_exit` then read it — never pipe to `tail`.
 - [ ] **Step 3 — implement.** In `CourseEditor.tsx`:
   - Import `ModernButton`, `ModernChip`, and `{ PublishIcon, CheckCircleIcon }` (plus the action-bar icons land in B2). Keep the MUI `Chip` import only if still used elsewhere (it isn't after this — remove once B2/B3 drop the rest).
   - Replace `visibilityChip` (470–483) with a `ModernChip`: `tone` = `PUBLIC→"success" | PRIVATE→"info" | DRAFT→"warning"`, `label={t(\`teach.visibility.${course.visibility.toLowerCase()}\`)}`.
   - Recompose the masthead `Box` (524–545): prepend an eyebrow `Typography` (`t("teach.builder.eyebrow")`, style above). Wrap title-row + slug in a left `Box`, and put the **Publish** control on the right of a `Stack direction="row" justifyContent="space-between" alignItems="flex-start" flexWrap="wrap" gap`. Publish:
     ```tsx
     isDraft ? (
-      <ModernButton buttonVariant="primary" withArrow startIcon={<PublishIcon size={18} />}
-        disabled={busy || !isOwner} onClick={isOwner ? publish : undefined}>
+      <ModernButton
+        buttonVariant="primary"
+        withArrow
+        startIcon={<PublishIcon size={18} />}
+        disabled={busy || !isOwner}
+        onClick={isOwner ? publish : undefined}
+      >
         {t("teach.course.publish")}
       </ModernButton>
     ) : (
-      <ModernButton buttonVariant="ghost" disabled startIcon={<CheckCircleIcon size={18} />}
-        sx={{ color: "success.dark" }}>
+      <ModernButton
+        buttonVariant="ghost"
+        disabled
+        startIcon={<CheckCircleIcon size={18} />}
+        sx={{ color: "success.dark" }}
+      >
         {t("teach.course.published")}
       </ModernButton>
-    )
+    );
     ```
     Remove the old Publish `Button` from the action `Stack` (619–628).
 - [ ] **Step 4 — green.** `npx vitest run src/app/teach/components/CourseEditor.test.tsx` (capture exit) → PASS. `npx eslint src/app/teach/components/CourseEditor.tsx` → clean.
@@ -547,11 +591,11 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
 - [ ] **Step 1 — failing/guard test.** Add tests to `CourseEditor.test.tsx` (owner fixture, `ownerId:null`):
   - `renders the action entry points` → `getByRole("button", { name: /settings/i })`, `/classroom|lớp/i`… assert Settings, Classroom, Gradebook, Preview present (and Certs/Backup for owner). Use the real EN labels (`t` keys: `teach.course.settings`, `teach.classroom.title`, `teach.gradebook.link`, `teach.common.preview`).
   - `clicking Settings opens the course info drawer` → `await userEvent.click(getByRole("button",{name:/settings/i}))` then `getByText(<info drawer title>)` (`teach.course.info`). This guards the Settings entry-point wiring survives the swap.
-  Run + capture exit — the entry-point tests likely PASS pre-change (regression guards); that is fine per plan (they guard behaviour through the swap).
+    Run + capture exit — the entry-point tests likely PASS pre-change (regression guards); that is fine per plan (they guard behaviour through the swap).
 - [ ] **Step 2 — implement.** Import `{ GearIcon, ChatIcon, MedalIcon, RestoreIcon, ChartBarIcon, ExternalLinkIcon }`. Replace the action `Stack` (546–629, now Publish-free) with a **soft bar**: a `Paper variant="outlined"` at `borderRadius:\`${tokens.radius.md}px\``, `p:0.75`, `display:flex`, `flexWrap:"wrap"`, `alignItems:"center"`, `gap:0.5`. Inside, grouped:
   - **Structural:** Settings · Classroom · (owner) Certs · (owner) Backup — each `<ModernButton buttonVariant="ghost" size="small" startIcon={…}>`; icons `GearIcon`/`ChatIcon`/`MedalIcon`/`RestoreIcon`. Keep every `onClick` (`setInfoOpen`/`setClassroomOpen`/`setCertOpen`/`setBackupOpen`).
   - `<Divider orientation="vertical" flexItem sx={{ mx:0.5, my:0.5 }} />`.
-  - **External:** Gradebook (`component={Link}` `href={\`/teach/courses/${course.id}/gradebook\`}` `startIcon={<ChartBarIcon size={18}/>}`) · Preview (`component={Link}` `href={\`/courses/${course.slug}/learn?preview=1\`}` `target="_blank"` `endIcon={<ExternalLinkIcon size={18}/>}`) — both `buttonVariant="ghost" size="small"`.
+  - **External:** Gradebook (`component={Link}` `href={\`/teach/courses/${course.id}/gradebook\`}` `startIcon={<ChartBarIcon size={18}/>}`) · Preview (`component={Link}` `href={\`/courses/${course.slug}/learn?preview=1\`}` `target="\_blank"` `endIcon={<ExternalLinkIcon size={18}/>}`) — both `buttonVariant="ghost" size="small"`.
   - **Settings count adornment** (reuse `hasAttemptedLeave && changedCount > 0`): render the count as a small trailing span inside the Settings button children — `<>{t("teach.course.settings")}{showCount ? <Box component="span" sx={{ ml:0.75, px:0.75, borderRadius:"pill", bgcolor:"warning.main", color:"warning.contrastText", fontSize:10, lineHeight:"16px", minWidth:16, textAlign:"center" }}>{changedCount}</Box> : null}</>`. Drop the MUI `Badge` wrapper. Keep `SettingsOutlined`→`GearIcon`. (`Badge` import may become unused — remove if so.)
   - Remove now-unused MUI icon imports for this region (`ClassOutlined`, `WorkspacePremiumOutlined`, `SettingsBackupRestoreOutlined`, `GradeOutlined`, `OpenInNew`, `PublishOutlined`, `SettingsOutlined`) **only if** no other in-file use remains (grep first).
 - [ ] **Step 3 — green.** vitest (capture exit) + `npx eslint …CourseEditor.tsx`.
@@ -564,7 +608,7 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
 - [ ] **Step 1 — failing/guard test.** Fixture with **one module holding one lesson** and a `readiness` map (`{ l1:false }` → 0/1). Assert:
   - summary labels render → `getByText(<summaryModules label>)` & `<summaryLessons label>` (keys `teach.course.summaryModules`/`summaryLessons`).
   - readiness detail renders → text matching `teach.course.completenessDetail` with `ready:0,total:1` (assert the "0" / "1" appear via a regex on the rendered detail).
-  Note: pass `readiness` as the 2nd prop. Run + capture exit.
+    Note: pass `readiness` as the 2nd prop. Run + capture exit.
 - [ ] **Step 2 — implement.** In the `StatStrip` block (638–702): swap `Stat` icons → `<StackIcon size={20}/>` (modules), `<BookIcon size={20}/>` (lessons), `<LockIcon size={20}/>` (locked), `<ClockIcon size={20}/>` (duration) — palettes unchanged. Restyle the readiness `Box` (669–700): replace the `caption` label with an **eyebrow** `Typography` (same eyebrow style as B1) reading `t("teach.course.completeness")`; render `ready/total` (`completenessDetail`) in the **display face** (`fontFamily:"var(--font-display)"`, drop `var(--font-mono)`), keeping the `completionPct===100 ? "success.main":"text.secondary"` colour rule; keep the `LinearProgress` at `radius.pill` and the `completionPct===100 ? "success":"primary"` bar colour. Remove now-unused `ViewModuleOutlined`/`MenuBookOutlined`/`LockOutlined`/`ScheduleOutlined` imports (grep first).
 - [ ] **Step 3 — green.** vitest (capture exit) + eslint.
 - [ ] **Step 4 — commit.** `feat(ui): CourseEditor summary+readiness — custom stat icons + editorial readiness meter (D-163 Batch B)`
@@ -629,12 +673,14 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
 **Status: EXPANDED (post-C-checkpoint, 2026-07-08). Ready to execute.**
 
 **Target file:** `src/app/teach/components/LessonEditor.tsx` (1357 lines). Verified line map:
+
 - Imports: MUI icons block 3–16; MUI `{ Box, Button, Chip, Fab, …, Badge }` 17–30. `import { tokens } from "@/styles/color"` already present (47) → `tokens.radius.pill` usable.
 - **Header chrome (in scope):** `ModernBreadcrumb` 500–513 (already the shared primitive — unchanged); masthead `Stack` 514–583: title `Typography` 525–534, **type `Chip`** 535–540, module subline 542–544; action `Stack` 546–582 with the **Details `Button`** (outlined, `Badge`+`TuneOutlined`, opens `setInfoOpen(true)`) 547–571 and the **Preview `Button`** (`component={Link}`, `target="_blank"`, `endIcon={<OpenInNew/>}`) 572–581.
 - **Meta drawer footer (in scope, "save controls"):** `ModernFormDrawer` footer 677–691 — Delete `Button color="error"` 679–681, Close `Button variant="outlined"` 683–685, SaveMeta `Button variant="contained"` (`disabled={busy||!metaDirty}`) 686–688.
-- **Out of scope (canvas / content-adjacent):** the per-type `StatStrip`s 585–664 and their MUI stat icons (`SubjectOutlined`/`ScheduleOutlined`/`ImageOutlined`/`SmartDisplayOutlined`/`FactCheckOutlined`/`EmojiEventsOutlined`); `VideoPreview` helper 1243–1357 + its `Button`s/icons; the `Fab` scroll-to-top 1137–1159 (`KeyboardArrowUp`); the drawer *fields* (autosave `LockOutlined`/`AutoFixHighOutlined`); the `confirmDelete`/`leaveDialog` **destructive** footers 992–1045; `BlockEditor`/`QuizEditor`/`AssignmentConfigPanel`/`VideoUrlDialog` children. These keep their MUI icons/Buttons this batch.
+- **Out of scope (canvas / content-adjacent):** the per-type `StatStrip`s 585–664 and their MUI stat icons (`SubjectOutlined`/`ScheduleOutlined`/`ImageOutlined`/`SmartDisplayOutlined`/`FactCheckOutlined`/`EmojiEventsOutlined`); `VideoPreview` helper 1243–1357 + its `Button`s/icons; the `Fab` scroll-to-top 1137–1159 (`KeyboardArrowUp`); the drawer _fields_ (autosave `LockOutlined`/`AutoFixHighOutlined`); the `confirmDelete`/`leaveDialog` **destructive** footers 992–1045; `BlockEditor`/`QuizEditor`/`AssignmentConfigPanel`/`VideoUrlDialog` children. These keep their MUI icons/Buttons this batch.
 
 **Scope decision (chrome-only, aligned with spec §4.4 "lightest touch" + shipped precedent):**
+
 1. Restyle only the **header action row + type chip + drawer footer save controls**. No layout recompose; no new icons; no new i18n keys (all copy already keyed).
 2. Icon swaps limited to chrome: `TuneOutlined`→`GearIcon`, `OpenInNew`→`ExternalLinkIcon` (both already exported from `@/components/icons`, Batch A).
 3. **Destructive buttons stay MUI `Button color="error"`** — matches the shipped `CourseEditor.tsx` precedent (its `leaveDialog`/delete-confirm footers were left as MUI error Buttons through Batch B/C). So LessonEditor's drawer **Delete**, the `confirmDelete` dialog, and the `leaveDialog` keep MUI error Buttons. Only the non-destructive Close + SaveMeta swap.
@@ -651,11 +697,11 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
   - `Details opens the info drawer` → `getByRole("button", { name: /details/i })` → **`toHaveAttribute("data-variant", "secondary")`** (RED pre-change) → `await userEvent.click` → `getByText(<drawer basics section title>)` (`teach.lesson.sectionBasic`, drawer-only text).
   - `Preview is an external link` → `getByRole("link", { name: /preview/i })` has `href` containing `/courses/lh-course/learn?lesson=` + `target="_blank"` + **`data-variant="primary"`** (RED pre-change).
   - `mounts the BlockEditor host for a reading lesson` → `getByTestId("block-editor")`.
-  Run `npx vitest run src/app/teach/components/LessonEditor.test.tsx ; echo $? > /tmp/led_exit` then read `/tmp/led_exit` — expect FAIL (the two `data-variant` assertions).
+    Run `npx vitest run src/app/teach/components/LessonEditor.test.tsx ; echo $? > /tmp/led_exit` then read `/tmp/led_exit` — expect FAIL (the two `data-variant` assertions).
 - [ ] **Step 2 — implement.** In `LessonEditor.tsx`:
   - Imports: drop `TuneOutlined`, `OpenInNew` from the `@mui/icons-material` block; drop `Badge` from the `@mui/material` block; drop `Chip` from `@mui/material` (used only at 535). Add `import ModernButton from "@/components/ModernButton";`, `import ModernChip from "@/components/ModernChip";`, and `import { GearIcon, ExternalLinkIcon } from "@/components/icons";`. Keep MUI `Button` (still used by the destructive footers + VideoPreview).
-  - **Type chip** (535–540) → `<ModernChip label={t(\`teach.lessonType.${type.toLowerCase()}.label\`)} />` (neutral tone; drop `variant="outlined"`/`sx`).
-  - **Details** (547–571) → `<ModernButton buttonVariant="secondary" size="small" startIcon={<GearIcon size={18} />} onClick={() => setInfoOpen(true)}>{t("teach.lesson.details")}{hasAttemptedLeave && changedCount > 0 ? <Box component="span" sx={{ ml: 0.75, px: 0.5, minWidth: 16, display: "inline-block", textAlign: "center", borderRadius: \`${tokens.radius.pill}px\`, bgcolor: "warning.main", color: "warning.contrastText", fontSize: 10, lineHeight: "16px" }}>{changedCount}</Box> : null}</ModernButton>` — count adornment copied verbatim from the shipped `CourseEditor.tsx` Settings button (596–623).
+  - **Type chip** (535–540) → `<ModernChip label={t(\`teach.lessonType.${type.toLowerCase()}.label\`)} />`(neutral tone; drop`variant="outlined"`/`sx`).
+  - **Details** (547–571) → `<ModernButton buttonVariant="secondary" size="small" startIcon={<GearIcon size={18} />} onClick={() => setInfoOpen(true)}>{t("teach.lesson.details")}{hasAttemptedLeave && changedCount > 0 ? <Box component="span" sx={{ ml: 0.75, px: 0.5, minWidth: 16, display: "inline-block", textAlign: "center", borderRadius: \`${tokens.radius.pill}px\`, bgcolor: "warning.main", color: "warning.contrastText", fontSize: 10, lineHeight: "16px" }}>{changedCount}</Box> : null}</ModernButton>`— count adornment copied verbatim from the shipped`CourseEditor.tsx` Settings button (596–623).
   - **Preview** (572–581) → `<ModernButton component={Link} href={…same…} target="_blank" buttonVariant="primary" size="small" endIcon={<ExternalLinkIcon size={18} />}>{t("teach.common.preview")}</ModernButton>` (keep the exact `href`).
 - [ ] **Step 3 — green.** vitest (capture exit) PASS; `npx eslint src/app/teach/components/LessonEditor.tsx` clean.
 - [ ] **Step 4 — commit.** `feat(ui): LessonEditor header — ModernButton Details/Preview + ModernChip type + Gear/ExternalLink icons (D-163 Batch D)`
@@ -667,7 +713,7 @@ git commit -m "feat(ui): teach dashboard — custom stat/search icons + eyebrow 
 - [ ] **Step 1 — failing/guard test.** Add: open the drawer (click Details), then:
   - `save-meta button is disabled when nothing changed` → `getByRole("button", { name: /save/i })` (`teach.lesson.saveMeta`) is `disabled` **and** `toHaveAttribute("data-variant", "primary")` (RED pre-change).
   - `delete opens the confirm dialog` → click `getByRole("button", { name: /delete/i })` (drawer footer `teach.lesson.deleteButton`) → `getByText(<deleteConfirm text>)` (`teach.lesson.deleteConfirm`). (Guards the destructive flow — Delete stays MUI error.)
-  Run (capture exit) — RED on the `data-variant` assertion.
+    Run (capture exit) — RED on the `data-variant` assertion.
 - [ ] **Step 2 — implement.** In the `ModernFormDrawer` footer (677–691): Close (683–685) → `<ModernButton buttonVariant="ghost" onClick={() => setInfoOpen(false)} disabled={busy}>{t("common.close")}</ModernButton>`; SaveMeta (686–688) → `<ModernButton buttonVariant="primary" onClick={saveMeta} disabled={busy || !metaDirty}>{t("teach.lesson.saveMeta")}</ModernButton>`. **Leave the Delete `Button color="error"` (679–681) as-is** (destructive precedent). Leave `confirmDelete`/`leaveDialog` footers unchanged.
 - [ ] **Step 3 — green.** vitest (capture exit) + eslint clean.
 - [ ] **Step 4 — commit.** `feat(ui): LessonEditor drawer footer — ModernButton Close/Save (D-163 Batch D)`

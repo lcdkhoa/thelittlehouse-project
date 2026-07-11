@@ -31,7 +31,11 @@ function makeGetReq(query: Record<string, string>): NextRequest {
 }
 
 function makePostReq(body: unknown): NextRequest {
-  return { method: "POST", headers: new Headers(), json: async () => body } as unknown as NextRequest;
+  return {
+    method: "POST",
+    headers: new Headers(),
+    json: async () => body,
+  } as unknown as NextRequest;
 }
 
 function params(provider: string) {
@@ -197,7 +201,14 @@ describe("MoMo IPN (POST)", () => {
   });
 
   it("returns HTTP 400 for a MoMo invalid signature", async () => {
-    armVerify({ valid: false, orderCode: "OC1", amount: 0, success: false, gatewayTxnRef: "", raw: {} });
+    armVerify({
+      valid: false,
+      orderCode: "OC1",
+      amount: 0,
+      success: false,
+      gatewayTxnRef: "",
+      raw: {},
+    });
 
     const res = await POST(makePostReq({ orderId: "OC1" }), params("momo"));
     const body = await res.json();
