@@ -1,9 +1,10 @@
 "use client";
 
-import { Chip, Typography } from "@mui/material";
+import { Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable";
+import ModernChip, { type ChipTone } from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { formatDate } from "@/utils/format";
 
@@ -16,10 +17,10 @@ interface Row {
   createdAt: string;
 }
 
-function roleColor(role: string | null): "default" | "error" | "info" {
-  if (role === "admin") return "error";
-  if (role === "teacher") return "info";
-  return "default";
+function roleTone(role: string | null): ChipTone {
+  if (role === "admin") return "son";
+  if (role === "teacher") return "brand";
+  return "neutral";
 }
 
 /**
@@ -66,9 +67,7 @@ export default function UsersTable({
     {
       key: "role",
       title: t("admin.users.colRole"),
-      renderFn: (row) => (
-        <Chip size="small" color={roleColor(row.role)} label={roleLabel(row.role)} />
-      ),
+      renderFn: (row) => <ModernChip tone={roleTone(row.role)} label={roleLabel(row.role)} />,
     },
     {
       key: "createdAt",
@@ -84,9 +83,9 @@ export default function UsersTable({
       title: t("admin.users.colStatus"),
       renderFn: (row) =>
         row.banned ? (
-          <Chip size="small" color="warning" label={t("admin.users.banned")} />
+          <ModernChip tone="warning" label={t("admin.users.banned")} />
         ) : (
-          <Chip size="small" variant="outlined" label={t("admin.users.active")} />
+          <ModernChip tone="neutral" label={t("admin.users.active")} />
         ),
     },
   ];
