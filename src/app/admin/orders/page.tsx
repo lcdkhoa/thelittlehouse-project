@@ -3,11 +3,10 @@
 import { useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { Box, Typography, Button, CircularProgress, Stack, MenuItem, Divider } from "@mui/material";
-import CheckIcon from "@mui/icons-material/Check";
-import CloseIcon from "@mui/icons-material/Close";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernDateTimePicker, { type DateRange } from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
@@ -16,6 +15,7 @@ import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable";
 import { parsePageSize } from "@/components/ModernTable";
 import OrderStatusChip from "@/components/OrderStatusChip";
+import { CheckIcon, XIcon } from "@/components/icons";
 import { formatDate, formatVnd } from "@/utils/format";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -565,22 +565,24 @@ function AdminOrdersInner() {
                   borderColor: "divider",
                 }}
               >
-                <Button
-                  variant="contained"
-                  color="success"
-                  startIcon={<CheckIcon />}
+                <ModernButton
+                  buttonVariant="primary"
+                  startIcon={<CheckIcon size={16} />}
                   onClick={(e) => {
                     e.stopPropagation();
                     openConfirmDialog(detailOrder, "PAID");
                   }}
-                  sx={{ textTransform: "none", fontWeight: 600 }}
+                  sx={{
+                    backgroundColor: "success.main",
+                    "&:hover": { backgroundColor: "success.dark" },
+                  }}
                 >
                   {t("admin.orders.activate")}
-                </Button>
+                </ModernButton>
                 <Button
                   variant="outlined"
                   color="error"
-                  startIcon={<CloseIcon />}
+                  startIcon={<XIcon size={16} />}
                   onClick={(e) => {
                     e.stopPropagation();
                     openConfirmDialog(detailOrder, "CANCELED");
@@ -606,22 +608,41 @@ function AdminOrdersInner() {
         }
         footer={
           <>
-            <Button onClick={() => setDialogOpen(false)} disabled={actionLoading}>
-              {t("admin.orders.dialogBack")}
-            </Button>
-            <Button
-              onClick={handleConfirmAction}
-              variant="contained"
-              color={dialogType === "PAID" ? "success" : "error"}
+            <ModernButton
+              buttonVariant="ghost"
+              onClick={() => setDialogOpen(false)}
               disabled={actionLoading}
-              autoFocus
             >
-              {actionLoading
-                ? t("admin.orders.processing")
-                : dialogType === "PAID"
-                  ? t("admin.orders.dialogConfirmActivate")
+              {t("admin.orders.dialogBack")}
+            </ModernButton>
+            {dialogType === "PAID" ? (
+              <ModernButton
+                buttonVariant="primary"
+                onClick={handleConfirmAction}
+                disabled={actionLoading}
+                autoFocus
+                sx={{
+                  backgroundColor: "success.main",
+                  "&:hover": { backgroundColor: "success.dark" },
+                }}
+              >
+                {actionLoading
+                  ? t("admin.orders.processing")
+                  : t("admin.orders.dialogConfirmActivate")}
+              </ModernButton>
+            ) : (
+              <Button
+                onClick={handleConfirmAction}
+                variant="contained"
+                color="error"
+                disabled={actionLoading}
+                autoFocus
+              >
+                {actionLoading
+                  ? t("admin.orders.processing")
                   : t("admin.orders.dialogConfirmCancel")}
-            </Button>
+              </Button>
+            )}
           </>
         }
       >

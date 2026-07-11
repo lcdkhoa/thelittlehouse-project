@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import BlockIcon from "@mui/icons-material/Block";
-import CloseIcon from "@mui/icons-material/Close";
 import { Box, Button, Divider, Paper, Stack, Typography } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import ModernButton from "@/components/ModernButton";
+import ModernEmptyState from "@/components/ModernEmptyState";
+import { BanIcon, XIcon, CheckCircleIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { formatDate } from "@/utils/format";
@@ -60,20 +61,7 @@ export default function RevocationQueue({
       <PageHeader title={title} subtitle={subtitle} />
 
       {items.length === 0 ? (
-        <Paper
-          elevation={0}
-          sx={{
-            p: 4,
-            borderRadius: "16px",
-            border: "1px solid",
-            borderColor: "divider",
-            textAlign: "center",
-          }}
-        >
-          <Typography variant="body2" color="text.secondary">
-            {t("admin.certificates.empty")}
-          </Typography>
-        </Paper>
+        <ModernEmptyState icon={<CheckCircleIcon />} description={t("admin.certificates.empty")} />
       ) : (
         <Stack spacing={2}>
           {items.map((item) => (
@@ -118,22 +106,21 @@ export default function RevocationQueue({
                   <Button
                     variant="contained"
                     color="error"
-                    startIcon={<BlockIcon />}
+                    startIcon={<BanIcon size={16} />}
                     disabled={busyCode === item.code}
                     onClick={() => resolve(item.code, "approve")}
                     sx={{ textTransform: "none", fontWeight: 600 }}
                   >
                     {t("admin.certificates.approve")}
                   </Button>
-                  <Button
-                    variant="outlined"
-                    startIcon={<CloseIcon />}
+                  <ModernButton
+                    buttonVariant="secondary"
+                    startIcon={<XIcon size={16} />}
                     disabled={busyCode === item.code}
                     onClick={() => resolve(item.code, "reject")}
-                    sx={{ textTransform: "none", fontWeight: 600 }}
                   >
                     {t("admin.certificates.reject")}
-                  </Button>
+                  </ModernButton>
                 </Stack>
               </Stack>
             </Paper>
