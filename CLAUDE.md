@@ -5,10 +5,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > This is a **Coursera-style course platform** (Course → Module → Lesson) with Better Auth + RBAC, a
 > Tiptap block editor, and a course player. It grew out of an old "Learning notes" blog whose `Learning`
 > module (MDX notes + editor + `/learning` routes + `learning` table) has been **fully removed** — this
-> file no longer documents it. Summary last reconciled **2026-07-07**; always confirm against the
+> file no longer documents it. Summary last reconciled **2026-07-11**; always confirm against the
 > canonical docs, which are authoritative:
 >
-> - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap, and the **Decision Log** (runs through **D-161**, 2026-07-07).
+> - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap, and the **Decision Log** (runs through **D-174**, 2026-07-11).
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`).
 > - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation** below).
