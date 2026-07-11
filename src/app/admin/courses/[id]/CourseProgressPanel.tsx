@@ -1,10 +1,8 @@
 "use client";
 
-import { ExpandLess, ExpandMore } from "@mui/icons-material";
 import {
   Box,
   Button,
-  Chip,
   Collapse,
   IconButton,
   LinearProgress,
@@ -22,9 +20,12 @@ import { useRouter } from "nextjs-toploader/app";
 import { useMemo, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
+import { ChevronIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
@@ -108,9 +109,8 @@ export default function CourseProgressPanel({
 
   const statusChip = (status: Status, score: number | null) =>
     status === "COMPLETED" ? (
-      <Chip
-        size="small"
-        color="success"
+      <ModernChip
+        tone="success"
         label={
           score != null
             ? `${t("admin.progress.statusCompleted")} · ${score}%`
@@ -118,7 +118,7 @@ export default function CourseProgressPanel({
         }
       />
     ) : (
-      <Chip size="small" color="info" label={t("admin.progress.statusInProgress")} />
+      <ModernChip tone="info" label={t("admin.progress.statusInProgress")} />
     );
 
   return (
@@ -175,11 +175,10 @@ export default function CourseProgressPanel({
                       <TableRow key={l.id} hover>
                         <TableCell sx={{ width: 48 }}>
                           <IconButton size="small" onClick={() => setExpanded(open ? null : l.id)}>
-                            {open ? (
-                              <ExpandLess fontSize="small" />
-                            ) : (
-                              <ExpandMore fontSize="small" />
-                            )}
+                            <ChevronIcon
+                              size={18}
+                              sx={{ transform: open ? "rotate(180deg)" : "none" }}
+                            />
                           </IconButton>
                         </TableCell>
                         <TableCell>
@@ -409,9 +408,9 @@ export default function CourseProgressPanel({
         title={confirm?.title ?? ""}
         footer={
           <>
-            <Button onClick={() => setConfirm(null)} disabled={busy}>
+            <ModernButton buttonVariant="ghost" onClick={() => setConfirm(null)} disabled={busy}>
               {t("common.cancel")}
-            </Button>
+            </ModernButton>
             <Button
               variant="contained"
               color="error"
