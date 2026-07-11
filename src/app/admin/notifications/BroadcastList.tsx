@@ -1,6 +1,7 @@
 "use client";
 
-import { Chip, Paper, Stack, Typography } from "@mui/material";
+import { Paper, Stack, Typography } from "@mui/material";
+import ModernChip from "@/components/ModernChip";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface Item {
@@ -32,12 +33,7 @@ export default function BroadcastList({ items }: { items: Item[] }) {
           variant="outlined"
           sx={{ p: 2, borderRadius: "12px", display: "flex", alignItems: "center", gap: 1.5 }}
         >
-          <Chip
-            label={n.type}
-            size="small"
-            color={n.type === "MARKETING" ? "secondary" : "default"}
-            variant="outlined"
-          />
+          <ModernChip tone={n.type === "MARKETING" ? "son" : "neutral"} label={n.type} />
           <Typography variant="body2" sx={{ flex: 1, fontWeight: 500 }}>
             {n.title}
           </Typography>
