@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, FormControlLabel, Stack, Switch } from "@mui/material";
+import { FormControlLabel, Stack } from "@mui/material";
+import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
+import ModernToggle from "@/components/ModernToggle";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
@@ -107,12 +109,12 @@ export default function PlanFormDialog({
       maxWidth="sm"
       footer={
         <>
-          <Button onClick={onClose} color="inherit" disabled={busy}>
+          <ModernButton buttonVariant="ghost" onClick={onClose} disabled={busy}>
             {t("admin.plans.cancel")}
-          </Button>
-          <Button onClick={save} variant="contained" disabled={busy || !canSave}>
+          </ModernButton>
+          <ModernButton buttonVariant="primary" onClick={save} disabled={busy || !canSave}>
             {t("admin.plans.save")}
-          </Button>
+          </ModernButton>
         </>
       }
     >
@@ -167,7 +169,7 @@ export default function PlanFormDialog({
         />
         <FormControlLabel
           control={
-            <Switch
+            <ModernToggle
               checked={form.isActive}
               onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
             />

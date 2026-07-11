@@ -1,8 +1,10 @@
 "use client";
 
-import { Box, Button, MenuItem, Paper, Stack } from "@mui/material";
+import { Box, MenuItem, Paper, Stack } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import ModernTextField from "@/components/ModernTextField";
+import { SendIcon } from "@/components/icons";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -113,9 +115,14 @@ export default function BroadcastForm() {
           <ModernAlert severity="error">{status.message}</ModernAlert>
         ) : null}
         <Box>
-          <Button variant="contained" onClick={submit} disabled={!canSubmit}>
+          <ModernButton
+            buttonVariant="primary"
+            onClick={submit}
+            disabled={!canSubmit}
+            startIcon={<SendIcon size={16} />}
+          >
             {t("admin.notifications.send")}
-          </Button>
+          </ModernButton>
         </Box>
       </Stack>
     </Paper>

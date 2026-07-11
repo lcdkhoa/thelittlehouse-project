@@ -3,8 +3,10 @@ import { renderWithProviders, screen } from "../../../test/render";
 import OrderStatusChip from "./index";
 
 // Sample component test. Renders inside the real MUI theme + LocaleProvider
-// (via renderWithProviders) so the translated label and the status→color map
+// (via renderWithProviders) so the translated label and the status→tone map
 // are both exercised. `next/navigation` is mocked globally in test/setup.ts.
+// ModernChip sets `data-tone` on the rendered Chip — assert that rather than
+// MUI's `.MuiChip-color*` classes (D-174 recompose to ModernChip).
 
 describe("<OrderStatusChip />", () => {
   it("renders the translated label for a known status", () => {
@@ -13,18 +15,18 @@ describe("<OrderStatusChip />", () => {
   });
 
   it.each([
-    ["PAID", "MuiChip-colorSuccess"],
-    ["PENDING", "MuiChip-colorWarning"],
-    ["CANCELED", "MuiChip-colorError"],
-    ["FAILED", "MuiChip-colorError"],
-    ["EXPIRED", "MuiChip-colorDefault"],
-  ])("maps status %s to the %s color", (status, colorClass) => {
+    ["PAID", "success"],
+    ["PENDING", "warning"],
+    ["CANCELED", "error"],
+    ["FAILED", "error"],
+    ["EXPIRED", "neutral"],
+  ])("maps status %s to the %s tone", (status, tone) => {
     const { container } = renderWithProviders(<OrderStatusChip status={status} />);
-    expect(container.querySelector(`.${colorClass}`)).not.toBeNull();
+    expect(container.querySelector(`[data-tone="${tone}"]`)).not.toBeNull();
   });
 
-  it("falls back to the default color for an unknown status", () => {
+  it("falls back to the neutral tone for an unknown status", () => {
     const { container } = renderWithProviders(<OrderStatusChip status="WEIRD" />);
-    expect(container.querySelector(".MuiChip-colorDefault")).not.toBeNull();
+    expect(container.querySelector('[data-tone="neutral"]')).not.toBeNull();
   });
 });

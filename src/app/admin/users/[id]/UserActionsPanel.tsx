@@ -1,11 +1,13 @@
 "use client";
 
-import { Box, Button, Chip, Divider, MenuItem, Paper, Stack, Typography } from "@mui/material";
+import { Box, Button, Divider, MenuItem, Paper, Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
+import ModernButton from "@/components/ModernButton";
+import ModernChip, { type ChipTone } from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTextField from "@/components/ModernTextField";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -14,6 +16,12 @@ import { authClient } from "@/lib/auth-client";
 import { PLAN_KEYS } from "@/configs/features";
 
 type Role = "admin" | "teacher" | "student";
+
+function roleTone(role: Role): ChipTone {
+  if (role === "admin") return "son";
+  if (role === "teacher") return "brand";
+  return "neutral";
+}
 
 interface PanelUser {
   id: string;
@@ -159,9 +167,9 @@ export default function UserActionsPanel({
 
       <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, mb: 1, flexWrap: "wrap" }}>
         <Typography variant="h4">{user.name}</Typography>
-        <Chip size="small" label={roleLabel(user.role)} />
-        {user.banned ? <Chip size="small" color="warning" label={t("admin.users.banned")} /> : null}
-        {isSelf ? <Chip size="small" variant="outlined" label={t("admin.detail.self")} /> : null}
+        <ModernChip tone={roleTone(user.role)} label={roleLabel(user.role)} />
+        {user.banned ? <ModernChip tone="warning" label={t("admin.users.banned")} /> : null}
+        {isSelf ? <ModernChip tone="neutral" label={t("admin.detail.self")} /> : null}
       </Stack>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         {user.email}
@@ -207,9 +215,9 @@ export default function UserActionsPanel({
             ))}
           </ModernTextField>
           <Box>
-            <Button variant="contained" onClick={saveProfile} disabled={busy}>
+            <ModernButton buttonVariant="primary" onClick={saveProfile} disabled={busy}>
               {t("admin.detail.saveProfile")}
-            </Button>
+            </ModernButton>
           </Box>
         </Stack>
       </Paper>
@@ -220,22 +228,22 @@ export default function UserActionsPanel({
           {t("admin.actions.role")}
         </Typography>
         <Stack direction="row" spacing={1} sx={{ mb: 2, flexWrap: "wrap", gap: 1 }}>
-          <Button
-            variant="outlined"
+          <ModernButton
+            buttonVariant="secondary"
             size="small"
             disabled={busy || isSelf || user.role === "teacher"}
             onClick={() => setRole("teacher")}
           >
             {t("admin.actions.makeTeacher")}
-          </Button>
-          <Button
-            variant="outlined"
+          </ModernButton>
+          <ModernButton
+            buttonVariant="secondary"
             size="small"
             disabled={busy || isSelf || user.role === "student"}
             onClick={() => setRole("student")}
           >
             {t("admin.actions.makeStudent")}
-          </Button>
+          </ModernButton>
         </Stack>
         <Divider sx={{ mb: 2 }} />
         <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
@@ -254,17 +262,17 @@ export default function UserActionsPanel({
               {t("admin.actions.ban")}
             </Button>
           )}
-          <Button variant="outlined" size="small" disabled={busy} onClick={sendReset}>
+          <ModernButton buttonVariant="secondary" size="small" disabled={busy} onClick={sendReset}>
             {t("admin.actions.sendReset")}
-          </Button>
-          <Button
-            variant="outlined"
+          </ModernButton>
+          <ModernButton
+            buttonVariant="secondary"
             size="small"
             disabled={busy || isSelf || user.role === "admin"}
             onClick={() => setImpersonateDialog(true)}
           >
             {t("admin.actions.impersonate")}
-          </Button>
+          </ModernButton>
           <Button
             variant="outlined"
             size="small"
@@ -324,9 +332,8 @@ export default function UserActionsPanel({
                 direction="row"
                 sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}
               >
-                <Chip
-                  size="small"
-                  variant="outlined"
+                <ModernChip
+                  tone="neutral"
                   label={a.action}
                   sx={{ fontFamily: "var(--font-mono)" }}
                 />
@@ -350,9 +357,9 @@ export default function UserActionsPanel({
         title={t("admin.actions.confirmBanTitle")}
         footer={
           <>
-            <Button onClick={() => setBanDialog(false)} disabled={busy}>
+            <ModernButton buttonVariant="ghost" onClick={() => setBanDialog(false)} disabled={busy}>
               {t("common.cancel")}
-            </Button>
+            </ModernButton>
             <Button variant="contained" color="warning" onClick={ban} disabled={busy}>
               {t("admin.actions.ban")}
             </Button>
@@ -380,12 +387,16 @@ export default function UserActionsPanel({
         title={t("admin.actions.impersonateConfirmTitle")}
         footer={
           <>
-            <Button onClick={() => setImpersonateDialog(false)} disabled={busy}>
+            <ModernButton
+              buttonVariant="ghost"
+              onClick={() => setImpersonateDialog(false)}
+              disabled={busy}
+            >
               {t("common.cancel")}
-            </Button>
-            <Button variant="contained" onClick={impersonate} disabled={busy}>
+            </ModernButton>
+            <ModernButton buttonVariant="primary" onClick={impersonate} disabled={busy}>
               {t("admin.actions.confirm")}
-            </Button>
+            </ModernButton>
           </>
         }
       >
@@ -400,9 +411,13 @@ export default function UserActionsPanel({
         title={t("admin.actions.deleteUserConfirmTitle")}
         footer={
           <>
-            <Button onClick={() => setDeleteDialog(false)} disabled={busy}>
+            <ModernButton
+              buttonVariant="ghost"
+              onClick={() => setDeleteDialog(false)}
+              disabled={busy}
+            >
               {t("common.cancel")}
-            </Button>
+            </ModernButton>
             <Button variant="contained" color="error" onClick={deleteUser} disabled={busy}>
               {t("admin.actions.deleteUser")}
             </Button>

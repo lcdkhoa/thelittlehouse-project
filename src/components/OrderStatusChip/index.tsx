@@ -1,31 +1,39 @@
 "use client";
 
-import { Chip } from "@mui/material";
+import type { ReactNode } from "react";
+import ModernChip, { type ChipTone } from "@/components/ModernChip";
+import { CheckCircleIcon, XIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
- * Canonical order-status chip: one place for the status→color map (incl.
+ * Canonical order-status chip: one place for the status→tone map (incl.
  * EXPIRED, which the admin table's old inline mapping missed) and the
- * translated label. Replaces the duplicated getStatusChipColor helpers on the
- * admin/orders, PaymentSection and payment/result surfaces (audit UI-M1).
+ * translated label. Shared by admin/orders, PaymentSection, and payment/result
+ * (audit UI-M1) — recompose here fixes all three at once.
  */
-const STATUS_COLOR: Record<string, "success" | "warning" | "error" | "default"> = {
+const STATUS_TONE: Record<string, ChipTone> = {
   PAID: "success",
   PENDING: "warning",
   CANCELED: "error",
   FAILED: "error",
-  EXPIRED: "default",
+  EXPIRED: "neutral",
+};
+
+const STATUS_ICON: Partial<Record<string, ReactNode>> = {
+  PAID: <CheckCircleIcon size={14} />,
+  CANCELED: <XIcon size={14} />,
+  FAILED: <XIcon size={14} />,
 };
 
 export default function OrderStatusChip({ status }: { status: string }) {
   const { t } = useTranslation();
   const key = status.toLowerCase();
   return (
-    <Chip
+    <ModernChip
+      tone={STATUS_TONE[status] ?? "neutral"}
+      icon={STATUS_ICON[status]}
       label={t(`payment.statuses.${key}`)}
-      size="small"
-      color={STATUS_COLOR[status] ?? "default"}
-      sx={{ fontWeight: 600, fontSize: "0.75rem", width: 92 }}
+      sx={{ width: 92 }}
     />
   );
 }

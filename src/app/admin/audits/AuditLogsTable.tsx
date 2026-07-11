@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Box, Chip, Stack, Typography } from "@mui/material";
+import { Box, Stack, Typography } from "@mui/material";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable";
+import ModernChip from "@/components/ModernChip";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { formatDate } from "@/utils/format";
@@ -58,12 +59,7 @@ export default function AuditLogsTable({
       title: t("admin.audits.colResource"),
       width: "140px",
       renderFn: (row) => (
-        <Chip
-          size="small"
-          variant="outlined"
-          label={t(`admin.audits.resourceLabels.${row.resource}`)}
-          sx={{ borderColor: "divider", color: "text.primary", fontWeight: 600 }}
-        />
+        <ModernChip tone="neutral" label={t(`admin.audits.resourceLabels.${row.resource}`)} />
       ),
     },
     {

@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, Typography } from "@mui/material";
+import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
 
@@ -28,9 +29,9 @@ export default function ConfirmDialog({
       title={title}
       footer={
         <>
-          <Button onClick={onCancel} color="inherit" disabled={busy}>
+          <ModernButton buttonVariant="ghost" onClick={onCancel} disabled={busy}>
             {t("admin.plans.cancel")}
-          </Button>
+          </ModernButton>
           <Button onClick={onConfirm} color="error" variant="contained" disabled={busy}>
             {t("admin.plans.delete")}
           </Button>

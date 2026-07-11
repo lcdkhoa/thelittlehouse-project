@@ -1,9 +1,12 @@
 "use client";
 
-import { Button, Chip, Stack } from "@mui/material";
+import { Stack } from "@mui/material";
 import Link from "next/link";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable";
+import ModernButton from "@/components/ModernButton";
+import ModernChip from "@/components/ModernChip";
+import { ExternalLinkIcon, ChartBarIcon, PencilIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 interface Row {
@@ -36,9 +39,8 @@ export default function CoursesTable({
       key: "visibility",
       title: t("admin.courses.colVisibility"),
       renderFn: (row) => (
-        <Chip
-          size="small"
-          color={row.visibility === "PUBLIC" ? "success" : "info"}
+        <ModernChip
+          tone={row.visibility === "PUBLIC" ? "success" : "info"}
           label={
             row.visibility === "PUBLIC"
               ? t("teach.visibility.public")
@@ -52,16 +54,37 @@ export default function CoursesTable({
       title: "",
       align: "center",
       renderFn: (row) => (
-        <Stack direction="row" spacing={1} sx={{ justifyContent: "center" }}>
-          <Button component={Link} href={`/courses/${row.slug}`} size="small">
-            {t("admin.courses.open")}
-          </Button>
-          <Button component={Link} href={`/admin/courses/${row.id}`} size="small">
-            {t("admin.courses.progress")}
-          </Button>
-          <Button component={Link} href={`/teach/courses/${row.id}`} size="small">
-            {t("admin.courses.edit")}
-          </Button>
+        <Stack direction="row" spacing={0.5} sx={{ justifyContent: "center" }}>
+          <ModernButton
+            buttonVariant="ghost"
+            component={Link}
+            href={`/courses/${row.slug}`}
+            size="small"
+            title={t("admin.courses.open")}
+            sx={{ minWidth: 0, px: 1 }}
+          >
+            <ExternalLinkIcon size={17} />
+          </ModernButton>
+          <ModernButton
+            buttonVariant="ghost"
+            component={Link}
+            href={`/admin/courses/${row.id}`}
+            size="small"
+            title={t("admin.courses.progress")}
+            sx={{ minWidth: 0, px: 1 }}
+          >
+            <ChartBarIcon size={17} />
+          </ModernButton>
+          <ModernButton
+            buttonVariant="ghost"
+            component={Link}
+            href={`/teach/courses/${row.id}`}
+            size="small"
+            title={t("admin.courses.edit")}
+            sx={{ minWidth: 0, px: 1 }}
+          >
+            <PencilIcon size={17} />
+          </ModernButton>
         </Stack>
       ),
     },
