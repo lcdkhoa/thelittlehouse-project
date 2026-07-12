@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { getRequestBrand } from "@/brands/server";
+import { resolveSkinId } from "@/themes/registry";
+import SkinThemeProvider from "@/themes/SkinThemeProvider";
 import { getCurrentUser } from "@/lib/auth";
 import {
   courseDefaultsFromOwner,
@@ -132,75 +135,85 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   const owner = data.course.ownerId
     ? await prisma.user.findUnique({
         where: { id: data.course.ownerId },
-        select: { tier: true, tierExpiresAt: true },
+        select: { tier: true, tierExpiresAt: true, themePreset: true },
       })
     : null;
-  const canCustomizeBg =
-    user?.role === "admin" ||
-    (await hasFeatureForTier(
-      effectiveTier(owner?.tier, owner?.tierExpiresAt, new Date()),
-      FEATURES.CUSTOMIZE_APPEARANCE,
-    ));
+  const ownerThemeCanUse = await hasFeatureForTier(
+    effectiveTier(owner?.tier, owner?.tierExpiresAt, new Date()),
+    FEATURES.CUSTOMIZE_APPEARANCE,
+  );
+  const canCustomizeBg = user?.role === "admin" || ownerThemeCanUse;
+  // Owner-tier theme skin (D-175): the player adopts the owner's chosen skin
+  // when their tier may customize; else the host brand skin. Resolved on the
+  // OWNER's tier (no admin bypass — the skin follows the course, not the viewer).
+  const brand = await getRequestBrand();
+  const skinId = resolveSkinId({
+    themePreset: owner?.themePreset ?? null,
+    canUse: ownerThemeCanUse,
+    hostBrandId: brand.id,
+  });
   // "Reset" restores the inherited course default for learners; the owner resets
   // to the system default (they define the course default).
   const resetDefaults = isCourseOwner ? DEFAULT_COURSE_SETTINGS : courseDefaults;
 
   return (
-    <PlayerShell
-      courseId={data.course.id}
-      accentKey={data.course.accentKey}
-      shareTitle={data.course.title}
-      sharePrivate={data.course.visibility !== "PUBLIC"}
-      initialSettings={initialSettings}
-      resetDefaults={resetDefaults}
-      canCustomizeBg={canCustomizeBg}
-      progress={
-        <PlayerProgressBar
-          completed={data.progress.completed}
-          total={data.progress.total}
-          byType={data.progress.byType}
-          courseId={data.course.id}
-          preview={preview}
-        />
-      }
-      rail={
-        <PlayerRail
-          modules={data.modules}
-          currentLessonId={showGrades || showNotes ? null : (current?.lesson.id ?? null)}
-          courseSlug={slug}
-          courseTitle={data.course.title}
-          preview={preview}
-          showGrades={Boolean(user) && !preview}
-          gradesActive={showGrades}
-          showNotes={Boolean(user) && !preview}
-          notesActive={showNotes}
-        />
-      }
-      pane={
-        showGrades ? (
-          <MyGrades courseId={data.course.id} />
-        ) : showNotes ? (
-          <CourseNotes courseId={data.course.id} courseSlug={slug} />
-        ) : (
-          <LessonPane
-            key={current?.lesson?.id}
+    <SkinThemeProvider skinId={skinId}>
+      <PlayerShell
+        courseId={data.course.id}
+        accentKey={data.course.accentKey}
+        shareTitle={data.course.title}
+        sharePrivate={data.course.visibility !== "PUBLIC"}
+        initialSettings={initialSettings}
+        resetDefaults={resetDefaults}
+        canCustomizeBg={canCustomizeBg}
+        progress={
+          <PlayerProgressBar
+            completed={data.progress.completed}
+            total={data.progress.total}
+            byType={data.progress.byType}
             courseId={data.course.id}
-            lesson={current?.lesson ?? null}
-            module={current?.module ?? null}
-            content={content}
-            enrolled={data.enrolled}
-            isAuthenticated={Boolean(user)}
-            isTeacher={user?.role === "teacher"}
-            currentUserId={user?.id ?? null}
-            canModerate={data.isOwnerOrAdmin}
             preview={preview}
-            prevHref={prevHref}
-            nextHref={nextHref}
-            progressCompleted={data.progress.completed}
-            progressTotal={data.progress.total}
           />
-        )
-      }
-    />
+        }
+        rail={
+          <PlayerRail
+            modules={data.modules}
+            currentLessonId={showGrades || showNotes ? null : (current?.lesson.id ?? null)}
+            courseSlug={slug}
+            courseTitle={data.course.title}
+            preview={preview}
+            showGrades={Boolean(user) && !preview}
+            gradesActive={showGrades}
+            showNotes={Boolean(user) && !preview}
+            notesActive={showNotes}
+          />
+        }
+        pane={
+          showGrades ? (
+            <MyGrades courseId={data.course.id} />
+          ) : showNotes ? (
+            <CourseNotes courseId={data.course.id} courseSlug={slug} />
+          ) : (
+            <LessonPane
+              key={current?.lesson?.id}
+              courseId={data.course.id}
+              lesson={current?.lesson ?? null}
+              module={current?.module ?? null}
+              content={content}
+              enrolled={data.enrolled}
+              isAuthenticated={Boolean(user)}
+              isTeacher={user?.role === "teacher"}
+              currentUserId={user?.id ?? null}
+              canModerate={data.isOwnerOrAdmin}
+              preview={preview}
+              prevHref={prevHref}
+              nextHref={nextHref}
+              progressCompleted={data.progress.completed}
+              progressTotal={data.progress.total}
+            />
+          )
+        }
+      />
+    </SkinThemeProvider>
   );
 }

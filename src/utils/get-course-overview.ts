@@ -62,6 +62,8 @@ export interface CourseOverviewData {
     updatedAt: Date;
   };
   instructor: { id: string; name: string; image: string | null; bio: string | null } | null;
+  /** Server-only inputs to resolve the owner's theme skin (D-175); never sent to the client. */
+  ownerTheme: { themePreset: string | null; tier: string | null; tierExpiresAt: Date | null };
   stats: { moduleCount: number; lessonCount: number; totalMinutes: number };
   isOwnerOrAdmin: boolean;
   enrolled: boolean;
@@ -116,7 +118,19 @@ async function _getCourseOverviewData(
       ownerId: true,
       seriesOrder: true,
       updatedAt: true,
-      owner: { select: { id: true, name: true, image: true, bio: true } },
+      owner: {
+        select: {
+          id: true,
+          name: true,
+          image: true,
+          bio: true,
+          // Owner-tier theme resolution (D-175) — kept OUT of `instructor` below
+          // so tier/preset never reach the client.
+          tier: true,
+          tierExpiresAt: true,
+          themePreset: true,
+        },
+      },
       // Viewer relationship (same shape as getCourseViewAccess).
       invites: { where: { email: user?.email ?? "" }, select: { id: true } },
       enrollments: { where: { userId: user?.id ?? "" }, select: { lastLessonId: true } },
@@ -255,7 +269,21 @@ async function _getCourseOverviewData(
       visibility: course.visibility,
       updatedAt: course.updatedAt,
     },
-    instructor: course.owner,
+    // Public instructor card — explicitly sanitized (no tier/preset leak).
+    instructor: course.owner
+      ? {
+          id: course.owner.id,
+          name: course.owner.name,
+          image: course.owner.image,
+          bio: course.owner.bio,
+        }
+      : null,
+    // Server-only: owner-tier theme skin inputs for the overview page (D-175).
+    ownerTheme: {
+      themePreset: course.owner?.themePreset ?? null,
+      tier: course.owner?.tier ?? null,
+      tierExpiresAt: course.owner?.tierExpiresAt ?? null,
+    },
     stats,
     isOwnerOrAdmin,
     enrolled,
