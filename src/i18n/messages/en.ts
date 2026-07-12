@@ -331,6 +331,12 @@ export const en: Messages = {
     myLearning: "My Learning",
     language: "Language",
   },
+  themes: {
+    label: "Appearance",
+    default: "Platform default",
+    upsellTooltip: "Upgrade to Premium to switch your theme.",
+    names: { "nha-nho": "Nhà nhỏ", "hoc-vui": "Học vui" },
+  },
   myLearning: {
     title: "My Learning",
     subtitle: "Pick up where you left off and track your progress.",

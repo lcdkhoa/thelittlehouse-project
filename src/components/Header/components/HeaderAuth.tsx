@@ -3,9 +3,12 @@
 import {
   AccountCircleOutlined,
   AdminPanelSettingsOutlined,
+  Check,
+  LockOutlined,
   Login,
   MenuBookOutlined,
   NotificationsNoneOutlined,
+  PaletteOutlined,
   SchoolOutlined,
 } from "@mui/icons-material";
 import {
@@ -13,10 +16,14 @@ import {
   Badge,
   Box,
   Button,
+  Divider,
   IconButton,
   ListItemIcon,
+  ListItemText,
+  ListSubheader,
   Menu,
   MenuItem,
+  Radio,
   Tooltip,
 } from "@mui/material";
 import { useTheme as useMuiTheme } from "@mui/material/styles";
@@ -26,6 +33,9 @@ import { AUTH, HOME } from "@/configs/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEntitlements } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { THEME_IDS, THEMES } from "@/themes/registry";
+import { useThemePreference } from "@/themes/ThemePreferenceContext";
 
 // Tier accent for the header avatar: pine ring for premium, straw-gold ring for
 // ultra (free → no ring) — same tier colors as PlanIcon on /pricing (premium =
@@ -40,6 +50,8 @@ export default function HeaderAuth() {
   const { t } = useTranslation();
   const { user, isLoading, isAuthenticated, signOut } = useAuth();
   const { planKey } = useEntitlements();
+  const { themePreset, canSelect, setThemePreset } = useThemePreference();
+  const snackbar = useSnackbar();
   const muiTheme = useMuiTheme();
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
 
@@ -74,6 +86,27 @@ export default function HeaderAuth() {
     await signOut();
     router.push(HOME);
     router.refresh();
+  };
+
+  // Theme-skin switcher (D-175): teachers/admins only. Setting persists via the
+  // account API; the context update repaints their themed subtrees instantly.
+  const isStaff = user.role === "teacher" || user.role === "admin";
+  const chooseTheme = async (id: string | null) => {
+    if (!canSelect) return;
+    const prev = themePreset;
+    setThemePreset(id); // optimistic
+    close();
+    try {
+      const res = await fetch("/api/account/theme", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ themePreset: id }),
+      });
+      if (!res.ok) throw new Error("failed");
+    } catch {
+      setThemePreset(prev); // rollback
+      snackbar.error(t("common.errors.generic"));
+    }
   };
 
   return (
@@ -187,6 +220,61 @@ export default function HeaderAuth() {
           </ListItemIcon>
           {t("header.account")}
         </MenuItem>
+        {isStaff && <Divider />}
+        {isStaff && (
+          <ListSubheader
+            disableSticky
+            sx={{
+              bgcolor: "transparent",
+              lineHeight: 2.2,
+              display: "flex",
+              alignItems: "center",
+              gap: 0.75,
+              color: "text.secondary",
+            }}
+          >
+            <PaletteOutlined sx={{ fontSize: 16 }} />
+            {t("themes.label")}
+            {!canSelect && (
+              <Tooltip title={t("themes.upsellTooltip")}>
+                <LockOutlined sx={{ fontSize: 13, ml: "auto", color: "warning.main" }} />
+              </Tooltip>
+            )}
+          </ListSubheader>
+        )}
+        {isStaff && (
+          <MenuItem
+            disabled={!canSelect}
+            selected={!themePreset}
+            onClick={() => chooseTheme(null)}
+            dense
+          >
+            <ListItemIcon>
+              {!themePreset ? <Check fontSize="small" /> : <Radio size="small" checked={false} />}
+            </ListItemIcon>
+            <ListItemText>{t("themes.default")}</ListItemText>
+          </MenuItem>
+        )}
+        {isStaff &&
+          THEME_IDS.map((id) => (
+            <MenuItem
+              key={id}
+              disabled={!canSelect}
+              selected={themePreset === id}
+              onClick={() => chooseTheme(id)}
+              dense
+            >
+              <ListItemIcon>
+                {themePreset === id ? (
+                  <Check fontSize="small" />
+                ) : (
+                  <Radio size="small" checked={false} />
+                )}
+              </ListItemIcon>
+              <ListItemText>{t(THEMES[id].nameKey)}</ListItemText>
+            </MenuItem>
+          ))}
+        {isStaff && <Divider />}
         <MenuItem onClick={handleSignOut}>
           <ListItemIcon>
             <Login fontSize="small" />

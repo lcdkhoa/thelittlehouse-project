@@ -327,6 +327,12 @@ export const vi = {
     myLearning: "Góc học tập",
     language: "Ngôn ngữ",
   },
+  themes: {
+    label: "Giao diện",
+    default: "Mặc định (theo nền tảng)",
+    upsellTooltip: "Nâng cấp Premium để đổi giao diện.",
+    names: { "nha-nho": "Nhà nhỏ", "hoc-vui": "Học vui" },
+  },
   myLearning: {
     title: "Góc học tập",
     subtitle: "Tiếp tục bài học và theo dõi tiến độ của bạn.",
