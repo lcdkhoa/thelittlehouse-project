@@ -53,7 +53,8 @@ New, code-owned, client-safe (pure data) — mirrors the `src/brands/` philosoph
   `{ ramps, semantic, shadowRgbLight, fonts, shape }`. `BrandConfig` already is a superset, so no
   data is duplicated — the two v1 themes reference the existing brand skin objects.
 - `ThemeId = "nha-nho" | "hoc-vui"` (v1). `THEMES: Record<ThemeId, { id, nameKey, skin }>` where
-  `nameKey` is an i18n key for the display name (distinct from the brand's `siteName`).
+  `nameKey` is an i18n key for the **short** display name — **"Nhà nhỏ"** / **"Học vui"** (distinct
+  from and shorter than the brand's `siteName`).
 - Helpers: `isThemeId(v)`, `getThemeSkin(id?)` (unknown/null → host default, see §5),
   `THEME_IDS` for iterating the switcher list.
 - **Extensibility:** a new theme later = one new `THEMES` entry (+ its i18n name + fonts in the
@@ -152,8 +153,8 @@ MUI's documented nested-provider scoping.
 ## 11. Switcher UI (`HeaderAuth` account menu)
 
 - A new **"Giao diện"** section inside the existing account `<Menu>`, shown **only to teachers**
-  (and admins). A small caption label + a radio list: `Mặc định (theo nền tảng)` + each `THEMES`
-  entry name.
+  (and admins — staff who bypass tier); **never to students**. A small caption label + a radio list:
+  `Mặc định (theo nền tảng)` + each `THEMES` entry name ("Nhà nhỏ" / "Học vui").
 - **Premium+:** selectable; current selection checked; choosing calls the context setter.
 - **Free teacher:** the section renders **locked** via the shared `ModernPremiumFeature` +
   `useFeature(customize_appearance)`, linking to upgrade (upsell). Students: section not rendered.
