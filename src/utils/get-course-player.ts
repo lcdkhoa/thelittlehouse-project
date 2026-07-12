@@ -88,6 +88,12 @@ export async function getCoursePlayerData(
     where: { slug },
     include: {
       invites: { where: { email: user?.email ?? "" }, select: { id: true } },
+      // Accepted co-teachers ("trợ giảng") get owner-like access to the player so
+      // they can preview lessons — mirrors getCourseViewAccess/getLessonGate.
+      teachers: {
+        where: { userId: user?.id ?? "", status: "ACCEPTED" },
+        select: { id: true },
+      },
       enrollments: { where: { userId: user?.id ?? "" }, select: { lastLessonId: true } },
       modules: {
         orderBy: { sortOrder: "asc" },
@@ -114,11 +120,17 @@ export async function getCoursePlayerData(
   });
   if (!course) return null;
 
-  const isOwnerOrAdmin = !!user && (user.role === "admin" || user.id === course.ownerId);
+  const isOwnerOrAdmin =
+    !!user && (user.role === "admin" || user.id === course.ownerId || course.teachers.length > 0);
   const enrollment = course.enrollments[0] ?? null;
   const enrolled = enrollment != null;
   const resumeLessonId = enrollment?.lastLessonId ?? null;
-  if (!canViewCourse(course, user, { invited: course.invites.length > 0, enrolled })) {
+  // Co-teachers/owner/admin bypass visibility gating (they may preview drafts);
+  // everyone else is subject to the normal PUBLIC / invited / enrolled rules.
+  if (
+    !isOwnerOrAdmin &&
+    !canViewCourse(course, user, { invited: course.invites.length > 0, enrolled })
+  ) {
     return null;
   }
 

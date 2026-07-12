@@ -1566,8 +1566,9 @@ export const en: Messages = {
       videoQuestions: "In-video questions",
       videoQuestionsHint:
         "Optional. Questions with a timestamp pop up at that moment in the video (YouTube, Vimeo or uploaded); the learner must pass them to complete.",
+      discussionContent: "Discussion content",
       discussionInfo:
-        "Discussion lessons don't need content — the discussion area will appear for learners in the player.",
+        "Optional. Write an intro, embed content, or paste a survey link — it appears above the discussion area for learners. The chat area still shows below.",
       completion: {
         title: "Completion criteria",
         rule: "How it's completed",

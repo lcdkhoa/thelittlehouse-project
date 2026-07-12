@@ -1548,8 +1548,9 @@ export const vi = {
       videoQuestions: "Câu hỏi trong video",
       videoQuestionsHint:
         "Tùy chọn. Câu hỏi sẽ bật lên tại mốc thời gian cụ thể; học viên phải trả lời để xem tiếp và hoàn thành bài.",
+      discussionContent: "Nội dung thảo luận",
       discussionInfo:
-        "Bài thảo luận không cần nội dung — khu vực bình luận sẽ tự hiện ở trình phát.",
+        "Tùy chọn. Viết lời dẫn, chèn nội dung hoặc dán link khảo sát — phần này hiện phía trên khu vực bình luận cho học viên. Khung chat vẫn hiển thị bên dưới.",
       completion: {
         title: "Điều kiện hoàn thành",
         rule: "Cách hoàn thành",

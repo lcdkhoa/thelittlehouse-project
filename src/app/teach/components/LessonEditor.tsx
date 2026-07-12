@@ -833,9 +833,9 @@ export default function LessonEditor({
           </Box>
         </DrawerSection>
 
-        {/* Autosave — per-user preference; applies to every lesson with an editor.
-            Hidden for DISCUSSION (no teacher content editor). */}
-        {type !== "DISCUSSION" ? (
+        {/* Autosave — per-user preference; applies to every lesson type (all now
+            have a content editor, including DISCUSSION's intro body). */}
+        {
           <DrawerSection title={t("teach.lesson.autosave.title")}>
             <FormControlLabel
               control={
@@ -892,7 +892,7 @@ export default function LessonEditor({
               </Typography>
             )}
           </DrawerSection>
-        ) : null}
+        }
 
         {/* Completion criteria — disabled for optional lessons. */}
         <DrawerSection title={t("teach.lesson.completion.title")}>
@@ -1127,7 +1127,21 @@ export default function LessonEditor({
           />
         </>
       ) : type === "DISCUSSION" ? (
-        <ModernAlert severity="info">{t("teach.lesson.discussionInfo")}</ModernAlert>
+        <>
+          <Typography variant="h5" sx={{ mb: 0.5 }}>
+            {t("teach.lesson.discussionContent")}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+            {t("teach.lesson.discussionInfo")}
+          </Typography>
+          <BlockEditor
+            lessonId={lesson.id}
+            onDirtyChange={handleDirtyChange}
+            onStats={handleStats}
+            autosaveEnabled={autosaveOn}
+            autosaveIntervalSec={autosave.intervalSec}
+          />
+        </>
       ) : type === "ASSIGNMENT" ? (
         <Stack spacing={4}>
           <Box>

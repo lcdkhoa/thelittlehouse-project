@@ -618,14 +618,23 @@ function LessonBody({
     );
   }
   if (type === "DISCUSSION") {
+    // Optional teacher-authored intro/prompt (block JSON, like a reading body),
+    // rendered above the chat frame — which stays fully intact below.
     return (
-      <DiscussionThread
-        lessonId={lessonId}
-        currentUserId={currentUserId}
-        canModerate={canModerate}
-        isAuthenticated={isAuthenticated}
-        preview={preview}
-      />
+      <>
+        {!isEmptyDoc(content) ? (
+          <Box ref={bodyRef} sx={{ maxWidth: 720, display: "flow-root", mb: 4 }}>
+            {renderDoc(content)}
+          </Box>
+        ) : null}
+        <DiscussionThread
+          lessonId={lessonId}
+          currentUserId={currentUserId}
+          canModerate={canModerate}
+          isAuthenticated={isAuthenticated}
+          preview={preview}
+        />
+      </>
     );
   }
   if (type === "ASSIGNMENT") {
