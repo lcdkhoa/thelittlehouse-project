@@ -1,4 +1,4 @@
-// ─── Per-subtree CSS-variable override for a theme skin (D-175) ───────────────
+// ─── Per-subtree CSS-variable override for a theme skin (D-181) ───────────────
 // The app runs MUI cssVariables mode (vars at :root). To re-skin a SUBTREE we
 // redefine those vars on a wrapper (see SkinThemeProvider) — exactly the
 // "scoped runtime override" hook theme.ts anticipates.

@@ -1,6 +1,6 @@
 "use client";
 
-// ─── Own-skin boundary (D-175) ───────────────────────────────────────────────
+// ─── Own-skin boundary (D-181) ───────────────────────────────────────────────
 // Applies the CURRENT teacher's own theme skin to its subtree (their /teach
 // studio), reading the live preference so the avatar switcher updates instantly.
 import { resolveSkinId } from "./registry";

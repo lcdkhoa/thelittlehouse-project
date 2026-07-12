@@ -1,4 +1,4 @@
-// ─── Theme registry + skin resolution (D-175) ────────────────────────────────
+// ─── Theme registry + skin resolution (D-181) ────────────────────────────────
 // v1 themes reuse the two brands' skin data (no duplication). Adding a theme
 // later = one entry here (+ its i18n name + fonts in the union at layout.tsx).
 import { hocVui } from "@/brands/hoc-vui";

@@ -1,6 +1,6 @@
 "use client";
 
-// ─── Re-skin a subtree (D-175) ───────────────────────────────────────────────
+// ─── Re-skin a subtree (D-181) ───────────────────────────────────────────────
 // Overrides the MUI/--lh CSS variables for its subtree via a wrapper Box, plus a
 // nested ThemeProvider so useTheme() consumers (e.g. theme.vars math) agree.
 // Identity/header live OUTSIDE this provider and keep the host skin.

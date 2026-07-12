@@ -62,7 +62,7 @@ export interface CourseOverviewData {
     updatedAt: Date;
   };
   instructor: { id: string; name: string; image: string | null; bio: string | null } | null;
-  /** Server-only inputs to resolve the owner's theme skin (D-175); never sent to the client. */
+  /** Server-only inputs to resolve the owner's theme skin (D-181); never sent to the client. */
   ownerTheme: { themePreset: string | null; tier: string | null; tierExpiresAt: Date | null };
   stats: { moduleCount: number; lessonCount: number; totalMinutes: number };
   isOwnerOrAdmin: boolean;
@@ -124,7 +124,7 @@ async function _getCourseOverviewData(
           name: true,
           image: true,
           bio: true,
-          // Owner-tier theme resolution (D-175) — kept OUT of `instructor` below
+          // Owner-tier theme resolution (D-181) — kept OUT of `instructor` below
           // so tier/preset never reach the client.
           tier: true,
           tierExpiresAt: true,
@@ -278,7 +278,7 @@ async function _getCourseOverviewData(
           bio: course.owner.bio,
         }
       : null,
-    // Server-only: owner-tier theme skin inputs for the overview page (D-175).
+    // Server-only: owner-tier theme skin inputs for the overview page (D-181).
     ownerTheme: {
       themePreset: course.owner?.themePreset ?? null,
       tier: course.owner?.tier ?? null,

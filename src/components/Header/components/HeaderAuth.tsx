@@ -88,7 +88,7 @@ export default function HeaderAuth() {
     router.refresh();
   };
 
-  // Theme-skin switcher (D-175): teachers/admins only. Setting persists via the
+  // Theme-skin switcher (D-181): teachers/admins only. Setting persists via the
   // account API; the context update repaints their themed subtrees instantly.
   const isStaff = user.role === "teacher" || user.role === "admin";
   const chooseTheme = async (id: string | null) => {

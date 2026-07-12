@@ -1,4 +1,4 @@
-// ─── Theme skin — the visual-only subset of a brand (D-175) ───────────────────
+// ─── Theme skin — the visual-only subset of a brand (D-181) ───────────────────
 // A "theme" is a swappable SKIN (color + font + shadow + shape), decoupled from
 // host-resolved brand IDENTITY (name/logo/billing — src/brands). Client-safe.
 import type { BrandConfig } from "@/brands/types";

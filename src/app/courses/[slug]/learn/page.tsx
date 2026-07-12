@@ -143,7 +143,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     FEATURES.CUSTOMIZE_APPEARANCE,
   );
   const canCustomizeBg = user?.role === "admin" || ownerThemeCanUse;
-  // Owner-tier theme skin (D-175): the player adopts the owner's chosen skin
+  // Owner-tier theme skin (D-181): the player adopts the owner's chosen skin
   // when their tier may customize; else the host brand skin. Resolved on the
   // OWNER's tier (no admin bypass — the skin follows the course, not the viewer).
   const brand = await getRequestBrand();

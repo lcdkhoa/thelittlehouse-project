@@ -15,9 +15,9 @@ import "@/styles/css/index.css";
 // the heavier woff2 fonts load on demand only when math glyphs appear.
 import "katex/dist/katex.min.css";
 
-// ── Theme font union (self-hosted via next/font) — D-126/D-154/D-175 ──
+// ── Theme font union (self-hosted via next/font) — D-126/D-154/D-181 ──
 // next/font requires static module-scope declarations. Because a theme SKIN is
-// now selectable at runtime (D-175 — teacher theme selection), every theme font
+// now selectable at runtime (D-181 — teacher theme selection), every theme font
 // is declared here behind its OWN stable variable and ALL classes are attached
 // to <html> for every request, so any skin can reference the exact family it
 // needs. This is a deliberate, scoped reversal of the earlier "inactive brand

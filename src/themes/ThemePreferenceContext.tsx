@@ -1,6 +1,6 @@
 "use client";
 
-// ─── Client theme-preference state (D-175) ───────────────────────────────────
+// ─── Client theme-preference state (D-181) ───────────────────────────────────
 // Seeded server-side (root layout) so SSR and the first client render agree.
 // Holds the live selection so the avatar switcher repaints the teacher's own
 // themed subtrees (/teach) instantly on change.

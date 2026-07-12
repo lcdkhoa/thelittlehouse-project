@@ -13,7 +13,7 @@ type MinimalUser = {
 } | null;
 
 /**
- * Seed for the client provider (D-175): the user's stored preset + whether they
+ * Seed for the client provider (D-181): the user's stored preset + whether they
  * may pick one. `canSelect` is teacher/admin AND has the customize_appearance
  * feature on their effective tier. Students never select a theme.
  */

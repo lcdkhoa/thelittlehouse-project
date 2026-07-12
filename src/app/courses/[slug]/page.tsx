@@ -84,7 +84,7 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
     notFound();
   }
 
-  // Owner-tier theme skin (D-175): the course adopts its owner's chosen skin
+  // Owner-tier theme skin (D-181): the course adopts its owner's chosen skin
   // when the owner's effective tier may customize; else the host brand skin.
   // `ownerTheme` is server-only and is stripped before serializing to the client.
   const { ownerTheme, ...publicData } = data;

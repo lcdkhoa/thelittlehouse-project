@@ -24,7 +24,7 @@ export interface AuthUser {
   /** Subscription tier (Plan.key). Defaults to "free". */
   tier: string;
   tierExpiresAt: Date | null;
-  /** Chosen theme skin id (D-175); null = follow the host brand. */
+  /** Chosen theme skin id (D-181); null = follow the host brand. */
   themePreset: string | null;
 }
 

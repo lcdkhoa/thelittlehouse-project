@@ -15,7 +15,7 @@ import { ADMIN_AUDIT_ACTIONS } from "@/configs/admin-audit-actions";
 
 const tags = z.array(z.string().trim().min(1)).default([]);
 
-// Theme skin preference (D-175). `null` clears it (revert to host default) and
+// Theme skin preference (D-181). `null` clears it (revert to host default) and
 // is never gated; a non-null value must be a known theme id.
 export const updateThemeSchema = z.object({
   themePreset: z.union([z.enum(THEME_IDS as [string, ...string[]]), z.null()]),

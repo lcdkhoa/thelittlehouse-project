@@ -35,7 +35,7 @@ the header logo/name, billing, and emails never change. Confirmed scope decision
 Add one nullable column to `User`:
 
 ```prisma
-// Chosen visual theme skin (D-1xx). null = follow the platform (host brand skin).
+// Chosen visual theme skin (D-181). null = follow the platform (host brand skin).
 // Set server-side from a validated theme id — never trust raw client input.
 themePreset String? @map("theme_preset")
 ```
@@ -192,7 +192,7 @@ MUI's documented nested-provider scoping.
 
 ## 15. Decision Log entry (to append on implementation)
 
-> **D-1xx (2026-07-12):** Teacher-selectable **theme skins** ("Bộ giao diện"). Introduced a
+> **D-181 (2026-07-12):** Teacher-selectable **theme skins** ("Bộ giao diện"). Introduced a
 > skin-only Theme concept (`src/themes/`) decoupled from host-resolved brand **identity**. Premium+
 > teachers pick a theme from the avatar menu (gated on `customize_appearance`); it re-skins their
 > `/teach` studio and their courses (overview + player, resolved on the **owner's** effective tier,

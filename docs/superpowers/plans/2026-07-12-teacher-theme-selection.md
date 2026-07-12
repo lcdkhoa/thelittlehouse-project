@@ -82,7 +82,7 @@ Expected: FAIL — cannot find module `./registry`.
 - [ ] **Step 3: Write `src/themes/types.ts`**
 
 ```ts
-// ─── Theme skin — the visual-only subset of a brand (D-1xx) ───────────────────
+// ─── Theme skin — the visual-only subset of a brand (D-181) ───────────────────
 // A "theme" is a swappable SKIN (color + font + shadow + shape), decoupled from
 // host-resolved brand IDENTITY (name/logo/billing — src/brands). Client-safe.
 import type { BrandConfig } from "@/brands/types";
@@ -103,7 +103,7 @@ export interface ThemeMeta {
 - [ ] **Step 4: Write `src/themes/registry.ts`**
 
 ```ts
-// ─── Theme registry + skin resolution (D-1xx) ────────────────────────────────
+// ─── Theme registry + skin resolution (D-181) ────────────────────────────────
 // v1 themes reuse the two brands' skin data (no duplication). Adding a theme
 // later = one entry here (+ its i18n name + fonts in the union at layout.tsx).
 import { hocVui } from "@/brands/hoc-vui";
@@ -302,7 +302,7 @@ Expected: note every hit (theme.ts reads `brand.fonts`; CSS files may reference 
 import { Baloo_2, Be_Vietnam_Pro, IBM_Plex_Mono, Nunito } from "next/font/google";
 
 // Union of all theme fonts — each behind a STABLE per-font variable so any skin
-// can reference the exact family it needs at runtime (D-1xx). All classes are
+// can reference the exact family it needs at runtime (D-181). All classes are
 // attached to <html> for every request (a deliberate, scoped reversal of the
 // D-154 "inactive brand fonts never download" optimization — the set is small).
 const fontBaloo2 = Baloo_2({
@@ -430,7 +430,7 @@ Expected: FAIL — module not found.
 - [ ] **Step 3: Implement `src/themes/skin-css-vars.ts` (approach A shown)**
 
 ```ts
-// ─── Per-subtree CSS-variable override for a theme skin (D-1xx) ───────────────
+// ─── Per-subtree CSS-variable override for a theme skin (D-181) ───────────────
 // The app runs MUI cssVariables mode (vars at :root). To re-skin a SUBTREE we
 // redefine those vars on a wrapper (see SkinThemeProvider) — exactly the
 // "scoped runtime override" hook theme.ts anticipates. generateStyleSheets()
@@ -486,7 +486,7 @@ Expected: PASS.
 ```tsx
 "use client";
 
-// ─── Re-skin a subtree (D-1xx) ───────────────────────────────────────────────
+// ─── Re-skin a subtree (D-181) ───────────────────────────────────────────────
 // Overrides the MUI/--lh CSS variables for its subtree via a wrapper Box, plus a
 // nested ThemeProvider so useTheme() consumers (e.g. theme.vars math) agree.
 // Identity/header live OUTSIDE this provider and keep the host skin.
@@ -546,7 +546,7 @@ git commit -m "feat(theme): skinCssVars generator + SkinThemeProvider subtree re
 In `model User`, after `brandId`:
 
 ```prisma
-  // Chosen visual theme skin (D-1xx); null = follow the platform (host brand).
+  // Chosen visual theme skin (D-181); null = follow the platform (host brand).
   themePreset   String?   @map("theme_preset")
 ```
 
@@ -573,7 +573,7 @@ Expected: migration applied (adding a nullable column is non-destructive).
 `src/lib/auth-server.ts` `additionalFields` (after `brandId`):
 
 ```ts
-      // User-selectable theme skin (D-1xx). input:true — the SET is gated only
+      // User-selectable theme skin (D-181). input:true — the SET is gated only
       // for UX; the authoritative gate is render-time on the owner's tier.
       themePreset: { type: "string", required: false, defaultValue: null, input: true },
 ```

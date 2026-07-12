@@ -35,7 +35,7 @@ export default function Providers({
   entitlements: EntitlementSnapshot;
   /** Active brand, host-resolved in the root layout (D-154). */
   brandId: string;
-  /** The signed-in user's theme-skin preference, seeded server-side (D-175). */
+  /** The signed-in user's theme-skin preference, seeded server-side (D-181). */
   themePreference: ThemePreference;
 }) {
   return (
