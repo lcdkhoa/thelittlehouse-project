@@ -3,22 +3,30 @@
 import CssBaseline from "@mui/material/CssBaseline";
 import { ThemeProvider } from "@mui/material/styles";
 import { useMemo } from "react";
-import { createBrandTheme } from "@/styles/theme";
+import { createThemeSkin } from "@/styles/theme";
+import { resolveSkinId } from "@/themes/registry";
+import { useThemePreference } from "@/themes/ThemePreferenceContext";
 
 /**
- * Mounts the active brand's CSS-variables theme (light-only — D-154: brand is
- * host-resolved per request, so one page only ever carries one brand's theme).
- * Every palette value resolves to a CSS variable, so scoped runtime overrides
- * (per-course accents) swap variables, not React trees.
+ * Mounts the active skin's MUI theme **app-wide** (D-181). The skin = the
+ * signed-in user's own theme preference (premium+), resolved fail-closed against
+ * the host brand; everyone else gets the host brand skin. Reading the preference
+ * from context (seeded server-side, so SSR and the first client render agree)
+ * lets the avatar switcher re-skin the WHOLE app — header, catalog, page
+ * background (CssBaseline paints `<body>` from `background.default`) — instantly,
+ * like a light/dark toggle. Course pages additionally scope to the course
+ * OWNER's skin (SkinThemeProvider) so students see the author's look.
  */
 export default function ThemeRegistry({
-  brandId,
+  hostBrandId,
   children,
 }: {
-  brandId?: string;
+  hostBrandId: string;
   children: React.ReactNode;
 }) {
-  const theme = useMemo(() => createBrandTheme(brandId), [brandId]);
+  const { themePreset, canSelect } = useThemePreference();
+  const skinId = resolveSkinId({ themePreset, canUse: canSelect, hostBrandId });
+  const theme = useMemo(() => createThemeSkin(skinId), [skinId]);
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />

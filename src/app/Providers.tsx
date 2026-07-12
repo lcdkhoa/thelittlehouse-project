@@ -41,13 +41,16 @@ export default function Providers({
   return (
     <AppRouterCacheProvider options={{ key: "mui" }}>
       <BrandProvider brandId={brandId}>
-        <ThemeRegistry brandId={brandId}>
-          <SnackbarProvider>
-            <DeviceProvider>
-              <AuthProvider>
-                <LocaleProvider initialLocale={initialLocale}>
-                  <EntitlementProvider snapshot={entitlements}>
-                    <ThemePreferenceProvider initial={themePreference}>
+        {/* ThemePreferenceProvider wraps ThemeRegistry so the ACTIVE skin (the
+            signed-in user's own preference) drives the app-wide MUI theme —
+            header, catalog, backgrounds all re-skin on toggle (D-181). */}
+        <ThemePreferenceProvider initial={themePreference}>
+          <ThemeRegistry hostBrandId={brandId}>
+            <SnackbarProvider>
+              <DeviceProvider>
+                <AuthProvider>
+                  <LocaleProvider initialLocale={initialLocale}>
+                    <EntitlementProvider snapshot={entitlements}>
                       <Grid
                         key="main-container"
                         sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
@@ -58,13 +61,13 @@ export default function Providers({
                           {children}
                         </ClientWrapper>
                       </Grid>
-                    </ThemePreferenceProvider>
-                  </EntitlementProvider>
-                </LocaleProvider>
-              </AuthProvider>
-            </DeviceProvider>
-          </SnackbarProvider>
-        </ThemeRegistry>
+                    </EntitlementProvider>
+                  </LocaleProvider>
+                </AuthProvider>
+              </DeviceProvider>
+            </SnackbarProvider>
+          </ThemeRegistry>
+        </ThemePreferenceProvider>
       </BrandProvider>
     </AppRouterCacheProvider>
   );

@@ -1,8 +1,16 @@
 # Teacher Theme Selection ("Bộ giao diện") — Design
 
 **Date:** 2026-07-12
-**Status:** Approved design, pending implementation plan
+**Status:** Implemented (D-181), with one correction — see below.
 **Related:** D-154 (multi-brand white-label), D-152 (customize_appearance owner-tier gate), D-157 (light-only)
+
+> **Correction (2026-07-13, during live test):** §5/§7/§12 below originally scoped the skin to the
+> `/teach` + course subtrees only. On testing, the owner wanted it to behave like a light/dark toggle —
+> re-skinning the **whole app for the signed-in user** (header, `/courses`, page background). The
+> implementation therefore applies the user's own skin at the **root `ThemeRegistry`** (client,
+> reads `ThemePreferenceContext`); the `OwnSkinBoundary`/`/teach` wrapper was removed. Course pages
+> still add a `SkinThemeProvider` for the **course owner's** skin so students see the author's look.
+> The rest of the design (registry, gating, persistence, fonts, `skinCssVars`) is unchanged.
 
 ## 1. Goal
 
