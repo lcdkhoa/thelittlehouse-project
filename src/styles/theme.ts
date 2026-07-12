@@ -242,7 +242,15 @@ function buildSkinTheme(skin: ThemeSkin): Theme {
           // Editor rich-text palette (--rc-*, stored lesson bodies reference
           // them — docs/editor-rich-content.md A1) + the --lh-* semantic role
           // vars (semantic.ts).
-          ":root": { ...richColorVars(), ...semanticCssVars(skin) },
+          ":root": {
+            ...richColorVars(),
+            ...semanticCssVars(skin),
+            // Active-skin font aliases (~40 components read these directly). Set
+            // from the host skin at :root; re-scoped per subtree by skinCssVars.
+            "--font-display": skin.fonts.display,
+            "--font-body": skin.fonts.body,
+            "--font-mono": skin.fonts.mono,
+          },
           body: {
             // Smooth font rendering for the webfonts.
             WebkitFontSmoothing: "antialiased",

@@ -194,8 +194,8 @@ export const hocVui: BrandConfig = {
   // Display: Baloo 2 (round, playful — the kid-friendly voice). Body: Nunito
   // (rounded humanist, sustained reading). Mono shared with the default brand.
   fonts: {
-    display: "var(--font-display), 'Baloo 2', 'Nunito', system-ui, sans-serif",
-    body: "var(--font-body), 'Nunito', -apple-system, 'Segoe UI', system-ui, sans-serif",
+    display: "var(--font-baloo2), 'Baloo 2', 'Nunito', system-ui, sans-serif",
+    body: "var(--font-nunito), 'Nunito', -apple-system, 'Segoe UI', system-ui, sans-serif",
     mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
 

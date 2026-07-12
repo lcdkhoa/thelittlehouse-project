@@ -190,8 +190,8 @@ export const nhaNho: BrandConfig = {
   // See docs/design_philosophy.md §2. Mono stack retained for code/IDs only; the
   // eyebrow role migrates to the body face during the component-restyle plan.
   fonts: {
-    display: "var(--font-display), 'Baloo 2', system-ui, sans-serif",
-    body: "var(--font-body), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",
+    display: "var(--font-baloo2), 'Baloo 2', system-ui, sans-serif",
+    body: "var(--font-bevn), 'Be Vietnam Pro', -apple-system, 'Segoe UI', system-ui, sans-serif",
     mono: "var(--font-mono), 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace",
   },
 
