@@ -19,7 +19,9 @@ export type { SemanticScheme } from "@/brands/types";
 // scoped overrides (per-course accents) and non-MUI surfaces can consume
 // semantic roles without importing the theme.
 
-export function semanticCssVars(brand: BrandConfig): Record<string, string> {
+export function semanticCssVars(
+  brand: Pick<BrandConfig, "semantic" | "ramps" | "shadowRgbLight">,
+): Record<string, string> {
   const s = brand.semantic;
   const { ramps } = brand;
   const { neutral } = ramps;

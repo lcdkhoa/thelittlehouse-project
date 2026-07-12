@@ -5,7 +5,8 @@ import { createTheme, type Shadows, type Theme } from "@mui/material/styles";
 
 import { richColorVars } from "@/components/BlockEditor/richText/palette";
 import { DEFAULT_BRAND_ID, getBrand } from "@/brands/registry";
-import type { BrandConfig, BrandId } from "@/brands/types";
+import { getThemeSkin } from "@/themes/registry";
+import type { ThemeSkin } from "@/themes/types";
 import { fonts, radius } from "./brand.config";
 import { semanticCssVars } from "./semantic";
 
@@ -53,10 +54,10 @@ export const MONO_FONT_FAMILY = fonts.mono;
 export const MONT_FONT_FAMILY = BODY_FONT_FAMILY;
 export const PLAYFAIR_FONT_FAMILY = DISPLAY_FONT_FAMILY;
 
-function buildTypography(brand: BrandConfig): TypographyConfig {
-  const display = brand.fonts.display;
-  const body = brand.fonts.body;
-  const mono = brand.fonts.mono;
+function buildTypography(skin: ThemeSkin): TypographyConfig {
+  const display = skin.fonts.display;
+  const body = skin.fonts.body;
+  const mono = skin.fonts.mono;
   return {
     fontFamily: body,
     fontWeightLight: 300,
@@ -198,9 +199,9 @@ function withRamp<T extends object>(base: T, ramp: Partial<Record<number, string
   return { ...ramp, ...base };
 }
 
-function buildPalette(brand: BrandConfig) {
-  const c = brand.semantic;
-  const { ramps } = brand;
+function buildPalette(skin: ThemeSkin) {
+  const c = skin.semantic;
+  const { ramps } = skin;
   return {
     ...c,
     primary: withRamp(c.primary, ramps.primary),
@@ -224,13 +225,13 @@ function buildPalette(brand: BrandConfig) {
 // only ever contains one brand's theme — no `[data-brand]` scoping needed for
 // MUI's own vars. Themes are memoized per brand id (module scope survives
 // across requests within a server instance).
-function buildBrandTheme(brand: BrandConfig): Theme {
+function buildSkinTheme(skin: ThemeSkin): Theme {
   return createTheme({
     cssVariables: true,
     colorSchemes: {
-      light: { palette: buildPalette(brand) },
+      light: { palette: buildPalette(skin) },
     },
-    typography: buildTypography(brand),
+    typography: buildTypography(skin),
     shape: {
       borderRadius: radius.md, // 18px — soft, premium default
     },
@@ -241,7 +242,7 @@ function buildBrandTheme(brand: BrandConfig): Theme {
           // Editor rich-text palette (--rc-*, stored lesson bodies reference
           // them — docs/editor-rich-content.md A1) + the --lh-* semantic role
           // vars (semantic.ts).
-          ":root": { ...richColorVars(), ...semanticCssVars(brand) },
+          ":root": { ...richColorVars(), ...semanticCssVars(skin) },
           body: {
             // Smooth font rendering for the webfonts.
             WebkitFontSmoothing: "antialiased",
@@ -326,17 +327,23 @@ function buildBrandTheme(brand: BrandConfig): Theme {
   });
 }
 
-const themeCache = new Map<BrandId, Theme>();
+const skinThemeCache = new Map<string, Theme>();
 
-/** The MUI theme for a brand — memoized per brand id (unknown ids → default brand). */
-export function createBrandTheme(brandId?: string | null): Theme {
-  const brand = getBrand(brandId);
-  let theme = themeCache.get(brand.id);
+/** The MUI theme for a THEME id — memoized per id (unknown ids → default brand skin). */
+export function createThemeSkin(themeId?: string | null): Theme {
+  const key = String(themeId ?? "default");
+  let theme = skinThemeCache.get(key);
   if (!theme) {
-    theme = buildBrandTheme(brand);
-    themeCache.set(brand.id, theme);
+    theme = buildSkinTheme(getThemeSkin(themeId));
+    skinThemeCache.set(key, theme);
   }
   return theme;
+}
+
+/** The MUI theme for a brand — now delegates to the brand's skin (brand id ===
+ *  theme id for the two v1 brands). Unchanged signature for existing callers. */
+export function createBrandTheme(brandId?: string | null): Theme {
+  return createThemeSkin(getBrand(brandId).id);
 }
 
 // Back-compat: the default brand's theme (pre-D-154 import shape).
