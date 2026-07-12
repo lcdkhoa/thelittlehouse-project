@@ -14,6 +14,8 @@ import { LocaleProvider } from "@/contexts/LocaleContext";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import type { Locale } from "@/i18n/config";
 import type { EntitlementSnapshot } from "@/lib/entitlements-core";
+import type { ThemePreference } from "@/themes/server";
+import { ThemePreferenceProvider } from "@/themes/ThemePreferenceContext";
 
 /**
  * Client provider tree + app shell. `initialLocale` is resolved on the server
@@ -26,12 +28,15 @@ export default function Providers({
   initialLocale,
   entitlements,
   brandId,
+  themePreference,
 }: {
   children: React.ReactNode;
   initialLocale: Locale;
   entitlements: EntitlementSnapshot;
   /** Active brand, host-resolved in the root layout (D-154). */
   brandId: string;
+  /** The signed-in user's theme-skin preference, seeded server-side (D-175). */
+  themePreference: ThemePreference;
 }) {
   return (
     <AppRouterCacheProvider options={{ key: "mui" }}>
@@ -42,16 +47,18 @@ export default function Providers({
               <AuthProvider>
                 <LocaleProvider initialLocale={initialLocale}>
                   <EntitlementProvider snapshot={entitlements}>
-                    <Grid
-                      key="main-container"
-                      sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
-                    >
-                      <Header />
-                      <ClientWrapper>
-                        <ImpersonationBanner />
-                        {children}
-                      </ClientWrapper>
-                    </Grid>
+                    <ThemePreferenceProvider initial={themePreference}>
+                      <Grid
+                        key="main-container"
+                        sx={{ height: "100dvh", display: "flex", flexDirection: "column" }}
+                      >
+                        <Header />
+                        <ClientWrapper>
+                          <ImpersonationBanner />
+                          {children}
+                        </ClientWrapper>
+                      </Grid>
+                    </ThemePreferenceProvider>
                   </EntitlementProvider>
                 </LocaleProvider>
               </AuthProvider>

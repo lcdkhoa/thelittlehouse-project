@@ -8,6 +8,7 @@ import { getRequestBrand } from "@/brands/server";
 import { getLocale } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getEntitlementSnapshot } from "@/lib/entitlements";
+import { getThemePreference } from "@/themes/server";
 import Providers from "./Providers";
 import "@/styles/css/index.css";
 // KaTeX stylesheet for rendered math (player + editor preview). Small (~23KB);
@@ -72,12 +73,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getLocale();
   const user = await getCurrentUser();
   const entitlements = await getEntitlementSnapshot(user);
+  const themePreference = await getThemePreference(user);
 
   return (
     <html lang={locale} className={ALL_FONT_CLASSES} data-brand={brand.id}>
       <body>
         <NextTopLoader showSpinner={false} />
-        <Providers initialLocale={locale} entitlements={entitlements} brandId={brand.id}>
+        <Providers
+          initialLocale={locale}
+          entitlements={entitlements}
+          brandId={brand.id}
+          themePreference={themePreference}
+        >
           {children}
         </Providers>
         <SpeedInsights />
