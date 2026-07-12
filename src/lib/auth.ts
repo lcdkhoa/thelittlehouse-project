@@ -24,6 +24,8 @@ export interface AuthUser {
   /** Subscription tier (Plan.key). Defaults to "free". */
   tier: string;
   tierExpiresAt: Date | null;
+  /** Chosen theme skin id (D-175); null = follow the host brand. */
+  themePreset: string | null;
 }
 
 export interface AuthContext {
@@ -91,6 +93,7 @@ export async function getAuthContext(req: NextRequest): Promise<AuthContext> {
       role: normalizeRole((session.user as { role?: string }).role),
       tier: (session.user as { tier?: string }).tier ?? "free",
       tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
+      themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
     },
   };
 }
@@ -246,5 +249,6 @@ export const getCurrentUser = cache(async (): Promise<AuthUser | null> => {
     role: normalizeRole((session.user as { role?: string }).role),
     tier: (session.user as { tier?: string }).tier ?? "free",
     tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
+    themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
   };
 });

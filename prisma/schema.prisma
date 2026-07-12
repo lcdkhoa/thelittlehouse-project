@@ -49,6 +49,9 @@ model User {
   // White-label brand the account signed up under (D-154); null = default
   // brand. Set server-side from the validated request host — never client input.
   brandId       String?   @map("brand_id")
+  // Chosen visual theme skin (D-175); null = follow the platform (host brand).
+  // Set server-side from a validated theme id — never trust raw client input.
+  themePreset   String?   @map("theme_preset")
   tierExpiresAt     DateTime?   // when the paid tier expires; null = free / never
   expiryReminderFor DateTime?   // expiry date a 7-day reminder was already sent for (dedupe)
   banned        Boolean?  @default(false)

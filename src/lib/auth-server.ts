@@ -133,6 +133,9 @@ export const auth = betterAuth({
       tierExpiresAt: { type: "date", required: false, defaultValue: null, input: false },
       // Set server-side from the validated request host at signup (D-154).
       brandId: { type: "string", required: false, defaultValue: null, input: false },
+      // User-selectable theme skin (D-175). input:true — the SET is gated only
+      // for UX; the authoritative gate is render-time on the owner's tier.
+      themePreset: { type: "string", required: false, defaultValue: null, input: true },
     },
   },
 
