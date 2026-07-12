@@ -78,6 +78,8 @@ export default defineConfig({
             "src/utils/**/*.test.ts",
             "src/app/api/**/*.test.ts",
             "src/configs/**/*.test.ts",
+            "src/themes/**/*.test.ts",
+            "src/styles/**/*.test.ts",
           ],
         },
       },
