@@ -1947,6 +1947,15 @@ export const en: Messages = {
     trayEmpty: "All labels placed — tap a part to remove its label.",
     unlabeled: "Part {n} (no label)",
     reviewLegend: "Dashed lines on the chart show the correct answer.",
+    builder: {
+      partCount: "Divide the circle into:",
+      partCountOption: "{n} parts",
+      partLabel: "Part {n}",
+      chooseLabel: "Choose a label…",
+      sumComplete: "100% reached! You can submit.",
+      sumCurrent: "Current total: {sum}%",
+      correctIs: "Correct answer: {label} — {value}%",
+    },
   },
   upgrade: {
     title: "Change Subscription Plan",

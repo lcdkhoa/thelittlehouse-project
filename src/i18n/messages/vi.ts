@@ -1916,6 +1916,15 @@ export const vi = {
     trayEmpty: "Đã dùng hết nhãn — chạm vào biểu đồ để gỡ.",
     unlabeled: "Phần {n} (chưa có nhãn)",
     reviewLegend: "Đường nét đứt là đáp án đúng.",
+    builder: {
+      partCount: "Chia hình tròn làm:",
+      partCountOption: "{n} phần",
+      partLabel: "Phần {n}",
+      chooseLabel: "Chọn nhãn…",
+      sumComplete: "Đã đủ 100%! Có thể nộp bài.",
+      sumCurrent: "Tổng hiện tại: {sum}%",
+      correctIs: "Đáp án đúng: {label} — {value}%",
+    },
   },
   upgrade: {
     title: "Thay đổi gói dịch vụ",

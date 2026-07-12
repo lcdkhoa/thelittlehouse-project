@@ -18,6 +18,7 @@ import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import MathText from "@/components/BlockEditor/render/MathText";
 import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartInteractive";
+import PieBuilder from "@/components/quiz/ChartInteractive/PieBuilder";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import { CheckCircleIcon, XIcon, ClockIcon, MedalIcon, InfoIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
@@ -1020,6 +1021,35 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             {(() => {
               const pub = publicChart(q.data);
               if (!pub) return null;
+              // Mockup "pie builder": PIE + both tasks → slider/dropdown layout with a
+              // student-chosen slice count and no forced total. Every other config
+              // keeps the shared ChartInteractive widget.
+              if (pub.kind === "PIE" && pub.tasks.values && pub.tasks.labels) {
+                const chips = pub.labelChips ?? [];
+                const parts: ChartPartState[] = selected.length
+                  ? selected.map((s) => {
+                      const p = parseChartAnswerPart(s);
+                      return {
+                        label: p?.label ?? null,
+                        values: p?.values?.length ? p.values : [0],
+                      };
+                    })
+                  : initialChartParts(pub);
+                return (
+                  <PieBuilder
+                    parts={parts}
+                    labelChips={chips}
+                    step={pub.step}
+                    minParts={2}
+                    maxParts={Math.max(2, Math.min(12, Math.max(pub.partCount, chips.length)))}
+                    review={!!r}
+                    tolerance={r?.correctChart?.tolerance ?? 2}
+                    expected={r?.correctChart?.series ?? null}
+                    disabled={disabled}
+                    onChange={(next) => setWhole(q, next.map(encodeChartAnswerPart))}
+                  />
+                );
+              }
               const parts = chartPartsFrom(pub, selected);
               return (
                 <ChartInteractive
