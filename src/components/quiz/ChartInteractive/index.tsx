@@ -25,6 +25,8 @@ export interface ChartInteractiveProps {
   /** author = teacher edits the answer key; answer = student; review = graded. */
   mode: "author" | "answer" | "review";
   kind: ChartKind;
+  /** Optional caption rendered under the chart figure. */
+  title?: string;
   tasks: { values: boolean; labels: boolean };
   step?: number;
   /** Value-cell tolerance (review ✓/✗ marks only). */
@@ -69,6 +71,7 @@ function contrastText(bg: string, darkInk: string): string {
 export default function ChartInteractive({
   mode,
   kind,
+  title,
   tasks,
   step = 1,
   tolerance = 2,
@@ -251,6 +254,15 @@ export default function ChartInteractive({
           <AreaSvg {...common} xLabels={xLabels ?? []} />
         )}
       </Box>
+
+      {title?.trim() ? (
+        <Typography
+          variant="body2"
+          sx={{ textAlign: "center", fontWeight: 600, color: "text.primary" }}
+        >
+          {title.trim()}
+        </Typography>
+      ) : null}
 
       {mode !== "review" && kind !== "BAR" ? (
         <Typography

@@ -27,6 +27,8 @@ export interface ChartSeries {
 /** Full authoring payload stored at `Question.data.chart` (includes answer key). */
 export interface ChartData {
   kind: ChartKind;
+  /** Optional caption shown under the chart (teacher-authored; empty ⇒ omitted). */
+  title?: string;
   /** Which student actions are graded; at least one is true. */
   tasks: { values: boolean; labels: boolean };
   /** Value-cell tolerance in ± percentage points. */
@@ -53,6 +55,8 @@ export interface ChartData {
  */
 export interface PublicChartData {
   kind: ChartKind;
+  /** Optional caption shown under the chart (public — not part of the answer key). */
+  title?: string;
   tasks: { values: boolean; labels: boolean };
   step: number;
   xLabels?: string[];
@@ -87,6 +91,7 @@ export function stripChart(chart: ChartData): PublicChartData {
     initial: chart.initial ?? "equal",
     partCount: chart.series.length,
   };
+  if (chart.title?.trim()) pub.title = chart.title.trim();
   if (chart.xLabels?.length) pub.xLabels = chart.xLabels;
   if (chart.axis) pub.axis = chart.axis;
   if (chart.tasks.labels) {

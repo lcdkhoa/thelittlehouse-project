@@ -56,6 +56,7 @@ export function normalizeChartData(raw: unknown): ChartData {
   }));
   return {
     kind,
+    title: typeof d.title === "string" ? d.title : "",
     tasks: { values: d.tasks?.values ?? true, labels: d.tasks?.labels ?? true },
     tolerance: d.tolerance ?? 2,
     partialCredit: d.partialCredit ?? true,
@@ -86,6 +87,8 @@ export function toWireChart(c: ChartData): ChartData {
   };
   if (c.kind === "AREA") out.xLabels = (c.xLabels ?? []).map((x) => x.trim());
   if (c.kind === "BAR") out.axis = { max: c.axis?.max ?? 100, unit: c.axis?.unit ?? "%" };
+  const title = c.title?.trim();
+  if (title) out.title = title;
   return out;
 }
 
@@ -214,6 +217,15 @@ export default function ChartQuestionFields({
   return (
     <Stack spacing={1.5}>
       <GroupCard label={t("teach.quiz.chart.groupAxis")}>
+        <ModernTextField
+          size="small"
+          fullWidth
+          label={t("teach.quiz.chart.titleLabel")}
+          value={chart.title ?? ""}
+          onChange={(e) => patch({ title: e.target.value })}
+          placeholder={t("teach.quiz.chart.titlePlaceholder")}
+          sx={{ mb: 1.5 }}
+        />
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
           <ModernTextField
             select
@@ -496,6 +508,7 @@ export default function ChartQuestionFields({
       <ChartInteractive
         mode="author"
         kind={chart.kind}
+        title={chart.title}
         tasks={chart.tasks}
         step={chart.step}
         xLabels={chart.kind === "AREA" ? chart.xLabels : undefined}

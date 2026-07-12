@@ -30,6 +30,8 @@ function contrastText(bg: string, darkInk: string): string {
 export interface PieBuilderProps {
   /** Current parts (variable length; controlled). */
   parts: ChartPartState[];
+  /** Optional caption rendered under the pie. */
+  title?: string;
   /** Available label options (correct + distractors), shuffled by the server. */
   labelChips: string[];
   step: number;
@@ -57,6 +59,7 @@ export interface PieBuilderProps {
  */
 export default function PieBuilder({
   parts,
+  title,
   labelChips,
   step,
   minParts,
@@ -284,6 +287,20 @@ export default function PieBuilder({
           textMuted={sem.text.secondary}
           contrastText={(bg) => contrastText(bg, brand.ramps.neutral[900])}
         />
+        {title?.trim() ? (
+          <Typography
+            variant="body2"
+            sx={{
+              fontWeight: 600,
+              color: "text.primary",
+              display: "block",
+              mt: 0.75,
+              textAlign: "center",
+            }}
+          >
+            {title.trim()}
+          </Typography>
+        ) : null}
         {review && expected?.length ? (
           <Typography
             variant="caption"

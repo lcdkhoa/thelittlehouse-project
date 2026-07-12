@@ -1820,6 +1820,8 @@ export const en: Messages = {
       },
       chart: {
         groupAxis: "Axis & type",
+        titleLabel: "Chart name (optional)",
+        titlePlaceholder: "e.g. Land use structure 2020",
         groupGrading: "Grading",
         kind: "Chart type",
         kinds: { PIE: "Pie", BAR: "Bar", AREA: "Stacked area" },

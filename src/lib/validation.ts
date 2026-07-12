@@ -249,6 +249,7 @@ const chartSeriesSchema = z.object({
 const chartDataSchema = z
   .object({
     kind: z.enum(CHART_KINDS),
+    title: z.string().trim().max(200).optional(),
     tasks: z.object({ values: z.boolean(), labels: z.boolean() }),
     tolerance: z.number().min(0).max(20).default(2),
     partialCredit: z.boolean().default(true),

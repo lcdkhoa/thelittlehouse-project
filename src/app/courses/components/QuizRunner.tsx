@@ -1038,6 +1038,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                 return (
                   <PieBuilder
                     parts={parts}
+                    title={pub.title}
                     labelChips={chips}
                     step={pub.step}
                     minParts={2}
@@ -1055,6 +1056,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                 <ChartInteractive
                   mode={r ? "review" : "answer"}
                   kind={pub.kind}
+                  title={pub.title}
                   tasks={pub.tasks}
                   step={pub.step}
                   tolerance={r?.correctChart?.tolerance ?? 2}

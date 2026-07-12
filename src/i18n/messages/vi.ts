@@ -1798,6 +1798,8 @@ export const vi = {
       },
       chart: {
         groupAxis: "Cấu hình trục",
+        titleLabel: "Tên biểu đồ (tùy chọn)",
+        titlePlaceholder: "VD: Cơ cấu sử dụng đất năm 2020",
         groupGrading: "Chấm điểm",
         kind: "Loại biểu đồ",
         kinds: { PIE: "Tròn", BAR: "Cột", AREA: "Miền" },
