@@ -45,3 +45,5 @@ tsconfig.tsbuildinfo
 /test-results
 /blob-report
 /.playwright
+# dummy files
+next-env.d.ts
