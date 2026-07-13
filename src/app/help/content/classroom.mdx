@@ -5,27 +5,155 @@ title:
 description:
   en: "Discussions, announcements, co-teachers, and live sessions."
   vi: "Thảo luận, thông báo, đồng giáo viên và buổi học trực tuyến."
-status: comingSoon
 ---
 
 <LocaleContent locale="en">
 
-Detailed steps for this section are still being written. Here's what it will cover:
+## Per-lesson discussion
 
-- Per-lesson discussion
-- Send classroom announcements
-- Invite a co-teacher
-- Schedule a live session
+<Steps>
+  <Step title="Open a Discussion-type lesson in the course player">
+    Same view your students use, at /courses/{'{'}slug{'}'}/learn.
+  </Step>
+  <Step title="Reply to a student's comment">
+    Click "Reply" under any comment, or use the composer at the bottom to start a new one.
+  </Step>
+  <Step title="Moderate if needed">
+    As the teacher you can delete any message in the thread, not just your own.
+  </Step>
+</Steps>
+
+## Send classroom announcements
+
+Posts to every enrolled student's notification bell. Sending an email as well needs Ultra.
+
+<Steps>
+  <Step title='Open "Classroom" → "Announcements"'>
+    In the course editor toolbar, next to Backup &amp; Restore.
+  </Step>
+  <Step title="Write a title and body">
+    Both are required; optionally add a call-to-action link and a "Publish at" time to schedule
+    it for later.
+  </Step>
+  <Step title="Optionally email students too">
+    Check "Also email students" <TierBadge tier="ultra" /> — without it, students only see it on
+    their notification bell.
+  </Step>
+  <Step title='Click "Send"'>
+    Posts a course-wide notification immediately (or at the scheduled time).
+  </Step>
+</Steps>
+
+## Invite a co-teacher
+
+<TierBadge tier="premium" />
+
+Co-teachers per course by plan: Free 0 · Premium 1 · Ultra 5. Only the course owner can invite or
+manage them.
+
+<Steps>
+  <Step title='Open "Classroom" → "Co-teachers"'>
+    Non-owners see a read-only notice instead of this tab.
+  </Step>
+  <Step title='Enter their email and click "Invite"'>
+    They receive an invite; status shows as Pending until they respond.
+  </Step>
+  <Step title="They accept or decline">
+    The invite screen lists exactly what a co-teacher can and can't do before they confirm.
+  </Step>
+  <Step title="What a co-teacher can't do">
+    Delete the course, change its visibility, manage other co-teachers, or configure
+    certificates — those stay owner-only.
+  </Step>
+</Steps>
+
+## Schedule a live session
+
+<TierBadge tier="premium" />
+
+<Steps>
+  <Step title='Open "Classroom" → "Live sessions"'>Same drawer as Announcements and Co-teachers.</Step>
+  <Step title="Fill in the session details">
+    Title, meeting URL (Zoom/Meet/…), start time, and duration.
+  </Step>
+  <Step title='Click "Add"'>
+    Enrolled students automatically get a reminder notification 30 minutes before it starts — no
+    extra step needed.
+  </Step>
+</Steps>
 
 </LocaleContent>
 
 <LocaleContent locale="vi">
 
-Nội dung chi tiết đang được biên soạn. Phần này sẽ bao gồm:
+## Thảo luận theo bài học
 
-- Thảo luận theo bài học
-- Gửi thông báo lớp học
-- Mời đồng giáo viên
-- Lên lịch buổi học trực tuyến
+<Steps>
+  <Step title="Mở một bài học loại Thảo luận trong trình phát khóa học">
+    Cùng giao diện học viên thấy, tại /courses/{'{'}slug{'}'}/learn.
+  </Step>
+  <Step title="Trả lời bình luận của học viên">
+    Bấm "Trả lời" dưới bất kỳ bình luận nào, hoặc dùng ô soạn ở cuối để bắt đầu bình luận mới.
+  </Step>
+  <Step title="Kiểm duyệt khi cần">
+    Là giáo viên, bạn có thể xóa bất kỳ bình luận nào trong luồng, không chỉ bình luận của mình.
+  </Step>
+</Steps>
+
+## Gửi thông báo lớp học
+
+Đăng lên biểu tượng chuông của mọi học viên đã ghi danh. Gửi kèm email cần gói Ultra.
+
+<Steps>
+  <Step title='Mở "Lớp học" → "Thông báo"'>
+    Trong thanh công cụ trang chỉnh sửa khóa học, cạnh mục Sao lưu &amp; Khôi phục.
+  </Step>
+  <Step title="Viết tiêu đề và nội dung">
+    Cả hai đều bắt buộc; có thể thêm liên kết CTA và thời gian "Publish at" để lên lịch đăng sau.
+  </Step>
+  <Step title="Tùy chọn gửi thêm email">
+    Đánh dấu "Cũng gửi email cho học viên" <TierBadge tier="ultra" /> — nếu không, học viên chỉ
+    thấy thông báo trên biểu tượng chuông.
+  </Step>
+  <Step title='Bấm "Gửi"'>Đăng thông báo cho cả khóa học ngay lập tức (hoặc vào thời gian đã lên lịch).</Step>
+</Steps>
+
+## Mời đồng giáo viên
+
+<TierBadge tier="premium" />
+
+Số đồng giáo viên tối đa theo gói: Free 0 · Premium 1 · Ultra 5. Chỉ chủ khóa học mới mời hoặc
+quản lý được.
+
+<Steps>
+  <Step title='Mở "Lớp học" → "Đồng giáo viên"'>
+    Người không phải chủ khóa học chỉ thấy thông báo chỉ-xem thay vì tab này.
+  </Step>
+  <Step title='Nhập email và bấm "Mời"'>
+    Họ sẽ nhận lời mời; trạng thái hiện "Đang chờ" cho đến khi phản hồi.
+  </Step>
+  <Step title="Họ chấp nhận hoặc từ chối">
+    Màn hình lời mời liệt kê rõ đồng giáo viên được và không được làm gì trước khi họ xác nhận.
+  </Step>
+  <Step title="Những việc đồng giáo viên không thể làm">
+    Xóa khóa học, đổi chế độ hiển thị, quản lý đồng giáo viên khác, hoặc cấu hình chứng chỉ — các
+    việc này chỉ chủ khóa học mới làm được.
+  </Step>
+</Steps>
+
+## Lên lịch buổi học trực tuyến
+
+<TierBadge tier="premium" />
+
+<Steps>
+  <Step title='Mở "Lớp học" → "Buổi học trực tuyến"'>Cùng khung soạn với Thông báo và Đồng giáo viên.</Step>
+  <Step title="Điền thông tin buổi học">
+    Tiêu đề, liên kết tham gia (Zoom/Meet/…), thời gian bắt đầu và thời lượng.
+  </Step>
+  <Step title='Bấm "Thêm"'>
+    Học viên đã ghi danh sẽ tự động nhận thông báo nhắc trước 30 phút — không cần thêm thao tác
+    nào.
+  </Step>
+</Steps>
 
 </LocaleContent>
