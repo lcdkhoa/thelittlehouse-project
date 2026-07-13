@@ -2326,4 +2326,222 @@ export const en: Messages = {
     plus7: "+7 days",
     endOfMonth: "End of month",
   },
+  help: {
+    title: "Teacher help guide",
+    subtitle:
+      "Everything you need to open a class, write lessons, build quizzes, and track students on Ngôi Nhà Nhỏ — grouped by topic, step by step.",
+    tierBadge: {
+      premium: "Premium+",
+      ultra: "Ultra",
+    },
+    stubNote: "Detailed steps for this topic are still being written.",
+    groups: {
+      getStarted: {
+        title: "Getting started",
+        desc: "Open your first course and invite students in.",
+      },
+      authoring: {
+        title: "Building your course content",
+        desc: "The module-and-lesson tree, and the block content editor.",
+      },
+      quiz: {
+        title: "Quizzes & assessments",
+        desc: "Write questions, manage your question bank, and keep quizzes honest.",
+      },
+      grading: {
+        title: "Assignments & gradebook",
+        desc:
+          "Collect written or file submissions, grade them, and track the whole class in one table.",
+      },
+      classroom: {
+        title: "Classroom & communication",
+        desc: "Discussions, announcements, co-teachers, and live sessions.",
+      },
+      certificates: {
+        title: "Certificates",
+        desc: "Set up a certificate template and handle revocation requests.",
+      },
+      appearance: {
+        title: "Course appearance & branding",
+        desc: "The accent color and theme skin your students will see.",
+      },
+      billing: {
+        title: "Plans & billing",
+        desc: "Compare plans, upgrade, and manage payment.",
+      },
+      backup: {
+        title: "Course backup & restore",
+        desc: "Export and restore everything you've authored.",
+      },
+    },
+    topics: {
+      createCourse: {
+        title: "Create your first course",
+        note: "Every course starts from the /teach dashboard with these four steps.",
+        steps: {
+          step1: {
+            title: 'Click "Create new course"',
+            body: "Top-right corner of your /teach dashboard.",
+          },
+          step2: {
+            title: "Fill in the basics",
+            body: "Title, short description, category, and level (Beginner/Intermediate/Advanced).",
+          },
+          step3: {
+            title: "Choose a visibility",
+            body:
+              "Draft (only you can see it) · Public (anyone can enroll) · Private (invite only).",
+          },
+          step4: {
+            title: "Save and start adding content",
+            body:
+              'The course starts empty — add modules and lessons next, covered in "Building your course content".',
+          },
+        },
+      },
+      inviteStudents: {
+        title: "Private courses: invite students",
+        note: "How many private courses you can run depends on your plan — see Plans & billing.",
+        steps: {
+          step1: {
+            title: 'Open the "Invite students" tab',
+            body: "In the course editor, next to the Content tab.",
+          },
+          step2: {
+            title: "Enter an email and send the invite",
+            body: "The invited person gets an email and can start learning as soon as they sign in.",
+          },
+        },
+      },
+      courseSeries: {
+        title: "Group courses into a series",
+        note: "Optional — bundle related courses into a shelf shown on the course overview page.",
+        steps: {
+          step1: {
+            title: 'Open the "Course series" tab',
+            body: "Pick an existing series or create a new one right from the course editor.",
+          },
+        },
+      },
+      addQuizQuestions: {
+        title: "Add questions to a quiz",
+        note:
+          "Eight question types are supported: single choice, multiple choice, true/false, fill-in-the-blank, matching, chart, drag-and-drop classification, and grouped questions.",
+        steps: {
+          step1: {
+            title: "Open a quiz lesson",
+            body: 'In the module tree, click "Add question".',
+          },
+          step2: {
+            title: "Pick a question type",
+            body: "Each type has its own editor — drag-and-drop for classification, direct drawing for charts.",
+          },
+          step3: {
+            title: "Set a time limit & retry policy",
+            body:
+              "How many retries a student gets depends on your plan as the teacher, not the student's.",
+          },
+        },
+      },
+      questionBank: {
+        title: "Shared question bank",
+        note:
+          "Your own reusable question library, shared across courses. Capacity by plan: Free 50 · Premium 500 · Ultra 5000.",
+        steps: {
+          step1: {
+            title: 'Open "Question bank"',
+            body: "A dedicated area in the teaching studio, separate from any one course.",
+          },
+          step2: {
+            title: "Import questions from a Word file",
+            body: "Upload a .docx in the template format to add many questions at once.",
+          },
+          step3: {
+            title: "Insert into a quiz",
+            body: "Pick existing questions to add to any course — no need to rewrite them.",
+          },
+        },
+      },
+      proctoring: {
+        title: "Turn on quiz proctoring",
+        note:
+          "Blocks copying the question text, logs when a student leaves the tab, and asks them to retype an honesty pledge before starting.",
+        steps: {
+          step1: {
+            title: 'Open "Proctoring settings"',
+            body: "In the course editor, under the Quiz section.",
+          },
+          step2: {
+            title: "Turn on the checks you need",
+            body: "Clipboard blocking, tab-away tracking, and the honesty pledge each switch on independently.",
+          },
+          step3: {
+            title: "Review the report in the gradebook",
+            body: "Each attempt is flagged if something looks off — drill into the per-question detail.",
+          },
+        },
+      },
+      createAssignment: {
+        title: "Create an assignment with a grading rubric",
+        note: "Assignments per course by plan: Free 2 · Premium 20 · Ultra unlimited.",
+        steps: {
+          step1: {
+            title: 'Add an "Assignment" lesson',
+            body: "Write the prompt and due date, and allow text and/or file submissions.",
+          },
+          step2: {
+            title: "Add a rubric (optional)",
+            body: "Define criteria and point values so grading stays consistent across submissions.",
+          },
+        },
+      },
+      gradeSubmissions: {
+        title: "Grade submissions",
+        note: "See every submission for one assignment on a single screen.",
+        steps: {
+          step1: {
+            title: 'Open "Manage submissions"',
+            body: "A list of every student who has or hasn't submitted this assignment.",
+          },
+          step2: {
+            title: "Score and leave feedback",
+            body: "Grade against the rubric (if any) and leave written feedback for each student.",
+          },
+        },
+      },
+      gradebookExport: {
+        title: "Gradebook & CSV export",
+        note: "The gradebook itself is free on every plan — only the CSV export button needs Ultra.",
+        steps: {
+          step1: {
+            title: 'Open the course "Gradebook"',
+            body: "A matrix of students × every quiz/assignment, with proctoring flags where relevant.",
+          },
+          step2: {
+            title: "Export to CSV",
+            body: "Download the full gradebook to archive or import elsewhere.",
+          },
+        },
+      },
+    },
+    stubTopics: {
+      moduleTree: "Organize modules & lessons",
+      blockEditor: "Write content in the block editor (text, images, video, math)",
+      discussion: "Per-lesson discussion",
+      announcements: "Send classroom announcements",
+      coTeachers: "Invite a co-teacher",
+      liveSessions: "Schedule a live session",
+      certConfig: "Turn on completion certificates",
+      certTemplate: "Customize the certificate template",
+      certRevocation: "Handle a revocation request",
+      accentColor: "Change the course accent color",
+      themeSkin: "Choose a theme skin",
+      comparePlans: "Compare Free/Premium/Ultra",
+      upgrade: "Upgrade your plan",
+      vietqr: "Pay with VietQR",
+      discountCodes: "Apply a discount code",
+      backupDownload: "Download a backup (JSON)",
+      backupRestore: "Restore a course from a backup",
+    },
+  },
 };

@@ -2289,4 +2289,222 @@ export const vi = {
     plus7: "+7 ngày",
     endOfMonth: "Cuối tháng",
   },
+  help: {
+    title: "Hướng dẫn sử dụng",
+    subtitle:
+      "Mọi thứ bạn cần để mở lớp, soạn bài, ra đề và theo dõi học viên trên Ngôi Nhà Nhỏ — theo từng nhóm chức năng, từng bước một.",
+    tierBadge: {
+      premium: "Premium+",
+      ultra: "Ultra",
+    },
+    stubNote: "Nội dung chi tiết đang được biên soạn.",
+    groups: {
+      getStarted: {
+        title: "Bắt đầu",
+        desc: "Mở khóa học đầu tiên và mời học viên vào lớp.",
+      },
+      authoring: {
+        title: "Soạn nội dung khóa học",
+        desc: "Cây Module → Bài học và trình soạn thảo khối nội dung.",
+      },
+      quiz: {
+        title: "Quiz & Kiểm tra",
+        desc: "Ra đề, quản lý ngân hàng câu hỏi và giám sát tính trung thực khi làm bài.",
+      },
+      grading: {
+        title: "Bài tập & Sổ điểm",
+        desc: "Ra bài tập tự luận/nộp file, chấm điểm và theo dõi cả lớp trong một bảng.",
+      },
+      classroom: {
+        title: "Lớp học & Giao tiếp",
+        desc: "Thảo luận, thông báo, đồng giáo viên và buổi học trực tuyến.",
+      },
+      certificates: {
+        title: "Chứng chỉ",
+        desc: "Cấu hình mẫu chứng chỉ và xử lý yêu cầu thu hồi.",
+      },
+      appearance: {
+        title: "Giao diện & Thương hiệu khóa học",
+        desc: "Màu nhấn và giao diện (theme skin) học viên sẽ thấy.",
+      },
+      billing: {
+        title: "Gói & Thanh toán",
+        desc: "So sánh gói, nâng cấp và quản lý thanh toán.",
+      },
+      backup: {
+        title: "Sao lưu & Khôi phục khóa học",
+        desc: "Xuất và phục hồi toàn bộ nội dung đã soạn.",
+      },
+    },
+    topics: {
+      createCourse: {
+        title: "Tạo khóa học đầu tiên",
+        note: "Từ trang /teach, mọi khóa học đều bắt đầu bằng 4 bước sau.",
+        steps: {
+          step1: {
+            title: 'Bấm "Tạo khóa học mới"',
+            body: "Ở góc trên bên phải bảng điều khiển /teach.",
+          },
+          step2: {
+            title: "Điền thông tin cơ bản",
+            body: "Tên, mô tả ngắn, danh mục và cấp độ (Cơ bản/Trung cấp/Nâng cao).",
+          },
+          step3: {
+            title: "Chọn chế độ hiển thị",
+            body:
+              "Nháp (chỉ mình bạn thấy) · Công khai (ai cũng đăng ký được) · Riêng tư (chỉ người được mời).",
+          },
+          step4: {
+            title: "Lưu và bắt đầu soạn nội dung",
+            body:
+              'Khóa học được tạo trống — bước tiếp theo là thêm Module/Bài học, xem mục "Soạn nội dung khóa học".',
+          },
+        },
+      },
+      inviteStudents: {
+        title: "Khóa học Riêng tư: mời học viên",
+        note: "Số lượng khóa học Riêng tư tối đa phụ thuộc gói của bạn — xem mục Gói & Thanh toán.",
+        steps: {
+          step1: {
+            title: 'Mở tab "Mời học viên"',
+            body: "Trong trang chỉnh sửa khóa học, cạnh tab Nội dung.",
+          },
+          step2: {
+            title: "Nhập email và gửi lời mời",
+            body: "Người được mời sẽ nhận email và có thể vào học ngay sau khi đăng nhập.",
+          },
+        },
+      },
+      courseSeries: {
+        title: "Ghép khóa học vào một Chuỗi (Series)",
+        note: "Tùy chọn — gom các khóa học liên quan lại thành một kệ sách hiển thị trên trang tổng quan.",
+        steps: {
+          step1: {
+            title: 'Vào tab "Chuỗi khóa học"',
+            body: "Chọn chuỗi có sẵn hoặc tạo chuỗi mới ngay trong trang chỉnh sửa.",
+          },
+        },
+      },
+      addQuizQuestions: {
+        title: "Thêm câu hỏi vào Quiz",
+        note:
+          "Hỗ trợ 8 dạng câu hỏi: Một đáp án, Nhiều đáp án, Đúng/Sai, Điền khuyết, Ghép đôi, Biểu đồ, Phân loại (kéo-thả), Câu hỏi nhóm.",
+        steps: {
+          step1: {
+            title: "Mở bài học loại Quiz",
+            body: 'Trong cây Module, bấm "Thêm câu hỏi".',
+          },
+          step2: {
+            title: "Chọn dạng câu hỏi",
+            body: "Mỗi dạng có khung soạn riêng — kéo-thả cho Phân loại, vẽ trực tiếp cho Biểu đồ.",
+          },
+          step3: {
+            title: "Đặt thời gian & số lần làm lại",
+            body:
+              "Số lần học viên được làm lại quiz phụ thuộc gói của bạn (giáo viên), không phải gói học viên.",
+          },
+        },
+      },
+      questionBank: {
+        title: "Ngân hàng câu hỏi dùng chung",
+        note:
+          "Thư viện câu hỏi của riêng bạn, dùng lại giữa nhiều khóa học. Giới hạn số câu theo gói: Free 50 · Premium 500 · Ultra 5000.",
+        steps: {
+          step1: {
+            title: 'Vào "Ngân hàng câu hỏi"',
+            body: "Mục riêng trong khu vực dạy học, tách biệt với từng khóa học.",
+          },
+          step2: {
+            title: "Nhập câu hỏi từ file Word",
+            body: "Tải lên .docx theo mẫu để thêm hàng loạt câu hỏi cùng lúc.",
+          },
+          step3: {
+            title: "Chèn vào một Quiz",
+            body: "Chọn câu hỏi có sẵn để thêm vào bất kỳ khóa học nào — không cần soạn lại.",
+          },
+        },
+      },
+      proctoring: {
+        title: "Bật giám sát làm bài (Proctoring)",
+        note:
+          "Ngăn sao chép đề bài, ghi nhận khi học viên rời tab, và yêu cầu gõ lại cam kết trung thực trước khi thi.",
+        steps: {
+          step1: {
+            title: 'Mở "Cấu hình giám sát"',
+            body: "Trong trang chỉnh sửa khóa học, mục Quiz.",
+          },
+          step2: {
+            title: "Bật từng cơ chế cần thiết",
+            body: "Chặn sao chép, theo dõi rời tab, cam kết trung thực — bật riêng từng mục.",
+          },
+          step3: {
+            title: "Xem báo cáo trong Sổ điểm",
+            body:
+              "Mỗi lượt thi có cờ cảnh báo nếu phát hiện dấu hiệu bất thường — xem chi tiết từng câu.",
+          },
+        },
+      },
+      createAssignment: {
+        title: "Tạo bài tập kèm rubric chấm điểm",
+        note: "Số bài tập tối đa mỗi khóa học theo gói: Free 2 · Premium 20 · Ultra không giới hạn.",
+        steps: {
+          step1: {
+            title: 'Thêm bài học loại "Bài tập"',
+            body: "Viết đề bài và hạn nộp, cho phép nộp văn bản và/hoặc tệp đính kèm.",
+          },
+          step2: {
+            title: "Thêm rubric (tùy chọn)",
+            body: "Định nghĩa tiêu chí và thang điểm để chấm nhất quán giữa các bài nộp.",
+          },
+        },
+      },
+      gradeSubmissions: {
+        title: "Chấm bài nộp",
+        note: "Xem tất cả bài nộp của một bài tập trong một màn hình duy nhất.",
+        steps: {
+          step1: {
+            title: 'Mở "Quản lý bài nộp"',
+            body: "Danh sách toàn bộ học viên đã/chưa nộp cho bài tập này.",
+          },
+          step2: {
+            title: "Cho điểm và nhận xét",
+            body: "Chấm theo rubric (nếu có) và để lại phản hồi bằng văn bản cho từng học viên.",
+          },
+        },
+      },
+      gradebookExport: {
+        title: "Sổ điểm & xuất CSV",
+        note: "Bảng điểm này miễn phí cho mọi gói — chỉ riêng nút xuất CSV dành cho gói Ultra.",
+        steps: {
+          step1: {
+            title: 'Mở "Sổ điểm" của khóa học',
+            body: "Ma trận Học viên × từng Quiz/Bài tập, kèm cờ cảnh báo giám sát nếu có.",
+          },
+          step2: {
+            title: "Xuất ra file CSV",
+            body: "Tải toàn bộ bảng điểm để lưu trữ hoặc nhập vào hệ thống khác.",
+          },
+        },
+      },
+    },
+    stubTopics: {
+      moduleTree: "Sắp xếp Module & Bài học",
+      blockEditor: "Soạn nội dung bằng trình soạn khối (văn bản, ảnh, video, công thức)",
+      discussion: "Thảo luận theo bài học",
+      announcements: "Gửi thông báo lớp học",
+      coTeachers: "Mời đồng giáo viên",
+      liveSessions: "Lên lịch buổi học trực tuyến",
+      certConfig: "Bật chứng chỉ hoàn thành",
+      certTemplate: "Tùy chỉnh mẫu chứng chỉ",
+      certRevocation: "Xử lý yêu cầu thu hồi",
+      accentColor: "Đổi màu nhấn khóa học",
+      themeSkin: "Chọn giao diện (theme skin)",
+      comparePlans: "So sánh Free/Premium/Ultra",
+      upgrade: "Nâng cấp gói",
+      vietqr: "Thanh toán qua VietQR",
+      discountCodes: "Áp mã giảm giá",
+      backupDownload: "Tải bản sao lưu (JSON)",
+      backupRestore: "Khôi phục khóa học từ bản sao lưu",
+    },
+  },
 };
