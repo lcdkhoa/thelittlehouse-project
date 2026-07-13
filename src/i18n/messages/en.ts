@@ -987,6 +987,16 @@ export const en: Messages = {
       timeRemaining: "Time remaining: {time}",
       timeExpiredSoon: "Ending soon!",
       timeExpired: "Time expired! Your quiz is being automatically submitted.",
+      // Proctoring (D-182).
+      proctor: {
+        notice: "This quiz is proctored: time away from the screen and copy actions are recorded.",
+        pledgeTitle: "You left the quiz",
+        pledgeBody:
+          "We recorded that you left the quiz screen. To continue, retype the sentence below exactly. The clock is still running.",
+        pledgeLabel: "Retype the pledge",
+        pledgeMismatch: "Doesn't match. Retype the sentence above.",
+        resume: "Resume quiz",
+      },
       timeLimitTitle: "Time Limit: {minutes} minutes",
       quizTimeLimit:
         "This quiz has a time limit of {minutes} minutes. Once you click 'Start Quiz', the countdown will begin and the questions will be displayed. When time expires, your answers will be automatically submitted.",

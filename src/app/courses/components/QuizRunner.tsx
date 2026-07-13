@@ -40,11 +40,15 @@ import {
 import { groupAnswerKey, type LeafResult, type PublicGroupData } from "@/lib/group-question";
 import { useRouter } from "nextjs-toploader/app";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useQuizTimer } from "@/contexts/QuizTimerContext";
 import { useLimit } from "@/contexts/EntitlementContext";
 import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
+import { useQuizProctor } from "@/hooks/useQuizProctor";
+import type { ProctorPolicy } from "@/lib/quiz-proctor";
+import PledgeOverlay from "./PledgeOverlay";
 
 // Media on a quiz prompt/answer/pair (quiz_media, D-140).
 type Media = { url: string; kind: "IMAGE" | "VIDEO" };
@@ -92,6 +96,8 @@ interface Quiz {
   poolSize?: number | null;
   shuffleQuestions?: boolean;
   shuffleOptions?: boolean;
+  // Proctoring policy (D-182). null = this course is not proctored.
+  proctor?: ProctorPolicy | null;
   userProgress?: {
     status: string;
     score: number | null;
@@ -223,6 +229,24 @@ export default function QuizRunner({
 
   const { isActive, isStarted, isExpired, initTimer, startTimer, stopTimer, registerSubmit } =
     useQuizTimer();
+
+  // ── Proctoring (D-182) ──
+  // Armed only when the course enables it AND this is a real attempt (never in
+  // owner preview). Deterrence + evidence, not prevention: it records signals and
+  // makes copying cost time. It cannot stop screenshots or a second device.
+  const { user } = useAuth();
+  const proctorPolicy = !preview ? (quiz?.proctor ?? null) : null;
+  const proctor = useQuizProctor({
+    policy: proctorPolicy,
+    studentName: user?.name ?? user?.email ?? "",
+    studentEmail: user?.email ?? "",
+  });
+  // `submit` is cached in submitRef and fired by the timer's auto-submit, so read
+  // the proctor through a ref rather than closing over it.
+  const proctorRef = useRef(proctor);
+  useEffect(() => {
+    proctorRef.current = proctor;
+  }, [proctor]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -423,6 +447,10 @@ export default function QuizRunner({
           if (pub) cleanedAnswers[q.id] = initialChartParts(pub).map(encodeChartAnswerPart);
         }
 
+        // Proctoring signals ride along with the answers (D-182). The server ignores
+        // them unless the course really is proctored, and recomputes `risk` itself.
+        const collected = proctorPolicy ? proctorRef.current.collect() : null;
+
         // Preview: grade on the server but don't persist (no progress recorded).
         // apiFetch so a 403 FEATURE_LOCKED (retry limit reached) opens the modal.
         const res = await apiFetch(
@@ -433,6 +461,7 @@ export default function QuizRunner({
             body: JSON.stringify({
               answers: cleanedAnswers,
               ...(examMode && examAttemptId ? { attemptId: examAttemptId } : {}),
+              ...(collected ?? {}),
             }),
           },
         );
@@ -446,7 +475,18 @@ export default function QuizRunner({
         setSubmitting(false);
       }
     },
-    [lessonId, preview, t, router, stopTimer, quiz, examMode, examServed, examAttemptId],
+    [
+      lessonId,
+      preview,
+      t,
+      router,
+      stopTimer,
+      quiz,
+      examMode,
+      examServed,
+      examAttemptId,
+      proctorPolicy,
+    ],
   );
 
   const submitRef = useRef(submit);
@@ -557,6 +597,11 @@ export default function QuizRunner({
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
       {!isAuthenticated ? (
         <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
+      ) : null}
+
+      {/* Learners must be TOLD they are being recorded. Not optional (D-182). */}
+      {proctorPolicy && !result ? (
+        <ModernAlert severity="info">{t("courses.quiz.proctor.notice")}</ModernAlert>
       ) : null}
 
       {/* Exam countdown chip (server time wins at submit). */}
@@ -672,6 +717,9 @@ export default function QuizRunner({
       )}
 
       <Box
+        // Proctoring listens for copy/cut/paste inside the question area only
+        // (D-182) — copying the page chrome isn't interesting.
+        ref={proctor.containerRef}
         sx={{
           position: "relative",
           display: showExamGate ? "none" : "block",
@@ -736,9 +784,8 @@ export default function QuizRunner({
           {displayQuestions.map((q, qi) => {
             const r = resultFor(q.id);
             const selected = answers[q.id] ?? EMPTY_ANSWERS;
-            return (
+            const item = (
               <QuizQuestionItem
-                key={q.id}
                 q={q}
                 qi={qi}
                 selected={selected}
@@ -753,9 +800,30 @@ export default function QuizRunner({
                 result={result}
               />
             );
+            // All questions render on one page, so "which question am I on" is
+            // whichever the learner last engaged with — by click or by keyboard.
+            return proctorPolicy ? (
+              <Box
+                key={q.id}
+                onFocusCapture={() => proctor.setActiveQuestion(q.id)}
+                onPointerDownCapture={() => proctor.setActiveQuestion(q.id)}
+              >
+                {item}
+              </Box>
+            ) : (
+              <React.Fragment key={q.id}>{item}</React.Fragment>
+            );
           })}
         </Stack>
       </Box>
+
+      {proctorPolicy ? (
+        <PledgeOverlay
+          open={proctor.pledgeRequired}
+          pledgeText={proctorPolicy.pledgeText}
+          onSubmit={proctor.submitPledge}
+        />
+      ) : null}
 
       {!showExamGate ? (
         <Box>

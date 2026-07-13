@@ -976,6 +976,17 @@ export const vi = {
       timeRemaining: "Còn lại: {time}",
       timeExpiredSoon: "Sắp hết giờ!",
       timeExpired: "Đã hết giờ! Bài làm đang được tự động nộp.",
+      // Proctoring (D-182).
+      proctor: {
+        notice:
+          "Bài kiểm tra này được giám sát: thời gian rời màn hình và thao tác sao chép đều được ghi lại.",
+        pledgeTitle: "Bạn đã rời khỏi bài kiểm tra",
+        pledgeBody:
+          "Hệ thống ghi nhận bạn đã rời khỏi màn hình bài kiểm tra. Để tiếp tục, hãy gõ lại đúng câu sau. Đồng hồ vẫn đang chạy.",
+        pledgeLabel: "Gõ lại câu cam kết",
+        pledgeMismatch: "Chưa khớp. Hãy gõ lại đúng câu trên.",
+        resume: "Tiếp tục làm bài",
+      },
       timeLimitTitle: "Thời gian: {minutes} phút",
       quizTimeLimit:
         "Bài có thời gian làm là {minutes} phút. Bấm 'Bắt đầu', đồng hồ sẽ chạy. Khi hết giờ, bài sẽ tự động được nộp.",
