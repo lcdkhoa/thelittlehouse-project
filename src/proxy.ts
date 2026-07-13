@@ -18,6 +18,9 @@ const PUBLIC_PATHS = new Set<string>([
   // Pricing is marketing content — anonymous visitors compare plans before
   // signing up; checkout itself (/upgrade) stays session-gated.
   "/pricing",
+  // Teacher help guide — a prospective teacher should be able to read it
+  // before signing up (2026-07-13 design spec).
+  "/help",
 ]);
 
 function isPublicPath(pathname: string): boolean {
