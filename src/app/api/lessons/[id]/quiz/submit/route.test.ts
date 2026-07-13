@@ -21,18 +21,24 @@ vi.mock("@/lib/auth", () => {
 vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
 vi.mock("@/lib/entitlements", () => ({ getLimit: vi.fn(), requireWithin: vi.fn() }));
 vi.mock("@/lib/cert-service", () => ({ checkAndIssueCert: vi.fn() }));
+vi.mock("@/lib/proctor-config", () => ({ getProctorPolicy: vi.fn() }));
+vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 
 import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { getLimit, requireWithin } from "@/lib/entitlements";
 import { checkAndIssueCert } from "@/lib/cert-service";
+import { getProctorPolicy } from "@/lib/proctor-config";
+import { createTransactionalNotification } from "@/lib/notifications";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLimit = vi.mocked(getLimit);
 const mockedRequireWithin = vi.mocked(requireWithin);
 const mockedCheckAndIssueCert = vi.mocked(checkAndIssueCert);
+const mockedGetProctorPolicy = vi.mocked(getProctorPolicy);
+const mockedNotify = vi.mocked(createTransactionalNotification);
 
 function makeReq(body?: unknown, search = ""): NextRequest {
   const url = `http://localhost/api/lessons/l1/quiz/submit${search}`;
@@ -186,5 +192,128 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
 
     const res = await POST(makeReq({ answers: {} }), params);
     expect(res.status).toBe(401);
+  });
+});
+
+describe("proctoring (D-182)", () => {
+  const policy = { enabled: true as const, awayGraceSeconds: 90, pledgeText: "Đã hiểu" };
+
+  /** Three over-grace absences → summarizeIntegrity() rates this "high". */
+  const highRiskSignals = {
+    awayCount: 3,
+    awayTotalMs: 300_000,
+    awayEvents: [
+      { at: "2026-07-13T10:00:00.000Z", ms: 100_000 },
+      { at: "2026-07-13T10:05:00.000Z", ms: 100_000 },
+      { at: "2026-07-13T10:10:00.000Z", ms: 100_000 },
+    ],
+    pledgeCount: 3,
+    copyCount: 2,
+    pasteCount: 0,
+  };
+
+  const cleanSignals = {
+    awayCount: 0,
+    awayTotalMs: 0,
+    awayEvents: [],
+    pledgeCount: 0,
+    copyCount: 0,
+    pasteCount: 0,
+  };
+
+  /** Arms a plain QUIZ submission by a learner. */
+  function armLearner() {
+    // vi.clearAllMocks() clears calls but NOT implementations, so the quota-gate
+    // rejection armed by an earlier test would leak in here. Re-arm it explicitly.
+    mockedRequireWithin.mockResolvedValue(undefined);
+    mockedRequireAuth.mockResolvedValue({
+      id: "u-stu",
+      role: "student",
+      email: "stu@example.com",
+    } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    mockedGetLimit.mockResolvedValue(5);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+  }
+
+  it("ignores integrity signals when the course is NOT proctored", async () => {
+    armLearner();
+    mockedGetProctorPolicy.mockResolvedValue(null);
+
+    const res = await POST(
+      makeReq({
+        answers: { que1: ["o1"] },
+        integrity: highRiskSignals,
+        questionTimes: { que1: 4_000 },
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    const data = prismaMock.quizAttempt.create.mock.calls[0][0].data;
+    expect(data.integrity).toBeUndefined();
+    expect(data.questionTimes).toBeUndefined();
+    expect(mockedNotify).not.toHaveBeenCalled();
+  });
+
+  it("persists the report when the course IS proctored", async () => {
+    armLearner();
+    mockedGetProctorPolicy.mockResolvedValue(policy);
+
+    const res = await POST(
+      makeReq({
+        answers: { que1: ["o1"] },
+        integrity: cleanSignals,
+        questionTimes: { que1: 4_000 },
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    const data = prismaMock.quizAttempt.create.mock.calls[0][0].data;
+    expect(data.integrity.risk).toBe("low");
+    expect(data.questionTimes).toEqual({ que1: 4_000 });
+  });
+
+  it("recomputes risk server-side, ignoring a client-sent risk level", async () => {
+    armLearner();
+    mockedGetProctorPolicy.mockResolvedValue(policy);
+
+    const res = await POST(
+      makeReq({
+        answers: { que1: ["o1"] },
+        // The client claims "low" while its own signals say otherwise. The schema
+        // strips `risk`; the server rates it from the signals.
+        integrity: { ...highRiskSignals, risk: "low" },
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    const data = prismaMock.quizAttempt.create.mock.calls[0][0].data;
+    expect(data.integrity.risk).toBe("high");
+  });
+
+  it("notifies the course owner on a high-risk submission", async () => {
+    armLearner();
+    mockedGetProctorPolicy.mockResolvedValue(policy);
+
+    await POST(makeReq({ answers: { que1: ["o1"] }, integrity: highRiskSignals }), params);
+
+    expect(mockedNotify).toHaveBeenCalledOnce();
+    expect(mockedNotify.mock.calls[0][0]).toMatchObject({ userId: "u-teacher" });
+  });
+
+  it("does not notify on a low-risk submission", async () => {
+    armLearner();
+    mockedGetProctorPolicy.mockResolvedValue(policy);
+
+    await POST(makeReq({ answers: { que1: ["o1"] }, integrity: cleanSignals }), params);
+
+    expect(mockedNotify).not.toHaveBeenCalled();
   });
 });

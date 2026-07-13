@@ -2,6 +2,7 @@ import { z } from "zod";
 import { THEME_IDS } from "@/themes/registry";
 import { CHART_KINDS } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
+import { proctorReportSchema, questionTimesSchema } from "@/lib/quiz-proctor";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
 import { ADMIN_AUDIT_ACTIONS } from "@/configs/admin-audit-actions";
 
@@ -585,6 +586,11 @@ export function questionsUseChart(questions: { type?: string }[]): boolean {
 export const quizSubmitSchema = z.object({
   answers: z.record(z.string(), z.array(z.string())),
   attemptId: z.string().min(1).optional(),
+  // Proctoring signals (D-182). Sent only when the course is proctored; the server
+  // ignores them otherwise, and ALWAYS recomputes `risk` itself (the schema strips
+  // any client-sent risk level).
+  integrity: proctorReportSchema.optional(),
+  questionTimes: questionTimesSchema.optional(),
 });
 
 // Single in-video checkpoint check (D-143): grade one question mid-video so a
