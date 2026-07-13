@@ -53,6 +53,7 @@ model User {
   // Set server-side from a validated theme id — never trust raw client input.
   themePreset   String?   @map("theme_preset")
   tierExpiresAt     DateTime?   // when the paid tier expires; null = free / never
+  tierStartedAt     DateTime?   // start of the CURRENT paid period; null = free. Powers the account progress meter and traces upgrade/downgrade history.
   expiryReminderFor DateTime?   // expiry date a 7-day reminder was already sent for (dedupe)
   banned        Boolean?  @default(false)
   banReason     String?
