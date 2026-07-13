@@ -12,14 +12,14 @@
 
 ## Global Constraints
 
-- **This is deterrence + evidence, not prevention.** Never write code or copy that claims to *block* cheating. Screenshot blocking is impossible on the web and is out of scope. No watermark. No auto-submit. No attempt lock-out.
+- **This is deterrence + evidence, not prevention.** Never write code or copy that claims to _block_ cheating. Screenshot blocking is impossible on the web and is out of scope. No watermark. No auto-submit. No attempt lock-out.
 - **Never store pasted text.** Count paste events only.
 - **i18n hard rule:** every user-facing string goes through `useTranslation()` / `t()` with both `vi` and `en` entries. Never hardcode a user-facing string in a component.
 - **No hardcoded colors/sizes.** Pull from `theme.palette.*` / `theme.typography.*`. There is no dark mode — never add `theme.applyStyles("dark", …)`.
-- **Reuse shared components.** Use `ModernButton`, `ModernChip`, `ModernDialog` etc. from `src/components/`. Do not fork a near-duplicate; if one is *almost* right, ask the user before extending it.
+- **Reuse shared components.** Use `ModernButton`, `ModernChip`, `ModernDialog` etc. from `src/components/`. Do not fork a near-duplicate; if one is _almost_ right, ask the user before extending it.
 - **MUI 9:** no system props on `Box`/`Stack`/`Typography` — layout goes through `sx`.
 - **Feature gating rule:** never read `user.tier` directly and never gate on a raw string. Always a `FEATURES.*` key through an accessor. Gates here resolve on the **course owner's** tier.
-- **Gate on enable only.** Turning proctoring *off* is never gated (the `module_access_lock` pattern) — a downgraded teacher must always be able to disable it.
+- **Gate on enable only.** Turning proctoring _off_ is never gated (the `module_access_lock` pattern) — a downgraded teacher must always be able to disable it.
 - DB routes set `export const runtime = "nodejs"` and `export const dynamic = "force-dynamic"`.
 - Every route handler body is wrapped in try/catch delegating to `handleApiError(err, context)`.
 - Run `npm run lint` and `npm run format` before each commit; keep `npm run build` green.
@@ -29,11 +29,13 @@
 ### Task 1: Feature registry + seed
 
 **Files:**
+
 - Modify: `src/configs/features.ts`
 - Modify: `prisma/seed.ts`
 - Modify: i18n files (locate with `grep -rn "quiz_random_pool" src/` — the same files that name existing features)
 
 **Interfaces:**
+
 - Produces: `FEATURES.QUIZ_PROCTORING` (value `"quiz_proctoring"`), a boolean feature, free `false` / premium `true` / ultra `true`.
 
 - [ ] **Step 1: Add the registry entry**
@@ -65,6 +67,7 @@ Add `quiz_proctoring` to `prisma/seed.ts` with `enabled: false` for `free` and `
 - [ ] **Step 4: Add i18n names**
 
 Run: `grep -rn "quiz_random_pool" src/ --include=*.ts --include=*.tsx | grep -i "features.names\|locale\|i18n\|translation"` to find the locale files, then add `features.names.quiz_proctoring` in **both** `vi` and `en`:
+
 - vi: `"Giám sát bài kiểm tra"`
 - en: `"Quiz proctoring"`
 
@@ -85,10 +88,12 @@ git commit -m "feat(quiz): add quiz_proctoring feature to registry + seed (D-182
 ### Task 2: Prisma schema + migration
 
 **Files:**
+
 - Modify: `prisma/schema.prisma`
 - Create: `prisma/migrations/<timestamp>_quiz_proctoring/migration.sql`
 
 **Interfaces:**
+
 - Produces: `prisma.courseProctorConfig` (fields `courseId`, `enabled`, `awayGraceSeconds`, `pledgeText`), and `QuizAttempt.integrity` / `QuizAttempt.questionTimes` (both `Json?`).
 
 - [ ] **Step 1: Add the model**
@@ -187,10 +192,12 @@ git commit -m "feat(quiz): CourseProctorConfig + QuizAttempt integrity columns (
 This file has **no I/O** and no `server-only` import: it is imported by both the API route and the client hook.
 
 **Files:**
+
 - Create: `src/lib/quiz-proctor.ts`
 - Test: `src/lib/quiz-proctor.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `interface AwayEvent { at: string; ms: number }`
   - `interface ProctorReport { awayCount: number; awayTotalMs: number; awayEvents: AwayEvent[]; pledgeCount: number; copyCount: number; pasteCount: number; risk: RiskLevel }`
@@ -235,12 +242,23 @@ describe("summarizeIntegrity", () => {
   });
 
   it("is low for brief, few tab-aways under the grace threshold", () => {
-    const signals = { ...base, awayCount: 2, awayTotalMs: 20_000, awayEvents: [away(12_000), away(8_000)] };
+    const signals = {
+      ...base,
+      awayCount: 2,
+      awayTotalMs: 20_000,
+      awayEvents: [away(12_000), away(8_000)],
+    };
     expect(summarizeIntegrity(signals, opts)).toBe("low");
   });
 
   it("is medium when a pledge fired", () => {
-    const signals = { ...base, awayCount: 1, awayTotalMs: 95_000, awayEvents: [away(95_000)], pledgeCount: 1 };
+    const signals = {
+      ...base,
+      awayCount: 1,
+      awayTotalMs: 95_000,
+      awayEvents: [away(95_000)],
+      pledgeCount: 1,
+    };
     expect(summarizeIntegrity(signals, opts)).toBe("medium");
   });
 
@@ -249,7 +267,12 @@ describe("summarizeIntegrity", () => {
   });
 
   it("is medium on 5+ short tab-aways", () => {
-    const signals = { ...base, awayCount: 5, awayTotalMs: 25_000, awayEvents: Array.from({ length: 5 }, () => away(5_000)) };
+    const signals = {
+      ...base,
+      awayCount: 5,
+      awayTotalMs: 25_000,
+      awayEvents: Array.from({ length: 5 }, () => away(5_000)),
+    };
     expect(summarizeIntegrity(signals, opts)).toBe("medium");
   });
 
@@ -265,7 +288,13 @@ describe("summarizeIntegrity", () => {
   });
 
   it("is high when total away time exceeds 25% of the attempt", () => {
-    const signals = { ...base, awayCount: 2, awayTotalMs: 200_000, awayEvents: [away(100_000), away(100_000)], pledgeCount: 2 };
+    const signals = {
+      ...base,
+      awayCount: 2,
+      awayTotalMs: 200_000,
+      awayEvents: [away(100_000), away(100_000)],
+      pledgeCount: 2,
+    };
     expect(summarizeIntegrity(signals, opts)).toBe("high");
   });
 
@@ -274,7 +303,13 @@ describe("summarizeIntegrity", () => {
   });
 
   it("does not use the 25% rule when the attempt duration is unknown", () => {
-    const signals = { ...base, awayCount: 1, awayTotalMs: 200_000, awayEvents: [away(200_000)], pledgeCount: 1 };
+    const signals = {
+      ...base,
+      awayCount: 1,
+      awayTotalMs: 200_000,
+      awayEvents: [away(200_000)],
+      pledgeCount: 1,
+    };
     expect(summarizeIntegrity(signals, { graceSeconds: 90, attemptMs: null })).toBe("medium");
   });
 });
@@ -282,7 +317,11 @@ describe("summarizeIntegrity", () => {
 describe("proctorReportSchema", () => {
   it("clamps the event array to MAX_AWAY_EVENTS", () => {
     const events = Array.from({ length: MAX_AWAY_EVENTS + 50 }, () => away(1_000));
-    const parsed = proctorReportSchema.parse({ ...base, awayCount: events.length, awayEvents: events });
+    const parsed = proctorReportSchema.parse({
+      ...base,
+      awayCount: events.length,
+      awayEvents: events,
+    });
     expect(parsed.awayEvents).toHaveLength(MAX_AWAY_EVENTS);
   });
 
@@ -376,7 +415,11 @@ export const MAX_AWAY_EVENTS = 100;
 
 const awayEventSchema = z.object({
   at: z.string().datetime(),
-  ms: z.number().int().min(0).max(24 * 60 * 60 * 1000),
+  ms: z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60 * 60 * 1000),
 });
 
 /**
@@ -386,7 +429,10 @@ const awayEventSchema = z.object({
 export const proctorReportSchema = z.object({
   awayCount: z.number().int().min(0).max(10_000),
   awayTotalMs: z.number().int().min(0),
-  awayEvents: z.array(awayEventSchema).max(MAX_AWAY_EVENTS * 5).transform((e) => e.slice(0, MAX_AWAY_EVENTS)),
+  awayEvents: z
+    .array(awayEventSchema)
+    .max(MAX_AWAY_EVENTS * 5)
+    .transform((e) => e.slice(0, MAX_AWAY_EVENTS)),
   pledgeCount: z.number().int().min(0).max(10_000),
   copyCount: z.number().int().min(0).max(10_000),
   pasteCount: z.number().int().min(0).max(10_000),
@@ -395,7 +441,11 @@ export const proctorReportSchema = z.object({
 /** Per-question elapsed time, in ms. Keys are question ids. */
 export const questionTimesSchema = z.record(
   z.string().min(1),
-  z.number().int().min(0).max(24 * 60 * 60 * 1000),
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(24 * 60 * 60 * 1000),
 );
 
 /**
@@ -462,12 +512,14 @@ git commit -m "feat(quiz): quiz-proctor core — risk heuristic, zod schemas, po
 ### Task 4: Owner guard + config API
 
 **Files:**
+
 - Create: `src/lib/proctor-config.ts`
 - Create: `src/app/api/courses/[id]/proctor/route.ts`
 - Test: `src/app/api/courses/[id]/proctor/route.test.ts`
 - Modify: `src/lib/validation.ts`
 
 **Interfaces:**
+
 - Consumes: `FEATURES.QUIZ_PROCTORING` (Task 1), `prisma.courseProctorConfig` (Task 2).
 - Produces:
   - `requireProctorOwner(req, courseId, opts: { gate: boolean }): Promise<{ user: AuthUser; ownerId: string | null }>` from `src/lib/proctor-config.ts`
@@ -639,10 +691,12 @@ git commit -m "feat(quiz): proctor config API + owner-tier gate on enable (D-182
 The player must know whether to arm proctoring, and with what threshold and pledge sentence.
 
 **Files:**
+
 - Modify: `src/app/api/lessons/[id]/quiz/route.ts`
 - Modify: `src/app/api/lessons/[id]/quiz/start/route.ts`
 
 **Interfaces:**
+
 - Produces: both endpoints add a top-level `proctor` field to their JSON payload:
   `proctor: { enabled: true; awayGraceSeconds: number; pledgeText: string } | null`
   It is `null` (never a disabled object) when the course has no config or has it off — so a client check is just `if (proctor)`.
@@ -705,11 +759,13 @@ git commit -m "feat(quiz): serve proctor policy from quiz + quiz/start (D-182)"
 ### Task 6: Persist the report on submit + notify the teacher (TDD)
 
 **Files:**
+
 - Modify: `src/lib/validation.ts`
 - Modify: `src/app/api/lessons/[id]/quiz/submit/route.ts`
 - Test: `src/app/api/lessons/[id]/quiz/submit/route.test.ts` (extend the existing file)
 
 **Interfaces:**
+
 - Consumes: `proctorReportSchema`, `questionTimesSchema`, `summarizeIntegrity` (Task 3); `getProctorPolicy` (Task 5); `createTransactionalNotification` from `src/lib/notifications.ts`.
 - Produces: `QuizAttempt.integrity` / `QuizAttempt.questionTimes` populated on proctored submissions.
 
@@ -784,70 +840,70 @@ import { createTransactionalNotification } from "@/lib/notifications";
 Destructure the new fields from the parsed body:
 
 ```ts
-    const { answers, attemptId, integrity, questionTimes } = quizSubmitSchema.parse(await req.json());
+const { answers, attemptId, integrity, questionTimes } = quizSubmitSchema.parse(await req.json());
 ```
 
 After `pendingAttempt` is resolved and before the `$transaction`, build the report. **The policy load is what makes forgery pointless** — no policy, no stored report:
 
 ```ts
-    // Proctoring (D-182). The report is only honoured when the course actually has
-    // proctoring on, so a hostile client can't fabricate one on a normal quiz. `risk`
-    // is recomputed here — a client-sent value was already stripped by the schema.
-    const policy = await getProctorPolicy(gate.courseId);
-    let report: ProctorReport | null = null;
-    if (policy && integrity) {
-      const attemptMs = pendingAttempt?.startedAt
-        ? Date.now() - pendingAttempt.startedAt.getTime()
-        : null;
-      report = {
-        ...integrity,
-        risk: summarizeIntegrity(integrity, {
-          graceSeconds: policy.awayGraceSeconds,
-          attemptMs,
-        }),
-      };
+// Proctoring (D-182). The report is only honoured when the course actually has
+// proctoring on, so a hostile client can't fabricate one on a normal quiz. `risk`
+// is recomputed here — a client-sent value was already stripped by the schema.
+const policy = await getProctorPolicy(gate.courseId);
+let report: ProctorReport | null = null;
+if (policy && integrity) {
+  const attemptMs = pendingAttempt?.startedAt
+    ? Date.now() - pendingAttempt.startedAt.getTime()
+    : null;
+  report = {
+    ...integrity,
+    risk: summarizeIntegrity(integrity, {
+      graceSeconds: policy.awayGraceSeconds,
+      attemptMs,
+    }),
+  };
+}
+const proctorData = report
+  ? {
+      integrity: report as unknown as Prisma.InputJsonValue,
+      ...(questionTimes ? { questionTimes: questionTimes as Prisma.InputJsonValue } : {}),
     }
-    const proctorData = report
-      ? {
-          integrity: report as unknown as Prisma.InputJsonValue,
-          ...(questionTimes ? { questionTimes: questionTimes as Prisma.InputJsonValue } : {}),
-        }
-      : {};
+  : {};
 ```
 
 Then merge `proctorData` into **both** attempt writes inside the transaction:
 
 ```ts
-        if (exam && pendingAttempt) {
-          await tx.quizAttempt.updateMany({
-            where: { id: pendingAttempt.id, score: null },
-            data: { score, passed, ...proctorData },
-          });
-        } else if (isQuiz) {
-          await tx.quizAttempt.create({
-            data: { userId: user.id, lessonId: id, score, passed, ...proctorData },
-          });
-        }
+if (exam && pendingAttempt) {
+  await tx.quizAttempt.updateMany({
+    where: { id: pendingAttempt.id, score: null },
+    data: { score, passed, ...proctorData },
+  });
+} else if (isQuiz) {
+  await tx.quizAttempt.create({
+    data: { userId: user.id, lessonId: id, score, passed, ...proctorData },
+  });
+}
 ```
 
 Finally, after the transaction (next to the `checkAndIssueCert` call), notify on high risk. Do this **outside** the transaction — a failed notification must never roll back a graded attempt:
 
 ```ts
-    // High-risk attempts ping the course owner's bell (D-182). Best-effort: a
-    // notification failure must not fail the submission.
-    if (report?.risk === "high" && gate.ownerId) {
-      try {
-        await createTransactionalNotification({
-          userId: gate.ownerId,
-          title: "Bài kiểm tra có dấu hiệu bất thường",
-          body: `${user.name ?? user.email} vừa nộp một bài kiểm tra với ${report.pledgeCount} lần rời màn hình quá lâu.`,
-          ctaUrl: `/teach/courses/${gate.courseId}/gradebook`,
-          icon: "warning",
-        });
-      } catch {
-        // swallowed — see above
-      }
-    }
+// High-risk attempts ping the course owner's bell (D-182). Best-effort: a
+// notification failure must not fail the submission.
+if (report?.risk === "high" && gate.ownerId) {
+  try {
+    await createTransactionalNotification({
+      userId: gate.ownerId,
+      title: "Bài kiểm tra có dấu hiệu bất thường",
+      body: `${user.name ?? user.email} vừa nộp một bài kiểm tra với ${report.pledgeCount} lần rời màn hình quá lâu.`,
+      ctaUrl: `/teach/courses/${gate.courseId}/gradebook`,
+      icon: "warning",
+    });
+  } catch {
+    // swallowed — see above
+  }
+}
 ```
 
 Check `user.name` exists on `AuthUser` first (`grep -n "interface AuthUser" -A 8 src/lib/auth.ts`); if not, use `user.email` alone.
@@ -871,10 +927,12 @@ git commit -m "feat(quiz): persist integrity report on submit, notify owner on h
 ### Task 7: `useQuizProctor` hook (TDD)
 
 **Files:**
+
 - Create: `src/hooks/useQuizProctor.ts`
 - Test: `src/hooks/useQuizProctor.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `ProctorPolicy` (Task 5 — re-export the type from `src/lib/quiz-proctor.ts` if importing from `proctor-config.ts` would drag `server-only` into the client; **it would**, so define the client-facing type in `quiz-proctor.ts` and have `proctor-config.ts` import it from there).
 - Produces:
 
@@ -893,7 +951,7 @@ export interface UseQuizProctor {
 }
 
 export function useQuizProctor(args: {
-  policy: ProctorPolicy | null;   // null = inert; the hook does nothing
+  policy: ProctorPolicy | null; // null = inert; the hook does nothing
   studentName: string;
   studentEmail: string;
 }): UseQuizProctor;
@@ -923,7 +981,11 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useQuizProctor } from "./useQuizProctor";
 
-const policy = { enabled: true as const, awayGraceSeconds: 90, pledgeText: "Đã hiểu và không vi phạm" };
+const policy = {
+  enabled: true as const,
+  awayGraceSeconds: 90,
+  pledgeText: "Đã hiểu và không vi phạm",
+};
 const args = { policy, studentName: "Nguyễn Văn A", studentEmail: "a@example.com" };
 
 /** Drive the Page Visibility API the way a browser would. */
@@ -1206,11 +1268,13 @@ git commit -m "feat(quiz): useQuizProctor hook — clipboard guard, tab-away, pe
 ### Task 8: Wire the player (QuizRunner + pledge overlay)
 
 **Files:**
+
 - Modify: `src/app/courses/components/QuizRunner.tsx` (1333 lines — read it before editing)
 - Create: `src/app/courses/components/PledgeOverlay.tsx`
 - Modify: i18n files
 
 **Interfaces:**
+
 - Consumes: `useQuizProctor` (Task 7), the `proctor` field on the quiz/start payloads (Task 5).
 - Produces: submit requests carry `integrity` + `questionTimes`.
 
@@ -1218,14 +1282,14 @@ git commit -m "feat(quiz): useQuizProctor hook — clipboard guard, tab-away, pe
 
 Add to **both** `vi` and `en`:
 
-| Key | vi | en |
-| --- | --- | --- |
-| `quiz.proctor.pledgeTitle` | `Bạn đã rời khỏi bài kiểm tra` | `You left the quiz` |
-| `quiz.proctor.pledgeBody` | `Hệ thống ghi nhận bạn đã rời khỏi màn hình bài kiểm tra. Để tiếp tục, hãy gõ lại đúng câu sau. Đồng hồ vẫn đang chạy.` | `We recorded that you left the quiz screen. To continue, retype the sentence below exactly. The clock is still running.` |
-| `quiz.proctor.pledgeLabel` | `Gõ lại câu cam kết` | `Retype the pledge` |
-| `quiz.proctor.pledgeMismatch` | `Chưa khớp. Hãy gõ lại đúng câu trên.` | `Doesn't match. Retype the sentence above.` |
-| `quiz.proctor.resume` | `Tiếp tục làm bài` | `Resume quiz` |
-| `quiz.proctor.notice` | `Bài kiểm tra này được giám sát: thời gian rời màn hình và thao tác sao chép đều được ghi lại.` | `This quiz is proctored: time away from the screen and copy actions are recorded.` |
+| Key                           | vi                                                                                                                      | en                                                                                                                       |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `quiz.proctor.pledgeTitle`    | `Bạn đã rời khỏi bài kiểm tra`                                                                                          | `You left the quiz`                                                                                                      |
+| `quiz.proctor.pledgeBody`     | `Hệ thống ghi nhận bạn đã rời khỏi màn hình bài kiểm tra. Để tiếp tục, hãy gõ lại đúng câu sau. Đồng hồ vẫn đang chạy.` | `We recorded that you left the quiz screen. To continue, retype the sentence below exactly. The clock is still running.` |
+| `quiz.proctor.pledgeLabel`    | `Gõ lại câu cam kết`                                                                                                    | `Retype the pledge`                                                                                                      |
+| `quiz.proctor.pledgeMismatch` | `Chưa khớp. Hãy gõ lại đúng câu trên.`                                                                                  | `Doesn't match. Retype the sentence above.`                                                                              |
+| `quiz.proctor.resume`         | `Tiếp tục làm bài`                                                                                                      | `Resume quiz`                                                                                                            |
+| `quiz.proctor.notice`         | `Bài kiểm tra này được giám sát: thời gian rời màn hình và thao tác sao chép đều được ghi lại.`                         | `This quiz is proctored: time away from the screen and copy actions are recorded.`                                       |
 
 - [ ] **Step 2: Build the overlay**
 
@@ -1321,6 +1385,7 @@ Read `src/app/courses/components/QuizRunner.tsx` first, then:
 - [ ] **Step 4: Verify in the real app**
 
 Run: `npm run dev`, then as a Premium teacher enable proctoring on a course (Task 9 ships that UI — until then, flip `enabled` directly in `npm run db:studio`), and as a student take the quiz:
+
 - Alt-tab away for ~10s → no overlay, but the away is recorded.
 - Alt-tab away for ~2 min → the overlay blocks the quiz on return; a wrong sentence is rejected; the exact sentence resumes it.
 - Select a question and press Ctrl+C, then paste into a text editor → the warning block is there, above the question, naming you.
@@ -1338,11 +1403,13 @@ git commit -m "feat(quiz): wire proctoring into QuizRunner + pledge overlay (D-1
 ### Task 9: Teacher settings UI
 
 **Files:**
+
 - Create: `src/app/teach/components/ProctorSettings.tsx`
 - Modify: `src/app/teach/components/CourseEditor.tsx` (~line 1083, beside `<CertificateSettings />`)
 - Modify: i18n files
 
 **Interfaces:**
+
 - Consumes: `GET`/`PUT /api/courses/[id]/proctor` (Task 4), `FEATURES.QUIZ_PROCTORING` (Task 1).
 
 - [ ] **Step 1: Read the component you are mirroring**
@@ -1353,16 +1420,16 @@ Read `src/app/teach/components/CertificateSettings.tsx` in full. `ProctorSetting
 
 Add to **both** `vi` and `en`:
 
-| Key | vi | en |
-| --- | --- | --- |
-| `proctor.title` | `Giám sát bài kiểm tra` | `Quiz proctoring` |
-| `proctor.enable` | `Bật giám sát cho các bài kiểm tra của khoá này` | `Proctor this course's quizzes` |
-| `proctor.grace` | `Cho phép rời màn hình (giây)` | `Allowed time away (seconds)` |
-| `proctor.graceHelp` | `Rời màn hình lâu hơn mức này thì học sinh phải gõ lại câu cam kết mới làm tiếp được. Mọi lần rời màn hình đều được ghi lại, kể cả ngắn hơn mức này.` | `Leaving the screen for longer than this makes the student retype the pledge before continuing. Every absence is recorded, even shorter ones.` |
-| `proctor.pledge` | `Câu cam kết` | `Pledge sentence` |
-| `proctor.limits` | `Lưu ý: không có cách nào chặn được học sinh chụp màn hình hay dùng điện thoại thứ hai. Tính năng này làm việc gian lận tốn công hơn và ghi lại dấu vết để bạn xem, chứ không ngăn chặn được.` | `Note: nothing can stop a student screenshotting the quiz or using a second phone. This makes cheating more work and leaves you a trail — it does not prevent it.` |
-| `proctor.saved` | `Đã lưu cài đặt giám sát` | `Proctoring settings saved` |
-| `proctor.saveError` | `Không lưu được cài đặt` | `Could not save settings` |
+| Key                 | vi                                                                                                                                                                                             | en                                                                                                                                                                 |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `proctor.title`     | `Giám sát bài kiểm tra`                                                                                                                                                                        | `Quiz proctoring`                                                                                                                                                  |
+| `proctor.enable`    | `Bật giám sát cho các bài kiểm tra của khoá này`                                                                                                                                               | `Proctor this course's quizzes`                                                                                                                                    |
+| `proctor.grace`     | `Cho phép rời màn hình (giây)`                                                                                                                                                                 | `Allowed time away (seconds)`                                                                                                                                      |
+| `proctor.graceHelp` | `Rời màn hình lâu hơn mức này thì học sinh phải gõ lại câu cam kết mới làm tiếp được. Mọi lần rời màn hình đều được ghi lại, kể cả ngắn hơn mức này.`                                          | `Leaving the screen for longer than this makes the student retype the pledge before continuing. Every absence is recorded, even shorter ones.`                     |
+| `proctor.pledge`    | `Câu cam kết`                                                                                                                                                                                  | `Pledge sentence`                                                                                                                                                  |
+| `proctor.limits`    | `Lưu ý: không có cách nào chặn được học sinh chụp màn hình hay dùng điện thoại thứ hai. Tính năng này làm việc gian lận tốn công hơn và ghi lại dấu vết để bạn xem, chứ không ngăn chặn được.` | `Note: nothing can stop a student screenshotting the quiz or using a second phone. This makes cheating more work and leaves you a trail — it does not prevent it.` |
+| `proctor.saved`     | `Đã lưu cài đặt giám sát`                                                                                                                                                                      | `Proctoring settings saved`                                                                                                                                        |
+| `proctor.saveError` | `Không lưu được cài đặt`                                                                                                                                                                       | `Could not save settings`                                                                                                                                          |
 
 `proctor.limits` is **required** — the teacher must not be sold a false sense of security.
 
@@ -1382,6 +1449,7 @@ In `src/app/teach/components/CourseEditor.tsx`, beside line ~1083:
 - [ ] **Step 5: Verify in the real app**
 
 Run: `npm run dev`.
+
 - As a **free** teacher: the section renders locked, and saving is impossible.
 - As a **premium** teacher: enable it, set 90s, save, reload → the values persist.
 - As a premium teacher, turn it **off**, then (via `db:studio`) set your own tier to `free` and turn it off again → it still saves. (The disable path is never gated.)
@@ -1398,6 +1466,7 @@ git commit -m "feat(quiz): teacher proctoring settings in CourseEditor (D-182)"
 ### Task 10: Gradebook integrity report
 
 **Files:**
+
 - Modify: `src/lib/gradebook.ts`
 - Modify: `src/app/api/courses/[id]/gradebook/route.ts`
 - Modify: `src/app/teach/components/GradebookView.tsx`
@@ -1406,6 +1475,7 @@ git commit -m "feat(quiz): teacher proctoring settings in CourseEditor (D-182)"
 - Test: `src/lib/gradebook.test.ts` (extend)
 
 **Interfaces:**
+
 - Consumes: `QuizAttempt.integrity` / `.questionTimes` (Task 2), `ProctorReport` (Task 3).
 - Produces: `GradebookCell` gains `integrity?: ProctorReport | null` and `questionTimes?: Record<string, number> | null`.
 
@@ -1452,18 +1522,18 @@ Expected: PASS.
 
 - [ ] **Step 6: Add the i18n strings**
 
-| Key | vi | en |
-| --- | --- | --- |
-| `gradebook.integrity` | `Toàn vẹn` | `Integrity` |
-| `gradebook.integrity.low` | `Bình thường` | `Normal` |
-| `gradebook.integrity.medium` | `Cần để ý` | `Worth a look` |
-| `gradebook.integrity.high` | `Bất thường` | `Unusual` |
-| `gradebook.integrity.away` | `{count} lần rời màn hình · tổng {duration}` | `{count} times away · {duration} total` |
-| `gradebook.integrity.copies` | `{count} lần sao chép` | `{count} copies` |
-| `gradebook.integrity.pledges` | `{count} lần phải gõ cam kết` | `{count} pledges required` |
-| `gradebook.integrity.timeline` | `Dòng thời gian` | `Timeline` |
-| `gradebook.integrity.perQuestion` | `Thời gian từng câu` | `Time per question` |
-| `gradebook.integrity.disclaimer` | `Đây là tín hiệu, không phải bằng chứng. Học sinh có thể dùng thiết bị khác mà hệ thống không ghi nhận được.` | `These are signals, not proof. A student can use another device without this being recorded.` |
+| Key                               | vi                                                                                                            | en                                                                                            |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `gradebook.integrity`             | `Toàn vẹn`                                                                                                    | `Integrity`                                                                                   |
+| `gradebook.integrity.low`         | `Bình thường`                                                                                                 | `Normal`                                                                                      |
+| `gradebook.integrity.medium`      | `Cần để ý`                                                                                                    | `Worth a look`                                                                                |
+| `gradebook.integrity.high`        | `Bất thường`                                                                                                  | `Unusual`                                                                                     |
+| `gradebook.integrity.away`        | `{count} lần rời màn hình · tổng {duration}`                                                                  | `{count} times away · {duration} total`                                                       |
+| `gradebook.integrity.copies`      | `{count} lần sao chép`                                                                                        | `{count} copies`                                                                              |
+| `gradebook.integrity.pledges`     | `{count} lần phải gõ cam kết`                                                                                 | `{count} pledges required`                                                                    |
+| `gradebook.integrity.timeline`    | `Dòng thời gian`                                                                                              | `Timeline`                                                                                    |
+| `gradebook.integrity.perQuestion` | `Thời gian từng câu`                                                                                          | `Time per question`                                                                           |
+| `gradebook.integrity.disclaimer`  | `Đây là tín hiệu, không phải bằng chứng. Học sinh có thể dùng thiết bị khác mà hệ thống không ghi nhận được.` | `These are signals, not proof. A student can use another device without this being recorded.` |
 
 `gradebook.integrity.disclaimer` is **required** in the detail dialog.
 
@@ -1487,6 +1557,7 @@ git commit -m "feat(quiz): integrity column + detail dialog in the gradebook (D-
 ### Task 11: Decision log + docs + green build
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md` (Decision Log)
 - Modify: `CLAUDE.md` (the entitlements paragraph listing gated features)
 
@@ -1526,5 +1597,6 @@ git commit -m "docs: D-182 quiz proctoring decision log + CLAUDE.md"
 **Spec coverage:** clipboard poisoning (T3 core, T7 hook, T8 wiring) · tab-away + pledge (T3, T7, T8) · per-question timing (T3, T7, T10) · `CourseProctorConfig` (T2, T4, T9) · `quiz_proctoring` Premium+ owner-tier gate (T1, T4) · gate-on-enable-only (T4) · submit-payload write path with server-side risk recomputation (T6) · high-risk teacher notification (T6) · gradebook report (T10) · no watermark / no screenshot blocking / no paste-text storage / no auto-submit (enforced in Global Constraints and restated in the D-182 entry).
 
 **Two things a fresh implementer must not "fix":**
+
 1. `getProctorPolicy` deliberately does **not** re-check the owner's tier — a downgraded owner's already-enabled courses stay proctored until they turn it off. Silently un-proctoring a live exam is worse than the alternative.
 2. `summarizeIntegrity` runs on the **server**, on schema-stripped signals. A client-sent `risk` is dropped by zod. Do not "optimize" by trusting the client's value.
