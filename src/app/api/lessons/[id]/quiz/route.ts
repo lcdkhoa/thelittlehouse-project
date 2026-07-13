@@ -6,6 +6,7 @@ import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeature } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
+import { getProctorPolicy } from "@/lib/proctor-config";
 import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
@@ -57,6 +58,9 @@ export async function GET(req: NextRequest, { params }: Params) {
     const responseData = {
       ...quiz,
       userProgress,
+      // Proctoring policy (D-182). null = this course is not proctored, so the
+      // player leaves the proctor hook inert.
+      proctor: await getProctorPolicy(gate.courseId),
     };
 
     if (gate.isOwnerOrAdmin) return jsonOk(responseData);

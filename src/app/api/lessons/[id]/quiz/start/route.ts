@@ -6,6 +6,7 @@ import { getLessonGate } from "@/lib/course-access";
 import { getLimit } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
+import { getProctorPolicy } from "@/lib/proctor-config";
 import { RateLimitError } from "@/lib/rate-limit";
 import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
@@ -124,6 +125,8 @@ export async function POST(req: NextRequest, { params }: Params) {
       timeLimitSeconds: quiz.timeLimitSeconds,
       passingScore: quiz.passingScore,
       questions,
+      // Proctoring policy (D-182). null = this course is not proctored.
+      proctor: await getProctorPolicy(gate.courseId),
     });
   } catch (error) {
     return handleApiError(error, "POST /api/lessons/[id]/quiz/start");
