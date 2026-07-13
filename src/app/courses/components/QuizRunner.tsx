@@ -37,7 +37,14 @@ import {
   parseClassificationAnswers,
   type PublicClassificationData,
 } from "@/lib/classification-question";
-import { groupAnswerKey, type LeafResult, type PublicGroupData } from "@/lib/group-question";
+import {
+  groupAnswerKey,
+  stripLeaf,
+  type GroupChild,
+  type LeafResult,
+  type PublicGroupChild,
+  type PublicGroupData,
+} from "@/lib/group-question";
 import { useRouter } from "nextjs-toploader/app";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -141,6 +148,33 @@ function normalizeData(data: QuestionData | null | undefined) {
   const leftsMedia = data?.leftsMedia ?? data?.pairs?.map((p) => p.leftMedia ?? null) ?? [];
   const rightsMedia = data?.rightsMedia ?? data?.pairs?.map((p) => p.rightMedia ?? null) ?? [];
   return { blankCount, lefts, rights, leftsMedia, rightsMedia };
+}
+
+/**
+ * Normalize GROUP children for rendering.
+ *
+ * Learner path delivers `PublicGroupChild[]` (with `payload`); owner-preview
+ * delivers raw `GroupChild[]` (with `data`/`options`, no `payload`).  Detect the
+ * shape and convert when needed so the rest of the component always works with
+ * the public shape.
+ */
+function normalizeGroupChildren(
+  children: (PublicGroupChild | GroupChild)[] | undefined,
+): PublicGroupChild[] {
+  if (!children) return [];
+  return children.map((c) => {
+    // Already in public shape?
+    if ("payload" in c && c.payload !== undefined) return c as PublicGroupChild;
+    // Raw authoring shape → convert via stripLeaf.
+    const raw = c as GroupChild;
+    return {
+      id: raw.id,
+      type: raw.type,
+      prompt: raw.prompt,
+      points: raw.points,
+      payload: stripLeaf(raw),
+    };
+  });
 }
 
 /** CHART data → public shape (owner preview carries the full authoring payload). */
@@ -402,7 +436,7 @@ export default function QuizRunner({
               return;
             }
           } else if (q.type === "GROUP") {
-            const kids = q.data?.group?.children ?? [];
+            const kids = normalizeGroupChildren(q.data?.group?.children);
             for (const child of kids) {
               const sub = currentAnswers[groupAnswerKey(q.id, child.id)] ?? [];
               let done = true;
@@ -1156,7 +1190,7 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             <GroupField
               groupId={q.id}
               stimulus={q.data.group.stimulus}
-              childrenList={q.data.group.children}
+              childrenList={normalizeGroupChildren(q.data.group.children)}
               answers={answers}
               disabled={disabled}
               setByKey={setByKey}
