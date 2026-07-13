@@ -2,6 +2,7 @@ import { z } from "zod";
 import { THEME_IDS } from "@/themes/registry";
 import { CHART_KINDS } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
+import { proctorReportSchema, questionTimesSchema } from "@/lib/quiz-proctor";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
 import { ADMIN_AUDIT_ACTIONS } from "@/configs/admin-audit-actions";
 
@@ -585,6 +586,11 @@ export function questionsUseChart(questions: { type?: string }[]): boolean {
 export const quizSubmitSchema = z.object({
   answers: z.record(z.string(), z.array(z.string())),
   attemptId: z.string().min(1).optional(),
+  // Proctoring signals (D-182). Sent only when the course is proctored; the server
+  // ignores them otherwise, and ALWAYS recomputes `risk` itself (the schema strips
+  // any client-sent risk level).
+  integrity: proctorReportSchema.optional(),
+  questionTimes: questionTimesSchema.optional(),
 });
 
 // Single in-video checkpoint check (D-143): grade one question mid-video so a
@@ -1124,6 +1130,14 @@ const hexColor = z
   .string()
   .trim()
   .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "must be a hex color");
+
+// PUT /api/courses/[id]/proctor (D-182). `pledgeText` is retyped by the learner,
+// so keep it short enough to be typeable and long enough to be deliberate.
+export const proctorConfigSchema = z.object({
+  enabled: z.boolean(),
+  awayGraceSeconds: z.number().int().min(5).max(600),
+  pledgeText: z.string().trim().min(4).max(120),
+});
 
 export const CERT_LANGS = ["vi", "en"] as const;
 export const CERT_MODES = ["builtin", "custom"] as const;

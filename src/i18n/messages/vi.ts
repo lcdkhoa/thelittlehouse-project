@@ -262,6 +262,29 @@ export const vi = {
       verify: "Xác thực",
     },
   },
+  // Quiz proctoring — teacher settings (D-182).
+  proctor: {
+    title: "Giám sát bài kiểm tra",
+    enable: "Bật giám sát cho các bài kiểm tra của khóa này",
+    grace: "Cho phép rời màn hình (giây)",
+    graceHelp:
+      "Rời màn hình lâu hơn mức này thì học sinh phải gõ lại câu cam kết mới làm tiếp được. Mọi lần rời màn hình đều được ghi lại, kể cả ngắn hơn mức này.",
+    pledge: "Câu cam kết",
+    pledgeHelp: "Học sinh phải gõ lại đúng câu này để mở lại bài.",
+    limits:
+      "Lưu ý: không có cách nào chặn được học sinh chụp màn hình hay dùng điện thoại thứ hai. Tính năng này làm việc gian lận tốn công hơn và ghi lại dấu vết để bạn xem, chứ không ngăn chặn được.",
+    save: "Lưu cài đặt",
+    saved: "Đã lưu cài đặt giám sát",
+    saveError: "Không lưu được cài đặt",
+    lockedTitle: "Nâng cấp để giám sát bài kiểm tra",
+    lockedBody:
+      "Ghi lại thời gian rời màn hình, chèn cảnh báo vào nội dung học sinh sao chép, và xem báo cáo tính toàn vẹn cho từng bài nộp.",
+    upgradeCta: "Xem các gói",
+    downgradedTitle: "Gói hiện tại không còn hỗ trợ giám sát",
+    downgradedBody:
+      "Khóa này vẫn đang bật giám sát. Bạn có thể tắt bất cứ lúc nào, nhưng không bật lại được cho tới khi nâng cấp.",
+    disable: "Tắt giám sát",
+  },
   certs: {
     sectionTitle: "Chứng chỉ hoàn thành",
     sectionDesc: "Tự động cấp chứng chỉ khi học viên hoàn thành 100% khóa học.",
@@ -976,6 +999,17 @@ export const vi = {
       timeRemaining: "Còn lại: {time}",
       timeExpiredSoon: "Sắp hết giờ!",
       timeExpired: "Đã hết giờ! Bài làm đang được tự động nộp.",
+      // Proctoring (D-182).
+      proctor: {
+        notice:
+          "Bài kiểm tra này được giám sát: thời gian rời màn hình và thao tác sao chép đều được ghi lại.",
+        pledgeTitle: "Bạn đã rời khỏi bài kiểm tra",
+        pledgeBody:
+          "Hệ thống ghi nhận bạn đã rời khỏi màn hình bài kiểm tra. Để tiếp tục, hãy gõ lại đúng câu sau. Đồng hồ vẫn đang chạy.",
+        pledgeLabel: "Gõ lại câu cam kết",
+        pledgeMismatch: "Chưa khớp. Hãy gõ lại đúng câu trên.",
+        resume: "Tiếp tục làm bài",
+      },
       timeLimitTitle: "Thời gian: {minutes} phút",
       quizTimeLimit:
         "Bài có thời gian làm là {minutes} phút. Bấm 'Bắt đầu', đồng hồ sẽ chạy. Khi hết giờ, bài sẽ tự động được nộp.",
@@ -1688,6 +1722,22 @@ export const vi = {
       link: "Sổ điểm",
       student: "Học viên",
       average: "Trung bình",
+      // Proctoring report (D-182).
+      integrity: {
+        low: "Bình thường",
+        medium: "Cần để ý",
+        high: "Bất thường",
+        title: "Báo cáo tính toàn vẹn",
+        away: "{count} lần rời màn hình · tổng {duration}",
+        copies: "{count} lần sao chép",
+        pledges: "{count} lần phải gõ cam kết",
+        timeline: "Dòng thời gian",
+        perQuestion: "Thời gian từng câu",
+        question: "Câu {index}",
+        noEvents: "Không có lần rời màn hình nào.",
+        disclaimer:
+          "Đây là tín hiệu, không phải bằng chứng. Học sinh có thể dùng thiết bị khác mà hệ thống không ghi nhận được.",
+      },
       export: "Xuất CSV",
       empty: "Chưa có học viên nào ghi danh.",
     },
@@ -2040,6 +2090,7 @@ export const vi = {
       interactive_chart: "Biểu đồ tương tác (Tròn/Cột/Miền)",
       interactive_classification: "Câu hỏi kéo-thả phân loại",
       question_groups: "Câu hỏi nhóm (đề chung + nhiều bài con)",
+      quiz_proctoring: "Giám sát bài kiểm tra",
       announcement_email: "Gửi email thông báo lớp học",
       co_teachers_per_course: "Số trợ giảng mỗi khóa",
       live_sessions: "Lên lịch buổi học trực tuyến",

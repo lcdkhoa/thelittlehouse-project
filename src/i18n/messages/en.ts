@@ -266,6 +266,29 @@ export const en: Messages = {
       verify: "Verify",
     },
   },
+  // Quiz proctoring — teacher settings (D-182).
+  proctor: {
+    title: "Quiz proctoring",
+    enable: "Proctor this course's quizzes",
+    grace: "Allowed time away (seconds)",
+    graceHelp:
+      "Leaving the screen for longer than this makes the student retype the pledge before continuing. Every absence is recorded, even shorter ones.",
+    pledge: "Pledge sentence",
+    pledgeHelp: "The student must retype this exactly to resume the quiz.",
+    limits:
+      "Note: nothing can stop a student screenshotting the quiz or using a second phone. This makes cheating more work and leaves you a trail — it does not prevent it.",
+    save: "Save settings",
+    saved: "Proctoring settings saved",
+    saveError: "Could not save settings",
+    lockedTitle: "Upgrade to proctor quizzes",
+    lockedBody:
+      "Record time away from the screen, poison copied text with a warning, and read an integrity report for every submission.",
+    upgradeCta: "See plans",
+    downgradedTitle: "Your plan no longer includes proctoring",
+    downgradedBody:
+      "This course is still proctored. You can turn it off at any time, but you cannot turn it back on until you upgrade.",
+    disable: "Turn off proctoring",
+  },
   certs: {
     sectionTitle: "Completion certificate",
     sectionDesc: "Automatically award a certificate when a learner completes 100% of the course.",
@@ -987,6 +1010,16 @@ export const en: Messages = {
       timeRemaining: "Time remaining: {time}",
       timeExpiredSoon: "Ending soon!",
       timeExpired: "Time expired! Your quiz is being automatically submitted.",
+      // Proctoring (D-182).
+      proctor: {
+        notice: "This quiz is proctored: time away from the screen and copy actions are recorded.",
+        pledgeTitle: "You left the quiz",
+        pledgeBody:
+          "We recorded that you left the quiz screen. To continue, retype the sentence below exactly. The clock is still running.",
+        pledgeLabel: "Retype the pledge",
+        pledgeMismatch: "Doesn't match. Retype the sentence above.",
+        resume: "Resume quiz",
+      },
       timeLimitTitle: "Time Limit: {minutes} minutes",
       quizTimeLimit:
         "This quiz has a time limit of {minutes} minutes. Once you click 'Start Quiz', the countdown will begin and the questions will be displayed. When time expires, your answers will be automatically submitted.",
@@ -1709,6 +1742,22 @@ export const en: Messages = {
       link: "Gradebook",
       student: "Student",
       average: "Average",
+      // Proctoring report (D-182).
+      integrity: {
+        low: "Normal",
+        medium: "Worth a look",
+        high: "Unusual",
+        title: "Integrity report",
+        away: "{count} times away · {duration} total",
+        copies: "{count} copies",
+        pledges: "{count} pledges required",
+        timeline: "Timeline",
+        perQuestion: "Time per question",
+        question: "Question {index}",
+        noEvents: "No time away from the screen.",
+        disclaimer:
+          "These are signals, not proof. A student can use another device without this being recorded.",
+      },
       export: "Export CSV",
       empty: "No students are enrolled in this course yet.",
     },
@@ -2076,6 +2125,7 @@ export const en: Messages = {
       interactive_chart: "Interactive chart questions (pie / bar / area)",
       interactive_classification: "Drag-and-drop classification questions",
       question_groups: "Question groups (shared stimulus + sub-exercises)",
+      quiz_proctoring: "Quiz proctoring",
       announcement_email: "Email announcements to students",
       co_teachers_per_course: "Co-teachers per course",
       live_sessions: "Schedule live sessions",

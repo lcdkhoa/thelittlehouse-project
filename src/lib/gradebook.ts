@@ -1,5 +1,7 @@
 import "server-only";
+import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
+import type { ProctorReport } from "./quiz-proctor";
 
 /**
  * Per-course gradebook builder (Phase 11, D-135). Assembles a students × graded-
@@ -23,6 +25,13 @@ export interface GradebookCell {
   /** null = not attempted/submitted. */
   score: number | null;
   status?: "SUBMITTED" | "GRADED" | "RETURNED";
+  /**
+   * Proctoring report from the learner's LATEST graded attempt (D-182). null/absent
+   * = the quiz was not proctored. Deliberately the latest, not the best-scoring one:
+   * the report describes how an attempt was taken, so it must match a single sitting.
+   */
+  integrity?: ProctorReport | null;
+  questionTimes?: Record<string, number> | null;
 }
 
 export interface GradebookStudent {
@@ -109,6 +118,35 @@ export async function buildGradebook(
     if (q._max.score != null) quizByUserLesson.set(`${q.userId}:${q.lessonId}`, q._max.score);
   }
 
+  // Proctoring report from the LATEST graded attempt per (user, lesson) (D-182).
+  // Separate from the best-score aggregate above: a report describes one sitting, so
+  // it must not be mixed with a score drawn from a different attempt.
+  const proctoredAttempts = quizLessonIds.length
+    ? await prisma.quizAttempt.findMany({
+        where: {
+          userId: { in: studentIds },
+          lessonId: { in: quizLessonIds },
+          score: { not: null },
+          integrity: { not: Prisma.DbNull },
+        },
+        select: { userId: true, lessonId: true, integrity: true, questionTimes: true },
+        orderBy: { createdAt: "desc" },
+      })
+    : [];
+  const reportByUserLesson = new Map<
+    string,
+    { integrity: ProctorReport; questionTimes: Record<string, number> | null }
+  >();
+  for (const a of proctoredAttempts) {
+    const key = `${a.userId}:${a.lessonId}`;
+    // Ordered newest-first, so the first hit for a key IS the latest attempt.
+    if (reportByUserLesson.has(key)) continue;
+    reportByUserLesson.set(key, {
+      integrity: a.integrity as unknown as ProctorReport,
+      questionTimes: (a.questionTimes as unknown as Record<string, number> | null) ?? null,
+    });
+  }
+
   // Submission grade + status per (user, assignment).
   const subs = assignmentIds.length
     ? await prisma.submission.findMany({
@@ -129,7 +167,12 @@ export async function buildGradebook(
     for (const item of items) {
       if (item.type === "QUIZ") {
         const score = quizByUserLesson.get(`${u.id}:${item.lessonId}`);
-        cells[item.lessonId] = { score: score ?? null };
+        const report = reportByUserLesson.get(`${u.id}:${item.lessonId}`);
+        cells[item.lessonId] = {
+          score: score ?? null,
+          integrity: report?.integrity ?? null,
+          questionTimes: report?.questionTimes ?? null,
+        };
       } else {
         const sub = item.assignmentId
           ? subByUserAssignment.get(`${u.id}:${item.assignmentId}`)

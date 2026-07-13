@@ -461,6 +461,7 @@ model Course {
   invites     CourseInvite[]
   settings    CourseSetting[]
   certConfig   CourseCertConfig?
+  proctorConfig CourseProctorConfig?
   certificates Certificate[]
   favorites   CourseFavorite[]
   // Phase 13: class & communication.
@@ -590,6 +591,28 @@ model CourseSetting {
   @@unique([userId, courseId])
   @@index([courseId])
   @@map("course_settings")
+  @@schema("littlehouse")
+}
+
+// Per-course proctoring configuration (1:1 with Course, D-182). Teacher-owned —
+// NOT CourseSetting, which is a per-LEARNER display preference. The `enabled`
+// toggle is gated on the course OWNER's tier (feature quiz_proctoring); turning
+// it OFF is never gated, so a downgraded teacher can always escape.
+// See docs/superpowers/specs/2026-07-13-quiz-proctoring-design.md.
+model CourseProctorConfig {
+  id               String   @id @default(cuid())
+  courseId         String   @unique
+  course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  enabled          Boolean  @default(false)
+  // Seconds a learner may have the quiz tab hidden before the pledge overlay
+  // fires on return. Shorter absences are still recorded, just not blocked.
+  awayGraceSeconds Int      @default(90)
+  // The sentence the learner must retype to resume after a long absence.
+  pledgeText       String   @default("Đã hiểu và không vi phạm")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("course_proctor_configs")
   @@schema("littlehouse")
 }
 
@@ -983,6 +1006,12 @@ model QuizAttempt {
   // legacy single-shot attempts. `startedAt` stamps the countdown origin.
   servedQuestions Json?
   startedAt       DateTime?
+  // ── Proctoring (D-182) ──
+  // null when the course was not proctored at submit time. `integrity` is a
+  // ProctorReport (src/lib/quiz-proctor.ts) — client-collected, server-validated,
+  // with `risk` ALWAYS recomputed server-side. `questionTimes` is { questionId: ms }.
+  integrity       Json?
+  questionTimes   Json?
   createdAt DateTime @default(now())
 
   @@index([userId, lessonId])

@@ -2,7 +2,7 @@
 
 **Date:** 2026-07-13
 **Decision Log:** D-182
-**Status:** Approved (design), not implemented
+**Status:** Implemented on `feat/quiz-proctoring` (2026-07-13)
 
 ## 1. Problem
 
@@ -32,18 +32,18 @@ timing — surfaced to the teacher as a light integrity report.
 
 ## 2. Decisions (from brainstorming)
 
-| Question | Decision |
-| --- | --- |
-| Goal | Deterrence + evidence. Not prevention. |
-| Target device | Desktop-primary (tab-away signal is reliable there). |
-| Config scope | Per **course** (teacher-owned), not per quiz. |
+| Question                                               | Decision                                                                                                                                   |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Goal                                                   | Deterrence + evidence. Not prevention.                                                                                                     |
+| Target device                                          | Desktop-primary (tab-away signal is reliable there).                                                                                       |
+| Config scope                                           | Per **course** (teacher-owned), not per quiz.                                                                                              |
 | Quiz countdown while away / while pledge overlay is up | **Keeps running.** Leaving costs exam time — that IS the penalty. No extra server state (`startedAt + timeLimitSeconds` already enforced). |
-| Repeat violations | **Record + pledge only.** No attempt cap, no auto-submit, no lock. Never harms an honest student. |
-| Away grace threshold | **90 seconds** (teacher-editable). Below it: recorded silently. Above it: pledge overlay. |
-| Watermark | **Not doing it.** |
-| Paste content | Count paste events only. **Do not store pasted text.** |
-| Teacher notification | **Yes** — bell notification when a submitted attempt scores high risk. |
-| Billing | One boolean feature `quiz_proctoring`, Premium+, gated on the **course owner's** tier. |
+| Repeat violations                                      | **Record + pledge only.** No attempt cap, no auto-submit, no lock. Never harms an honest student.                                          |
+| Away grace threshold                                   | **90 seconds** (teacher-editable). Below it: recorded silently. Above it: pledge overlay.                                                  |
+| Watermark                                              | **Not doing it.**                                                                                                                          |
+| Paste content                                          | Count paste events only. **Do not store pasted text.**                                                                                     |
+| Teacher notification                                   | **Yes** — bell notification when a submitted attempt scores high risk.                                                                     |
+| Billing                                                | One boolean feature `quiz_proctoring`, Premium+, gated on the **course owner's** tier.                                                     |
 
 ## 3. The three mechanisms
 
@@ -76,7 +76,7 @@ Page Visibility API (`visibilitychange`, plus `blur`/`focus`).
 - **Every** away interval is recorded (timestamp + duration), regardless of length.
 - Away longer than `awayGraceSeconds` (default **90**) → on return, a blocking overlay
   covers the entire quiz. The student must type the course's `pledgeText` exactly
-  (default *"Đã hiểu và không vi phạm"*) and submit to resume.
+  (default _"Đã hiểu và không vi phạm"_) and submit to resume.
 - Unlimited pledges. No auto-submit, no lock-out. The countdown never pauses.
 
 Known false positives on desktop: OS notifications, screen lock, a call. These are
@@ -92,7 +92,7 @@ next to "câu 3: 6 phút".
 ## 4. Data model
 
 New teacher-owned 1:1 course config, mirroring the existing `CourseCertConfig` pattern.
-**Not** `CourseSetting` — that model is `@@unique([userId, courseId])`, i.e. a *learner's*
+**Not** `CourseSetting` — that model is `@@unique([userId, courseId])`, i.e. a _learner's_
 display preference, not a course config.
 
 ```prisma
@@ -123,13 +123,13 @@ model CourseProctorConfig {
 
 ```ts
 interface ProctorReport {
-  awayCount: number;        // all away intervals, incl. sub-threshold
+  awayCount: number; // all away intervals, incl. sub-threshold
   awayTotalMs: number;
-  awayEvents: { at: string; ms: number }[];  // ISO timestamp + duration, clamped to 100 entries
-  pledgeCount: number;      // how many times the overlay fired
+  awayEvents: { at: string; ms: number }[]; // ISO timestamp + duration, clamped to 100 entries
+  pledgeCount: number; // how many times the overlay fired
   copyCount: number;
-  pasteCount: number;       // count only — pasted text is NOT stored
-  risk: "low" | "medium" | "high";  // computed server-side by summarizeIntegrity()
+  pasteCount: number; // count only — pasted text is NOT stored
+  risk: "low" | "medium" | "high"; // computed server-side by summarizeIntegrity()
 }
 ```
 
@@ -163,6 +163,7 @@ Server rules in `submit`:
    co-teachers), audience = the teacher, linking to the gradebook attempt detail.
 
 Risk heuristic (in `summarizeIntegrity`, tunable):
+
 - `high` — ≥ 3 away intervals over the grace threshold, **or** total away time > 25% of the
   attempt duration, **or** ≥ 5 copy events.
 - `medium` — any pledge fired, or ≥ 5 away intervals of any length, or any copy event.
@@ -170,23 +171,23 @@ Risk heuristic (in `summarizeIntegrity`, tunable):
 
 ## 6. Files
 
-| File | Change |
-| --- | --- |
-| `prisma/schema.prisma` | `CourseProctorConfig` model; `QuizAttempt.integrity`, `QuizAttempt.questionTimes`; `Course.proctorConfig` back-relation. |
-| `prisma/migrations/<ts>_quiz_proctoring/` | New table + 2 nullable columns. |
-| `src/configs/features.ts` | New `quiz_proctoring` boolean, `FeatureCategory.Teaching`, default `false`. |
-| `prisma/seed.ts` | `PlanFeature` values: free `false`, premium `true`, ultra `true`. |
-| `src/lib/quiz-proctor.ts` | **Pure, no I/O.** `ProctorReport` types, zod schema, `summarizeIntegrity()`, `buildPoisonBlock()`. Unit-tested. |
-| `src/lib/validation.ts` | `quizSubmitSchema` + optional `integrity`/`questionTimes`; new `proctorConfigSchema`. |
-| `src/app/api/courses/[id]/proctor/route.ts` | `GET` (config) + `PUT` (upsert). `PUT` gates on the **owner's** tier via `requireFeatureForTier(FEATURES.QUIZ_PROCTORING)` **only when enabling** — disabling is never gated (the `module_access_lock` pattern). Writes route through `requirePermission(req, "update", "course", …)`. |
-| `src/app/api/lessons/[id]/quiz/route.ts` + `quiz/start/route.ts` | Return `proctor: { enabled, awayGraceSeconds, pledgeText } \| null` so the player knows whether to arm. |
-| `src/app/api/lessons/[id]/quiz/submit/route.ts` | Accept, validate, recompute risk, persist; notify on high risk. |
-| `src/hooks/useQuizProctor.ts` | Client hook: `copy`/`cut`/`paste` listeners, `visibilitychange`, per-question timers. Returns `{ pledgeRequired, report, onQuestionFocus }`. |
-| `src/app/courses/components/QuizRunner.tsx` | Wire the hook; render `PledgeOverlay` (reuse `ModernDialog`); send the report on submit. |
-| `src/app/teach/components/GradebookView.tsx` | "Toàn vẹn" column — a risk chip (`⚠ 3 lần rời · 1p20s`) + detail dialog (away timeline + per-question times). |
-| `src/app/teach/components/ProctorSettings.tsx` (new) | Enable toggle, `awayGraceSeconds`, `pledgeText`. Modeled directly on the sibling `CertificateSettings.tsx` (same owner-config shape). Locked with `ModernPremiumFeature` + `useFeature` for free-tier teachers. |
-| `src/app/teach/components/CourseEditor.tsx` | Mount `<ProctorSettings courseId={course.id} />` next to the existing `<CertificateSettings />` (line ~1083). |
-| i18n (vi + en) | All new strings, incl. `features.names.quiz_proctoring`. Hard rule: nothing hardcoded. |
+| File                                                             | Change                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prisma/schema.prisma`                                           | `CourseProctorConfig` model; `QuizAttempt.integrity`, `QuizAttempt.questionTimes`; `Course.proctorConfig` back-relation.                                                                                                                                                               |
+| `prisma/migrations/<ts>_quiz_proctoring/`                        | New table + 2 nullable columns.                                                                                                                                                                                                                                                        |
+| `src/configs/features.ts`                                        | New `quiz_proctoring` boolean, `FeatureCategory.Teaching`, default `false`.                                                                                                                                                                                                            |
+| `prisma/seed.ts`                                                 | `PlanFeature` values: free `false`, premium `true`, ultra `true`.                                                                                                                                                                                                                      |
+| `src/lib/quiz-proctor.ts`                                        | **Pure, no I/O.** `ProctorReport` types, zod schema, `summarizeIntegrity()`, `buildPoisonBlock()`. Unit-tested.                                                                                                                                                                        |
+| `src/lib/validation.ts`                                          | `quizSubmitSchema` + optional `integrity`/`questionTimes`; new `proctorConfigSchema`.                                                                                                                                                                                                  |
+| `src/app/api/courses/[id]/proctor/route.ts`                      | `GET` (config) + `PUT` (upsert). `PUT` gates on the **owner's** tier via `requireFeatureForTier(FEATURES.QUIZ_PROCTORING)` **only when enabling** — disabling is never gated (the `module_access_lock` pattern). Writes route through `requirePermission(req, "update", "course", …)`. |
+| `src/app/api/lessons/[id]/quiz/route.ts` + `quiz/start/route.ts` | Return `proctor: { enabled, awayGraceSeconds, pledgeText } \| null` so the player knows whether to arm.                                                                                                                                                                                |
+| `src/app/api/lessons/[id]/quiz/submit/route.ts`                  | Accept, validate, recompute risk, persist; notify on high risk.                                                                                                                                                                                                                        |
+| `src/hooks/useQuizProctor.ts`                                    | Client hook: `copy`/`cut`/`paste` listeners, `visibilitychange`, per-question timers. Returns `{ pledgeRequired, report, onQuestionFocus }`.                                                                                                                                           |
+| `src/app/courses/components/QuizRunner.tsx`                      | Wire the hook; render `PledgeOverlay` (reuse `ModernDialog`); send the report on submit.                                                                                                                                                                                               |
+| `src/app/teach/components/GradebookView.tsx`                     | "Toàn vẹn" column — a risk chip (`⚠ 3 lần rời · 1p20s`) + detail dialog (away timeline + per-question times).                                                                                                                                                                          |
+| `src/app/teach/components/ProctorSettings.tsx` (new)             | Enable toggle, `awayGraceSeconds`, `pledgeText`. Modeled directly on the sibling `CertificateSettings.tsx` (same owner-config shape). Locked with `ModernPremiumFeature` + `useFeature` for free-tier teachers.                                                                        |
+| `src/app/teach/components/CourseEditor.tsx`                      | Mount `<ProctorSettings courseId={course.id} />` next to the existing `<CertificateSettings />` (line ~1083).                                                                                                                                                                          |
+| i18n (vi + en)                                                   | All new strings, incl. `features.names.quiz_proctoring`. Hard rule: nothing hardcoded.                                                                                                                                                                                                 |
 
 `/pricing` picks the feature up automatically from the registry.
 

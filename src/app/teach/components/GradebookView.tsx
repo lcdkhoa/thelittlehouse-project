@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Avatar, Box, Stack, Typography } from "@mui/material";
 import { DownloadIcon, LockIcon } from "@/components/icons";
 import ModernButton from "@/components/ModernButton";
@@ -11,7 +12,15 @@ import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
-import type { GradebookItem, GradebookStudent } from "@/lib/gradebook";
+import type { GradebookCell, GradebookItem, GradebookStudent } from "@/lib/gradebook";
+import type { RiskLevel } from "@/lib/quiz-proctor";
+import IntegrityDetailDialog from "./IntegrityDetailDialog";
+
+const RISK_TONE: Record<RiskLevel, "success" | "warning" | "error"> = {
+  low: "success",
+  medium: "warning",
+  high: "error",
+};
 
 export default function GradebookView({
   courseId,
@@ -33,6 +42,13 @@ export default function GradebookView({
   const { t } = useTranslation();
   const { allowed: canExport } = useFeature(FEATURES.GRADEBOOK_EXPORT);
   const { openUpgrade } = useEntitlements();
+
+  // Proctoring report of whichever cell the teacher clicked (D-182).
+  const [detail, setDetail] = useState<{
+    studentName: string;
+    quizTitle: string;
+    cell: GradebookCell;
+  } | null>(null);
 
   const columns: ModernTableColumn<GradebookStudent>[] = [
     {
@@ -77,12 +93,23 @@ export default function GradebookView({
         const pct = item.max > 0 ? (cell.score / item.max) * 100 : 0;
         const color = pct >= 70 ? "success.main" : pct >= 50 ? "warning.main" : "error.main";
         return (
-          <Typography variant="body2" sx={{ fontWeight: 700, color }}>
-            {cell.score}
-            <Typography component="span" variant="caption" color="text.secondary">
-              /{item.max}
+          <Stack spacing={0.5} sx={{ alignItems: "center" }}>
+            <Typography variant="body2" sx={{ fontWeight: 700, color }}>
+              {cell.score}
+              <Typography component="span" variant="caption" color="text.secondary">
+                /{item.max}
+              </Typography>
             </Typography>
-          </Typography>
+            {/* Proctoring verdict for this sitting (D-182); absent = not proctored. */}
+            {cell.integrity ? (
+              <ModernChip
+                tone={RISK_TONE[cell.integrity.risk]}
+                label={t(`teach.gradebook.integrity.${cell.integrity.risk}`)}
+                onClick={() => setDetail({ studentName: r.user.name, quizTitle: item.title, cell })}
+                sx={{ cursor: "pointer" }}
+              />
+            ) : null}
+          </Stack>
         );
       },
     })),
@@ -179,6 +206,14 @@ export default function GradebookView({
           stickyHeader
         />
       </Box>
+
+      <IntegrityDetailDialog
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        studentName={detail?.studentName ?? ""}
+        quizTitle={detail?.quizTitle ?? ""}
+        cell={detail?.cell ?? null}
+      />
     </Box>
   );
 }

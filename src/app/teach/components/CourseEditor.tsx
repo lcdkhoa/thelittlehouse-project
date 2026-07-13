@@ -58,6 +58,7 @@ import {
   GearIcon,
   ChatIcon,
   MedalIcon,
+  EyeIcon,
   RestoreIcon,
   ChartBarIcon,
   ExternalLinkIcon,
@@ -86,6 +87,7 @@ import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/Modern
 import StatStrip, { Stat } from "@/components/StatStrip";
 import ModernTabs from "@/components/ModernTabs";
 import CertificateSettings from "./CertificateSettings";
+import ProctorSettings from "./ProctorSettings";
 import CourseBackupSettings from "./CourseBackupSettings";
 import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
@@ -320,6 +322,7 @@ export default function CourseEditor({
 
   const [infoOpen, setInfoOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+  const [proctorOpen, setProctorOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
 
   // ── Series picker (D-147, owner-only) ──
@@ -644,6 +647,19 @@ export default function CourseEditor({
                 onClick={() => setCertOpen(true)}
               >
                 {t("certs.sectionTitle")}
+              </ModernButton>
+            </>
+          ) : null}
+          {isOwner ? (
+            <>
+              <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
+              <ModernButton
+                buttonVariant="ghost"
+                size="small"
+                startIcon={<EyeIcon size={18} />}
+                onClick={() => setProctorOpen(true)}
+              >
+                {t("proctor.title")}
               </ModernButton>
             </>
           ) : null}
@@ -1081,6 +1097,22 @@ export default function CourseEditor({
         }
       >
         <CertificateSettings courseId={course.id} />
+      </ModernFormDrawer>
+
+      {/* ── Quiz proctoring drawer (owner-only, D-182) ── */}
+      <ModernFormDrawer
+        open={proctorOpen}
+        onClose={() => setProctorOpen(false)}
+        title={t("proctor.title")}
+        footer={
+          <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" onClick={() => setProctorOpen(false)}>
+              {t("common.close")}
+            </Button>
+          </Stack>
+        }
+      >
+        <ProctorSettings courseId={course.id} />
       </ModernFormDrawer>
 
       {/* ── Backup & Restore drawer (owner-only, Ultra) ── */}
