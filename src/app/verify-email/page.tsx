@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
+import SpamFolderNotice from "@/components/Auth/SpamFolderNotice";
 import { AUTH, DEFAULT_ROUTE } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -52,6 +53,7 @@ function VerifyEmailInner() {
             {t("auth.verify.sentPrefix")} <b>{email}</b>. {t("auth.verify.sentSuffix")}
           </Typography>
         ) : null}
+        <SpamFolderNotice />
         {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
         {email ? (
           <Button variant="outlined" onClick={resend} disabled={pending} fullWidth>

@@ -6,6 +6,7 @@ import ModernAlert from "@/components/ModernAlert";
 import Link from "next/link";
 import { useState } from "react";
 import AuthShell from "@/components/Auth/AuthShell";
+import SpamFolderNotice from "@/components/Auth/SpamFolderNotice";
 import { AUTH } from "@/configs/constants";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
@@ -46,9 +47,12 @@ export default function ForgotPasswordPage() {
       }
     >
       {sent ? (
-        <ModernAlert severity="success">
-          {t("auth.forgot.sentPrefix")} <b>{email}</b>.
-        </ModernAlert>
+        <Stack spacing={2}>
+          <ModernAlert severity="success">
+            {t("auth.forgot.sentPrefix")} <b>{email}</b>.
+          </ModernAlert>
+          <SpamFolderNotice />
+        </Stack>
       ) : (
         <Box component="form" onSubmit={submit}>
           <Stack spacing={2}>

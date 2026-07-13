@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useBrand } from "@/brands/BrandContext";
 import QrLogin from "@/components/Auth/QrLogin";
 import SocialButtons from "@/components/Auth/SocialButtons";
+import SpamFolderNotice from "@/components/Auth/SpamFolderNotice";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernTextField from "@/components/ModernTextField";
@@ -101,9 +102,12 @@ export default function LoginForm() {
 
   if (magicSent) {
     return (
-      <ModernAlert severity="success">
-        {t("auth.login.magicSentPrefix")} <b>{email}</b>. {t("auth.login.magicSentSuffix")}
-      </ModernAlert>
+      <Stack spacing={2}>
+        <ModernAlert severity="success">
+          {t("auth.login.magicSentPrefix")} <b>{email}</b>. {t("auth.login.magicSentSuffix")}
+        </ModernAlert>
+        <SpamFolderNotice />
+      </Stack>
     );
   }
 

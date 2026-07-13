@@ -27,3 +27,8 @@ export const AUTH = {
 } as const;
 
 export const SIGNUP_ROLES = ["student", "teacher"] as const;
+
+/** Địa chỉ người gửi email, chỉ để HIỂN THỊ trong gợi ý "thêm vào danh bạ" ở các
+ *  trang auth (SpamFolderNotice). Việc gửi thật vẫn đọc `EMAIL_FROM` phía server
+ *  (src/lib/email/providers/*). Bỏ trống ⇒ gợi ý sẽ không nêu địa chỉ. */
+export const EMAIL_SENDER = process.env.NEXT_PUBLIC_EMAIL_FROM ?? "";

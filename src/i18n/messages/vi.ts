@@ -118,6 +118,17 @@ export const vi = {
       resent: "Đã gửi lại email xác minh.",
       resendFailed: "Không thể gửi lại email.",
     },
+    // Nhắc kiểm tra thư rác — dùng chung cho mọi màn hình có gửi email
+    // (xác minh, đặt lại mật khẩu, liên kết đăng nhập).
+    spam: {
+      title: "Chưa nhận được email?",
+      checkFolder: "Kiểm tra thư mục Spam / Thư rác (và tab Quảng cáo nếu bạn dùng Gmail).",
+      addSenderWith:
+        "Thêm {sender} vào danh bạ để những email sau vào thẳng hộp thư chính của bạn.",
+      addSender:
+        "Đánh dấu email là “Không phải thư rác” để những email sau vào thẳng hộp thư chính.",
+      wait: "Email có thể mất tới 2 phút để đến nơi.",
+    },
     link: {
       invalidTitle: "Liên kết không hợp lệ",
       missingReq: "Thiếu mã yêu cầu.",
