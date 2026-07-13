@@ -266,6 +266,29 @@ export const en: Messages = {
       verify: "Verify",
     },
   },
+  // Quiz proctoring — teacher settings (D-182).
+  proctor: {
+    title: "Quiz proctoring",
+    enable: "Proctor this course's quizzes",
+    grace: "Allowed time away (seconds)",
+    graceHelp:
+      "Leaving the screen for longer than this makes the student retype the pledge before continuing. Every absence is recorded, even shorter ones.",
+    pledge: "Pledge sentence",
+    pledgeHelp: "The student must retype this exactly to resume the quiz.",
+    limits:
+      "Note: nothing can stop a student screenshotting the quiz or using a second phone. This makes cheating more work and leaves you a trail — it does not prevent it.",
+    save: "Save settings",
+    saved: "Proctoring settings saved",
+    saveError: "Could not save settings",
+    lockedTitle: "Upgrade to proctor quizzes",
+    lockedBody:
+      "Record time away from the screen, poison copied text with a warning, and read an integrity report for every submission.",
+    upgradeCta: "See plans",
+    downgradedTitle: "Your plan no longer includes proctoring",
+    downgradedBody:
+      "This course is still proctored. You can turn it off at any time, but you cannot turn it back on until you upgrade.",
+    disable: "Turn off proctoring",
+  },
   certs: {
     sectionTitle: "Completion certificate",
     sectionDesc: "Automatically award a certificate when a learner completes 100% of the course.",

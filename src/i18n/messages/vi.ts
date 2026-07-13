@@ -262,6 +262,29 @@ export const vi = {
       verify: "Xác thực",
     },
   },
+  // Quiz proctoring — teacher settings (D-182).
+  proctor: {
+    title: "Giám sát bài kiểm tra",
+    enable: "Bật giám sát cho các bài kiểm tra của khóa này",
+    grace: "Cho phép rời màn hình (giây)",
+    graceHelp:
+      "Rời màn hình lâu hơn mức này thì học sinh phải gõ lại câu cam kết mới làm tiếp được. Mọi lần rời màn hình đều được ghi lại, kể cả ngắn hơn mức này.",
+    pledge: "Câu cam kết",
+    pledgeHelp: "Học sinh phải gõ lại đúng câu này để mở lại bài.",
+    limits:
+      "Lưu ý: không có cách nào chặn được học sinh chụp màn hình hay dùng điện thoại thứ hai. Tính năng này làm việc gian lận tốn công hơn và ghi lại dấu vết để bạn xem, chứ không ngăn chặn được.",
+    save: "Lưu cài đặt",
+    saved: "Đã lưu cài đặt giám sát",
+    saveError: "Không lưu được cài đặt",
+    lockedTitle: "Nâng cấp để giám sát bài kiểm tra",
+    lockedBody:
+      "Ghi lại thời gian rời màn hình, chèn cảnh báo vào nội dung học sinh sao chép, và xem báo cáo tính toàn vẹn cho từng bài nộp.",
+    upgradeCta: "Xem các gói",
+    downgradedTitle: "Gói hiện tại không còn hỗ trợ giám sát",
+    downgradedBody:
+      "Khóa này vẫn đang bật giám sát. Bạn có thể tắt bất cứ lúc nào, nhưng không bật lại được cho tới khi nâng cấp.",
+    disable: "Tắt giám sát",
+  },
   certs: {
     sectionTitle: "Chứng chỉ hoàn thành",
     sectionDesc: "Tự động cấp chứng chỉ khi học viên hoàn thành 100% khóa học.",
