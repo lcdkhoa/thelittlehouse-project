@@ -28,7 +28,13 @@ function isPublicPath(pathname: string): boolean {
   // D-147: /courses/[slug] (overview) + /instructor/[id] are public. The
   // /courses index and /courses/[slug]/learn have a missing/extra segment, so
   // they don't match ([^/]+ can't span a "/") and stay session-gated.
-  return /^\/courses\/[^/]+$/.test(pathname) || /^\/instructor\/[^/]+$/.test(pathname);
+  // /help/[slug] (one page per teacher-guide group) is public for the same
+  // reason the /help overview is: readable before signing up.
+  return (
+    /^\/courses\/[^/]+$/.test(pathname) ||
+    /^\/instructor\/[^/]+$/.test(pathname) ||
+    /^\/help\/[^/]+$/.test(pathname)
+  );
 }
 
 // Middleware: logs visitors, optimistically gates protected routes, and exposes

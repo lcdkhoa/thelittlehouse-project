@@ -11,7 +11,7 @@ import BackupOutlined from "@mui/icons-material/BackupOutlined";
 
 export type IconComponent = typeof SvgIcon;
 
-/** Keyed by `HelpGroup.id` (src/configs/help-guide.ts). */
+/** Keyed by `HelpGroupMeta.slug` (src/lib/help-content.ts). */
 export const GROUP_ICONS: Record<string, IconComponent> = {
   getStarted: RocketLaunchOutlined,
   authoring: MenuBookOutlined,

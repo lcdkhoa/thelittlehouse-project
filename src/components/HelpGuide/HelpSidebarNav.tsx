@@ -1,19 +1,25 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Box, Stack, Typography } from "@mui/material";
 import { GROUP_ICONS } from "./groupIcons";
-import type { HelpGroup } from "@/configs/help-guide";
-import type { Translator } from "@/i18n";
+import { resolveLocale } from "@/utils/resolve-locale";
+import { useTranslation } from "@/contexts/LocaleContext";
+import type { HelpGroupMeta } from "@/lib/help-content";
 
 interface HelpSidebarNavProps {
-  groups: HelpGroup[];
-  t: Translator;
+  groups: HelpGroupMeta[];
 }
 
-/**
- * Plain anchor links — no scrollspy/active-highlight in v1 (deferred, see
- * design spec §6 "Out of scope"). Hidden below `md`; `HelpMobileNav` covers
- * small screens instead.
- */
-export default function HelpSidebarNav({ groups, t }: HelpSidebarNavProps) {
+// Resolves its own `t`/`locale` via `useTranslation()` rather than taking them
+// as props: this component is rendered from a Server Component layout, and a
+// function (unlike plain data) can't cross the server→client prop boundary.
+/** Persistent left nav across every /help route. Hidden below `md`; `HelpMobileNav` covers small screens. */
+export default function HelpSidebarNav({ groups }: HelpSidebarNavProps) {
+  const pathname = usePathname();
+  const { t, locale } = useTranslation();
+
   return (
     <Box
       component="nav"
@@ -31,12 +37,15 @@ export default function HelpSidebarNav({ groups, t }: HelpSidebarNavProps) {
     >
       <Stack component="ul" sx={{ listStyle: "none", m: 0, p: 0, gap: 0.25 }}>
         {groups.map((group) => {
-          const Icon = GROUP_ICONS[group.id];
+          const href = `/help/${group.slug}`;
+          const isActive = pathname === href;
+          const Icon = GROUP_ICONS[group.slug];
           return (
-            <Box component="li" key={group.id}>
+            <Box component="li" key={group.slug}>
               <Stack
-                component="a"
-                href={`#${group.id}`}
+                component={Link}
+                href={href}
+                aria-current={isActive ? "page" : undefined}
                 direction="row"
                 sx={{
                   alignItems: "center",
@@ -45,15 +54,16 @@ export default function HelpSidebarNav({ groups, t }: HelpSidebarNavProps) {
                   py: 1.125,
                   borderRadius: 1.5,
                   textDecoration: "none",
-                  color: "text.primary",
+                  color: isActive ? "primary.main" : "text.primary",
                   fontSize: 13.5,
-                  fontWeight: 600,
+                  fontWeight: isActive ? 800 : 600,
+                  bgcolor: isActive ? "action.selected" : "transparent",
                   "&:hover": { bgcolor: "action.hover" },
                 }}
               >
                 {Icon ? <Icon sx={{ fontSize: 18, opacity: 0.75 }} /> : null}
                 <Typography component="span" sx={{ fontSize: "inherit", fontWeight: "inherit" }}>
-                  {t(group.titleKey)}
+                  {resolveLocale(group.title, locale)}
                 </Typography>
               </Stack>
             </Box>

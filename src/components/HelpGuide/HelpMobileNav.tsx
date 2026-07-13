@@ -1,15 +1,25 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Box, Chip } from "@mui/material";
-import type { HelpGroup } from "@/configs/help-guide";
-import type { Translator } from "@/i18n";
+import { resolveLocale } from "@/utils/resolve-locale";
+import { useTranslation } from "@/contexts/LocaleContext";
+import type { HelpGroupMeta } from "@/lib/help-content";
 
 interface HelpMobileNavProps {
-  groups: HelpGroup[];
-  t: Translator;
+  groups: HelpGroupMeta[];
 }
 
-export default function HelpMobileNav({ groups, t }: HelpMobileNavProps) {
+// Resolves its own `t`/`locale` via `useTranslation()` rather than taking them
+// as props — see the same note in HelpSidebarNav.tsx.
+export default function HelpMobileNav({ groups }: HelpMobileNavProps) {
+  const pathname = usePathname();
+  const { t, locale } = useTranslation();
+
   return (
     <Box
+      aria-label={t("help.title")}
       sx={{
         display: { xs: "flex", md: "none" },
         gap: 1,
@@ -19,16 +29,27 @@ export default function HelpMobileNav({ groups, t }: HelpMobileNavProps) {
         "&::-webkit-scrollbar": { display: "none" },
       }}
     >
-      {groups.map((group) => (
-        <Chip
-          key={group.id}
-          component="a"
-          href={`#${group.id}`}
-          clickable
-          label={t(group.titleKey)}
-          sx={{ flexShrink: 0, bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}
-        />
-      ))}
+      {groups.map((group) => {
+        const href = `/help/${group.slug}`;
+        const isActive = pathname === href;
+        return (
+          <Chip
+            key={group.slug}
+            component={Link}
+            href={href}
+            aria-current={isActive ? "page" : undefined}
+            clickable
+            label={resolveLocale(group.title, locale)}
+            color={isActive ? "primary" : "default"}
+            sx={{
+              flexShrink: 0,
+              bgcolor: isActive ? undefined : "background.paper",
+              border: "1px solid",
+              borderColor: isActive ? "primary.main" : "divider",
+            }}
+          />
+        );
+      })}
     </Box>
   );
 }
