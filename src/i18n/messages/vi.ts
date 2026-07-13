@@ -481,6 +481,7 @@ export const vi = {
         sessions_revoke: "Thu hồi phiên đăng nhập",
         user_ban: "Khóa người dùng",
         user_delete: "Xóa người dùng",
+        user_tier: "Đổi gói đăng ký",
         user_unban: "Mở khóa người dùng",
         user_update: "Cập nhật người dùng",
       },

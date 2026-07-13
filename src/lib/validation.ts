@@ -1066,13 +1066,21 @@ export const adminSetRoleSchema = z.object({
 });
 
 // Editable profile fields. All optional → PATCH sends only what changed.
+// Profile-only. `tier` is deliberately NOT here: a paid tier must always carry an
+// expiry, so it can only be set through PATCH /api/admin/users/[id]/tier, which
+// routes through grantTierByAdmin. Adding `tier` back here would reintroduce the
+// perpetual-grant bug (a paid tier with tierExpiresAt = null).
 export const adminUpdateUserSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
     email: z.string().trim().toLowerCase().email(),
-    tier: z.enum(["free", "premium", "ultra"]),
   })
   .partial();
+
+export const adminSetTierSchema = z.object({
+  tier: z.enum(["free", "premium", "ultra"]),
+  months: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]).optional(),
+});
 
 export const adminBanSchema = z.object({
   reason: z.string().trim().min(1).max(500).optional(),

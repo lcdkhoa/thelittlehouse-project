@@ -490,6 +490,7 @@ export const en: Messages = {
         sessions_revoke: "Revoke session",
         user_ban: "Ban user",
         user_delete: "Delete user",
+        user_tier: "Change subscription",
         user_unban: "Unban user",
         user_update: "Update user",
       },
