@@ -5,6 +5,9 @@ import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import { computeDowngrade, computeGrant, effectiveTier } from "@/lib/subscription-core";
 
+/** Whole months an admin may grant. A month is the canonical 30 days (see subscription-core). */
+export const ADMIN_GRANT_MONTHS = [1, 3, 6, 12] as const;
+
 type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 type Db = typeof prisma | PrismaTx;
 
@@ -46,7 +49,7 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
   if (order.appliedAt) throw new Error("ORDER_ALREADY_APPLIED");
   const user = await tx.user.findUniqueOrThrow({
     where: { id: order.userId },
-    select: { id: true, tier: true, tierExpiresAt: true },
+    select: { id: true, tier: true, tierExpiresAt: true, tierStartedAt: true },
   });
   const { ranks, monthly } = await getPlanContext(tx);
   const now = new Date();
@@ -65,7 +68,14 @@ export async function applySubscriptionForOrder(orderId: string, tx: PrismaTx): 
 
   await tx.user.update({
     where: { id: user.id },
-    data: { tier: result.tier, tierExpiresAt: result.expiresAt, expiryReminderFor: null },
+    data: {
+      tier: result.tier,
+      tierExpiresAt: result.expiresAt,
+      // A RENEW continues the current period, so its start is preserved; a GRANT
+      // or UPGRADE begins a new one.
+      tierStartedAt: result.eventType === "RENEW" ? (user.tierStartedAt ?? now) : now,
+      expiryReminderFor: null,
+    },
   });
   await tx.order.update({ where: { id: order.id }, data: { appliedAt: now } });
   // Discount redemption is consumed here — the single chokepoint all three
@@ -121,7 +131,13 @@ export async function downgradeByCredit(
 
     await tx.user.update({
       where: { id: user.id },
-      data: { tier: result.tier, tierExpiresAt: result.expiresAt, expiryReminderFor: null },
+      data: {
+        tier: result.tier,
+        tierExpiresAt: result.expiresAt,
+        // The cheaper plan is a brand-new period, not a continuation.
+        tierStartedAt: now,
+        expiryReminderFor: null,
+      },
     });
     await tx.subscriptionEvent.create({
       data: {
@@ -136,6 +152,78 @@ export async function downgradeByCredit(
     invalidateEntitlements();
     return result;
   });
+  await refreshUserSessionCache(userId);
+  return result;
+}
+
+/**
+ * Grant (or reset) a tier from the admin console. This is the ONLY way a user
+ * may reach a paid tier without an order — and it always sets an expiry, so an
+ * admin grant behaves like any other subscription: it expires, the daily cron
+ * warns at 7 days, and `effectiveTier` drops it to free on time. Reuses
+ * `computeGrant`, so granting on top of a live subscription renews/prorates
+ * exactly as a purchase would.
+ *
+ * `planKey === "free"` is the reset path: clears the tier and both dates.
+ */
+export async function grantTierByAdmin(
+  userId: string,
+  planKey: string,
+  months?: number,
+): Promise<{ tier: string; tierExpiresAt: Date | null; tierStartedAt: Date | null }> {
+  if (planKey !== "free" && !months) throw new DomainError("ADMIN_GRANT_MONTHS_REQUIRED");
+
+  const result = await prisma.$transaction(async (tx) => {
+    const user = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, tier: true, tierExpiresAt: true, tierStartedAt: true },
+    });
+    const now = new Date();
+
+    let next: { tier: string; tierExpiresAt: Date | null; tierStartedAt: Date | null };
+    if (planKey === "free") {
+      next = { tier: "free", tierExpiresAt: null, tierStartedAt: null };
+    } else {
+      const { ranks, monthly } = await getPlanContext(tx);
+      const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
+      const grant = computeGrant({
+        now,
+        currentTier: curTier,
+        currentExpiresAt: curTier === "free" ? null : user.tierExpiresAt,
+        currentMonthly: curTier === "free" ? null : (monthly[curTier] ?? 0),
+        purchasedTier: planKey,
+        purchasedMonthly: monthly[planKey] ?? 0,
+        interval: "MONTH",
+        termDays: (months as number) * 30,
+        ranks,
+      });
+      next = {
+        tier: grant.tier,
+        tierExpiresAt: grant.expiresAt,
+        tierStartedAt: grant.eventType === "RENEW" ? (user.tierStartedAt ?? now) : now,
+      };
+    }
+
+    await tx.user.update({
+      where: { id: user.id },
+      data: { ...next, expiryReminderFor: null },
+    });
+    await tx.subscriptionEvent.create({
+      data: {
+        userId: user.id,
+        type: "ADMIN",
+        fromTier: user.tier ?? "free",
+        toTier: next.tier,
+        fromExpiresAt: user.tierExpiresAt,
+        toExpiresAt: next.tierExpiresAt,
+      },
+    });
+    invalidateEntitlements();
+    return next;
+  });
+
+  // Better Auth caches the tier in the session snapshot — without this the user
+  // keeps their old entitlements until the session refreshes on its own.
   await refreshUserSessionCache(userId);
   return result;
 }
@@ -157,7 +245,12 @@ export async function expireDueSubscriptions(now: Date = new Date()): Promise<nu
         // just-paid tier back to free and emit a bogus EXPIRE event.
         const { count } = await tx.user.updateMany({
           where: { id: u.id, tier: { not: "free" }, tierExpiresAt: { lt: now } },
-          data: { tier: "free", tierExpiresAt: null, expiryReminderFor: null },
+          data: {
+            tier: "free",
+            tierExpiresAt: null,
+            tierStartedAt: null,
+            expiryReminderFor: null,
+          },
         });
         if (count === 0) return false;
         await tx.subscriptionEvent.create({
