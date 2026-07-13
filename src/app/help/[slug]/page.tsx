@@ -50,7 +50,7 @@ export default async function HelpGroupPage({ params }: HelpGroupPageProps) {
       <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 260px" }, gap: 4, alignItems: "start" }}>
         <HelpMDXContent content={group.content} />
         <Box sx={{ display: { xs: "none", md: "block" } }}>
-          <HelpTableOfContents t={t} />
+          <HelpTableOfContents />
         </Box>
       </Box>
     </>

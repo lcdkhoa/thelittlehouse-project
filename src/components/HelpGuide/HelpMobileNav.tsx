@@ -4,18 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Box, Chip } from "@mui/material";
 import { resolveLocale } from "@/utils/resolve-locale";
+import { useTranslation } from "@/contexts/LocaleContext";
 import type { HelpGroupMeta } from "@/lib/help-content";
-import type { Locale } from "@/i18n/config";
-import type { Translator } from "@/i18n";
 
 interface HelpMobileNavProps {
   groups: HelpGroupMeta[];
-  locale: Locale;
-  t: Translator;
 }
 
-export default function HelpMobileNav({ groups, locale, t }: HelpMobileNavProps) {
+// Resolves its own `t`/`locale` via `useTranslation()` rather than taking them
+// as props — see the same note in HelpSidebarNav.tsx.
+export default function HelpMobileNav({ groups }: HelpMobileNavProps) {
   const pathname = usePathname();
+  const { t, locale } = useTranslation();
 
   return (
     <Box

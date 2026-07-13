@@ -18,11 +18,9 @@ const groups: HelpGroupMeta[] = [
   },
 ];
 
-const t = (key: string) => key;
-
 describe("<HelpOverviewGrid />", () => {
   it("renders one card link per group", () => {
-    renderWithProviders(<HelpOverviewGrid groups={groups} locale="en" t={t} />);
+    renderWithProviders(<HelpOverviewGrid groups={groups} />);
     expect(screen.getAllByRole("link")).toHaveLength(2);
   });
 });

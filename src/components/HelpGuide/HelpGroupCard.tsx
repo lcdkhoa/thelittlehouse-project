@@ -1,19 +1,24 @@
+"use client";
+
 import { Box, Chip, Paper, Stack, Typography } from "@mui/material";
 import ArrowForwardOutlined from "@mui/icons-material/ArrowForwardOutlined";
 import Link from "next/link";
 import { GROUP_ICONS } from "./groupIcons";
 import { resolveLocale } from "@/utils/resolve-locale";
+import { useTranslation } from "@/contexts/LocaleContext";
 import type { HelpGroupMeta } from "@/lib/help-content";
-import type { Locale } from "@/i18n/config";
-import type { Translator } from "@/i18n";
 
 interface HelpGroupCardProps {
   group: HelpGroupMeta;
-  locale: Locale;
-  t: Translator;
 }
 
-export default function HelpGroupCard({ group, locale, t }: HelpGroupCardProps) {
+// "use client" for two reasons: it resolves its own `t`/`locale` (a function
+// can't cross the server→client prop boundary — see HelpSidebarNav.tsx), and
+// it hands `next/link`'s Link to MUI's `component` prop, which only a Client
+// Component can do (same D-19 constraint PageHeader documents for its
+// breadcrumb).
+export default function HelpGroupCard({ group }: HelpGroupCardProps) {
+  const { t, locale } = useTranslation();
   const Icon = GROUP_ICONS[group.slug];
 
   return (

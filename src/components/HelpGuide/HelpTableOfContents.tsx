@@ -3,7 +3,7 @@
 import { Box, Stack, Typography } from "@mui/material";
 import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
 import { useEffect, useRef, useState } from "react";
-import type { Translator } from "@/i18n";
+import { useTranslation } from "@/contexts/LocaleContext";
 
 interface TocItem {
   id: string;
@@ -12,11 +12,14 @@ interface TocItem {
 }
 
 interface HelpTableOfContentsProps {
-  t: Translator;
   articleSelector?: string;
 }
 
-export default function HelpTableOfContents({ t, articleSelector = ".help-prose" }: HelpTableOfContentsProps) {
+// Resolves its own `t` via `useTranslation()` rather than taking it as a prop:
+// this component is rendered from a Server Component page, and a function
+// (unlike plain data) can't cross the server→client prop boundary.
+export default function HelpTableOfContents({ articleSelector = ".help-prose" }: HelpTableOfContentsProps) {
+  const { t } = useTranslation();
   const [toc, setToc] = useState<TocItem[]>([]);
   const [activeId, setActiveId] = useState("");
   const observerRef = useRef<IntersectionObserver | null>(null);

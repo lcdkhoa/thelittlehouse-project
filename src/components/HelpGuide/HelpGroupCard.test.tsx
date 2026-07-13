@@ -16,11 +16,9 @@ const stubGroup: HelpGroupMeta = {
   status: "comingSoon",
 };
 
-const t = (key: string) => key;
-
 describe("<HelpGroupCard />", () => {
   it("links to the group's route and shows its resolved title/description", () => {
-    renderWithProviders(<HelpGroupCard group={readyGroup} locale="en" t={t} />);
+    renderWithProviders(<HelpGroupCard group={readyGroup} />, { locale: "en" });
     const link = screen.getByRole("link");
     expect(link).toHaveAttribute("href", "/help/getStarted");
     expect(screen.getByText("Getting started")).toBeInTheDocument();
@@ -28,12 +26,12 @@ describe("<HelpGroupCard />", () => {
   });
 
   it("shows a coming-soon chip only for comingSoon groups", () => {
-    renderWithProviders(<HelpGroupCard group={stubGroup} locale="en" t={t} />);
-    expect(screen.getByText("help.comingSoon")).toBeInTheDocument();
+    renderWithProviders(<HelpGroupCard group={stubGroup} />, { locale: "en" });
+    expect(screen.getByText("Coming soon")).toBeInTheDocument();
   });
 
   it("does not show the coming-soon chip for ready groups", () => {
-    renderWithProviders(<HelpGroupCard group={readyGroup} locale="en" t={t} />);
-    expect(screen.queryByText("help.comingSoon")).not.toBeInTheDocument();
+    renderWithProviders(<HelpGroupCard group={readyGroup} />, { locale: "en" });
+    expect(screen.queryByText("Coming soon")).not.toBeInTheDocument();
   });
 });

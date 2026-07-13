@@ -5,19 +5,20 @@ import { usePathname } from "next/navigation";
 import { Box, Stack, Typography } from "@mui/material";
 import { GROUP_ICONS } from "./groupIcons";
 import { resolveLocale } from "@/utils/resolve-locale";
+import { useTranslation } from "@/contexts/LocaleContext";
 import type { HelpGroupMeta } from "@/lib/help-content";
-import type { Locale } from "@/i18n/config";
-import type { Translator } from "@/i18n";
 
 interface HelpSidebarNavProps {
   groups: HelpGroupMeta[];
-  locale: Locale;
-  t: Translator;
 }
 
+// Resolves its own `t`/`locale` via `useTranslation()` rather than taking them
+// as props: this component is rendered from a Server Component layout, and a
+// function (unlike plain data) can't cross the server→client prop boundary.
 /** Persistent left nav across every /help route. Hidden below `md`; `HelpMobileNav` covers small screens. */
-export default function HelpSidebarNav({ groups, locale, t }: HelpSidebarNavProps) {
+export default function HelpSidebarNav({ groups }: HelpSidebarNavProps) {
   const pathname = usePathname();
+  const { t, locale } = useTranslation();
 
   return (
     <Box
