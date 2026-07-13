@@ -16,6 +16,12 @@ export interface GrantInput {
   purchasedTier: string;
   purchasedMonthly: number; // MONTH price of purchased plan
   interval: string; // "MONTH" | "YEAR"
+  /**
+   * Override the purchased term length in days. Used by admin grants, which are
+   * priced in whole months (1/3/6/12) rather than the two purchasable intervals.
+   * When omitted, the term comes from TERM_DAYS[interval] as before.
+   */
+  termDays?: number;
   ranks: Record<string, number>; // tier → rank
 }
 export interface GrantResult {
@@ -73,7 +79,7 @@ function isActive(input: GrantInput): boolean {
 
 /** Compute the (tier, expiresAt) a paid order grants. */
 export function computeGrant(input: GrantInput): GrantResult {
-  const purchasedDays = TERM_DAYS[input.interval];
+  const purchasedDays = input.termDays ?? TERM_DAYS[input.interval];
   if (!purchasedDays) throw new Error(`Unknown interval: ${input.interval}`);
 
   if (!isActive(input)) {
