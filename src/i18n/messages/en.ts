@@ -1742,6 +1742,22 @@ export const en: Messages = {
       link: "Gradebook",
       student: "Student",
       average: "Average",
+      // Proctoring report (D-182).
+      integrity: {
+        low: "Normal",
+        medium: "Worth a look",
+        high: "Unusual",
+        title: "Integrity report",
+        away: "{count} times away · {duration} total",
+        copies: "{count} copies",
+        pledges: "{count} pledges required",
+        timeline: "Timeline",
+        perQuestion: "Time per question",
+        question: "Question {index}",
+        noEvents: "No time away from the screen.",
+        disclaimer:
+          "These are signals, not proof. A student can use another device without this being recorded.",
+      },
       export: "Export CSV",
       empty: "No students are enrolled in this course yet.",
     },

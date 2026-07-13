@@ -70,6 +70,7 @@ describe("buildGradebook", () => {
     prismaMock.quizAttempt.groupBy.mockResolvedValue([
       { userId: "u1", lessonId: "lq", _max: { score: 80 } },
     ]);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
     prismaMock.submission.findMany.mockResolvedValue([
       { userId: "u1", assignmentId: "a1", grade: 45, status: "GRADED" },
     ]);
@@ -77,7 +78,8 @@ describe("buildGradebook", () => {
     const gb = await buildGradebook("c1");
     expect(gb.totalStudents).toBe(1);
     const row = gb.students[0];
-    expect(row.cells.lq).toEqual({ score: 80 });
+    // A non-proctored quiz carries no report.
+    expect(row.cells.lq).toEqual({ score: 80, integrity: null, questionTimes: null });
     expect(row.cells.la).toEqual({ score: 45, status: "GRADED" });
   });
 
@@ -91,6 +93,65 @@ describe("buildGradebook", () => {
     const gb = await buildGradebook("c1");
     expect(gb.items).toEqual([]);
     expect(gb.students[0].cells).toEqual({});
+  });
+
+  // ── Proctoring reports (D-182) ──
+  function armProctoredCourse() {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "lq",
+        title: "Quiz",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+    ]);
+    prismaMock.enrollment.count.mockResolvedValue(1);
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
+    ]);
+    prismaMock.quizAttempt.groupBy.mockResolvedValue([
+      { userId: "u1", lessonId: "lq", _max: { score: 90 } },
+    ]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+  }
+
+  it("attaches the integrity report from the learner's LATEST graded attempt", async () => {
+    armProctoredCourse();
+    // The route orders newest-first, so the high-risk attempt comes back first even
+    // though the learner's BEST score came from the earlier clean one.
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      {
+        userId: "u1",
+        lessonId: "lq",
+        integrity: { risk: "high", awayCount: 4, copyCount: 6 },
+        questionTimes: { q1: 3_000 },
+      },
+      {
+        userId: "u1",
+        lessonId: "lq",
+        integrity: { risk: "low", awayCount: 0, copyCount: 0 },
+        questionTimes: { q1: 90_000 },
+      },
+    ]);
+
+    const gb = await buildGradebook("c1");
+    const cell = gb.students[0].cells.lq;
+    expect(cell.integrity).toMatchObject({ risk: "high", awayCount: 4 });
+    expect(cell.questionTimes).toEqual({ q1: 3_000 });
+  });
+
+  it("leaves integrity null for a non-proctored quiz", async () => {
+    armProctoredCourse();
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1");
+    const cell = gb.students[0].cells.lq;
+    expect(cell.score).toBe(90);
+    expect(cell.integrity).toBeNull();
+    expect(cell.questionTimes).toBeNull();
   });
 });
 

@@ -1722,6 +1722,22 @@ export const vi = {
       link: "Sổ điểm",
       student: "Học viên",
       average: "Trung bình",
+      // Proctoring report (D-182).
+      integrity: {
+        low: "Bình thường",
+        medium: "Cần để ý",
+        high: "Bất thường",
+        title: "Báo cáo tính toàn vẹn",
+        away: "{count} lần rời màn hình · tổng {duration}",
+        copies: "{count} lần sao chép",
+        pledges: "{count} lần phải gõ cam kết",
+        timeline: "Dòng thời gian",
+        perQuestion: "Thời gian từng câu",
+        question: "Câu {index}",
+        noEvents: "Không có lần rời màn hình nào.",
+        disclaimer:
+          "Đây là tín hiệu, không phải bằng chứng. Học sinh có thể dùng thiết bị khác mà hệ thống không ghi nhận được.",
+      },
       export: "Xuất CSV",
       empty: "Chưa có học viên nào ghi danh.",
     },
