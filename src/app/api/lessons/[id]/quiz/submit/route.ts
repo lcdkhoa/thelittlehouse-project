@@ -8,9 +8,7 @@ import { getLimit, requireWithin } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
-import { gradeChart, type ChartData } from "@/lib/chart-question";
-import { gradeClassification, type ClassificationData } from "@/lib/classification-question";
-import { gradeGroup, groupAnswerKey, type GroupData } from "@/lib/group-question";
+import { gradeQuestion } from "@/lib/quiz-grade";
 import { isExamQuiz, parseServed } from "@/lib/quiz-exam";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { summarizeIntegrity, type ProctorReport } from "@/lib/quiz-proctor";
@@ -69,147 +67,15 @@ export async function POST(req: NextRequest, { params }: Params) {
       gradableQuestions = quiz.questions.filter((q) => servedIds.has(q.id));
     }
 
+    // Per-question grading is shared with the in-video checkpoint route
+    // (/quiz/check) so every question type grades identically on both paths.
     let totalPoints = 0;
     let earned = 0;
-    const norm = (s: string) => s.trim().toLowerCase();
     const results = gradableQuestions.map((q) => {
       totalPoints += q.points;
-      const given = answers[q.id] ?? [];
-      const data = (q.data ?? {}) as {
-        blanks?: { accept: string[] }[];
-        pairs?: { left: string; right: string }[];
-        matchPartial?: boolean;
-        chart?: ChartData;
-        classification?: ClassificationData;
-        group?: GroupData;
-      };
-
-      // Fill-in-the-blank: every blank must match one of its accepted answers
-      // (case-insensitive, trimmed). All-or-nothing for the question's points.
-      if (q.type === "FILL_BLANK") {
-        const blanks = data.blanks ?? [];
-        const correct =
-          blanks.length > 0 &&
-          blanks.every((b, i) => b.accept.some((x) => norm(x) === norm(given[i] ?? "")));
-        const got = correct ? q.points : 0;
-        earned += got;
-        return {
-          questionId: q.id,
-          correct,
-          earned: got,
-          points: q.points,
-          correctOptionIds: [] as string[],
-          correctBlanks: blanks.map((b) => b.accept),
-          explanation: q.explanation,
-        };
-      }
-
-      // Matching: answer[i] is the chosen right for left/pair i. Teacher picks
-      // partial (per-pair credit) or all-or-nothing.
-      if (q.type === "MATCHING") {
-        const pairs = data.pairs ?? [];
-        const correctCount = pairs.filter((p, i) => norm(given[i] ?? "") === norm(p.right)).length;
-        const allCorrect = pairs.length > 0 && correctCount === pairs.length;
-        const got = data.matchPartial
-          ? pairs.length
-            ? (q.points * correctCount) / pairs.length
-            : 0
-          : allCorrect
-            ? q.points
-            : 0;
-        earned += got;
-        return {
-          questionId: q.id,
-          correct: allCorrect,
-          earned: got,
-          points: q.points,
-          correctOptionIds: [] as string[],
-          correctPairs: pairs,
-          explanation: q.explanation,
-        };
-      }
-
-      // Interactive chart (D-141): answers[qid][i] is a JSON-encoded part
-      // {"label","values"}. Cell-based grading (values ± tolerance, labels by
-      // content) lives in the pure helper; partial credit per the teacher config.
-      if (q.type === "CHART" && data.chart) {
-        const g = gradeChart(data.chart, given);
-        const got = q.points * g.fraction;
-        earned += got;
-        return {
-          questionId: q.id,
-          correct: g.correct,
-          earned: got,
-          points: q.points,
-          correctOptionIds: [] as string[],
-          // Answer key for the review overlay (correct vs given).
-          correctChart: {
-            kind: data.chart.kind,
-            series: data.chart.series,
-            xLabels: data.chart.xLabels ?? null,
-            tolerance: data.chart.tolerance ?? 2,
-          },
-          explanation: q.explanation,
-        };
-      }
-
-      // Classification (D-175): answers[qid][i] is a JSON-encoded placement
-      // {"card","cat"}. Card-based grading; partial credit per teacher config.
-      if (q.type === "CLASSIFICATION" && data.classification) {
-        const g = gradeClassification(data.classification, given);
-        const got = q.points * g.fraction;
-        earned += got;
-        return {
-          questionId: q.id,
-          correct: g.correct,
-          earned: got,
-          points: q.points,
-          correctOptionIds: [] as string[],
-          // Answer key for the review overlay (each card's correct category).
-          correctClassification: {
-            categories: data.classification.categories,
-            cards: data.classification.cards.map((c) => ({ id: c.id, categoryId: c.categoryId })),
-          },
-          explanation: q.explanation,
-        };
-      }
-
-      // Group (D-175): a composite of heterogeneous children. Each child's answers
-      // live under the composite wire key "<qid>::<childId>"; grade per-child and
-      // sum. q.points was stored as Σ child points (see the PUT route), so the
-      // top-of-loop `totalPoints += q.points` is already the group's total.
-      if (q.type === "GROUP" && data.group) {
-        const g = gradeGroup(data.group, (childId) => answers[groupAnswerKey(q.id, childId)] ?? []);
-        earned += g.earned;
-        return {
-          questionId: q.id,
-          correct: g.correct,
-          earned: g.earned,
-          points: q.points,
-          correctOptionIds: [] as string[],
-          group: { children: g.children },
-          explanation: q.explanation,
-        };
-      }
-
-      // Choice types: selected option ids must equal the correct set.
-      const correctIds = q.options
-        .filter((o) => o.isCorrect)
-        .map((o) => o.id)
-        .sort();
-      const selected = [...given].sort();
-      const correct =
-        correctIds.length === selected.length && correctIds.every((cid, i) => cid === selected[i]);
-      const got = correct ? q.points : 0;
-      earned += got;
-      return {
-        questionId: q.id,
-        correct,
-        earned: got,
-        points: q.points,
-        correctOptionIds: correctIds,
-        explanation: q.explanation,
-      };
+      const grade = gradeQuestion(q, answers);
+      earned += grade.earned;
+      return grade;
     });
 
     const score = totalPoints > 0 ? Math.round((earned / totalPoints) * 100) : 0;

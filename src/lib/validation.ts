@@ -594,11 +594,14 @@ export const quizSubmitSchema = z.object({
 });
 
 // Single in-video checkpoint check (D-143): grade one question mid-video so a
-// required checkpoint can block playback on a wrong answer. Choice answers only
-// (the checkpoint dialog renders choice/true-false types).
+// required checkpoint can block playback on a wrong answer. `answers` is the
+// question's own answer array (option ids, typed blanks, encoded chart parts, …);
+// a GROUP checkpoint additionally sends its children under `groupAnswers`, keyed
+// by the composite "<qid>::<childId>".
 export const quizCheckSchema = z.object({
   questionId: z.string().min(1, "questionId is required"),
   answers: z.array(z.string()).max(50),
+  groupAnswers: z.record(z.string(), z.array(z.string()).max(50)).optional(),
 });
 
 // ─── Question bank (Phase 12, D-137) ──────────────────────────────────────────
