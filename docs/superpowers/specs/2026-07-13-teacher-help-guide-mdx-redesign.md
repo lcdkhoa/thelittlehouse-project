@@ -74,10 +74,14 @@ convention):
 ---
 title: { en: "Getting started", vi: "Bắt đầu" }
 description: { en: "Create your first course and invite students.", vi: "..." }
-icon: "RocketLaunchOutlined" # MUI icon name — same key space as groupIcons.ts
-order: 1
+status: comingSoon # optional — omit for a fully-written group; present → "Coming soon" chip
 ---
 ```
+
+Icon and display order stay **code-owned**, not duplicated into frontmatter: `groupIcons.ts`
+already maps slug → MUI icon (unchanged), and a fixed `HELP_GROUP_ORDER` array in
+`help-content.ts` drives sort order — the same "display metadata is code-owned" pattern this
+codebase already uses for feature categories (`src/configs/features.ts`).
 
 **Body** — one `## H2` per topic, each topic's prose duplicated per locale:
 
