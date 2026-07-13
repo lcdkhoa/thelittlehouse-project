@@ -1125,6 +1125,14 @@ const hexColor = z
   .trim()
   .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/, "must be a hex color");
 
+// PUT /api/courses/[id]/proctor (D-182). `pledgeText` is retyped by the learner,
+// so keep it short enough to be typeable and long enough to be deliberate.
+export const proctorConfigSchema = z.object({
+  enabled: z.boolean(),
+  awayGraceSeconds: z.number().int().min(5).max(600),
+  pledgeText: z.string().trim().min(4).max(120),
+});
+
 export const CERT_LANGS = ["vi", "en"] as const;
 export const CERT_MODES = ["builtin", "custom"] as const;
 
