@@ -3,6 +3,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
+import { gradeQuestion, isChoiceType } from "@/lib/quiz-grade";
 import { quizCheckSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const { questionId, answers } = quizCheckSchema.parse(await req.json());
+    const { questionId, answers, groupAnswers } = quizCheckSchema.parse(await req.json());
 
     const question = await prisma.question.findFirst({
       where: { id: questionId, quiz: { lessonId: id }, atSeconds: { not: null } },
@@ -33,19 +34,20 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     if (!question) return jsonError(404, "Checkpoint question not found");
 
-    // Choice grading, same comparison as /quiz/submit: the selected option-id
-    // set must equal the correct set. Non-choice types never appear as
-    // checkpoints (the checkpoint dialog renders choice/true-false only).
-    if (question.options.length === 0) {
+    // A choice question with no options has no answer key to compare against —
+    // grading it would vacuously "pass" (empty selection === empty correct set).
+    if (isChoiceType(question.type) && question.options.length === 0) {
       return jsonError(400, "This question type cannot be checked mid-video");
     }
-    const correctIds = question.options
-      .filter((o) => o.isCorrect)
-      .map((o) => o.id)
-      .sort();
-    const selected = [...answers].sort();
-    const correct =
-      correctIds.length === selected.length && correctIds.every((cid, i) => cid === selected[i]);
+
+    // Grade with the SAME helper as /quiz/submit, so a checkpoint of any type
+    // (fill-blank, matching, chart, classification, group, …) is judged exactly
+    // as it will be at final submission. A GROUP reads its children out of the
+    // composite-keyed map, hence the merge.
+    const { correct } = gradeQuestion(question, {
+      [question.id]: answers,
+      ...(groupAnswers ?? {}),
+    });
 
     return jsonOk({ correct });
   } catch (error) {

@@ -47,10 +47,25 @@ const gate = {
 
 const checkpointQuestion = {
   id: "que1",
+  type: "SINGLE_CHOICE",
+  points: 1,
+  data: null,
   options: [
     { id: "o1", isCorrect: true },
     { id: "o2", isCorrect: false },
   ],
+};
+
+// A fill-in-the-blank checkpoint: two blanks, each with accepted variants. The
+// teacher can timestamp one of these, so the route must grade it (it used to 400).
+const fillBlankQuestion = {
+  id: "que1",
+  type: "FILL_BLANK",
+  points: 10,
+  data: {
+    blanks: [{ accept: ["500", "năm trăm"] }, { accept: ["270", "hai trăm bảy mươi"] }],
+  },
+  options: [],
 };
 
 beforeEach(() => {
@@ -92,13 +107,99 @@ describe("POST /api/lessons/[id]/quiz/check", () => {
     expect(res.status).toBe(404);
   });
 
-  it("400 when the question has no options (non-choice type)", async () => {
+  it("400 when a CHOICE question has no options (nothing to grade against)", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
     mockedGetLessonGate.mockResolvedValue(gate as never);
-    prismaMock.question.findFirst.mockResolvedValue({ id: "que1", options: [] });
+    prismaMock.question.findFirst.mockResolvedValue({
+      id: "que1",
+      type: "SINGLE_CHOICE",
+      points: 1,
+      data: null,
+      options: [],
+    });
 
     const res = await POST(makeReq({ questionId: "que1", answers: [] }), params);
     expect(res.status).toBe(400);
+  });
+
+  // Regression: a FILL_BLANK (or any non-choice) checkpoint used to be rejected
+  // outright — the route assumed only choice types could be timestamped, so a
+  // required fill-in-the-blank checkpoint hard-blocked the video.
+  it("grades a FILL_BLANK checkpoint as correct when every blank matches", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.question.findFirst.mockResolvedValue(fillBlankQuestion);
+
+    const res = await POST(makeReq({ questionId: "que1", answers: ["500", "270"] }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { correct: true } });
+  });
+
+  it("accepts a FILL_BLANK variant answer (case-insensitive, trimmed)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.question.findFirst.mockResolvedValue(fillBlankQuestion);
+
+    const res = await POST(
+      makeReq({ questionId: "que1", answers: [" Năm Trăm ", "hai trăm bảy mươi"] }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.correct).toBe(true);
+  });
+
+  it("grades a FILL_BLANK checkpoint as wrong when a blank misses", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.question.findFirst.mockResolvedValue(fillBlankQuestion);
+
+    const res = await POST(makeReq({ questionId: "que1", answers: ["500", "999"] }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.correct).toBe(false);
+  });
+
+  it("grades a GROUP checkpoint from its composite-keyed child answers", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.question.findFirst.mockResolvedValue({
+      id: "grp1",
+      type: "GROUP",
+      points: 2,
+      data: {
+        group: {
+          children: [
+            {
+              id: "c1",
+              type: "FILL_BLANK",
+              prompt: "…",
+              points: 2,
+              data: { blanks: [{ accept: ["42"] }] },
+              options: [],
+            },
+          ],
+        },
+      },
+      options: [],
+    });
+
+    const res = await POST(
+      makeReq({
+        questionId: "grp1",
+        answers: [],
+        groupAnswers: { "grp1::c1": ["42"] },
+      }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.correct).toBe(true);
   });
 
   it("400 when the body is invalid (zod)", async () => {

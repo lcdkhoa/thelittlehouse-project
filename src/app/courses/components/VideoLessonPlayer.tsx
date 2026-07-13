@@ -1,22 +1,21 @@
 "use client";
 
-import {
-  Box,
-  Checkbox,
-  FormControlLabel,
-  MenuItem,
-  Radio,
-  Stack,
-  Typography,
-  Fade,
-} from "@mui/material";
+import { Box, Stack, Fade } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
-import ModernTextField from "@/components/ModernTextField";
+import { encodeChartAnswerPart } from "@/lib/chart-question";
+import { groupAnswerKey } from "@/lib/group-question";
 import { useTranslation } from "@/contexts/LocaleContext";
+import QuizQuestionItem, {
+  initialChartParts,
+  normalizeGroupChildren,
+  publicChart,
+  unansweredKey,
+  type Question,
+} from "./QuizQuestionItem";
 
 // Grace applied to the watch threshold so a "100%" target is actually reachable:
 // sampled player time lags the true duration by a few tenths of a second.
@@ -122,21 +121,48 @@ interface Controller extends PlayerControls {
   destroy(): void;
 }
 
-interface Option {
-  id: string;
-  text: string;
-}
-interface Question {
-  id: string;
-  prompt: string;
-  type: string;
-  atSeconds: number | null;
-  options: Option[];
-}
+/**
+ * An in-video checkpoint question. The shape is the shared `Question` (rendered by
+ * the shared QuizQuestionItem, so media / MathText / every question type work here
+ * exactly as on the quiz page) plus the timestamp that makes it a checkpoint.
+ */
+type CheckpointQuestion = Question & { atSeconds: number | null };
+
 interface SubmitResult {
   score: number;
   passed: boolean;
   passingScore: number;
+}
+
+/** Stable empty array so the memoized item doesn't see a new `selected` each render. */
+const EMPTY_ANSWERS: string[] = [];
+
+/** Types whose widgets (drag-and-drop, charts, matching grids) need a wider dialog. */
+const RICH_TYPES = new Set(["MATCHING", "CHART", "CLASSIFICATION", "GROUP"]);
+
+/**
+ * One question's answers in wire form: the `:false` markers stripped (a UI-only
+ * encoding for an unticked true/false statement — the grader reads absence as false),
+ * and an untouched CHART serialized from its starting parts, since the initial chart
+ * IS the learner's answer unless they move it.
+ */
+function answersFor(q: Question, answers: Record<string, string[]>): string[] {
+  const own = (answers[q.id] ?? []).filter((a) => !a.endsWith(":false"));
+  if (q.type === "CHART" && own.length === 0) {
+    const pub = publicChart(q.data);
+    if (pub) return initialChartParts(pub).map(encodeChartAnswerPart);
+  }
+  return own;
+}
+
+/** A GROUP's children answer under "<qid>::<childId>" — collect them for the wire. */
+function groupAnswersFor(q: Question, answers: Record<string, string[]>): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const child of normalizeGroupChildren(q.data?.group?.children)) {
+    const key = groupAnswerKey(q.id, child.id);
+    out[key] = (answers[key] ?? []).filter((a) => !a.endsWith(":false"));
+  }
+  return out;
 }
 
 /**
@@ -196,11 +222,11 @@ export default function VideoLessonPlayer({
     onControllerReadyRef.current = onControllerReady;
   }, [onControllerReady]);
 
-  const [questions, setQuestions] = useState<Question[]>([]);
+  const [questions, setQuestions] = useState<CheckpointQuestion[]>([]);
   const [required, setRequired] = useState(true);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
   const [answered, setAnswered] = useState<Set<string>>(new Set());
-  const [activeQ, setActiveQ] = useState<Question | null>(null);
+  const [activeQ, setActiveQ] = useState<CheckpointQuestion | null>(null);
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [quizPassed, setQuizPassed] = useState(false);
@@ -283,7 +309,7 @@ export default function VideoLessonPlayer({
         const res = await fetch(`/api/lessons/${lessonId}/quiz`);
         const json = await res.json();
         if (active && res.ok && json.success && json.data) {
-          const qs: Question[] = [...json.data.questions].sort(
+          const qs: CheckpointQuestion[] = [...json.data.questions].sort(
             (a, b) => (a.atSeconds ?? Infinity) - (b.atSeconds ?? Infinity),
           );
           setQuestions(qs);
@@ -329,6 +355,13 @@ export default function VideoLessonPlayer({
       const cleanedAnswers: Record<string, string[]> = {};
       for (const [qid, opts] of Object.entries(answersRef.current)) {
         cleanedAnswers[qid] = opts.filter((opt) => !opt.endsWith(":false"));
+      }
+      // An untouched CHART answer still IS an answer (the starting chart):
+      // serialize its current parts so grading sees them.
+      for (const q of questionsRef.current) {
+        if (q.type !== "CHART" || (cleanedAnswers[q.id] ?? []).length > 0) continue;
+        const pub = publicChart(q.data);
+        if (pub) cleanedAnswers[q.id] = initialChartParts(pub).map(encodeChartAnswerPart);
       }
 
       const res = await fetch(
@@ -609,18 +642,62 @@ export default function VideoLessonPlayer({
     };
   }, [kind, url]);
 
-  const select = (q: Question, optionId: string) => {
+  // Answer-state helpers matching QuizQuestionItem's contract (same semantics as
+  // QuizRunner's, minus the localStorage draft — a checkpoint is answered in place).
+  const select = useCallback(
+    (q: Question, optionId: string, trueFalseVal?: "true" | "false" | "") => {
+      setAnswers((prev) => {
+        const cur = prev[q.id] ?? [];
+        let updated: Record<string, string[]>;
+        if (q.type === "TRUE_FALSE") {
+          const filtered = cur.filter((x) => x !== optionId && x !== optionId + ":false");
+          if (trueFalseVal === "true") {
+            filtered.push(optionId);
+          } else if (trueFalseVal === "false") {
+            filtered.push(optionId + ":false");
+          }
+          updated = { ...prev, [q.id]: filtered };
+        } else if (q.type === "MULTIPLE_CHOICE") {
+          updated = {
+            ...prev,
+            [q.id]: cur.includes(optionId) ? cur.filter((x) => x !== optionId) : [...cur, optionId],
+          };
+        } else {
+          updated = { ...prev, [q.id]: [optionId] };
+        }
+        answersRef.current = updated;
+        return updated;
+      });
+    },
+    [],
+  );
+
+  // Indexed answers for FILL_BLANK (per blank) and MATCHING (per left item).
+  const setIndexed = useCallback((q: Question, index: number, value: string) => {
     setAnswers((prev) => {
-      const cur = prev[q.id] ?? [];
-      if (q.type === "MULTIPLE_CHOICE") {
-        return {
-          ...prev,
-          [q.id]: cur.includes(optionId) ? cur.filter((x) => x !== optionId) : [...cur, optionId],
-        };
-      }
-      return { ...prev, [q.id]: [optionId] };
+      const cur = [...(prev[q.id] ?? [])];
+      while (cur.length <= index) cur.push("");
+      cur[index] = value;
+      const updated = { ...prev, [q.id]: cur };
+      answersRef.current = updated;
+      return updated;
     });
-  };
+  }, []);
+
+  // Replace the whole answer array under an arbitrary key. CHART/CLASSIFICATION
+  // serialize all parts at once (key = question id); GROUP children use "<qid>::<childId>".
+  const setByKey = useCallback((key: string, values: string[]) => {
+    setAnswers((prev) => {
+      const updated = { ...prev, [key]: values };
+      answersRef.current = updated;
+      return updated;
+    });
+  }, []);
+
+  const setWhole = useCallback(
+    (q: Question, values: string[]) => setByKey(q.id, values),
+    [setByKey],
+  );
 
   const [dialogError, setDialogError] = useState<string | null>(null);
 
@@ -652,20 +729,12 @@ export default function VideoLessonPlayer({
 
   const confirmAnswer = async () => {
     if (!activeQ) return;
-    const selected = answers[activeQ.id] ?? [];
-    if (activeQ.type === "TRUE_FALSE") {
-      const allAnswered = activeQ.options.every(
-        (o) => selected.includes(o.id) || selected.includes(o.id + ":false"),
-      );
-      if (!allAnswered) {
-        setDialogError(t("courses.quiz.unansweredTrueFalseError"));
-        return;
-      }
-    } else {
-      if (selected.length === 0) {
-        setDialogError(t("courses.quiz.unansweredError"));
-        return;
-      }
+    // Per-type completeness, shared with the quiz page (a FILL_BLANK needs every
+    // blank typed, a GROUP every child done, …) — not just "an option is picked".
+    const missing = unansweredKey(activeQ, answers);
+    if (missing) {
+      setDialogError(t(missing));
+      return;
     }
 
     setDialogError(null);
@@ -682,7 +751,11 @@ export default function VideoLessonPlayer({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             questionId: activeQ.id,
-            answers: selected.filter((opt) => !opt.endsWith(":false")),
+            answers: answersFor(activeQ, answers),
+            // A GROUP's children answer under composite keys, so they ride separately.
+            ...(activeQ.type === "GROUP"
+              ? { groupAnswers: groupAnswersFor(activeQ, answers) }
+              : {}),
           }),
         });
         const json = await res.json();
@@ -856,7 +929,7 @@ export default function VideoLessonPlayer({
       <ModernDialog
         open={activeQ !== null}
         onClose={() => {}}
-        maxWidth="sm"
+        maxWidth={RICH_TYPES.has(activeQ?.type ?? "") ? "md" : "sm"}
         title={t("courses.video.checkpointTitle")}
         showClose={false}
         footer={
@@ -872,7 +945,7 @@ export default function VideoLessonPlayer({
             ) : null}
             <ModernButton
               buttonVariant="primary"
-              disabled={!activeQ || (answers[activeQ.id]?.length ?? 0) === 0 || submitting}
+              disabled={!activeQ || submitting || unansweredKey(activeQ, answers) !== null}
               onClick={confirmAnswer}
             >
               {t(gradedCheckpoint ? "courses.video.answer" : "courses.video.continue")}
@@ -887,92 +960,25 @@ export default function VideoLessonPlayer({
               {!isAuthenticated ? (
                 <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
               ) : null}
-              <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                {activeQ.prompt}
-              </Typography>
-              {activeQ.type === "TRUE_FALSE" ? (
-                <Stack spacing={1.5} sx={{ mt: 1 }}>
-                  {activeQ.options.map((o) => {
-                    const selected = answers[activeQ.id] ?? [];
-                    let currentValue = "";
-                    if (selected.includes(o.id)) {
-                      currentValue = "true";
-                    } else if (selected.includes(o.id + ":false")) {
-                      currentValue = "false";
-                    }
-
-                    return (
-                      <Stack
-                        key={o.id}
-                        direction="row"
-                        sx={{
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          gap: 2,
-                          py: 0.5,
-                        }}
-                      >
-                        <Typography variant="body2" sx={{ flex: 1 }}>
-                          {o.text}
-                        </Typography>
-                        <ModernTextField
-                          select
-                          value={currentValue}
-                          disabled={submitting}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setAnswers((prev) => {
-                              const cur = prev[activeQ.id] ?? [];
-                              const filtered = cur.filter(
-                                (x) => x !== o.id && x !== o.id + ":false",
-                              );
-                              if (val === "true") {
-                                filtered.push(o.id);
-                              } else if (val === "false") {
-                                filtered.push(o.id + ":false");
-                              }
-                              const updated = { ...prev, [activeQ.id]: filtered };
-                              answersRef.current = updated;
-                              return updated;
-                            });
-                          }}
-                          sx={{ minWidth: 120 }}
-                          size="small"
-                        >
-                          <MenuItem value="">{t("courses.quiz.selectPlaceholder")}</MenuItem>
-                          <MenuItem value="true">{t("courses.quiz.true")}</MenuItem>
-                          <MenuItem value="false">{t("courses.quiz.false")}</MenuItem>
-                        </ModernTextField>
-                      </Stack>
-                    );
-                  })}
-                </Stack>
-              ) : (
-                activeQ.options.map((o) => {
-                  const checked = (answers[activeQ.id] ?? []).includes(o.id);
-                  return (
-                    <FormControlLabel
-                      key={o.id}
-                      control={
-                        activeQ.type === "MULTIPLE_CHOICE" ? (
-                          <Checkbox
-                            checked={checked}
-                            disabled={submitting}
-                            onChange={() => select(activeQ, o.id)}
-                          />
-                        ) : (
-                          <Radio
-                            checked={checked}
-                            disabled={submitting}
-                            onChange={() => select(activeQ, o.id)}
-                          />
-                        )
-                      }
-                      label={o.text}
-                    />
-                  );
-                })
-              )}
+              {/* The SAME renderer as the quiz page, so prompt/answer media, MathText
+                  and every question type (fill-blank, matching, chart, classification,
+                  group) work here too. `result` stays null: a checkpoint is graded via
+                  /quiz/check, which never reveals the answer key mid-video. */}
+              <QuizQuestionItem
+                q={activeQ}
+                qi={questions.findIndex((x) => x.id === activeQ.id)}
+                selected={answers[activeQ.id] ?? EMPTY_ANSWERS}
+                r={undefined}
+                disabled={submitting}
+                select={select}
+                setIndexed={setIndexed}
+                setWhole={setWhole}
+                setByKey={setByKey}
+                answers={answers}
+                t={t}
+                result={null}
+                container="plain"
+              />
             </Stack>
           </Fade>
         ) : null}
