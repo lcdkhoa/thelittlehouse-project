@@ -207,6 +207,17 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Authoring,
   },
+  // Whether a course may run proctored quizzes (D-182): poisoned clipboard copies,
+  // tab-away tracking + a re-entry pledge, per-question timing, and a teacher
+  // integrity report. Config lives on CourseProctorConfig; resolved on the course
+  // OWNER's tier — a learner of any tier is proctored if the course enables it.
+  // Deterrence + evidence, never prevention (screenshots/second devices are undetectable).
+  quiz_proctoring: {
+    key: "quiz_proctoring",
+    type: "boolean",
+    default: false,
+    category: FeatureCategory.Teaching,
+  },
   // ── Phase 13: class & communication (owner-tier gates, D-139) ──
   // Whether a course announcement may ALSO be emailed to enrolled students (the
   // in-app bell announcement itself is free baseline). Gated when sendEmail=true.

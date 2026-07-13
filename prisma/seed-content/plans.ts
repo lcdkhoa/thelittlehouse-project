@@ -274,6 +274,16 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "quiz_proctoring",
+    name: "Giám sát bài kiểm tra",
+    category: "Giảng dạy",
+    icon: "PolicyOutlined",
+    order: 24,
+    valueType: "boolean",
+    enumOptions: [] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -306,6 +316,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     quiz_media: { enabled: true },
     interactive_classification: { enabled: true },
     question_groups: { enabled: true },
+    quiz_proctoring: { enabled: true },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -331,6 +342,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     interactive_chart: { enabled: true },
     interactive_classification: { enabled: true },
     question_groups: { enabled: true },
+    quiz_proctoring: { enabled: true },
     course_backup_restore: { enabled: true },
   },
 };

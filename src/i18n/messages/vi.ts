@@ -2040,6 +2040,7 @@ export const vi = {
       interactive_chart: "Biểu đồ tương tác (Tròn/Cột/Miền)",
       interactive_classification: "Câu hỏi kéo-thả phân loại",
       question_groups: "Câu hỏi nhóm (đề chung + nhiều bài con)",
+      quiz_proctoring: "Giám sát bài kiểm tra",
       announcement_email: "Gửi email thông báo lớp học",
       co_teachers_per_course: "Số trợ giảng mỗi khóa",
       live_sessions: "Lên lịch buổi học trực tuyến",

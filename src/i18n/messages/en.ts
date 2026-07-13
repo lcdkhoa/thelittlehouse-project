@@ -2076,6 +2076,7 @@ export const en: Messages = {
       interactive_chart: "Interactive chart questions (pie / bar / area)",
       interactive_classification: "Drag-and-drop classification questions",
       question_groups: "Question groups (shared stimulus + sub-exercises)",
+      quiz_proctoring: "Quiz proctoring",
       announcement_email: "Email announcements to students",
       co_teachers_per_course: "Co-teachers per course",
       live_sessions: "Schedule live sessions",
