@@ -1,19 +1,24 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Box, Stack, Typography } from "@mui/material";
 import { GROUP_ICONS } from "./groupIcons";
-import type { HelpGroup } from "@/configs/help-guide";
+import { resolveLocale } from "@/utils/resolve-locale";
+import type { HelpGroupMeta } from "@/lib/help-content";
+import type { Locale } from "@/i18n/config";
 import type { Translator } from "@/i18n";
 
 interface HelpSidebarNavProps {
-  groups: HelpGroup[];
+  groups: HelpGroupMeta[];
+  locale: Locale;
   t: Translator;
 }
 
-/**
- * Plain anchor links — no scrollspy/active-highlight in v1 (deferred, see
- * design spec §6 "Out of scope"). Hidden below `md`; `HelpMobileNav` covers
- * small screens instead.
- */
-export default function HelpSidebarNav({ groups, t }: HelpSidebarNavProps) {
+/** Persistent left nav across every /help route. Hidden below `md`; `HelpMobileNav` covers small screens. */
+export default function HelpSidebarNav({ groups, locale, t }: HelpSidebarNavProps) {
+  const pathname = usePathname();
+
   return (
     <Box
       component="nav"
@@ -31,12 +36,15 @@ export default function HelpSidebarNav({ groups, t }: HelpSidebarNavProps) {
     >
       <Stack component="ul" sx={{ listStyle: "none", m: 0, p: 0, gap: 0.25 }}>
         {groups.map((group) => {
-          const Icon = GROUP_ICONS[group.id];
+          const href = `/help/${group.slug}`;
+          const isActive = pathname === href;
+          const Icon = GROUP_ICONS[group.slug];
           return (
-            <Box component="li" key={group.id}>
+            <Box component="li" key={group.slug}>
               <Stack
-                component="a"
-                href={`#${group.id}`}
+                component={Link}
+                href={href}
+                aria-current={isActive ? "page" : undefined}
                 direction="row"
                 sx={{
                   alignItems: "center",
@@ -45,15 +53,16 @@ export default function HelpSidebarNav({ groups, t }: HelpSidebarNavProps) {
                   py: 1.125,
                   borderRadius: 1.5,
                   textDecoration: "none",
-                  color: "text.primary",
+                  color: isActive ? "primary.main" : "text.primary",
                   fontSize: 13.5,
-                  fontWeight: 600,
+                  fontWeight: isActive ? 800 : 600,
+                  bgcolor: isActive ? "action.selected" : "transparent",
                   "&:hover": { bgcolor: "action.hover" },
                 }}
               >
                 {Icon ? <Icon sx={{ fontSize: 18, opacity: 0.75 }} /> : null}
                 <Typography component="span" sx={{ fontSize: "inherit", fontWeight: "inherit" }}>
-                  {t(group.titleKey)}
+                  {resolveLocale(group.title, locale)}
                 </Typography>
               </Stack>
             </Box>
