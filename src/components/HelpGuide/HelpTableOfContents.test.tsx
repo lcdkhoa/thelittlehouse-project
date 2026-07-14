@@ -13,9 +13,6 @@ beforeAll(() => {
   vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
 });
 
-// `renderArticle` appends a plain DOM node outside React's tree (it stands in
-// for the server-rendered MDX body `HelpTableOfContents` scans on mount), so
-// RTL's automatic `cleanup()` never removes it — do that ourselves.
 afterEach(() => {
   document.querySelectorAll(".help-prose").forEach((el) => el.remove());
 });
@@ -36,11 +33,23 @@ describe("<HelpTableOfContents />", () => {
   });
 
   it("lists each h2/h3 found in the article, in document order", () => {
-    renderArticle('<h2 id="a">First topic</h2><h3 id="b">Sub topic</h3><h2 id="c">Second topic</h2>');
+    renderArticle(
+      '<h2 id="a">First topic</h2><h3 id="b">Sub topic</h3><h2 id="c">Second topic</h2>',
+    );
     renderWithProviders(<HelpTableOfContents />);
 
     const items = screen.getAllByRole("button");
     expect(items.map((el) => el.textContent)).toEqual(["First topic", "Sub topic", "Second topic"]);
+  });
+
+  it("indents an h3 under the h2 above it", () => {
+    renderArticle('<h2 id="a">First topic</h2><h3 id="b">Sub topic</h3>');
+    renderWithProviders(<HelpTableOfContents />);
+
+    expect(screen.getByRole("button", { name: "Sub topic" }).closest("li")).toHaveAttribute(
+      "data-level",
+      "3",
+    );
   });
 
   it("scrolls to the matching heading when a TOC entry is clicked", async () => {

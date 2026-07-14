@@ -1,25 +1,66 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { usePathname } from "next/navigation";
-import { renderWithProviders, screen } from "../../../test/render";
+import { renderWithProviders, screen, userEvent } from "../../../test/render";
 import HelpMobileNav from "./HelpMobileNav";
-import type { HelpGroupMeta } from "@/lib/help-content";
+import type { HelpNavCategory } from "@/lib/help-content";
 
-const groups: HelpGroupMeta[] = [
-  { slug: "getStarted", title: { en: "Getting started", vi: "Bắt đầu" }, description: { en: "d", vi: "d" }, status: "ready" },
-  { slug: "quiz", title: { en: "Quizzes", vi: "Quiz" }, description: { en: "d", vi: "d" }, status: "ready" },
+beforeAll(() => {
+  class FakeIntersectionObserver {
+    observe = vi.fn();
+    disconnect = vi.fn();
+    unobserve = vi.fn();
+  }
+  vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
+});
+
+const categories: HelpNavCategory[] = [
+  {
+    id: "start",
+    groups: [
+      {
+        slug: "getStarted",
+        title: { en: "Getting started", vi: "Bắt đầu" },
+        description: { en: "d", vi: "d" },
+        status: "ready",
+        sections: { en: [], vi: [] },
+      },
+    ],
+  },
 ];
 
 describe("<HelpMobileNav />", () => {
-  it("renders one link per group, pointing at its route", () => {
-    renderWithProviders(<HelpMobileNav groups={groups} />);
-    const links = screen.getAllByRole("link");
-    expect(links).toHaveLength(2);
-    expect(links[0]).toHaveAttribute("href", "/help/getStarted");
+  it("keeps the nav closed until the trigger is pressed", () => {
+    vi.mocked(usePathname).mockReturnValue("/help");
+    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, {
+      locale: "en",
+    });
+
+    expect(screen.queryByRole("link", { name: "Getting started" })).not.toBeInTheDocument();
   });
 
-  it("marks the current route's chip as active via aria-current", () => {
-    vi.mocked(usePathname).mockReturnValue("/help/quiz");
-    renderWithProviders(<HelpMobileNav groups={groups} />, { locale: "en" });
-    expect(screen.getByRole("link", { name: "Quizzes" })).toHaveAttribute("aria-current", "page");
+  it("opens the drawer with the full nav list", async () => {
+    vi.mocked(usePathname).mockReturnValue("/help");
+    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, {
+      locale: "en",
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Guide sections" }));
+
+    expect(screen.getByRole("link", { name: "Getting started" })).toHaveAttribute(
+      "href",
+      "/help/getStarted",
+    );
+    expect(screen.getByText("Start here")).toBeInTheDocument();
+  });
+
+  it("gives the drawer an accessible name", async () => {
+    vi.mocked(usePathname).mockReturnValue("/help");
+    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, {
+      locale: "en",
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Guide sections" }));
+
+    expect(screen.getByRole("dialog", { name: "Guide sections" })).toBeInTheDocument();
   });
 });
