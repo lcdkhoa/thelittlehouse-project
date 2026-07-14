@@ -45,6 +45,7 @@
  */
 import fs from "fs";
 import path from "path";
+import { pathToFileURL } from "url";
 import { chromium, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -172,10 +173,26 @@ ${body}
 `;
 }
 
-function writeManifests() {
-  fs.writeFileSync(IMAGE_SPOTS_FILE, serializeImageSpots(capturedSpots));
+/**
+ * Reads the currently-committed IMAGE_SPOTS so a single-locale run only
+ * replaces its OWN locale's keys — capturedSpots holds only this run's
+ * locale, so writing it out unmerged would silently erase every other
+ * locale's spotlight data (e.g. an `en` run deleting all `vi` entries).
+ */
+async function loadExistingSpots(): Promise<Record<string, ImageSpot[]>> {
+  if (!fs.existsSync(IMAGE_SPOTS_FILE)) return {};
+  const mod = (await import(pathToFileURL(IMAGE_SPOTS_FILE).href)) as {
+    IMAGE_SPOTS?: Record<string, ImageSpot[]>;
+  };
+  return mod.IMAGE_SPOTS ?? {};
+}
+
+async function writeManifests() {
+  const existingSpots = await loadExistingSpots();
+  const mergedSpots = { ...existingSpots, ...capturedSpots };
+  fs.writeFileSync(IMAGE_SPOTS_FILE, serializeImageSpots(mergedSpots));
   log(
-    `wrote ${Object.keys(capturedSpots).length} spot entries to ${path.relative(process.cwd(), IMAGE_SPOTS_FILE)}`,
+    `wrote ${Object.keys(mergedSpots).length} spot entries to ${path.relative(process.cwd(), IMAGE_SPOTS_FILE)} (${Object.keys(capturedSpots).length} from this run)`,
   );
 
   const keys = collectImageKeys(path.join(process.cwd(), "public/images/help"))
@@ -766,7 +783,7 @@ async function main() {
     await section("billing", () => captureBilling(page));
     await section("backup", () => captureBackup(page, courseUrl));
 
-    writeManifests();
+    await writeManifests();
     log("pipeline complete");
   } finally {
     await context.storageState({
