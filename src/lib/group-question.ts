@@ -28,6 +28,7 @@ import {
   type MediaKind,
   type PublicClassificationData,
 } from "@/lib/classification-question";
+import { answerMatches, containsMath } from "@/lib/math-answer";
 
 /** Child (leaf) types allowed inside a GROUP. */
 export const GROUP_CHILD_TYPES = [
@@ -107,6 +108,9 @@ export interface PublicLeafOption {
 export interface PublicLeafPayload {
   options?: PublicLeafOption[];
   blankCount?: number;
+  /** Per blank: does its answer key carry math? Drives the learner's math input
+   *  (D-183). Only the *shape* of the answer leaks, never its content. */
+  mathBlanks?: boolean[];
   lefts?: string[];
   leftsMedia?: (LeafPairMedia | null)[];
   rights?: string[];
@@ -141,7 +145,11 @@ function shuffle<T>(arr: T[]): T[] {
 export function stripLeaf(child: GroupChild): PublicLeafPayload {
   const d = child.data ?? {};
   if (child.type === "FILL_BLANK") {
-    return { blankCount: d.blanks?.length ?? 0 };
+    const blanks = d.blanks ?? [];
+    return {
+      blankCount: blanks.length,
+      mathBlanks: blanks.map((b) => b.accept.some(containsMath)),
+    };
   }
   if (child.type === "MATCHING") {
     const pairs = d.pairs ?? [];
@@ -221,9 +229,10 @@ export function gradeLeaf(child: GroupChild, given: string[]): LeafResult {
 
   if (child.type === "FILL_BLANK") {
     const blanks = d.blanks ?? [];
+    // Same matcher as a top-level FILL_BLANK: math-aware, else case-insensitive.
     const correct =
       blanks.length > 0 &&
-      blanks.every((b, i) => b.accept.some((x) => norm(x) === norm(given[i] ?? "")));
+      blanks.every((b, i) => b.accept.some((x) => answerMatches(x, given[i] ?? "")));
     return {
       ...base,
       correct,

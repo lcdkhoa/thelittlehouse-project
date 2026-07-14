@@ -1839,6 +1839,8 @@ export const vi = {
       blankVariantsLabel: "Biến thể chấp nhận (nếu có)",
       blankVariantPlaceholder: "Nhập biến thể…",
       addVariant: "Thêm biến thể",
+      blankMathHint:
+        "Đáp án có công thức → học viên sẽ nhập bằng ô công thức. Khi chấm, hệ thống bỏ qua khoảng trắng và coi \\frac, \\dfrac, \\tfrac là như nhau, nhưng vẫn phân biệt chữ hoa/thường.",
       blanksMatch: "{count} chỗ trống đã khớp với đề bài",
       pairsLabel: "Thiết lập cặp nối",
       pairsHint:

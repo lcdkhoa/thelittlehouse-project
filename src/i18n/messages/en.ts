@@ -1855,6 +1855,8 @@ export const en: Messages = {
       blankVariantsLabel: "Accepted variants",
       blankVariantPlaceholder: "Variant…",
       addVariant: "Add variant",
+      blankMathHint:
+        "This answer is a formula, so learners get a math input for this blank. Grading ignores spacing and treats \\frac, \\dfrac and \\tfrac alike, but stays case-sensitive.",
       blanksMatch: "{count} blank(s) match the prompt",
       pairsLabel: "Matching pairs",
       pairsHint: "Learners match each left item to its right item. Right items are shuffled.",

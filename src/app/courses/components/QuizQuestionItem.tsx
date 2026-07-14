@@ -9,8 +9,10 @@ import MathText from "@/components/BlockEditor/render/MathText";
 import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartInteractive";
 import PieBuilder from "@/components/quiz/ChartInteractive/PieBuilder";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
+import MathAnswerField from "@/components/quiz/MathAnswerField";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
+import { answerMatches, containsMath } from "@/lib/math-answer";
 import {
   encodeChartAnswerPart,
   parseChartAnswerPart,
@@ -59,6 +61,8 @@ export interface Option {
 // instead — handled by normalize below.
 export interface QuestionData {
   blankCount?: number;
+  /** Per blank: is its answer a formula? → the learner gets a math input (D-183). */
+  mathBlanks?: boolean[];
   lefts?: string[];
   rights?: string[];
   leftsMedia?: (Media | null)[];
@@ -121,13 +125,16 @@ export const fmtPoints = (n: number) => Math.round(n * 100) / 100;
 /** Normalize the API `data` (learner-stripped or owner-preview shape) for rendering. */
 export function normalizeData(data: QuestionData | null | undefined) {
   const blankCount = data?.blankCount ?? data?.blanks?.length ?? 0;
+  // Learner shape carries the flags; owner preview derives them from the answer key.
+  const mathBlanks =
+    data?.mathBlanks ?? data?.blanks?.map((b) => b.accept.some(containsMath)) ?? [];
   const lefts = data?.lefts ?? data?.pairs?.map((p) => p.left) ?? [];
   const rights = data?.rights ?? data?.pairs?.map((p) => p.right) ?? [];
   // Parallel media arrays (learner shape carries them explicitly; owner-preview
   // shape derives them from the authoring pairs).
   const leftsMedia = data?.leftsMedia ?? data?.pairs?.map((p) => p.leftMedia ?? null) ?? [];
   const rightsMedia = data?.rightsMedia ?? data?.pairs?.map((p) => p.rightMedia ?? null) ?? [];
-  return { blankCount, lefts, rights, leftsMedia, rightsMedia };
+  return { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia };
 }
 
 /**
@@ -263,19 +270,24 @@ export function unansweredKey(
 }
 
 /** An inline fill-in blank: a small "(n)" marker + an underline text input that
- *  grows with its content. Colours green/red once results are in. */
+ *  grows with its content. Colours green/red once results are in. A blank whose
+ *  answer key is a formula gets a math input instead (`math`, D-183). */
 function InlineBlank({
   n,
   value,
   disabled,
   state,
+  math,
   onChange,
+  t,
 }: {
   n: number;
   value: string;
   disabled: boolean;
   state?: "correct" | "wrong";
+  math: boolean;
   onChange: (v: string) => void;
+  t: (key: string, values?: Record<string, string | number>) => string;
 }) {
   const borderColor =
     state === "correct" ? "success.main" : state === "wrong" ? "error.main" : "primary.main";
@@ -296,32 +308,42 @@ function InlineBlank({
       >
         ({n})
       </Box>
-      <Box
-        component="input"
-        type="text"
-        value={value}
-        disabled={disabled}
-        aria-label={`blank ${n}`}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
-        sx={{
-          font: "inherit",
-          fontWeight: 400,
-          textAlign: "center",
-          // Short underline by default; grows modestly with the typed answer.
-          width: `${Math.min(20, Math.max(4, value.length + 1))}ch`,
-          border: "none",
-          borderBottom: "2px solid",
-          borderColor,
-          bgcolor: "transparent",
-          outline: "none",
-          color: "text.primary",
-          WebkitTextFillColor: "currentColor",
-          px: 0.5,
-          // Lift the underline closer to the text baseline.
-          transform: "translateY(-3px)",
-          "&:focus": { borderColor: "primary.dark" },
-        }}
-      />
+      {math ? (
+        <MathAnswerField
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          state={state}
+          ariaLabel={t("courses.quiz.blankLabel", { number: n })}
+        />
+      ) : (
+        <Box
+          component="input"
+          type="text"
+          value={value}
+          disabled={disabled}
+          aria-label={`blank ${n}`}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
+          sx={{
+            font: "inherit",
+            fontWeight: 400,
+            textAlign: "center",
+            // Short underline by default; grows modestly with the typed answer.
+            width: `${Math.min(20, Math.max(4, value.length + 1))}ch`,
+            border: "none",
+            borderBottom: "2px solid",
+            borderColor,
+            bgcolor: "transparent",
+            outline: "none",
+            color: "text.primary",
+            WebkitTextFillColor: "currentColor",
+            px: 0.5,
+            // Lift the underline closer to the text baseline.
+            transform: "translateY(-3px)",
+            "&:focus": { borderColor: "primary.dark" },
+          }}
+        />
+      )}
     </Box>
   );
 }
@@ -356,10 +378,17 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   /** "plain" drops the outlined card chrome — the in-video dialog supplies its own. */
   container?: "paper" | "plain";
 }) {
-  const { blankCount, lefts, rights, leftsMedia, rightsMedia } = normalizeData(q.data);
+  const { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia } = normalizeData(q.data);
   // Fill-in-the-blank: when the prompt contains <n> markers, render the sentence
   // inline with the blanks in place (e.g. "… <1> …" → "… ⁽¹⁾____ …").
   const hasInlineBlanks = q.type === "FILL_BLANK" && /<\d+>/.test(q.prompt);
+  // Same matcher the server grades with — otherwise a blank the server marks
+  // correct (e.g. `\dfrac{1}{2}` vs `\frac{1}{2}`) would still colour red.
+  const blankState = (bi: number, val: string): "correct" | "wrong" | undefined => {
+    const accepted = r?.correctBlanks?.[bi];
+    if (!accepted) return undefined;
+    return accepted.some((a) => answerMatches(a, val)) ? "correct" : "wrong";
+  };
   const fillParts = () =>
     q.prompt.split(/(<\d+>)/g).map((part, idx) => {
       const m = part.match(/^<(\d+)>$/);
@@ -367,20 +396,16 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
       const n = Number(m[1]);
       const bi = n - 1;
       const val = selected[bi] ?? "";
-      const accepted = r?.correctBlanks?.[bi];
-      const state: "correct" | "wrong" | undefined = accepted
-        ? accepted.some((a) => a.trim().toLowerCase() === val.trim().toLowerCase())
-          ? "correct"
-          : "wrong"
-        : undefined;
       return (
         <InlineBlank
           key={idx}
           n={n}
           value={val}
           disabled={disabled}
-          state={state}
+          state={blankState(bi, val)}
+          math={!!mathBlanks[bi]}
           onChange={(v) => setIndexed(q, bi, v)}
+          t={t}
         />
       );
     });
@@ -445,14 +470,25 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                     <Typography variant="body2" sx={{ minWidth: 88, color: "text.secondary" }}>
                       {t("courses.quiz.blankLabel", { number: bi + 1 })}
                     </Typography>
-                    <ModernTextField
-                      value={selected[bi] ?? ""}
-                      disabled={disabled}
-                      onChange={(e) => setIndexed(q, bi, e.target.value)}
-                      placeholder={t("courses.quiz.fillPlaceholder")}
-                      size="small"
-                      fullWidth
-                    />
+                    {mathBlanks[bi] ? (
+                      <MathAnswerField
+                        value={selected[bi] ?? ""}
+                        onChange={(v) => setIndexed(q, bi, v)}
+                        disabled={disabled}
+                        state={blankState(bi, selected[bi] ?? "")}
+                        ariaLabel={t("courses.quiz.blankLabel", { number: bi + 1 })}
+                        minWidth={180}
+                      />
+                    ) : (
+                      <ModernTextField
+                        value={selected[bi] ?? ""}
+                        disabled={disabled}
+                        onChange={(e) => setIndexed(q, bi, e.target.value)}
+                        placeholder={t("courses.quiz.fillPlaceholder")}
+                        size="small"
+                        fullWidth
+                      />
+                    )}
                   </Stack>
                 ))
               : null}

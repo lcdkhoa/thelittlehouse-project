@@ -55,6 +55,7 @@ import { apiFetch } from "@/lib/api-fetch";
 import { QUESTION_TYPES } from "@/lib/validation";
 import type { ChartData } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
+import { splitOutsideMath } from "@/lib/math-answer";
 import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
 import ChartQuestionFields, {
   chartDraftIssues,
@@ -74,6 +75,13 @@ type TFn = (key: string, params?: Record<string, string | number>) => string;
 
 /** Opens the media picker (image dialog or video-URL dialog) for a field. */
 type OpenMediaPicker = (kind: "IMAGE" | "VIDEO", onPick: (url: string) => void) => void;
+
+/** Opens the visual formula editor for a field, inserting `$…$` at the cursor. */
+type OpenMathEditor = (
+  currentValue: string,
+  onConfirm: (newValue: string) => void,
+  inputElement: HTMLTextAreaElement | HTMLInputElement | null,
+) => void;
 
 /** Live KaTeX preview shown under a quiz field when it contains `$…$` math. */
 function MathPreview({ text }: { text: string }) {
@@ -424,6 +432,27 @@ function InsertMenu({
   );
 }
 
+/**
+ * End adornment for a formula-only field — the answer fields that have no media
+ * slot (fill-blank answers/variants, classification labels/cards; D-183). Same
+ * "Chèn" menu as every other quiz field, with the image/video items suppressed.
+ */
+function FormulaAdornment({ t, onFormula }: { t: TFn; onFormula: () => void }) {
+  return (
+    <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.25 }}>
+      <InsertMenu
+        t={t}
+        canMedia={false}
+        onLockedMedia={() => {}}
+        mediaEnabled={false}
+        onFormula={onFormula}
+        onImage={() => {}}
+        onVideo={() => {}}
+      />
+    </InputAdornment>
+  );
+}
+
 /** Compact preview of an attached image/video + a remove button. */
 function MediaThumb({ media, onRemove, t }: { media: Media | null; onRemove: () => void; t: TFn }) {
   if (!media) return null;
@@ -712,7 +741,14 @@ const QuestionEditorItem = memo(
           </Stack>
 
           {q.type === "FILL_BLANK" ? (
-            <FillBlankFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} errors={errors} />
+            <FillBlankFields
+              q={q}
+              qi={qi}
+              updateQuestion={updateQuestion}
+              t={t}
+              onOpenMathEditor={onOpenMathEditor}
+              errors={errors}
+            />
           ) : q.type === "CHART" ? (
             <Box>
               {errors.chart ? (
@@ -745,7 +781,13 @@ const QuestionEditorItem = memo(
                   {errors.classification}
                 </ModernAlert>
               ) : null}
-              <ClassificationFields q={q} qi={qi} updateQuestion={updateQuestion} t={t} />
+              <ClassificationFields
+                q={q}
+                qi={qi}
+                updateQuestion={updateQuestion}
+                t={t}
+                onOpenMathEditor={onOpenMathEditor}
+              />
             </Box>
           ) : q.type === "GROUP" ? (
             <Box>
@@ -1056,12 +1098,14 @@ function FillBlankFields({
   qi,
   updateQuestion,
   t,
+  onOpenMathEditor,
   errors = {},
 }: {
   q: Question;
   qi: number;
   updateQuestion: (qi: number, patch: Partial<Question>) => void;
   t: TFn;
+  onOpenMathEditor: OpenMathEditor;
   errors?: Record<string, string>;
 }) {
   // The prompt must contain markers <1>..<n> (n = number of blanks), each once.
@@ -1108,6 +1152,7 @@ function FillBlankFields({
             onRemove={() => updateQuestion(qi, { blanks: q.blanks.filter((_, j) => j !== bi) })}
             canRemove={q.blanks.length > 1}
             error={errors[`blank_${bi}`]}
+            onOpenMathEditor={onOpenMathEditor}
             t={t}
           />
         ))}
@@ -1138,6 +1183,7 @@ function BlankCard({
   onRemove,
   canRemove,
   error,
+  onOpenMathEditor,
   t,
 }: {
   number: number;
@@ -1146,9 +1192,12 @@ function BlankCard({
   onRemove: () => void;
   canRemove: boolean;
   error?: string;
+  onOpenMathEditor: OpenMathEditor;
   t: TFn;
 }) {
   const [newVariant, setNewVariant] = useState("");
+  const primaryRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const variantRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const segments = accept.split("|");
   const primary = segments[0] ?? "";
   const variants = segments.slice(1);
@@ -1182,17 +1231,44 @@ function BlankCard({
           <TrashIcon size={18} />
         </IconButton>
       </Stack>
-      <ModernTextField
-        value={primary}
-        onChange={(e) => onChange(join(e.target.value, variants))}
-        label={t("teach.quiz.blankAnswerLabel")}
-        placeholder={t("teach.quiz.blankAcceptPlaceholder")}
-        required
-        fullWidth
-        size="small"
-        error={!!error}
-        helperText={error}
-      />
+      <Box>
+        <ModernTextField
+          inputRef={primaryRef}
+          value={primary}
+          onChange={(e) => onChange(join(e.target.value, variants))}
+          label={t("teach.quiz.blankAnswerLabel")}
+          placeholder={t("teach.quiz.blankAcceptPlaceholder")}
+          required
+          fullWidth
+          size="small"
+          error={!!error}
+          helperText={error}
+          slotProps={{
+            input: {
+              endAdornment: (
+                <FormulaAdornment
+                  t={t}
+                  onFormula={() =>
+                    onOpenMathEditor(
+                      primary,
+                      (val) => onChange(join(val, variants)),
+                      primaryRef.current,
+                    )
+                  }
+                />
+              ),
+            },
+          }}
+        />
+        <MathPreview text={primary} />
+        {/* A formula answer flips the learner's blank to a math input (D-183) —
+            say so, since the teacher can't see the player from here. */}
+        {hasMath(accept) ? (
+          <Typography variant="caption" sx={{ display: "block", mt: 0.5, color: "text.secondary" }}>
+            {t("teach.quiz.blankMathHint")}
+          </Typography>
+        ) : null}
+      </Box>
       <Box>
         <Typography variant="caption" sx={{ display: "block", mb: 0.5, color: "text.secondary" }}>
           {t("teach.quiz.blankVariantsLabel")}
@@ -1203,7 +1279,7 @@ function BlankCard({
               <ModernChip
                 key={vi}
                 size="small"
-                label={v}
+                label={hasMath(v) ? <MathText text={v} /> : v}
                 onDelete={() =>
                   onChange(
                     join(
@@ -1216,6 +1292,7 @@ function BlankCard({
             ) : null,
           )}
           <ModernTextField
+            inputRef={variantRef}
             size="small"
             value={newVariant}
             onChange={(e) => setNewVariant(e.target.value)}
@@ -1226,7 +1303,19 @@ function BlankCard({
                 addVariant();
               }
             }}
-            sx={{ width: 150 }}
+            sx={{ width: 200 }}
+            slotProps={{
+              input: {
+                endAdornment: (
+                  <FormulaAdornment
+                    t={t}
+                    onFormula={() =>
+                      onOpenMathEditor(newVariant, setNewVariant, variantRef.current)
+                    }
+                  />
+                ),
+              },
+            }}
           />
           <ModernButton
             buttonVariant="ghost"
@@ -1485,13 +1574,17 @@ function ClassificationFields({
   qi,
   updateQuestion,
   t,
+  onOpenMathEditor,
 }: {
   q: Question;
   qi: number;
   updateQuestion: (qi: number, patch: Partial<Question>) => void;
   t: TFn;
+  onOpenMathEditor: OpenMathEditor;
 }) {
   const c = q.classification;
+  const labelRefs = useRef<Record<string, HTMLTextAreaElement | HTMLInputElement | null>>({});
+  const answerRefs = useRef<Record<string, HTMLTextAreaElement | HTMLInputElement | null>>({});
   const setC = (patch: Partial<ClassificationDraft>) =>
     updateQuestion(qi, { classification: { ...c, ...patch } });
 
@@ -1505,12 +1598,9 @@ function ClassificationFields({
       .join(", ");
   const textFor = (catId: string) => texts[catId] ?? answersFor(catId);
 
-  // Split a category's textarea on comma/semicolon; trim; drop empties.
-  const splitAnswers = (raw: string) =>
-    raw
-      .split(/[,;]/)
-      .map((s) => s.trim())
-      .filter((s) => s !== "");
+  // Split a category's textarea on comma/semicolon; trim; drop empties. Separators
+  // inside a `$…$` run don't split — `$P(1,2)$` is one card, not two (D-183).
+  const splitAnswers = (raw: string) => splitOutsideMath(raw);
 
   const addCat = () => setC({ categories: [...c.categories, { id: cid("cat"), label: "" }] });
   const removeCat = (id: string) =>
@@ -1556,31 +1646,62 @@ function ClassificationFields({
               p: 1.25,
             }}
           >
-            <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
-              <NumberBadge n={i + 1} />
-              <ModernTextField
-                value={cat.label}
-                onChange={(e) =>
-                  setC({
-                    categories: c.categories.map((x) =>
-                      x.id === cat.id ? { ...x, label: e.target.value } : x,
-                    ),
-                  })
-                }
-                placeholder={t("teach.quiz.classification.categoryPlaceholder")}
-                size="small"
-                fullWidth
-              />
+            <Stack direction="row" sx={{ alignItems: "flex-start", gap: 1, mb: 1 }}>
+              <NumberBadge n={i + 1} sx={{ mt: 0.75 }} />
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <ModernTextField
+                  inputRef={(el) => {
+                    labelRefs.current[cat.id] = el;
+                  }}
+                  value={cat.label}
+                  onChange={(e) =>
+                    setC({
+                      categories: c.categories.map((x) =>
+                        x.id === cat.id ? { ...x, label: e.target.value } : x,
+                      ),
+                    })
+                  }
+                  placeholder={t("teach.quiz.classification.categoryPlaceholder")}
+                  size="small"
+                  fullWidth
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <FormulaAdornment
+                          t={t}
+                          onFormula={() =>
+                            onOpenMathEditor(
+                              cat.label,
+                              (val) =>
+                                setC({
+                                  categories: c.categories.map((x) =>
+                                    x.id === cat.id ? { ...x, label: val } : x,
+                                  ),
+                                }),
+                              labelRefs.current[cat.id],
+                            )
+                          }
+                        />
+                      ),
+                    },
+                  }}
+                />
+                <MathPreview text={cat.label} />
+              </Box>
               <IconButton
                 size="small"
                 color="error"
                 disabled={c.categories.length <= 2}
                 onClick={() => removeCat(cat.id)}
+                sx={{ mt: 0.25 }}
               >
                 <TrashIcon size={18} />
               </IconButton>
             </Stack>
             <ModernTextField
+              inputRef={(el) => {
+                answerRefs.current[cat.id] = el;
+              }}
               value={textFor(cat.id)}
               onChange={(e) => setAnswers(cat.id, e.target.value)}
               placeholder={t("teach.quiz.classification.answersPlaceholder")}
@@ -1588,7 +1709,32 @@ function ClassificationFields({
               fullWidth
               kind="textarea"
               minRows={2}
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <FormulaAdornment
+                      t={t}
+                      onFormula={() =>
+                        onOpenMathEditor(
+                          textFor(cat.id),
+                          (val) => setAnswers(cat.id, val),
+                          answerRefs.current[cat.id],
+                        )
+                      }
+                    />
+                  ),
+                },
+              }}
             />
+            {/* Each comma-separated answer previews as its own card, so a formula
+                is checked in place before the learner ever sees it. */}
+            {hasMath(textFor(cat.id)) ? (
+              <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, mt: 0.75 }}>
+                {splitAnswers(textFor(cat.id)).map((a, ai) => (
+                  <ModernChip key={ai} size="small" label={<MathText text={a} />} />
+                ))}
+              </Stack>
+            ) : null}
             <Typography
               variant="caption"
               sx={{ display: "block", mt: 0.5, textAlign: "right", color: "text.secondary" }}
@@ -1777,7 +1923,13 @@ function GroupFields({
               <MathPreview text={child.prompt} />
 
               {child.type === "FILL_BLANK" ? (
-                <FillBlankFields q={child} qi={ci} updateQuestion={updateChild} t={t} />
+                <FillBlankFields
+                  q={child}
+                  qi={ci}
+                  updateQuestion={updateChild}
+                  t={t}
+                  onOpenMathEditor={onOpenMathEditor}
+                />
               ) : child.type === "MATCHING" ? (
                 <MatchingFields
                   q={child}
@@ -1790,7 +1942,13 @@ function GroupFields({
                   onOpenMediaPicker={onOpenMediaPicker}
                 />
               ) : child.type === "CLASSIFICATION" ? (
-                <ClassificationFields q={child} qi={ci} updateQuestion={updateChild} t={t} />
+                <ClassificationFields
+                  q={child}
+                  qi={ci}
+                  updateQuestion={updateChild}
+                  t={t}
+                  onOpenMathEditor={onOpenMathEditor}
+                />
               ) : (
                 <Stack spacing={1}>
                   <Typography variant="caption" color="text.secondary">

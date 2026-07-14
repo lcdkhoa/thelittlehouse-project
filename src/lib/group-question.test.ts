@@ -47,6 +47,14 @@ const classifyChild: GroupChild = {
   },
 };
 
+const mathFillChild: GroupChild = {
+  id: "ch4",
+  type: "FILL_BLANK",
+  prompt: "Đạo hàm của x^3 là <1>",
+  points: 1,
+  data: { blanks: [{ accept: ["$3x^2$"] }] },
+};
+
 describe("gradeLeaf", () => {
   it("grades a choice child by option index key", () => {
     expect(gradeLeaf(choiceChild, ["1"]).correct).toBe(true);
@@ -55,6 +63,11 @@ describe("gradeLeaf", () => {
   it("grades a fill-blank child case-insensitively", () => {
     expect(gradeLeaf(fillChild, ["FOUR"]).earned).toBe(1);
     expect(gradeLeaf(fillChild, ["5"]).earned).toBe(0);
+  });
+  it("grades a math fill-blank child on normalized LaTeX (D-183)", () => {
+    // The learner's mathfield emits `$3x^{2}$`; braces/spacing must not fail it.
+    expect(gradeLeaf(mathFillChild, ["$3x^{2}$"]).earned).toBe(1);
+    expect(gradeLeaf(mathFillChild, ["$3x^3$"]).earned).toBe(0);
   });
   it("grades a classification child with partial credit", () => {
     const g = gradeLeaf(classifyChild, [encodeClassificationPlacement("k1", "x")]);
@@ -106,5 +119,14 @@ describe("stripGroup", () => {
     expect(c2.payload.blankCount).toBe(1);
     // Classification cards stripped of categoryId.
     expect(c3.payload.classification?.cards.every((k) => !("categoryId" in k))).toBe(true);
+  });
+
+  it("flags math blanks without leaking the answer (D-183)", () => {
+    const pub = stripGroup({ children: [fillChild, mathFillChild] });
+    const [plain, math] = pub.children;
+    expect(plain.payload.mathBlanks).toEqual([false]);
+    expect(math.payload.mathBlanks).toEqual([true]);
+    // The flag is the *only* thing that leaks — never the accepted answers.
+    expect(JSON.stringify(pub)).not.toContain("3x^2");
   });
 });

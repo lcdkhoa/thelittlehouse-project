@@ -3,6 +3,7 @@
 import { Box, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { useMemo, useState, type DragEvent } from "react";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
+import MathText from "@/components/BlockEditor/render/MathText";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
 import { motion, radius } from "@/styles/brand.config";
 import {
@@ -207,7 +208,7 @@ export default function ClassificationField({
       >
         {card.text ? (
           <Box component="span" sx={{ minWidth: 0, wordBreak: "break-word" }}>
-            {card.text}
+            <MathText text={card.text} />
           </Box>
         ) : null}
         {card.mediaUrl ? (
@@ -343,6 +344,7 @@ export default function ClassificationField({
             >
               <Stack direction="row" sx={{ alignItems: "center", gap: 0.75, mb: 1 }}>
                 <Typography
+                  component="div"
                   variant="subtitle2"
                   sx={{
                     fontWeight: 700,
@@ -352,7 +354,7 @@ export default function ClassificationField({
                     wordBreak: "break-word",
                   }}
                 >
-                  {cat.label}
+                  <MathText text={cat.label} />
                 </Typography>
                 {stats && stats.total > 0 ? (
                   <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>

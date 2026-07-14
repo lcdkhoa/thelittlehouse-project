@@ -1,9 +1,12 @@
 "use client";
 
 import { Box, Checkbox, Radio, Stack, Typography, useTheme } from "@mui/material";
+import { Fragment } from "react";
 import ModernTextField from "@/components/ModernTextField";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
+import MathAnswerField from "@/components/quiz/MathAnswerField";
 import MathText from "@/components/BlockEditor/render/MathText";
+import { answerMatches } from "@/lib/math-answer";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 import { groupAnswerKey, type LeafResult, type PublicGroupChild } from "@/lib/group-question";
@@ -181,32 +184,50 @@ function ChildField({
         {Array.from({ length: n }).map((_, bi) => {
           const val = selected[bi] ?? "";
           const accepted = cr?.correctBlanks?.[bi];
+          // Same matcher as the server (math-aware, D-183).
           const state = accepted
-            ? accepted.some((a) => a.trim().toLowerCase() === val.trim().toLowerCase())
+            ? accepted.some((a) => answerMatches(a, val))
               ? "correct"
               : "wrong"
             : undefined;
+          const isMath = !!p.mathBlanks?.[bi];
           return (
             <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
               <Typography variant="body2" sx={{ minWidth: 72, color: "text.secondary" }}>
                 {t("courses.quiz.blankLabel", { number: bi + 1 })}
               </Typography>
-              <ModernTextField
-                value={val}
-                disabled={disabled || !!cr}
-                onChange={(e) => onIndexed(bi, e.target.value)}
-                placeholder={t("courses.quiz.fillPlaceholder")}
-                size="small"
-                error={state === "wrong"}
-                sx={
-                  state === "correct"
-                    ? { "& .MuiOutlinedInput-notchedOutline": { borderColor: "success.main" } }
-                    : undefined
-                }
-              />
+              {isMath ? (
+                <MathAnswerField
+                  value={val}
+                  onChange={(v) => onIndexed(bi, v)}
+                  disabled={disabled || !!cr}
+                  state={state}
+                  ariaLabel={t("courses.quiz.blankLabel", { number: bi + 1 })}
+                  minWidth={160}
+                />
+              ) : (
+                <ModernTextField
+                  value={val}
+                  disabled={disabled || !!cr}
+                  onChange={(e) => onIndexed(bi, e.target.value)}
+                  placeholder={t("courses.quiz.fillPlaceholder")}
+                  size="small"
+                  error={state === "wrong"}
+                  sx={
+                    state === "correct"
+                      ? { "& .MuiOutlinedInput-notchedOutline": { borderColor: "success.main" } }
+                      : undefined
+                  }
+                />
+              )}
               {accepted && state === "wrong" ? (
-                <Typography variant="caption" sx={{ color: "success.main" }}>
-                  {accepted.join(" / ")}
+                <Typography variant="caption" component="div" sx={{ color: "success.main" }}>
+                  {accepted.map((a, ai) => (
+                    <Fragment key={ai}>
+                      {ai > 0 ? " / " : null}
+                      <MathText text={a} />
+                    </Fragment>
+                  ))}
                 </Typography>
               ) : null}
             </Stack>

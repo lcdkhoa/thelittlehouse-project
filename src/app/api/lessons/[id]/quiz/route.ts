@@ -10,6 +10,7 @@ import { getProctorPolicy } from "@/lib/proctor-config";
 import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
+import { containsMath } from "@/lib/math-answer";
 import {
   questionsUseChart,
   questionsUseClassification,
@@ -84,7 +85,16 @@ export async function GET(req: NextRequest, { params }: Params) {
           group?: GroupData;
         };
         if (q.type === "FILL_BLANK") {
-          return { ...base, data: { blankCount: d.blanks?.length ?? 0 } };
+          const blanks = d.blanks ?? [];
+          return {
+            ...base,
+            data: {
+              blankCount: blanks.length,
+              // Which blanks expect a formula → the learner gets a math input
+              // there (D-183). Reveals the answer's *shape*, never its content.
+              mathBlanks: blanks.map((b) => b.accept.some(containsMath)),
+            },
+          };
         }
         if (q.type === "CHART") {
           return { ...base, data: d.chart ? { chart: stripChart(d.chart) } : null };

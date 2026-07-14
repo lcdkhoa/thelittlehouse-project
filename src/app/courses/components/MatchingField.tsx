@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
+import MathText from "@/components/BlockEditor/render/MathText";
 
 type Media = { url: string; kind: "IMAGE" | "VIDEO" };
 
@@ -276,10 +277,11 @@ export default function MatchingField({
     >
       <Box sx={{ minWidth: 0, width: "100%" }}>
         <Typography
+          component="div"
           variant="body2"
           sx={{ fontSize: { xs: "0.85rem", sm: "0.95rem" }, lineHeight: 1.5 }}
         >
-          {text}
+          <MathText text={text} />
         </Typography>
         {media ? <QuizFieldMedia media={media} maxHeight={110} /> : null}
       </Box>

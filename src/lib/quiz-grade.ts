@@ -1,6 +1,7 @@
 import { gradeChart, type ChartData, type ChartKind } from "@/lib/chart-question";
 import { gradeClassification, type ClassificationData } from "@/lib/classification-question";
 import { gradeGroup, groupAnswerKey, type GroupData, type LeafResult } from "@/lib/group-question";
+import { answerMatches } from "@/lib/math-answer";
 
 /**
  * Pure per-question grading, shared by `/quiz/submit` (grades the whole quiz and
@@ -83,12 +84,13 @@ export function gradeQuestion(
   };
 
   // Fill-in-the-blank: every blank must match one of its accepted answers
-  // (case-insensitive, trimmed). All-or-nothing for the question's points.
+  // (plain text: case-insensitive + trimmed; math: LaTeX-normalized, D-183).
+  // All-or-nothing for the question's points.
   if (q.type === "FILL_BLANK") {
     const blanks = data.blanks ?? [];
     const correct =
       blanks.length > 0 &&
-      blanks.every((b, i) => b.accept.some((x) => norm(x) === norm(given[i] ?? "")));
+      blanks.every((b, i) => b.accept.some((x) => answerMatches(x, given[i] ?? "")));
     return {
       questionId: q.id,
       correct,
