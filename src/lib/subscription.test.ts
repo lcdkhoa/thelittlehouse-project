@@ -317,3 +317,40 @@ describe("tierStartedAt bookkeeping", () => {
     );
   });
 });
+
+describe("grantTierByAdmin — downgrading to a lower paid tier", () => {
+  it("grants exactly the chosen term and does NOT carry the pricier plan's leftover days", async () => {
+    // 60 days of ultra left. Converting that value would be
+    // floor(60 * 199000 / 99000) = 120 bonus days of premium — the purchase-flow
+    // rule. An admin grant is not a purchase: "1 tháng" must mean 30 days.
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "ultra",
+      tierExpiresAt: new Date(Date.now() + 60 * 86_400_000),
+      tierStartedAt: new Date(Date.now() - 30 * 86_400_000),
+    });
+
+    await grantTierByAdmin("u1", "premium", 1);
+
+    const { tier, tierStartedAt, tierExpiresAt } = prismaMock.user.update.mock.calls[0][0].data;
+    expect(tier).toBe("premium");
+    // A downgrade opens a new period: it starts now, not when ultra started.
+    expect(Math.round((Date.now() - tierStartedAt.getTime()) / 1000)).toBeLessThan(5);
+    expect(Math.round((tierExpiresAt - tierStartedAt) / 86_400_000)).toBe(30);
+  });
+
+  it("still stacks leftover value when granting a HIGHER tier (an upgrade is a gift, not a demotion)", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "premium",
+      tierExpiresAt: new Date(Date.now() + 30 * 86_400_000),
+      tierStartedAt: new Date(),
+    });
+
+    await grantTierByAdmin("u1", "ultra", 1);
+
+    const { tierStartedAt, tierExpiresAt } = prismaMock.user.update.mock.calls[0][0].data;
+    // 30 granted + floor(30 * 99000 / 199000) = 14 bonus = 44 days.
+    expect(Math.round((tierExpiresAt - tierStartedAt) / 86_400_000)).toBe(44);
+  });
+});

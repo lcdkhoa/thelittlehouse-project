@@ -3,7 +3,7 @@ import { DomainError } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
-import { computeDowngrade, computeGrant, effectiveTier } from "@/lib/subscription-core";
+import { addDays, computeDowngrade, computeGrant, effectiveTier } from "@/lib/subscription-core";
 
 /** Whole months an admin may grant. A month is the canonical 30 days (see subscription-core). */
 export const ADMIN_GRANT_MONTHS = [1, 3, 6, 12] as const;
@@ -160,11 +160,22 @@ export async function downgradeByCredit(
  * Grant (or reset) a tier from the admin console. This is the ONLY way a user
  * may reach a paid tier without an order — and it always sets an expiry, so an
  * admin grant behaves like any other subscription: it expires, the daily cron
- * warns at 7 days, and `effectiveTier` drops it to free on time. Reuses
- * `computeGrant`, so granting on top of a live subscription renews/prorates
- * exactly as a purchase would.
+ * warns at 7 days, and `effectiveTier` drops it to free on time. Renewing the
+ * same tier or moving UP reuses `computeGrant`, so it stacks/prorates exactly as
+ * a purchase would — an upgrade must never rob the user of time they paid for.
  *
- * `planKey === "free"` is the reset path: clears the tier and both dates.
+ * Moving DOWN is deliberately NOT prorated: the admin picked a term, so the term
+ * is what the user gets, starting now. Routing a downgrade through `computeGrant`
+ * would convert the pricier plan's leftover value into bonus days on the cheaper
+ * one and ADD it to the granted term (60 days of ultra → "1 month" of premium =
+ * 150 days), which is purchase semantics, not grant semantics — the admin would
+ * be handing out five times what they selected. `computeGrant` never compares
+ * ranks because the purchase flow blocks buying a lower tier at checkout; this
+ * path has no such gate, so it makes the comparison itself.
+ *
+ * `planKey === "free"` is the reset path: clears the tier and both dates (leftover
+ * time is forfeited, not credited — a user-initiated downgrade that DOES convert
+ * value is `downgradeByCredit`).
  */
 export async function grantTierByAdmin(
   userId: string,
@@ -186,22 +197,33 @@ export async function grantTierByAdmin(
     } else {
       const { ranks, monthly } = await getPlanContext(tx);
       const curTier = effectiveTier(user.tier, user.tierExpiresAt, now);
-      const grant = computeGrant({
-        now,
-        currentTier: curTier,
-        currentExpiresAt: curTier === "free" ? null : user.tierExpiresAt,
-        currentMonthly: curTier === "free" ? null : (monthly[curTier] ?? 0),
-        purchasedTier: planKey,
-        purchasedMonthly: monthly[planKey] ?? 0,
-        interval: "MONTH",
-        termDays: (months as number) * 30,
-        ranks,
-      });
-      next = {
-        tier: grant.tier,
-        tierExpiresAt: grant.expiresAt,
-        tierStartedAt: grant.eventType === "RENEW" ? (user.tierStartedAt ?? now) : now,
-      };
+      const termDays = (months as number) * 30;
+
+      if ((ranks[planKey] ?? 0) < (ranks[curTier] ?? 0)) {
+        // Downgrade: exactly the term the admin chose, starting now. No proration.
+        next = {
+          tier: planKey,
+          tierExpiresAt: addDays(now, termDays),
+          tierStartedAt: now,
+        };
+      } else {
+        const grant = computeGrant({
+          now,
+          currentTier: curTier,
+          currentExpiresAt: curTier === "free" ? null : user.tierExpiresAt,
+          currentMonthly: curTier === "free" ? null : (monthly[curTier] ?? 0),
+          purchasedTier: planKey,
+          purchasedMonthly: monthly[planKey] ?? 0,
+          interval: "MONTH",
+          termDays,
+          ranks,
+        });
+        next = {
+          tier: grant.tier,
+          tierExpiresAt: grant.expiresAt,
+          tierStartedAt: grant.eventType === "RENEW" ? (user.tierStartedAt ?? now) : now,
+        };
+      }
     }
 
     await tx.user.update({
