@@ -13,6 +13,9 @@ export interface ImageSpot {
 }
 
 export const IMAGE_SPOTS: Record<string, ImageSpot[]> = {
+  "vi/appearance/course-settings-dialog": [{ x: 0.2598, y: 0.0611, w: 0.4688, h: 0.8778 }],
+  "vi/backup/download-button": [{ x: 0.6039, y: 0.2256, w: 0.1773, h: 0.0437 }],
+  "vi/certificates/revoke-dialog": [{ x: 0.3207, y: 0.3513, w: 0.3469, h: 0.2975 }],
   "vi/classroom/announcement-composer": [{ x: 0.6039, y: 0.6586, w: 0.0297, h: 0.0475 }],
   "vi/classroom/co-teacher-invite-form": [{ x: 0.8521, y: 0.3112, w: 0.108, h: 0.0413 }],
   "vi/classroom/live-session-form": [{ x: 0.6039, y: 0.5791, w: 0.0917, h: 0.0413 }],

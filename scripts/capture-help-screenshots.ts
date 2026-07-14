@@ -614,6 +614,22 @@ async function captureCertificates(page: Page, courseUrl: string) {
   await page.goto(courseUrl);
   await page.getByRole("button", { name: t("certs.sectionTitle"), exact: false }).click();
   await shot(page, "certificates", "certificate-settings-drawer");
+
+  await page.getByText(t("certs.issued"), { exact: true }).scrollIntoViewIfNeeded();
+  await shot(page, "certificates", "issued-certificates-list");
+
+  const requestRevoke = page.getByRole("button", { name: t("certs.requestRevoke") }).first();
+  if (await requestRevoke.isVisible().catch(() => false)) {
+    await requestRevoke.click();
+    await shot(page, "certificates", "revoke-dialog", page.getByRole("dialog"));
+    await page.keyboard.press("Escape");
+  }
+}
+
+/** Requires the demo Certificate's public code (from help-demo-seed.ts's seedCertificate). */
+async function captureCertificateVerify(page: Page, code: string) {
+  await page.goto(`${BASE_URL}/verify/${code}`);
+  await shot(page, "certificates", "verify-page");
 }
 
 async function captureAppearance(page: Page, courseUrl: string) {
@@ -633,6 +649,29 @@ async function captureAppearance(page: Page, courseUrl: string) {
   await shot(page, "appearance", "theme-skin-menu");
 }
 
+/** The course-background picker lives in the PLAYER (learner view), not the teach-side settings — CourseSettingsDialog.tsx, gated on the owner's customize_appearance tier. */
+async function captureAppearanceBackground(page: Page, courseSlug: string) {
+  await page.goto(`${BASE_URL}/courses/${courseSlug}/learn?preview=1`);
+  await page.waitForTimeout(800);
+
+  // The gear icon itself has no accessible name (Tooltip only, no aria-label)
+  // — "last button with an svg on the page" is too fragile (many icon
+  // buttons exist in the player header/nav). PlayerShell.tsx renders it as
+  // the IconButton immediately following the Focus Mode button, which DOES
+  // carry an aria-label — anchor off that instead.
+  await page
+    .getByRole("button", { name: t("courses.player.focusMode") })
+    .locator("xpath=following-sibling::button[1]")
+    .click();
+  await shot(page, "appearance", "course-settings-dialog", page.getByRole("dialog"));
+
+  const imageMode = page.getByRole("button", { name: t("courses.settings.bgImage"), exact: true });
+  if (await imageMode.isVisible().catch(() => false)) {
+    await imageMode.click();
+    await shot(page, "appearance", "background-image-mode");
+  }
+}
+
 async function captureBilling(page: Page) {
   await page.goto(`${BASE_URL}/pricing`);
   await shot(page, "billing", "pricing-page");
@@ -640,12 +679,26 @@ async function captureBilling(page: Page) {
   await page.goto(`${BASE_URL}/upgrade?plan=premium`);
   await page.waitForTimeout(800);
   await shot(page, "billing", "upgrade-review");
+
+  await page.goto(`${BASE_URL}/account/subscription`);
+  await shot(page, "billing", "subscription-status");
+
+  const transactionHistory = page.getByText(t("account.payment.historyTitle"), { exact: true });
+  if (await transactionHistory.isVisible().catch(() => false)) {
+    await transactionHistory.scrollIntoViewIfNeeded();
+    await shot(page, "billing", "transaction-history");
+  }
 }
 
 async function captureBackup(page: Page, courseUrl: string) {
   await page.goto(courseUrl);
   await page.getByRole("button", { name: t("teach.backup.sectionTitle"), exact: false }).click();
   await shot(page, "backup", "backup-restore-drawer");
+
+  const downloadButton = page.getByRole("button", { name: t("teach.backup.download") });
+  if (await downloadButton.isVisible().catch(() => false)) {
+    await shot(page, "backup", "download-button", downloadButton);
+  }
 }
 
 async function main() {
@@ -662,6 +715,7 @@ async function main() {
   });
   await context.addCookies([{ name: "locale", value: LOCALE, domain: "localhost", path: "/" }]);
   const page = await context.newPage();
+  let certificateCode: string | undefined;
 
   try {
     await signUpAndVerify(page);
@@ -687,12 +741,13 @@ async function main() {
       const adapter = new PrismaPg({ connectionString: readDbUrl() });
       const prisma = new PrismaClient({ adapter });
       const teacher = await prisma.user.findUniqueOrThrow({ where: { email: TEACHER_EMAIL } });
-      await seedHelpDemoData(prisma, {
+      const result = await seedHelpDemoData(prisma, {
         runId: RUN_ID,
         teacherId: teacher.id,
         teacherName: TEACHER_NAME,
         courseId,
       });
+      certificateCode = result.certificateCode;
       await prisma.$disconnect();
     });
 
@@ -702,7 +757,12 @@ async function main() {
     await section("grading detail", () => captureGradingDetail(page, courseUrl));
     await section("classroom", () => captureClassroom(page, courseUrl));
     await section("certificates", () => captureCertificates(page, courseUrl));
+    await section("certificate verify page", async () => {
+      if (!certificateCode) throw new Error("certificateCode was not set by the seed step");
+      await captureCertificateVerify(page, certificateCode);
+    });
     await section("appearance", () => captureAppearance(page, courseUrl));
+    await section("appearance background", () => captureAppearanceBackground(page, COURSE_SLUG));
     await section("billing", () => captureBilling(page));
     await section("backup", () => captureBackup(page, courseUrl));
 

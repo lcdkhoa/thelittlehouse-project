@@ -381,7 +381,7 @@ async function seedCertificate(
   teacherName: string,
   student: { id: string; name: string },
   runId: number,
-) {
+): Promise<string> {
   await prisma.courseCertConfig.upsert({
     where: { courseId },
     update: { enabled: true },
@@ -418,6 +418,7 @@ async function seedCertificate(
       fileKey,
     },
   });
+  return code;
 }
 
 async function seedLiveSession(prisma: PrismaClient, courseId: string, teacherId: string) {
@@ -452,7 +453,10 @@ async function seedOrder(prisma: PrismaClient, teacherId: string, runId: number)
   });
 }
 
-export async function seedHelpDemoData(prisma: PrismaClient, opts: SeedOpts): Promise<void> {
+export async function seedHelpDemoData(
+  prisma: PrismaClient,
+  opts: SeedOpts,
+): Promise<{ certificateCode: string }> {
   const { runId, teacherId, teacherName, courseId } = opts;
 
   const students = await createDemoStudents(prisma, runId);
@@ -475,8 +479,10 @@ export async function seedHelpDemoData(prisma: PrismaClient, opts: SeedOpts): Pr
   await seedQuestionBank(prisma, teacherId);
   await seedEnrollmentsAndProgress(prisma, courseId, students, { readingLesson, quizLesson });
   await seedSubmissions(prisma, courseId, teacherId, students);
-  await seedCertificate(prisma, courseId, teacherName, students[0], runId);
+  const certificateCode = await seedCertificate(prisma, courseId, teacherName, students[0], runId);
   await prisma.courseProctorConfig.create({ data: { courseId, enabled: true } });
   await seedLiveSession(prisma, courseId, teacherId);
   await seedOrder(prisma, teacherId, runId);
+
+  return { certificateCode };
 }
