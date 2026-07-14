@@ -1,44 +1,80 @@
 /**
- * One-off screenshot capture pipeline for the /help teacher guide (Plan 3 of the
- * 2026-07-13 help-guide MDX redesign). NOT part of the e2e/CI suite — run manually
- * with `npx tsx scripts/capture-help-screenshots.ts` against a local dev server.
+ * Screenshot capture pipeline for the /help teacher guide (2026-07-14
+ * help-guide-screenshots-v2 plan). NOT part of the e2e/CI suite — run
+ * manually with `npx tsx scripts/capture-help-screenshots.ts` against a
+ * local dev/prod server.
+ *
+ * Env vars:
+ *   HELP_SCREENSHOT_BASE_URL   default "http://localhost:3001"
+ *   HELP_SCREENSHOT_LOCALE     "vi" (default) | "en" — sets the `locale`
+ *                              cookie and the output/manifest key prefix.
+ *   HELP_SCREENSHOT_LOG_PATH   default ".next/dev/logs/next-development.log"
+ *
+ * CLI flags:
+ *   --keep-demo-data   skip the end-of-run cleanup (for local inspection).
+ *   --cleanup-only      skip capture entirely; just delete any leftover
+ *                        @help-demo.invalid course/user rows and exit. Use
+ *                        this to recover from a run that died mid-script.
  *
  * What it does:
  * 1. Signs up one throwaway teacher account through the real /signup UI.
- * 2. Reads the verification link from the dev server's console-provider log
- *    (.next/dev/logs/next-development.log) instead of a real inbox.
+ * 2. Reads the verification link from the dev server's console-provider log.
  * 3. Visits the link (autoSignInAfterVerification=true creates a session).
  * 4. Sets that one account's tier to "ultra" directly via Prisma so every
  *    gated screen renders unlocked, not an upsell card — this is dev-only
  *    seed data, not a simulated purchase.
- * 5. Builds one demo course with enough real content to screenshot the
- *    authoring/quiz/grading/classroom/certificates/appearance/backup flows.
- * 6. Screenshots each reachable UI state into public/images/help/<group>/<id>.png.
+ * 5. Builds a demo course through the real authoring UI (captures the
+ *    authoring/quiz/grading creation flows), then calls help-demo-seed.ts
+ *    to add realistic bulk content (extra lessons, enrollments, quiz
+ *    attempts, submissions, certificates, a co-teacher, a live session,
+ *    proctoring, an order) directly via Prisma/R2, so the data-driven
+ *    screens (gradebook, question bank, co-teachers, certificates) render
+ *    populated instead of empty.
+ * 6. Screenshots each reachable UI state into
+ *    public/images/help/<locale>/<group>/<id>.png, capturing normalized spot
+ *    coordinates for any element(s) passed to shot() and writing them to
+ *    src/components/HelpGuide/imageSpots.generated.ts.
+ * 7. In `finally`, deletes every @help-demo.invalid course/user row (unless
+ *    --keep-demo-data), so the shared database is never left with demo data.
  *
  * Known gaps (left as the dashed placeholder in the MDX, not captured here):
  * a completed VietQR payment (needs the bank webhook / manual admin confirm),
- * MoMo/VNPay (hidden pending business registration), a second account
- * accepting a co-teacher invite, an admin approving/rejecting a certificate
- * revocation request, and a restored-backup diff (would require deleting
- * content first, too destructive for a demo course we keep around).
+ * MoMo/VNPay (hidden pending business registration), an admin approving/
+ * rejecting a certificate revocation request, and a restored-backup diff
+ * (would require deleting content first, too destructive for a demo course).
  */
 import fs from "fs";
 import path from "path";
-import { chromium, type BrowserContext, type Page } from "@playwright/test";
+import { chromium, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
+import { collectImageKeys } from "./generate-help-image-exists";
+import { seedHelpDemoData } from "./help-demo-seed";
 
 const BASE_URL = process.env.HELP_SCREENSHOT_BASE_URL ?? "http://localhost:3001";
+const LOCALE = process.env.HELP_SCREENSHOT_LOCALE ?? "vi";
 // The dev server (`next dev`) writes structured JSON lines to
 // `.next/dev/logs/next-development.log`; a production server (`next start`,
 // used here so screenshots don't carry the dev-mode "Issues" badge) has no
 // such file — point this at wherever that process's stdout was redirected.
-const SERVER_LOG = process.env.HELP_SCREENSHOT_LOG_PATH
-  ?? path.join(process.cwd(), ".next/dev/logs/next-development.log");
-const OUT_DIR = path.join(process.cwd(), "public/images/help");
+const SERVER_LOG =
+  process.env.HELP_SCREENSHOT_LOG_PATH ??
+  path.join(process.cwd(), ".next/dev/logs/next-development.log");
+const OUT_DIR = path.join(process.cwd(), "public/images/help", LOCALE);
+const IMAGE_EXISTS_FILE = path.join(
+  process.cwd(),
+  "src/components/HelpGuide/imageExists.generated.ts",
+);
+const IMAGE_SPOTS_FILE = path.join(
+  process.cwd(),
+  "src/components/HelpGuide/imageSpots.generated.ts",
+);
+
+const KEEP_DEMO_DATA = process.argv.includes("--keep-demo-data");
+const CLEANUP_ONLY = process.argv.includes("--cleanup-only");
 
 const RUN_ID = Date.now();
-const TEACHER_EMAIL = `help-guide-demo+${RUN_ID}@littlehouse.local`;
+const TEACHER_EMAIL = `help-guide-demo+${RUN_ID}@help-demo.invalid`;
 const TEACHER_PASSWORD = "HelpGuideDemo!2026";
 const TEACHER_NAME = "Help Guide Demo";
 const COURSE_TITLE = "Help Guide Demo Course";
@@ -49,15 +85,108 @@ function log(msg: string) {
   console.log(`[capture] ${msg}`);
 }
 
-async function shot(page: Page, group: string, id: string) {
+type SpotSource = Locator | Locator[];
+
+interface ImageSpot {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const capturedSpots: Record<string, ImageSpot[]> = {};
+
+async function boundingSpot(locator: Locator, viewport: { width: number; height: number }) {
+  const box = await locator.boundingBox();
+  if (!box) return null;
+  return {
+    x: box.x / viewport.width,
+    y: box.y / viewport.height,
+    w: box.width / viewport.width,
+    h: box.height / viewport.height,
+  } satisfies ImageSpot;
+}
+
+async function shot(page: Page, group: string, id: string, spotSource?: SpotSource) {
   const dir = path.join(OUT_DIR, group);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${id}.png`);
   // Let MUI's label-float / dialog-entrance CSS transitions finish so the
   // capture doesn't land mid-animation (floating labels overlapping values).
   await page.waitForTimeout(400);
+
+  if (spotSource) {
+    const viewport = page.viewportSize() ?? { width: 1280, height: 800 };
+    const locators = Array.isArray(spotSource) ? spotSource : [spotSource];
+    const spots: ImageSpot[] = [];
+    for (const locator of locators) {
+      const spot = await boundingSpot(locator, viewport);
+      if (spot) spots.push(spot);
+    }
+    if (spots.length > 0) capturedSpots[`${LOCALE}/${group}/${id}`] = spots;
+  }
+
   await page.screenshot({ path: file });
-  log(`captured ${group}/${id}.png`);
+  log(
+    `captured ${group}/${id}.png${spotSource ? ` (${capturedSpots[`${LOCALE}/${group}/${id}`]?.length ?? 0} spots)` : ""}`,
+  );
+}
+
+function serializeImageSpots(spots: Record<string, ImageSpot[]>): string {
+  const keys = Object.keys(spots).sort();
+  const body = keys
+    .map((key) => {
+      const rects = spots[key]
+        .map(
+          (s) =>
+            `{ x: ${s.x.toFixed(4)}, y: ${s.y.toFixed(4)}, w: ${s.w.toFixed(4)}, h: ${s.h.toFixed(4)} }`,
+        )
+        .join(", ");
+      return `  "${key}": [${rects}],`;
+    })
+    .join("\n");
+  return `/**
+ * Auto-generated by scripts/capture-help-screenshots.ts — do not hand-edit.
+ * Normalized [0,1] rects (relative to the screenshot's own pixel dimensions)
+ * pointing at the UI the surrounding <Step> describes. An image with no entry
+ * here renders as a plain screenshot (no spotlight) — this map is additive,
+ * never a hard requirement.
+ */
+export interface ImageSpot {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export const IMAGE_SPOTS: Record<string, ImageSpot[]> = {
+${body}
+};
+`;
+}
+
+function writeManifests() {
+  fs.writeFileSync(IMAGE_SPOTS_FILE, serializeImageSpots(capturedSpots));
+  log(
+    `wrote ${Object.keys(capturedSpots).length} spot entries to ${path.relative(process.cwd(), IMAGE_SPOTS_FILE)}`,
+  );
+
+  const keys = collectImageKeys(path.join(process.cwd(), "public/images/help"))
+    .map((key) => key.split(path.sep).join("/"))
+    .sort();
+  const existsBody = keys.map((key) => `  "${key}",`).join("\n");
+  const existsContent = `/**
+ * Auto-generated by \`npm run help:manifest\` (scripts/generate-help-image-exists.ts)
+ * — do not hand-edit. Every "<locale>/<group>/<id>" screenshot that actually
+ * exists under public/images/help, so HelpImage can fall back from a missing
+ * locale's image to the Vietnamese one without a client-side 404 round-trip.
+ */
+export const IMAGE_EXISTS = new Set<string>([
+${existsBody}
+]);
+`;
+  fs.writeFileSync(IMAGE_EXISTS_FILE, existsContent);
+  log(`wrote ${keys.length} entries to ${path.relative(process.cwd(), IMAGE_EXISTS_FILE)}`);
 }
 
 function readDbUrl(): string {
@@ -127,6 +256,44 @@ async function upgradeToUltra(email: string) {
   log(`upgraded ${email} to ultra (dev-only direct write, no real purchase)`);
 }
 
+const DEMO_EMAIL_DOMAIN = "@help-demo.invalid";
+
+/**
+ * Deletes every demo Course explicitly (Course.ownerId is onDelete: SetNull,
+ * NOT Cascade — deleting the demo User first would orphan the course instead
+ * of removing it), then every demo User. Matches by the reserved
+ * @help-demo.invalid email domain, so this is safe to run against the shared
+ * database and self-heals leftovers from any previous interrupted run.
+ */
+async function cleanupDemoData() {
+  const adapter = new PrismaPg({ connectionString: readDbUrl() });
+  const prisma = new PrismaClient({ adapter });
+
+  const demoUsers = await prisma.user.findMany({
+    where: { email: { endsWith: DEMO_EMAIL_DOMAIN } },
+    select: { id: true },
+  });
+  const demoUserIds = demoUsers.map((u) => u.id);
+
+  if (demoUserIds.length > 0) {
+    const demoCourses = await prisma.course.findMany({
+      where: { ownerId: { in: demoUserIds } },
+      select: { id: true },
+    });
+    if (demoCourses.length > 0) {
+      await prisma.course.deleteMany({ where: { id: { in: demoCourses.map((c) => c.id) } } });
+      log(`deleted ${demoCourses.length} demo course(s)`);
+    }
+  }
+
+  const { count } = await prisma.user.deleteMany({
+    where: { email: { endsWith: DEMO_EMAIL_DOMAIN } },
+  });
+  log(`deleted ${count} demo user(s)`);
+
+  await prisma.$disconnect();
+}
+
 /**
  * Better Auth caches `{ session, user }` at sign-in (see
  * `src/lib/session-cache.ts`'s doc comment) and only refreshes it when the
@@ -137,7 +304,7 @@ async function upgradeToUltra(email: string) {
  */
 async function reLogin(page: Page, context: BrowserContext) {
   await context.clearCookies();
-  await context.addCookies([{ name: "locale", value: "en", domain: "localhost", path: "/" }]);
+  await context.addCookies([{ name: "locale", value: LOCALE, domain: "localhost", path: "/" }]);
   await page.goto(`${BASE_URL}/login`);
   await page.getByLabel("Email").fill(TEACHER_EMAIL);
   await page.getByRole("textbox", { name: "Password" }).fill(TEACHER_PASSWORD);
@@ -185,7 +352,10 @@ async function section(name: string, fn: () => Promise<void>) {
     log(`--- section: ${name} ---`);
     await fn();
   } catch (err) {
-    console.error(`[capture] section "${name}" FAILED, continuing:`, err instanceof Error ? err.message : err);
+    console.error(
+      `[capture] section "${name}" FAILED, continuing:`,
+      err instanceof Error ? err.message : err,
+    );
   }
 }
 
@@ -311,15 +481,18 @@ async function captureBackup(page: Page, courseUrl: string) {
 }
 
 async function main() {
+  if (CLEANUP_ONLY) {
+    await cleanupDemoData();
+    return;
+  }
+
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   });
-  await context.addCookies([
-    { name: "locale", value: "en", domain: "localhost", path: "/" },
-  ]);
+  await context.addCookies([{ name: "locale", value: LOCALE, domain: "localhost", path: "/" }]);
   const page = await context.newPage();
 
   try {
@@ -330,22 +503,46 @@ async function main() {
     await reLogin(page, context);
     await createDemoCourse(page);
     const courseUrl = page.url();
+    const courseId = courseUrl.match(/\/teach\/courses\/([^/?#]+)/)?.[1];
+    if (!courseId) throw new Error(`Could not parse course id from ${courseUrl}`);
     log(`teacher account: ${TEACHER_EMAIL}`);
     log(`course URL: ${courseUrl}`);
 
     await section("authoring", () => captureAuthoring(page, courseUrl));
     await section("quiz", () => captureQuiz(page, courseUrl));
     await section("grading", () => captureGrading(page, courseUrl));
+
+    await section("seed demo data", async () => {
+      const adapter = new PrismaPg({ connectionString: readDbUrl() });
+      const prisma = new PrismaClient({ adapter });
+      const teacher = await prisma.user.findUniqueOrThrow({ where: { email: TEACHER_EMAIL } });
+      await seedHelpDemoData(prisma, {
+        runId: RUN_ID,
+        teacherId: teacher.id,
+        teacherName: TEACHER_NAME,
+        courseId,
+      });
+      await prisma.$disconnect();
+    });
+
     await section("classroom", () => captureClassroom(page, courseUrl));
     await section("certificates", () => captureCertificates(page, courseUrl));
     await section("appearance", () => captureAppearance(page, courseUrl));
     await section("billing", () => captureBilling(page));
     await section("backup", () => captureBackup(page, courseUrl));
 
+    writeManifests();
     log("pipeline complete");
   } finally {
-    await context.storageState({ path: path.join(process.cwd(), "tmp-help-screenshot-state.json") });
+    await context.storageState({
+      path: path.join(process.cwd(), "tmp-help-screenshot-state.json"),
+    });
     await browser.close();
+    if (!KEEP_DEMO_DATA) {
+      await cleanupDemoData();
+    } else {
+      log("--keep-demo-data set: leaving demo course/users in place for inspection");
+    }
   }
 }
 
