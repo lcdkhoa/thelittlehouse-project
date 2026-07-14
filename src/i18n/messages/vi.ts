@@ -365,6 +365,7 @@ export const vi = {
     admin: "Quản trị",
     account: "Tài khoản",
     myLearning: "Góc học tập",
+    help: "Hướng dẫn",
     language: "Ngôn ngữ",
   },
   themes: {

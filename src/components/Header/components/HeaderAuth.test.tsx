@@ -8,8 +8,9 @@ vi.mock("@/contexts/EntitlementContext", () => ({ useEntitlements: vi.fn() }));
 vi.mock("@/themes/ThemePreferenceContext", () => ({ useThemePreference: vi.fn() }));
 vi.mock("@/contexts/SnackbarContext", () => ({ useSnackbar: vi.fn() }));
 vi.mock("@/contexts/LocaleContext", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
+const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }));
 vi.mock("nextjs-toploader/app", () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: routerPush, refresh: vi.fn() }),
 }));
 
 import HeaderAuth from "./HeaderAuth";
@@ -64,6 +65,24 @@ describe("HeaderAuth appearance switcher", () => {
     expect(screen.getByText("themes.label")).toBeInTheDocument();
     expect(screen.getByText("themes.names.hoc-vui")).toBeInTheDocument();
     expect(screen.getByText("themes.default")).toBeInTheDocument();
+  });
+
+  it("shows a help-guide item that navigates to /help", () => {
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "student" },
+    } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByText("header.help"));
+
+    expect(routerPush).toHaveBeenCalledWith("/help");
   });
 
   it("hides the switcher entirely for students", () => {
