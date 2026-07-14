@@ -8,10 +8,15 @@ import { useEffect, useRef, useState } from "react";
 // one number instead of duplicating the magic value.
 const BAND_TOP_PX = 90;
 
-interface HeadingState {
-  top: number;
-  isIntersecting: boolean;
-}
+// A heading's status, derived only from its *own* latest IntersectionObserver
+// entry (never from another heading's entry, and never from an older entry
+// of its own):
+//   "in"        — currently intersecting the reading band.
+//   "passed"    — left the band through the *top* (reader scrolled down past
+//                 it; they're now in that section's body).
+//   "unreached" — hasn't reached the band yet, or left through the *bottom*
+//                 (reader scrolled back up past it). Not a candidate.
+type HeadingStatus = "in" | "passed" | "unreached";
 
 /**
  * The id of the heading section the reader is currently on.
@@ -32,66 +37,70 @@ export function useActiveHeading(ids: string[]): string {
   const key = ids.join("|");
 
   useEffect(() => {
-    const targets = ids.map((id) => document.getElementById(id)).filter((el) => el !== null);
+    const targets = ids
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
     if (targets.length === 0) return;
 
-    // IntersectionObserver only delivers entries whose intersection *changed*,
-    // not every currently-intersecting target. Keep a running record of every
-    // observed heading's last-known state so "topmost intersecting" is always
-    // derived from the full picture, not just the latest batch — otherwise a
-    // heading that leaves the band alone (a long section, a content gap,
-    // scrolling back up) leaves activeId stuck on a heading no longer on
-    // screen, and a lower heading entering alone can wrongly win over a
-    // higher one that's still intersecting but simply wasn't touched in this
-    // batch.
-    const states = new Map<string, HeadingState>();
+    // "Which heading is topmost/last-passed" must be decided by *document
+    // order*, not by comparing `boundingClientRect.top` across headings.
+    // A rect is a snapshot of where a heading was at the instant its
+    // intersection state last changed — it never updates again while the
+    // reader keeps scrolling. Two headings' rects were captured at two
+    // different scroll positions (possibly batches apart), so comparing them
+    // compares unrelated measurements: a heading that happens to overshoot
+    // the band edge by more (e.g. because the reader was scrolling faster at
+    // that instant) can end up with a "further past" rect than a heading
+    // that was actually passed later. Document order has no such staleness
+    // problem — a heading's position in the DOM is fixed for the life of the
+    // article, so it can always answer "which of these came first/last on
+    // the page" correctly, regardless of when each one's rect was captured.
+    // `ids` itself isn't trusted to be in document order (callers may pass
+    // it any way they like), so order is derived straight from the DOM.
+    const orderedIds = targets
+      .slice()
+      .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+      .map((el) => el.id);
+
+    // Per-heading status, updated from each callback batch using only that
+    // entry's own fresh `isIntersecting`/`boundingClientRect` — legitimate
+    // because those two fields describe that single entry at the moment it
+    // was delivered. What's never done is comparing one heading's stored
+    // status/rect against another's: only document order (`orderedIds`)
+    // combines statuses across headings.
+    const status = new Map<string, HeadingStatus>(orderedIds.map((id) => [id, "unreached"]));
 
     observerRef.current?.disconnect();
     observerRef.current = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          states.set(entry.target.id, {
-            top: entry.boundingClientRect.top,
-            isIntersecting: entry.isIntersecting,
-          });
+          const id = (entry.target as HTMLElement).id;
+          if (entry.isIntersecting) {
+            status.set(id, "in");
+          } else if (entry.boundingClientRect.top < BAND_TOP_PX) {
+            status.set(id, "passed");
+          } else {
+            status.set(id, "unreached");
+          }
         }
 
-        let topmost: { id: string; top: number } | null = null;
-        let lastPassed: { id: string; top: number } | null = null;
-        for (const [id, state] of states) {
-          if (state.isIntersecting) {
-            if (topmost === null || state.top < topmost.top) topmost = { id, top: state.top };
-            continue;
-          }
-
-          // Not intersecting: which edge of the band did it leave through?
-          // `boundingClientRect.top` is the heading's live position, so this
-          // is a geometry check, not an assumption about `ids` order.
-          //
-          // top < BAND_TOP_PX  → the heading scrolled off through the *top*
-          //   of the band, i.e. the reader scrolled *down* past it. They are
-          //   now reading that section's body, so it's the section they're
-          //   "in" until something lower enters the band.
-          // top >= BAND_TOP_PX → the heading hasn't reached the band's top
-          //   edge (or the reader scrolled back *up* past it, moving it back
-          //   down out of the band). Either way it's not a candidate — the
-          //   *previous* heading (if any) is the one whose body we're in.
-          //
-          // Among headings passed this way, the one nearest the band (the
-          // largest/least-negative top) is the most recently passed, i.e.
-          // the section the reader is currently inside.
-          if (state.top < BAND_TOP_PX) {
-            if (lastPassed === null || state.top > lastPassed.top)
-              lastPassed = { id, top: state.top };
-          }
+        // Earliest-in-document-order heading currently in the band wins.
+        let inBand: string | null = null;
+        // Last-in-document-order passed heading — the section nearest the
+        // band the reader has scrolled through, i.e. the one they're inside.
+        let lastPassed: string | null = null;
+        for (const id of orderedIds) {
+          const s = status.get(id);
+          if (s === "in" && inBand === null) inBand = id;
+          if (s === "passed") lastPassed = id;
         }
 
         // Prefer a heading actually in the band. Otherwise fall back to the
-        // nearest one the reader has scrolled past — keeping that section
-        // highlighted through its whole body instead of clearing between
-        // headings. Only clear when neither exists: the reader hasn't
-        // reached any heading yet (above the first one).
-        setActiveId(topmost?.id ?? lastPassed?.id ?? "");
+        // nearest one (in document order) the reader has scrolled past —
+        // keeping that section highlighted through its whole body instead of
+        // clearing between headings. Only clear when neither exists: the
+        // reader hasn't reached any heading yet (above the first one).
+        setActiveId(inBand ?? lastPassed ?? "");
       },
       { rootMargin: `-${BAND_TOP_PX}px 0px -60% 0px`, threshold: 0 },
     );

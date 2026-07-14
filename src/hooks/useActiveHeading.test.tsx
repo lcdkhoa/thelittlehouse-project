@@ -133,4 +133,74 @@ describe("useActiveHeading", () => {
 
     expect(screen.getByTestId("active")).toHaveTextContent("a");
   });
+
+  it("prefers the more recently passed heading, not the one whose rect happened to overshoot less (repro: a faster scroll gives a later heading a larger overshoot)", () => {
+    document.body.innerHTML = '<h2 id="a"></h2><h2 id="b"></h2>';
+    render(<Probe ids={["a", "b"]} />);
+
+    // "a" passes through the top of the band with a small overshoot.
+    act(() => callbacks[0]([entry("a", -2, false)]));
+    expect(screen.getByTestId("active")).toHaveTextContent("a");
+
+    // Later, "b" also passes through the top, but with a *larger* overshoot
+    // (e.g. the reader happened to be scrolling faster at that moment) — its
+    // rect.top (-25) is more negative than "a"'s ever was (-2). A tie-break
+    // that compares those two rects would wrongly keep "a" active. "b" was
+    // passed later, and document order says so unambiguously: "b" must win.
+    act(() => callbacks[0]([entry("b", -25, false)]));
+
+    expect(screen.getByTestId("active")).toHaveTextContent("b");
+  });
+
+  it("orders by DOM position, not by the order ids were passed in, when picking among passed headings", () => {
+    document.body.innerHTML = '<h2 id="a"></h2><h2 id="b"></h2><h2 id="c"></h2>';
+    // ids deliberately reversed relative to document order.
+    render(<Probe ids={["c", "b", "a"]} />);
+
+    // "a" and "b" both pass through the top of the band; "b" (later in the
+    // document) is the section the reader is actually inside. If the
+    // implementation mistakenly ordered by the `ids` array instead of the
+    // DOM, it would pick "a" here (last in the `ids` array among the passed
+    // ones) instead of "b" (last in document order).
+    act(() => callbacks[0]([entry("a", -2, false), entry("b", -25, false)]));
+
+    expect(screen.getByTestId("active")).toHaveTextContent("b");
+  });
+
+  it("resolves correctly when several headings change state within a single batch (e.g. an anchor-link jump)", () => {
+    document.body.innerHTML = '<h2 id="a"></h2><h2 id="b"></h2><h2 id="c"></h2>';
+    render(<Probe ids={["a", "b", "c"]} />);
+
+    // An anchor-link jump lands the reader inside "c"'s section: "a" and "b"
+    // are reported passed and "c" intersecting, all in one callback batch,
+    // with entries in an order that doesn't match the document.
+    act(() =>
+      callbacks[0]([entry("c", 40, true), entry("a", -300, false), entry("b", -150, false)]),
+    );
+
+    expect(screen.getByTestId("active")).toHaveTextContent("c");
+  });
+
+  it("falls back through multiple passed headings as the reader scrolls back up (C -> B -> A)", () => {
+    document.body.innerHTML = '<h2 id="a"></h2><h2 id="b"></h2><h2 id="c"></h2>';
+    render(<Probe ids={["a", "b", "c"]} />);
+
+    // Scroll down: "a" passes, "b" enters the band.
+    act(() => callbacks[0]([entry("a", -120, false), entry("b", 40, true)]));
+    expect(screen.getByTestId("active")).toHaveTextContent("b");
+
+    // Scroll down further: "b" passes, "c" enters the band.
+    act(() => callbacks[0]([entry("b", -120, false), entry("c", 40, true)]));
+    expect(screen.getByTestId("active")).toHaveTextContent("c");
+
+    // Scroll back up: "c" leaves through the bottom (not reached again) —
+    // falls back to "b", the most recently passed heading in document order.
+    act(() => callbacks[0]([entry("c", 150, false)]));
+    expect(screen.getByTestId("active")).toHaveTextContent("b");
+
+    // Continue scrolling up: "b" also leaves through the bottom — falls back
+    // to "a", now the only passed heading left.
+    act(() => callbacks[0]([entry("b", 150, false)]));
+    expect(screen.getByTestId("active")).toHaveTextContent("a");
+  });
 });
