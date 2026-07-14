@@ -50,9 +50,16 @@ import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { collectImageKeys } from "./generate-help-image-exists";
 import { seedHelpDemoData } from "./help-demo-seed";
+import { createTranslator } from "../src/i18n";
+import type { Locale } from "../src/i18n/config";
 
 const BASE_URL = process.env.HELP_SCREENSHOT_BASE_URL ?? "http://localhost:3001";
-const LOCALE = process.env.HELP_SCREENSHOT_LOCALE ?? "vi";
+const LOCALE = (process.env.HELP_SCREENSHOT_LOCALE ?? "vi") as Locale;
+// UI copy renders in whichever locale the `locale` cookie carries (set below),
+// so every selector that targets real app UI text must look it up through the
+// same i18n catalog the app itself uses — a hardcoded English string only
+// worked back when this script forced locale=en unconditionally.
+const t = createTranslator(LOCALE);
 // The dev server (`next dev`) writes structured JSON lines to
 // `.next/dev/logs/next-development.log`; a production server (`next start`,
 // used here so screenshots don't carry the dev-mode "Issues" badge) has no
@@ -306,20 +313,20 @@ async function reLogin(page: Page, context: BrowserContext) {
   await context.clearCookies();
   await context.addCookies([{ name: "locale", value: LOCALE, domain: "localhost", path: "/" }]);
   await page.goto(`${BASE_URL}/login`);
-  await page.getByLabel("Email").fill(TEACHER_EMAIL);
-  await page.getByRole("textbox", { name: "Password" }).fill(TEACHER_PASSWORD);
-  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel(t("common.email")).fill(TEACHER_EMAIL);
+  await page.getByRole("textbox", { name: t("common.password") }).fill(TEACHER_PASSWORD);
+  await page.getByRole("button", { name: t("common.signIn"), exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 15000 });
 }
 
 async function signUpAndVerify(page: Page) {
   log(`signing up ${TEACHER_EMAIL}`);
   await page.goto(`${BASE_URL}/signup`);
-  await page.getByLabel("Full name").fill(TEACHER_NAME);
-  await page.getByLabel("Email").fill(TEACHER_EMAIL);
-  await page.getByRole("textbox", { name: "Password" }).fill(TEACHER_PASSWORD);
-  await page.getByRole("radio", { name: "Teacher" }).check();
-  await page.getByRole("button", { name: "Sign up" }).click();
+  await page.getByLabel(t("common.name")).fill(TEACHER_NAME);
+  await page.getByLabel(t("common.email")).fill(TEACHER_EMAIL);
+  await page.getByRole("textbox", { name: t("common.password") }).fill(TEACHER_PASSWORD);
+  await page.getByRole("radio", { name: t("auth.signup.teacher") }).check();
+  await page.getByRole("button", { name: t("common.signUp") }).click();
   await page.waitForURL(/\/verify-email/, { timeout: 15000 });
 
   const link = await waitForVerificationLink(TEACHER_EMAIL);
@@ -333,15 +340,15 @@ async function createDemoCourse(page: Page) {
   await page.goto(`${BASE_URL}/teach`);
   await shot(page, "getStarted", "teach-dashboard");
 
-  await page.getByRole("button", { name: "Create course" }).click();
+  await page.getByRole("button", { name: t("teach.createCourse.button") }).click();
   await shot(page, "getStarted", "create-course-dialog");
 
-  await page.getByLabel("Title").fill(COURSE_TITLE);
-  await page.getByLabel("Slug").fill(COURSE_SLUG);
-  await page.getByLabel("Short description").fill(COURSE_EXCERPT);
+  await page.getByLabel(t("teach.fields.title")).fill(COURSE_TITLE);
+  await page.getByLabel(t("teach.fields.slug")).fill(COURSE_SLUG);
+  await page.getByLabel(t("teach.fields.excerpt")).fill(COURSE_EXCERPT);
   await shot(page, "getStarted", "create-course-basics");
 
-  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.getByRole("button", { name: t("teach.createCourse.submit"), exact: true }).click();
   await page.waitForURL(/\/teach\/courses\//, { timeout: 15000 });
   log(`course created at ${page.url()}`);
 }
@@ -366,19 +373,25 @@ async function captureAuthoring(page: Page, courseUrl: string) {
   // A brand-new course has zero modules, so the trigger is the onboarding
   // empty-state's "Add your first module" CTA, not the (not-yet-rendered)
   // "Add module" ghost button that only appears once a module exists.
-  await page.getByRole("button", { name: "Add your first module" }).click();
-  await page.getByLabel("Title").fill("Getting started");
+  await page.getByRole("button", { name: t("teach.onboarding.cta") }).click();
+  await page.getByLabel(t("teach.fields.title")).fill("Getting started");
   await shot(page, "authoring", "add-module-dialog");
   // ModuleDialog's confirm button is "Save" (LessonDialog's is "Add" — different components).
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("button", { name: t("common.save"), exact: true }).click();
   await page.waitForTimeout(800);
 
-  await page.getByRole("button", { name: "Add lesson", exact: true }).first().click();
-  await page.getByLabel("Title").fill("Welcome to the course");
+  await page
+    .getByRole("button", { name: t("teach.lesson.add"), exact: true })
+    .first()
+    .click();
+  await page.getByLabel(t("teach.fields.title")).fill("Welcome to the course");
   await shot(page, "authoring", "choose-lesson-type");
   // Each lesson-type card is role="radio" (a custom radio group), not a button.
-  await page.getByRole("radio", { name: "Reading", exact: false }).first().click();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page
+    .getByRole("radio", { name: t("teach.lessonType.reading.label"), exact: false })
+    .first()
+    .click();
+  await page.getByRole("button", { name: t("teach.lesson.addSubmit"), exact: true }).click();
   await page.waitForTimeout(1000);
 
   // Open the reading lesson to capture the block editor toolbar. The lesson
@@ -389,69 +402,224 @@ async function captureAuthoring(page: Page, courseUrl: string) {
   await shot(page, "authoring", "block-editor-toolbar");
 }
 
-async function addLesson(page: Page, courseUrl: string, title: string, type: string) {
+/** `lessonType` is a lowercase key into `teach.lessonType.*.label` (e.g. "quiz", "assignment"). */
+async function addLesson(page: Page, courseUrl: string, title: string, lessonType: string) {
   await page.goto(courseUrl);
   await page.waitForTimeout(500);
-  await page.getByRole("button", { name: "Add lesson", exact: true }).first().click();
-  await page.getByLabel("Title").fill(title);
-  await page.getByRole("radio", { name: type, exact: false }).first().click();
-  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page
+    .getByRole("button", { name: t("teach.lesson.add"), exact: true })
+    .first()
+    .click();
+  await page.getByLabel(t("teach.fields.title")).fill(title);
+  await page
+    .getByRole("radio", { name: t(`teach.lessonType.${lessonType}.label`), exact: false })
+    .first()
+    .click();
+  await page.getByRole("button", { name: t("teach.lesson.addSubmit"), exact: true }).click();
   await page.waitForTimeout(1000);
 }
 
-/** Hovers the row with this exact lesson title, then opens it via its (hover-revealed) edit link. */
+/**
+ * Hovers the row with this exact lesson title, then opens it via its
+ * (hover-revealed) edit link, scoped to that row specifically.
+ *
+ * Once help-demo-seed.ts adds more modules/lessons after the demo course's
+ * original module, those seeded lessons sort later in the DOM — so grabbing
+ * the *page-wide* last `a[href*="/teach/lessons/"]` (the original approach)
+ * silently opens whichever lesson happens to render last, not this one. A
+ * "div" containing both the title text and an edit link nested inside it
+ * resolves, in DOM/document order, from outermost ancestor to innermost row
+ * — `.last()` on that doubly-filtered locator is therefore the tightest
+ * (correct) row, not an arbitrary one.
+ */
 async function openLastLesson(page: Page, title: string) {
-  // The title also appears in the read-only "Course outline" summary panel,
-  // so this matches twice — the tree row (the one we want to hover) is first.
-  await page.getByText(title, { exact: true }).first().hover();
-  await page.locator('a[href*="/teach/lessons/"]').last().click({ force: true });
+  const row = page
+    .locator("div")
+    .filter({ has: page.getByText(title, { exact: true }) })
+    .filter({ has: page.locator('a[href*="/teach/lessons/"]') })
+    .last();
+  await row.hover();
+  await row.locator('a[href*="/teach/lessons/"]').click({ force: true });
   await page.waitForURL(/\/teach\/lessons\//, { timeout: 15000 });
 }
 
+/**
+ * Creates the QUIZ-type lesson via the real UI. Split out from `captureQuiz`
+ * so it can run BEFORE seedHelpDemoData — seedQuizContent looks this lesson
+ * up by type and adds real questions to it, so `captureQuiz`'s own
+ * screenshots (run after seeding) show a populated editor instead of "0 câu
+ * hỏi" (0 questions).
+ */
+async function setupQuizLesson(page: Page, courseUrl: string) {
+  await addLesson(page, courseUrl, "Check your understanding", "quiz");
+}
+
+/** Run after seedHelpDemoData so the quiz/bank screenshots show real seeded content. */
 async function captureQuiz(page: Page, courseUrl: string) {
-  await addLesson(page, courseUrl, "Check your understanding", "Quiz");
   await page.goto(courseUrl);
   await openLastLesson(page, "Check your understanding");
+  // The question list loads via a client-side fetch after mount (MUI
+  // CircularProgress, implicit role="progressbar") — now that seeding adds 6
+  // real questions here, that fetch takes longer than shot()'s flat 400ms
+  // wait, so the plain screenshot below would otherwise land mid-spinner.
+  await page
+    .getByRole("progressbar")
+    .waitFor({ state: "hidden", timeout: 10000 })
+    .catch(() => {});
   await shot(page, "quiz", "quiz-lesson-editor");
 
-  const addQuestion = page.getByRole("button", { name: "Add question", exact: false }).first();
+  const addQuestion = page
+    .getByRole("button", { name: t("teach.quiz.addQuestion"), exact: false })
+    .first();
   if (await addQuestion.isVisible().catch(() => false)) {
     await addQuestion.click();
     await shot(page, "quiz", "question-type-picker");
+
+    const typeSelect = page.getByLabel(t("teach.quiz.questionType"));
+    if (await typeSelect.isVisible().catch(() => false)) {
+      await typeSelect.click();
+      await shot(page, "quiz", "question-type-menu", page.getByRole("listbox"));
+      await page.keyboard.press("Escape");
+    }
+  }
+
+  // Exam settings (time limit / random pool / shuffle) — only rendered for
+  // non-video quiz lessons, which this one is.
+  const examSettings = page.getByText(t("teach.quiz.exam.title"), { exact: true });
+  if (await examSettings.isVisible().catch(() => false)) {
+    await examSettings.scrollIntoViewIfNeeded();
+    await shot(page, "quiz", "exam-settings", examSettings);
+  }
+
+  const fromBank = page.getByRole("button", { name: t("teach.quiz.fromBank.button") });
+  if (await fromBank.isVisible().catch(() => false)) {
+    await fromBank.click();
+    await shot(page, "quiz", "bank-picker-dialog", page.getByRole("dialog"));
+    await page.keyboard.press("Escape");
   }
 }
 
+/** Run after seedHelpDemoData so the bank list shows the 20 seeded questions, not an empty state. */
+async function captureQuestionBank(page: Page) {
+  await page.goto(`${BASE_URL}/teach/questions`);
+  await shot(page, "quiz", "question-bank-list");
+
+  const newQuestion = page.getByRole("button", { name: t("teach.bank.newQuestion") });
+  await newQuestion.click();
+  await shot(page, "quiz", "question-bank-editor", page.getByRole("dialog"));
+  await page.keyboard.press("Escape");
+
+  const importDocx = page.getByRole("button", { name: t("teach.bank.importDocx") });
+  if (await importDocx.isVisible().catch(() => false)) {
+    await shot(page, "quiz", "question-bank-import", importDocx);
+  }
+}
+
+/**
+ * Creates the ASSIGNMENT-type lesson via the real UI. Split out from
+ * `captureGrading` so it can run BEFORE seedHelpDemoData — seedSubmissions
+ * looks this lesson up by type and adds real submissions to it, so
+ * `captureGrading`'s own submissions-list screenshot (run after seeding)
+ * shows real rows instead of a loading skeleton.
+ */
+async function setupAssignmentLesson(page: Page, courseUrl: string) {
+  await addLesson(page, courseUrl, "Practice assignment", "assignment");
+}
+
+/** Run after seedHelpDemoData so the submissions list shows real seeded rows. */
 async function captureGrading(page: Page, courseUrl: string) {
-  await addLesson(page, courseUrl, "Practice assignment", "Assignment");
   await page.goto(courseUrl);
   await openLastLesson(page, "Practice assignment");
   await shot(page, "grading", "assignment-lesson-editor");
+
+  const viewSubmissions = page.getByRole("link", { name: t("teach.assignment.viewSubmissions") });
+  if (await viewSubmissions.isVisible().catch(() => false)) {
+    await viewSubmissions.click();
+    await page.waitForURL(/\/teach\/lessons\/.*\/submissions/, { timeout: 15000 });
+    // ModernTable renders a skeleton (no distinguishing ARIA role) until its
+    // client-side fetch resolves; the plain fetch has no artificial delay, so
+    // a generous fixed wait clears it reliably without a role-based hook.
+    await page.waitForTimeout(2000);
+    await shot(page, "grading", "submissions-list");
+  }
+}
+
+/** Run after seedHelpDemoData so real submission rows exist to click into and grade. */
+async function captureGradingDetail(page: Page, courseUrl: string) {
+  await page.goto(courseUrl);
+  await openLastLesson(page, "Practice assignment");
+  const viewSubmissions = page.getByRole("link", { name: t("teach.assignment.viewSubmissions") });
+  await viewSubmissions.click();
+  await page.waitForURL(/\/teach\/lessons\/.*\/submissions/, { timeout: 15000 });
+
+  const firstRow = page.getByRole("row").nth(1); // row 0 is the header
+  await firstRow.click();
+  await shot(page, "grading", "grade-submission-drawer");
+
+  // page.goBack() would only return to the assignment lesson editor
+  // (/teach/lessons/<id>), one step short of the course editor toolbar
+  // (/teach/courses/<id>) where the Gradebook link actually lives —
+  // navigate there directly instead of relying on history depth.
+  await page.goto(courseUrl);
+  const gradebookLink = page.getByRole("link", { name: t("teach.gradebook.link"), exact: true });
+  await gradebookLink.click();
+  await page.waitForURL(/\/gradebook/, { timeout: 15000 });
+  await shot(page, "grading", "gradebook");
+}
+
+/** Escapes regex metacharacters so a translated UI string can be used as a literal alternative. */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 async function captureClassroom(page: Page, courseUrl: string) {
   await page.goto(courseUrl);
-  await page.getByRole("button", { name: "Classroom", exact: true }).click();
+  await page.getByRole("button", { name: t("teach.classroom.title"), exact: true }).click();
   await shot(page, "classroom", "announcements-tab");
+
+  const emailToggle = page.getByRole("checkbox", {
+    name: t("teach.classroom.announcements.emailToggle"),
+  });
+  if (await emailToggle.isVisible().catch(() => false)) {
+    await shot(page, "classroom", "announcement-composer", emailToggle);
+  }
 
   // The drawer's tab strip is a ModernTabs (MUI ToggleButtonGroup), so each
   // "tab" is really role=button, not role=tab.
-  await page.getByRole("button", { name: "Co-teachers", exact: true }).click();
+  await page
+    .getByRole("button", { name: t("teach.classroom.coTeachers.title"), exact: true })
+    .click();
   await shot(page, "classroom", "co-teachers-tab");
 
-  await page.getByRole("button", { name: "Live sessions", exact: true }).click();
+  const inviteButton = page.getByRole("button", { name: t("teach.classroom.coTeachers.invite") });
+  if (await inviteButton.isVisible().catch(() => false)) {
+    await shot(page, "classroom", "co-teacher-invite-form", inviteButton);
+  }
+
+  await page
+    .getByRole("button", { name: t("teach.classroom.liveSessions.title"), exact: true })
+    .click();
   await shot(page, "classroom", "live-sessions-tab");
+
+  const scheduleButtonName = new RegExp(
+    `${escapeRegExp(t("teach.classroom.liveSessions.add"))}|${escapeRegExp(t("teach.classroom.liveSessions.save"))}`,
+  );
+  const scheduleButton = page.getByRole("button", { name: scheduleButtonName });
+  if (await scheduleButton.isVisible().catch(() => false)) {
+    await shot(page, "classroom", "live-session-form", scheduleButton);
+  }
 }
 
 async function captureCertificates(page: Page, courseUrl: string) {
   await page.goto(courseUrl);
-  await page.getByRole("button", { name: "Completion certificate", exact: false }).click();
+  await page.getByRole("button", { name: t("certs.sectionTitle"), exact: false }).click();
   await shot(page, "certificates", "certificate-settings-drawer");
 }
 
 async function captureAppearance(page: Page, courseUrl: string) {
   await page.goto(courseUrl);
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  const appearanceHeading = page.getByText("Course appearance", { exact: true });
+  await page.getByRole("button", { name: t("teach.course.settings"), exact: true }).click();
+  const appearanceHeading = page.getByText(t("teach.course.sectionAppearance"), { exact: true });
   await appearanceHeading.scrollIntoViewIfNeeded();
   await shot(page, "appearance", "accent-color-picker");
 
@@ -476,7 +644,7 @@ async function captureBilling(page: Page) {
 
 async function captureBackup(page: Page, courseUrl: string) {
   await page.goto(courseUrl);
-  await page.getByRole("button", { name: "Backup & Restore", exact: false }).click();
+  await page.getByRole("button", { name: t("teach.backup.sectionTitle"), exact: false }).click();
   await shot(page, "backup", "backup-restore-drawer");
 }
 
@@ -509,8 +677,11 @@ async function main() {
     log(`course URL: ${courseUrl}`);
 
     await section("authoring", () => captureAuthoring(page, courseUrl));
-    await section("quiz", () => captureQuiz(page, courseUrl));
-    await section("grading", () => captureGrading(page, courseUrl));
+    // Scaffold the quiz + assignment lessons via the real UI — seedHelpDemoData
+    // looks these up by type and needs them to already exist. Their POPULATED
+    // screenshots are captured further below, after seeding.
+    await section("quiz setup", () => setupQuizLesson(page, courseUrl));
+    await section("grading setup", () => setupAssignmentLesson(page, courseUrl));
 
     await section("seed demo data", async () => {
       const adapter = new PrismaPg({ connectionString: readDbUrl() });
@@ -525,6 +696,10 @@ async function main() {
       await prisma.$disconnect();
     });
 
+    await section("quiz", () => captureQuiz(page, courseUrl));
+    await section("question bank", () => captureQuestionBank(page));
+    await section("grading", () => captureGrading(page, courseUrl));
+    await section("grading detail", () => captureGradingDetail(page, courseUrl));
     await section("classroom", () => captureClassroom(page, courseUrl));
     await section("certificates", () => captureCertificates(page, courseUrl));
     await section("appearance", () => captureAppearance(page, courseUrl));

@@ -12,4 +12,12 @@ export interface ImageSpot {
   h: number;
 }
 
-export const IMAGE_SPOTS: Record<string, ImageSpot[]> = {};
+export const IMAGE_SPOTS: Record<string, ImageSpot[]> = {
+  "vi/classroom/announcement-composer": [{ x: 0.6039, y: 0.6586, w: 0.0297, h: 0.0475 }],
+  "vi/classroom/co-teacher-invite-form": [{ x: 0.8521, y: 0.3112, w: 0.108, h: 0.0413 }],
+  "vi/classroom/live-session-form": [{ x: 0.6039, y: 0.5791, w: 0.0917, h: 0.0413 }],
+  "vi/quiz/bank-picker-dialog": [{ x: 0.1426, y: 0.04, w: 0.7031, h: 0.92 }],
+  "vi/quiz/exam-settings": [{ x: 0.032, y: 0.4884, w: 0.9125, h: 0.0241 }],
+  "vi/quiz/question-bank-editor": [{ x: 0.2598, y: 0.04, w: 0.4688, h: 0.92 }],
+  "vi/quiz/question-bank-import": [{ x: 0.6612, y: 0.2108, w: 0.1505, h: 0.07 }],
+};
