@@ -2,6 +2,7 @@ import "server-only";
 
 import fs from "fs";
 import path from "path";
+import GithubSlugger from "github-slugger";
 import matter from "gray-matter";
 import type { LocalizedString } from "@/utils/resolve-locale";
 
@@ -74,4 +75,104 @@ export function getGroupBySlug(
   const filePath = path.join(contentDir, `${slug}.mdx`);
   if (!fs.existsSync(filePath)) return null;
   return parseHelpFile(filePath, slug);
+}
+
+export type HelpNavCategoryId = "start" | "teach" | "advanced" | "account";
+
+export interface HelpNavSection {
+  /** Anchor id — matches the id `rehype-slug` puts on the rendered heading. */
+  id: string;
+  text: string;
+}
+
+export interface HelpNavGroup extends HelpGroupMeta {
+  sections: { en: HelpNavSection[]; vi: HelpNavSection[] };
+}
+
+export interface HelpNavCategory {
+  id: HelpNavCategoryId;
+  groups: HelpNavGroup[];
+}
+
+/** Code-owned grouping of the nine topics. Labels live in i18n (`help.nav.*`). */
+export const HELP_NAV_CATEGORIES = [
+  { id: "start", groups: ["getStarted"] },
+  { id: "teach", groups: ["authoring", "quiz", "grading", "classroom"] },
+  { id: "advanced", groups: ["certificates", "appearance", "backup"] },
+  { id: "account", groups: ["billing"] },
+] as const satisfies ReadonlyArray<{ id: HelpNavCategoryId; groups: readonly string[] }>;
+
+const LOCALE_OPEN = /^<LocaleContent\s+locale="(en|vi)"\s*>/;
+const LOCALE_CLOSE = /^<\/LocaleContent>/;
+const HEADING = /^(#{2,6})\s+(.+?)\s*$/;
+
+/** Inline markdown → plain text, so the slug matches the compiled heading's textContent. */
+function stripInline(text: string): string {
+  return text
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .trim();
+}
+
+/**
+ * H2 headings of one MDX body, split by the `<LocaleContent>` block they sit in.
+ *
+ * Every heading (h2–h6) is fed to a single `GithubSlugger` in document order —
+ * the same library and the same order `rehype-slug` uses when the page renders
+ * (`HelpMDXContent.tsx`), so the ids here are the ids in the DOM, duplicate
+ * suffixes included. Skipping the h3s would desynchronize the duplicate counter.
+ */
+export function extractSections(content: string): { en: HelpNavSection[]; vi: HelpNavSection[] } {
+  const slugger = new GithubSlugger();
+  const sections: { en: HelpNavSection[]; vi: HelpNavSection[] } = { en: [], vi: [] };
+  let locale: "en" | "vi" | null = null;
+  let inFence = false;
+
+  for (const line of content.split("\n")) {
+    const trimmed = line.trim();
+
+    if (trimmed.startsWith("```")) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+
+    const open = LOCALE_OPEN.exec(trimmed);
+    if (open) {
+      locale = open[1] as "en" | "vi";
+      continue;
+    }
+    if (LOCALE_CLOSE.test(trimmed)) {
+      locale = null;
+      continue;
+    }
+
+    const heading = HEADING.exec(trimmed);
+    if (!heading) continue;
+
+    const text = stripInline(heading[2]);
+    const id = slugger.slug(text);
+    if (heading[1].length === 2 && locale) sections[locale].push({ id, text });
+  }
+
+  return sections;
+}
+
+/** The rail's data: categories → groups → the group's own H2 sections. */
+export function getHelpNav(contentDir: string = HELP_CONTENT_DIR): HelpNavCategory[] {
+  const bySlug = new Map<string, HelpNavGroup>();
+
+  for (const slug of HELP_GROUP_ORDER) {
+    const group = getGroupBySlug(slug, contentDir);
+    if (!group) continue;
+    const { content, ...meta } = group;
+    bySlug.set(slug, { ...meta, sections: extractSections(content) });
+  }
+
+  return HELP_NAV_CATEGORIES.map((category) => ({
+    id: category.id,
+    groups: category.groups.map((slug) => bySlug.get(slug)).filter((group) => group !== undefined),
+  })).filter((category) => category.groups.length > 0);
 }
