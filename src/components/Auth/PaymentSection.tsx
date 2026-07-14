@@ -1,12 +1,12 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Box, Card, CardContent, Paper, Stack, Typography } from "@mui/material";
-import ModernButton from "@/components/ModernButton";
+import { Box, Paper, Stack, Typography } from "@mui/material";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
-import { CreditCardIcon, CrownIcon } from "@/components/icons";
+import { CreditCardIcon } from "@/components/icons";
 import OrderStatusChip from "@/components/OrderStatusChip";
-import PlanIcon from "@/components/PlanIcon";
+import PlanBenefits, { type PlanBenefit } from "@/components/Auth/PlanBenefits";
+import SubscriptionStatusCard from "@/components/Auth/SubscriptionStatusCard";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { formatDate, formatVnd } from "@/utils/format";
@@ -24,11 +24,19 @@ interface OrderData {
 
 interface PaymentSectionProps {
   userTier: string;
+  tierStartedAt: string | null;
   tierExpiresAt: string | null;
+  benefits: PlanBenefit[];
   orders: OrderData[];
 }
 
-export default function PaymentSection({ userTier, tierExpiresAt, orders }: PaymentSectionProps) {
+export default function PaymentSection({
+  userTier,
+  tierStartedAt,
+  tierExpiresAt,
+  benefits,
+  orders,
+}: PaymentSectionProps) {
   const { t, locale } = useTranslation();
   const [mounted, setMounted] = useState(false);
 
@@ -36,18 +44,9 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
     setMounted(true);
   }, []);
 
-  const remainingDays = () => {
-    if (!mounted || !tierExpiresAt) return 0;
-    const ms = new Date(tierExpiresAt).getTime() - Date.now();
-    return ms <= 0 ? 0 : Math.floor(ms / 86400000);
-  };
-
   // Guarded by `mounted` to avoid a server/client hydration mismatch on dates.
   const formatOrderDate = (isoString: string) =>
     mounted ? formatDate(isoString, locale, { withTime: true }) : "";
-
-  const daysLeft = remainingDays();
-  const isUltra = userTier === "ultra";
 
   // Order-history columns (fixed 10-row list → no pagination). Custom cells via
   // renderFn keep the mono order code, uppercase plan, right-aligned amount, and
@@ -100,67 +99,13 @@ export default function PaymentSection({ userTier, tierExpiresAt, orders }: Paym
 
   return (
     <Stack spacing={4}>
-      {/* Tier status card */}
-      <Card variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px` }}>
-        <CardContent sx={{ p: 4 }}>
-          <Stack
-            direction={{ xs: "column", sm: "row" }}
-            spacing={3}
-            sx={{ justifyContent: "space-between", alignItems: "center" }}
-          >
-            <Stack direction="row" spacing={2.5} sx={{ alignItems: "center" }}>
-              <Box
-                sx={{
-                  p: 2,
-                  borderRadius: `${tokens.radius.sm}px`,
-                  bgcolor: isUltra ? "warning.50" : "neutral.50",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {isUltra ? (
-                  <CrownIcon size={40} sx={{ color: "warning.main" }} />
-                ) : (
-                  <PlanIcon tier={userTier} size={40} />
-                )}
-              </Box>
-              <Stack spacing={0.5}>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ textTransform: "uppercase", fontWeight: 700 }}
-                >
-                  {t("account.payment.title")}
-                </Typography>
-                <Typography
-                  variant="h5"
-                  sx={{ fontWeight: 800, fontFamily: "var(--font-display)" }}
-                >
-                  {userTier.toUpperCase()}
-                </Typography>
-                {mounted && userTier !== "free" && tierExpiresAt && (
-                  <Typography variant="body2" color="text.secondary">
-                    {t("account.payment.expiresOn", {
-                      date: formatDate(tierExpiresAt, locale),
-                    })}{" "}
-                    ({t("account.payment.daysLeft", { n: daysLeft })})
-                  </Typography>
-                )}
-              </Stack>
-            </Stack>
-            <ModernButton
-              buttonVariant="primary"
-              href="/pricing"
-              sx={{ py: 1.2, px: 3, borderRadius: `${tokens.radius.sm}px` }}
-            >
-              {userTier === "free"
-                ? t("account.payment.upgradeNow")
-                : t("account.payment.changePlan")}
-            </ModernButton>
-          </Stack>
-        </CardContent>
-      </Card>
+      <SubscriptionStatusCard
+        tier={userTier}
+        tierStartedAt={tierStartedAt}
+        tierExpiresAt={tierExpiresAt}
+      />
+
+      <PlanBenefits tier={userTier} benefits={benefits} />
 
       {/* History table */}
       <Typography variant="h6" sx={{ fontWeight: 700, mb: -2 }}>

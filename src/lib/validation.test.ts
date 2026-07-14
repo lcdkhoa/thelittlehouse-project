@@ -4,6 +4,7 @@ import {
   adminOrdersQuerySchema,
   adminResetProgressSchema,
   adminSetRoleSchema,
+  adminSetTierSchema,
   adminUpdateUserSchema,
   assignmentSchema,
   bankListQuerySchema,
@@ -581,9 +582,18 @@ describe("admin query + user schemas", () => {
     expect(ok(adminSetRoleSchema, { role: "student" })).toBe(true);
     expect(ok(adminSetRoleSchema, { role: "admin" })).toBe(false);
   });
-  it("update-user validates tier enum", () => {
-    expect(ok(adminUpdateUserSchema, { tier: "ultra" })).toBe(true);
-    expect(ok(adminUpdateUserSchema, { tier: "gold" })).toBe(false);
+  it("update-user is profile-only and never grants a tier", () => {
+    expect(ok(adminUpdateUserSchema, { name: "Ngoc" })).toBe(true);
+    // A paid tier must always carry an expiry, so it can only be set through
+    // adminSetTierSchema (→ grantTierByAdmin). Passing it here is stripped, never
+    // written — otherwise we'd reintroduce the perpetual-grant bug.
+    expect(adminUpdateUserSchema.parse({ name: "Ngoc", tier: "ultra" })).toEqual({ name: "Ngoc" });
+  });
+  it("set-tier validates the plan and the grant duration", () => {
+    expect(ok(adminSetTierSchema, { tier: "ultra", months: 3 })).toBe(true);
+    expect(ok(adminSetTierSchema, { tier: "free" })).toBe(true); // reset needs no duration
+    expect(ok(adminSetTierSchema, { tier: "gold", months: 3 })).toBe(false);
+    expect(ok(adminSetTierSchema, { tier: "ultra", months: 5 })).toBe(false);
   });
   it("ban duration must be positive when present", () => {
     expect(ok(adminBanSchema, { banExpiresIn: 3600 })).toBe(true);
