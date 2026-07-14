@@ -280,7 +280,9 @@ export function getHelpSearchIndex(contentDir: string = HELP_CONTENT_DIR): HelpS
           sectionId = locale ? id : null;
           if (sectionId) bodies.set(sectionId, []);
         } else if (sectionId) {
-          bodies.get(sectionId)?.push(text);
+          // `text` (used only for the slug) must stay the raw stripInline output so the
+          // id matches extractSections; the corpus body gets the decoded version.
+          bodies.get(sectionId)?.push(decodeInlineEscapes(text));
         }
         continue;
       }

@@ -301,4 +301,25 @@ describe("getHelpSearchIndex", () => {
     expect(entry.text).not.toContain("{'");
     expect(entry.text).not.toContain("'}");
   });
+
+  it("decodes HTML entities and JSX brace escapes in h3 heading text folded into the body", () => {
+    writeFixture(
+      "backup",
+      'title:\n  en: "Backup"\n  vi: "Sao luu"\ndescription:\n  en: "d"\n  vi: "d"',
+      [
+        '<LocaleContent locale="en">',
+        "## Course tools",
+        "### Backup &amp; Restore {'{'}beta{'}'}",
+        "See the toolbar for details.",
+        "</LocaleContent>",
+      ].join("\n"),
+    );
+
+    const [entry] = getHelpSearchIndex(dir);
+
+    expect(entry.text).toBe("Backup & Restore {beta} See the toolbar for details.");
+    expect(entry.text).not.toContain("&amp;");
+    expect(entry.text).not.toContain("{'");
+    expect(entry.text).not.toContain("'}");
+  });
 });
