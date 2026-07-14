@@ -4,6 +4,7 @@ import {
   AccountCircleOutlined,
   AdminPanelSettingsOutlined,
   Check,
+  HelpOutlineOutlined,
   LockOutlined,
   Login,
   MenuBookOutlined,
@@ -219,6 +220,17 @@ export default function HeaderAuth() {
             <AccountCircleOutlined fontSize="small" />
           </ListItemIcon>
           {t("header.account")}
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            close();
+            router.push("/help");
+          }}
+        >
+          <ListItemIcon>
+            <HelpOutlineOutlined fontSize="small" />
+          </ListItemIcon>
+          {t("header.help")}
         </MenuItem>
         {isStaff && <Divider />}
         {isStaff && (

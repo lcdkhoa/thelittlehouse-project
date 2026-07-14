@@ -373,6 +373,7 @@ export const en: Messages = {
     admin: "Admin",
     account: "Account",
     myLearning: "My Learning",
+    help: "Help guide",
     language: "Language",
   },
   themes: {
