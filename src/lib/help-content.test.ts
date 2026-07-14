@@ -264,4 +264,41 @@ describe("getHelpSearchIndex", () => {
 
     expect(getHelpSearchIndex(dir)).toEqual([]);
   });
+
+  it("decodes HTML entities in the section body", () => {
+    writeFixture(
+      "classroom",
+      'title:\n  en: "Classroom"\n  vi: "Lop hoc"\ndescription:\n  en: "d"\n  vi: "d"',
+      [
+        '<LocaleContent locale="en">',
+        "## Send classroom announcements",
+        "In the course editor toolbar, next to Backup &amp; Restore.",
+        "</LocaleContent>",
+      ].join("\n"),
+    );
+
+    const [entry] = getHelpSearchIndex(dir);
+
+    expect(entry.text).toBe("In the course editor toolbar, next to Backup & Restore.");
+    expect(entry.text).not.toContain("&amp;");
+  });
+
+  it("collapses JSX string-literal brace escapes in the section body", () => {
+    writeFixture(
+      "classroom",
+      'title:\n  en: "Classroom"\n  vi: "Lop hoc"\ndescription:\n  en: "d"\n  vi: "d"',
+      [
+        '<LocaleContent locale="en">',
+        "## Per-lesson discussion",
+        "Same view your students use, at /courses/{'{'}slug{'}'}/learn.",
+        "</LocaleContent>",
+      ].join("\n"),
+    );
+
+    const [entry] = getHelpSearchIndex(dir);
+
+    expect(entry.text).toBe("Same view your students use, at /courses/{slug}/learn.");
+    expect(entry.text).not.toContain("{'");
+    expect(entry.text).not.toContain("'}");
+  });
 });

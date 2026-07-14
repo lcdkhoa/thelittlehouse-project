@@ -190,17 +190,47 @@ export interface HelpSearchEntry {
 
 const STEP_TITLE = /title=(?:"([^"]*)"|'([^']*)')/;
 
+/**
+ * JSX string-literal escape used to keep a literal brace out of MDX's JSX parser,
+ * e.g. `{'{'}`/`{'}'}`, or more generally `{'x'}`/`{"x"}` — collapses to its quoted
+ * contents.
+ */
+const JSX_STRING_LITERAL = /\{(['"])([\s\S]*?)\1\}/g;
+
+/** HTML entities that show up in MDX-authored prose (e.g. `Backup &amp; Restore`). */
+const HTML_ENTITIES: Record<string, string> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  "#39": "'",
+  nbsp: " ",
+};
+const HTML_ENTITY = /&(amp|lt|gt|quot|#39|nbsp);/g;
+
+/**
+ * Un-escape JSX brace-string-literals, then decode HTML entities — in that order,
+ * so a decoded `&#39;` can't retroactively be mistaken for a JSX string-literal
+ * quote (which would only happen if entity-decoding ran first).
+ */
+function decodeInlineEscapes(text: string): string {
+  return text
+    .replace(JSX_STRING_LITERAL, "$2")
+    .replace(HTML_ENTITY, (match, name: string) => HTML_ENTITIES[name] ?? match);
+}
+
 /** One MDX line → the human-readable words on it (JSX and markdown stripped). */
 function lineToText(line: string): string {
   const title = STEP_TITLE.exec(line);
-  const withoutTags = line.replace(/<[^>]*>/g, " ");
+  const withoutTags = decodeInlineEscapes(line.replace(/<[^>]*>/g, " "));
   const body = stripInline(withoutTags)
     .replace(/^#{1,6}\s*/, "")
     .replace(/^[-*]\s+/, "")
     .replace(/\s+/g, " ")
     .trim();
 
-  return [title?.[1] ?? title?.[2] ?? "", body].filter(Boolean).join(" ").trim();
+  const titleText = decodeInlineEscapes(title?.[1] ?? title?.[2] ?? "");
+  return [titleText, body].filter(Boolean).join(" ").trim();
 }
 
 /** Flat, build-time search corpus over every group's sections, both locales. */
