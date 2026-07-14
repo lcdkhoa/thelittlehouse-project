@@ -13,6 +13,7 @@ import PricingTable from "./PricingTable";
 
 import { effectiveTier } from "@/lib/subscription-core";
 import { resolveCheckoutDiscount } from "@/lib/discounts";
+import { featureDef } from "@/configs/features";
 
 export interface PricingPromo {
   name: string;
@@ -123,7 +124,12 @@ export default async function PricingPage({
           name: f.name,
           category: f.category,
           valueType: f.valueType as "boolean" | "number" | "enum",
-          unit: f.unit,
+          // The unit comes from the code registry, NOT the DB column: `Feature.unit`
+          // holds legacy display text (Vietnamese, e.g. "thiết bị") while the
+          // registry holds the stable key ("device") that `features.units.*` is
+          // keyed on. Reading the DB column here would look up a translation whose
+          // key is itself already-translated text, and miss.
+          unit: featureDef(f.key)?.unit ?? null,
         }))}
         enabledCells={[...enabled]}
         cellValues={cellValues}
