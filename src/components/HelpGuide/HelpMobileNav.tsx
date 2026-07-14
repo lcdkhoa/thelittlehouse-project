@@ -34,7 +34,12 @@ export default function HelpMobileNav({ categories, searchIndex }: HelpMobileNav
         open={isOpen}
         onClose={() => setIsOpen(false)}
         anchor="left"
-        slotProps={{ paper: { sx: { width: HELP_RAIL_WIDTH, px: 1.5, py: 2.5 } } }}
+        slotProps={{
+          paper: {
+            "aria-label": t("help.nav.label"),
+            sx: { width: HELP_RAIL_WIDTH, px: 1.5, py: 2.5 },
+          },
+        }}
       >
         <HelpNavList
           categories={categories}

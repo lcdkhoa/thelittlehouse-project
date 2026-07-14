@@ -17,4 +17,12 @@ describe("<HelpImage />", () => {
 
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
+
+  it("announces the zoomed dialog's name as an image preview, not the close label", async () => {
+    renderWithProviders(<HelpImage src="quiz/question-type-picker" alt="Pick a question type" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "Enlarge image" }));
+
+    expect(screen.getByRole("dialog", { name: "Image preview" })).toBeInTheDocument();
+  });
 });

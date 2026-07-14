@@ -28,7 +28,9 @@ export default function HelpTocDrawer() {
         open={isOpen}
         onClose={() => setIsOpen(false)}
         anchor="right"
-        slotProps={{ paper: { sx: { width: HELP_TOC_WIDTH + 32, p: 2 } } }}
+        slotProps={{
+          paper: { "aria-label": t("help.onThisPage"), sx: { width: HELP_TOC_WIDTH + 32, p: 2 } },
+        }}
       >
         <Box onClick={() => setIsOpen(false)}>
           <HelpTableOfContents />

@@ -2390,7 +2390,6 @@ export const en: Messages = {
     search: {
       placeholder: "Search the guide",
       noResults: "No matching section.",
-      clear: "Clear search",
     },
     toc: {
       open: "Contents",
@@ -2403,6 +2402,7 @@ export const en: Messages = {
     image: {
       zoom: "Enlarge image",
       close: "Close image",
+      preview: "Image preview",
     },
   },
 };

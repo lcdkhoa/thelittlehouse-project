@@ -33,4 +33,13 @@ describe("<HelpTocDrawer />", () => {
 
     expect(screen.getByRole("button", { name: "First topic" })).toBeInTheDocument();
   });
+
+  it("gives the drawer an accessible name", async () => {
+    renderArticle('<h2 id="a">First topic</h2>');
+    renderWithProviders(<HelpTocDrawer />, { locale: "en" });
+
+    await userEvent.click(screen.getByRole("button", { name: "Contents" }));
+
+    expect(screen.getByRole("dialog", { name: "On this page" })).toBeInTheDocument();
+  });
 });

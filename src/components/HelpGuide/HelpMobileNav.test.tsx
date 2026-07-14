@@ -52,4 +52,15 @@ describe("<HelpMobileNav />", () => {
     );
     expect(screen.getByText("Start here")).toBeInTheDocument();
   });
+
+  it("gives the drawer an accessible name", async () => {
+    vi.mocked(usePathname).mockReturnValue("/help");
+    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, {
+      locale: "en",
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Guide sections" }));
+
+    expect(screen.getByRole("dialog", { name: "Guide sections" })).toBeInTheDocument();
+  });
 });

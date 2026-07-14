@@ -55,6 +55,16 @@ describe("<HelpSearch />", () => {
     expect(screen.getByText("No matching section.")).toBeInTheDocument();
   });
 
+  it("keeps aria-controls resolvable even when there are no results", async () => {
+    renderWithProviders(<HelpSearch entries={entries} />);
+    const input = screen.getByRole("combobox");
+    await userEvent.type(input, "zzzz");
+
+    const controlsId = input.getAttribute("aria-controls");
+    expect(controlsId).toBeTruthy();
+    expect(document.getElementById(controlsId as string)).toBeInTheDocument();
+  });
+
   it("clears the query on Escape", async () => {
     renderWithProviders(<HelpSearch entries={entries} />);
     const input = screen.getByRole("combobox");

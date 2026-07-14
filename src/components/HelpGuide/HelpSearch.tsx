@@ -113,7 +113,10 @@ export default function HelpSearch({ entries, onNavigate }: HelpSearchProps) {
           }}
         >
           {results.length === 0 ? (
-            <Typography sx={{ fontSize: 13, color: "text.secondary", px: 1.5, py: 1.25 }}>
+            <Typography
+              id="help-search-results"
+              sx={{ fontSize: 13, color: "text.secondary", px: 1.5, py: 1.25 }}
+            >
               {t("help.search.noResults")}
             </Typography>
           ) : (

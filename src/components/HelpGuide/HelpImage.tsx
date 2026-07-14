@@ -68,7 +68,8 @@ export default function HelpImage({ src, alt }: HelpImageProps) {
       <Modal
         open={isZoomed}
         onClose={() => setIsZoomed(false)}
-        aria-label={t("help.image.close")}
+        aria-label={t("help.image.preview")}
+        aria-modal={true}
         role="dialog"
       >
         <Box

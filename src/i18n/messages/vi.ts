@@ -2381,7 +2381,6 @@ export const vi = {
     search: {
       placeholder: "Tìm trong hướng dẫn",
       noResults: "Không tìm thấy nội dung phù hợp.",
-      clear: "Xóa ô tìm kiếm",
     },
     toc: {
       open: "Mục lục",
@@ -2394,6 +2393,7 @@ export const vi = {
     image: {
       zoom: "Phóng to ảnh",
       close: "Đóng ảnh",
+      preview: "Xem ảnh phóng to",
     },
   },
 };
