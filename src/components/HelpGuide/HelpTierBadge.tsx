@@ -13,7 +13,11 @@ export default function HelpTierBadge({ tier }: HelpTierBadgeProps) {
   const { t } = useTranslation();
 
   return (
+    // `component="span"` so the badge is phrasing content: it renders inline in
+    // MDX prose (e.g. "Autosave <TierBadge/> …"), which the `p` component wraps
+    // in a <p> — a <div> Chip there is invalid HTML and breaks hydration.
     <Chip
+      component="span"
       size="small"
       icon={<WorkspacePremiumOutlined sx={{ fontSize: "14px !important" }} />}
       label={t(`help.tierBadge.${tier}`)}
@@ -23,6 +27,7 @@ export default function HelpTierBadge({ tier }: HelpTierBadgeProps) {
         fontWeight: 800,
         fontSize: 11,
         my: 1,
+        verticalAlign: "middle",
       }}
     />
   );
