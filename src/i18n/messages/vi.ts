@@ -2371,5 +2371,29 @@ export const vi = {
     comingSoon: "Sắp ra mắt",
     onThisPage: "Danh mục trên trang này",
     readGuide: "Đọc Cẩm nang",
+    nav: {
+      label: "Danh mục hướng dẫn",
+      start: "Bắt đầu",
+      teach: "Dạy học",
+      advanced: "Nâng cao",
+      account: "Tài khoản",
+    },
+    search: {
+      placeholder: "Tìm trong hướng dẫn",
+      noResults: "Không tìm thấy nội dung phù hợp.",
+      clear: "Xóa ô tìm kiếm",
+    },
+    toc: {
+      open: "Mục lục",
+    },
+    pager: {
+      previous: "Bài trước",
+      next: "Bài tiếp theo",
+    },
+    scrollTop: "Lên đầu trang",
+    image: {
+      zoom: "Phóng to ảnh",
+      close: "Đóng ảnh",
+    },
   },
 };

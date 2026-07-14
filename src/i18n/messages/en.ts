@@ -2380,5 +2380,29 @@ export const en: Messages = {
     comingSoon: "Coming soon",
     onThisPage: "On this page",
     readGuide: "Read guide",
+    nav: {
+      label: "Guide sections",
+      start: "Start here",
+      teach: "Teaching",
+      advanced: "Advanced",
+      account: "Account",
+    },
+    search: {
+      placeholder: "Search the guide",
+      noResults: "No matching section.",
+      clear: "Clear search",
+    },
+    toc: {
+      open: "Contents",
+    },
+    pager: {
+      previous: "Previous",
+      next: "Next",
+    },
+    scrollTop: "Back to top",
+    image: {
+      zoom: "Enlarge image",
+      close: "Close image",
+    },
   },
 };
