@@ -4,12 +4,15 @@ import NextImage from "next/image";
 import { useState } from "react";
 import { Box, ButtonBase, Modal, Stack } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { IMAGE_EXISTS } from "./imageExists.generated";
 
 interface HelpImageProps {
-  /** Path under /images/help, without the extension — e.g. "quiz/question-type-picker". */
+  /** Path under /images/help/<locale>, without the extension — e.g. "quiz/question-type-picker". */
   src: string;
   alt: string;
 }
+
+const FALLBACK_LOCALE = "vi";
 
 /** The three muted dots of the window frame's title bar. */
 function WindowDots() {
@@ -23,14 +26,26 @@ function WindowDots() {
 }
 
 /**
+ * Resolves `src` (a bare "<group>/<id>" path) against the active locale,
+ * falling back to the Vietnamese capture when the current locale has no
+ * screenshot of its own yet. `IMAGE_EXISTS` is generated from disk (see
+ * scripts/generate-help-image-exists.ts) so this never needs a client-side
+ * 404 round-trip to discover a missing file.
+ */
+function resolveImageKey(src: string, locale: string): string {
+  const localized = `${locale}/${src}`;
+  return IMAGE_EXISTS.has(localized) ? localized : `${FALLBACK_LOCALE}/${src}`;
+}
+
+/**
  * A help screenshot in an app-window frame — the visual signature of the guide.
- * It tells the reader, without a word of copy, "this is the screen you are about
- * to see". Clicking enlarges it, because UI text in a screenshot is small.
+ * Clicking enlarges it, because UI text in a screenshot is small.
  */
 export default function HelpImage({ src, alt }: HelpImageProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const [isZoomed, setIsZoomed] = useState(false);
-  const source = `/images/help/${src}.png`;
+  const resolvedKey = resolveImageKey(src, locale);
+  const source = `/images/help/${resolvedKey}.png`;
 
   return (
     <>
@@ -54,7 +69,7 @@ export default function HelpImage({ src, alt }: HelpImageProps) {
         <Box sx={{ borderBottom: "1px solid", borderColor: "divider" }}>
           <WindowDots />
         </Box>
-        <Box sx={{ position: "relative", width: "100%", aspectRatio: "16 / 9" }}>
+        <Box sx={{ position: "relative", width: "100%", aspectRatio: "16 / 10" }}>
           <NextImage
             src={source}
             alt={alt}
@@ -83,7 +98,7 @@ export default function HelpImage({ src, alt }: HelpImageProps) {
             p: { xs: 2, md: 6 },
           }}
         >
-          <Box sx={{ position: "relative", width: "100%", maxWidth: 1400, aspectRatio: "16 / 9" }}>
+          <Box sx={{ position: "relative", width: "100%", maxWidth: 1400, aspectRatio: "16 / 10" }}>
             <NextImage src={source} alt={alt} fill sizes="100vw" style={{ objectFit: "contain" }} />
           </Box>
         </Box>
