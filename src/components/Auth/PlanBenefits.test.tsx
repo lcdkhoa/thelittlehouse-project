@@ -33,11 +33,17 @@ describe("PlanBenefits", () => {
     expect(screen.getByText("Your ULTRA plan includes")).toBeInTheDocument();
   });
 
-  it("renders a number value with its unit, and a huge number as unlimited", () => {
+  it("renders a number value with a LOCALIZED unit, and a huge number as unlimited", () => {
     renderWithProviders(<PlanBenefits tier="ultra" benefits={benefits} />, { locale: "en" });
-    expect(screen.getByText("1000 course")).toBeInTheDocument();
+    // The registry unit key is "course"; the rendered unit must come from i18n.
+    expect(screen.getByText("1000 courses")).toBeInTheDocument();
     // `pricing.unlimited` is lowercase in en.ts.
     expect(screen.getByText("unlimited")).toBeInTheDocument();
+  });
+
+  it("localizes the unit into Vietnamese", () => {
+    renderWithProviders(<PlanBenefits tier="ultra" benefits={benefits} />, { locale: "vi" });
+    expect(screen.getByText("1000 khóa")).toBeInTheDocument();
   });
 
   it("marks a disabled boolean feature as not included", () => {

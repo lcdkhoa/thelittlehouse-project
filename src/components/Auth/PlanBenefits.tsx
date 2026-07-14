@@ -105,11 +105,12 @@ function BenefitValue({ benefit }: { benefit: PlanBenefit }) {
 
   if (benefit.valueType === "number") {
     const n = Number(benefit.value);
+    // The registry's `unit` is an English key ("student", "device"), not display
+    // text — it goes through i18n or it leaks into the Vietnamese UI.
+    const unit = benefit.unit ? t(`features.units.${benefit.unit}`) : "";
     return (
       <Typography variant="body2" sx={{ fontWeight: 700, color: "primary.main" }}>
-        {n >= UNLIMITED_THRESHOLD
-          ? t("pricing.unlimited")
-          : `${n}${benefit.unit ? ` ${benefit.unit}` : ""}`}
+        {n >= UNLIMITED_THRESHOLD ? t("pricing.unlimited") : `${n}${unit ? ` ${unit}` : ""}`}
       </Typography>
     );
   }

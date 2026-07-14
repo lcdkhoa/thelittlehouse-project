@@ -2151,6 +2151,17 @@ export const vi = {
       live_sessions: "Lên lịch và gửi lời nhắc phòng học trực tuyến",
       course_backup_restore: "Sao lưu & khôi phục khóa học",
     },
+    // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
+    // an English key, never display text — always render it through here.
+    units: {
+      assignment: "bài tập",
+      attempt: "lượt",
+      course: "khóa",
+      device: "thiết bị",
+      person: "người",
+      question: "câu",
+      student: "học viên",
+    },
     gate: {
       privateCourse: "Nâng cấp để khóa học chỉ dành cho Khách mời (Chế độ Riêng tư)",
       moduleLock: "Nâng cấp để khóa chặt chương bằng mật mã bảo vệ hoặc lịch phát sóng",

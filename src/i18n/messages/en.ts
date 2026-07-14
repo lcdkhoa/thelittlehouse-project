@@ -2162,6 +2162,17 @@ export const en: Messages = {
       live_sessions: "Schedule live sessions",
       course_backup_restore: "Course backup & restore",
     },
+    // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
+    // an English key, never display text — always render it through here.
+    units: {
+      assignment: "assignments",
+      attempt: "attempts",
+      course: "courses",
+      device: "devices",
+      person: "people",
+      question: "questions",
+      student: "students",
+    },
     gate: {
       privateCourse: "Upgrade to make a course Private",
       moduleLock: "Upgrade to lock a module with a password or schedule",

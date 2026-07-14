@@ -41,9 +41,13 @@ export default function SubscriptionStatusCard({
   const expiresAt = tierExpiresAt ? new Date(tierExpiresAt) : null;
   const startedAt = tierStartedAt ? new Date(tierStartedAt) : null;
 
+  // Ceil, not floor: a 90-day grant read back a second later is 89.99… days, and
+  // telling someone who just bought 3 months that they have "89 ngày" is wrong.
+  // The last partial day likewise counts as 1, not 0. (Entitlement math still
+  // floors — see subscription-core.remainingDays; this is display only.)
   const daysLeft =
     expiresAt && mounted
-      ? Math.max(0, Math.floor((expiresAt.getTime() - Date.now()) / 86_400_000))
+      ? Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / 86_400_000))
       : 0;
   const expiringSoon = !isFree && expiresAt != null && mounted && daysLeft <= EXPIRING_SOON_DAYS;
 
@@ -170,8 +174,20 @@ export default function SubscriptionStatusCard({
               <LinearProgress
                 variant="determinate"
                 value={elapsedPct}
-                color={expiringSoon ? "error" : "primary"}
-                sx={{ mt: 1, height: 8, borderRadius: 999 }}
+                aria-label={t("account.payment.daysRemaining", { n: daysLeft })}
+                // MUI derives the track from the bar color, which on this palette
+                // lands almost on top of it — an empty bar then reads as a full
+                // one. Pin both ends explicitly so elapsed vs remaining is legible.
+                sx={{
+                  mt: 1,
+                  height: 8,
+                  borderRadius: 999,
+                  bgcolor: "divider",
+                  "& .MuiLinearProgress-bar": {
+                    borderRadius: 999,
+                    bgcolor: expiringSoon ? "error.main" : "primary.main",
+                  },
+                }}
               />
             )}
             <Stack direction="row" spacing={3} sx={{ mt: 1.25, flexWrap: "wrap" }}>

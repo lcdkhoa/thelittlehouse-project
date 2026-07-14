@@ -13,7 +13,8 @@ describe("SubscriptionStatusCard", () => {
 
     expect(screen.getByText("ULTRA")).toBeInTheDocument();
     expect(screen.getByText("ACTIVE")).toBeInTheDocument();
-    expect(screen.getByText("46 days remaining")).toBeInTheDocument();
+    // Ceil, not floor: a plan that runs for another 47 days reads as 47, not 46.
+    expect(screen.getByText("47 days remaining")).toBeInTheDocument();
     expect(screen.getByText(/^Started /)).toBeInTheDocument();
     expect(screen.getByText(/^Expires /)).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toBeInTheDocument();
@@ -48,7 +49,7 @@ describe("SubscriptionStatusCard", () => {
       { locale: "en" },
     );
 
-    expect(screen.getByText("19 days remaining")).toBeInTheDocument();
+    expect(screen.getByText("20 days remaining")).toBeInTheDocument();
     expect(screen.getByText(/^Expires /)).toBeInTheDocument();
     expect(screen.queryByText(/^Started /)).not.toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();

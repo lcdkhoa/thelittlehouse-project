@@ -396,7 +396,10 @@ export default function PricingTable({
                                   if (!isNaN(num) && num >= 999999) {
                                     return t("pricing.unlimited");
                                   }
-                                  return `${val}${f.unit ? ` ${f.unit}` : ""}`;
+                                  // `unit` is an English registry key, not display
+                                  // text — localize it (same as PlanBenefits).
+                                  const unit = f.unit ? t(`features.units.${f.unit}`) : "";
+                                  return `${val}${unit ? ` ${unit}` : ""}`;
                                 })()
                               : "—"}
                           </Typography>
