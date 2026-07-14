@@ -1,55 +1,47 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Box, Chip } from "@mui/material";
-import { resolveLocale } from "@/utils/resolve-locale";
+import { useState } from "react";
+import { Box, Button, Drawer } from "@mui/material";
+import MenuBookOutlined from "@mui/icons-material/MenuBookOutlined";
+import HelpNavList from "./HelpNavList";
+import { HELP_RAIL_WIDTH } from "./constants";
 import { useTranslation } from "@/contexts/LocaleContext";
-import type { HelpGroupMeta } from "@/lib/help-content";
+import type { HelpNavCategory, HelpSearchEntry } from "@/lib/help-content";
 
 interface HelpMobileNavProps {
-  groups: HelpGroupMeta[];
+  categories: HelpNavCategory[];
+  searchIndex: HelpSearchEntry[];
 }
 
-// Resolves its own `t`/`locale` via `useTranslation()` rather than taking them
-// as props — see the same note in HelpSidebarNav.tsx.
-export default function HelpMobileNav({ groups }: HelpMobileNavProps) {
-  const pathname = usePathname();
-  const { t, locale } = useTranslation();
+/** Below `md`, the rail collapses into this drawer — same `HelpNavList` inside. */
+export default function HelpMobileNav({ categories, searchIndex }: HelpMobileNavProps) {
+  const { t } = useTranslation();
+  const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <Box
-      aria-label={t("help.title")}
-      sx={{
-        display: { xs: "flex", md: "none" },
-        gap: 1,
-        overflowX: "auto",
-        pb: 2,
-        mb: 3,
-        "&::-webkit-scrollbar": { display: "none" },
-      }}
-    >
-      {groups.map((group) => {
-        const href = `/help/${group.slug}`;
-        const isActive = pathname === href;
-        return (
-          <Chip
-            key={group.slug}
-            component={Link}
-            href={href}
-            aria-current={isActive ? "page" : undefined}
-            clickable
-            label={resolveLocale(group.title, locale)}
-            color={isActive ? "primary" : "default"}
-            sx={{
-              flexShrink: 0,
-              bgcolor: isActive ? undefined : "background.paper",
-              border: "1px solid",
-              borderColor: isActive ? "primary.main" : "divider",
-            }}
-          />
-        );
-      })}
+    <Box sx={{ display: { xs: "block", md: "none" }, mb: 2.5 }}>
+      <Button
+        variant="outlined"
+        size="small"
+        startIcon={<MenuBookOutlined />}
+        onClick={() => setIsOpen(true)}
+        sx={{ borderColor: "divider", color: "text.primary" }}
+      >
+        {t("help.nav.label")}
+      </Button>
+
+      <Drawer
+        open={isOpen}
+        onClose={() => setIsOpen(false)}
+        anchor="left"
+        slotProps={{ paper: { sx: { width: HELP_RAIL_WIDTH, px: 1.5, py: 2.5 } } }}
+      >
+        <HelpNavList
+          categories={categories}
+          searchIndex={searchIndex}
+          onNavigate={() => setIsOpen(false)}
+        />
+      </Drawer>
     </Box>
   );
 }
