@@ -1,21 +1,34 @@
 import "server-only";
 
-import { Box, Stack } from "@mui/material";
-import { getAllGroups } from "@/lib/help-content";
-import PageContainer from "@/components/PageContainer";
+import { Box } from "@mui/material";
+import { getHelpNav, getHelpSearchIndex } from "@/lib/help-content";
 import HelpSidebarNav from "@/components/HelpGuide/HelpSidebarNav";
 import HelpMobileNav from "@/components/HelpGuide/HelpMobileNav";
+import HelpScrollTop from "@/components/HelpGuide/HelpScrollTop";
+import { HELP_RAIL_WIDTH } from "@/components/HelpGuide/constants";
 
+// The one route that does not use PageContainer (D-185): /help is a
+// documentation surface, not an app screen. The rail is fixed to the viewport's
+// left edge and <main> offsets itself by exactly the rail's width.
 export default async function HelpLayout({ children }: { children: React.ReactNode }) {
-  const groups = getAllGroups();
+  const categories = getHelpNav();
+  const searchIndex = getHelpSearchIndex();
 
   return (
-    <PageContainer tier="wide">
-      <HelpMobileNav groups={groups} />
-      <Stack direction="row" sx={{ alignItems: "flex-start", gap: 4 }}>
-        <HelpSidebarNav groups={groups} />
-        <Box sx={{ minWidth: 0, flex: 1 }}>{children}</Box>
-      </Stack>
-    </PageContainer>
+    <>
+      <HelpSidebarNav categories={categories} searchIndex={searchIndex} />
+      <Box
+        component="main"
+        sx={{
+          ml: { xs: 0, md: `${HELP_RAIL_WIDTH}px` },
+          px: { xs: 2, md: 4 },
+          py: { xs: 3, md: 5 },
+        }}
+      >
+        <HelpMobileNav categories={categories} searchIndex={searchIndex} />
+        {children}
+      </Box>
+      <HelpScrollTop />
+    </>
   );
 }

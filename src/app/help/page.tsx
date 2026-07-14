@@ -1,11 +1,13 @@
 import "server-only";
 
 import type { Metadata } from "next";
+import { Box } from "@mui/material";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getAllGroups } from "@/lib/help-content";
 import PageHeader from "@/components/PageHeader";
 import HelpOverviewGrid from "@/components/HelpGuide/HelpOverviewGrid";
+import { HELP_BLOCK_MAX } from "@/components/HelpGuide/constants";
 
 export async function generateMetadata(): Promise<Metadata> {
   return pageTitleFromKey("help.title");
@@ -18,13 +20,13 @@ export default async function HelpPage() {
   const groups = getAllGroups();
 
   return (
-    <>
+    <Box sx={{ maxWidth: HELP_BLOCK_MAX, mx: "auto" }}>
       <PageHeader
         breadcrumbs={[{ label: t("common.home"), href: "/" }, { label: t("help.title") }]}
         title={t("help.title")}
         subtitle={t("help.subtitle")}
       />
       <HelpOverviewGrid groups={groups} />
-    </>
+    </Box>
   );
 }
