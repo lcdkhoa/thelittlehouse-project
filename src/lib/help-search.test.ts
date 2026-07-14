@@ -83,4 +83,65 @@ describe("searchHelp", () => {
   it("caps the number of results", () => {
     expect(searchHelp(entries, "n", "vi", 1).length).toBeLessThanOrEqual(1);
   });
+
+  it("keeps the highlight range non-negative and inside the snippet when the match is longer than the snippet window", () => {
+    const longPhrase =
+      "day la mot cau rat dai duoc su dung de kiem tra truong hop " +
+      "chuoi khop dai hon ca cua so trich doan mac dinh cua ket qua tim kiem";
+    expect(longPhrase.length).toBeGreaterThan(120);
+
+    const longEntries: HelpSearchEntry[] = [
+      {
+        locale: "vi",
+        slug: "long-match",
+        sectionId: "long-match",
+        groupTitle: "Nhóm dài",
+        sectionTitle: "Tiêu đề khác",
+        text: `Mở đầu. ${longPhrase} Kết thúc.`,
+      },
+    ];
+
+    const [result] = searchHelp(longEntries, longPhrase, "vi");
+    expect(result).toBeDefined();
+    expect(result.highlight).not.toBeNull();
+    const { start, length } = result.highlight!;
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(start + length).toBeLessThanOrEqual(result.snippet.length);
+
+    const highlighted = result.snippet.slice(start, start + length);
+    expect(longPhrase.startsWith(highlighted)).toBe(true);
+    expect(highlighted.length).toBeGreaterThan(0);
+  });
+
+  it("matches and highlights correctly when the source text is in NFD (decomposed) form", () => {
+    // Build the NFD (decomposed) form programmatically from a known NFC string — e.g.
+    // "e" + U+0301 instead of the precomposed "é" — rather than hand-typing combining
+    // marks, which is error-prone to eyeball correctly.
+    const nfcText = "Chứng chỉ khi hoàn thành khóa học.";
+    const nfdText = nfcText.normalize("NFD");
+    expect(nfdText).not.toBe(nfcText);
+    expect(nfdText.normalize("NFC")).toBe(nfcText);
+
+    const nfdEntries: HelpSearchEntry[] = [
+      {
+        locale: "vi",
+        slug: "nfd-entry",
+        sectionId: "nfd-entry",
+        groupTitle: "NFD group",
+        sectionTitle: "NFD title",
+        text: nfdText,
+      },
+    ];
+
+    const results = searchHelp(nfdEntries, "chung chi", "vi");
+    expect(results).toHaveLength(1);
+    const [result] = results;
+    expect(result.highlight).not.toBeNull();
+    const { start, length } = result.highlight!;
+    expect(start).toBeGreaterThanOrEqual(0);
+
+    const highlighted = result.snippet.slice(start, start + length);
+    // The matched text should fold (diacritic-insensitive) to the query.
+    expect(normalize(highlighted)).toBe("chung chi");
+  });
 });

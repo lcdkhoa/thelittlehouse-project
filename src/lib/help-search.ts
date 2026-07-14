@@ -31,20 +31,33 @@ export function normalize(input: string): string {
   return out;
 }
 
-/** A snippet of `text` centered on `matchIndex`, with the range to emphasize. */
+/**
+ * A snippet of `text` centered on `matchIndex`, with the range to emphasize.
+ *
+ * When the match itself is longer than `SNIPPET_LENGTH` (a pasted sentence, say),
+ * centering it would need a *negative* amount of padding — clamp that padding to
+ * zero so the snippet always starts at or before `matchIndex`, and clamp the
+ * highlighted length to how much of the match the window can actually show, so
+ * `highlight.start` is never negative and `snippet.slice(start, start + length)`
+ * is always a prefix of the matched text.
+ */
 function buildSnippet(
   text: string,
   matchIndex: number,
   matchLength: number,
 ): { snippet: string; highlight: { start: number; length: number } } {
-  const start = Math.max(0, matchIndex - Math.floor((SNIPPET_LENGTH - matchLength) / 2));
+  const padding = Math.max(0, Math.floor((SNIPPET_LENGTH - matchLength) / 2));
+  const start = Math.max(0, matchIndex - padding);
   const end = Math.min(text.length, start + SNIPPET_LENGTH);
   const prefix = start > 0 ? "…" : "";
   const suffix = end < text.length ? "…" : "";
 
   return {
     snippet: `${prefix}${text.slice(start, end)}${suffix}`,
-    highlight: { start: matchIndex - start + prefix.length, length: matchLength },
+    highlight: {
+      start: matchIndex - start + prefix.length,
+      length: Math.min(matchLength, end - matchIndex),
+    },
   };
 }
 
@@ -55,7 +68,12 @@ export function searchHelp(
   locale: "en" | "vi",
   limit = 8,
 ): HelpSearchResult[] {
-  const needle = normalize(query.trim());
+  // normalize()'s length-preservation only holds character-by-character for NFC
+  // input (a standalone combining mark, as in NFD, falls through unstripped and
+  // un-mapped). Fold both the query and every entry's text to NFC here, and reuse
+  // that same NFC string for the fold *and* the snippet slice below, so a match
+  // index found in normalized space always lands on the right characters.
+  const needle = normalize(query.trim().normalize("NFC"));
   if (needle.length < MIN_QUERY_LENGTH) return [];
 
   const scored: { score: number; result: HelpSearchResult }[] = [];
@@ -63,9 +81,13 @@ export function searchHelp(
   for (const entry of entries) {
     if (entry.locale !== locale) continue;
 
-    const inSectionTitle = normalize(entry.sectionTitle).indexOf(needle);
-    const inGroupTitle = normalize(entry.groupTitle).indexOf(needle);
-    const inText = normalize(entry.text).indexOf(needle);
+    const text = entry.text.normalize("NFC");
+    const sectionTitle = entry.sectionTitle.normalize("NFC");
+    const groupTitle = entry.groupTitle.normalize("NFC");
+
+    const inSectionTitle = normalize(sectionTitle).indexOf(needle);
+    const inGroupTitle = normalize(groupTitle).indexOf(needle);
+    const inText = normalize(text).indexOf(needle);
 
     let score = 0;
     if (inSectionTitle !== -1) score = 3;
@@ -82,8 +104,8 @@ export function searchHelp(
 
     const result: HelpSearchResult =
       score === 1
-        ? { ...base, ...buildSnippet(entry.text, inText, needle.length) }
-        : { ...base, snippet: entry.text.slice(0, SNIPPET_LENGTH), highlight: null };
+        ? { ...base, ...buildSnippet(text, inText, needle.length) }
+        : { ...base, snippet: text.slice(0, SNIPPET_LENGTH), highlight: null };
 
     scored.push({ score, result });
   }
