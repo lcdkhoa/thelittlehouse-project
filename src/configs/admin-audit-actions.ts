@@ -34,6 +34,7 @@ export const ADMIN_AUDIT_ACTIONS = [
   "sessions.revoke",
   "user.ban",
   "user.delete",
+  "user.tier",
   "user.unban",
   "user.update",
 ] as const;

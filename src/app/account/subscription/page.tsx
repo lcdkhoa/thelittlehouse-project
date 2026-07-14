@@ -5,6 +5,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { Paper, Stack, Typography } from "@mui/material";
 import PaymentSection from "@/components/Auth/PaymentSection";
+import type { PlanBenefit } from "@/components/Auth/PlanBenefits";
 import ModernButton from "@/components/ModernButton";
 import ModernText from "@/components/ModernText";
 import PageContainer from "@/components/PageContainer";
@@ -17,6 +18,9 @@ import { prisma } from "@/lib/prisma";
 import { tokens } from "@/styles/color";
 
 import { effectiveTier } from "@/lib/subscription-core";
+import { FEATURE_REGISTRY, type FeatureDef } from "@/configs/features";
+import { getCatalog } from "@/lib/entitlements";
+import { resolveValue } from "@/lib/entitlements-core";
 
 export const dynamic = "force-dynamic";
 
@@ -87,15 +91,38 @@ export default async function AccountSubscriptionPage() {
       })
     : [];
 
+  // The Better Auth session carries `tier`/`tierExpiresAt` but not `tierStartedAt`
+  // (adding it there would mean a session-schema change + a Redis cache refresh),
+  // so read the subscription period straight from the row.
+  const period = user
+    ? await prisma.user.findUnique({
+        where: { id: user.id },
+        select: { tierStartedAt: true, tierExpiresAt: true },
+      })
+    : null;
+
   const now = new Date();
-  const userTier = user ? effectiveTier(user.tier, user.tierExpiresAt, now) : "free";
+  const userTier = user ? effectiveTier(user.tier, period?.tierExpiresAt ?? null, now) : "free";
+
+  // Resolve the whole registry on the user's PLAN — note isAdmin: false even for
+  // an admin: this card describes what the plan grants, not the viewer's bypass.
+  const { catalog } = await getCatalog();
+  const benefits: PlanBenefit[] = (Object.values(FEATURE_REGISTRY) as FeatureDef[]).map((def) => ({
+    key: def.key,
+    category: def.category,
+    valueType: def.type,
+    unit: def.unit ?? null,
+    value: resolveValue(catalog, def.key, { planKey: userTier, isAdmin: false }),
+  }));
 
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("account.tabs.payment")} subtitle={t("account.payment.subtitle")} />
       <PaymentSection
         userTier={userTier}
-        tierExpiresAt={user?.tierExpiresAt?.toISOString() ?? null}
+        tierStartedAt={period?.tierStartedAt?.toISOString() ?? null}
+        tierExpiresAt={period?.tierExpiresAt?.toISOString() ?? null}
+        benefits={benefits}
         orders={orders.map((o) => ({
           id: o.id,
           orderCode: o.orderCode,

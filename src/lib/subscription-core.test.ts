@@ -206,3 +206,72 @@ describe("computeDowngrade", () => {
     expect(r.expiresAt.getTime()).toBe(NOW.getTime());
   });
 });
+
+describe("computeGrant with a termDays override (admin grant)", () => {
+  const ranks = { free: 0, premium: 1, ultra: 2 };
+  const now = new Date("2026-07-13T00:00:00Z");
+
+  it("grants termDays instead of the interval's term to a free user", () => {
+    const r = computeGrant({
+      now,
+      currentTier: "free",
+      currentExpiresAt: null,
+      currentMonthly: null,
+      purchasedTier: "ultra",
+      purchasedMonthly: 199000,
+      interval: "MONTH",
+      termDays: 90,
+      ranks,
+    });
+    expect(r.eventType).toBe("GRANT");
+    expect(r.tier).toBe("ultra");
+    expect(r.expiresAt).toEqual(new Date("2026-10-11T00:00:00Z")); // now + 90d
+  });
+
+  it("extends from the existing expiry when granting the same tier (RENEW)", () => {
+    const r = computeGrant({
+      now,
+      currentTier: "premium",
+      currentExpiresAt: new Date("2026-08-12T00:00:00Z"), // 30d left
+      currentMonthly: 99000,
+      purchasedTier: "premium",
+      purchasedMonthly: 99000,
+      interval: "MONTH",
+      termDays: 90,
+      ranks,
+    });
+    expect(r.eventType).toBe("RENEW");
+    expect(r.expiresAt).toEqual(new Date("2026-11-10T00:00:00Z")); // old expiry + 90d
+  });
+
+  it("converts leftover value to bonus days when granting a higher tier (UPGRADE)", () => {
+    const r = computeGrant({
+      now,
+      currentTier: "premium",
+      currentExpiresAt: new Date("2026-08-12T00:00:00Z"), // 30d left
+      currentMonthly: 99000,
+      purchasedTier: "ultra",
+      purchasedMonthly: 199000,
+      interval: "MONTH",
+      termDays: 90,
+      ranks,
+    });
+    // bonus = floor(30 * 99000 / 199000) = 14 → now + 90 + 14 = 104d
+    expect(r.eventType).toBe("UPGRADE");
+    expect(r.expiresAt).toEqual(new Date("2026-10-25T00:00:00Z"));
+  });
+
+  it("falls back to the interval term when termDays is omitted", () => {
+    const r = computeGrant({
+      now,
+      currentTier: "free",
+      currentExpiresAt: null,
+      currentMonthly: null,
+      purchasedTier: "premium",
+      purchasedMonthly: 99000,
+      interval: "MONTH",
+      ranks,
+    });
+    expect(r.expiresAt).toEqual(new Date("2026-08-12T00:00:00Z")); // now + 30d
+  });
+});

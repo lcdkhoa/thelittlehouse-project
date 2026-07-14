@@ -14,8 +14,12 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 import { PLAN_KEYS } from "@/configs/features";
+import { formatDate } from "@/utils/format";
 
 type Role = "admin" | "teacher" | "student";
+
+/** Mirrors ADMIN_GRANT_MONTHS in @/lib/subscription (server-only, can't be imported here). */
+const GRANT_MONTHS = [1, 3, 6, 12] as const;
 
 function roleTone(role: Role): ChipTone {
   if (role === "admin") return "son";
@@ -29,6 +33,8 @@ interface PanelUser {
   email: string;
   role: Role;
   tier: string;
+  tierStartedAt: string | null;
+  tierExpiresAt: string | null;
   banned: boolean;
   banReason: string | null;
   emailVerified: boolean;
@@ -59,13 +65,14 @@ export default function UserActionsPanel({
 }) {
   const router = useRouter();
   const snackbar = useSnackbar();
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
   const [tier, setTier] = useState(user.tier);
+  const [months, setMonths] = useState<number>(1);
   const [banDialog, setBanDialog] = useState(false);
   const [banReason, setBanReason] = useState("");
   const [impersonateDialog, setImpersonateDialog] = useState(false);
@@ -94,8 +101,20 @@ export default function UserActionsPanel({
 
   const saveProfile = () =>
     run(
-      () => call(`/api/admin/users/${user.id}`, "PATCH", { name, email, tier }),
+      () => call(`/api/admin/users/${user.id}`, "PATCH", { name, email }),
       t("admin.detail.profileSaved"),
+    );
+
+  // A paid tier must always carry an expiry, so it goes through its own endpoint
+  // (grantTierByAdmin) rather than the profile PATCH.
+  const saveTier = () =>
+    run(
+      () =>
+        call(`/api/admin/users/${user.id}/tier`, "PATCH", {
+          tier,
+          ...(tier === "free" ? {} : { months }),
+        }),
+      t("admin.detail.tierSaved"),
     );
 
   const setRole = (role: "teacher" | "student") =>
@@ -201,6 +220,34 @@ export default function UserActionsPanel({
             required
             fullWidth
           />
+          <Box>
+            <ModernButton buttonVariant="primary" onClick={saveProfile} disabled={busy}>
+              {t("admin.detail.saveProfile")}
+            </ModernButton>
+          </Box>
+        </Stack>
+      </Paper>
+
+      {/* Subscription — a paid tier is always granted WITH an expiry (see
+          grantTierByAdmin); the profile form above can no longer touch it. */}
+      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, mb: 2 }}>
+        <Typography variant="h6" sx={{ mb: 0.5 }}>
+          {t("admin.detail.subscription")}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          {t("admin.detail.subscriptionHint")}
+        </Typography>
+
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          {user.tierExpiresAt
+            ? t("admin.detail.currentPeriod", {
+                start: user.tierStartedAt ? formatDate(user.tierStartedAt, locale) : "—",
+                end: formatDate(user.tierExpiresAt, locale),
+              })
+            : t("admin.detail.noPeriod")}
+        </Typography>
+
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
           <ModernTextField
             select
             label={t("admin.detail.tier")}
@@ -214,12 +261,27 @@ export default function UserActionsPanel({
               </MenuItem>
             ))}
           </ModernTextField>
-          <Box>
-            <ModernButton buttonVariant="primary" onClick={saveProfile} disabled={busy}>
-              {t("admin.detail.saveProfile")}
-            </ModernButton>
-          </Box>
+          {tier !== "free" && (
+            <ModernTextField
+              select
+              label={t("admin.detail.duration")}
+              value={months}
+              onChange={(e) => setMonths(Number(e.target.value))}
+              fullWidth
+            >
+              {GRANT_MONTHS.map((m) => (
+                <MenuItem key={m} value={m}>
+                  {t("admin.detail.months", { n: m })}
+                </MenuItem>
+              ))}
+            </ModernTextField>
+          )}
         </Stack>
+        <Box sx={{ mt: 2 }}>
+          <ModernButton buttonVariant="primary" onClick={saveTier} disabled={busy}>
+            {t("admin.detail.saveTier")}
+          </ModernButton>
+        </Box>
       </Paper>
 
       {/* Actions */}

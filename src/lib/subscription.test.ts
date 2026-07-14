@@ -20,6 +20,7 @@ import {
   applySubscriptionForOrder,
   downgradeByCredit,
   expireDueSubscriptions,
+  grantTierByAdmin,
 } from "./subscription";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
@@ -196,5 +197,123 @@ describe("expireDueSubscriptions", () => {
   it("returns 0 when nothing is due", async () => {
     prismaMock.user.findMany.mockResolvedValue([]);
     expect(await expireDueSubscriptions(new Date())).toBe(0);
+  });
+});
+
+describe("grantTierByAdmin", () => {
+  it("grants a paid tier with an expiry and a start date, and logs an ADMIN event", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "free",
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+
+    const res = await grantTierByAdmin("u1", "ultra", 3);
+
+    expect(res.tier).toBe("ultra");
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: "u1" },
+        data: expect.objectContaining({
+          tier: "ultra",
+          tierStartedAt: expect.any(Date),
+          tierExpiresAt: expect.any(Date),
+          expiryReminderFor: null,
+        }),
+      }),
+    );
+    // 3 months = 90 days from now.
+    const { tierExpiresAt, tierStartedAt } = prismaMock.user.update.mock.calls[0][0].data;
+    expect(Math.round((tierExpiresAt - tierStartedAt) / 86_400_000)).toBe(90);
+
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ type: "ADMIN", toTier: "ultra" }),
+      }),
+    );
+    expect(invalidateEntitlements).toHaveBeenCalled();
+    expect(refreshUserSessionCache).toHaveBeenCalledWith("u1");
+  });
+
+  it("keeps the original start date when re-granting the same live tier (RENEW)", async () => {
+    const started = new Date(Date.now() - 10 * 86_400_000);
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "premium",
+      tierExpiresAt: future,
+      tierStartedAt: started,
+    });
+
+    await grantTierByAdmin("u1", "premium", 1);
+
+    expect(prismaMock.user.update.mock.calls[0][0].data.tierStartedAt).toEqual(started);
+  });
+
+  it("resets to free by nulling both dates", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "ultra",
+      tierExpiresAt: future,
+      tierStartedAt: new Date(),
+    });
+
+    const res = await grantTierByAdmin("u1", "free");
+
+    expect(res).toEqual({ tier: "free", tierExpiresAt: null, tierStartedAt: null });
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { tier: "free", tierExpiresAt: null, tierStartedAt: null, expiryReminderFor: null },
+      }),
+    );
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ type: "ADMIN", toTier: "free" }),
+      }),
+    );
+  });
+
+  it("rejects a paid grant with no duration", async () => {
+    await expect(grantTierByAdmin("u1", "premium")).rejects.toThrow("ADMIN_GRANT_MONTHS_REQUIRED");
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("tierStartedAt bookkeeping", () => {
+  it("stamps a start date when an order grants a tier", async () => {
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o1",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "premium",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "free",
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+
+    await applySubscriptionForOrder("o1", prismaMock);
+
+    expect(prismaMock.user.update.mock.calls[0][0].data.tierStartedAt).toBeInstanceOf(Date);
+  });
+
+  it("clears the start date when a subscription expires", async () => {
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", tier: "premium", tierExpiresAt: new Date(0) },
+    ]);
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+
+    await expireDueSubscriptions(new Date());
+
+    expect(prismaMock.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { tier: "free", tierExpiresAt: null, tierStartedAt: null, expiryReminderFor: null },
+      }),
+    );
   });
 });
