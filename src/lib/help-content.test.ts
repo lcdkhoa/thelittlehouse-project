@@ -4,6 +4,7 @@ import path from "path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { getAllGroups, getGroupBySlug, HELP_GROUP_ORDER } from "./help-content";
 import { extractSections, getHelpNav, HELP_NAV_CATEGORIES } from "./help-content";
+import { getHelpSearchIndex } from "./help-content";
 
 let dir: string;
 
@@ -188,5 +189,79 @@ describe("getHelpNav", () => {
     );
 
     expect(getHelpNav(dir).map((category) => category.id)).toEqual(["account"]);
+  });
+});
+
+describe("getHelpSearchIndex", () => {
+  it("emits one entry per locale + section, with the group title resolved", () => {
+    writeFixture(
+      "quiz",
+      'title:\n  en: "Quizzes"\n  vi: "Quiz"\ndescription:\n  en: "d"\n  vi: "d"',
+      [
+        '<LocaleContent locale="en">',
+        "## Add questions",
+        "Eight question types are supported.",
+        "</LocaleContent>",
+        '<LocaleContent locale="vi">',
+        "## Them cau hoi",
+        "Ho tro tam loai cau hoi.",
+        "</LocaleContent>",
+      ].join("\n"),
+    );
+
+    const index = getHelpSearchIndex(dir);
+
+    expect(index).toEqual([
+      {
+        locale: "en",
+        slug: "quiz",
+        sectionId: "add-questions",
+        groupTitle: "Quizzes",
+        sectionTitle: "Add questions",
+        text: "Eight question types are supported.",
+      },
+      {
+        locale: "vi",
+        slug: "quiz",
+        sectionId: "them-cau-hoi",
+        groupTitle: "Quiz",
+        sectionTitle: "Them cau hoi",
+        text: "Ho tro tam loai cau hoi.",
+      },
+    ]);
+  });
+
+  it("keeps <Step> titles and drops the surrounding JSX", () => {
+    writeFixture(
+      "quiz",
+      'title:\n  en: "Quizzes"\n  vi: "Quiz"\ndescription:\n  en: "d"\n  vi: "d"',
+      [
+        '<LocaleContent locale="en">',
+        "## Question bank",
+        "<Steps>",
+        '  <Step title="Import from a Word file" image="quiz/import">',
+        "    Upload a .docx to add many questions at once.",
+        "  </Step>",
+        "</Steps>",
+        "</LocaleContent>",
+      ].join("\n"),
+    );
+
+    const [entry] = getHelpSearchIndex(dir);
+
+    expect(entry.text).toBe(
+      "Import from a Word file Upload a .docx to add many questions at once.",
+    );
+    expect(entry.text).not.toContain("<");
+  });
+
+  it("ignores content before the first heading in a locale block", () => {
+    writeFixture(
+      "quiz",
+      'title:\n  en: "Quizzes"\n  vi: "Quiz"\ndescription:\n  en: "d"\n  vi: "d"',
+      ['<LocaleContent locale="en">', "Intro line with no heading.", "</LocaleContent>"].join("\n"),
+    );
+
+    expect(getHelpSearchIndex(dir)).toEqual([]);
   });
 });

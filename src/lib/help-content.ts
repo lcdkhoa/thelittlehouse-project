@@ -5,6 +5,7 @@ import path from "path";
 import GithubSlugger from "github-slugger";
 import matter from "gray-matter";
 import type { LocalizedString } from "@/utils/resolve-locale";
+import { resolveLocale } from "@/utils/resolve-locale";
 
 export type HelpGroupStatus = "ready" | "comingSoon";
 
@@ -175,4 +176,103 @@ export function getHelpNav(contentDir: string = HELP_CONTENT_DIR): HelpNavCatego
     id: category.id,
     groups: category.groups.map((slug) => bySlug.get(slug)).filter((group) => group !== undefined),
   })).filter((category) => category.groups.length > 0);
+}
+
+export interface HelpSearchEntry {
+  locale: "en" | "vi";
+  slug: string;
+  sectionId: string;
+  groupTitle: string;
+  sectionTitle: string;
+  /** Section body flattened to plain prose — JSX and markdown syntax removed. */
+  text: string;
+}
+
+const STEP_TITLE = /title=(?:"([^"]*)"|'([^']*)')/;
+
+/** One MDX line → the human-readable words on it (JSX and markdown stripped). */
+function lineToText(line: string): string {
+  const title = STEP_TITLE.exec(line);
+  const withoutTags = line.replace(/<[^>]*>/g, " ");
+  const body = stripInline(withoutTags)
+    .replace(/^#{1,6}\s*/, "")
+    .replace(/^[-*]\s+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return [title?.[1] ?? title?.[2] ?? "", body].filter(Boolean).join(" ").trim();
+}
+
+/** Flat, build-time search corpus over every group's sections, both locales. */
+export function getHelpSearchIndex(contentDir: string = HELP_CONTENT_DIR): HelpSearchEntry[] {
+  const entries: HelpSearchEntry[] = [];
+
+  for (const slug of HELP_GROUP_ORDER) {
+    const group = getGroupBySlug(slug, contentDir);
+    if (!group) continue;
+
+    const sections = extractSections(group.content);
+    const bodies = new Map<string, string[]>();
+
+    let locale: "en" | "vi" | null = null;
+    let sectionId: string | null = null;
+    let inFence = false;
+    const slugger = new GithubSlugger();
+
+    for (const line of group.content.split("\n")) {
+      const trimmed = line.trim();
+
+      if (trimmed.startsWith("```")) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) continue;
+
+      const open = LOCALE_OPEN.exec(trimmed);
+      if (open) {
+        locale = open[1] as "en" | "vi";
+        sectionId = null;
+        continue;
+      }
+      if (LOCALE_CLOSE.test(trimmed)) {
+        locale = null;
+        sectionId = null;
+        continue;
+      }
+
+      const heading = HEADING.exec(trimmed);
+      if (heading) {
+        const text = stripInline(heading[2]);
+        const id = slugger.slug(text);
+
+        // Only an h2 starts a new section; an h3's text belongs to the h2 above it.
+        if (heading[1].length === 2) {
+          sectionId = locale ? id : null;
+          if (sectionId) bodies.set(sectionId, []);
+        } else if (sectionId) {
+          bodies.get(sectionId)?.push(text);
+        }
+        continue;
+      }
+
+      if (!locale || !sectionId) continue;
+      const text = lineToText(trimmed);
+      if (text) bodies.get(sectionId)?.push(text);
+    }
+
+    for (const entryLocale of ["en", "vi"] as const) {
+      for (const section of sections[entryLocale]) {
+        entries.push({
+          locale: entryLocale,
+          slug,
+          sectionId: section.id,
+          groupTitle: resolveLocale(group.title, entryLocale),
+          sectionTitle: section.text,
+          text: (bodies.get(section.id) ?? []).join(" ").trim(),
+        });
+      }
+    }
+  }
+
+  return entries;
 }
