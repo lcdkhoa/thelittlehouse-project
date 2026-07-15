@@ -257,6 +257,16 @@ export default function VideoLessonPlayer({
   const [seekBlocked, setSeekBlocked] = useState(false);
   const seekBlockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // ── Fullscreen ↔ checkpoint dialog (z-index/top-layer) ──
+  // The browser paints a fullscreen video in the "top layer", ABOVE every
+  // portaled element regardless of z-index — so the checkpoint dialog (rendered
+  // into document.body) is hidden behind a fullscreen video. Fix: drop out of
+  // fullscreen while a question shows, remembering which element was fullscreen
+  // so playback can return to it once the learner resumes.
+  const fullscreenElRef = useRef<Element | null>(null);
+  const [fsExited, setFsExited] = useState(false);
+  const fsExitedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     try {
       const raw = localStorage.getItem(maxWatchedKey(lessonId));
@@ -269,6 +279,7 @@ export default function VideoLessonPlayer({
   useEffect(
     () => () => {
       if (seekBlockedTimer.current) clearTimeout(seekBlockedTimer.current);
+      if (fsExitedTimer.current) clearTimeout(fsExitedTimer.current);
     },
     [],
   );
@@ -277,6 +288,36 @@ export default function VideoLessonPlayer({
     setSeekBlocked(true);
     if (seekBlockedTimer.current) clearTimeout(seekBlockedTimer.current);
     seekBlockedTimer.current = setTimeout(() => setSeekBlocked(false), 3000);
+  }, []);
+
+  // Leave fullscreen so the checkpoint dialog isn't hidden behind the top-layer
+  // video. Records the element so restoreFullscreen() can re-enter it, and shows
+  // a brief notice so the learner understands why fullscreen dropped.
+  const exitFullscreenForCheckpoint = useCallback(() => {
+    if (typeof document === "undefined") return;
+    const el = document.fullscreenElement;
+    if (!el) return;
+    fullscreenElRef.current = el;
+    setFsExited(true);
+    if (fsExitedTimer.current) clearTimeout(fsExitedTimer.current);
+    fsExitedTimer.current = setTimeout(() => setFsExited(false), 4000);
+    const p = document.exitFullscreen?.();
+    if (p) p.catch(() => {});
+  }, []);
+
+  // Re-enter the fullscreen we left for a checkpoint. Best-effort: browsers
+  // require a user gesture, and this runs from the Answer/Continue/Rewatch
+  // click — but after an awaited grade the activation may have lapsed, so a
+  // rejection is swallowed (the learner just re-clicks fullscreen).
+  const restoreFullscreen = useCallback(() => {
+    const el = fullscreenElRef.current;
+    fullscreenElRef.current = null;
+    setFsExited(false);
+    if (fsExitedTimer.current) clearTimeout(fsExitedTimer.current);
+    if (!el || typeof document === "undefined") return;
+    if (document.fullscreenElement || !document.contains(el)) return;
+    const p = (el as HTMLElement).requestFullscreen?.();
+    if (p) p.catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -455,6 +496,7 @@ export default function VideoLessonPlayer({
         );
         if (due) {
           controllerRef.current?.pause();
+          exitFullscreenForCheckpoint();
           activeQRef.current = due;
           setActiveQ(due);
         }
@@ -479,7 +521,7 @@ export default function VideoLessonPlayer({
         }
       }
     },
-    [watchThresholdPct, onWatchedEnough, lessonId, notifySeekBlocked],
+    [watchThresholdPct, onWatchedEnough, lessonId, notifySeekBlocked, exitFullscreenForCheckpoint],
   );
 
   const handleEnded = useCallback(() => {
@@ -509,12 +551,20 @@ export default function VideoLessonPlayer({
     if (!requiredRef.current || questionsRef.current.length === 0 || resultRef.current) return;
     const next = nextUnanswered(answeredRef.current);
     if (next) {
+      exitFullscreenForCheckpoint();
       activeQRef.current = next;
       setActiveQ(next);
     } else {
       void finalize();
     }
-  }, [nextUnanswered, finalize, onWatchedEnough, watchThresholdPct, notifySeekBlocked]);
+  }, [
+    nextUnanswered,
+    finalize,
+    onWatchedEnough,
+    watchThresholdPct,
+    notifySeekBlocked,
+    exitFullscreenForCheckpoint,
+  ]);
 
   // The player-setup effect must NOT depend on tick/handleEnded identity, or an
   // unstable `onWatchedEnough` (or any parent re-render — settings change, the
@@ -821,6 +871,7 @@ export default function VideoLessonPlayer({
           const c = controllerRef.current;
           if (c && durationRef.current > 0 && c.getTime() < durationRef.current - 1) {
             c.play();
+            restoreFullscreen();
           }
         }
       });
@@ -828,6 +879,7 @@ export default function VideoLessonPlayer({
       setActiveQ(null);
       activeQRef.current = null;
       controllerRef.current?.play();
+      restoreFullscreen();
     }
   };
 
@@ -857,6 +909,7 @@ export default function VideoLessonPlayer({
     lastTimeRef.current = target;
     controllerRef.current?.seekTo(target);
     controllerRef.current?.play();
+    restoreFullscreen();
   };
 
   const retry = () => {
@@ -924,6 +977,12 @@ export default function VideoLessonPlayer({
       {seekBlocked ? (
         <ModernAlert severity="info" sx={{ mt: 2 }}>
           {t("courses.video.seekBlocked")}
+        </ModernAlert>
+      ) : null}
+
+      {fsExited ? (
+        <ModernAlert severity="info" sx={{ mt: 2 }}>
+          {t("courses.video.fullscreenExited")}
         </ModernAlert>
       ) : null}
 

@@ -1187,6 +1187,7 @@ export const vi = {
       rewatch: "Xem lại",
       seekBlocked: "Vui lòng xem theo thứ tự — bạn không thể tua qua phần chưa xem.",
       checkpointWrong: "Chưa chính xác. Suy nghĩ thêm một chút và thử lại để tiếp tục xem nhé.",
+      fullscreenExited: "Đã tạm thoát toàn màn hình để hiển thị câu hỏi. Trả lời xong sẽ tự trở lại toàn màn hình.",
     },
     settings: {
       title: "Cài đặt khóa học",

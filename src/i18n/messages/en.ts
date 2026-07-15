@@ -1202,6 +1202,7 @@ export const en: Messages = {
       rewatch: "Watch again",
       seekBlocked: "Please watch in order — you can't skip ahead past what you've watched.",
       checkpointWrong: "Not quite. Think it over and answer again to keep watching.",
+      fullscreenExited: "Exited fullscreen to show the question. You'll return to fullscreen after you answer.",
     },
     settings: {
       title: "Course settings",
