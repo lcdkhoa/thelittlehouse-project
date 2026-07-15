@@ -1,0 +1,158 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import SubmissionsManager from "./SubmissionsManager";
+
+vi.mock("@/components/BlockEditor/render/renderDoc", () => ({
+  isEmptyDoc: (doc: unknown) => !doc,
+  renderDoc: () => <div>rendered content</div>,
+}));
+
+const row = {
+  id: "s1",
+  status: "SUBMITTED" as const,
+  grade: null,
+  submittedAt: "2026-01-01T10:00:00.000Z",
+  user: { id: "u1", name: "Jane Doe", email: "jane@example.com", image: null },
+};
+
+const detail = {
+  ...row,
+  feedback: null,
+  rubricScores: null,
+  content: { type: "doc", content: [] },
+  attachments: [],
+};
+
+function renderManager(props: Partial<Parameters<typeof SubmissionsManager>[0]> = {}) {
+  return renderWithProviders(
+    <SnackbarProvider>
+      <SubmissionsManager
+        lessonId="l1"
+        lessonTitle="Lesson 1"
+        maxPoints={100}
+        rubric={null}
+        {...props}
+      />
+    </SnackbarProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (String(url).includes("/submissions/")) {
+        return { ok: true, json: async () => ({ success: true, data: detail }) };
+      }
+      return {
+        ok: true,
+        json: async () => ({ success: true, data: { submissions: [row] } }),
+      };
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe("SubmissionsManager", () => {
+  it("loads and renders the submissions table", async () => {
+    renderManager();
+    expect(await screen.findByText("Jane Doe")).toBeInTheDocument();
+    expect(screen.getByText("Ungraded")).toBeInTheDocument();
+  });
+
+  it("shows the empty state when there are no submissions", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: { submissions: [] } }) })),
+    );
+    renderManager();
+    expect(await screen.findByText("No students have submitted yet.")).toBeInTheDocument();
+  });
+
+  it("shows a generic error alert when the load fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, json: async () => ({ success: false, error: "" }) })),
+    );
+    renderManager();
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+  });
+
+  it("opens the grading drawer on row click and saves a grade", async () => {
+    const u = userEvent.setup();
+    renderManager();
+    await u.click(await screen.findByText("Jane Doe"));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("rendered content")).toBeInTheDocument();
+
+    const gradeInput = within(dialog).getByDisplayValue("0");
+    await u.clear(gradeInput);
+    await u.type(gradeInput, "85");
+
+    await u.click(within(dialog).getByRole("button", { name: "Save grade" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/submissions/s1",
+        expect.objectContaining({ method: "PATCH" }),
+      );
+    });
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+      (c) => c[0] === "/api/submissions/s1" && c[1]?.method === "PATCH",
+    );
+    const body = JSON.parse(call![1].body);
+    expect(body).toEqual({ grade: 85, feedback: null, status: "GRADED" });
+  });
+
+  it("returns a submission for revision", async () => {
+    const u = userEvent.setup();
+    renderManager();
+    await u.click(await screen.findByText("Jane Doe"));
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Return for revision" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/submissions/s1",
+        expect.objectContaining({ method: "PATCH" }),
+      );
+    });
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+      (c) => c[0] === "/api/submissions/s1" && c[1]?.method === "PATCH",
+    );
+    expect(call).toBeTruthy();
+  });
+
+  it("computes the effective grade as the sum of rubric criteria scores", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/submissions/")) {
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: { ...detail, rubricScores: [{ title: "Clarity", score: 5 }] },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ success: true, data: { submissions: [row] } }) };
+      }),
+    );
+    const u = userEvent.setup();
+    renderManager({ rubric: { criteria: [{ title: "Clarity", maxPoints: 10 }] } });
+    await u.click(await screen.findByText("Jane Doe"));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByDisplayValue("5")).toBeInTheDocument();
+    expect(within(dialog).getByText(/Grade \(100 max\): 5/)).toBeInTheDocument();
+  });
+});

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -12,9 +12,17 @@ vi.mock("nextjs-toploader/app", () => ({
 }));
 
 // Feature gates — mutable flags let a test toggle the locked branches.
-const flags = vi.hoisted(() => ({ importDocx: true, randomPool: true, media: true, chart: true }));
+const flags = vi.hoisted(() => ({
+  importDocx: true,
+  randomPool: true,
+  media: true,
+  chart: true,
+  classify: true,
+  group: true,
+}));
+const openUpgradeMock = vi.hoisted(() => vi.fn());
 vi.mock("@/contexts/EntitlementContext", () => ({
-  useEntitlements: () => ({ openUpgrade: vi.fn() }),
+  useEntitlements: () => ({ openUpgrade: openUpgradeMock }),
   useFeature: (key: string) => ({
     allowed:
       key === "quiz_import_docx"
@@ -25,7 +33,11 @@ vi.mock("@/contexts/EntitlementContext", () => ({
             ? flags.media
             : key === "interactive_chart"
               ? flags.chart
-              : true,
+              : key === "interactive_classification"
+                ? flags.classify
+                : key === "question_groups"
+                  ? flags.group
+                  : true,
     requiredPlan: null,
   }),
 }));
@@ -61,6 +73,11 @@ function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
 beforeEach(() => {
   flags.importDocx = true;
   flags.randomPool = true;
+  flags.media = true;
+  flags.chart = true;
+  flags.classify = true;
+  flags.group = true;
+  openUpgradeMock.mockClear();
   // The load effect fetches the quiz; return an empty quiz so it renders enabled.
   vi.stubGlobal(
     "fetch",
@@ -215,5 +232,157 @@ describe("QuizEditor matching recompose (D-167)", () => {
     expect(screen.getByDisplayValue("Hanoi")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Vietnam")).toBeInTheDocument();
     expect(screen.getByText(/score each correct pair/i)).toBeInTheDocument();
+  });
+});
+
+// Switching the "Type" select re-renders the per-type answer editor. Each test
+// opens the top-level question's type combobox (the only one present until a
+// GROUP child adds a second) and picks the target type's option.
+async function switchType(label: string) {
+  const combo = screen.getAllByRole("combobox")[0];
+  fireEvent.mouseDown(combo);
+  fireEvent.click(await screen.findByRole("option", { name: label }));
+}
+
+describe("QuizEditor question-type switching", () => {
+  it("switches to Multiple choice and renders checkboxes", async () => {
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    await switchType("Multiple choice");
+    expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
+  });
+
+  it("switches to True / False and renders a true/false row per option", async () => {
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    await switchType("True / False");
+    expect(screen.getByText("True")).toBeInTheDocument();
+  });
+
+  it("switches to Fill in the blank and renders the blanks editor", async () => {
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    await switchType("Fill in the blank");
+    expect(await screen.findByText("Blank 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add blank/i })).toBeInTheDocument();
+  });
+
+  it("switches to Matching and renders two default pairs", async () => {
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    await switchType("Matching");
+    expect(await screen.findByText("Pair 1")).toBeInTheDocument();
+    expect(screen.getByText("Pair 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add pair/i })).toBeInTheDocument();
+  });
+
+  it("allows switching to Classification when interactive_classification is unlocked", async () => {
+    flags.classify = true;
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    await switchType("Classification (drag into groups)");
+    expect(await screen.findByText("Categories (bins)")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add category/i })).toBeInTheDocument();
+    expect(openUpgradeMock).not.toHaveBeenCalled();
+  });
+
+  it("blocks switching to Classification and opens the upgrade modal when locked", async () => {
+    flags.classify = false;
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    await switchType("Classification (drag into groups)");
+    expect(openUpgradeMock).toHaveBeenCalledWith("interactive_classification");
+    // Type didn't actually change — still on the default single-choice editor.
+    expect(screen.queryByText("Categories (bins)")).not.toBeInTheDocument();
+  });
+
+  it("allows switching to Question group when question_groups is unlocked, reusing the shared field components (D-187)", async () => {
+    flags.group = true;
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    await switchType("Question group (multiple sub-exercises)");
+    expect(await screen.findByText("Sub-exercise 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add sub-exercise/i })).toBeInTheDocument();
+    // The default child is SINGLE_CHOICE and renders through the same ModernTextField
+    // prompt + ChoiceOptionsFields used at the top level — not a private duplicate —
+    // so there are now two "Question" prompt fields (top-level + child).
+    expect(screen.getAllByLabelText(/question/i).length).toBeGreaterThanOrEqual(2);
+    expect(openUpgradeMock).not.toHaveBeenCalled();
+  });
+
+  it("blocks switching to Question group and opens the upgrade modal when locked", async () => {
+    flags.group = false;
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    await switchType("Question group (multiple sub-exercises)");
+    expect(openUpgradeMock).toHaveBeenCalledWith("question_groups");
+    expect(screen.queryByText("Sub-exercise 1")).not.toBeInTheDocument();
+  });
+});
+
+describe("QuizEditor add/delete question", () => {
+  it("adds a new question card", async () => {
+    const user = userEvent.setup();
+    renderQuiz();
+    const add = await screen.findByRole("button", { name: /add question/i });
+    await user.click(add);
+    expect(await screen.findByText("Question 2")).toBeInTheDocument();
+  });
+
+  it("disables delete when only one question remains", async () => {
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    // The per-question delete icon button has no accessible name; it's the only
+    // error-colored icon button while a single question card is rendered.
+    const deleteBtn = document.querySelector(".MuiIconButton-colorError");
+    expect(deleteBtn).toBeDisabled();
+  });
+});
+
+describe("QuizEditor save flow", () => {
+  it("PUTs the quiz payload once the prompt and options are filled in", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        return { ok: true, json: async () => ({ success: true, data: null }) };
+      }
+      return { ok: true, json: async () => ({ success: true, data: null }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+
+    // MUI's required-field asterisk lives in an aria-hidden span, so it's
+    // excluded from the computed accessible name — the real name is just
+    // "Question", not "Question *".
+    await user.type(screen.getByRole("textbox", { name: "Question" }), "2 + 2 = ?");
+    const optionInputs = screen.getAllByPlaceholderText(/option \d/i);
+    await user.type(optionInputs[0], "4");
+    await user.type(optionInputs[1], "5");
+
+    const save = screen.getByRole("button", { name: /save quiz/i });
+    expect(save).toBeEnabled();
+    await user.click(save);
+
+    await waitFor(() => {
+      const putCall = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+      expect(putCall).toBeDefined();
+    });
+    const [, putInit] = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
+    const body = JSON.parse((putInit as RequestInit).body as string);
+    expect(body.questions[0].prompt).toBe("2 + 2 = ?");
+    expect(body.questions[0].options[0].text).toBe("4");
+  });
+
+  it("surfaces a validation error and does not save when the prompt is empty", async () => {
+    const user = userEvent.setup();
+    renderQuiz();
+    await screen.findByRole("button", { name: /add question/i });
+    const optionInputs = screen.getAllByPlaceholderText(/option \d/i);
+    await user.type(optionInputs[0], "4");
+    await user.type(optionInputs[1], "5");
+    const save = screen.getByRole("button", { name: /save quiz/i });
+    await user.click(save);
+    expect(await screen.findByText(/validation failed/i)).toBeInTheDocument();
   });
 });

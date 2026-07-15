@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { NoteAnchor, NoteColorKey } from "@/lib/validation";
 
 /** LessonNote row as returned by the notes API (dates serialized). */
@@ -32,6 +32,14 @@ export function useLessonNotes(lessonId: string, enabled: boolean) {
   const [notes, setNotes] = useState<LessonNoteDto[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Mirrors `notes` synchronously so optimistic update/remove can snapshot the
+  // pre-mutation value without depending on when React invokes the setState
+  // updater — a fast-rejecting fetch can otherwise run the rollback before the
+  // updater's side-effect assignment has happened, wiping notes to [].
+  const notesRef = useRef(notes);
+  useEffect(() => {
+    notesRef.current = notes;
+  }, [notes]);
 
   useEffect(() => {
     setNotes([]);
@@ -79,11 +87,8 @@ export function useLessonNotes(lessonId: string, enabled: boolean) {
 
   const update = useCallback(
     async (id: string, patch: { body?: string; color?: NoteColorKey }): Promise<boolean> => {
-      let prevSnapshot: LessonNoteDto[] = [];
-      setNotes((prev) => {
-        prevSnapshot = prev;
-        return prev.map((n) => (n.id === id ? { ...n, ...patch } : n));
-      });
+      const prevSnapshot = notesRef.current;
+      setNotes((prev) => prev.map((n) => (n.id === id ? { ...n, ...patch } : n)));
       try {
         const res = await fetch(`/api/notes/${id}`, {
           method: "PATCH",
@@ -102,11 +107,8 @@ export function useLessonNotes(lessonId: string, enabled: boolean) {
   );
 
   const remove = useCallback(async (id: string): Promise<boolean> => {
-    let prevSnapshot: LessonNoteDto[] = [];
-    setNotes((prev) => {
-      prevSnapshot = prev;
-      return prev.filter((n) => n.id !== id);
-    });
+    const prevSnapshot = notesRef.current;
+    setNotes((prev) => prev.filter((n) => n.id !== id));
     try {
       const res = await fetch(`/api/notes/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error();

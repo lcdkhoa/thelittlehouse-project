@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -190,5 +190,83 @@ describe("CourseEditor module tree (Batch C)", () => {
     renderEditor(courseFixture({ modules: [] }));
     expect(screen.getByText("Add a module")).toBeInTheDocument();
     expect(screen.getByText("Write content")).toBeInTheDocument();
+  });
+});
+
+describe("CourseEditor meta save flow", () => {
+  beforeEach(() => {
+    // `data: []` (not `{}`) — opening "Settings" triggers a GET /api/series
+    // fetch through the same shared mock, and the component does
+    // `(seriesOptions ?? []).map(...)` on the response, which throws on a
+    // plain object.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: [] }) })),
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("disables Save details until the title (or another field) changes", async () => {
+    renderEditor(courseFixture({ ownerId: null }));
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    const save = await screen.findByRole("button", { name: "Save details" });
+    expect(save).toBeDisabled();
+  });
+
+  it("PATCHes the course once the title is edited and Save is clicked", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: [] }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderEditor(courseFixture({ ownerId: null, title: "Đại số 10" }));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const titleInput = screen.getByDisplayValue("Đại số 10");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Đại số 11");
+    const save = screen.getByRole("button", { name: "Save details" });
+    expect(save).toBeEnabled();
+    await user.click(save);
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/courses/c1", expect.objectContaining({ method: "PATCH" })),
+    );
+    // calls[0] is the GET /api/series fetch fired when "Settings" opened —
+    // find the PATCH call specifically rather than assuming it's first.
+    const patchCall = fetchMock.mock.calls.find((c) => c[0] === "/api/courses/c1")!;
+    const body = JSON.parse((patchCall[1] as RequestInit).body as string);
+    expect(body.title).toBe("Đại số 11");
+  });
+
+  it("marks Save dirty when picking a different visibility option", async () => {
+    const user = userEvent.setup();
+    renderEditor(courseFixture({ ownerId: null, visibility: "DRAFT" }));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const priv = screen.getByRole("radio", { name: /private/i });
+    await user.click(priv);
+    expect(priv).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Save details" })).toBeEnabled();
+  });
+
+  it("adds an outcome field and marks Save dirty", async () => {
+    const user = userEvent.setup();
+    renderEditor(courseFixture({ ownerId: null }));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Add outcome" }));
+    expect(screen.getByRole("button", { name: "Save details" })).toBeEnabled();
+  });
+});
+
+describe("CourseEditor lesson deletion", () => {
+  it("deletes a lesson via the module tree row and calls the DELETE endpoint", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderEditor(moduleFixture(), { l1: true });
+    await user.click(screen.getByRole("button", { name: "Delete lesson" }));
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/lessons/l1", expect.objectContaining({ method: "DELETE" })),
+    );
+    vi.unstubAllGlobals();
   });
 });

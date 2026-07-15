@@ -1,0 +1,413 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
+import type { CourseBackup } from "@/lib/course-backup-schema";
+
+/**
+ * Tests for previewCourseBackupRestore / restoreCourseBackup — the
+ * ID-preserving diff-sync restore transaction (D-155). The core invariant
+ * under test: existing modules/sections/lessons are always UPDATEd in place
+ * by their existing id, never delete-then-recreate, because
+ * LessonProgress/QuizAttempt/DiscussionMessage/ModuleUnlock/LessonNote all
+ * cascade off Lesson/Module and Submission cascades off Assignment.
+ */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/utils/lesson-content", () => ({
+  writeLessonContent: vi.fn().mockResolvedValue(undefined),
+  deleteLessonContent: vi.fn().mockResolvedValue(undefined),
+}));
+
+import { previewCourseBackupRestore, restoreCourseBackup } from "./course-backup-restore";
+import { writeLessonContent, deleteLessonContent } from "@/utils/lesson-content";
+
+const mockedWrite = vi.mocked(writeLessonContent);
+const mockedDelete = vi.mocked(deleteLessonContent);
+
+function lesson(overrides: Partial<CourseBackup["modules"][number]["lessons"][number]> = {}) {
+  return {
+    id: "l1",
+    sectionId: null,
+    title: "Lesson 1",
+    type: "READING" as const,
+    sortOrder: 0,
+    optional: false,
+    estimatedMinutes: null,
+    videoUrl: null,
+    completionRule: "VIEW" as const,
+    completionThreshold: null,
+    completionEnforced: false,
+    ...overrides,
+  };
+}
+
+function mod(overrides: Partial<CourseBackup["modules"][number]> = {}) {
+  return {
+    id: "m1",
+    title: "Module 1",
+    summary: null,
+    sortOrder: 0,
+    passwordHash: null,
+    availableFrom: null,
+    availableUntil: null,
+    sections: [],
+    lessons: [lesson()],
+    ...overrides,
+  };
+}
+
+function backup(modules: CourseBackup["modules"] = [mod()]): CourseBackup {
+  return {
+    version: 1,
+    courseId: "c1",
+    courseTitle: "Khóa A",
+    exportedAt: new Date().toISOString(),
+    modules,
+  } as CourseBackup;
+}
+
+function mockCurrentState(modules: unknown[] = []) {
+  prismaMock.module.findMany.mockResolvedValue(modules);
+}
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+});
+
+describe("previewCourseBackupRestore", () => {
+  it("computes the diff without writing anything (read-only)", async () => {
+    mockCurrentState([]);
+
+    const diff = await previewCourseBackupRestore("c1", backup());
+
+    expect(diff.modules.added).toHaveLength(1);
+    expect(diff.lessons.added).toHaveLength(1);
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    expect(mockedWrite).not.toHaveBeenCalled();
+    expect(prismaMock.module.update).not.toHaveBeenCalled();
+    expect(prismaMock.module.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("restoreCourseBackup — diff-sync invariants", () => {
+  it("UPDATEs an existing module/lesson in place (never delete+recreate)", async () => {
+    mockCurrentState([
+      {
+        id: "m1",
+        title: "Old title",
+        sections: [],
+        lessons: [{ id: "l1", title: "Old lesson", quiz: null, assignment: null }],
+      },
+    ]);
+
+    const diff = await restoreCourseBackup("c1", backup());
+
+    expect(prismaMock.module.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "m1" } }),
+    );
+    expect(prismaMock.module.create).not.toHaveBeenCalled();
+    expect(prismaMock.module.deleteMany).not.toHaveBeenCalled();
+
+    expect(prismaMock.lesson.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "l1" } }),
+    );
+    expect(prismaMock.lesson.create).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.deleteMany).not.toHaveBeenCalled();
+
+    expect(diff.modules.updated).toHaveLength(1);
+    expect(diff.lessons.updated).toHaveLength(1);
+  });
+
+  it("CREATEs modules/lessons that don't exist yet, preserving the backup's id", async () => {
+    mockCurrentState([]);
+
+    await restoreCourseBackup("c1", backup());
+
+    expect(prismaMock.module.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ id: "m1", courseId: "c1" }) }),
+    );
+    expect(prismaMock.module.update).not.toHaveBeenCalled();
+
+    expect(prismaMock.lesson.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ id: "l1" }) }),
+    );
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+  });
+
+  it("DELETEs modules/lessons present in current state but absent from the backup", async () => {
+    mockCurrentState([
+      {
+        id: "m-gone",
+        title: "Gone module",
+        sections: [],
+        lessons: [{ id: "l-gone", title: "Gone lesson", quiz: null, assignment: null }],
+      },
+      {
+        id: "m1",
+        title: "Module 1",
+        sections: [],
+        lessons: [{ id: "l1", title: "Lesson 1", quiz: null, assignment: null }],
+      },
+    ]);
+
+    const diff = await restoreCourseBackup("c1", backup());
+
+    expect(prismaMock.module.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["m-gone"] } },
+    });
+    // m1's lesson stays untouched — still an update, not caught by the
+    // "removed" lesson deleteMany (which is scoped to l-gone via the module
+    // cascade / explicit lesson removal list).
+    expect(diff.modules.removed.map((m) => m.id)).toEqual(["m-gone"]);
+    expect(diff.lessons.removed.map((l) => l.id)).toEqual(["l-gone"]);
+    expect(mockedDelete).toHaveBeenCalledWith("c1", "l-gone");
+  });
+
+  it("syncs sections scoped to their module: update existing, create new, delete removed", async () => {
+    mockCurrentState([
+      {
+        id: "m1",
+        title: "Module 1",
+        sections: [{ id: "s-old" }, { id: "s-keep" }],
+        lessons: [],
+      },
+    ]);
+
+    const backupWithSections = backup([
+      mod({
+        lessons: [],
+        sections: [
+          { id: "s-keep", title: "Kept section", sortOrder: 0 },
+          { id: "s-new", title: "New section", sortOrder: 1 },
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", backupWithSections);
+
+    expect(prismaMock.section.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: ["s-old"] } },
+    });
+    expect(prismaMock.section.update).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "s-keep" } }),
+    );
+    expect(prismaMock.section.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ id: "s-new", moduleId: "m1" }) }),
+    );
+  });
+
+  it("upserts a quiz by lessonId and replaces its questions (delete-all + recreate, not lesson-level)", async () => {
+    mockCurrentState([
+      {
+        id: "m1",
+        title: "Module 1",
+        sections: [],
+        lessons: [{ id: "l1", title: "Lesson 1", quiz: { id: "q1" }, assignment: null }],
+      },
+    ]);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+
+    const backupWithQuiz = backup([
+      mod({
+        lessons: [
+          lesson({
+            type: "QUIZ",
+            quiz: {
+              id: "q1",
+              passingScore: 70,
+              required: true,
+              timeLimitSeconds: null,
+              shuffleQuestions: false,
+              shuffleOptions: false,
+              poolSize: null,
+              questions: [
+                {
+                  id: "ques1",
+                  prompt: "2+2?",
+                  type: "MCQ",
+                  explanation: null,
+                  points: 1,
+                  sortOrder: 0,
+                  atSeconds: null,
+                  data: null,
+                  mediaUrl: null,
+                  mediaKind: null,
+                  options: [
+                    { id: "o1", text: "4", isCorrect: true, sortOrder: 0 },
+                    { id: "o2", text: "5", isCorrect: false, sortOrder: 1 },
+                  ],
+                },
+              ],
+            },
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", backupWithQuiz);
+
+    expect(prismaMock.quiz.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { lessonId: "l1" } }),
+    );
+    expect(prismaMock.question.deleteMany).toHaveBeenCalledWith({ where: { quizId: "q1" } });
+    expect(prismaMock.question.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.question.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          quizId: "q1",
+          options: { create: expect.any(Array) },
+        }),
+      }),
+    );
+  });
+
+  it("removes the quiz when the backup drops it for a lesson that currently has one", async () => {
+    mockCurrentState([
+      {
+        id: "m1",
+        title: "Module 1",
+        sections: [],
+        lessons: [{ id: "l1", title: "Lesson 1", quiz: { id: "q1" }, assignment: null }],
+      },
+    ]);
+
+    // Backup lesson has no quiz field (undefined) -> should delete.
+    await restoreCourseBackup("c1", backup([mod({ lessons: [lesson({ quiz: undefined })] })]));
+
+    expect(prismaMock.quiz.deleteMany).toHaveBeenCalledWith({ where: { lessonId: "l1" } });
+  });
+
+  it("upserts an assignment by lessonId and NEVER delete+recreates it (Submission cascade guard)", async () => {
+    mockCurrentState([
+      {
+        id: "m1",
+        title: "Module 1",
+        sections: [],
+        lessons: [{ id: "l1", title: "Lesson 1", quiz: null, assignment: { id: "a1" } }],
+      },
+    ]);
+
+    const backupWithAssignment = backup([
+      mod({
+        lessons: [
+          lesson({
+            type: "ASSIGNMENT",
+            assignment: {
+              id: "a1",
+              maxPoints: 100,
+              dueAt: null,
+              allowLate: true,
+              submissionTypes: ["TEXT"],
+              maxFileSizeMB: 10,
+              maxFiles: 1,
+              rubric: null,
+            },
+          }),
+        ],
+      }),
+    ]);
+
+    await restoreCourseBackup("c1", backupWithAssignment);
+
+    expect(prismaMock.assignment.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { lessonId: "l1" } }),
+    );
+    // Critically: no delete call for assignment at all, ever.
+    expect(prismaMock.assignment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("deletes the assignment when the backup drops it for a lesson that currently has one", async () => {
+    mockCurrentState([
+      {
+        id: "m1",
+        title: "Module 1",
+        sections: [],
+        lessons: [{ id: "l1", title: "Lesson 1", quiz: null, assignment: { id: "a1" } }],
+      },
+    ]);
+
+    await restoreCourseBackup(
+      "c1",
+      backup([mod({ lessons: [lesson({ assignment: undefined })] })]),
+    );
+
+    expect(prismaMock.assignment.deleteMany).toHaveBeenCalledWith({ where: { lessonId: "l1" } });
+    expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
+  });
+
+  it("writes R2 content for READING/ASSIGNMENT lessons before opening the DB transaction", async () => {
+    mockCurrentState([]);
+    const callOrder: string[] = [];
+    mockedWrite.mockImplementation(async () => {
+      callOrder.push("r2-write");
+    });
+    prismaMock.$transaction.mockImplementation(async (cb: unknown) => {
+      callOrder.push("db-transaction");
+      if (typeof cb === "function") return (cb as (c: unknown) => unknown)(prismaMock);
+      return undefined;
+    });
+
+    await restoreCourseBackup(
+      "c1",
+      backup([mod({ lessons: [lesson({ type: "READING", content: { foo: "bar" } })] })]),
+    );
+
+    expect(mockedWrite).toHaveBeenCalledWith("c1", "l1", { foo: "bar" });
+    expect(callOrder).toEqual(["r2-write", "db-transaction"]);
+  });
+
+  it("does not write R2 content for non-readable lesson types (e.g. VIDEO/QUIZ)", async () => {
+    mockCurrentState([]);
+
+    await restoreCourseBackup("c1", backup([mod({ lessons: [lesson({ type: "VIDEO" })] })]));
+
+    expect(mockedWrite).not.toHaveBeenCalled();
+  });
+
+  it("cleans up R2 content for removed lessons after the DB commit (best-effort)", async () => {
+    mockCurrentState([
+      {
+        id: "m1",
+        title: "Module 1",
+        sections: [],
+        lessons: [{ id: "l-gone", title: "Gone", quiz: null, assignment: null }],
+      },
+    ]);
+
+    await restoreCourseBackup("c1", backup([mod({ id: "m1", lessons: [] })]));
+
+    expect(mockedDelete).toHaveBeenCalledWith("c1", "l-gone");
+  });
+
+  it("does not blow up the restore when R2 cleanup for a removed lesson fails", async () => {
+    mockCurrentState([
+      {
+        id: "m1",
+        title: "Module 1",
+        sections: [],
+        lessons: [{ id: "l-gone", title: "Gone", quiz: null, assignment: null }],
+      },
+    ]);
+    mockedDelete.mockRejectedValue(new Error("R2 down"));
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      restoreCourseBackup("c1", backup([mod({ id: "m1", lessons: [] })])),
+    ).resolves.toBeDefined();
+
+    expect(consoleErrorSpy).toHaveBeenCalled();
+    consoleErrorSpy.mockRestore();
+  });
+
+  it("runs all DB writes inside a single $transaction call", async () => {
+    mockCurrentState([]);
+
+    await restoreCourseBackup("c1", backup());
+
+    expect(prismaMock.$transaction).toHaveBeenCalledTimes(1);
+    expect(prismaMock.$transaction).toHaveBeenCalledWith(
+      expect.any(Function),
+      expect.objectContaining({ timeout: 30_000 }),
+    );
+  });
+});

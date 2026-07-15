@@ -1,0 +1,227 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const send = vi.fn();
+const S3ClientCtor = vi.fn().mockImplementation(function (this: { send: typeof send }) {
+  this.send = send;
+});
+
+vi.mock("@aws-sdk/client-s3", () => {
+  class DeleteObjectCommand {
+    constructor(public input: unknown) {}
+  }
+  class GetObjectCommand {
+    constructor(public input: unknown) {}
+  }
+  class HeadObjectCommand {
+    constructor(public input: unknown) {}
+  }
+  return {
+    S3Client: S3ClientCtor,
+    DeleteObjectCommand,
+    GetObjectCommand,
+    HeadObjectCommand,
+  };
+});
+
+const ORIGINAL_ENV = { ...process.env };
+
+function resetModules() {
+  vi.resetModules();
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  process.env = { ...ORIGINAL_ENV };
+  delete process.env.CLOUDFLARE_R2_ACCESS_KEY_ID;
+  delete process.env.CLOUDFLARE_R2_BUCKET;
+  delete process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY;
+  delete process.env.CLOUDFLARE_API_TOKEN;
+  delete process.env.CLOUDFLARE_R2_URL;
+  delete process.env.CLOUDFLARE_ACCOUNT_ID;
+  resetModules();
+});
+
+describe("requireEnv-backed helpers", () => {
+  it("getR2Bucket throws when CLOUDFLARE_R2_BUCKET is missing", async () => {
+    const { getR2Bucket } = await import("./cloudflare-bucket");
+    expect(() => getR2Bucket()).toThrow(/CLOUDFLARE_R2_BUCKET/);
+  });
+
+  it("getR2Bucket returns the trimmed bucket name", async () => {
+    process.env.CLOUDFLARE_R2_BUCKET = "  my-bucket  ";
+    const { getR2Bucket } = await import("./cloudflare-bucket");
+    expect(getR2Bucket()).toBe("my-bucket");
+  });
+});
+
+describe("getR2Client", () => {
+  it("throws when access key id is missing", async () => {
+    process.env.CLOUDFLARE_R2_URL = "https://example.r2.cloudflarestorage.com";
+    process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY = "secret";
+    const { getR2Client } = await import("./cloudflare-bucket");
+    expect(() => getR2Client()).toThrow(/CLOUDFLARE_R2_ACCESS_KEY_ID/);
+  });
+
+  it("throws when neither R2_URL nor ACCOUNT_ID is set", async () => {
+    process.env.CLOUDFLARE_R2_ACCESS_KEY_ID = "key";
+    process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY = "secret";
+    const { getR2Client } = await import("./cloudflare-bucket");
+    expect(() => getR2Client()).toThrow(/Missing R2 endpoint/);
+  });
+
+  it("builds the endpoint from CLOUDFLARE_ACCOUNT_ID when URL is absent", async () => {
+    process.env.CLOUDFLARE_R2_ACCESS_KEY_ID = "key";
+    process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY = "secret";
+    process.env.CLOUDFLARE_ACCOUNT_ID = "acct123";
+    const { getR2Client } = await import("./cloudflare-bucket");
+    getR2Client();
+    expect(S3ClientCtor).toHaveBeenCalledWith(
+      expect.objectContaining({ endpoint: "https://acct123.r2.cloudflarestorage.com" }),
+    );
+  });
+
+  it("throws when no secret is derivable", async () => {
+    process.env.CLOUDFLARE_R2_ACCESS_KEY_ID = "key";
+    process.env.CLOUDFLARE_R2_URL = "https://example.r2.cloudflarestorage.com";
+    const { getR2Client } = await import("./cloudflare-bucket");
+    expect(() => getR2Client()).toThrow(/Missing R2 secret/);
+  });
+
+  it("derives the secret access key as sha256(CLOUDFLARE_API_TOKEN)", async () => {
+    process.env.CLOUDFLARE_R2_ACCESS_KEY_ID = "key";
+    process.env.CLOUDFLARE_R2_URL = "https://example.r2.cloudflarestorage.com";
+    process.env.CLOUDFLARE_API_TOKEN = "cfat_abc123";
+    const { getR2Client } = await import("./cloudflare-bucket");
+    const { createHash } = await import("crypto");
+    const expected = createHash("sha256").update("cfat_abc123").digest("hex");
+    getR2Client();
+    expect(S3ClientCtor).toHaveBeenCalledWith(
+      expect.objectContaining({
+        credentials: { accessKeyId: "key", secretAccessKey: expected },
+      }),
+    );
+  });
+
+  it("caches the client as a singleton across calls", async () => {
+    process.env.CLOUDFLARE_R2_ACCESS_KEY_ID = "key";
+    process.env.CLOUDFLARE_R2_URL = "https://example.r2.cloudflarestorage.com";
+    process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY = "secret";
+    const { getR2Client } = await import("./cloudflare-bucket");
+    const a = getR2Client();
+    const b = getR2Client();
+    expect(a).toBe(b);
+    expect(S3ClientCtor).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("buildObjectKey", () => {
+  it("joins folder and file name", async () => {
+    const { buildObjectKey } = await import("./cloudflare-bucket");
+    expect(buildObjectKey("courses/c1", "lessons/l1.json")).toBe("courses/c1/lessons/l1.json");
+  });
+
+  it("strips leading/trailing slashes and collapses empty segments", async () => {
+    const { buildObjectKey } = await import("./cloudflare-bucket");
+    expect(buildObjectKey("/courses/c1/", "//l1.json")).toBe("courses/c1/l1.json");
+  });
+
+  it("throws when the resulting key is empty", async () => {
+    const { buildObjectKey } = await import("./cloudflare-bucket");
+    expect(() => buildObjectKey("", "")).toThrow(/Object key is empty/);
+  });
+});
+
+function setValidEnv() {
+  process.env.CLOUDFLARE_R2_ACCESS_KEY_ID = "key";
+  process.env.CLOUDFLARE_R2_URL = "https://example.r2.cloudflarestorage.com";
+  process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY = "secret";
+  process.env.CLOUDFLARE_R2_BUCKET = "bucket";
+}
+
+describe("deleteObject", () => {
+  it("sends a DeleteObjectCommand for the given key", async () => {
+    setValidEnv();
+    send.mockResolvedValue({});
+    const { deleteObject } = await import("./cloudflare-bucket");
+    await deleteObject("courses/c1/lessons/l1.json");
+    expect(send).toHaveBeenCalledOnce();
+    const command = send.mock.calls[0][0];
+    expect(command.input).toEqual({ Bucket: "bucket", Key: "courses/c1/lessons/l1.json" });
+  });
+});
+
+describe("objectExists", () => {
+  it("returns true when HEAD succeeds", async () => {
+    setValidEnv();
+    send.mockResolvedValue({});
+    const { objectExists } = await import("./cloudflare-bucket");
+    expect(await objectExists("k")).toBe(true);
+  });
+
+  it("returns false on NoSuchKey error name", async () => {
+    setValidEnv();
+    const err = new Error("nope");
+    err.name = "NoSuchKey";
+    send.mockRejectedValue(err);
+    const { objectExists } = await import("./cloudflare-bucket");
+    expect(await objectExists("k")).toBe(false);
+  });
+
+  it("returns false on NotFound error name", async () => {
+    setValidEnv();
+    const err = new Error("nope");
+    err.name = "NotFound";
+    send.mockRejectedValue(err);
+    const { objectExists } = await import("./cloudflare-bucket");
+    expect(await objectExists("k")).toBe(false);
+  });
+
+  it("returns false on a 404 metadata status code", async () => {
+    setValidEnv();
+    const err = new Error("nope") as Error & { $metadata: { httpStatusCode: number } };
+    err.$metadata = { httpStatusCode: 404 };
+    send.mockRejectedValue(err);
+    const { objectExists } = await import("./cloudflare-bucket");
+    expect(await objectExists("k")).toBe(false);
+  });
+
+  it("rethrows other errors", async () => {
+    setValidEnv();
+    const err = new Error("boom");
+    send.mockRejectedValue(err);
+    const { objectExists } = await import("./cloudflare-bucket");
+    await expect(objectExists("k")).rejects.toThrow("boom");
+  });
+});
+
+describe("getObjectText", () => {
+  it("returns null when the object has no body", async () => {
+    setValidEnv();
+    send.mockResolvedValue({ Body: undefined });
+    const { getObjectText } = await import("./cloudflare-bucket");
+    expect(await getObjectText("k")).toBeNull();
+  });
+
+  it("transforms the body to a string", async () => {
+    setValidEnv();
+    send.mockResolvedValue({ Body: { transformToString: async () => "hello" } });
+    const { getObjectText } = await import("./cloudflare-bucket");
+    expect(await getObjectText("k")).toBe("hello");
+  });
+
+  it("returns null on NoSuchKey", async () => {
+    setValidEnv();
+    const err = new Error("nope");
+    err.name = "NoSuchKey";
+    send.mockRejectedValue(err);
+    const { getObjectText } = await import("./cloudflare-bucket");
+    expect(await getObjectText("k")).toBeNull();
+  });
+
+  it("rethrows other errors", async () => {
+    setValidEnv();
+    send.mockRejectedValue(new Error("boom"));
+    const { getObjectText } = await import("./cloudflare-bucket");
+    await expect(getObjectText("k")).rejects.toThrow("boom");
+  });
+});

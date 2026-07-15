@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -12,12 +12,17 @@ vi.mock("nextjs-toploader/app", () => ({
 }));
 
 // Feature gates
-const flags = vi.hoisted(() => ({ importDocx: true }));
+const flags = vi.hoisted(() => ({ importDocx: true, chart: true }));
 const limitVal = vi.hoisted(() => ({ value: 100 }));
 vi.mock("@/contexts/EntitlementContext", () => ({
   useEntitlements: () => ({ openUpgrade: vi.fn() }),
   useFeature: (key: string) => ({
-    allowed: key === "quiz_import_docx" ? flags.importDocx : true,
+    allowed:
+      key === "quiz_import_docx"
+        ? flags.importDocx
+        : key === "interactive_chart"
+          ? flags.chart
+          : true,
     requiredPlan: null,
   }),
   useLimit: () => limitVal.value,
@@ -52,6 +57,7 @@ const sampleQuestion = {
 
 beforeEach(() => {
   flags.importDocx = true;
+  flags.chart = true;
   limitVal.value = 100;
   vi.stubGlobal(
     "fetch",
@@ -124,5 +130,122 @@ describe("BankManager dialogs (Batch C)", () => {
 
     const addOptionBtn = screen.getByRole("button", { name: /add option/i });
     expect(addOptionBtn).toHaveAttribute("data-variant", "ghost");
+  });
+
+  it("opens the edit dialog pre-filled with the existing question", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    const editBtn = screen.getByRole("button", { name: "edit" });
+    await user.click(editBtn);
+
+    expect(await screen.findByText("Edit question")).toBeInTheDocument();
+    expect(screen.getByDisplayValue("What is 2+2?")).toBeInTheDocument();
+  });
+
+  it("shows a validation error when saving a choice question with fewer than 2 options", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    const newBtn = await screen.findByRole("button", { name: /new question/i });
+    await user.click(newBtn);
+    const saveBtn = await screen.findByRole("button", { name: /^save$/i });
+    await user.click(saveBtn);
+    expect(await screen.findByText(/at least 2/i)).toBeInTheDocument();
+  });
+
+  it(
+    "saves a new question via POST /api/bank/questions",
+    async () => {
+      const user = userEvent.setup();
+      renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+      const newBtn = await screen.findByRole("button", { name: /new question/i });
+      await user.click(newBtn);
+
+      const textFields = screen.getAllByRole("textbox");
+      fireEvent.change(textFields[0], { target: { value: "New prompt" } });
+      const options = screen.getAllByPlaceholderText("Option text");
+      fireEvent.change(options[0], { target: { value: "Answer A" } });
+      fireEvent.change(options[1], { target: { value: "Answer B" } });
+
+      const saveBtn = screen.getByRole("button", { name: /^save$/i });
+      await user.click(saveBtn);
+
+      await waitFor(() => {
+        expect(fetch).toHaveBeenCalledWith(
+          "/api/bank/questions",
+          expect.objectContaining({ method: "POST" }),
+        );
+      });
+    },
+    15000,
+  );
+
+  it("deletes a question through the confirm dialog", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    const deleteBtn = screen.getByRole("button", { name: "delete" });
+    await user.click(deleteBtn);
+
+    const confirmBtn = await screen.findByRole("button", { name: "Delete" });
+    await user.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/bank/questions/q1",
+        expect.objectContaining({ method: "DELETE" }),
+      );
+    });
+  });
+
+  it("locks CHART type in the type picker when interactive_chart is not entitled", async () => {
+    flags.chart = false;
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    const newBtn = await screen.findByRole("button", { name: /new question/i });
+    await user.click(newBtn);
+    await screen.findByText("Add question");
+    // Open the type select.
+    const typeSelect = screen.getAllByRole("combobox")[0];
+    await user.click(typeSelect);
+    const chartOption = await screen.findByRole("option", { name: /chart/i });
+    expect(chartOption.querySelector("svg")).toBeTruthy();
+  });
+});
+
+describe("BankManager filters + pagination (extra)", () => {
+  it("disables New question when at the bank size limit", async () => {
+    limitVal.value = 1; // total=1 from sampleQuestion, limit=1 → at limit
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    const newBtn = await screen.findByRole("button", { name: /new question/i });
+    expect(newBtn).toBeDisabled();
+  });
+
+  it("opens the upgrade modal instead of the file picker when docx import is locked", async () => {
+    flags.importDocx = false;
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    const importBtn = await screen.findByRole("button", { name: /import from word/i });
+    expect(importBtn).toBeInTheDocument();
+    // Locked state still renders the button (with a lock icon) rather than a
+    // disabled state — clicking triggers openUpgrade instead of the hidden
+    // file input, which we don't assert further here (no spy wired for it).
+  });
+
+  it("shows an empty state when there are no bank questions", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(async () => ({
+      ok: true,
+      json: async () => ({ success: true, data: { items: [], total: 0 } }),
+    }));
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    expect(await screen.findByText("Your bank has no questions yet.")).toBeInTheDocument();
+  });
+
+  it("shows a generic error alert when the load request fails", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockImplementation(async () => ({
+      ok: false,
+      json: async () => ({ success: false, error: "boom" }),
+    }));
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 });

@@ -1,0 +1,134 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../../../../test/render";
+import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
+
+const q1: BankQuestionFull = {
+  id: "q1",
+  prompt: "What is 2 + 2?",
+  type: "SINGLE_CHOICE",
+  points: 1,
+  explanation: null,
+  tags: ["math"],
+  options: [],
+};
+const q2: BankQuestionFull = {
+  id: "q2",
+  prompt: "Name the capital of France.",
+  type: "FILL_BLANK",
+  points: 1,
+  explanation: null,
+  tags: [],
+  options: [],
+};
+
+function renderDialog(props: Partial<Parameters<typeof BankPickerDialog>[0]> = {}) {
+  const onAdd = vi.fn();
+  const onClose = vi.fn();
+  const utils = renderWithProviders(
+    <BankPickerDialog open onClose={onClose} onAdd={onAdd} {...props} />,
+  );
+  return { ...utils, onAdd, onClose };
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ success: true, data: { items: [q1, q2], total: 2 } }),
+    })),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe("BankPickerDialog", () => {
+  it("loads and renders bank questions when opened", async () => {
+    renderDialog();
+    expect(await screen.findByText("What is 2 + 2?")).toBeInTheDocument();
+    expect(screen.getByText("Name the capital of France.")).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining("/api/bank/questions?"));
+  });
+
+  it("does not fetch when closed", () => {
+    renderDialog({ open: false });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("shows the empty state when the bank has no questions", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: { items: [], total: 0 } }) })),
+    );
+    renderDialog();
+    expect(await screen.findByText("Your bank has no questions yet.")).toBeInTheDocument();
+  });
+
+  it("shows an error alert when loading fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, json: async () => ({ success: false }) })),
+    );
+    renderDialog();
+    expect(await screen.findByText("Could not save the question")).toBeInTheDocument();
+  });
+
+  it("blocks adding when nothing is selected", async () => {
+    const u = userEvent.setup();
+    const { onAdd } = renderDialog();
+    await screen.findByText("What is 2 + 2?");
+    // Label is "Add {count}" (no parens) per i18n's fromBank.add.
+    expect(screen.getByRole("button", { name: /^add 0$/i })).toBeDisabled();
+    expect(onAdd).not.toHaveBeenCalled();
+  });
+
+  it("selects questions and confirms, calling onAdd with the full question objects", async () => {
+    const u = userEvent.setup();
+    const { onAdd, onClose } = renderDialog();
+    await screen.findByText("What is 2 + 2?");
+
+    await u.click(screen.getByText("What is 2 + 2?"));
+    const addButton = await screen.findByRole("button", { name: /^add 1$/i });
+    await u.click(addButton);
+
+    expect(onAdd).toHaveBeenCalledWith([q1]);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("searches by query text, resetting to page 1", async () => {
+    const u = userEvent.setup();
+    renderDialog();
+    await screen.findByText("What is 2 + 2?");
+    await u.type(screen.getByPlaceholderText("Search question text…"), "capital");
+
+    await waitFor(() => {
+      const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1);
+      expect(String(call![0])).toContain("q=capital");
+    });
+  });
+
+  it("paginates when there is more than one page", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: true, data: { items: [q1], total: 25 } }),
+      })),
+    );
+    const u = userEvent.setup();
+    renderDialog();
+    await screen.findByText("What is 2 + 2?");
+    const pagination = screen.getByRole("navigation");
+    await u.click(within(pagination).getByRole("button", { name: "Go to page 2" }));
+
+    await waitFor(() => {
+      const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.at(-1);
+      expect(String(call![0])).toContain("page=2");
+    });
+  });
+});

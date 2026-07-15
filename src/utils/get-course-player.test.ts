@@ -1,0 +1,204 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+import { getCoursePlayerData } from "./get-course-player";
+
+const admin = { id: "u-admin", email: "a@x.com", role: "admin" };
+const owner = { id: "owner-1", email: "o@x.com", role: "teacher" };
+const student = { id: "u1", email: "u1@x.com", role: "student" };
+
+function lesson(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    id: "l1",
+    title: "L1",
+    type: "READING",
+    sortOrder: 1,
+    sectionId: null,
+    optional: false,
+    estimatedMinutes: 5,
+    videoUrl: null,
+    completionRule: "VIEW",
+    completionThreshold: null,
+    completionEnforced: false,
+    quiz: null,
+    ...overrides,
+  };
+}
+
+function moduleRow(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    id: "m1",
+    title: "Module 1",
+    summary: null,
+    sortOrder: 1,
+    passwordHash: null,
+    availableFrom: null,
+    availableUntil: null,
+    lessons: [lesson()],
+    sections: [],
+    ...overrides,
+  };
+}
+
+function baseCourse(overrides: Partial<Record<string, unknown>> = {}) {
+  return {
+    id: "c1",
+    slug: "course-1",
+    title: "Course 1",
+    excerpt: "excerpt",
+    description: "desc",
+    coverImage: null,
+    tags: [],
+    visibility: "PUBLIC",
+    ownerId: "owner-1",
+    accentKey: null,
+    invites: [],
+    teachers: [],
+    enrollments: [],
+    modules: [moduleRow()],
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  resetPrismaMock();
+});
+
+describe("getCoursePlayerData", () => {
+  it("returns null when the course does not exist", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(null);
+    expect(await getCoursePlayerData("missing", null)).toBeNull();
+  });
+
+  it("returns null when a DRAFT course is not visible to the viewer", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
+    expect(await getCoursePlayerData("course-1", student)).toBeNull();
+  });
+
+  it("returns null for a PRIVATE course with no invite/enrollment", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "PRIVATE" }));
+    expect(await getCoursePlayerData("course-1", student)).toBeNull();
+  });
+
+  it("allows admin to view a DRAFT course and bypass lock", async () => {
+    const locked = moduleRow({ passwordHash: "hash", lessons: [lesson({ videoUrl: "http://v" })] });
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({ visibility: "DRAFT", modules: [locked] }),
+    );
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const result = await getCoursePlayerData("course-1", admin);
+    expect(result).not.toBeNull();
+    expect(result!.isOwnerOrAdmin).toBe(true);
+    expect(result!.modules[0].lock.locked).toBe(false);
+    expect(result!.modules[0].lessons[0].videoUrl).toBe("http://v");
+  });
+
+  it("allows accepted co-teacher to bypass visibility gating", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({ visibility: "PRIVATE", teachers: [{ id: "t1" }] }),
+    );
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const coTeacher = { id: "co-1", email: "co@x.com", role: "teacher" };
+    const result = await getCoursePlayerData("course-1", coTeacher);
+    expect(result).not.toBeNull();
+    expect(result!.isOwnerOrAdmin).toBe(true);
+  });
+
+  it("strips videoUrl for locked modules for a regular viewer", async () => {
+    const locked = moduleRow({
+      passwordHash: "hash",
+      lessons: [lesson({ id: "l1", type: "VIDEO", videoUrl: "http://v" })],
+    });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [locked] }));
+    const result = await getCoursePlayerData("course-1", null);
+    expect(result!.modules[0].lock.locked).toBe(true);
+    expect(result!.modules[0].lock.reasons).toContain("password");
+    expect(result!.modules[0].lessons[0].videoUrl).toBeNull();
+  });
+
+  it("computes progress totals, byType breakdown, and hasRequiredQuiz for a VIDEO lesson", async () => {
+    const readingLesson = lesson({ id: "l1", type: "READING" });
+    const videoLesson = lesson({
+      id: "l2",
+      type: "VIDEO",
+      sortOrder: 2,
+      videoUrl: "http://v",
+      quiz: { required: true, questions: [{ id: "q1" }] },
+    });
+    const mod = moduleRow({ lessons: [readingLesson, videoLesson] });
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({ modules: [mod], enrollments: [{ lastLessonId: "l1" }] }),
+    );
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([{ lessonId: "l1", status: "COMPLETED" }]);
+
+    const result = await getCoursePlayerData("course-1", student);
+    expect(result!.enrolled).toBe(true);
+    expect(result!.resumeLessonId).toBe("l1");
+    expect(result!.progress.total).toBe(2);
+    expect(result!.progress.completed).toBe(1);
+    expect(result!.progress.byType).toEqual([
+      { type: "READING", total: 1, completed: 1 },
+      { type: "VIDEO", total: 1, completed: 0 },
+    ]);
+    const video = result!.modules[0].lessons.find((l) => l.id === "l2");
+    expect(video!.hasRequiredQuiz).toBe(true);
+    expect(result!.modules[0].groups).toEqual([
+      { id: null, title: null, lessons: result!.modules[0].lessons },
+    ]);
+  });
+
+  it("does not flag hasRequiredQuiz when quiz has no questions", async () => {
+    const videoLesson = lesson({
+      id: "l2",
+      type: "VIDEO",
+      videoUrl: "http://v",
+      quiz: { required: true, questions: [] },
+    });
+    const mod = moduleRow({ lessons: [videoLesson] });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [mod] }));
+    const result = await getCoursePlayerData("course-1", null);
+    expect(result!.modules[0].lessons[0].hasRequiredQuiz).toBe(false);
+  });
+
+  it("groups lessons by section, ungrouped lessons first", async () => {
+    const ungrouped = lesson({ id: "l1", sectionId: null, sortOrder: 1 });
+    const grouped = lesson({ id: "l2", sectionId: "s1", sortOrder: 2 });
+    const mod = moduleRow({
+      lessons: [ungrouped, grouped],
+      sections: [{ id: "s1", title: "Section 1", sortOrder: 1 }],
+    });
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [mod] }));
+    const result = await getCoursePlayerData("course-1", null);
+    expect(result!.modules[0].groups).toHaveLength(2);
+    expect(result!.modules[0].groups[0].id).toBeNull();
+    expect(result!.modules[0].groups[0].lessons.map((l) => l.id)).toEqual(["l1"]);
+    expect(result!.modules[0].groups[1].id).toBe("s1");
+    expect(result!.modules[0].groups[1].lessons.map((l) => l.id)).toEqual(["l2"]);
+    expect(result!.modules[0].lessons.map((l) => l.id)).toEqual(["l1", "l2"]);
+  });
+
+  it("resolves unlocked module state from moduleUnlock rows", async () => {
+    const mod = moduleRow({ passwordHash: "hash" });
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({ modules: [mod], enrollments: [{ lastLessonId: null }] }),
+    );
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([{ moduleId: "m1" }]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+
+    const result = await getCoursePlayerData("course-1", student);
+    expect(result!.modules[0].lock.locked).toBe(false);
+  });
+
+  it("skips unlock/progress lookups for anonymous viewers", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse());
+    const result = await getCoursePlayerData("course-1", null);
+    expect(result).not.toBeNull();
+    expect(prismaMock.moduleUnlock.findMany).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.findMany).not.toHaveBeenCalled();
+  });
+});

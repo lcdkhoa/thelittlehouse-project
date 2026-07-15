@@ -1,0 +1,126 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { NextRequest } from "next/server";
+
+/**
+ * Tests for parseCourseBackupUpload — parse + validate an uploaded course
+ * backup file, shared by the restore preview and commit routes. Throws
+ * DomainError (mapped to 400/413/422 via handleApiError) on any problem.
+ */
+
+vi.mock("@/lib/api-helpers", () => {
+  class DomainError extends Error {
+    constructor(
+      message: string,
+      public status: number,
+    ) {
+      super(message);
+      this.name = "DomainError";
+    }
+  }
+  return { DomainError };
+});
+
+import { parseCourseBackupUpload } from "./course-backup-upload";
+import { DomainError } from "@/lib/api-helpers";
+import { BACKUP_VERSION } from "@/lib/course-backup-schema";
+
+function validBackupJson(courseId = "c1") {
+  return {
+    version: BACKUP_VERSION,
+    courseId,
+    courseTitle: "Khóa A",
+    exportedAt: new Date().toISOString(),
+    modules: [],
+  };
+}
+
+function makeReqWithFile(file: File | null): NextRequest {
+  const formData = new FormData();
+  if (file) formData.set("file", file);
+  return {
+    formData: vi.fn().mockResolvedValue(formData),
+  } as unknown as NextRequest;
+}
+
+function jsonFile(content: unknown, name = "backup.json"): File {
+  return new File([JSON.stringify(content)], name, { type: "application/json" });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("parseCourseBackupUpload", () => {
+  it("parses a valid backup file matching the course id", async () => {
+    const backup = validBackupJson("c1");
+    const req = makeReqWithFile(jsonFile(backup));
+
+    const result = await parseCourseBackupUpload(req, "c1");
+
+    expect(result.courseId).toBe("c1");
+    expect(result.version).toBe(BACKUP_VERSION);
+  });
+
+  it("throws 400 when the 'file' field is missing", async () => {
+    const req = makeReqWithFile(null);
+
+    await expect(parseCourseBackupUpload(req, "c1")).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it("throws 400 when the uploaded file is empty", async () => {
+    const empty = new File([], "empty.json", { type: "application/json" });
+    const req = makeReqWithFile(empty);
+
+    await expect(parseCourseBackupUpload(req, "c1")).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it("throws 413 when the file exceeds the max size", async () => {
+    const big = new File([new Uint8Array(31 * 1024 * 1024)], "big.json", {
+      type: "application/json",
+    });
+    const req = makeReqWithFile(big);
+
+    await expect(parseCourseBackupUpload(req, "c1")).rejects.toMatchObject({
+      status: 413,
+    });
+  });
+
+  it("throws 422 when the file is not valid JSON", async () => {
+    const bad = new File(["not json {"], "bad.json", { type: "application/json" });
+    const req = makeReqWithFile(bad);
+
+    await expect(parseCourseBackupUpload(req, "c1")).rejects.toMatchObject({
+      status: 422,
+    });
+  });
+
+  it("throws (zod) when the JSON does not match the backup schema", async () => {
+    const req = makeReqWithFile(jsonFile({ foo: "bar" }));
+
+    await expect(parseCourseBackupUpload(req, "c1")).rejects.toThrow();
+  });
+
+  it("throws 400 (tenant isolation) when the backup's courseId differs from the target course", async () => {
+    const backup = validBackupJson("other-course");
+    const req = makeReqWithFile(jsonFile(backup));
+
+    await expect(parseCourseBackupUpload(req, "c1")).rejects.toMatchObject({
+      status: 400,
+    });
+  });
+
+  it("DomainError carries the message through", async () => {
+    const req = makeReqWithFile(null);
+    try {
+      await parseCourseBackupUpload(req, "c1");
+      expect.unreachable();
+    } catch (err) {
+      expect(err).toBeInstanceOf(DomainError);
+      expect((err as InstanceType<typeof DomainError>).message).toBe("Missing 'file' field");
+    }
+  });
+});

@@ -1,0 +1,130 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { send, getSignedUrl } = vi.hoisted(() => ({ send: vi.fn(), getSignedUrl: vi.fn() }));
+
+vi.mock("./cloudflare-bucket", () => ({
+  deleteObject: vi.fn(),
+  getObjectText: vi.fn(),
+  getR2Bucket: () => "test-bucket",
+  getR2Client: () => ({ send }),
+}));
+
+vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl }));
+
+import {
+  deleteSubmissionContent,
+  getSubmissionFileUrl,
+  readSubmissionContent,
+  submissionContentKey,
+  submissionFileKey,
+  uploadSubmissionFile,
+  writeSubmissionContent,
+} from "./submission-content";
+import { deleteObject, getObjectText } from "./cloudflare-bucket";
+
+const mockedGetObjectText = vi.mocked(getObjectText);
+const mockedDeleteObject = vi.mocked(deleteObject);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("submissionContentKey", () => {
+  it("builds the R2 key", () => {
+    expect(submissionContentKey("c1", "a1", "u1")).toBe("courses/c1/submissions/a1/u1.json");
+  });
+});
+
+describe("readSubmissionContent", () => {
+  it("returns null when the object is absent", async () => {
+    mockedGetObjectText.mockResolvedValue(null);
+    expect(await readSubmissionContent("c1", "a1", "u1")).toBeNull();
+    expect(mockedGetObjectText).toHaveBeenCalledWith("courses/c1/submissions/a1/u1.json");
+  });
+
+  it("parses stored JSON", async () => {
+    mockedGetObjectText.mockResolvedValue('{"type":"doc"}');
+    expect(await readSubmissionContent("c1", "a1", "u1")).toEqual({ type: "doc" });
+  });
+
+  it("returns null on malformed JSON", async () => {
+    mockedGetObjectText.mockResolvedValue("{not json");
+    expect(await readSubmissionContent("c1", "a1", "u1")).toBeNull();
+  });
+});
+
+describe("writeSubmissionContent", () => {
+  it("PUTs the serialized content at the key", async () => {
+    send.mockResolvedValue({});
+    await writeSubmissionContent("c1", "a1", "u1", { hello: "world" });
+    const command = send.mock.calls[0][0];
+    expect(command.input.Key).toBe("courses/c1/submissions/a1/u1.json");
+    expect(command.input.Bucket).toBe("test-bucket");
+    expect(command.input.Body).toBe(JSON.stringify({ hello: "world" }));
+    expect(command.input.ContentType).toBe("application/json");
+  });
+
+  it("serializes null content when content is undefined", async () => {
+    send.mockResolvedValue({});
+    await writeSubmissionContent("c1", "a1", "u1", undefined);
+    const command = send.mock.calls[0][0];
+    expect(command.input.Body).toBe("null");
+  });
+});
+
+describe("deleteSubmissionContent", () => {
+  it("deletes the object at the key", async () => {
+    mockedDeleteObject.mockResolvedValue(undefined);
+    await deleteSubmissionContent("c1", "a1", "u1");
+    expect(mockedDeleteObject).toHaveBeenCalledWith("courses/c1/submissions/a1/u1.json");
+  });
+});
+
+describe("submissionFileKey", () => {
+  it("builds a flat key and sanitizes path separators from the file name", () => {
+    const key = submissionFileKey("c1", "a1", "u1", "some/weird\\name.pdf");
+    expect(key).toMatch(/^courses\/c1\/submissions\/a1\/u1\/files\/\d+-some_weird_name\.pdf$/);
+  });
+
+  it("falls back to 'file' when the sanitized name is empty", () => {
+    const key = submissionFileKey("c1", "a1", "u1", "   ");
+    expect(key).toMatch(/^courses\/c1\/submissions\/a1\/u1\/files\/\d+-file$/);
+  });
+});
+
+describe("uploadSubmissionFile", () => {
+  it("PUTs the file body at the given key", async () => {
+    send.mockResolvedValue({});
+    const buf = Buffer.from("file-bytes");
+    await uploadSubmissionFile("courses/c1/submissions/a1/u1/files/1-x.pdf", buf, "application/pdf");
+    const command = send.mock.calls[0][0];
+    expect(command.input).toEqual({
+      Bucket: "test-bucket",
+      Key: "courses/c1/submissions/a1/u1/files/1-x.pdf",
+      Body: buf,
+      ContentType: "application/pdf",
+    });
+  });
+});
+
+describe("getSubmissionFileUrl", () => {
+  it("returns a signed url with the download name in the disposition header", async () => {
+    getSignedUrl.mockResolvedValue("https://signed.example/x.pdf");
+    const url = await getSubmissionFileUrl("k", "My File.pdf");
+    expect(url).toBe("https://signed.example/x.pdf");
+    const command = getSignedUrl.mock.calls[0][1];
+    expect(command.input.ResponseContentDisposition).toBe('attachment; filename="My File.pdf"');
+  });
+
+  it("returns null on NoSuchKey", async () => {
+    const err = new Error("nope");
+    err.name = "NoSuchKey";
+    getSignedUrl.mockRejectedValue(err);
+    expect(await getSubmissionFileUrl("missing", "f.pdf")).toBeNull();
+  });
+
+  it("rethrows other errors", async () => {
+    getSignedUrl.mockRejectedValue(new Error("boom"));
+    await expect(getSubmissionFileUrl("k", "f.pdf")).rejects.toThrow("boom");
+  });
+});

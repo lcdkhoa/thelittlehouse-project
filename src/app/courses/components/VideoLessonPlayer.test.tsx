@@ -260,3 +260,131 @@ describe("VideoLessonPlayer — checkpoints fire at their own timestamp", () => 
     expect(await screen.findByText("Câu hai")).toBeInTheDocument();
   });
 });
+
+// D-fullscreen fix: a fullscreen video paints in the browser's top layer, above
+// every portaled element regardless of z-index, so the checkpoint dialog (which
+// portals into document.body) used to render hidden behind it. The fix drops out
+// of fullscreen right before the dialog opens and offers to restore it after.
+describe("VideoLessonPlayer — exits fullscreen so the checkpoint dialog is visible", () => {
+  beforeEach(() => {
+    Object.defineProperty(document, "fullscreenElement", { value: null, configurable: true });
+    document.exitFullscreen = vi.fn().mockResolvedValue(undefined);
+  });
+
+  it("calls exitFullscreen and shows the notice when a checkpoint opens while fullscreen", async () => {
+    mockQuizMulti([choice("q1", 30, "Câu một")]);
+    const fakeFullscreenEl = document.createElement("div");
+    document.body.appendChild(fakeFullscreenEl);
+    Object.defineProperty(document, "fullscreenElement", {
+      value: fakeFullscreenEl,
+      configurable: true,
+    });
+
+    const { container } = renderPlayer();
+    const video = container.querySelector("video") as HTMLVideoElement;
+    video.play = vi.fn(() => Promise.resolve());
+    video.pause = vi.fn();
+    await waitFor(() => expect(quizLoaded).toHaveBeenCalledWith(true));
+
+    seekTo(video, 30, 300);
+
+    expect(await screen.findByText("Câu một")).toBeInTheDocument();
+    expect(document.exitFullscreen).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByText(
+        "Exited fullscreen to show the question. You'll return to fullscreen after you answer.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("does not touch fullscreen when no element is fullscreen at checkpoint time", async () => {
+    mockQuizMulti([choice("q1", 30, "Câu một")]);
+    const { container } = renderPlayer();
+    const video = container.querySelector("video") as HTMLVideoElement;
+    video.play = vi.fn(() => Promise.resolve());
+    video.pause = vi.fn();
+    await waitFor(() => expect(quizLoaded).toHaveBeenCalledWith(true));
+
+    seekTo(video, 30, 300);
+
+    expect(await screen.findByText("Câu một")).toBeInTheDocument();
+    expect(document.exitFullscreen).not.toHaveBeenCalled();
+    expect(
+      screen.queryByText(
+        "Exited fullscreen to show the question. You'll return to fullscreen after you answer.",
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("VideoLessonPlayer — checkpoint grading feedback", () => {
+  it("shows the wrong-answer message and keeps the dialog open on an incorrect required checkpoint", async () => {
+    mockQuizMulti([choice("q1", 10, "Câu một")]);
+    // Override /quiz/check to grade incorrect for this test.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        const u = String(url);
+        if (u.includes("/quiz/check")) {
+          return { ok: true, json: async () => ({ success: true, data: { correct: false } }) };
+        }
+        if (u.includes("/quiz")) {
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              data: {
+                passingScore: 70,
+                required: true,
+                questions: [choice("q1", 10, "Câu một")],
+                userProgress: null,
+              },
+            }),
+          };
+        }
+        return { ok: true, json: async () => ({ success: true, data: {} }) };
+      }),
+    );
+
+    const { container } = renderPlayer();
+    const video = container.querySelector("video") as HTMLVideoElement;
+    video.play = vi.fn(() => Promise.resolve());
+    video.pause = vi.fn();
+    await waitFor(() => expect(quizLoaded).toHaveBeenCalledWith(true));
+
+    seekTo(video, 10, 300);
+    await screen.findByText("Câu một");
+
+    fireEvent.click(screen.getAllByRole("radio")[0]);
+    const answerBtn = screen.getByRole("button", { name: "Answer" });
+    await waitFor(() => expect(answerBtn).toBeEnabled());
+    fireEvent.click(answerBtn);
+
+    expect(
+      await screen.findByText("Not quite. Think it over and answer again to keep watching."),
+    ).toBeInTheDocument();
+    // The dialog stays open on the same question so the learner can retry.
+    expect(screen.getByText("Câu một")).toBeInTheDocument();
+  });
+
+  it("grades a correct final checkpoint and shows the passed result", async () => {
+    mockQuizMulti([choice("q1", 10, "Câu một")]);
+
+    const { container } = renderPlayer();
+    const video = container.querySelector("video") as HTMLVideoElement;
+    video.play = vi.fn(() => Promise.resolve());
+    video.pause = vi.fn();
+    await waitFor(() => expect(quizLoaded).toHaveBeenCalledWith(true));
+
+    seekTo(video, 10, 300);
+    await screen.findByText("Câu một");
+
+    fireEvent.click(screen.getAllByRole("radio")[0]);
+    const answerBtn = screen.getByRole("button", { name: "Answer" });
+    await waitFor(() => expect(answerBtn).toBeEnabled());
+    fireEvent.click(answerBtn);
+
+    expect(await screen.findByText(/100%/)).toBeInTheDocument();
+    expect(screen.queryByText("Câu một")).toBeNull();
+  });
+});

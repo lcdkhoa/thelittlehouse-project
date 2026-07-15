@@ -1,0 +1,331 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
+
+/**
+ * `auth-server.ts` builds a single `betterAuth(options)` config object; the
+ * real Better Auth init/handler machinery isn't ours to test. What IS ours —
+ * and previously uncovered — is the config we author: the databaseHooks
+ * (role clamping + brand capture on signup, invite→notification backfill, and
+ * the per-tier device-session eviction) and the email-brand context helper.
+ * We stub `betterAuth` to capture the options object unchanged so we can
+ * invoke our own hook functions directly, without going through Better
+ * Auth's real adapter/session machinery.
+ */
+
+vi.mock("./prisma", () => ({ prisma: prismaMock }));
+
+const { mockGetLimitForTier } = vi.hoisted(() => ({ mockGetLimitForTier: vi.fn() }));
+vi.mock("./entitlements", () => ({ getLimitForTier: mockGetLimitForTier }));
+
+const { mockCreateTransactionalNotification } = vi.hoisted(() => ({
+  mockCreateTransactionalNotification: vi.fn(),
+}));
+vi.mock("./notifications", () => ({
+  createTransactionalNotification: mockCreateTransactionalNotification,
+}));
+
+const { mockSendEmail } = vi.hoisted(() => ({ mockSendEmail: vi.fn() }));
+vi.mock("./email", () => ({ sendEmail: mockSendEmail }));
+
+vi.mock("./email/templates", () => ({
+  magicLinkEmail: vi.fn(() => ({ to: "x" })),
+  resetPasswordEmail: vi.fn(() => ({ to: "x" })),
+  verificationEmail: vi.fn(() => ({ to: "x" })),
+}));
+
+const { mockGetLocale } = vi.hoisted(() => ({ mockGetLocale: vi.fn().mockResolvedValue("vi") }));
+vi.mock("../i18n/server", () => ({ getLocale: mockGetLocale }));
+
+const { mockGetRequestBrandOrigin, mockWithOrigin } = vi.hoisted(() => ({
+  mockGetRequestBrandOrigin: vi.fn(),
+  mockWithOrigin: vi.fn((url: string) => url),
+}));
+vi.mock("@/brands/server", () => ({
+  getRequestBrandOrigin: mockGetRequestBrandOrigin,
+  withOrigin: mockWithOrigin,
+}));
+
+const { capturedOptions } = vi.hoisted(() => ({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  capturedOptions: { current: null as any },
+}));
+vi.mock("better-auth", () => ({
+  betterAuth: (options: unknown) => {
+    capturedOptions.current = options;
+    return { options, $Infer: { Session: undefined } };
+  },
+}));
+
+import { BRANDS, DEFAULT_BRAND_ID } from "@/brands/registry";
+
+beforeEach(() => {
+  resetPrismaMock();
+  mockGetLimitForTier.mockReset();
+  mockCreateTransactionalNotification.mockReset().mockResolvedValue(undefined);
+  mockGetRequestBrandOrigin.mockReset();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+async function loadAuthOptions() {
+  const mod = await import("./auth-server");
+  return (mod.auth as unknown as { options: Record<string, unknown> }).options;
+}
+
+function fakeHeaders(values: Record<string, string>) {
+  return { get: (k: string) => values[k.toLowerCase()] ?? null };
+}
+
+describe("databaseHooks.user.create.before — role clamping + brand capture", () => {
+  it("defaults role to student when intendedRole is missing/invalid", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { create: { before: (u: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.create.before;
+
+    const result = await before(
+      { email: "a@test.dev" },
+      { body: {}, headers: fakeHeaders({ host: "unknown.example.com" }) },
+    );
+    expect((result as { data: { role: string } }).data.role).toBe("student");
+  });
+
+  it("accepts intendedRole=teacher", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { create: { before: (u: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.create.before;
+
+    const result = await before(
+      { email: "a@test.dev" },
+      { body: { intendedRole: "teacher" }, headers: fakeHeaders({ host: "unknown.example.com" }) },
+    );
+    expect((result as { data: { role: string } }).data.role).toBe("teacher");
+  });
+
+  it("never allows intendedRole=admin to self-assign", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { create: { before: (u: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.create.before;
+
+    const result = await before(
+      { email: "a@test.dev" },
+      { body: { intendedRole: "admin" }, headers: fakeHeaders({ host: "unknown.example.com" }) },
+    );
+    expect((result as { data: { role: string } }).data.role).toBe("student");
+  });
+
+  it("captures brandId from a known brand host, and nulls it for the default brand", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { create: { before: (u: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.create.before;
+
+    const defaultHost = BRANDS[DEFAULT_BRAND_ID].hostnames[0];
+    const resultDefault = await before(
+      { email: "a@test.dev" },
+      { body: {}, headers: fakeHeaders({ host: defaultHost }) },
+    );
+    expect((resultDefault as { data: { brandId: string | null } }).data.brandId).toBeNull();
+
+    const otherBrandId = Object.keys(BRANDS).find((id) => id !== DEFAULT_BRAND_ID);
+    if (otherBrandId) {
+      const otherHost = BRANDS[otherBrandId].hostnames[0];
+      const resultOther = await before(
+        { email: "a@test.dev" },
+        { body: {}, headers: fakeHeaders({ host: otherHost }) },
+      );
+      expect((resultOther as { data: { brandId: string | null } }).data.brandId).toBe(otherBrandId);
+    }
+  });
+
+  it("reads host from x-forwarded-host in preference to host", async () => {
+    const options = await loadAuthOptions();
+    const before = (
+      options.databaseHooks as {
+        user: { create: { before: (u: unknown, ctx: unknown) => Promise<unknown> } };
+      }
+    ).user.create.before;
+
+    const otherBrandId = Object.keys(BRANDS).find((id) => id !== DEFAULT_BRAND_ID);
+    if (!otherBrandId) return;
+    const otherHost = BRANDS[otherBrandId].hostnames[0];
+    const result = await before(
+      { email: "a@test.dev" },
+      {
+        body: {},
+        headers: fakeHeaders({ "x-forwarded-host": otherHost, host: "totally-unrelated.example.com" }),
+      },
+    );
+    expect((result as { data: { brandId: string | null } }).data.brandId).toBe(otherBrandId);
+  });
+});
+
+describe("databaseHooks.user.create.after — invite→notification backfill", () => {
+  it("turns pending course invites into notifications for the new user", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as { user: { create: { after: (u: unknown) => Promise<void> } } }
+    ).user.create.after;
+
+    prismaMock.courseInvite.findMany.mockResolvedValue([
+      {
+        id: "inv1",
+        courseId: "c1",
+        course: { slug: "algebra-101", title: "Algebra 101" },
+      },
+    ]);
+
+    await after({ id: "u1", email: "a@test.dev" });
+
+    expect(prismaMock.courseInvite.findMany).toHaveBeenCalledWith({
+      where: { email: "a@test.dev" },
+      select: { id: true, courseId: true, course: { select: { slug: true, title: true } } },
+    });
+    expect(mockCreateTransactionalNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "u1",
+        ctaUrl: "/courses/algebra-101",
+        data: { courseId: "c1", inviteId: "inv1" },
+      }),
+    );
+  });
+
+  it("does nothing when there are no matching invites", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as { user: { create: { after: (u: unknown) => Promise<void> } } }
+    ).user.create.after;
+
+    prismaMock.courseInvite.findMany.mockResolvedValue([]);
+    await after({ id: "u1", email: "a@test.dev" });
+    expect(mockCreateTransactionalNotification).not.toHaveBeenCalled();
+  });
+
+  it("never throws when the invite lookup fails (best-effort, logs instead)", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as { user: { create: { after: (u: unknown) => Promise<void> } } }
+    ).user.create.after;
+
+    prismaMock.courseInvite.findMany.mockRejectedValue(new Error("db down"));
+    await expect(after({ id: "u1", email: "a@test.dev" })).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalledWith(
+      "[auth-server] invite→notification backfill failed",
+      expect.any(Error),
+    );
+  });
+});
+
+describe("databaseHooks.session.create.after — per-tier device-session eviction", () => {
+  function makeCtx(sessions: Array<{ token: string; createdAt: Date | string }>) {
+    const deleteSessions = vi.fn().mockResolvedValue(undefined);
+    const listSessions = vi.fn().mockResolvedValue(sessions);
+    return {
+      ctx: { context: { internalAdapter: { listSessions, deleteSessions } } },
+      listSessions,
+      deleteSessions,
+    };
+  }
+
+  it("does nothing when the internal adapter is not reachable on the context", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+    ).session.create.after;
+
+    await after({ userId: "u1" }, {});
+    expect(prismaMock.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("does not evict anything when session count is within the limit", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx, deleteSessions } = makeCtx([
+      { token: "t1", createdAt: new Date("2026-01-01") },
+      { token: "t2", createdAt: new Date("2026-01-02") },
+    ]);
+
+    await after({ userId: "u1" }, ctx);
+    expect(deleteSessions).not.toHaveBeenCalled();
+  });
+
+  it("evicts the oldest sessions beyond the limit, exactly at the overflow count", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "premium", tierExpiresAt: null });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx, deleteSessions } = makeCtx([
+      { token: "newest", createdAt: new Date("2026-01-03") },
+      { token: "oldest", createdAt: new Date("2026-01-01") },
+      { token: "middle", createdAt: new Date("2026-01-02") },
+    ]);
+
+    await after({ userId: "u1" }, ctx);
+    expect(deleteSessions).toHaveBeenCalledWith(["oldest"]);
+  });
+
+  it("falls back to the free tier when the user cannot be found", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    await after({ userId: "u1" }, ctx);
+    expect(mockGetLimitForTier).toHaveBeenCalledWith("free", expect.any(String));
+  });
+
+  it("resolves effectiveTier using tierExpiresAt (expired premium falls back to free)", async () => {
+    const options = await loadAuthOptions();
+    const after = (
+      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+    ).session.create.after;
+
+    prismaMock.user.findUnique.mockResolvedValue({
+      tier: "premium",
+      tierExpiresAt: new Date("2020-01-01"),
+    });
+    mockGetLimitForTier.mockResolvedValue(2);
+    const { ctx } = makeCtx([{ token: "t1", createdAt: new Date() }]);
+
+    await after({ userId: "u1" }, ctx);
+    expect(mockGetLimitForTier).toHaveBeenCalledWith("free", expect.any(String));
+  });
+});
+
+describe("auth-server config sanity", () => {
+  it("registers trustedOrigins covering every brand hostname", async () => {
+    const options = await loadAuthOptions();
+    const origins = options.trustedOrigins as string[];
+    for (const brand of Object.values(BRANDS)) {
+      for (const host of brand.hostnames) {
+        expect(origins).toEqual(expect.arrayContaining([`https://${host}`, `http://${host}`]));
+      }
+    }
+  });
+
+  it("captures the same options object betterAuth was called with", async () => {
+    await loadAuthOptions();
+    expect(capturedOptions.current).not.toBeNull();
+  });
+});

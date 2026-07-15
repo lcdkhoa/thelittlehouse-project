@@ -1,0 +1,175 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../../../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import LiveSessionsPanel from "./LiveSessionsPanel";
+
+const flags = vi.hoisted(() => ({ canCreate: true }));
+vi.mock("@/contexts/EntitlementContext", () => ({
+  useFeature: (key: string) => ({
+    allowed: key === "live_sessions" ? flags.canCreate : true,
+    requiredPlan: null,
+  }),
+}));
+
+const apiClientMock = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/api-client", () => ({
+  apiClient: (...args: unknown[]) => apiClientMock(...args),
+}));
+
+// Stub the date/time picker with a minimal input so tests can drive `startsAt`
+// without simulating the wheel-based popover UI.
+vi.mock("@/components/ModernDateTimePicker", () => ({
+  default: ({
+    label,
+    value,
+    onChange,
+    disabled,
+  }: {
+    label?: string;
+    value?: Date | null;
+    onChange?: (v: Date | null) => void;
+    disabled?: boolean;
+  }) => (
+    <input
+      aria-label={typeof label === "string" ? label : "startsAt"}
+      disabled={disabled}
+      value={value && !isNaN(value.getTime()) ? value.toISOString() : ""}
+      onChange={(e) => {
+        const d = e.target.value ? new Date(e.target.value) : null;
+        onChange?.(d && !isNaN(d.getTime()) ? d : null);
+      }}
+    />
+  ),
+}));
+
+const SESSION = {
+  id: "s1",
+  title: "Kickoff call",
+  url: "https://zoom.us/j/1",
+  note: "Bring questions",
+  startsAt: new Date(Date.now() + 3600_000).toISOString(),
+  durationMinutes: 60,
+  createdAt: "2026-01-01T00:00:00.000Z",
+};
+
+function renderPanel(props: Partial<Parameters<typeof LiveSessionsPanel>[0]> = {}) {
+  return renderWithProviders(
+    <SnackbarProvider>
+      <LiveSessionsPanel courseId="c1" isTeacher {...props} />
+    </SnackbarProvider>,
+    { locale: "en" },
+  );
+}
+
+beforeEach(() => {
+  flags.canCreate = true;
+  apiClientMock.mockReset();
+  apiClientMock.mockResolvedValue([SESSION]);
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("LiveSessionsPanel", () => {
+  it("loads and renders the session list", async () => {
+    renderPanel();
+    expect(await screen.findByText("Kickoff call")).toBeInTheDocument();
+    expect(apiClientMock).toHaveBeenCalledWith("/api/courses/c1/sessions");
+  });
+
+  it("shows an empty state when there are no sessions", async () => {
+    apiClientMock.mockResolvedValueOnce([]);
+    renderPanel();
+    expect(await screen.findByText("No sessions scheduled.")).toBeInTheDocument();
+  });
+
+  it("hides the create form for non-teachers", async () => {
+    renderPanel({ isTeacher: false });
+    await screen.findByText("Kickoff call");
+    expect(screen.queryByLabelText("Session title")).not.toBeInTheDocument();
+  });
+
+  it("disables the form fields when live_sessions is not entitled", async () => {
+    flags.canCreate = false;
+    renderPanel();
+    await screen.findByText("Kickoff call");
+    expect(screen.getByLabelText("Session title")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Schedule session" })).toBeDisabled();
+  });
+
+  it("creates a session via POST /api/courses/[id]/sessions", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Kickoff call");
+
+    fireEvent.change(screen.getByLabelText("Session title"), { target: { value: "New session" } });
+    fireEvent.change(screen.getByLabelText("Join link (https)"), {
+      target: { value: "https://meet.example/x" },
+    });
+    fireEvent.change(screen.getByLabelText("Starts at"), {
+      target: { value: "2026-08-01T10:00" },
+    });
+
+    const scheduleBtn = screen.getByRole("button", { name: "Schedule session" });
+    await waitFor(() => expect(scheduleBtn).toBeEnabled());
+    await user.click(scheduleBtn);
+
+    await waitFor(() => {
+      expect(apiClientMock).toHaveBeenCalledWith(
+        "/api/courses/c1/sessions",
+        "POST",
+        expect.objectContaining({ title: "New session", url: "https://meet.example/x" }),
+      );
+    });
+  });
+
+  it("shows a future-date error when the server rejects a past start time", async () => {
+    apiClientMock.mockResolvedValueOnce([]); // initial load
+    apiClientMock.mockRejectedValueOnce(new Error("STARTS_AT_FUTURE"));
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("No sessions scheduled.");
+
+    fireEvent.change(screen.getByLabelText("Session title"), { target: { value: "Past session" } });
+    fireEvent.change(screen.getByLabelText("Join link (https)"), {
+      target: { value: "https://meet.example/x" },
+    });
+    fireEvent.change(screen.getByLabelText("Starts at"), {
+      target: { value: "2020-01-01T10:00" },
+    });
+
+    const scheduleBtn = screen.getByRole("button", { name: "Schedule session" });
+    await waitFor(() => expect(scheduleBtn).toBeEnabled());
+    await user.click(scheduleBtn);
+
+    expect(await screen.findByText("Start time must be in the future.")).toBeInTheDocument();
+  });
+
+  it("populates the form when editing an existing session", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Kickoff call");
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByLabelText("Session title")).toHaveValue("Kickoff call");
+    expect(screen.getByRole("button", { name: "Save changes" })).toBeInTheDocument();
+  });
+
+  it("deletes a session through the confirm dialog", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await screen.findByText("Kickoff call");
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+
+    const dialog = await screen.findByRole("dialog");
+    const confirmBtn = await screen.findByRole("button", { name: "Delete" });
+    void dialog;
+    await user.click(confirmBtn);
+
+    await waitFor(() => {
+      expect(apiClientMock).toHaveBeenCalledWith("/api/sessions/s1", "DELETE");
+    });
+  });
+});

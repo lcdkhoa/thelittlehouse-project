@@ -10,11 +10,22 @@ import { afterEach, vi } from "vitest";
  *  - Mocks Next.js navigation hooks so client components that call
  *    `useRouter()` / `usePathname()` render without an App Router provider.
  *    Override per-test with `vi.mocked(useRouter).mockReturnValue(...)`.
+ *  - Polyfills `ResizeObserver`, which jsdom doesn't implement, so components
+ *    that observe container size (e.g. MatchingField's connector layout)
+ *    mount without throwing.
  */
 
 afterEach(() => {
   cleanup();
 });
+
+if (typeof globalThis.ResizeObserver === "undefined") {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
