@@ -172,6 +172,23 @@ export function gradeQuestion(
     };
   }
 
+  // A CHART/CLASSIFICATION/GROUP question that reached here is missing its
+  // required `data` payload (save-time zod validation normally prevents this —
+  // see quizQuestionSchema — but corrupted rows, direct DB edits, or a write
+  // path that bypasses that schema could still produce one). Falling through to
+  // the choice comparison below would compare two empty arrays and mark an
+  // unanswered question "correct" for full points, so grade it wrong instead.
+  if (!isChoiceType(q.type)) {
+    return {
+      questionId: q.id,
+      correct: false,
+      earned: 0,
+      points: q.points,
+      correctOptionIds: [],
+      explanation: q.explanation,
+    };
+  }
+
   // Choice types: selected option ids must equal the correct set.
   const correctIds = q.options
     .filter((o) => o.isCorrect)

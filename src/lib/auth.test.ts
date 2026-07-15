@@ -1,0 +1,279 @@
+import type { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
+
+/**
+ * `src/lib/auth.ts` is the single RBAC chokepoint every write route flows
+ * through (see its own header comment) — every API route test mocks it away
+ * wholesale, so its own branches (ownership, team-aware course access, the
+ * capability matrix) had no direct coverage. This tests the real module,
+ * mocking only its two side-effect seams: the Better Auth session lookup
+ * (`auth-server.ts`) and Prisma (`courseTeamRole`'s course/CourseTeacher reads).
+ */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+const { mockGetSession } = vi.hoisted(() => ({ mockGetSession: vi.fn() }));
+vi.mock("./auth-server", () => ({
+  auth: { api: { getSession: mockGetSession } },
+}));
+
+import {
+  assertLearner,
+  AuthError,
+  can,
+  getAuthContext,
+  isCourseTeacher,
+  requireAdmin,
+  requireAuth,
+  requirePermission,
+  type AuthUser,
+} from "./auth";
+
+function makeReq(): NextRequest {
+  return { headers: new Headers() } as unknown as NextRequest;
+}
+
+function sessionUser(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "u1",
+    email: "u1@test.dev",
+    role: "teacher",
+    tier: "premium",
+    tierExpiresAt: "2026-08-01T00:00:00.000Z",
+    themePreset: "sunrise",
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  resetPrismaMock();
+  mockGetSession.mockReset();
+});
+
+describe("can (capability matrix)", () => {
+  it("admin and teacher can do everything; student can only read", () => {
+    for (const action of ["read", "create", "update", "delete"] as const) {
+      expect(can("admin", action)).toBe(true);
+      expect(can("teacher", action)).toBe(true);
+    }
+    expect(can("student", "read")).toBe(true);
+    expect(can("student", "create")).toBe(false);
+    expect(can("student", "update")).toBe(false);
+    expect(can("student", "delete")).toBe(false);
+  });
+});
+
+describe("getAuthContext", () => {
+  it("returns a null user when there is no session", async () => {
+    mockGetSession.mockResolvedValue(null);
+    expect(await getAuthContext(makeReq())).toEqual({ user: null });
+  });
+
+  it("maps a session, defaulting tier to free and parsing tierExpiresAt", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ tier: undefined }) });
+    const ctx = await getAuthContext(makeReq());
+    expect(ctx.user?.tier).toBe("free");
+    expect(ctx.user?.tierExpiresAt).toEqual(new Date("2026-08-01T00:00:00.000Z"));
+  });
+
+  it("normalizes an unrecognized/missing role down to student", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: "superadmin" }) });
+    expect((await getAuthContext(makeReq())).user?.role).toBe("student");
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: undefined }) });
+    expect((await getAuthContext(makeReq())).user?.role).toBe("student");
+  });
+
+  it("null tierExpiresAt and themePreset pass through as null, not crash", async () => {
+    mockGetSession.mockResolvedValue({
+      user: sessionUser({ tierExpiresAt: null, themePreset: null }),
+    });
+    const ctx = await getAuthContext(makeReq());
+    expect(ctx.user?.tierExpiresAt).toBeNull();
+    expect(ctx.user?.themePreset).toBeNull();
+  });
+});
+
+describe("requirePermission — reads stay public", () => {
+  it("returns the context for a read even with no session", async () => {
+    mockGetSession.mockResolvedValue(null);
+    const ctx = await requirePermission(makeReq(), "read", "course");
+    expect(ctx.user).toBeNull();
+  });
+});
+
+describe("requirePermission — authentication and capability", () => {
+  it("throws 401 when unauthenticated and the action is a write", async () => {
+    mockGetSession.mockResolvedValue(null);
+    await expect(requirePermission(makeReq(), "create", "course")).rejects.toMatchObject({
+      status: 401,
+    });
+  });
+
+  it("throws 403 for a student attempting a write", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: "student" }) });
+    await expect(requirePermission(makeReq(), "update", "note")).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
+  it("allows a teacher write with no ownership constraint given", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: "teacher" }) });
+    const ctx = await requirePermission(makeReq(), "create", "course");
+    expect(ctx.user?.id).toBe("u1");
+  });
+});
+
+describe("requirePermission — legacy per-row ownership (ownerId)", () => {
+  it("allows a teacher to modify their own row", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: "teacher", id: "u1" }) });
+    await expect(
+      requirePermission(makeReq(), "update", "note", { ownerId: "u1" }),
+    ).resolves.toBeTruthy();
+  });
+
+  it("blocks a teacher from modifying someone else's row", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: "teacher", id: "u1" }) });
+    await expect(
+      requirePermission(makeReq(), "update", "note", { ownerId: "someone-else" }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("admin bypasses per-row ownership entirely", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: "admin", id: "u1" }) });
+    await expect(
+      requirePermission(makeReq(), "delete", "note", { ownerId: "someone-else" }),
+    ).resolves.toBeTruthy();
+  });
+});
+
+describe("requirePermission — team-aware course ownership (courseId, D-139/13b)", () => {
+  const teacher = () => ({ user: sessionUser({ role: "teacher", id: "u1" }) });
+
+  it("allows the course owner", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+    await expect(
+      requirePermission(makeReq(), "update", "module", { courseId: "c1" }),
+    ).resolves.toBeTruthy();
+  });
+
+  it("allows an accepted co-teacher", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "someone-else" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue({ status: "ACCEPTED" });
+    await expect(
+      requirePermission(makeReq(), "update", "module", { courseId: "c1" }),
+    ).resolves.toBeTruthy();
+  });
+
+  it("blocks a co-teacher invite that is still PENDING (not yet accepted)", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "someone-else" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue({ status: "PENDING" });
+    await expect(
+      requirePermission(makeReq(), "update", "module", { courseId: "c1" }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("blocks a user with no relationship to the course", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "someone-else" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+    await expect(
+      requirePermission(makeReq(), "update", "module", { courseId: "c1" }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("blocks a deleted/nonexistent course (fails closed, not open)", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    prismaMock.course.findUnique.mockResolvedValue(null);
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+    await expect(
+      requirePermission(makeReq(), "update", "module", { courseId: "c1" }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("requireOwner: an accepted co-teacher is NOT sufficient for owner-only actions", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "someone-else" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue({ status: "ACCEPTED" });
+    await expect(
+      requirePermission(makeReq(), "delete", "course", { courseId: "c1", requireOwner: true }),
+    ).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("requireOwner: the owner still passes", async () => {
+    mockGetSession.mockResolvedValue(teacher());
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+    await expect(
+      requirePermission(makeReq(), "delete", "course", { courseId: "c1", requireOwner: true }),
+    ).resolves.toBeTruthy();
+  });
+
+  it("admin bypasses the course-team check entirely (no Prisma lookup)", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: "admin", id: "u1" }) });
+    await expect(
+      requirePermission(makeReq(), "delete", "course", { courseId: "c1", requireOwner: true }),
+    ).resolves.toBeTruthy();
+    expect(prismaMock.course.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("isCourseTeacher", () => {
+  it("is true for the owner", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+    expect(await isCourseTeacher("u1", "c1")).toBe(true);
+  });
+  it("is true for an accepted co-teacher", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "other" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue({ status: "ACCEPTED" });
+    expect(await isCourseTeacher("u1", "c1")).toBe(true);
+  });
+  it("is false otherwise", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({ ownerId: "other" });
+    prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
+    expect(await isCourseTeacher("u1", "c1")).toBe(false);
+  });
+});
+
+describe("assertLearner (D-150: teachers cannot learn)", () => {
+  const userWith = (role: AuthUser["role"]): AuthUser => ({
+    id: "u1",
+    email: "u1@test.dev",
+    role,
+    tier: "free",
+    tierExpiresAt: null,
+    themePreset: null,
+  });
+
+  it("throws for a teacher", () => {
+    expect(() => assertLearner(userWith("teacher"))).toThrow(AuthError);
+  });
+  it("does not throw for a student or admin", () => {
+    expect(() => assertLearner(userWith("student"))).not.toThrow();
+    expect(() => assertLearner(userWith("admin"))).not.toThrow();
+  });
+});
+
+describe("requireAuth / requireAdmin", () => {
+  it("requireAuth throws 401 with no session", async () => {
+    mockGetSession.mockResolvedValue(null);
+    await expect(requireAuth(makeReq())).rejects.toMatchObject({ status: 401 });
+  });
+  it("requireAuth returns the user when authenticated", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser() });
+    expect((await requireAuth(makeReq())).id).toBe("u1");
+  });
+  it("requireAdmin throws 403 for a non-admin", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: "teacher" }) });
+    await expect(requireAdmin(makeReq())).rejects.toMatchObject({ status: 403 });
+  });
+  it("requireAdmin returns the user for an admin", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser({ role: "admin" }) });
+    expect((await requireAdmin(makeReq())).role).toBe("admin");
+  });
+});

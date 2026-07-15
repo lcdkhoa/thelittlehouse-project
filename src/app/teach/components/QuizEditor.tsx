@@ -3025,19 +3025,14 @@ function QuizEditor({
                   label={t("teach.quiz.exam.shuffleOptions")}
                 />
                 {!canRandomPool ? (
-                  <Stack
-                    direction="row"
-                    sx={{
-                      alignItems: "center",
-                      gap: 0.5,
-                      cursor: "pointer",
-                      color: "text.secondary",
-                    }}
+                  <ModernButton
+                    buttonVariant="ghost"
+                    startIcon={<LockIcon size={16} />}
                     onClick={() => openUpgrade(FEATURES.QUIZ_RANDOM_POOL)}
+                    sx={{ alignSelf: "flex-start" }}
                   >
-                    <LockIcon size={16} />
-                    <Typography variant="body2">{t("teach.quiz.exam.locked")}</Typography>
-                  </Stack>
+                    {t("teach.quiz.exam.locked")}
+                  </ModernButton>
                 ) : null}
               </Stack>
             </Paper>
