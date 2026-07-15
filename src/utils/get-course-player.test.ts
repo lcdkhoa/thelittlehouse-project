@@ -96,6 +96,25 @@ describe("getCoursePlayerData", () => {
     expect(result!.modules[0].lessons[0].videoUrl).toBe("http://v");
   });
 
+  it("allows the course owner to view a DRAFT course and bypass module lock", async () => {
+    const locked = moduleRow({ passwordHash: "hash", lessons: [lesson({ videoUrl: "http://v" })] });
+    prismaMock.course.findUnique.mockResolvedValue(
+      baseCourse({ visibility: "DRAFT", modules: [locked] }),
+    );
+    prismaMock.moduleUnlock.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+    const result = await getCoursePlayerData("course-1", owner);
+    expect(result).not.toBeNull();
+    expect(result!.isOwnerOrAdmin).toBe(true);
+    expect(result!.modules[0].lock.locked).toBe(false);
+  });
+
+  it("denies a DRAFT course to a teacher who is neither the owner nor an accepted co-teacher", async () => {
+    const otherTeacher = { id: "t-other", email: "other@x.com", role: "teacher" };
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
+    expect(await getCoursePlayerData("course-1", otherTeacher)).toBeNull();
+  });
+
   it("allows accepted co-teacher to bypass visibility gating", async () => {
     prismaMock.course.findUnique.mockResolvedValue(
       baseCourse({ visibility: "PRIVATE", teachers: [{ id: "t1" }] }),

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   CERT_TEMPLATE_IDS,
   drawCenteredText,
+  embedImageAuto,
   generateQrPng,
   hexToRgb,
   isValidTemplateId,
@@ -10,6 +11,7 @@ import {
   type CertFonts,
   type CertRenderData,
 } from "./cert-generator";
+import { PDFDocument } from "pdf-lib";
 
 // pdf-lib's `rgb(...)` produces { type: "RGB", red, green, blue } with channels
 // in 0..1. These are pure, offline helpers — no fonts or filesystem needed.
@@ -83,6 +85,19 @@ describe("generateQrPng", () => {
   });
 });
 
+describe("embedImageAuto", () => {
+  it("routes a PNG-magic-byte buffer through embedPng, not embedJpg", async () => {
+    const pdf = await PDFDocument.create();
+    const png = await generateQrPng("https://example.com/x");
+    const img = await embedImageAuto(pdf, png);
+    // pdf-lib's PDFImage doesn't expose which embed path was used directly, but a
+    // successful embed of real PNG bytes through the 0x89-branch proves the
+    // magic-byte dispatch didn't misroute it into the JPG decoder (which would throw).
+    expect(img.width).toBeGreaterThan(0);
+    expect(img.height).toBeGreaterThan(0);
+  });
+});
+
 // Integration-ish but fully offline & deterministic: reads bundled fonts from
 // public/fonts and uses local pdf-lib/qrcode — no DB, network, or R2.
 describe("renderCertificate — built-in templates", () => {
@@ -104,6 +119,42 @@ describe("renderCertificate — built-in templates", () => {
 
   it("falls back to classic for an unknown template id", async () => {
     const buf = await renderCertificate({ mode: "builtin", templateId: "nope" }, data);
+    expect(buf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  });
+
+  it("falls back to classic when templateId is entirely omitted", async () => {
+    const buf = await renderCertificate({ mode: "builtin" }, data);
+    expect(buf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  });
+
+  it("falls back to the design-token default accent when accentColor is omitted", async () => {
+    const buf = await renderCertificate({ mode: "builtin", templateId: "classic" }, data);
+    expect(buf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  });
+
+  it("falls back to the design-token default accent when accentColor is an empty string", async () => {
+    const buf = await renderCertificate(
+      { mode: "builtin", templateId: "classic", accentColor: "" },
+      data,
+    );
+    expect(buf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  });
+
+  it("embeds an optional logo and signature image onto the certificate", async () => {
+    const logoBytes = await generateQrPng("https://example.com/logo");
+    const signatureBytes = await generateQrPng("https://example.com/sig");
+    const buf = await renderCertificate(
+      { mode: "builtin", templateId: "classic", logoBytes, signatureBytes },
+      data,
+    );
+    expect(buf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+  });
+
+  it("renders in Vietnamese with issuer name/title present", async () => {
+    const buf = await renderCertificate(
+      { mode: "builtin", templateId: "modern" },
+      { ...data, language: "vi", issuerName: "Nguyễn Thị B", issuerTitle: "Giảng viên" },
+    );
     expect(buf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   });
 

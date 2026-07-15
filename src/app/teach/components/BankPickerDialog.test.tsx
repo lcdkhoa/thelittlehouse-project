@@ -79,7 +79,6 @@ describe("BankPickerDialog", () => {
   });
 
   it("blocks adding when nothing is selected", async () => {
-    const u = userEvent.setup();
     const { onAdd } = renderDialog();
     await screen.findByText("What is 2 + 2?");
     // Label is "Add {count}" (no parens) per i18n's fromBank.add.

@@ -123,6 +123,19 @@ describe("getCourseOverviewData", () => {
     expect(result!.isOwnerOrAdmin).toBe(true);
   });
 
+  it("grants access to the course owner even for a DRAFT course, distinct from a plain teacher", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
+    const result = await getCourseOverviewData("course-1", owner);
+    expect(result).not.toBeNull();
+    expect(result!.isOwnerOrAdmin).toBe(true);
+  });
+
+  it("denies a teacher who is neither the owner nor an accepted co-teacher on a DRAFT course", async () => {
+    const otherTeacher = { id: "t-other", email: "other@x.com", role: "teacher" };
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
+    expect(await getCourseOverviewData("course-1", otherTeacher)).toBeNull();
+  });
+
   it("grants access to an accepted co-teacher regardless of visibility", async () => {
     prismaMock.course.findUnique.mockResolvedValue(
       baseCourse({ visibility: "DRAFT", teachers: [{ id: "t1" }] }),

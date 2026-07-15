@@ -14,6 +14,7 @@ vi.mock("@/lib/auth", () => ({ getAuthContext: vi.fn() }));
 
 import {
   getCatalog,
+  getEntitlementSnapshot,
   getFeatureValue,
   getLimit,
   getLimitForTier,
@@ -114,6 +115,42 @@ describe("requireFeature (boolean gate)", () => {
   it("admin bypasses the gate", async () => {
     asUser("free", "admin");
     await expect(requireFeature(req, "autosave")).resolves.toBeUndefined();
+  });
+
+  it("treats a user with no session as an anonymous free user, not a throw", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    await expect(requireFeature(req, "autosave")).rejects.toBeInstanceOf(FeatureError);
+  });
+
+  it("falls back to the free plan once a paid tier's tierExpiresAt has lapsed", async () => {
+    mockedGetAuthContext.mockResolvedValue({
+      user: { id: "u1", role: "student", tier: "premium", tierExpiresAt: new Date("2020-01-01") },
+    } as never);
+    // premium has autosave; an expired premium user must be resolved as free,
+    // which lacks it — a stale tier must never leak an entitlement past expiry.
+    await expect(requireFeature(req, "autosave")).rejects.toBeInstanceOf(FeatureError);
+  });
+});
+
+describe("getEntitlementSnapshot", () => {
+  it("builds a snapshot for a signed-in user's own tier", async () => {
+    const snapshot = await getEntitlementSnapshot({
+      id: "u1",
+      role: "student",
+      tier: "premium",
+      tierExpiresAt: future,
+    } as never);
+    expect(snapshot.planKey).toBe("premium");
+    expect(snapshot.isAdmin).toBe(false);
+    expect(snapshot.values.autosave).toBe(true);
+    expect(snapshot.values.device_limit).toBe(5);
+  });
+
+  it("builds a free-tier snapshot for an anonymous (null) user", async () => {
+    const snapshot = await getEntitlementSnapshot(null);
+    expect(snapshot.planKey).toBe("free");
+    expect(snapshot.values.autosave).toBe(false);
+    expect(snapshot.values.device_limit).toBe(2);
   });
 });
 

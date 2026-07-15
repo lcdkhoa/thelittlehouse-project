@@ -104,4 +104,16 @@ describe("sendEmail", () => {
 
     expect(consoleSendMock).toHaveBeenCalledWith(message);
   });
+
+  it("delegates to the resend provider's send, not console's, when resolved to resend", async () => {
+    process.env.NODE_ENV = "test";
+    process.env.EMAIL_PROVIDER = "resend";
+    const { sendEmail } = await import("./index");
+
+    const message = { to: "a@b.com", subject: "s", html: "<p>x</p>" };
+    await sendEmail(message);
+
+    expect(resendSendMock).toHaveBeenCalledWith(message);
+    expect(consoleSendMock).not.toHaveBeenCalled();
+  });
 });
