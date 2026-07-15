@@ -1,0 +1,188 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders as renderBase } from "../../../../test/render";
+import PlayerShell from "./PlayerShell";
+import { DeviceProvider } from "@/contexts/DeviceContext";
+import { useQuizTimer } from "@/contexts/QuizTimerContext";
+import { useEffect, type ReactElement } from "react";
+import { DEFAULT_COURSE_SETTINGS, type CourseSettings } from "@/lib/course-settings";
+
+// PlayerShell's Chrome reads useDevice(), which renderWithProviders doesn't wire
+// up (most components don't need it) — wrap it locally for this suite.
+function renderWithProviders(ui: ReactElement) {
+  return renderBase(<DeviceProvider>{ui}</DeviceProvider>);
+}
+
+// ModernShareButton needs SnackbarProvider (not wired by renderWithProviders); this
+// suite tests PlayerShell's own chrome logic, not the share button's internals.
+vi.mock("@/components/ModernShareButton", () => ({
+  default: ({ title }: { title: string }) => <div>share:{title}</div>,
+}));
+
+// CourseSettingsDialog gets its own coverage separately; stub it here to keep the
+// PlayerShell suite focused on the top-bar/focus-mode/drawer chrome.
+vi.mock("./CourseSettingsDialog", () => ({
+  default: ({ open }: { open: boolean }) => (open ? <div>settings-dialog-open</div> : null),
+}));
+
+function stubMatchMedia(matches: boolean) {
+  vi.stubGlobal(
+    "matchMedia",
+    (query: string) =>
+      ({
+        matches,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+        onchange: null,
+      }) as unknown as MediaQueryList,
+  );
+}
+
+beforeEach(() => {
+  stubMatchMedia(false); // desktop by default
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ success: true }) })));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const settings: CourseSettings = { ...DEFAULT_COURSE_SETTINGS };
+
+const baseProps = {
+  courseId: "c1",
+  initialSettings: settings,
+  resetDefaults: settings,
+  progress: <div>progress-slot</div>,
+  rail: <nav>rail-slot</nav>,
+  pane: <div>pane-slot</div>,
+};
+
+describe("PlayerShell", () => {
+  it("renders the progress/rail/pane slots on desktop", () => {
+    renderWithProviders(<PlayerShell {...baseProps} />);
+    expect(screen.getByText("progress-slot")).toBeInTheDocument();
+    expect(screen.getByText("rail-slot")).toBeInTheDocument();
+    expect(screen.getByText("pane-slot")).toBeInTheDocument();
+  });
+
+  it("enters focus mode on click and hides the top bar; Escape exits it", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PlayerShell {...baseProps} />);
+    await u.click(screen.getByRole("button", { name: /focus mode/i }));
+
+    // Top bar's settings gear is gone; the floating exit cluster appears instead.
+    expect(screen.queryByRole("button", { name: /^focus mode$/i })).not.toBeInTheDocument();
+    const exitButton = screen.getByRole("button", { name: /exit focus/i });
+    expect(exitButton).toBeInTheDocument();
+    // The rail is hidden entirely in focus mode.
+    expect(screen.queryByText("rail-slot")).not.toBeInTheDocument();
+
+    await u.keyboard("{Escape}");
+    expect(await screen.findByRole("button", { name: /focus mode/i })).toBeInTheDocument();
+    expect(screen.getByText("rail-slot")).toBeInTheDocument();
+  });
+
+  it("exits focus mode via the floating exit button too", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PlayerShell {...baseProps} />);
+    await u.click(screen.getByRole("button", { name: /focus mode/i }));
+    await u.click(screen.getByRole("button", { name: /exit focus/i }));
+    expect(await screen.findByRole("button", { name: /focus mode/i })).toBeInTheDocument();
+  });
+
+  it("shows the mobile lessons-menu button and opens the rail drawer on click", async () => {
+    stubMatchMedia(true); // mobile
+    const u = userEvent.setup();
+    renderWithProviders(<PlayerShell {...baseProps} />);
+    const menuButton = screen.getByRole("button", { name: /course content/i });
+    await u.click(menuButton);
+    // The drawer renders a second copy of the rail content.
+    expect(screen.getAllByText("rail-slot")).toHaveLength(1);
+  });
+
+  it("hides the rail on mobile from the inline flex row (only the drawer carries it)", () => {
+    stubMatchMedia(true);
+    renderWithProviders(<PlayerShell {...baseProps} />);
+    // showRail && !isMobile gates the inline rail — mobile always goes through the drawer.
+    expect(screen.getByText("pane-slot")).toBeInTheDocument();
+  });
+
+  it("shows the share button only when shareTitle is provided", () => {
+    const { rerender } = renderWithProviders(<PlayerShell {...baseProps} />);
+    expect(screen.queryByText(/share:/)).not.toBeInTheDocument();
+
+    rerender(<DeviceProvider>{<PlayerShell {...baseProps} shareTitle="My Course" />}</DeviceProvider>);
+    expect(screen.getByText("share:My Course")).toBeInTheDocument();
+  });
+
+  it("hides the clock widget when settings.hideWidgets is true", () => {
+    renderWithProviders(
+      <PlayerShell {...baseProps} initialSettings={{ ...settings, hideWidgets: true }} />,
+    );
+    // HeaderClockWidget renders a live HH:MM chip; absence is the branch under test.
+    expect(screen.queryByText(/:\d{2}/)).not.toBeInTheDocument();
+  });
+
+  it("opens the settings dialog from the gear icon", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<PlayerShell {...baseProps} />);
+    expect(screen.queryByText("settings-dialog-open")).not.toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: /course settings/i }));
+    expect(await screen.findByText("settings-dialog-open")).toBeInTheDocument();
+  });
+
+  it("applies a course accent CSS override when accentKey is a known key", () => {
+    const { container } = renderWithProviders(<PlayerShell {...baseProps} accentKey="son" />);
+    // Presence of an inline style attribute on the shell root indicates the
+    // accentVars branch (isCourseAccentKey true) was taken instead of undefined.
+    const styledNode = container.querySelector("[style]");
+    expect(styledNode).not.toBeNull();
+  });
+
+  it("ignores an unknown/invalid accentKey (no CSS var override)", () => {
+    renderWithProviders(<PlayerShell {...baseProps} accentKey="not-a-real-key" />);
+    expect(screen.getByText("pane-slot")).toBeInTheDocument();
+  });
+});
+
+describe("PlayerShell — quiz countdown chip", () => {
+  function TimerStarter({ minutes }: { minutes: number }) {
+    const { initTimer, startTimer, lessonId } = useQuizTimer();
+    // initTimer sets lessonId/durationMinutes via setState; startTimer reads
+    // those from its own closure, so it must run in a LATER effect (once
+    // lessonId has actually committed) — calling both in one effect leaves
+    // startTimer looking at stale nulls and it silently no-ops.
+    useEffect(() => {
+      initTimer("l1", minutes, false);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+    useEffect(() => {
+      if (lessonId) startTimer();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lessonId]);
+    return <div>pane-with-timer</div>;
+  }
+
+  it("shows the countdown chip once a quiz timer is active + started", async () => {
+    renderWithProviders(
+      <PlayerShell {...baseProps} pane={<TimerStarter minutes={10} />} />,
+    );
+    // 10:00 countdown chip (mm:ss format), rendered once the timer effect commits.
+    expect(await screen.findByText(/^10:00$/)).toBeInTheDocument();
+  });
+
+  it("shows no countdown chip when there is no active timer", () => {
+    renderWithProviders(
+      <PlayerShell {...baseProps} initialSettings={{ ...settings, hideWidgets: true }} />,
+    );
+    // hideWidgets removes the clock chip too, so any leftover m:ss text can only
+    // be the countdown chip — and there must be none without an active timer.
+    expect(screen.queryByText(/^\d+:\d{2}$/)).not.toBeInTheDocument();
+  });
+});

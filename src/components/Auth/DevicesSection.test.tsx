@@ -1,0 +1,148 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactElement } from "react";
+import { renderWithProviders as renderBase } from "../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import DevicesSection from "./DevicesSection";
+
+const useSession = vi.fn();
+const listSessions = vi.fn();
+const revokeSession = vi.fn();
+vi.mock("@/lib/auth-client", () => ({
+  authClient: {
+    useSession: () => useSession(),
+    listSessions: (...args: unknown[]) => listSessions(...args),
+    revokeSession: (...args: unknown[]) => revokeSession(...args),
+  },
+}));
+
+function renderWithProviders(ui: ReactElement) {
+  return renderBase(<SnackbarProvider>{ui}</SnackbarProvider>);
+}
+
+function session(overrides: Partial<{ id: string; token: string; userAgent: string | null; ipAddress: string | null; updatedAt: string }> = {}) {
+  return {
+    id: "s1",
+    token: "tok-1",
+    userAgent: "Mozilla/5.0 (Windows NT 10.0) Chrome/120",
+    ipAddress: "1.2.3.4",
+    updatedAt: "2026-01-01T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  useSession.mockReturnValue({ data: { session: { token: "tok-1" } } });
+});
+
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("DevicesSection — loading + errors", () => {
+  it("shows a spinner while loading", () => {
+    listSessions.mockReturnValue(new Promise(() => {}));
+    renderWithProviders(<DevicesSection />);
+    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+  });
+
+  it("shows a load error message from the server", async () => {
+    listSessions.mockResolvedValue({ data: null, error: { message: "Custom load error" } });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Custom load error")).toBeInTheDocument();
+  });
+
+  it("falls back to a generic error message when the thrown error carries none", async () => {
+    listSessions.mockRejectedValue("not an Error instance");
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+  });
+
+  it("shows the empty state when there are no sessions", async () => {
+    listSessions.mockResolvedValue({ data: [], error: null });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText(/no active sessions/i)).toBeInTheDocument();
+  });
+});
+
+describe("DevicesSection — session list", () => {
+  it("marks the current session with a 'This device' chip and no sign-out button", async () => {
+    listSessions.mockResolvedValue({ data: [session()], error: null });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("This device")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /sign out/i })).not.toBeInTheDocument();
+  });
+
+  it("shows a sign-out button for a non-current session", async () => {
+    useSession.mockReturnValue({ data: { session: { token: "tok-current" } } });
+    listSessions.mockResolvedValue({ data: [session({ token: "tok-other" })], error: null });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByRole("button", { name: /sign out/i })).toBeInTheDocument();
+    expect(screen.queryByText("This device")).not.toBeInTheDocument();
+  });
+
+  it("detects browser/OS from the user agent string", async () => {
+    listSessions.mockResolvedValue({
+      data: [session({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS) Safari/604" })],
+      error: null,
+    });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Safari · iOS")).toBeInTheDocument();
+  });
+
+  it("shows 'Unknown device' when userAgent is missing", async () => {
+    listSessions.mockResolvedValue({ data: [session({ userAgent: null })], error: null });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Unknown device")).toBeInTheDocument();
+  });
+
+  it("falls back to a bare browser name when the OS can't be detected", async () => {
+    listSessions.mockResolvedValue({
+      data: [session({ userAgent: "SomeBot/1.0 Chrome/1.0" })],
+      error: null,
+    });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Chrome")).toBeInTheDocument();
+  });
+
+  it("shows the IP address and last-active time when present", async () => {
+    listSessions.mockResolvedValue({ data: [session()], error: null });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText(/1\.2\.3\.4/)).toBeInTheDocument();
+    // Formatted in the runner's local timezone, not UTC — assert the shape
+    // rather than a hardcoded UTC-derived hour/date.
+    expect(screen.getByText(/active \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
+  });
+});
+
+describe("DevicesSection — revoke flow", () => {
+  it("revokes a session, reloads the list, and shows a success toast", async () => {
+    listSessions
+      .mockResolvedValueOnce({
+        data: [session({ token: "tok-other" }), session({ id: "s-current", token: "tok-1" })],
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: [session({ id: "s-current", token: "tok-1" })], error: null });
+    revokeSession.mockResolvedValue({});
+    const u = userEvent.setup();
+    renderWithProviders(<DevicesSection />);
+    await u.click(await screen.findByRole("button", { name: /sign out/i }));
+
+    expect(revokeSession).toHaveBeenCalledWith({ token: "tok-other" });
+    await waitFor(() => expect(screen.getByText(/device signed out/i)).toBeInTheDocument());
+    expect(listSessions).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows an error and re-enables the button when revoke fails", async () => {
+    listSessions.mockResolvedValue({ data: [session({ token: "tok-other" })], error: null });
+    revokeSession.mockRejectedValue(new Error("Revoke boom"));
+    const u = userEvent.setup();
+    renderWithProviders(<DevicesSection />);
+    const btn = await screen.findByRole("button", { name: /sign out/i });
+    await u.click(btn);
+
+    expect(await screen.findByText("Revoke boom")).toBeInTheDocument();
+    expect(btn).not.toBeDisabled();
+  });
+});

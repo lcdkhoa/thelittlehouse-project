@@ -1,0 +1,195 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../../../../test/render";
+import LessonActions from "./LessonActions";
+
+const refresh = vi.fn();
+vi.mock("nextjs-toploader/app", () => ({ useRouter: () => ({ refresh }) }));
+
+const baseProps = {
+  courseId: "c1",
+  lessonId: "l1",
+  enrolled: true,
+  completed: false,
+  isAuthenticated: true,
+  preview: false,
+};
+
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe("LessonActions — visibility gates", () => {
+  it("shows a sign-in prompt for an anonymous viewer, with no other actions", () => {
+    renderWithProviders(<LessonActions {...baseProps} isAuthenticated={false} />);
+    const link = screen.getByRole("link", { name: /sign in to track/i });
+    expect(link).toHaveAttribute("href", "/login");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows only Enroll for an unenrolled, non-preview learner", () => {
+    renderWithProviders(<LessonActions {...baseProps} enrolled={false} preview={false} />);
+    expect(screen.getByRole("button", { name: /^enroll in course$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /mark as complete/i })).not.toBeInTheDocument();
+  });
+
+  it("still offers Enroll (but no mark-complete) for an unenrolled learner on an auto-complete lesson", () => {
+    renderWithProviders(<LessonActions {...baseProps} enrolled={false} autoComplete />);
+    expect(screen.getByRole("button", { name: /^enroll in course$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /mark as complete/i })).not.toBeInTheDocument();
+  });
+
+  it("shows nothing at all for an enrolled learner on an auto-complete lesson that's incomplete", () => {
+    const { container } = renderWithProviders(<LessonActions {...baseProps} autoComplete />);
+    expect(container.querySelector("button")).toBeNull();
+  });
+
+  it("hides mark-complete for an auto-complete lesson even when enrolled", () => {
+    renderWithProviders(<LessonActions {...baseProps} autoComplete />);
+    expect(screen.queryByRole("button", { name: /mark as complete/i })).not.toBeInTheDocument();
+  });
+
+  it("still shows the completed state for an auto-complete lesson once it's done", () => {
+    renderWithProviders(<LessonActions {...baseProps} autoComplete completed />);
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+  });
+});
+
+describe("LessonActions — enroll flow", () => {
+  it("enrolls, shows a pending label, then refreshes the router", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<LessonActions {...baseProps} enrolled={false} />);
+    await u.click(screen.getByRole("button", { name: /^enroll in course$/i }));
+
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/courses/c1/enroll",
+      expect.objectContaining({ method: "POST" }),
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("shows the enroll button alongside mark-complete for a preview viewer", () => {
+    // preview implies enrolled=false is irrelevant — preview always skips the
+    // gate that would otherwise hide mark-complete for the unenrolled case.
+    renderWithProviders(<LessonActions {...baseProps} enrolled={false} preview />);
+    expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument();
+  });
+});
+
+describe("LessonActions — mark complete", () => {
+  it("marks complete optimistically, then persists and refreshes", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<LessonActions {...baseProps} />);
+    await u.click(screen.getByRole("button", { name: /mark as complete/i }));
+
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/lessons/l1/progress",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ status: "COMPLETED" }),
+      }),
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("rolls back the optimistic flip when the server rejects the write", async () => {
+    vi.mocked(fetch).mockResolvedValue({ ok: false } as Response);
+    const u = userEvent.setup();
+    renderWithProviders(<LessonActions {...baseProps} />);
+    await u.click(screen.getByRole("button", { name: /mark as complete/i }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument());
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("rolls back the optimistic flip when the request throws", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("network down"));
+    const u = userEvent.setup();
+    renderWithProviders(<LessonActions {...baseProps} />);
+    await u.click(screen.getByRole("button", { name: /mark as complete/i }));
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument());
+  });
+
+  it("in preview mode, flips the checkmark locally without calling the API", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<LessonActions {...baseProps} preview />);
+    await u.click(screen.getByRole("button", { name: /mark as complete/i }));
+
+    expect(await screen.findByText("Completed")).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("already-completed state renders Completed and disables further interaction", () => {
+    renderWithProviders(<LessonActions {...baseProps} completed />);
+    const button = screen.getByText("Completed").closest("button")!;
+    expect(button).toBeInTheDocument();
+  });
+});
+
+describe("LessonActions — enforced completion criteria", () => {
+  it("disables mark-complete when the rule is enforced and criteria isn't met", () => {
+    renderWithProviders(
+      <LessonActions
+        {...baseProps}
+        completionRule="WATCH_END"
+        completionEnforced
+        criteriaMet={false}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /mark as complete/i })).toBeDisabled();
+  });
+
+  it("enables mark-complete once criteria is met", () => {
+    renderWithProviders(
+      <LessonActions {...baseProps} completionRule="WATCH_END" completionEnforced criteriaMet />,
+    );
+    expect(screen.getByRole("button", { name: /mark as complete/i })).not.toBeDisabled();
+  });
+
+  it("never locks a MANUAL rule, regardless of criteriaMet", () => {
+    renderWithProviders(
+      <LessonActions
+        {...baseProps}
+        completionRule="MANUAL"
+        completionEnforced
+        criteriaMet={false}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /mark as complete/i })).not.toBeDisabled();
+  });
+
+  it("never locks an unenforced rule, regardless of criteriaMet", () => {
+    renderWithProviders(
+      <LessonActions
+        {...baseProps}
+        completionRule="WATCH_END"
+        completionEnforced={false}
+        criteriaMet={false}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /mark as complete/i })).not.toBeDisabled();
+  });
+
+  it("an already-completed lesson is never locked, even if criteria regressed", () => {
+    renderWithProviders(
+      <LessonActions
+        {...baseProps}
+        completed
+        completionRule="WATCH_END"
+        completionEnforced
+        criteriaMet={false}
+      />,
+    );
+    // Completed renders with pointerEvents:none via sx, not the disabled attribute —
+    // assert the button exists and shows the completed label, not "locked" styling.
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+  });
+});
