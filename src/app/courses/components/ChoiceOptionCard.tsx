@@ -1,0 +1,106 @@
+"use client";
+
+import { Box, Checkbox, Radio } from "@mui/material";
+import MathText from "@/components/BlockEditor/render/MathText";
+import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
+import { CheckCircleIcon, XIcon } from "@/components/icons";
+import { radius } from "@/styles/brand.config";
+
+/**
+ * The one answer card for a SINGLE_CHOICE / MULTIPLE_CHOICE option (D-187), shared
+ * by the top-level question (`QuizQuestionItem`) and the same type nested as a GROUP
+ * child (`GroupField`) — which used to carry its own thinner copy, so an identical
+ * question looked different depending on whether it sat inside a group.
+ *
+ * The whole card is the click target (a `<label>`), so the native Radio/Checkbox
+ * still drives keyboard + AT selection. After grading, only the learner's OWN picks
+ * are marked right/wrong — un-picked options stay neutral (no answer-key reveal).
+ */
+export default function ChoiceOptionCard({
+  text,
+  mediaUrl,
+  mediaKind,
+  checked,
+  multiple,
+  disabled,
+  state,
+  onToggle,
+}: {
+  text: string;
+  mediaUrl?: string | null;
+  mediaKind?: string | null;
+  checked: boolean;
+  /** Multiple-answer → checkbox; single-answer → radio. */
+  multiple: boolean;
+  disabled: boolean;
+  /** Set once graded, and only for a picked option. */
+  state?: "correct" | "wrong";
+  onToggle: () => void;
+}) {
+  return (
+    // No onClick on the label: the click lands on the wrapped input, whose onChange
+    // fires once. Handling both would double-toggle a checkbox back to its old value.
+    <Box
+      component="label"
+      sx={(theme) => {
+        const p = (theme.vars || theme).palette;
+        const edge =
+          state === "correct"
+            ? p.success.main
+            : state === "wrong"
+              ? p.error.main
+              : checked
+                ? p.primary.main
+                : p.divider;
+        const tint =
+          state === "correct"
+            ? `rgba(${p.success.mainChannel} / 0.08)`
+            : state === "wrong"
+              ? `rgba(${p.error.mainChannel} / 0.08)`
+              : checked
+                ? `rgba(${p.primary.mainChannel} / 0.06)`
+                : "transparent";
+        return {
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          p: 1.25,
+          border: "1.5px solid",
+          borderColor: edge,
+          borderRadius: `${radius.sm}px`,
+          bgcolor: tint,
+          cursor: disabled ? "default" : "pointer",
+          transition: "border-color 0.15s ease, background-color 0.15s ease",
+          "&:hover":
+            disabled || state || checked
+              ? undefined
+              : { bgcolor: "action.hover", borderColor: p.text.disabled },
+        };
+      }}
+    >
+      {multiple ? (
+        <Checkbox checked={checked} disabled={disabled} onChange={onToggle} sx={{ p: 0 }} />
+      ) : (
+        <Radio checked={checked} disabled={disabled} onChange={onToggle} sx={{ p: 0 }} />
+      )}
+      <Box
+        sx={{
+          flex: 1,
+          fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
+          ...(state && {
+            fontWeight: 600,
+            color: state === "correct" ? "success.main" : "error.main",
+          }),
+        }}
+      >
+        <MathText text={text} />
+        <QuizFieldMedia media={{ mediaUrl, mediaKind }} maxHeight={160} />
+      </Box>
+      {state === "correct" ? (
+        <CheckCircleIcon size={18} animate="draw" sx={{ color: "success.main" }} />
+      ) : state === "wrong" ? (
+        <XIcon size={18} sx={{ color: "error.main" }} />
+      ) : null}
+    </Box>
+  );
+}

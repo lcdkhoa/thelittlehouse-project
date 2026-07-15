@@ -1,18 +1,16 @@
 "use client";
 
-import { Box, Checkbox, Collapse, Fade, Paper, Radio, Stack, Typography } from "@mui/material";
+import { Box, Collapse, Fade, Paper, Radio, Stack, Typography } from "@mui/material";
 import React from "react";
 import ModernChip from "@/components/ModernChip";
-import ModernTextField from "@/components/ModernTextField";
 import NumberBadge from "@/components/NumberBadge";
 import MathText from "@/components/BlockEditor/render/MathText";
 import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartInteractive";
 import PieBuilder from "@/components/quiz/ChartInteractive/PieBuilder";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
-import MathAnswerField from "@/components/quiz/MathAnswerField";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
-import { answerMatches, containsMath } from "@/lib/math-answer";
+import { containsMath } from "@/lib/math-answer";
 import {
   encodeChartAnswerPart,
   parseChartAnswerPart,
@@ -35,6 +33,8 @@ import {
 } from "@/lib/group-question";
 import MatchingField from "./MatchingField";
 import ClassificationField from "./ClassificationField";
+import ChoiceOptionCard from "./ChoiceOptionCard";
+import { FillBlankPrompt, FillBlankStack, hasBlankMarkers } from "./FillBlankField";
 import GroupField from "./GroupField";
 
 /**
@@ -269,85 +269,6 @@ export function unansweredKey(
   return selected.length === 0 ? "courses.quiz.unansweredError" : null;
 }
 
-/** An inline fill-in blank: a small "(n)" marker + an underline text input that
- *  grows with its content. Colours green/red once results are in. A blank whose
- *  answer key is a formula gets a math input instead (`math`, D-183). */
-function InlineBlank({
-  n,
-  value,
-  disabled,
-  state,
-  math,
-  onChange,
-  t,
-}: {
-  n: number;
-  value: string;
-  disabled: boolean;
-  state?: "correct" | "wrong";
-  math: boolean;
-  onChange: (v: string) => void;
-  t: (key: string, values?: Record<string, string | number>) => string;
-}) {
-  const borderColor =
-    state === "correct" ? "success.main" : state === "wrong" ? "error.main" : "primary.main";
-  return (
-    <Box
-      component="span"
-      sx={{
-        display: "inline-flex",
-        alignItems: "baseline",
-        gap: 0.25,
-        mx: 0.5,
-        whiteSpace: "nowrap",
-      }}
-    >
-      <Box
-        component="span"
-        sx={{ fontSize: "0.62em", fontWeight: 700, color: "primary.main", lineHeight: 1 }}
-      >
-        ({n})
-      </Box>
-      {math ? (
-        <MathAnswerField
-          value={value}
-          onChange={onChange}
-          disabled={disabled}
-          state={state}
-          ariaLabel={t("courses.quiz.blankLabel", { number: n })}
-        />
-      ) : (
-        <Box
-          component="input"
-          type="text"
-          value={value}
-          disabled={disabled}
-          aria-label={`blank ${n}`}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value)}
-          sx={{
-            font: "inherit",
-            fontWeight: 400,
-            textAlign: "center",
-            // Short underline by default; grows modestly with the typed answer.
-            width: `${Math.min(20, Math.max(4, value.length + 1))}ch`,
-            border: "none",
-            borderBottom: "2px solid",
-            borderColor,
-            bgcolor: "transparent",
-            outline: "none",
-            color: "text.primary",
-            WebkitTextFillColor: "currentColor",
-            px: 0.5,
-            // Lift the underline closer to the text baseline.
-            transform: "translateY(-3px)",
-            "&:focus": { borderColor: "primary.dark" },
-          }}
-        />
-      )}
-    </Box>
-  );
-}
-
 const QuizQuestionItem = React.memo(function QuizQuestionItem({
   q,
   qi,
@@ -381,34 +302,15 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   const { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia } = normalizeData(q.data);
   // Fill-in-the-blank: when the prompt contains <n> markers, render the sentence
   // inline with the blanks in place (e.g. "… <1> …" → "… ⁽¹⁾____ …").
-  const hasInlineBlanks = q.type === "FILL_BLANK" && /<\d+>/.test(q.prompt);
-  // Same matcher the server grades with — otherwise a blank the server marks
-  // correct (e.g. `\dfrac{1}{2}` vs `\frac{1}{2}`) would still colour red.
-  const blankState = (bi: number, val: string): "correct" | "wrong" | undefined => {
-    const accepted = r?.correctBlanks?.[bi];
-    if (!accepted) return undefined;
-    return accepted.some((a) => answerMatches(a, val)) ? "correct" : "wrong";
+  const hasInlineBlanks = q.type === "FILL_BLANK" && hasBlankMarkers(q.prompt);
+  const fillBlankProps = {
+    values: selected,
+    mathBlanks,
+    disabled,
+    correctBlanks: r?.correctBlanks,
+    onSet: (bi: number, v: string) => setIndexed(q, bi, v),
+    t,
   };
-  const fillParts = () =>
-    q.prompt.split(/(<\d+>)/g).map((part, idx) => {
-      const m = part.match(/^<(\d+)>$/);
-      if (!m) return <MathText key={idx} text={part} />;
-      const n = Number(m[1]);
-      const bi = n - 1;
-      const val = selected[bi] ?? "";
-      return (
-        <InlineBlank
-          key={idx}
-          n={n}
-          value={val}
-          disabled={disabled}
-          state={blankState(bi, val)}
-          math={!!mathBlanks[bi]}
-          onChange={(v) => setIndexed(q, bi, v)}
-          t={t}
-        />
-      );
-    });
 
   const body = (
     <>
@@ -440,7 +342,11 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               ...(hasInlineBlanks ? { lineHeight: 2 } : {}),
             }}
           >
-            {hasInlineBlanks ? fillParts() : <MathText text={q.prompt} />}
+            {hasInlineBlanks ? (
+              <FillBlankPrompt prompt={q.prompt} {...fillBlankProps} />
+            ) : (
+              <MathText text={q.prompt} />
+            )}
           </Typography>
         </Box>
         {r ? (
@@ -462,37 +368,10 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
           branch renders a single (already-spaced) child, so it's unaffected. */}
       <Stack spacing={1.25}>
         {q.type === "FILL_BLANK" ? (
-          <Stack spacing={1.5} sx={{ mt: 1 }}>
-            {/* Fallback (no <n> markers): stacked, numbered inputs below. */}
-            {!hasInlineBlanks
-              ? Array.from({ length: blankCount }).map((_, bi) => (
-                  <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                    <Typography variant="body2" sx={{ minWidth: 88, color: "text.secondary" }}>
-                      {t("courses.quiz.blankLabel", { number: bi + 1 })}
-                    </Typography>
-                    {mathBlanks[bi] ? (
-                      <MathAnswerField
-                        value={selected[bi] ?? ""}
-                        onChange={(v) => setIndexed(q, bi, v)}
-                        disabled={disabled}
-                        state={blankState(bi, selected[bi] ?? "")}
-                        ariaLabel={t("courses.quiz.blankLabel", { number: bi + 1 })}
-                        minWidth={180}
-                      />
-                    ) : (
-                      <ModernTextField
-                        value={selected[bi] ?? ""}
-                        disabled={disabled}
-                        onChange={(e) => setIndexed(q, bi, e.target.value)}
-                        placeholder={t("courses.quiz.fillPlaceholder")}
-                        size="small"
-                        fullWidth
-                      />
-                    )}
-                  </Stack>
-                ))
-              : null}
-          </Stack>
+          // Fallback (no <n> markers): stacked, numbered inputs below the prompt.
+          !hasInlineBlanks ? (
+            <FillBlankStack blankCount={blankCount} {...fillBlankProps} />
+          ) : null
         ) : q.type === "MATCHING" ? (
           <Stack spacing={1.5} sx={{ mt: 1 }}>
             <MatchingField
@@ -726,87 +605,18 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             // revealing the answer key (un-picked options stay neutral).
             const pickState =
               r && checked ? (r.correctOptionIds.includes(o.id) ? "correct" : "wrong") : undefined;
-            // Clickable "card" option (Playful-Editorial §6): the whole card is
-            // the click target (wrapped in <label>) so the native Radio/Checkbox
-            // still drives keyboard + AT selection. Selected/graded state paints
-            // the border + a soft tint; the reveal check self-draws.
             return (
-              <Box
+              <ChoiceOptionCard
                 key={o.id}
-                component="label"
-                sx={(theme) => {
-                  const p = (theme.vars || theme).palette;
-                  const edge =
-                    pickState === "correct"
-                      ? p.success.main
-                      : pickState === "wrong"
-                        ? p.error.main
-                        : checked
-                          ? p.primary.main
-                          : p.divider;
-                  const tint =
-                    pickState === "correct"
-                      ? `rgba(${p.success.mainChannel} / 0.08)`
-                      : pickState === "wrong"
-                        ? `rgba(${p.error.mainChannel} / 0.08)`
-                        : checked
-                          ? `rgba(${p.primary.mainChannel} / 0.06)`
-                          : "transparent";
-                  return {
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 1,
-                    p: 1.25,
-                    border: "1.5px solid",
-                    borderColor: edge,
-                    borderRadius: `${radius.sm}px`,
-                    bgcolor: tint,
-                    cursor: disabled ? "default" : "pointer",
-                    transition: "border-color 0.15s ease, background-color 0.15s ease",
-                    "&:hover":
-                      disabled || pickState || checked
-                        ? undefined
-                        : { bgcolor: "action.hover", borderColor: p.text.disabled },
-                  };
-                }}
-              >
-                {q.type === "MULTIPLE_CHOICE" ? (
-                  <Checkbox
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={() => select(q, o.id)}
-                    sx={{ p: 0 }}
-                  />
-                ) : (
-                  <Radio
-                    checked={checked}
-                    disabled={disabled}
-                    onChange={() => select(q, o.id)}
-                    sx={{ p: 0 }}
-                  />
-                )}
-                <Box
-                  sx={{
-                    flex: 1,
-                    fontSize: { xs: "0.875rem", sm: "0.9375rem", md: "1rem" },
-                    ...(pickState && {
-                      fontWeight: 600,
-                      color: pickState === "correct" ? "success.main" : "error.main",
-                    }),
-                  }}
-                >
-                  <MathText text={o.text} />
-                  <QuizFieldMedia
-                    media={{ mediaUrl: o.mediaUrl, mediaKind: o.mediaKind }}
-                    maxHeight={160}
-                  />
-                </Box>
-                {pickState === "correct" ? (
-                  <CheckCircleIcon size={18} animate="draw" sx={{ color: "success.main" }} />
-                ) : pickState === "wrong" ? (
-                  <XIcon size={18} sx={{ color: "error.main" }} />
-                ) : null}
-              </Box>
+                text={o.text}
+                mediaUrl={o.mediaUrl}
+                mediaKind={o.mediaKind}
+                checked={checked}
+                multiple={q.type === "MULTIPLE_CHOICE"}
+                disabled={disabled}
+                state={pickState}
+                onToggle={() => select(q, o.id)}
+              />
             );
           })
         )}

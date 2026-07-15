@@ -912,94 +912,17 @@ const QuestionEditorItem = memo(
                   </Box>
                 </Stack>
               ) : (
-                <>
-                  {q.options.map((o, oi) => (
-                    <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                      <FormControlLabel
-                        control={
-                          // Single-choice = exactly one answer → radio; multiple = checkbox.
-                          q.type === "MULTIPLE_CHOICE" ? (
-                            <Checkbox
-                              checked={o.isCorrect}
-                              onChange={(e) => setOption(qi, oi, { isCorrect: e.target.checked })}
-                            />
-                          ) : (
-                            <Radio
-                              checked={o.isCorrect}
-                              onChange={() => setOption(qi, oi, { isCorrect: true })}
-                            />
-                          )
-                        }
-                        label=""
-                        sx={{ m: 0 }}
-                      />
-                      <Box sx={{ flex: 1 }}>
-                        <ModernTextField
-                          inputRef={(el) => {
-                            optionRefs.current[oi] = el;
-                          }}
-                          value={o.text}
-                          onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                          placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                          required
-                          fullWidth
-                          size="small"
-                          kind="textarea"
-                          minRows={1}
-                          error={!!errors[`option_${oi}`]}
-                          helperText={errors[`option_${oi}`]}
-                          slotProps={{
-                            input: {
-                              endAdornment: (
-                                <InputAdornment
-                                  position="end"
-                                  sx={{ alignSelf: "flex-start", mt: 0.25 }}
-                                >
-                                  {fieldInsert(
-                                    o.text,
-                                    (val) => setOption(qi, oi, { text: val }),
-                                    () => optionRefs.current[oi],
-                                    (m) => setOption(qi, oi, { media: m }),
-                                  )}
-                                </InputAdornment>
-                              ),
-                            },
-                          }}
-                        />
-                        <MathPreview text={o.text} />
-                        <MediaThumb
-                          media={o.media}
-                          onRemove={() => setOption(qi, oi, { media: null })}
-                          t={t}
-                        />
-                      </Box>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        disabled={q.options.length <= 2}
-                        onClick={() =>
-                          updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
-                        }
-                      >
-                        <TrashIcon size={18} />
-                      </IconButton>
-                    </Stack>
-                  ))}
-                  <Box>
-                    <ModernButton
-                      buttonVariant="ghost"
-                      size="small"
-                      startIcon={<PlusIcon size={16} />}
-                      onClick={() =>
-                        updateQuestion(qi, {
-                          options: [...q.options, { text: "", isCorrect: false, media: null }],
-                        })
-                      }
-                    >
-                      {t("teach.quiz.addOption")}
-                    </ModernButton>
-                  </Box>
-                </>
+                <ChoiceOptionsFields
+                  options={q.options}
+                  multiple={q.type === "MULTIPLE_CHOICE"}
+                  onChange={(options) => updateQuestion(qi, { options })}
+                  t={t}
+                  onOpenMathEditor={onOpenMathEditor}
+                  canMedia={canMedia}
+                  onLockedMedia={onLockedMedia}
+                  onOpenMediaPicker={onOpenMediaPicker}
+                  errors={errors}
+                />
               )}
             </>
           )}
@@ -1796,6 +1719,136 @@ function ClassificationFields({
 }
 
 /** GROUP editor (D-175): shared stimulus + child sub-exercises (nested editors). */
+/**
+ * The one SINGLE_CHOICE / MULTIPLE_CHOICE answer editor (D-187) — used by the
+ * top-level question and by a GROUP child alike. GroupFields used to hand-roll its
+ * own thinner copy, which is why a child's answers had no "Chèn" menu at all: no
+ * formula (breaking the D-186 rule that *every* answer field offers one) and no
+ * image/video, even though the wire shape and the player already carried them.
+ */
+function ChoiceOptionsFields({
+  options,
+  multiple,
+  onChange,
+  t,
+  onOpenMathEditor,
+  canMedia,
+  onLockedMedia,
+  onOpenMediaPicker,
+  errors = {},
+}: {
+  options: Option[];
+  /** Multiple-answer → checkboxes; single-answer → radios (exactly one correct). */
+  multiple: boolean;
+  onChange: (options: Option[]) => void;
+  t: TFn;
+  onOpenMathEditor: OpenMathEditor;
+  canMedia: boolean;
+  onLockedMedia: () => void;
+  onOpenMediaPicker: OpenMediaPicker;
+  errors?: Record<string, string>;
+}) {
+  const optionRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
+  const setOption = (oi: number, patch: Partial<Option>) =>
+    onChange(
+      options.map((o, j) => {
+        if (j === oi) return { ...o, ...patch };
+        // Single-answer: marking one correct unsets the others.
+        if (!multiple && patch.isCorrect) return { ...o, isCorrect: false };
+        return o;
+      }),
+    );
+  return (
+    <>
+      {options.map((o, oi) => (
+        <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+          <FormControlLabel
+            control={
+              multiple ? (
+                <Checkbox
+                  checked={o.isCorrect}
+                  onChange={(e) => setOption(oi, { isCorrect: e.target.checked })}
+                />
+              ) : (
+                <Radio checked={o.isCorrect} onChange={() => setOption(oi, { isCorrect: true })} />
+              )
+            }
+            label=""
+            sx={{ m: 0 }}
+          />
+          <Box sx={{ flex: 1 }}>
+            <ModernTextField
+              inputRef={(el) => {
+                optionRefs.current[oi] = el;
+              }}
+              value={o.text}
+              onChange={(e) => setOption(oi, { text: e.target.value })}
+              placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+              required
+              fullWidth
+              size="small"
+              kind="textarea"
+              minRows={1}
+              error={!!errors[`option_${oi}`]}
+              helperText={errors[`option_${oi}`]}
+              slotProps={{
+                input: {
+                  endAdornment: (
+                    <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.25 }}>
+                      <InsertMenu
+                        t={t}
+                        canMedia={canMedia}
+                        onLockedMedia={onLockedMedia}
+                        onFormula={() =>
+                          onOpenMathEditor(
+                            o.text,
+                            (val) => setOption(oi, { text: val }),
+                            optionRefs.current[oi],
+                          )
+                        }
+                        onImage={() =>
+                          onOpenMediaPicker("IMAGE", (url) =>
+                            setOption(oi, { media: { url, kind: "IMAGE" } }),
+                          )
+                        }
+                        onVideo={() =>
+                          onOpenMediaPicker("VIDEO", (url) =>
+                            setOption(oi, { media: { url, kind: "VIDEO" } }),
+                          )
+                        }
+                      />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+            <MathPreview text={o.text} />
+            <MediaThumb media={o.media} onRemove={() => setOption(oi, { media: null })} t={t} />
+          </Box>
+          <IconButton
+            size="small"
+            color="error"
+            disabled={options.length <= 2}
+            onClick={() => onChange(options.filter((_, j) => j !== oi))}
+          >
+            <TrashIcon size={18} />
+          </IconButton>
+        </Stack>
+      ))}
+      <Box>
+        <ModernButton
+          buttonVariant="ghost"
+          size="small"
+          startIcon={<PlusIcon size={16} />}
+          onClick={() => onChange([...options, { text: "", isCorrect: false, media: null }])}
+        >
+          {t("teach.quiz.addOption")}
+        </ModernButton>
+      </Box>
+    </>
+  );
+}
+
 function GroupFields({
   q,
   qi,
@@ -1827,10 +1880,15 @@ function GroupFields({
   const setG = (patch: Partial<GroupDraft>) => updateQuestion(qi, { group: { ...g, ...patch } });
   const updateChild = (ci: number, patch: Partial<Question>) =>
     setG({ children: g.children.map((c, i) => (i === ci ? { ...c, ...patch } : c)) });
+  // The stimulus and a child's prompt have no media slot of their own (see
+  // GroupData/GroupChild), so their insert menu is formula-only.
+  const stimulusRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const promptRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
 
   return (
     <Box>
       <ModernTextField
+        inputRef={stimulusRef}
         label={t("teach.quiz.group.stimulusLabel")}
         value={g.stimulus}
         onChange={(e) => setG({ stimulus: e.target.value })}
@@ -1839,7 +1897,24 @@ function GroupFields({
         kind="textarea"
         minRows={2}
         helperText={t("teach.quiz.group.stimulusHint")}
+        slotProps={{
+          input: {
+            endAdornment: (
+              <FormulaAdornment
+                t={t}
+                onFormula={() =>
+                  onOpenMathEditor(
+                    g.stimulus,
+                    (val) => setG({ stimulus: val }),
+                    stimulusRef.current,
+                  )
+                }
+              />
+            ),
+          },
+        }}
       />
+      <MathPreview text={g.stimulus} />
 
       <Stack spacing={1.5} sx={{ mt: 1.5 }}>
         {g.children.map((child, ci) => {
@@ -1911,6 +1986,9 @@ function GroupFields({
               </Stack>
 
               <ModernTextField
+                inputRef={(el) => {
+                  promptRefs.current[ci] = el;
+                }}
                 label={t("teach.quiz.prompt")}
                 value={child.prompt}
                 onChange={(e) => updateChild(ci, { prompt: e.target.value })}
@@ -1919,6 +1997,22 @@ function GroupFields({
                 size="small"
                 kind="textarea"
                 minRows={1}
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <FormulaAdornment
+                        t={t}
+                        onFormula={() =>
+                          onOpenMathEditor(
+                            child.prompt,
+                            (val) => updateChild(ci, { prompt: val }),
+                            promptRefs.current[ci],
+                          )
+                        }
+                      />
+                    ),
+                  },
+                }}
               />
               <MathPreview text={child.prompt} />
 
@@ -1956,73 +2050,16 @@ function GroupFields({
                       ? t("teach.quiz.optionsLabelMulti")
                       : t("teach.quiz.optionsLabelSingle")}
                   </Typography>
-                  {child.options.map((o, oi) => (
-                    <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                      {child.type === "MULTIPLE_CHOICE" ? (
-                        <Checkbox
-                          checked={o.isCorrect}
-                          onChange={(e) =>
-                            updateChild(ci, {
-                              options: child.options.map((x, j) =>
-                                j === oi ? { ...x, isCorrect: e.target.checked } : x,
-                              ),
-                            })
-                          }
-                          sx={{ p: 0.5 }}
-                        />
-                      ) : (
-                        <Radio
-                          checked={o.isCorrect}
-                          onChange={() =>
-                            updateChild(ci, {
-                              options: child.options.map((x, j) => ({
-                                ...x,
-                                isCorrect: j === oi,
-                              })),
-                            })
-                          }
-                          sx={{ p: 0.5 }}
-                        />
-                      )}
-                      <ModernTextField
-                        value={o.text}
-                        onChange={(e) =>
-                          updateChild(ci, {
-                            options: child.options.map((x, j) =>
-                              j === oi ? { ...x, text: e.target.value } : x,
-                            ),
-                          })
-                        }
-                        placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                        size="small"
-                        fullWidth
-                      />
-                      <IconButton
-                        size="small"
-                        color="error"
-                        disabled={child.options.length <= 2}
-                        onClick={() =>
-                          updateChild(ci, { options: child.options.filter((_, j) => j !== oi) })
-                        }
-                      >
-                        <TrashIcon size={18} />
-                      </IconButton>
-                    </Stack>
-                  ))}
-                  <Box>
-                    <ModernButton
-                      buttonVariant="ghost"
-                      size="small"
-                      startIcon={<PlusIcon size={16} />}
-                      onClick={() =>
-                        updateChild(ci, {
-                          options: [...child.options, { text: "", isCorrect: false, media: null }],
-                        })
-                      }
-                    >
-                      {t("teach.quiz.addOption")}
-                    </ModernButton>
-                  </Box>
+                  <ChoiceOptionsFields
+                    options={child.options}
+                    multiple={child.type === "MULTIPLE_CHOICE"}
+                    onChange={(options) => updateChild(ci, { options })}
+                    t={t}
+                    onOpenMathEditor={onOpenMathEditor}
+                    canMedia={canMedia}
+                    onLockedMedia={onLockedMedia}
+                    onOpenMediaPicker={onOpenMediaPicker}
+                  />
                 </Stack>
               )}
             </Box>

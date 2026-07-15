@@ -1,17 +1,19 @@
 "use client";
 
-import { Box, Checkbox, Radio, Stack, Typography, useTheme } from "@mui/material";
-import { Fragment } from "react";
-import ModernTextField from "@/components/ModernTextField";
-import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
-import MathAnswerField from "@/components/quiz/MathAnswerField";
+import { Box, Stack, Typography } from "@mui/material";
 import MathText from "@/components/BlockEditor/render/MathText";
-import { answerMatches } from "@/lib/math-answer";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
-import { radius } from "@/styles/brand.config";
 import { groupAnswerKey, type LeafResult, type PublicGroupChild } from "@/lib/group-question";
 import type { PublicClassificationData } from "@/lib/classification-question";
+import ChoiceOptionCard from "./ChoiceOptionCard";
 import ClassificationField from "./ClassificationField";
+import {
+  FillBlankAnswerKey,
+  FillBlankPrompt,
+  FillBlankStack,
+  hasBlankMarkers,
+  type FillBlankProps,
+} from "./FillBlankField";
 import MatchingField from "./MatchingField";
 
 type Media = { url: string; kind: "IMAGE" | "VIDEO" };
@@ -22,6 +24,12 @@ type Tr = (key: string, values?: Record<string, string | number>) => string;
  * sub-exercise rendered with its own type-appropriate field. Children address
  * their answers via the composite wire key "<groupId>::<childId>" so they sit in
  * the same flat answers map the rest of the runner uses.
+ *
+ * Every child type renders through the SAME component the top-level question uses
+ * (`FillBlankField`, `MatchingField`, `ClassificationField`, `ChoiceOptionCard`) —
+ * D-187. This file used to hand-roll fill-blank and choice, and its fill-blank copy
+ * didn't understand the `<n>` prompt markers the editor and server both require, so
+ * a child prompt rendered a literal "<1>" with its input stranded in a list below.
  */
 export default function GroupField({
   groupId,
@@ -73,6 +81,17 @@ export default function GroupField({
           next[index] = val;
           setChild(next);
         };
+        // A fill-blank child's prompt carries the blanks inline (same as a
+        // top-level FILL_BLANK) — its inputs sit IN the sentence, not below it.
+        const inlineBlanks = child.type === "FILL_BLANK" && hasBlankMarkers(child.prompt);
+        const fillBlankProps = {
+          values: selected,
+          mathBlanks: child.payload.mathBlanks,
+          disabled: disabled || !!cr,
+          correctBlanks: cr?.correctBlanks,
+          onSet: setIndexed,
+          t,
+        };
 
         return (
           <Box
@@ -90,8 +109,20 @@ export default function GroupField({
               <Typography component="span" sx={{ fontWeight: 700, color: "primary.main" }}>
                 {letters[ci] ?? ci + 1})
               </Typography>
-              <Typography component="div" sx={{ fontWeight: 600, flex: 1, minWidth: 0 }}>
-                <MathText text={child.prompt} />
+              <Typography
+                component="div"
+                sx={{
+                  fontWeight: 600,
+                  flex: 1,
+                  minWidth: 0,
+                  ...(inlineBlanks ? { lineHeight: 2 } : {}),
+                }}
+              >
+                {inlineBlanks ? (
+                  <FillBlankPrompt prompt={child.prompt} {...fillBlankProps} />
+                ) : (
+                  <MathText text={child.prompt} />
+                )}
               </Typography>
               {cr ? (
                 <Typography
@@ -110,15 +141,22 @@ export default function GroupField({
               ) : null}
             </Stack>
 
-            <ChildField
-              child={child}
-              selected={selected}
-              disabled={disabled}
-              cr={cr}
-              t={t}
-              onSelect={setChild}
-              onIndexed={setIndexed}
-            />
+            {inlineBlanks ? (
+              // Blanks already sit in the sentence above; after grading, list the
+              // accepted answers for the ones the learner got wrong.
+              <FillBlankAnswerKey values={selected} correctBlanks={cr?.correctBlanks} />
+            ) : (
+              <ChildField
+                child={child}
+                selected={selected}
+                disabled={disabled}
+                cr={cr}
+                t={t}
+                fillBlankProps={fillBlankProps}
+                onSelect={setChild}
+                onIndexed={setIndexed}
+              />
+            )}
           </Box>
         );
       })}
@@ -126,12 +164,15 @@ export default function GroupField({
   );
 }
 
+/** One child's answer field, by type. Every branch delegates to the shared
+ *  component the top-level question of that type uses. */
 function ChildField({
   child,
   selected,
   disabled,
   cr,
   t,
+  fillBlankProps,
   onSelect,
   onIndexed,
 }: {
@@ -140,11 +181,12 @@ function ChildField({
   disabled: boolean;
   cr: LeafResult | null;
   t: Tr;
+  fillBlankProps: FillBlankProps;
   onSelect: (values: string[]) => void;
   onIndexed: (index: number, val: string) => void;
 }) {
-  const theme = useTheme();
   const p = child.payload;
+  const locked = disabled || !!cr;
 
   if (child.type === "CLASSIFICATION") {
     const c = p.classification as PublicClassificationData | undefined;
@@ -178,70 +220,16 @@ function ChildField({
   }
 
   if (child.type === "FILL_BLANK") {
-    const n = p.blankCount ?? 0;
-    return (
-      <Stack spacing={1.25} sx={{ mt: 0.5 }}>
-        {Array.from({ length: n }).map((_, bi) => {
-          const val = selected[bi] ?? "";
-          const accepted = cr?.correctBlanks?.[bi];
-          // Same matcher as the server (math-aware, D-183).
-          const state = accepted
-            ? accepted.some((a) => answerMatches(a, val))
-              ? "correct"
-              : "wrong"
-            : undefined;
-          const isMath = !!p.mathBlanks?.[bi];
-          return (
-            <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
-              <Typography variant="body2" sx={{ minWidth: 72, color: "text.secondary" }}>
-                {t("courses.quiz.blankLabel", { number: bi + 1 })}
-              </Typography>
-              {isMath ? (
-                <MathAnswerField
-                  value={val}
-                  onChange={(v) => onIndexed(bi, v)}
-                  disabled={disabled || !!cr}
-                  state={state}
-                  ariaLabel={t("courses.quiz.blankLabel", { number: bi + 1 })}
-                  minWidth={160}
-                />
-              ) : (
-                <ModernTextField
-                  value={val}
-                  disabled={disabled || !!cr}
-                  onChange={(e) => onIndexed(bi, e.target.value)}
-                  placeholder={t("courses.quiz.fillPlaceholder")}
-                  size="small"
-                  error={state === "wrong"}
-                  sx={
-                    state === "correct"
-                      ? { "& .MuiOutlinedInput-notchedOutline": { borderColor: "success.main" } }
-                      : undefined
-                  }
-                />
-              )}
-              {accepted && state === "wrong" ? (
-                <Typography variant="caption" component="div" sx={{ color: "success.main" }}>
-                  {accepted.map((a, ai) => (
-                    <Fragment key={ai}>
-                      {ai > 0 ? " / " : null}
-                      <MathText text={a} />
-                    </Fragment>
-                  ))}
-                </Typography>
-              ) : null}
-            </Stack>
-          );
-        })}
-      </Stack>
-    );
+    // Reached only for a prompt with no <n> markers — the parent renders the
+    // blanks inline otherwise (and both validators require the markers).
+    return <FillBlankStack blankCount={p.blankCount ?? 0} labelMinWidth={72} {...fillBlankProps} />;
   }
 
   // Choice types (SINGLE_CHOICE / MULTIPLE_CHOICE). Options carry index keys.
   const options = p.options ?? [];
   const multiple = child.type === "MULTIPLE_CHOICE";
   const toggle = (optKey: string) => {
-    if (disabled || cr) return;
+    if (locked) return;
     if (multiple) {
       onSelect(
         selected.includes(optKey) ? selected.filter((k) => k !== optKey) : [...selected, optKey],
@@ -256,51 +244,18 @@ function ChildField({
         const checked = selected.includes(o.key);
         const pickState =
           cr && checked ? (cr.correctOptionKeys?.includes(o.key) ? "correct" : "wrong") : undefined;
-        const pal = (theme.vars || theme).palette;
-        const edge =
-          pickState === "correct"
-            ? pal.success.main
-            : pickState === "wrong"
-              ? pal.error.main
-              : checked
-                ? pal.primary.main
-                : pal.divider;
         return (
-          <Box
+          <ChoiceOptionCard
             key={o.key}
-            component="label"
-            onClick={() => toggle(o.key)}
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 1,
-              p: 1,
-              border: "1.5px solid",
-              borderColor: edge,
-              borderRadius: `${radius.sm}px`,
-              cursor: disabled || cr ? "default" : "pointer",
-            }}
-          >
-            {multiple ? (
-              <Checkbox checked={checked} disabled={disabled || !!cr} sx={{ p: 0 }} />
-            ) : (
-              <Radio checked={checked} disabled={disabled || !!cr} sx={{ p: 0 }} />
-            )}
-            <Box sx={{ flex: 1 }}>
-              <MathText text={o.text} />
-              {o.mediaUrl ? (
-                <QuizFieldMedia
-                  media={{ mediaUrl: o.mediaUrl, mediaKind: o.mediaKind as Media["kind"] }}
-                  maxHeight={140}
-                />
-              ) : null}
-            </Box>
-            {pickState === "correct" ? (
-              <CheckCircleIcon size={16} sx={{ color: "success.main" }} />
-            ) : pickState === "wrong" ? (
-              <XIcon size={16} sx={{ color: "error.main" }} />
-            ) : null}
-          </Box>
+            text={o.text}
+            mediaUrl={o.mediaUrl}
+            mediaKind={o.mediaKind}
+            checked={checked}
+            multiple={multiple}
+            disabled={locked}
+            state={pickState}
+            onToggle={() => toggle(o.key)}
+          />
         );
       })}
     </Stack>

@@ -12,6 +12,7 @@ import {
 } from "react";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import MathText from "@/components/BlockEditor/render/MathText";
+import { pairMatches } from "@/lib/quiz-grade-core";
 
 type Media = { url: string; kind: "IMAGE" | "VIDEO" };
 
@@ -82,7 +83,6 @@ export default function MatchingField({
   const [pointer, setPointer] = useState<{ x: number; y: number } | null>(null);
   const [dragFrom, setDragFrom] = useState<{ x: number; y: number } | null>(null);
 
-  const norm = (s: string) => s.trim().toLowerCase();
   const rightUsedBy = (rv: string) => value.findIndex((v) => v === rv);
 
   const center = (el: HTMLElement) => {
@@ -94,10 +94,9 @@ export default function MatchingField({
   // Distinct hue per pair (golden-angle spacing) so many connections stay easy
   // to tell apart. After grading, correct = green / wrong = red overrides this.
   const colorFor = (i: number) => `hsl(${Math.round((i * 137.508) % 360)}, 68%, 52%)`;
-  const pairCorrect = (i: number) => {
-    const expect = correctPairs?.find((p) => p.left === lefts[i])?.right;
-    return !!expect && norm(expect) === norm(value[i] ?? "");
-  };
+  // Same matcher the server grades with (shared, math-aware — D-187).
+  const pairCorrect = (i: number) =>
+    pairMatches(correctPairs?.find((p) => p.left === lefts[i])?.right, value[i] ?? "");
   // Colour for left dot i (and its line): null when unconnected.
   const leftColor = (i: number): string | null => {
     if (!value[i]) return null;
@@ -121,7 +120,7 @@ export default function MatchingField({
       const b = center(rd);
       const expect = correctPairs?.find((p) => p.left === lefts[i])?.right;
       const color = correctPairs
-        ? !!expect && norm(expect) === norm(rv)
+        ? pairMatches(expect, rv)
           ? theme.palette.success.main
           : theme.palette.error.main
         : `hsl(${Math.round((i * 137.508) % 360)}, 68%, 52%)`;

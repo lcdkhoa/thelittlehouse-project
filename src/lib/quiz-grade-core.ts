@@ -1,0 +1,73 @@
+/**
+ * Per-type answer matching shared by *every* grader (D-187).
+ *
+ * A FILL_BLANK / MATCHING is graded in three places — the top-level question
+ * (`quiz-grade.ts`), the same type nested as a GROUP child (`group-question.ts`),
+ * and the player's own correct/wrong colouring (`FillBlankField`/`MatchingField`).
+ * Those used to be three hand-rolled copies, which is how a `trim().toLowerCase()`
+ * crept back in next to the math-aware `answerMatches` (D-186). One implementation
+ * here; nobody else compares a quiz answer.
+ *
+ * Pure module by design: no "server-only", no React, no Prisma.
+ */
+
+import { answerMatches } from "@/lib/math-answer";
+
+/** One blank's accepted answers (the `|`-joined authoring field, already split). */
+export interface GradableBlank {
+  accept: string[];
+}
+
+/** Does the learner's typed answer satisfy blank `bi`? Math-aware (D-186). */
+export function blankMatches(blank: GradableBlank | undefined, given: string): boolean {
+  return !!blank && blank.accept.some((a) => answerMatches(a, given));
+}
+
+/** FILL_BLANK is all-or-nothing: every blank must match one of its accepted answers. */
+export function fillBlankCorrect(blanks: GradableBlank[], given: string[]): boolean {
+  return blanks.length > 0 && blanks.every((b, i) => blankMatches(b, given[i] ?? ""));
+}
+
+/** The pair fields grading needs (a leaf pair or a top-level pair fits). */
+export interface GradablePair {
+  left: string;
+  right: string;
+}
+
+/**
+ * Did the learner connect left/pair `i` to the right answer? The learner picks a
+ * right by its TEXT, so this is an exact-answer comparison — routed through
+ * `answerMatches` so a math-bearing right (`$\dfrac12$` vs `$\frac12$`) still
+ * matches and no caller re-implements case folding.
+ */
+export function pairMatches(expectRight: string | undefined, given: string): boolean {
+  return !!expectRight && answerMatches(expectRight, given);
+}
+
+export interface MatchingGrade {
+  correct: boolean;
+  earned: number;
+  correctCount: number;
+}
+
+/**
+ * Grade a MATCHING answer: `given[i]` is the right chosen for pair `i`. The teacher
+ * picks partial (per-pair credit) or all-or-nothing.
+ */
+export function gradeMatchingPairs(
+  pairs: GradablePair[],
+  given: string[],
+  matchPartial: boolean | undefined,
+  points: number,
+): MatchingGrade {
+  const correctCount = pairs.filter((p, i) => pairMatches(p.right, given[i] ?? "")).length;
+  const correct = pairs.length > 0 && correctCount === pairs.length;
+  const earned = matchPartial
+    ? pairs.length
+      ? (points * correctCount) / pairs.length
+      : 0
+    : correct
+      ? points
+      : 0;
+  return { correct, earned, correctCount };
+}

@@ -28,7 +28,8 @@ import {
   type MediaKind,
   type PublicClassificationData,
 } from "@/lib/classification-question";
-import { answerMatches, containsMath } from "@/lib/math-answer";
+import { containsMath } from "@/lib/math-answer";
+import { fillBlankCorrect, gradeMatchingPairs } from "@/lib/quiz-grade-core";
 
 /** Child (leaf) types allowed inside a GROUP. */
 export const GROUP_CHILD_TYPES = [
@@ -199,8 +200,6 @@ export function groupAnswerKey(questionId: string, childId: string): string {
 
 // ─── Grading ──────────────────────────────────────────────────────────────────
 
-const norm = (s: string) => s.trim().toLowerCase();
-
 export interface LeafResult {
   childId: string;
   type: GroupChildType;
@@ -229,10 +228,8 @@ export function gradeLeaf(child: GroupChild, given: string[]): LeafResult {
 
   if (child.type === "FILL_BLANK") {
     const blanks = d.blanks ?? [];
-    // Same matcher as a top-level FILL_BLANK: math-aware, else case-insensitive.
-    const correct =
-      blanks.length > 0 &&
-      blanks.every((b, i) => b.accept.some((x) => answerMatches(x, given[i] ?? "")));
+    // Same matcher as a top-level FILL_BLANK (shared, math-aware — D-186/187).
+    const correct = fillBlankCorrect(blanks, given);
     return {
       ...base,
       correct,
@@ -243,18 +240,10 @@ export function gradeLeaf(child: GroupChild, given: string[]): LeafResult {
 
   if (child.type === "MATCHING") {
     const pairs = d.pairs ?? [];
-    const correctCount = pairs.filter((p, i) => norm(given[i] ?? "") === norm(p.right)).length;
-    const allCorrect = pairs.length > 0 && correctCount === pairs.length;
-    const earned = d.matchPartial
-      ? pairs.length
-        ? (child.points * correctCount) / pairs.length
-        : 0
-      : allCorrect
-        ? child.points
-        : 0;
+    const { correct, earned } = gradeMatchingPairs(pairs, given, d.matchPartial, child.points);
     return {
       ...base,
-      correct: allCorrect,
+      correct,
       earned,
       correctPairs: pairs.map((p) => ({ left: p.left, right: p.right })),
     };

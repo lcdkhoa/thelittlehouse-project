@@ -1,7 +1,7 @@
 import { gradeChart, type ChartData, type ChartKind } from "@/lib/chart-question";
 import { gradeClassification, type ClassificationData } from "@/lib/classification-question";
 import { gradeGroup, groupAnswerKey, type GroupData, type LeafResult } from "@/lib/group-question";
-import { answerMatches } from "@/lib/math-answer";
+import { fillBlankCorrect, gradeMatchingPairs } from "@/lib/quiz-grade-core";
 
 /**
  * Pure per-question grading, shared by `/quiz/submit` (grades the whole quiz and
@@ -61,8 +61,6 @@ export function isChoiceType(type: string): boolean {
   return CHOICE_TYPES.has(type);
 }
 
-const norm = (s: string) => s.trim().toLowerCase();
-
 /**
  * Grade one question.
  *
@@ -88,9 +86,7 @@ export function gradeQuestion(
   // All-or-nothing for the question's points.
   if (q.type === "FILL_BLANK") {
     const blanks = data.blanks ?? [];
-    const correct =
-      blanks.length > 0 &&
-      blanks.every((b, i) => b.accept.some((x) => answerMatches(x, given[i] ?? "")));
+    const correct = fillBlankCorrect(blanks, given);
     return {
       questionId: q.id,
       correct,
@@ -106,18 +102,10 @@ export function gradeQuestion(
   // partial (per-pair credit) or all-or-nothing.
   if (q.type === "MATCHING") {
     const pairs = data.pairs ?? [];
-    const correctCount = pairs.filter((p, i) => norm(given[i] ?? "") === norm(p.right)).length;
-    const allCorrect = pairs.length > 0 && correctCount === pairs.length;
-    const earned = data.matchPartial
-      ? pairs.length
-        ? (q.points * correctCount) / pairs.length
-        : 0
-      : allCorrect
-        ? q.points
-        : 0;
+    const { correct, earned } = gradeMatchingPairs(pairs, given, data.matchPartial, q.points);
     return {
       questionId: q.id,
-      correct: allCorrect,
+      correct,
       earned,
       points: q.points,
       correctOptionIds: [],
