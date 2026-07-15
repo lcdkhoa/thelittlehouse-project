@@ -169,3 +169,94 @@ describe("VideoLessonPlayer — in-video checkpoint dialog", () => {
     await waitFor(() => expect(answerBtn).toBeEnabled());
   });
 });
+
+/** Serve several checkpoints, and always grade `/quiz/check` correct. */
+function mockQuizMulti(questions: Record<string, unknown>[]) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const u = String(url);
+      if (u.includes("/quiz/check")) {
+        return { ok: true, json: async () => ({ success: true, data: { correct: true } }) };
+      }
+      if (u.includes("/quiz/submit")) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { score: 100, passed: true, passingScore: 70 },
+          }),
+        };
+      }
+      if (u.includes("/quiz")) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { passingScore: 70, required: true, questions, userProgress: null },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: {} }) };
+    }),
+  );
+}
+
+/** Set the <video>'s clock and fire the timeupdate that drives the tick. */
+function seekTo(video: HTMLVideoElement, time: number, duration: number) {
+  Object.defineProperty(video, "currentTime", { value: time, configurable: true });
+  Object.defineProperty(video, "duration", { value: duration, configurable: true });
+  fireEvent.timeUpdate(video);
+}
+
+function choice(id: string, atSeconds: number, prompt: string) {
+  return {
+    id,
+    prompt,
+    type: "SINGLE_CHOICE",
+    points: 10,
+    atSeconds,
+    mediaUrl: null,
+    mediaKind: null,
+    data: null,
+    options: [
+      { id: `${id}-a`, text: `Đúng ${id}` },
+      { id: `${id}-b`, text: `Sai ${id}` },
+    ],
+  };
+}
+
+// The customer's report: only the first checkpoint fired at its second; every
+// later checkpoint popped up immediately after it was answered, ignoring its own
+// timestamp — because answering chained blindly to the next unanswered question.
+describe("VideoLessonPlayer — checkpoints fire at their own timestamp", () => {
+  it("does not open a later checkpoint until playback reaches its second", async () => {
+    mockQuizMulti([choice("q1", 60, "Câu một"), choice("q2", 120, "Câu hai")]);
+
+    const { container } = renderPlayer();
+    const video = container.querySelector("video") as HTMLVideoElement;
+    // play()/pause() aren't implemented in jsdom — the resumed controller needs them.
+    video.play = vi.fn(() => Promise.resolve());
+    video.pause = vi.fn();
+    await waitFor(() => expect(quizLoaded).toHaveBeenCalledWith(true));
+
+    // Reach 60s → Q1 opens, Q2 stays closed.
+    seekTo(video, 60, 300);
+    expect(await screen.findByText("Câu một")).toBeInTheDocument();
+    expect(screen.queryByText("Câu hai")).toBeNull();
+
+    // Answer Q1 correctly.
+    fireEvent.click(screen.getAllByRole("radio")[0]);
+    const answerBtn = screen.getByRole("button", { name: "Answer" });
+    await waitFor(() => expect(answerBtn).toBeEnabled());
+    fireEvent.click(answerBtn);
+
+    // Q1 closes — and Q2 must NOT cascade in (playback is still at 60s < 120s).
+    await waitFor(() => expect(screen.queryByText("Câu một")).toBeNull());
+    expect(screen.queryByText("Câu hai")).toBeNull();
+
+    // Only once playback reaches 120s does Q2 open.
+    seekTo(video, 120, 300);
+    expect(await screen.findByText("Câu hai")).toBeInTheDocument();
+  });
+});

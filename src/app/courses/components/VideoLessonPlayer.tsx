@@ -787,29 +787,47 @@ export default function VideoLessonPlayer({
     answeredRef.current = nextAnswered;
     setAnswered(nextAnswered);
 
-    const next = nextUnanswered(nextAnswered);
+    // Only chain straight to a question that is ALSO due right now: another
+    // checkpoint sharing this timestamp, or — at the video's end — any remaining
+    // question. A future checkpoint must NOT open here; the poll (`tick`) opens it
+    // when playback actually reaches its second. Chaining blindly through every
+    // unanswered question (the old `nextUnanswered`) is what made all later
+    // questions pop up one after another right after the first was answered.
+    const time = controllerRef.current?.getTime() ?? 0;
+    const atEnd = durationRef.current > 0 && time >= durationRef.current - 1;
+    const next =
+      questionsRef.current.find(
+        (q) =>
+          !nextAnswered.has(q.id) && (atEnd || (q.atSeconds != null && time >= q.atSeconds)),
+      ) ?? null;
+
     if (next) {
       setActiveQ(next);
       activeQRef.current = next;
-    } else {
-      if (requiredRef.current) {
-        void finalize().then((success) => {
-          if (success) {
-            setActiveQ(null);
-            activeQRef.current = null;
-            // Resume playback when the last checkpoint sat mid-video; at the
-            // end (finalize also runs from handleEnded) play() would restart.
-            const c = controllerRef.current;
-            if (c && durationRef.current > 0 && c.getTime() < durationRef.current - 1) {
-              c.play();
-            }
+      return;
+    }
+
+    // No further due questions. Grade as soon as EVERY question is answered
+    // (required quizzes); otherwise close the dialog and resume playback so the
+    // next checkpoint can trigger at its own timestamp.
+    const allAnswered = questionsRef.current.every((q) => nextAnswered.has(q.id));
+    if (requiredRef.current && allAnswered) {
+      void finalize().then((success) => {
+        if (success) {
+          setActiveQ(null);
+          activeQRef.current = null;
+          // Resume playback when the last checkpoint sat mid-video; at the
+          // end (finalize also runs from handleEnded) play() would restart.
+          const c = controllerRef.current;
+          if (c && durationRef.current > 0 && c.getTime() < durationRef.current - 1) {
+            c.play();
           }
-        });
-      } else {
-        setActiveQ(null);
-        activeQRef.current = null;
-        controllerRef.current?.play();
-      }
+        }
+      });
+    } else {
+      setActiveQ(null);
+      activeQRef.current = null;
+      controllerRef.current?.play();
     }
   };
 
