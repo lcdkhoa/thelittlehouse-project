@@ -56,6 +56,27 @@ vi.mock("better-auth", () => ({
   },
 }));
 
+// The real `magicLink` plugin buries `sendMagicLink` inside an endpoint-handler
+// closure (not on the returned plugin object), so it can't be reached the way
+// databaseHooks/emailAndPassword/emailVerification can. Stub just this one
+// plugin factory to capture its options directly, like `betterAuth` above;
+// leave admin/oneTimeToken/nextCookies real (they're inert without a live
+// request context, and we never exercise them here).
+const { capturedMagicLinkOptions } = vi.hoisted(() => ({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  capturedMagicLinkOptions: { current: null as any },
+}));
+vi.mock("better-auth/plugins", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("better-auth/plugins")>();
+  return {
+    ...actual,
+    magicLink: (options: unknown) => {
+      capturedMagicLinkOptions.current = options;
+      return { id: "magic-link" };
+    },
+  };
+});
+
 import { BRANDS, DEFAULT_BRAND_ID } from "@/brands/registry";
 
 beforeEach(() => {
@@ -310,6 +331,66 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
 
     await after({ userId: "u1" }, ctx);
     expect(mockGetLimitForTier).toHaveBeenCalledWith("free", expect.any(String));
+  });
+});
+
+describe("emailAndPassword.sendResetPassword / emailVerification.sendVerificationEmail / magicLink.sendMagicLink", () => {
+  it("sends the reset-password email on the resolved brand's origin", async () => {
+    const options = await loadAuthOptions();
+    const brand = BRANDS[DEFAULT_BRAND_ID];
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand, origin: "https://custom.brand.test" });
+    mockGetLocale.mockResolvedValue("en");
+
+    const sendResetPassword = (
+      options.emailAndPassword as {
+        sendResetPassword: (args: { user: { email: string }; url: string }) => Promise<void>;
+      }
+    ).sendResetPassword;
+
+    await sendResetPassword({ user: { email: "a@test.dev" }, url: "https://app.test/reset?t=x" });
+
+    expect(mockWithOrigin).toHaveBeenCalledWith(
+      "https://app.test/reset?t=x",
+      "https://custom.brand.test",
+    );
+    expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
+  });
+
+  it("sends the verification email using the caller's brand + locale", async () => {
+    const options = await loadAuthOptions();
+    const brand = BRANDS[DEFAULT_BRAND_ID];
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand, origin: null });
+    mockGetLocale.mockResolvedValue("vi");
+
+    const sendVerificationEmail = (
+      options.emailVerification as {
+        sendVerificationEmail: (args: { user: { email: string }; url: string }) => Promise<void>;
+      }
+    ).sendVerificationEmail;
+
+    await sendVerificationEmail({ user: { email: "a@test.dev" }, url: "https://app.test/verify?t=x" });
+
+    expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
+  });
+
+  it("falls back to the default brand and a null origin when brand resolution throws (out-of-request-scope)", async () => {
+    const options = await loadAuthOptions();
+    mockGetRequestBrandOrigin.mockRejectedValue(new Error("no request scope"));
+    mockGetLocale.mockResolvedValue("en");
+
+    void options; // magicLink options are captured separately (see mock above).
+    const sendMagicLink = (
+      capturedMagicLinkOptions.current as {
+        sendMagicLink: (args: { email: string; url: string }) => Promise<void>;
+      }
+    ).sendMagicLink;
+    expect(sendMagicLink).toBeDefined();
+
+    await sendMagicLink({ email: "a@test.dev", url: "https://app.test/magic?t=x" });
+
+    // withOrigin still gets called; the fallback path passes origin=null, not a throw.
+    expect(mockWithOrigin).toHaveBeenCalledWith("https://app.test/magic?t=x", null);
+    expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
   });
 });
 

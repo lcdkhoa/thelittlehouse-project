@@ -84,6 +84,34 @@ describe("vnpayProvider.verifyIpn", () => {
   });
 });
 
+describe("vnpayProvider.createPayment", () => {
+  const order = { orderCode: "ORDER123", planKey: "premium", interval: "MONTH", amount: 99000 };
+  const ctx = { returnUrl: "https://app.test/order", clientIp: "1.2.3.4" };
+
+  it("builds a redirect URL with amount x100, a well-formed signature, and the client IP", async () => {
+    const { redirectUrl } = await vnpayProvider.createPayment(order as never, ctx as never);
+    expect(redirectUrl.startsWith("https://pay.test?")).toBe(true);
+    const query = new URLSearchParams(redirectUrl.split("?")[1].replace(/\+/g, "%20"));
+    expect(query.get("vnp_Amount")).toBe("9900000"); // VNPay expects amount x100
+    expect(query.get("vnp_TxnRef")).toBe("ORDER123");
+    expect(query.get("vnp_IpAddr")).toBe("1.2.3.4");
+    expect(query.get("vnp_SecureHash")).toMatch(/^[0-9a-f]{128}$/);
+    // vnp_CreateDate must be a 14-digit yyyyMMddHHmmss timestamp.
+    expect(query.get("vnp_CreateDate")).toMatch(/^\d{14}$/);
+  });
+
+  it("signs the built params consistently, so verifyReturn on the same query accepts it", async () => {
+    // Round-trip: the query string createPayment emits must itself verify, since
+    // VNPay redirects the learner back with (a subset of) these exact params.
+    const { redirectUrl } = await vnpayProvider.createPayment(order as never, ctx as never);
+    const params = Object.fromEntries(
+      new URLSearchParams(redirectUrl.split("?")[1].replace(/\+/g, "%20")),
+    );
+    const recomputed = signVnpParams(params, SECRET);
+    expect(params.vnp_SecureHash).toBe(recomputed);
+  });
+});
+
 describe("vnpayProvider.verifyReturn", () => {
   it("mirrors the IPN validity/success rules", () => {
     const params: Record<string, string> = {

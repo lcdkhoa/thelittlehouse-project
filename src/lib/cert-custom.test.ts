@@ -104,4 +104,56 @@ describe("drawCustom", () => {
     );
     expect(Buffer.from(out.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
   });
+
+  it("embeds an uploaded PDF template (uploadType: pdf) as the background page", async () => {
+    // A real 1-page PDF, standing in for a teacher-uploaded PDF template.
+    // pdf-lib refuses to embed a page with no content stream, so draw something.
+    const template = await PDFDocument.create();
+    const templatePage = template.addPage([300, 200]);
+    templatePage.drawRectangle({ x: 0, y: 0, width: 300, height: 200, color: undefined });
+    const uploadBytes = await template.save();
+
+    const pdf = await newPdf();
+    const out = await drawCustom(
+      pdf,
+      { mode: "custom", uploadType: "pdf", uploadBytes, anchors },
+      data,
+    );
+    expect(Buffer.from(out.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
+    expect(pdf.getPageCount()).toBe(1);
+    const [page] = pdf.getPages();
+    expect(page.getWidth()).toBe(300);
+    expect(page.getHeight()).toBe(200);
+  });
+
+  it("skips drawing a field whose value is an empty string", async () => {
+    const pdf = await newPdf();
+    const uploadBytes = await generateQrPng("https://example.com/bg");
+    const emptyNameData: CertRenderData = { ...data, studentName: "" };
+    // Only the empty-string field is present; drawCustom must not throw when it
+    // silently skips the draw call for it.
+    const out = await drawCustom(
+      pdf,
+      {
+        mode: "custom",
+        uploadType: "image",
+        uploadBytes,
+        anchors: [anchors[0]], // studentName anchor
+      },
+      emptyNameData,
+    );
+    expect(Buffer.from(out.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
+  });
+
+  it("renders the completionDate field in Vietnamese when language is vi", async () => {
+    const pdf = await newPdf();
+    const uploadBytes = await generateQrPng("https://example.com/bg");
+    const viData: CertRenderData = { ...data, language: "vi" };
+    const out = await drawCustom(
+      pdf,
+      { mode: "custom", uploadType: "image", uploadBytes, anchors: [anchors[2]] }, // completionDate
+      viData,
+    );
+    expect(Buffer.from(out.subarray(0, 5)).toString("latin1")).toBe("%PDF-");
+  });
 });

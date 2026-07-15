@@ -86,4 +86,65 @@ describe("momoProvider.verifyReturn", () => {
     expect(r.success).toBe(true);
     expect(r.orderCode).toBe("ORDER123");
   });
+
+  it("rejects a tampered resultCode even with a valid signature over the original payload", () => {
+    // Signature is computed BEFORE tampering; a client that flips resultCode
+    // client-side after the redirect must never read as a paid success.
+    const p = successPayload();
+    p.signature = signMomo(buildIpnSignatureBase(p, ACCESS), SECRET);
+    p.resultCode = "1006";
+    const r = momoProvider.verifyReturn(p);
+    expect(r.valid).toBe(false);
+    expect(r.success).toBe(false);
+  });
+});
+
+describe("momoProvider.createPayment", () => {
+  const order = { orderCode: "ORDER123", planKey: "premium", interval: "MONTH", amount: 99000 };
+  const ctx = { ipnUrl: "https://app.test/api/payments/MOMO/ipn", returnUrl: "https://app.test/order" };
+
+  it("returns the gateway payUrl as redirectUrl on success", async () => {
+    const fetchMock = vi.fn(async () => ({
+      json: async () => ({ payUrl: "https://momo.test/pay/abc123" }),
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      const result = await momoProvider.createPayment(order as never, ctx);
+      expect(result).toEqual({ redirectUrl: "https://momo.test/pay/abc123" });
+      // Sanity-check the outbound request shape: JSON POST carrying a signature.
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe("https://momo.test/create");
+      const body = JSON.parse((init as RequestInit).body as string);
+      expect(body.orderId).toBe("ORDER123");
+      expect(body.amount).toBe("99000");
+      expect(body.signature).toMatch(/^[0-9a-f]{64}$/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("throws with the gateway's message when payUrl is missing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ json: async () => ({ message: "Invalid partner signature" }) })),
+    );
+    try {
+      await expect(momoProvider.createPayment(order as never, ctx)).rejects.toThrow(
+        "MoMo create failed: Invalid partner signature",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("falls back to a generic message when the gateway response carries neither payUrl nor message", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ json: async () => ({}) })));
+    try {
+      await expect(momoProvider.createPayment(order as never, ctx)).rejects.toThrow(
+        "MoMo create failed: no payUrl",
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

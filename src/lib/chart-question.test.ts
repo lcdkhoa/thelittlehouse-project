@@ -122,6 +122,59 @@ describe("gradeChart", () => {
     expect(r.correct).toBe(true);
   });
 
+  it("grades a labels-only chart by index, not by content", () => {
+    const chart = pieChart({ tasks: { values: false, labels: true } });
+    // Content-correct label ("A") placed in the wrong slot (index 1, where
+    // series[1]="B" belongs) must be graded wrong — labels-only is positional.
+    const given = [encodeChartAnswerPart({ label: "B" }), encodeChartAnswerPart({ label: "A" })];
+    const r = gradeChart(chart, given);
+    expect(r.totalCells).toBe(2);
+    expect(r.correct).toBe(false);
+    expect(r.correctCells).toBe(0);
+  });
+
+  it("matches labels case-insensitively and ignoring surrounding whitespace", () => {
+    const given = [
+      encodeChartAnswerPart({ label: "  a  ", values: [30] }),
+      encodeChartAnswerPart({ label: "B", values: [70] }),
+    ];
+    expect(gradeChart(pieChart(), given).correct).toBe(true);
+  });
+
+  it("grades a content-matched part whose label doesn't match any expected series as fully wrong for that series", () => {
+    const given = [
+      encodeChartAnswerPart({ label: "Nonexistent", values: [30] }),
+      encodeChartAnswerPart({ label: "B", values: [70] }),
+    ];
+    const r = gradeChart(pieChart(), given);
+    // Series "A" finds no matching given part (given=null): label + value both wrong.
+    expect(r.correctCells).toBe(2); // only B's label + value
+    expect(r.correct).toBe(false);
+  });
+
+  it("does not throw when fewer answer parts are given than series (missing index)", () => {
+    const chart = pieChart({ tasks: { values: true, labels: false } });
+    const r = gradeChart(chart, [encodeChartAnswerPart({ values: [30] })]); // series[1] missing
+    expect(r.totalCells).toBe(2);
+    expect(r.correctCells).toBe(1);
+    expect(r.correct).toBe(false);
+  });
+
+  it("does not throw and grades nothing correct when a raw entry is malformed JSON", () => {
+    const r = gradeChart(pieChart(), ["not json", "also not json"]);
+    expect(r.correct).toBe(false);
+    expect(r.correctCells).toBe(0);
+    expect(r.totalCells).toBe(4);
+  });
+
+  it("scores an empty series list as 0 fraction and not correct (no division-by-zero throw)", () => {
+    const empty = pieChart({ series: [] });
+    const r = gradeChart(empty, []);
+    expect(r.totalCells).toBe(0);
+    expect(r.correct).toBe(false);
+    expect(r.fraction).toBe(0);
+  });
+
   it("grades an AREA chart with one value per x-point", () => {
     const area: ChartData = {
       kind: "AREA",

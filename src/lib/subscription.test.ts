@@ -198,6 +198,35 @@ describe("expireDueSubscriptions", () => {
     prismaMock.user.findMany.mockResolvedValue([]);
     expect(await expireDueSubscriptions(new Date())).toBe(0);
   });
+
+  it("logs and skips a user whose transaction throws, but still expires the rest", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u-bad", tier: "premium", tierExpiresAt: new Date("2020-01-01") },
+      { id: "u-good", tier: "ultra", tierExpiresAt: new Date("2020-01-01") },
+    ]);
+    // $transaction is invoked once per due user in this loop; fail the first,
+    // succeed the second — a single bad row must never abort the whole sweep.
+    let call = 0;
+    prismaMock.$transaction.mockImplementation(async (fn: (tx: unknown) => unknown) => {
+      call++;
+      if (call === 1) throw new Error("db down");
+      return fn(prismaMock);
+    });
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+
+    const n = await expireDueSubscriptions(new Date("2026-07-06"));
+
+    expect(n).toBe(1);
+    expect(errSpy).toHaveBeenCalledWith(
+      expect.stringContaining("u-bad"),
+      expect.any(Error),
+    );
+    expect(refreshUserSessionCache).toHaveBeenCalledTimes(1);
+    expect(refreshUserSessionCache).toHaveBeenCalledWith("u-good");
+    expect(invalidateEntitlements).toHaveBeenCalledOnce();
+    errSpy.mockRestore();
+  });
 });
 
 describe("grantTierByAdmin", () => {

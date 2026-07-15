@@ -39,6 +39,48 @@ describe("getGradebookItems", () => {
     expect(items[0]).toMatchObject({ type: "ASSIGNMENT", assignmentId: "a1", max: 20 });
     expect(items[1]).toMatchObject({ type: "QUIZ", max: 100 });
   });
+
+  it("breaks a same-module tie by section sortOrder, sectionless lessons sorting first", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "in-section",
+        title: "In a section",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: { sortOrder: 0 },
+        assignment: null,
+      },
+      {
+        id: "no-section",
+        title: "No section",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+    ]);
+    const items = await getGradebookItems("c1");
+    // section?.sortOrder ?? -1 → a sectionless lesson (-1) sorts before section 0.
+    expect(items.map((i) => i.lessonId)).toEqual(["no-section", "in-section"]);
+  });
+
+  it("defaults an ASSIGNMENT lesson's max to 100 when its assignment config is missing", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "la",
+        title: "Unconfigured assignment",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+    ]);
+    const items = await getGradebookItems("c1");
+    expect(items[0]).toMatchObject({ assignmentId: null, max: 100 });
+  });
 });
 
 describe("buildGradebook", () => {
@@ -93,6 +135,116 @@ describe("buildGradebook", () => {
     const gb = await buildGradebook("c1");
     expect(gb.items).toEqual([]);
     expect(gb.students[0].cells).toEqual({});
+  });
+
+  it("returns no student rows but the real totalStudents when the page has no enrolled students", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "lq",
+        title: "Quiz",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+    ]);
+    prismaMock.enrollment.count.mockResolvedValue(5); // total is unaffected by the page filter
+    prismaMock.enrollment.findMany.mockResolvedValue([]); // this page/userIds slice is empty
+
+    const gb = await buildGradebook("c1", { skip: 100, take: 20 });
+    expect(gb.totalStudents).toBe(5);
+    expect(gb.students).toEqual([]);
+    // Short-circuits before touching quizAttempt/submission at all.
+    expect(prismaMock.quizAttempt.groupBy).not.toHaveBeenCalled();
+  });
+
+  it("skips the quizAttempt queries entirely for an assignment-only course", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "la",
+        title: "Assignment",
+        type: "ASSIGNMENT",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    prismaMock.enrollment.count.mockResolvedValue(1);
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
+    ]);
+    prismaMock.submission.findMany.mockResolvedValue([
+      { userId: "u1", assignmentId: "a1", grade: 40, status: "GRADED" },
+    ]);
+
+    const gb = await buildGradebook("c1");
+    expect(prismaMock.quizAttempt.groupBy).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.findMany).not.toHaveBeenCalled();
+    expect(gb.students[0].cells.la).toEqual({ score: 40, status: "GRADED" });
+  });
+
+  it("skips the submission query entirely for a quiz-only course", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "lq",
+        title: "Quiz",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+    ]);
+    prismaMock.enrollment.count.mockResolvedValue(1);
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
+    ]);
+    prismaMock.quizAttempt.groupBy.mockResolvedValue([]);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+
+    await buildGradebook("c1");
+    expect(prismaMock.submission.findMany).not.toHaveBeenCalled();
+  });
+
+  it("scopes the query by userIds, skip, and take when given", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([]);
+    prismaMock.enrollment.count.mockResolvedValue(3);
+    prismaMock.enrollment.findMany.mockResolvedValue([]);
+
+    await buildGradebook("c1", { userIds: ["u1", "u2"], skip: 10, take: 5 });
+
+    expect(prismaMock.enrollment.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { courseId: "c1", userId: { in: ["u1", "u2"] } },
+        skip: 10,
+        take: 5,
+      }),
+    );
+  });
+
+  it("blanks a QUIZ cell for a student with no attempt at all", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "lq",
+        title: "Quiz",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+    ]);
+    prismaMock.enrollment.count.mockResolvedValue(1);
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
+    ]);
+    prismaMock.quizAttempt.groupBy.mockResolvedValue([]); // never attempted
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells.lq).toEqual({ score: null, integrity: null, questionTimes: null });
   });
 
   // ── Proctoring reports (D-182) ──

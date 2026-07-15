@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  adminAuditLogsQuerySchema,
   adminBanSchema,
   adminOrdersQuerySchema,
   adminResetProgressSchema,
@@ -37,6 +38,7 @@ import {
   lessonNoteUpdateSchema,
   lessonProgressSchema,
   liveSessionSchema,
+  liveSessionUpdateSchema,
   moduleCreateSchema,
   moduleUnlockSchema,
   notificationBroadcastSchema,
@@ -44,8 +46,11 @@ import {
   notificationQuerySchema,
   planCreateSchema,
   planFeatureSetSchema,
+  proctorConfigSchema,
   questionDataSchema,
   questionsUseChart,
+  questionsUseClassification,
+  questionsUseGroup,
   questionsUseMedia,
   quizCheckSchema,
   quizSchema,
@@ -647,5 +652,425 @@ describe("questionsUseMedia / questionsUseChart", () => {
   it("detects any CHART question", () => {
     expect(questionsUseChart([{ type: "CHART" }])).toBe(true);
     expect(questionsUseChart([{ type: "SINGLE_CHOICE" }])).toBe(false);
+  });
+  it("detects a top-level CLASSIFICATION and one nested inside a GROUP", () => {
+    expect(questionsUseClassification([{ type: "CLASSIFICATION" }])).toBe(true);
+    expect(questionsUseClassification([{ type: "SINGLE_CHOICE" }])).toBe(false);
+    expect(
+      questionsUseClassification([
+        { type: "GROUP", data: { group: { children: [{ type: "CLASSIFICATION" }] } } },
+      ]),
+    ).toBe(true);
+    expect(
+      questionsUseClassification([{ type: "GROUP", data: { group: { children: [] } } }]),
+    ).toBe(false);
+  });
+  it("detects any GROUP question", () => {
+    expect(questionsUseGroup([{ type: "GROUP" }])).toBe(true);
+    expect(questionsUseGroup([{ type: "SINGLE_CHOICE" }])).toBe(false);
+  });
+});
+
+// ─── CHART: BAR / AREA branch coverage ─────────────────────────────────────────
+describe("questionDataSchema — BAR/AREA edge branches", () => {
+  it("rejects a BAR value that exceeds axis.max", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "BAR",
+          tasks: { values: true, labels: false },
+          axis: { max: 50, unit: "kg" },
+          series: [{ label: "A", values: [80] }],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("accepts a BAR value within axis.max, and within the default max=100 when axis is omitted", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "BAR",
+          tasks: { values: true, labels: false },
+          axis: { max: 100, unit: "kg" },
+          series: [{ label: "A", values: [80] }],
+        },
+      }),
+    ).toBe(true);
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "BAR",
+          tasks: { values: true, labels: false },
+          series: [{ label: "A", values: [90] }],
+        },
+      }),
+    ).toBe(true);
+  });
+  it("rejects a BAR series carrying more than 1 value", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "BAR",
+          tasks: { values: true, labels: false },
+          series: [{ label: "A", values: [10, 20] }],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("rejects a PIE series that does not carry exactly 1 value", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "PIE",
+          tasks: { values: true, labels: false },
+          series: [
+            { label: "A", values: [40, 10] },
+            { label: "B", values: [50] },
+          ],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("rejects a PIE with fewer than 2 series", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "PIE",
+          tasks: { values: true, labels: false },
+          series: [{ label: "A", values: [100] }],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("rejects an AREA chart with fewer than 2 series", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "AREA",
+          tasks: { values: true, labels: false },
+          xLabels: ["2020", "2021"],
+          series: [{ label: "A", values: [50, 50] }],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("rejects an AREA chart with fewer than 2 xLabels", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "AREA",
+          tasks: { values: true, labels: false },
+          xLabels: ["2020"],
+          series: [
+            { label: "A", values: [50] },
+            { label: "B", values: [50] },
+          ],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("rejects an AREA series whose value count doesn't match the xLabel count", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "AREA",
+          tasks: { values: true, labels: false },
+          xLabels: ["2020", "2021"],
+          series: [
+            { label: "A", values: [50] },
+            { label: "B", values: [50, 50] },
+          ],
+        },
+      }),
+    ).toBe(false);
+  });
+});
+
+// ─── CLASSIFICATION: cross-field rules ─────────────────────────────────────────
+describe("questionDataSchema — classification cross-field rules", () => {
+  const validClassification = {
+    categories: [
+      { id: "x", label: "X" },
+      { id: "y", label: "Y" },
+    ],
+    cards: [
+      { id: "c1", text: "1", categoryId: "x" },
+      { id: "c2", text: "2", categoryId: "y" },
+    ],
+  };
+  it("accepts a well-formed classification config", () => {
+    expect(ok(questionDataSchema, { classification: validClassification })).toBe(true);
+  });
+  it("rejects duplicate category ids", () => {
+    expect(
+      ok(questionDataSchema, {
+        classification: {
+          ...validClassification,
+          categories: [
+            { id: "x", label: "X" },
+            { id: "x", label: "X2" },
+          ],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("rejects duplicate card ids", () => {
+    expect(
+      ok(questionDataSchema, {
+        classification: {
+          ...validClassification,
+          cards: [
+            { id: "c1", text: "1", categoryId: "x" },
+            { id: "c1", text: "2", categoryId: "y" },
+          ],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("rejects a card referencing an unknown category", () => {
+    expect(
+      ok(questionDataSchema, {
+        classification: {
+          ...validClassification,
+          cards: [{ id: "c1", text: "1", categoryId: "zzz" }],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("rejects a card with neither text nor media", () => {
+    expect(
+      ok(questionDataSchema, {
+        classification: {
+          ...validClassification,
+          cards: [{ id: "c1", categoryId: "x" }],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("accepts a media-only card (no text)", () => {
+    expect(
+      ok(questionDataSchema, {
+        classification: {
+          ...validClassification,
+          cards: [
+            { id: "c1", categoryId: "x", mediaUrl: "https://x/i.png", mediaKind: "IMAGE" },
+            { id: "c2", text: "2", categoryId: "y" },
+          ],
+        },
+      }),
+    ).toBe(true);
+  });
+});
+
+// ─── GROUP: children + per-type child rules ────────────────────────────────────
+describe("questionDataSchema — GROUP children rules", () => {
+  const choiceChild = {
+    id: "ch1",
+    type: "SINGLE_CHOICE" as const,
+    prompt: "Q",
+    options: [{ text: "a", isCorrect: true }, { text: "b" }],
+  };
+  it("accepts a well-formed GROUP with a choice child", () => {
+    expect(ok(questionDataSchema, { group: { children: [choiceChild] } })).toBe(true);
+  });
+  it("rejects an empty children array", () => {
+    expect(ok(questionDataSchema, { group: { children: [] } })).toBe(false);
+  });
+  it("rejects more than 20 children", () => {
+    expect(
+      ok(questionDataSchema, { group: { children: Array(21).fill(choiceChild) } }),
+    ).toBe(false);
+  });
+  it("rejects a choice-type child with fewer than 2 options", () => {
+    expect(
+      ok(questionDataSchema, {
+        group: { children: [{ ...choiceChild, options: [{ text: "a" }] }] },
+      }),
+    ).toBe(false);
+  });
+  it("enforces FILL_BLANK marker/blank alignment on a GROUP child", () => {
+    expect(
+      ok(questionDataSchema, {
+        group: {
+          children: [
+            {
+              id: "ch2",
+              type: "FILL_BLANK",
+              prompt: "no markers",
+              data: { blanks: [{ accept: ["4"] }] },
+            },
+          ],
+        },
+      }),
+    ).toBe(false);
+    expect(
+      ok(questionDataSchema, {
+        group: {
+          children: [
+            {
+              id: "ch2",
+              type: "FILL_BLANK",
+              prompt: "2+2=<1>",
+              data: { blanks: [{ accept: ["4"] }] },
+            },
+          ],
+        },
+      }),
+    ).toBe(true);
+  });
+  it("requires at least 2 pairs for a MATCHING GROUP child", () => {
+    expect(
+      ok(questionDataSchema, {
+        group: {
+          children: [
+            {
+              id: "ch3",
+              type: "MATCHING",
+              prompt: "Q",
+              data: { pairs: [{ left: "a", right: "1" }] },
+            },
+          ],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("requires classification config for a CLASSIFICATION GROUP child", () => {
+    expect(
+      ok(questionDataSchema, {
+        group: { children: [{ id: "ch4", type: "CLASSIFICATION", prompt: "Q" }] },
+      }),
+    ).toBe(false);
+  });
+});
+
+// ─── quizSchema: CLASSIFICATION and GROUP top-level questions ─────────────────
+describe("quizSchema — CLASSIFICATION and GROUP question types", () => {
+  const validClassification = {
+    categories: [
+      { id: "x", label: "X" },
+      { id: "y", label: "Y" },
+    ],
+    cards: [
+      { id: "c1", text: "1", categoryId: "x" },
+      { id: "c2", text: "2", categoryId: "y" },
+    ],
+  };
+  it("requires a classification config for a CLASSIFICATION question", () => {
+    expect(
+      ok(quizSchema, { questions: [{ prompt: "Q", type: "CLASSIFICATION", data: {} }] }),
+    ).toBe(false);
+    expect(
+      ok(quizSchema, {
+        questions: [
+          { prompt: "Q", type: "CLASSIFICATION", data: { classification: validClassification } },
+        ],
+      }),
+    ).toBe(true);
+  });
+  it("requires at least 1 GROUP child", () => {
+    expect(ok(quizSchema, { questions: [{ prompt: "Q", type: "GROUP", data: {} }] })).toBe(false);
+    expect(
+      ok(quizSchema, {
+        questions: [
+          {
+            prompt: "Q",
+            type: "GROUP",
+            data: {
+              group: {
+                children: [
+                  {
+                    id: "ch1",
+                    type: "SINGLE_CHOICE",
+                    prompt: "Sub",
+                    options: [{ text: "a", isCorrect: true }, { text: "b" }],
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      }),
+    ).toBe(true);
+  });
+});
+
+// ─── Bank question: CLASSIFICATION / GROUP refine branches ────────────────────
+describe("bankQuestion schemas — CLASSIFICATION and GROUP branches", () => {
+  const validClassification = {
+    categories: [
+      { id: "x", label: "X" },
+      { id: "y", label: "Y" },
+    ],
+    cards: [
+      { id: "c1", text: "1", categoryId: "x" },
+      { id: "c2", text: "2", categoryId: "y" },
+    ],
+  };
+  it("create requires classification config for CLASSIFICATION type", () => {
+    expect(
+      ok(bankQuestionCreateSchema, { prompt: "Q", type: "CLASSIFICATION", data: {} }),
+    ).toBe(false);
+    expect(
+      ok(bankQuestionCreateSchema, {
+        prompt: "Q",
+        type: "CLASSIFICATION",
+        data: { classification: validClassification },
+      }),
+    ).toBe(true);
+  });
+  it("create requires at least 1 GROUP child", () => {
+    expect(ok(bankQuestionCreateSchema, { prompt: "Q", type: "GROUP", data: {} })).toBe(false);
+    expect(
+      ok(bankQuestionCreateSchema, {
+        prompt: "Q",
+        type: "GROUP",
+        data: { group: { children: [] } },
+      }),
+    ).toBe(false);
+  });
+  it("update re-validates CLASSIFICATION and GROUP when type + data are both present", () => {
+    expect(
+      ok(bankQuestionUpdateSchema, { type: "CLASSIFICATION", data: {} }),
+    ).toBe(false);
+    expect(
+      ok(bankQuestionUpdateSchema, { type: "GROUP", data: { group: { children: [] } } }),
+    ).toBe(false);
+  });
+  it("update re-validates on a bare `data` patch, because `type`+`options` both default under partial", () => {
+    // zod 4 still applies `.default("SINGLE_CHOICE")`/`.default([])` on `type`/
+    // `options` when the object is `.partial()`'d, so touching only `data` still
+    // makes both defined and the refine runs — falling through to the choice-type
+    // else-branch ("at least 2 options required") since options defaults to [].
+    expect(ok(bankQuestionUpdateSchema, { data: { classification: undefined } })).toBe(false);
+  });
+  it("update re-validates even a bare type change, because `options` defaults to [] under partial", () => {
+    expect(ok(bankQuestionUpdateSchema, { type: "CLASSIFICATION" })).toBe(false);
+  });
+  it("even a fully empty patch fails, since defaults synthesize SINGLE_CHOICE + 0 options", () => {
+    expect(ok(bankQuestionUpdateSchema, {})).toBe(false);
+  });
+});
+
+// ─── Misc partial / gating schemas ─────────────────────────────────────────────
+describe("liveSessionUpdateSchema / proctorConfigSchema / adminAuditLogsQuerySchema", () => {
+  it("live session update is fully partial", () => {
+    expect(ok(liveSessionUpdateSchema, {})).toBe(true);
+    expect(ok(liveSessionUpdateSchema, { title: "New title" })).toBe(true);
+  });
+  it("proctor config bounds awayGraceSeconds and pledgeText length", () => {
+    expect(
+      ok(proctorConfigSchema, { enabled: true, awayGraceSeconds: 30, pledgeText: "I pledge" }),
+    ).toBe(true);
+    expect(
+      ok(proctorConfigSchema, { enabled: true, awayGraceSeconds: 1, pledgeText: "I pledge" }),
+    ).toBe(false);
+    expect(
+      ok(proctorConfigSchema, { enabled: true, awayGraceSeconds: 30, pledgeText: "hi" }),
+    ).toBe(false);
+  });
+  it("admin audit-logs query preprocesses an empty action to undefined", () => {
+    const p = adminAuditLogsQuerySchema.parse({ action: "" });
+    expect(p.action).toBeUndefined();
+    expect(ok(adminAuditLogsQuerySchema, { action: "not_a_real_action" })).toBe(false);
   });
 });

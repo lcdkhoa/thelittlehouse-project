@@ -112,4 +112,201 @@ describe("parseDocxQuiz", () => {
     const r = await parseDocxQuiz(buf);
     expect(r.warnings).toContainEqual({ code: "noAnswer", params: { number: 1 } });
   });
+
+  it("falls back to inline bold/marker correctness when the question has no answer-key entry", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Pick the right one</p>
+      <p>A. wrong</p>
+      <p>*B. right</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([false, true]);
+    expect(r.warnings).not.toContainEqual({ code: "noAnswer", params: { number: 1 } });
+  });
+
+  it("warns answerOutOfRange for an answer-key letter with no matching option", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Two options only</p>
+      <p>A. one</p>
+      <p>B. two</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr><td>Câu 1</td><td>D</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.warnings).toContainEqual({ code: "answerOutOfRange", params: { number: 1 } });
+  });
+
+  it("warns ambiguousAnswer and keeps only the first letter for an 'hoặc'/slash answer", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Ambiguous key</p>
+      <p>A. one</p>
+      <p>B. two</p>
+      <p>C. three</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr><td>Câu 1</td><td>B hoặc C</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.warnings).toContainEqual({ code: "ambiguousAnswer", params: { number: 1 } });
+    expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([false, true, false]);
+  });
+
+  it("warns tooFewOptions for a choice question with fewer than 2 options, using a placeholder", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Only one option</p>
+      <p>A. lonely</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.warnings).toContainEqual({ code: "tooFewOptions", params: { number: 1 } });
+    expect(r.questions[0].options).toEqual([{ text: "lonely", isCorrect: false }]);
+  });
+
+  it("substitutes a placeholder option when a choice question has zero options at all", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: No options were typed here</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options).toEqual([{ text: "", isCorrect: false }]);
+  });
+
+  it("warns missingFillAnswer and emits a single empty-accept blank when the answer key omits the question", async () => {
+    html(`
+      <p>CÂU HỎI ĐIỀN KHUYẾT:</p>
+      <p>Câu 2: The sky is &lt;1&gt;.</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.warnings).toContainEqual({ code: "missingFillAnswer", params: { number: 2 } });
+    expect(r.questions[0].data?.blanks).toEqual([{ accept: [""] }]);
+  });
+
+  it("rewrites (n) markers to <n> and warns blankCountMismatch when the marker count is still off", async () => {
+    html(`
+      <p>CÂU HỎI ĐIỀN KHUYẾT:</p>
+      <p>Câu 2: The sky is (1) and the grass is (2).</p>
+      <p>ĐÁP ÁN:</p>
+      <p>CÂU HỎI ĐIỀN KHUYẾT:</p>
+      <p>Câu 2: blue</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    const q = r.questions[0];
+    // Only 1 accepted answer (1 blank) but the prompt carries 2 markers → mismatch.
+    expect(q.prompt).toContain("<1>");
+    expect(r.warnings).toContainEqual(
+      expect.objectContaining({ code: "blankCountMismatch", params: expect.objectContaining({ number: 2 }) }),
+    );
+  });
+
+  it("warns missingTfAnswer when a true/false question has no answer-key entry", async () => {
+    html(`
+      <p>CÂU HỎI ĐÚNG SAI:</p>
+      <p>Câu 3: No key</p>
+      <p>A. one</p>
+      <p>B. two</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.warnings).toContainEqual({ code: "missingTfAnswer", params: { number: 3 } });
+    // Every statement defaults to isCorrect:false when there's no answer to compare.
+    expect(r.questions[0].options.every((o) => o.isCorrect === false)).toBe(true);
+  });
+
+  it("warns tfCountMismatch when the answer count doesn't match the statement count", async () => {
+    html(`
+      <p>CÂU HỎI ĐÚNG SAI:</p>
+      <p>Câu 3: Mismatched count</p>
+      <p>A. one</p>
+      <p>B. two</p>
+      <p>C. three</p>
+      <p>ĐÁP ÁN:</p>
+      <p>CÂU HỎI ĐÚNG SAI:</p>
+      <p>Câu 3: Đúng, Sai</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.warnings).toContainEqual({
+      code: "tfCountMismatch",
+      params: { number: 3, statements: 3, answers: 2 },
+    });
+  });
+
+  it("warns tooFewOptions for a true/false question with fewer than 2 statements", async () => {
+    html(`
+      <p>CÂU HỎI ĐÚNG SAI:</p>
+      <p>Câu 3: Only one statement</p>
+      <p>A. alone</p>
+      <p>ĐÁP ÁN:</p>
+      <p>CÂU HỎI ĐÚNG SAI:</p>
+      <p>Câu 3: Đúng</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.warnings).toContainEqual({ code: "tooFewOptions", params: { number: 3 } });
+  });
+
+  it("parses a 3-pair answer table layout (Câu | Đáp án repeated across columns), skipping headers", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Q1</p>
+      <p>A. a1</p>
+      <p>B. b1</p>
+      <p>Câu 2: Q2</p>
+      <p>A. a2</p>
+      <p>B. b2</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr>
+        <td>Câu</td><td>Đáp án</td><td>Câu</td><td>Đáp án</td>
+      </tr><tr>
+        <td>Câu 1</td><td>A</td><td>Câu 2</td><td>B</td>
+      </tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([true, false]);
+    expect(r.questions[1].options.map((o) => o.isCorrect)).toEqual([false, true]);
+  });
+
+  it("extends a wrapped continuation line onto the prompt and onto the last option", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: What is the capital</p>
+      <p>of Vietnam?</p>
+      <p>A. Hanoi</p>
+      <p>the capital city</p>
+      <p>B. Hue</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr><td>Câu 1</td><td>A</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].prompt).toBe("What is the capital of Vietnam?");
+    expect(r.questions[0].options[0].text).toBe("Hanoi the capital city");
+  });
+
+  it("attaches an explanation line to the current question", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Q1</p>
+      <p>A. a</p>
+      <p>B. b</p>
+      <p>Giải thích: because reasons</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr><td>Câu 1</td><td>A</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].explanation).toBe("because reasons");
+  });
+
+  it("ignores prose answer lines while still in the answers/mc section (handled by the table instead)", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Q1</p>
+      <p>A. a</p>
+      <p>B. b</p>
+      <p>ĐÁP ÁN:</p>
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: this prose line is ignored for MC</p>
+      <table><tr><td>Câu 1</td><td>B</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([false, true]);
+  });
 });
