@@ -42,8 +42,7 @@ import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/Modern
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { QUESTION_TYPE_META } from "@/components/quiz/questionTypeMeta";
-import VideoSourceDialog, { type VideoSourceResult } from "@/components/Media/VideoSourceDialog";
-import AudioSourceDialog from "@/components/Media/AudioSourceDialog";
+import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -480,7 +479,7 @@ export default function LessonEditor({
     }
   };
 
-  const handleVideoChange = async (result: VideoSourceResult) => {
+  const handleVideoChange = async (result: MediaSourceResult) => {
     const newUrl = result.url;
     const newBunnyId = result.bunnyVideoId;
     setVideoUrl(newUrl);
@@ -1165,7 +1164,8 @@ export default function LessonEditor({
             />
           </Box>
 
-          <VideoSourceDialog
+          <MediaSourceDialog
+            mediaType="video"
             open={videoDialog}
             onClose={() => setVideoDialog(false)}
             initialUrl={videoUrl}
@@ -1216,12 +1216,13 @@ export default function LessonEditor({
             )}
           </Box>
 
-          <AudioSourceDialog
+          <MediaSourceDialog
+            mediaType="audio"
             open={audioDialog}
             onClose={() => setAudioDialog(false)}
             initialUrl={audioUrl}
             courseId={lesson.courseId}
-            onSelect={(u) => handleAudioChange(u)}
+            onSelect={(r) => handleAudioChange(r.url)}
           />
 
           <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1.5 }}>
