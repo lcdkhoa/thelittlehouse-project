@@ -1237,6 +1237,11 @@ export const vi = {
   teach: {
     title: "Giảng dạy",
     nav: { courses: "Khóa học", students: "Học viên" },
+    media: {
+      deleteBlocked: "Không thể xoá: tệp đang được dùng trong {count} bài học.",
+      deleteImageUnknown:
+        "Không kiểm tra được tệp ảnh có đang dùng trong nội dung bài giảng hay không. Bạn vẫn muốn xoá?",
+    },
     students: {
       title: "Quản lý Học viên",
       subtitle: "Theo dõi tiến độ của các học viên đang tham gia khóa học.",
@@ -2398,7 +2403,8 @@ export const vi = {
       tabLink: "Chèn liên kết",
       tabLibrary: "Video đã tải lên",
       libraryEmpty: "Chưa có video nào được tải lên",
-      libraryHint: "Các video bạn tải lên sẽ xuất hiện ở đây để bạn dùng lại mà không cần tải lên lần nữa.",
+      libraryHint:
+        "Các video bạn tải lên sẽ xuất hiện ở đây để bạn dùng lại mà không cần tải lên lần nữa.",
       librarySearch: "Tìm video của bạn…",
       libraryError: "Không thể tải danh sách video. Vui lòng thử lại.",
     },

@@ -1252,6 +1252,11 @@ export const en: Messages = {
   teach: {
     title: "Teaching",
     nav: { courses: "Courses", students: "Students" },
+    media: {
+      deleteBlocked: "Can't delete: this file is used in {count} lesson(s).",
+      deleteImageUnknown:
+        "We can't check whether this image is used inside lesson content. Delete anyway?",
+    },
     students: {
       title: "Students",
       subtitle: "Track learners progressing through your courses.",
@@ -2407,7 +2412,8 @@ export const en: Messages = {
       tabLink: "Insert link",
       tabLibrary: "Your uploads",
       libraryEmpty: "No uploaded videos yet",
-      libraryHint: "Videos you upload will show up here so you can reuse them without uploading again.",
+      libraryHint:
+        "Videos you upload will show up here so you can reuse them without uploading again.",
       librarySearch: "Search your videos…",
       libraryError: "Couldn't load your video library. Please try again.",
     },
