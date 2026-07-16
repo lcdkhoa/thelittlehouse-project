@@ -18,6 +18,7 @@ export const vi = {
     saving: "Đang lưu…",
     cancel: "Hủy",
     delete: "Xóa",
+    remove: "Gỡ bỏ",
     add: "Thêm",
     create: "Tạo",
     edit: "Chỉnh sửa",
@@ -982,6 +983,7 @@ export const vi = {
       noContent: "Khóa học này chưa có nội dung",
       noContentDetail: "Nội dung đang được cập nhật. Vui lòng quay lại sau.",
       noVideoSource: "Bài học video này chưa được liên kết nguồn phát.",
+      noAudioSource: "Bài học âm thanh này chưa được liên kết nguồn phát.",
       readingComingSoon: "Nội dung bài đọc sẽ sớm được cập nhật.",
       prevItem: "Bài trước",
       nextItem: "Bài tiếp",
@@ -999,6 +1001,7 @@ export const vi = {
       downloadCert: "Tải chứng chỉ ngay",
       type: {
         video: "Video",
+        audio: "Âm thanh",
         quiz: "Trắc nghiệm",
         discussion: "Thảo luận",
         reading: "Bài đọc",
@@ -1194,6 +1197,13 @@ export const vi = {
       fullscreenExited:
         "Đã tạm thoát toàn màn hình để hiển thị câu hỏi. Trả lời xong sẽ tự trở lại toàn màn hình.",
     },
+    audio: {
+      speed: "Tốc độ",
+      loop: "Lặp đoạn",
+      setA: "Đặt A",
+      setB: "Đặt B",
+      clearLoop: "Xóa lặp",
+    },
     settings: {
       title: "Cài đặt khóa học",
       done: "Hoàn tất",
@@ -1329,6 +1339,10 @@ export const vi = {
     lessonType: {
       reading: { label: "Bài đọc", desc: "Soạn thảo văn bản, chèn ảnh và định dạng phong phú." },
       video: { label: "Video", desc: "Tải video lên hoặc chèn liên kết từ YouTube/Vimeo." },
+      audio: {
+        label: "Âm thanh",
+        desc: "Tải file audio lên hoặc chèn liên kết trực tiếp; hỗ trợ câu hỏi giữa bài.",
+      },
       quiz: { label: "Trắc nghiệm", desc: "Câu hỏi tính điểm giúp đánh giá mức độ hiểu bài." },
       discussion: { label: "Thảo luận", desc: "Không gian mở để học viên cùng trao đổi." },
       assignment: {
@@ -1630,6 +1644,12 @@ export const vi = {
       videoQuestions: "Câu hỏi chèn trong video",
       videoQuestionsHint:
         "Tùy chọn. Câu hỏi sẽ tự động bật lên tại mốc thời gian quy định; học viên bắt buộc phải trả lời đúng để xem tiếp.",
+      audioSource: "Nguồn âm thanh",
+      addAudio: "Thêm âm thanh",
+      replaceAudio: "Thay âm thanh",
+      audioQuestions: "Câu hỏi chèn trong audio",
+      audioQuestionsHint:
+        "Tùy chọn. Câu hỏi sẽ tự động bật lên tại mốc thời gian quy định trong audio; học viên bắt buộc phải trả lời đúng để nghe tiếp.",
       discussionContent: "Nội dung dẫn dắt thảo luận",
       discussionInfo:
         "Tùy chọn. Soạn lời dẫn, nhúng tài liệu hoặc link khảo sát — nội dung này sẽ hiển thị phía trên khu vực bình luận.",
@@ -1796,6 +1816,7 @@ export const vi = {
         formula: "Công thức toán học",
         image: "Hình ảnh",
         video: "Video",
+        audio: "Âm thanh",
         removeMedia: "Xóa tệp đính kèm",
         videoDialogTitle: "Chèn video vào đề bài",
         videoInsert: "Chèn video",
@@ -2165,6 +2186,7 @@ export const vi = {
       co_teachers_per_course: "Số lượng trợ giảng hợp tác mỗi khóa",
       live_sessions: "Lên lịch và gửi lời nhắc phòng học trực tuyến",
       course_backup_restore: "Sao lưu & khôi phục khóa học",
+      audio_upload_max_mb: "Dung lượng tối đa mỗi file audio tải lên",
     },
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
     // an English key, never display text — always render it through here.
@@ -2176,6 +2198,7 @@ export const vi = {
       person: "người",
       question: "câu",
       student: "học viên",
+      MB: "MB",
     },
     gate: {
       privateCourse: "Nâng cấp để khóa học chỉ dành cho Khách mời (Chế độ Riêng tư)",
@@ -2340,6 +2363,15 @@ export const vi = {
       invalidUrl: "Đường dẫn bạn cung cấp không hợp lệ.",
       sourceDirect: "Tệp video trực tiếp",
       sourceEmbed: "Mã nhúng web (Embed URL)",
+    },
+    audio: {
+      title: "Nguồn âm thanh",
+      insert: "Dùng liên kết",
+      urlLabel: "Đường dẫn âm thanh",
+      invalidUrl: "Liên kết phải là tệp âm thanh trực tiếp (.mp3, .m4a, .wav, .ogg).",
+      uploadButton: "Tải tệp âm thanh lên",
+      uploading: "Đang tải lên…",
+      uploadError: "Không thể tải âm thanh lên. Vui lòng thử lại.",
     },
     textField: {
       togglePassword: "hiển thị/che giấu mật khẩu",

@@ -13,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
 
 // ─── GET /api/lessons/[id] ────────────────────────────────────────────────────
 // Lesson metadata (not the reading body — see /content). Drafts: owner/admin
-// only. videoUrl is withheld when the module is locked for a non-owner.
+// only. videoUrl/audioUrl are withheld when the module is locked for a non-owner.
 export async function GET(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -25,7 +25,11 @@ export async function GET(req: NextRequest, { params }: Params) {
     const lesson = await prisma.lesson.findUnique({ where: { id } });
     if (!lesson) return jsonError(404, "Lesson not found");
 
-    return jsonOk({ ...lesson, videoUrl: gate.lock.locked ? null : lesson.videoUrl });
+    return jsonOk({
+      ...lesson,
+      videoUrl: gate.lock.locked ? null : lesson.videoUrl,
+      audioUrl: gate.lock.locked ? null : lesson.audioUrl,
+    });
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]");
   }

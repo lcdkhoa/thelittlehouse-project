@@ -4,10 +4,10 @@ import { Box } from "@mui/material";
 import VideoEmbed from "@/components/content/VideoEmbed";
 
 /**
- * Renders the image/video attached to a quiz prompt, answer, or matching card
- * (quiz_media, D-140). Shared by the course player (QuizRunner) and MatchingField
- * so media renders identically everywhere. Accepts the flat DB shape
- * ({ mediaUrl, mediaKind }) or the nested one ({ url, kind }).
+ * Renders the image/video/audio attached to a quiz prompt, answer, or matching
+ * card (quiz_media, D-140; AUDIO added D-192). Shared by the course player
+ * (QuizRunner) and MatchingField so media renders identically everywhere. Accepts
+ * the flat DB shape ({ mediaUrl, mediaKind }) or the nested one ({ url, kind }).
  */
 export default function QuizFieldMedia({
   media,
@@ -31,7 +31,15 @@ export default function QuizFieldMedia({
     | undefined;
   const url = m?.url ?? m?.mediaUrl;
   const kind = m?.kind ?? m?.mediaKind;
-  if (!url || (kind !== "IMAGE" && kind !== "VIDEO")) return null;
+  if (!url || (kind !== "IMAGE" && kind !== "VIDEO" && kind !== "AUDIO")) return null;
+
+  if (kind === "AUDIO") {
+    return (
+      <Box sx={{ my: 0.75 }}>
+        <audio controls preload="metadata" src={url} style={{ width: "100%" }} />
+      </Box>
+    );
+  }
 
   if (kind === "VIDEO") {
     // Zero VideoEmbed's default figure margins so it sits tight in quiz layouts.

@@ -105,6 +105,7 @@ function makeLesson(overrides: Partial<PlayerLesson> = {}): PlayerLesson {
     optional: false,
     estimatedMinutes: 5,
     videoUrl: null,
+    audioUrl: null,
     completionRule: "MANUAL",
     completionThreshold: null,
     completionEnforced: true,
@@ -232,6 +233,29 @@ describe("LessonPane", () => {
     expect(
       screen.getByText("This video lesson has no video source yet."),
     ).toBeInTheDocument();
+  });
+
+  it("renders the player and note composer for an AUDIO lesson with a source", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({ type: "AUDIO", audioUrl: "https://media.example.com/a.mp3" })}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByTestId("video-lesson-player")).toBeInTheDocument();
+    expect(screen.getByTestId("video-note-composer")).toBeInTheDocument();
+  });
+
+  it("shows a no-audio-source note for an AUDIO lesson without a url", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({ type: "AUDIO", audioUrl: null })}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByText("This audio lesson has no audio source yet.")).toBeInTheDocument();
   });
 
   it("renders the QuizRunner and quiz completion hint for a non-completed QUIZ lesson", () => {

@@ -255,6 +255,17 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Authoring,
   },
+  // Max size (MB) of a single audio file a teacher may upload for an AUDIO
+  // lesson or a quiz audio attachment (D-192). free 10 / premium 50 / ultra 200.
+  // Resolved on the course-OWNER tier for course-scoped uploads, actor tier for
+  // question-bank uploads. Direct-link audio (no upload) is never gated.
+  audio_upload_max_mb: {
+    key: "audio_upload_max_mb",
+    type: "number",
+    default: 10,
+    unit: "MB",
+    category: FeatureCategory.Authoring,
+  },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;

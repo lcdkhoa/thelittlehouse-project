@@ -388,3 +388,25 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
     expect(screen.queryByText("Câu một")).toBeNull();
   });
 });
+
+describe("audio media (D-192)", () => {
+  it("renders an <audio> element when mediaTag=audio", () => {
+    mockQuiz(choice("q1", 10, "Câu một"));
+    const { container } = renderWithProviders(
+      <VideoLessonPlayer
+        lessonId="l1"
+        url="https://media.example.com/audio/a.mp3"
+        title="Listening 1"
+        watchThresholdPct={90}
+        watchEnforced={false}
+        completed={false}
+        isAuthenticated
+        preview={false}
+        onWatchedEnough={vi.fn()}
+        mediaTag="audio"
+      />,
+    );
+    expect(container.querySelector("audio")).toBeTruthy();
+    expect(container.querySelector("video")).toBeNull();
+  });
+});

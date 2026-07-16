@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  LESSON_TYPES,
+  MEDIA_KINDS,
   adminAuditLogsQuerySchema,
   adminBanSchema,
   adminOrdersQuerySchema,
@@ -661,9 +663,9 @@ describe("questionsUseMedia / questionsUseChart", () => {
         { type: "GROUP", data: { group: { children: [{ type: "CLASSIFICATION" }] } } },
       ]),
     ).toBe(true);
-    expect(
-      questionsUseClassification([{ type: "GROUP", data: { group: { children: [] } } }]),
-    ).toBe(false);
+    expect(questionsUseClassification([{ type: "GROUP", data: { group: { children: [] } } }])).toBe(
+      false,
+    );
   });
   it("detects any GROUP question", () => {
     expect(questionsUseGroup([{ type: "GROUP" }])).toBe(true);
@@ -877,9 +879,9 @@ describe("questionDataSchema — GROUP children rules", () => {
     expect(ok(questionDataSchema, { group: { children: [] } })).toBe(false);
   });
   it("rejects more than 20 children", () => {
-    expect(
-      ok(questionDataSchema, { group: { children: Array(21).fill(choiceChild) } }),
-    ).toBe(false);
+    expect(ok(questionDataSchema, { group: { children: Array(21).fill(choiceChild) } })).toBe(
+      false,
+    );
   });
   it("rejects a choice-type child with fewer than 2 options", () => {
     expect(
@@ -956,9 +958,9 @@ describe("quizSchema — CLASSIFICATION and GROUP question types", () => {
     ],
   };
   it("requires a classification config for a CLASSIFICATION question", () => {
-    expect(
-      ok(quizSchema, { questions: [{ prompt: "Q", type: "CLASSIFICATION", data: {} }] }),
-    ).toBe(false);
+    expect(ok(quizSchema, { questions: [{ prompt: "Q", type: "CLASSIFICATION", data: {} }] })).toBe(
+      false,
+    );
     expect(
       ok(quizSchema, {
         questions: [
@@ -1007,9 +1009,9 @@ describe("bankQuestion schemas — CLASSIFICATION and GROUP branches", () => {
     ],
   };
   it("create requires classification config for CLASSIFICATION type", () => {
-    expect(
-      ok(bankQuestionCreateSchema, { prompt: "Q", type: "CLASSIFICATION", data: {} }),
-    ).toBe(false);
+    expect(ok(bankQuestionCreateSchema, { prompt: "Q", type: "CLASSIFICATION", data: {} })).toBe(
+      false,
+    );
     expect(
       ok(bankQuestionCreateSchema, {
         prompt: "Q",
@@ -1029,12 +1031,10 @@ describe("bankQuestion schemas — CLASSIFICATION and GROUP branches", () => {
     ).toBe(false);
   });
   it("update re-validates CLASSIFICATION and GROUP when type + data are both present", () => {
-    expect(
-      ok(bankQuestionUpdateSchema, { type: "CLASSIFICATION", data: {} }),
-    ).toBe(false);
-    expect(
-      ok(bankQuestionUpdateSchema, { type: "GROUP", data: { group: { children: [] } } }),
-    ).toBe(false);
+    expect(ok(bankQuestionUpdateSchema, { type: "CLASSIFICATION", data: {} })).toBe(false);
+    expect(ok(bankQuestionUpdateSchema, { type: "GROUP", data: { group: { children: [] } } })).toBe(
+      false,
+    );
   });
   it("update re-validates on a bare `data` patch, because `type`+`options` both default under partial", () => {
     // zod 4 still applies `.default("SINGLE_CHOICE")`/`.default([])` on `type`/
@@ -1064,13 +1064,36 @@ describe("liveSessionUpdateSchema / proctorConfigSchema / adminAuditLogsQuerySch
     expect(
       ok(proctorConfigSchema, { enabled: true, awayGraceSeconds: 1, pledgeText: "I pledge" }),
     ).toBe(false);
-    expect(
-      ok(proctorConfigSchema, { enabled: true, awayGraceSeconds: 30, pledgeText: "hi" }),
-    ).toBe(false);
+    expect(ok(proctorConfigSchema, { enabled: true, awayGraceSeconds: 30, pledgeText: "hi" })).toBe(
+      false,
+    );
   });
   it("admin audit-logs query preprocesses an empty action to undefined", () => {
     const p = adminAuditLogsQuerySchema.parse({ action: "" });
     expect(p.action).toBeUndefined();
     expect(ok(adminAuditLogsQuerySchema, { action: "not_a_real_action" })).toBe(false);
+  });
+});
+
+describe("audio validation (D-192)", () => {
+  it("LESSON_TYPES includes AUDIO", () => {
+    expect(LESSON_TYPES).toContain("AUDIO");
+  });
+  it("MEDIA_KINDS includes AUDIO", () => {
+    expect(MEDIA_KINDS).toContain("AUDIO");
+  });
+  it("lessonCreateSchema accepts an audioUrl", () => {
+    expect(
+      ok(lessonCreateSchema, {
+        title: "Listening 1",
+        type: "AUDIO",
+        audioUrl: "https://media.example.com/audio/a.mp3",
+      }),
+    ).toBe(true);
+  });
+  it("lessonCreateSchema rejects a non-URL audioUrl", () => {
+    expect(ok(lessonCreateSchema, { title: "x", type: "AUDIO", audioUrl: "not-a-url" })).toBe(
+      false,
+    );
   });
 });

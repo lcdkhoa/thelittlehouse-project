@@ -225,3 +225,37 @@ describe("getObjectText", () => {
     await expect(getObjectText("k")).rejects.toThrow("boom");
   });
 });
+
+describe("audio helpers (D-192)", () => {
+  it("publicUrlFor joins the public base and key without a double slash", async () => {
+    process.env.CLOUDFLARE_R2_PUBLIC_URL = "https://media.example.com";
+    const { publicUrlFor } = await import("./cloudflare-bucket");
+    expect(publicUrlFor("courses/c1/audio/abc.mp3")).toBe(
+      "https://media.example.com/courses/c1/audio/abc.mp3",
+    );
+  });
+
+  it("publicUrlFor tolerates a trailing slash on the base and a leading slash on the key", async () => {
+    process.env.CLOUDFLARE_R2_PUBLIC_URL = "https://media.example.com/";
+    const { publicUrlFor } = await import("./cloudflare-bucket");
+    expect(publicUrlFor("/audio/u1/x.mp3")).toBe("https://media.example.com/audio/u1/x.mp3");
+  });
+
+  it("publicUrlFor throws when the public base is unset", async () => {
+    delete process.env.CLOUDFLARE_R2_PUBLIC_URL;
+    const { publicUrlFor } = await import("./cloudflare-bucket");
+    expect(() => publicUrlFor("k")).toThrow(/CLOUDFLARE_R2_PUBLIC_URL/);
+  });
+
+  it("buildAudioKey scopes to the course when courseId is given", async () => {
+    const { buildAudioKey } = await import("./cloudflare-bucket");
+    const key = buildAudioKey({ courseId: "c1", userId: "u1", ext: "mp3" });
+    expect(key).toMatch(/^courses\/c1\/audio\/[a-z0-9]+\.mp3$/);
+  });
+
+  it("buildAudioKey scopes to the user when no courseId (bank)", async () => {
+    const { buildAudioKey } = await import("./cloudflare-bucket");
+    const key = buildAudioKey({ userId: "u1", ext: "m4a" });
+    expect(key).toMatch(/^audio\/u1\/[a-z0-9]+\.m4a$/);
+  });
+});

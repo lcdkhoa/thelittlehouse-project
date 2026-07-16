@@ -42,6 +42,7 @@ import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { QUESTION_TYPE_META } from "@/components/quiz/questionTypeMeta";
 import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
+import AudioSourceDialog from "@/components/Media/AudioSourceDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -76,6 +77,7 @@ interface LessonData {
   optional: boolean;
   estimatedMinutes: number | null;
   videoUrl: string | null;
+  audioUrl: string | null;
   completionRule: string;
   completionThreshold: number | null;
   completionEnforced: boolean;
@@ -101,6 +103,8 @@ export default function LessonEditor({
   const [minutes, setMinutes] = useState(lesson.estimatedMinutes?.toString() ?? "");
   const [videoUrl, setVideoUrl] = useState(lesson.videoUrl ?? "");
   const [videoDialog, setVideoDialog] = useState(false);
+  const [audioUrl, setAudioUrl] = useState(lesson.audioUrl ?? "");
+  const [audioDialog, setAudioDialog] = useState(false);
   const [completionRule, setCompletionRule] = useState(lesson.completionRule);
   const [completionThreshold, setCompletionThreshold] = useState(
     lesson.completionThreshold?.toString() ?? "",
@@ -387,6 +391,11 @@ export default function LessonEditor({
       if (savedVideoUrl !== lesson.videoUrl) changes.push("videoUrl");
     }
 
+    if (type === "AUDIO") {
+      const savedAudioUrl = audioUrl || null;
+      if (savedAudioUrl !== lesson.audioUrl) changes.push("audioUrl");
+    }
+
     if (!optional) {
       if (type === "QUIZ") {
         if (initialPassingScore !== null && passingScore !== initialPassingScore) {
@@ -439,6 +448,7 @@ export default function LessonEditor({
           optional,
           estimatedMinutes: minutes ? Number(minutes) : null,
           videoUrl: type === "VIDEO" ? videoUrl || null : null,
+          audioUrl: type === "AUDIO" ? audioUrl || null : null,
           sectionId: sectionId || null,
           completionRule: rule,
           completionThreshold:
@@ -472,6 +482,38 @@ export default function LessonEditor({
           optional,
           estimatedMinutes: minutes ? Number(minutes) : null,
           videoUrl: newUrl || null,
+          sectionId: sectionId || null,
+          completionRule: rule,
+          completionThreshold:
+            ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
+          completionEnforced,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
+      snackbar.success(t("teach.lesson.saved"));
+      router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAudioChange = async (newUrl: string) => {
+    setAudioUrl(newUrl);
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/lessons/${lesson.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          type,
+          optional,
+          estimatedMinutes: minutes ? Number(minutes) : null,
+          audioUrl: newUrl || null,
           sectionId: sectionId || null,
           completionRule: rule,
           completionThreshold:
@@ -1114,6 +1156,57 @@ export default function LessonEditor({
               title={t("teach.lesson.videoQuestionsHint")}
               variant="help"
               ariaLabel={t("teach.lesson.videoQuestions")}
+            />
+          </Stack>
+          <QuizEditor
+            lessonId={lesson.id}
+            videoMode
+            onDirtyChange={handleDirtyChange}
+            onStats={handleQuizStats}
+            onRequiredChange={handleQuizRequired}
+            autosaveEnabled={autosaveOn}
+            autosaveIntervalSec={autosave.intervalSec}
+          />
+        </>
+      ) : type === "AUDIO" ? (
+        <>
+          <Box sx={{ mb: 4, maxWidth: 640 }}>
+            <Typography variant="h5" sx={{ mb: 1.5 }}>
+              {t("teach.lesson.audioSource")}
+            </Typography>
+            {audioUrl ? (
+              <Stack spacing={1}>
+                <audio controls src={audioUrl} style={{ width: "100%" }} />
+                <Stack direction="row" spacing={1}>
+                  <Button size="small" onClick={() => setAudioDialog(true)}>
+                    {t("teach.lesson.replaceAudio")}
+                  </Button>
+                  <Button size="small" color="error" onClick={() => handleAudioChange("")}>
+                    {t("common.remove")}
+                  </Button>
+                </Stack>
+              </Stack>
+            ) : (
+              <Button variant="outlined" onClick={() => setAudioDialog(true)}>
+                {t("teach.lesson.addAudio")}
+              </Button>
+            )}
+          </Box>
+
+          <AudioSourceDialog
+            open={audioDialog}
+            onClose={() => setAudioDialog(false)}
+            initialUrl={audioUrl}
+            courseId={lesson.courseId}
+            onSelect={(u) => handleAudioChange(u)}
+          />
+
+          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1.5 }}>
+            <Typography variant="h5">{t("teach.lesson.audioQuestions")}</Typography>
+            <ModernHelpTooltip
+              title={t("teach.lesson.audioQuestionsHint")}
+              variant="help"
+              ariaLabel={t("teach.lesson.audioQuestions")}
             />
           </Stack>
           <QuizEditor

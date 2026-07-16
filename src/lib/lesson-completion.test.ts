@@ -13,6 +13,7 @@ describe("rulesForType", () => {
   it("returns the ordered rule set per lesson type", () => {
     expect(rulesForType("READING")).toEqual(["MANUAL", "SCROLL_END", "MIN_TIME"]);
     expect(rulesForType("VIDEO")).toEqual(["MANUAL", "WATCH_END"]);
+    expect(rulesForType("AUDIO")).toEqual(["MANUAL", "WATCH_END"]);
     expect(rulesForType("QUIZ")).toEqual(["PASS_QUIZ"]);
     expect(rulesForType("ASSIGNMENT")).toEqual(["SUBMIT_ASSIGNMENT"]);
   });

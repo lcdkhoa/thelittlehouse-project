@@ -20,6 +20,7 @@ export const en: Messages = {
     saving: "Saving…",
     cancel: "Cancel",
     delete: "Delete",
+    remove: "Remove",
     add: "Add",
     create: "Create",
     edit: "Edit",
@@ -996,6 +997,7 @@ export const en: Messages = {
       noContent: "This course has no content yet",
       noContentDetail: "This course has no content yet. Please check back later.",
       noVideoSource: "This video lesson has no video source yet.",
+      noAudioSource: "This audio lesson has no audio source yet.",
       readingComingSoon: "Reading content will be available soon.",
       prevItem: "Previous item",
       nextItem: "Next item",
@@ -1013,6 +1015,7 @@ export const en: Messages = {
       downloadCert: "Download certificate",
       type: {
         video: "Video",
+        audio: "Audio",
         quiz: "Quiz",
         discussion: "Discussion",
         reading: "Reading",
@@ -1209,6 +1212,13 @@ export const en: Messages = {
       fullscreenExited:
         "Exited fullscreen to show the question. You'll return to fullscreen after you answer.",
     },
+    audio: {
+      speed: "Speed",
+      loop: "Loop",
+      setA: "Set A",
+      setB: "Set B",
+      clearLoop: "Clear loop",
+    },
     settings: {
       title: "Course settings",
       done: "Done",
@@ -1345,6 +1355,10 @@ export const en: Messages = {
     lessonType: {
       reading: { label: "Reading", desc: "Text, images and callouts in the block editor." },
       video: { label: "Video", desc: "Embed a YouTube/Vimeo link or upload a video." },
+      audio: {
+        label: "Audio",
+        desc: "Upload an audio file or paste a direct link; supports in-audio questions.",
+      },
       quiz: { label: "Quiz", desc: "Graded questions that check understanding." },
       discussion: { label: "Discussion", desc: "A thread for learners to discuss." },
       assignment: {
@@ -1645,6 +1659,12 @@ export const en: Messages = {
       videoQuestions: "In-video questions",
       videoQuestionsHint:
         "Optional. Questions with a timestamp pop up at that moment in the video (YouTube, Vimeo or uploaded); the learner must pass them to complete.",
+      audioSource: "Audio source",
+      addAudio: "Add audio",
+      replaceAudio: "Replace audio",
+      audioQuestions: "In-audio questions",
+      audioQuestionsHint:
+        "Optional. Questions with a timestamp pop up at that moment in the audio; the learner must pass them to complete.",
       discussionContent: "Discussion content",
       discussionInfo:
         "Optional. Write an intro, embed content, or paste a survey link — it appears above the discussion area for learners. The chat area still shows below.",
@@ -1812,6 +1832,7 @@ export const en: Messages = {
         formula: "Formula / equation",
         image: "Image",
         video: "Video",
+        audio: "Audio",
         removeMedia: "Remove media",
         videoDialogTitle: "Insert video",
         videoInsert: "Insert video",
@@ -2176,6 +2197,7 @@ export const en: Messages = {
       co_teachers_per_course: "Co-teachers per course",
       live_sessions: "Schedule live sessions",
       course_backup_restore: "Course backup & restore",
+      audio_upload_max_mb: "Max size per uploaded audio file",
     },
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
     // an English key, never display text — always render it through here.
@@ -2187,6 +2209,7 @@ export const en: Messages = {
       person: "people",
       question: "questions",
       student: "students",
+      MB: "MB",
     },
     gate: {
       privateCourse: "Upgrade to make a course Private",
@@ -2349,6 +2372,15 @@ export const en: Messages = {
       invalidUrl: "URL is not valid.",
       sourceDirect: "Direct video",
       sourceEmbed: "Embed URL",
+    },
+    audio: {
+      title: "Audio source",
+      insert: "Use link",
+      urlLabel: "Audio URL",
+      invalidUrl: "Link must be a direct audio file (.mp3, .m4a, .wav, .ogg).",
+      uploadButton: "Upload audio file",
+      uploading: "Uploading…",
+      uploadError: "Couldn't upload the audio. Please try again.",
     },
     textField: {
       togglePassword: "show/hide password",

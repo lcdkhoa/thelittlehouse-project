@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
+import AudioControls, { type AbLoop } from "./AudioControls";
 import { encodeChartAnswerPart } from "@/lib/chart-question";
 import { groupAnswerKey } from "@/lib/group-question";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -183,6 +184,7 @@ export default function VideoLessonPlayer({
   onWatchedEnough,
   onRequiredQuizChange,
   onControllerReady,
+  mediaTag = "video",
 }: {
   lessonId: string;
   url: string;
@@ -199,10 +201,15 @@ export default function VideoLessonPlayer({
   onRequiredQuizChange?: (hasRequiredQuiz: boolean) => void;
   /** Hands playback controls to the parent (null on teardown) — D-145 notes. */
   onControllerReady?: (controls: PlayerControls | null) => void;
+  /** Render an <audio> element instead of <video> (AUDIO lessons, D-192). Default "video". */
+  mediaTag?: "video" | "audio";
 }) {
   const router = useRouter();
   const { t } = useTranslation();
-  const kind = kindOf(url);
+  // AUDIO lessons drive playback through a plain <audio> element, which exposes
+  // the same native media API as the "direct" video branch — so the whole
+  // checkpoint/anti-seek/notes engine below is reused unchanged (D-192).
+  const kind: VideoKind = mediaTag === "audio" ? "direct" : kindOf(url);
 
   // Strict playback: block forward seeks past the furthest genuinely watched
   // point. Off for teacher preview and once the lesson is complete.
@@ -213,7 +220,9 @@ export default function VideoLessonPlayer({
   }, [strict]);
 
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
+  // Both <video> and <audio> are HTMLMediaElement — one ref serves the direct
+  // (video) and audio branches (currentTime/duration/play/pause all resolve).
+  const videoRef = useRef<HTMLMediaElement | null>(null);
   const controllerRef = useRef<Controller | null>(null);
 
   // Keep the latest callback without re-running the player setup effect.
@@ -256,6 +265,14 @@ export default function VideoLessonPlayer({
   const durationRef = useRef(0);
   const [seekBlocked, setSeekBlocked] = useState(false);
   const seekBlockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // A-B segment loop (audio only, D-192). Owned here so the long-lived tick can
+  // read the latest A/B via a ref and seek back to A when playback passes B.
+  const [abLoop, setAbLoop] = useState<AbLoop | null>(null);
+  const abLoopRef = useRef(abLoop);
+  useEffect(() => {
+    abLoopRef.current = abLoop;
+  }, [abLoop]);
 
   // ── Fullscreen ↔ checkpoint dialog (z-index/top-layer) ──
   // The browser paints a fullscreen video in the "top layer", ABOVE every
@@ -449,6 +466,15 @@ export default function VideoLessonPlayer({
       // Questions gate completion only when the quiz is marked required.
       const gated = qs.length > 0 && requiredRef.current;
       if (duration > 0) durationRef.current = duration;
+
+      // A-B loop (audio, D-192): once playback passes B, jump back to A. This is
+      // a backward seek, so it never advances the anti-seek marker below.
+      const loop = abLoopRef.current;
+      if (loop && loop.b != null && time >= loop.b) {
+        controllerRef.current?.seekTo(loop.a);
+        lastTimeRef.current = loop.a;
+        return;
+      }
 
       // Anti-seek (D-143): only continuous playback advances the furthest-
       // watched marker; a forward jump past it (+grace) snaps back. Rewinding
@@ -928,7 +954,7 @@ export default function VideoLessonPlayer({
     <Box>
       {kind === "direct" ? (
         <Box
-          component="video"
+          component={mediaTag === "audio" ? "audio" : "video"}
           ref={videoRef}
           controls
           preload="metadata"
@@ -945,10 +971,14 @@ export default function VideoLessonPlayer({
           onEnded={handleEnded}
           sx={{
             width: "100%",
-            borderRadius: 3,
-            backgroundColor: "common.black",
-            border: (theme) =>
-              `1px solid rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`,
+            ...(mediaTag === "audio"
+              ? {}
+              : {
+                  borderRadius: 3,
+                  backgroundColor: "common.black",
+                  border: (theme) =>
+                    `1px solid rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`,
+                }),
           }}
         />
       ) : (
@@ -973,6 +1003,21 @@ export default function VideoLessonPlayer({
           <Box ref={hostRef} sx={{ position: "absolute", inset: 0 }} />
         </Box>
       )}
+
+      {mediaTag === "audio" ? (
+        <AudioControls
+          getTime={() => controllerRef.current?.getTime() ?? 0}
+          seekTo={(s) => controllerRef.current?.seekTo(s)}
+          setRate={(r) => {
+            if (videoRef.current) videoRef.current.playbackRate = r;
+          }}
+          loop={abLoop}
+          onSetA={(a) => setAbLoop({ a, b: null })}
+          onSetB={(b) => setAbLoop((prev) => (prev ? { ...prev, b } : { a: 0, b }))}
+          onClearLoop={() => setAbLoop(null)}
+          t={t}
+        />
+      ) : null}
 
       {seekBlocked ? (
         <ModernAlert severity="info" sx={{ mt: 2 }}>

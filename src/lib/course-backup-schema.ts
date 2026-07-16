@@ -86,6 +86,7 @@ const backupLessonSchema = z
     optional: z.boolean(),
     estimatedMinutes: z.number().int().positive().nullable(),
     videoUrl: z.string().nullable(),
+    audioUrl: z.string().nullable().optional(),
     completionRule: z.enum(COMPLETION_RULES),
     completionThreshold: z.number().int().positive().nullable(),
     completionEnforced: z.boolean(),

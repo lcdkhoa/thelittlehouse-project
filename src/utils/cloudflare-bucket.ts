@@ -1,10 +1,12 @@
-import { createHash } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 /**
  * Cloudflare R2 access helpers (S3-compatible API).
@@ -123,6 +125,44 @@ export async function objectExists(key: string): Promise<boolean> {
     }
     throw error;
   }
+}
+
+/**
+ * Public base for browser-fetchable media (audio, D-192). A Cloudflare-fronted
+ * public R2 domain → free egress + native HTTP Range (so `<audio>` seeking works).
+ */
+function requirePublicBase(): string {
+  const base = process.env.CLOUDFLARE_R2_PUBLIC_URL?.trim();
+  if (!base) {
+    throw new Error(
+      "Missing required environment variable: CLOUDFLARE_R2_PUBLIC_URL. Please add the public R2 domain to .env.local.",
+    );
+  }
+  return base.replace(/\/+$/, "");
+}
+
+/** Public GET URL for an object key served from the public R2 domain. */
+export function publicUrlFor(key: string): string {
+  return `${requirePublicBase()}/${key.replace(/^\/+/, "")}`;
+}
+
+/**
+ * Unguessable object key for an audio upload. Course-scoped when a courseId is
+ * given, else user/bank-scoped. The random id is the "unlisted URL" obscurity.
+ */
+export function buildAudioKey(opts: { courseId?: string; userId: string; ext: string }): string {
+  const id = randomUUID().replace(/-/g, "");
+  const folder = opts.courseId ? `courses/${opts.courseId}/audio` : `audio/${opts.userId}`;
+  return buildObjectKey(folder, `${id}.${opts.ext}`);
+}
+
+/** Presigned PUT URL for a direct client→R2 audio upload (10-minute expiry). */
+export function presignAudioPut(key: string, contentType: string): Promise<string> {
+  return getSignedUrl(
+    getR2Client(),
+    new PutObjectCommand({ Bucket: getR2Bucket(), Key: key, ContentType: contentType }),
+    { expiresIn: 600 },
+  );
 }
 
 /**

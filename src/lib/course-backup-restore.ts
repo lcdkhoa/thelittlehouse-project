@@ -177,6 +177,7 @@ export async function restoreCourseBackup(
             optional: lesson.optional,
             estimatedMinutes: lesson.estimatedMinutes,
             videoUrl: lesson.videoUrl,
+            audioUrl: lesson.audioUrl ?? null,
             completionRule: lesson.completionRule,
             completionThreshold: lesson.completionThreshold,
             completionEnforced: lesson.completionEnforced,
