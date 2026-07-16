@@ -80,6 +80,7 @@ export default defineConfig({
             "src/configs/**/*.test.ts",
             "src/themes/**/*.test.ts",
             "src/styles/**/*.test.ts",
+            "scripts/**/*.test.ts",
           ],
         },
       },

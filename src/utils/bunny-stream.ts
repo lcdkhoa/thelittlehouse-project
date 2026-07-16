@@ -140,6 +140,48 @@ export async function getBunnyVideoStatus(
   };
 }
 
+/** One video as returned by Bunny's library listing (only the fields we register). */
+export interface BunnyVideoSummary {
+  guid: string;
+  title: string;
+  storageSize: number;
+  length: number;
+}
+
+/**
+ * Enumerate every video in the library, paging until exhausted. Used by the
+ * one-off media-asset backfill (D-198) to register pre-existing uploads — not on
+ * any request path.
+ */
+export async function listBunnyVideos(): Promise<BunnyVideoSummary[]> {
+  const lib = libraryId();
+  const out: BunnyVideoSummary[] = [];
+  const itemsPerPage = 100;
+  for (let page = 1; ; page += 1) {
+    const res = await fetch(
+      `${API_BASE}/library/${lib}/videos?page=${page}&itemsPerPage=${itemsPerPage}&orderBy=date`,
+      { headers: { AccessKey: requireEnv("BUNNY_STREAM_API_KEY"), Accept: "application/json" } },
+    );
+    if (!res.ok) throw new Error(`Bunny list videos failed: ${res.status}`);
+    const json = (await res.json()) as {
+      items?: { guid?: string; title?: string; storageSize?: number; length?: number }[];
+      totalItems?: number;
+    };
+    const items = json.items ?? [];
+    for (const it of items) {
+      if (!it.guid) continue;
+      out.push({
+        guid: it.guid,
+        title: it.title ?? it.guid,
+        storageSize: typeof it.storageSize === "number" ? it.storageSize : 0,
+        length: typeof it.length === "number" ? it.length : 0,
+      });
+    }
+    if (items.length < itemsPerPage) break;
+  }
+  return out;
+}
+
 /** Delete a Bunny video. Idempotent — a 404 (already gone) is not an error. */
 export async function deleteBunnyVideo(videoId: string): Promise<void> {
   const res = await fetch(`${API_BASE}/library/${libraryId()}/videos/${videoId}`, {
