@@ -5,7 +5,8 @@ import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
-import { MonitorIcon, LogOutIcon } from "@/components/icons";
+import ModernPanel from "@/components/ModernPanel";
+import { LogOutIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { authClient } from "@/lib/auth-client";
@@ -62,20 +63,7 @@ export default function DevicesSection() {
   const currentToken = current?.session?.token;
 
   return (
-    <Paper
-      elevation={1}
-      sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
-    >
-      <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1.5 }}>
-        <MonitorIcon size={22} sx={{ color: "text.primary" }} />
-        <Typography variant="h6" sx={{ fontWeight: 700 }}>
-          {t("auth.devices.title")}
-        </Typography>
-      </Stack>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {t("auth.devices.description")}
-      </Typography>
-
+    <ModernPanel title={t("auth.devices.title")} description={t("auth.devices.description")}>
       {loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
           <CircularProgress />
@@ -131,7 +119,7 @@ export default function DevicesSection() {
           {error}
         </ModernAlert>
       ) : null}
-    </Paper>
+    </ModernPanel>
   );
 }
 

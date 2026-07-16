@@ -29,12 +29,15 @@ export default function StudentsTable({
   total,
   pageSize,
   params,
+  flush = false,
 }: {
   rows: StudentRow[];
   page: number;
   total: number;
   pageSize: number;
   params: Record<string, string>;
+  /** Drop the table's own frame so it sits flush inside a ModernPanel (D-189). */
+  flush?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -113,6 +116,7 @@ export default function StudentsTable({
       basePath="/teach/students"
       params={params}
       emptyMessage={t("teach.students.empty")}
+      flush={flush}
     />
   );
 }

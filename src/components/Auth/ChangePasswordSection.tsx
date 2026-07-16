@@ -1,8 +1,9 @@
 "use client";
 
-import { Box, Paper, Stack, Typography } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import { useState } from "react";
 import ModernButton from "@/components/ModernButton";
+import ModernPanel from "@/components/ModernPanel";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
@@ -61,14 +62,7 @@ export default function ChangePasswordSection() {
   };
 
   return (
-    <Paper
-      elevation={1}
-      sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
-    >
-      <Typography variant="h6" sx={{ mb: 3 }}>
-        {t("account.password.title")}
-      </Typography>
-
+    <ModernPanel title={t("account.password.title")}>
       <Box
         sx={{
           display: "grid",
@@ -117,6 +111,6 @@ export default function ChangePasswordSection() {
           {changing ? t("account.password.changing") : t("account.password.title")}
         </ModernButton>
       </Stack>
-    </Paper>
+    </ModernPanel>
   );
 }

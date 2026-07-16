@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import ModernPanel from "@/components/ModernPanel";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import StudentsToolbar from "./components/StudentsToolbar";
@@ -134,19 +135,27 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("teach.students.title")} subtitle={t("teach.students.subtitle")} />
-      <StudentsToolbar
-        initialQuery={q}
-        initialCourse={courseFilter || "all"}
-        courses={courseOptions}
-      />
-
-      <StudentsTable
-        rows={rows}
-        page={page}
-        total={total}
-        pageSize={PAGE_SIZE}
-        params={pageParams}
-      />
+      <ModernPanel
+        title={t("teach.students.listTitle")}
+        count={total || undefined}
+        toolbar={
+          <StudentsToolbar
+            initialQuery={q}
+            initialCourse={courseFilter || "all"}
+            courses={courseOptions}
+          />
+        }
+        bodyPadding={false}
+      >
+        <StudentsTable
+          rows={rows}
+          page={page}
+          total={total}
+          pageSize={PAGE_SIZE}
+          params={pageParams}
+          flush
+        />
+      </ModernPanel>
     </PageContainer>
   );
 }

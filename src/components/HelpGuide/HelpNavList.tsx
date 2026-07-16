@@ -78,13 +78,19 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                           gap: 1.25,
                           px: 1.5,
                           py: 1.125,
-                          borderRadius: 1.5,
+                          // Accent-line active language shared with SectionNav's
+                          // underline and the section sub-items' left border
+                          // (D-189) — a 2px pine bar, not a filled pill.
+                          borderLeft: "2px solid",
+                          borderColor: isActive ? "primary.main" : "transparent",
                           textDecoration: "none",
                           color: isActive ? "primary.main" : "text.primary",
                           fontSize: 13.5,
                           fontWeight: isActive ? 800 : 600,
-                          bgcolor: isActive ? "action.selected" : "transparent",
-                          "&:hover": { bgcolor: "action.hover" },
+                          "&:hover": {
+                            bgcolor: "action.hover",
+                            color: isActive ? "primary.main" : "text.primary",
+                          },
                         }}
                       >
                         {Icon ? <Icon sx={{ fontSize: 18, opacity: 0.75 }} /> : null}

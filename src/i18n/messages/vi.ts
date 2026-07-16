@@ -383,6 +383,7 @@ export const vi = {
     continueLearning: "Tiếp tục học",
     resume: "Học tiếp",
     review: "Xem lại",
+    coursesListTitle: "Khóa học của bạn",
     tabs: {
       inProgress: "Đang học",
       completed: "Đã hoàn thành",
@@ -1190,7 +1191,8 @@ export const vi = {
       rewatch: "Xem lại",
       seekBlocked: "Vui lòng xem theo thứ tự — bạn không thể tua qua phần chưa xem.",
       checkpointWrong: "Chưa chính xác. Suy nghĩ thêm một chút và thử lại để tiếp tục xem nhé.",
-      fullscreenExited: "Đã tạm thoát toàn màn hình để hiển thị câu hỏi. Trả lời xong sẽ tự trở lại toàn màn hình.",
+      fullscreenExited:
+        "Đã tạm thoát toàn màn hình để hiển thị câu hỏi. Trả lời xong sẽ tự trở lại toàn màn hình.",
     },
     settings: {
       title: "Cài đặt khóa học",
@@ -1220,6 +1222,7 @@ export const vi = {
     students: {
       title: "Quản lý Học viên",
       subtitle: "Theo dõi tiến độ của các học viên đang tham gia khóa học.",
+      listTitle: "Danh sách học viên",
       searchPlaceholder: "Tìm theo tên hoặc email",
       filterCourse: "Khóa học",
       allCourses: "Tất cả các khóa",
@@ -1249,6 +1252,7 @@ export const vi = {
       eyebrow: "Bảng điều khiển",
       title: "Khóa học của tôi",
       subtitle: "Sáng tạo và quản lý khóa học, chương, cùng các bài học của bạn.",
+      listTitle: "Khóa học",
       empty: "Bạn chưa có khóa học nào. Nhấn “Tạo khóa học” để bắt đầu ngay.",
       noResults: "Không có khóa học nào khớp với tìm kiếm.",
       searchPlaceholder: "Tìm khóa học của bạn...",

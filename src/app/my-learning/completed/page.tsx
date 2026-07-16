@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import ModernPanel from "@/components/ModernPanel";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import { getT } from "@/i18n/server";
@@ -30,12 +31,14 @@ export default async function MyLearningCompletedPage() {
         title={t("myLearning.tabs.completed")}
         subtitle={t("myLearning.completedSubtitle")}
       />
-      <CourseList
-        enrollments={completed}
-        completedLessonIds={completedLessonIds}
-        emptyText={t("myLearning.emptyCompleted")}
-        ctaLabel={t("myLearning.review")}
-      />
+      <ModernPanel title={t("myLearning.coursesListTitle")} count={completed.length || undefined}>
+        <CourseList
+          enrollments={completed}
+          completedLessonIds={completedLessonIds}
+          emptyText={t("myLearning.emptyCompleted")}
+          ctaLabel={t("myLearning.review")}
+        />
+      </ModernPanel>
     </PageContainer>
   );
 }

@@ -391,6 +391,7 @@ export const en: Messages = {
     continueLearning: "Continue learning",
     resume: "Resume",
     review: "Review",
+    coursesListTitle: "Your courses",
     tabs: {
       inProgress: "In Progress",
       completed: "Completed",
@@ -1205,7 +1206,8 @@ export const en: Messages = {
       rewatch: "Watch again",
       seekBlocked: "Please watch in order — you can't skip ahead past what you've watched.",
       checkpointWrong: "Not quite. Think it over and answer again to keep watching.",
-      fullscreenExited: "Exited fullscreen to show the question. You'll return to fullscreen after you answer.",
+      fullscreenExited:
+        "Exited fullscreen to show the question. You'll return to fullscreen after you answer.",
     },
     settings: {
       title: "Course settings",
@@ -1235,6 +1237,7 @@ export const en: Messages = {
     students: {
       title: "Students",
       subtitle: "Track learners progressing through your courses.",
+      listTitle: "Roster",
       searchPlaceholder: "Search by name or email",
       filterCourse: "Course",
       allCourses: "All my courses",
@@ -1264,6 +1267,7 @@ export const en: Messages = {
       eyebrow: "Dashboard",
       title: "My courses",
       subtitle: "Create and manage courses, modules, and lessons.",
+      listTitle: "Courses",
       empty: "You don't have any courses yet. Click “Create course” to get started.",
       noResults: "No courses match your search.",
       searchPlaceholder: "Search your courses...",

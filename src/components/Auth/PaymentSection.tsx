@@ -1,14 +1,13 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Box, Paper, Stack, Typography } from "@mui/material";
+import { Box, Stack } from "@mui/material";
+import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
-import { CreditCardIcon } from "@/components/icons";
 import OrderStatusChip from "@/components/OrderStatusChip";
 import PlanBenefits, { type PlanBenefit } from "@/components/Auth/PlanBenefits";
 import SubscriptionStatusCard from "@/components/Auth/SubscriptionStatusCard";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { tokens } from "@/styles/color";
 import { formatDate, formatVnd } from "@/utils/format";
 
 interface OrderData {
@@ -107,30 +106,20 @@ export default function PaymentSection({
 
       <PlanBenefits tier={userTier} benefits={benefits} />
 
-      {/* History table */}
-      <Typography variant="h6" sx={{ fontWeight: 700, mb: -2 }}>
-        {t("account.payment.historyTitle")}
-      </Typography>
-
-      {orders.length === 0 ? (
-        <Paper
-          variant="outlined"
-          sx={{
-            p: 6,
-            borderRadius: `${tokens.radius.md}px`,
-            textAlign: "center",
-          }}
-        >
-          <Stack spacing={2} sx={{ alignItems: "center" }}>
-            <CreditCardIcon size={48} sx={{ color: "text.secondary" }} />
-            <Typography variant="body1" color="text.secondary" sx={{ fontWeight: 500 }}>
-              {t("account.payment.noOrders")}
-            </Typography>
-          </Stack>
-        </Paper>
-      ) : (
-        <ModernTable<OrderData> columns={orderColumns} data={orders} rowKey="id" />
-      )}
+      {/* History table — grounded in a panel (D-189). */}
+      <ModernPanel
+        title={t("account.payment.historyTitle")}
+        count={orders.length || undefined}
+        bodyPadding={false}
+      >
+        <ModernTable<OrderData>
+          columns={orderColumns}
+          data={orders}
+          rowKey="id"
+          flush
+          emptyMessage={t("account.payment.noOrders")}
+        />
+      </ModernPanel>
     </Stack>
   );
 }

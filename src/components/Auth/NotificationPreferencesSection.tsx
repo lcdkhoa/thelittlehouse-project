@@ -1,15 +1,8 @@
 "use client";
 
-import {
-  Box,
-  CircularProgress,
-  FormControlLabel,
-  Paper,
-  Stack,
-  Switch,
-  Typography,
-} from "@mui/material";
+import { Box, CircularProgress, FormControlLabel, Stack, Switch } from "@mui/material";
 import { useEffect, useState } from "react";
+import ModernPanel from "@/components/ModernPanel";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
@@ -55,16 +48,10 @@ export default function NotificationPreferencesSection() {
   };
 
   return (
-    <Paper
-      elevation={1}
-      sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+    <ModernPanel
+      title={t("account.notifications.title")}
+      description={t("account.notifications.description")}
     >
-      <Typography variant="h6" sx={{ mb: 0.5 }}>
-        {t("account.notifications.title")}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {t("account.notifications.description")}
-      </Typography>
       {optIn === null ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
           <CircularProgress size={22} />
@@ -83,6 +70,6 @@ export default function NotificationPreferencesSection() {
           />
         </Stack>
       )}
-    </Paper>
+    </ModernPanel>
   );
 }

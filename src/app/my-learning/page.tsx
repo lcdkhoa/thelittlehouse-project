@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import ModernPanel from "@/components/ModernPanel";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import { getT } from "@/i18n/server";
@@ -44,12 +45,14 @@ export default async function MyLearningInProgressPage() {
         }}
       />
       <ResumeHero enrollment={resume} completedLessonIds={completedLessonIds} />
-      <CourseList
-        enrollments={inProgress}
-        completedLessonIds={completedLessonIds}
-        emptyText={t("myLearning.emptyInProgress")}
-        ctaLabel={t("myLearning.resume")}
-      />
+      <ModernPanel title={t("myLearning.coursesListTitle")} count={inProgress.length || undefined}>
+        <CourseList
+          enrollments={inProgress}
+          completedLessonIds={completedLessonIds}
+          emptyText={t("myLearning.emptyInProgress")}
+          ctaLabel={t("myLearning.resume")}
+        />
+      </ModernPanel>
     </PageContainer>
   );
 }

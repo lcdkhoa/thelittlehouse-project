@@ -6,6 +6,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import ModernPagination from "@/components/ModernPagination";
+import ModernPanel from "@/components/ModernPanel";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import StatStrip, { Stat } from "@/components/StatStrip";
@@ -113,76 +114,81 @@ export default async function TeachDashboard({
         />
       </StatStrip>
 
-      {/* Server-side search (GET form) — no client-side filtering. */}
-      <Box
-        component="form"
-        action="/teach"
-        method="GET"
-        sx={{
-          display: "flex",
-          alignItems: "center",
-          height: 44,
-          px: 2,
-          mb: 3,
-          maxWidth: 420,
-          borderRadius: `${tokens.radius.sm}px`,
-          border: "1px solid",
-          borderColor: "divider",
-          backgroundColor: "var(--lh-overlay-faint)",
-          "&:focus-within": { borderColor: "primary.main" },
-        }}
-      >
-        <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
-        <input
-          name="q"
-          defaultValue={q}
-          placeholder={t("teach.dashboard.searchPlaceholder")}
-          style={{
-            border: 0,
-            background: "transparent",
-            outline: "none",
-            width: "100%",
-            fontSize: "0.9rem",
-            fontFamily: "var(--font-body)",
-            color: "inherit",
-          }}
-        />
-      </Box>
-
-      {courses.length === 0 ? (
-        <Typography variant="body1" color="text.secondary">
-          {q ? t("teach.dashboard.noResults") : t("teach.dashboard.empty")}
-        </Typography>
-      ) : (
-        <Stack spacing={2}>
-          {courses.map((course) => (
-            <TeachCourseCard
-              key={course.id}
-              course={{
-                id: course.id,
-                title: course.title,
-                slug: course.slug,
-                visibility: course.visibility,
-                coverImage: course.coverImage,
-                updatedAt: course.updatedAt.toISOString(),
-                students: course._count.enrollments,
-                modules: course._count.modules,
-                ownerId: course.ownerId,
+      <ModernPanel
+        title={t("teach.dashboard.listTitle")}
+        count={total || undefined}
+        toolbar={
+          /* Server-side search (GET form) — no client-side filtering. */
+          <Box
+            component="form"
+            action="/teach"
+            method="GET"
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              height: 44,
+              px: 2,
+              maxWidth: 420,
+              borderRadius: `${tokens.radius.sm}px`,
+              border: "1px solid",
+              borderColor: "divider",
+              backgroundColor: "var(--lh-overlay-faint)",
+              "&:focus-within": { borderColor: "primary.main" },
+            }}
+          >
+            <SearchIcon size={20} sx={{ color: "text.secondary", mr: 1 }} />
+            <input
+              name="q"
+              defaultValue={q}
+              placeholder={t("teach.dashboard.searchPlaceholder")}
+              style={{
+                border: 0,
+                background: "transparent",
+                outline: "none",
+                width: "100%",
+                fontSize: "0.9rem",
+                fontFamily: "var(--font-body)",
+                color: "inherit",
               }}
             />
-          ))}
-        </Stack>
-      )}
+          </Box>
+        }
+      >
+        {courses.length === 0 ? (
+          <Typography variant="body1" color="text.secondary">
+            {q ? t("teach.dashboard.noResults") : t("teach.dashboard.empty")}
+          </Typography>
+        ) : (
+          <Stack spacing={2}>
+            {courses.map((course) => (
+              <TeachCourseCard
+                key={course.id}
+                course={{
+                  id: course.id,
+                  title: course.title,
+                  slug: course.slug,
+                  visibility: course.visibility,
+                  coverImage: course.coverImage,
+                  updatedAt: course.updatedAt.toISOString(),
+                  students: course._count.enrollments,
+                  modules: course._count.modules,
+                  ownerId: course.ownerId,
+                }}
+              />
+            ))}
+          </Stack>
+        )}
 
-      <Box sx={{ mt: 2 }}>
-        <ModernPagination
-          page={page}
-          pageSize={PAGE_SIZE}
-          total={total}
-          basePath="/teach"
-          params={q ? { q } : {}}
-        />
-      </Box>
+        <Box sx={{ mt: 2 }}>
+          <ModernPagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            basePath="/teach"
+            params={q ? { q } : {}}
+          />
+        </Box>
+      </ModernPanel>
     </PageContainer>
   );
 }

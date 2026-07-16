@@ -6,13 +6,13 @@ import {
   CircularProgress,
   Divider,
   MenuItem,
-  Paper,
   Select,
   SelectChangeEvent,
   Stack,
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
+import ModernPanel from "@/components/ModernPanel";
 import { ChevronIcon, GraduationCapIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
@@ -105,17 +105,10 @@ export default function CourseCommunicationsSection() {
   };
 
   return (
-    <Paper
-      elevation={1}
-      sx={{ p: 3, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
+    <ModernPanel
+      title={t("account.communication.courseTitle")}
+      description={t("account.communication.courseDescription")}
     >
-      <Typography variant="h6" sx={{ mb: 0.5 }}>
-        {t("account.communication.courseTitle")}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-        {t("account.communication.courseDescription")}
-      </Typography>
-
       {loading ? (
         <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
           <CircularProgress size={24} />
@@ -204,6 +197,6 @@ export default function CourseCommunicationsSection() {
           })}
         </Stack>
       )}
-    </Paper>
+    </ModernPanel>
   );
 }
