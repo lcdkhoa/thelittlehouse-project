@@ -294,6 +294,26 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: "MB",
   },
+  {
+    key: "video_upload_max_mb",
+    name: "Dung lượng tối đa mỗi video tải lên",
+    category: "Soạn thảo",
+    icon: "VideoFileOutlined",
+    order: 26,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "MB",
+  },
+  {
+    key: "video_upload_max_resolution",
+    name: "Độ phân giải video tối đa",
+    category: "Soạn thảo",
+    icon: "HighQualityOutlined",
+    order: 27,
+    valueType: "enum",
+    enumOptions: ["1080p", "4k"] as string[],
+    unit: null,
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -307,6 +327,8 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     question_bank_size: { enabled: true, value: "50" },
     co_teachers_per_course: { enabled: true, value: "0" },
     audio_upload_max_mb: { enabled: true, value: "10" },
+    video_upload_max_mb: { enabled: true, value: "0" },
+    video_upload_max_resolution: { enabled: true, value: "1080p" },
   },
   premium: {
     rich_editor_math: { enabled: true },
@@ -329,6 +351,8 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     question_groups: { enabled: true },
     quiz_proctoring: { enabled: true },
     audio_upload_max_mb: { enabled: true, value: "50" },
+    video_upload_max_mb: { enabled: true, value: "500" },
+    video_upload_max_resolution: { enabled: true, value: "1080p" },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -357,6 +381,8 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     quiz_proctoring: { enabled: true },
     course_backup_restore: { enabled: true },
     audio_upload_max_mb: { enabled: true, value: "200" },
+    video_upload_max_mb: { enabled: true, value: "2000" },
+    video_upload_max_resolution: { enabled: true, value: "4k" },
   },
 };
 

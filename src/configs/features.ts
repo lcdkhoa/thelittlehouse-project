@@ -266,6 +266,26 @@ export const FEATURE_REGISTRY = {
     unit: "MB",
     category: FeatureCategory.Authoring,
   },
+  // Max size (MB) of a single video a teacher may upload to Bunny Stream for a
+  // VIDEO lesson (D-193). free 0 (= no upload; YouTube/Vimeo embeds stay free).
+  // Resolved on the course-OWNER tier. Direct-link/embed video is never gated.
+  video_upload_max_mb: {
+    key: "video_upload_max_mb",
+    type: "number",
+    default: 0,
+    unit: "MB",
+    category: FeatureCategory.Authoring,
+  },
+  // Highest resolution a teacher may upload (D-193). "4k" is the paid capability
+  // (Bunny premium encode $0.15/min). Enforced on the source height at upload.
+  // Resolved on the course-OWNER tier.
+  video_upload_max_resolution: {
+    key: "video_upload_max_resolution",
+    type: "enum",
+    default: "1080p",
+    options: ["1080p", "4k"] as const,
+    category: FeatureCategory.Authoring,
+  },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;

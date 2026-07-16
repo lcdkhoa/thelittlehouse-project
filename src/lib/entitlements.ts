@@ -184,6 +184,16 @@ export async function getFeatureValue(req: NextRequest, featureKey: string): Pro
   return typeof v === "string" ? v : String(v);
 }
 
+/** Enum/string value resolved from a tier string directly (owner-tier gates). */
+export async function getFeatureValueForTier(
+  tier: string | null | undefined,
+  featureKey: string,
+): Promise<string> {
+  const { catalog } = await getCatalog();
+  const v = resolveValue(catalog, featureKey, { planKey: tier ?? "free", isAdmin: false });
+  return typeof v === "string" ? v : String(v);
+}
+
 /** Quota gate: throws FEATURE_LOCKED when `current` would meet/exceed the user's limit. */
 export async function requireWithin(
   req: NextRequest,
