@@ -2389,6 +2389,10 @@ export const en: Messages = {
       uploadError: "Couldn't upload the audio. Please try again.",
     },
     media: {
+      tabUpload: "Upload",
+      tabLink: "Insert link",
+      tabLibrary: "Your uploads",
+      reuse: "Reuse",
       libraryEmpty: "No uploaded videos yet",
       libraryHint: "Videos you upload will show up here so you can reuse them without uploading again.",
       librarySearch: "Search your videos…",

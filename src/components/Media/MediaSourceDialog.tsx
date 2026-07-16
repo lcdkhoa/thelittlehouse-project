@@ -1,0 +1,279 @@
+"use client";
+
+import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
+import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
+import LinkOutlined from "@mui/icons-material/LinkOutlined";
+import VideoFileOutlinedIcon from "@mui/icons-material/VideoFileOutlined";
+import VideoLibraryOutlined from "@mui/icons-material/VideoLibraryOutlined";
+import { Box, Button, LinearProgress, Stack } from "@mui/material";
+import { useEffect, useState } from "react";
+import * as tus from "tus-js-client";
+import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
+import ModernTabs from "@/components/ModernTabs";
+import ModernTextField from "@/components/ModernTextField";
+import { useTranslation } from "@/contexts/LocaleContext";
+import VideoLibraryPicker from "./VideoLibraryPicker";
+
+export interface MediaSourceResult {
+  url: string;
+  bunnyVideoId: string | null;
+  durationSec?: number | null;
+}
+
+const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,video/x-matroska";
+const AUDIO_ACCEPT = "audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg";
+const AUDIO_EXT = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i;
+
+function probeHeight(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    const el = document.createElement("video");
+    el.preload = "metadata";
+    el.onloadedmetadata = () => {
+      resolve(el.videoHeight || 0);
+      URL.revokeObjectURL(el.src);
+    };
+    el.onerror = () => resolve(0);
+    el.src = URL.createObjectURL(file);
+  });
+}
+
+type TabKey = "upload" | "link" | "library";
+
+/**
+ * One tabbed dialog for both video and audio (D-195). Upload and Insert-link are
+ * split into tabs (they were a confusing single screen). Video adds a "Your
+ * uploads" tab to reuse an already-uploaded Bunny video. Replaces the separate
+ * VideoSourceDialog + AudioSourceDialog.
+ */
+export default function MediaSourceDialog({
+  open,
+  onClose,
+  onSelect,
+  mediaType,
+  initialUrl = "",
+  courseId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSelect: (result: MediaSourceResult) => void;
+  mediaType: "video" | "audio";
+  initialUrl?: string;
+  courseId?: string;
+}) {
+  const { t } = useTranslation();
+  const isVideo = mediaType === "video";
+  const ns = isVideo ? "editor.video" : "editor.audio";
+
+  const [tab, setTab] = useState<TabKey>("upload");
+  const [url, setUrl] = useState(initialUrl);
+  const [phase, setPhase] = useState<"idle" | "uploading" | "processing">("idle");
+  const [progress, setProgress] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open) {
+      setTab("upload");
+      setUrl(initialUrl);
+      setError(null);
+      setPhase("idle");
+      setProgress(0);
+    }
+  }, [open, initialUrl]);
+
+  const busy = phase !== "idle";
+  const linkValid = isVideo ? !!url.trim() : AUDIO_EXT.test(url.trim());
+
+  const uploadVideo = async (file: File) => {
+    setError(null);
+    setPhase("uploading");
+    setProgress(0);
+    try {
+      const sourceHeight = await probeHeight(file);
+      const res = await fetch("/api/media/video/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: file.name,
+          size: file.size,
+          sourceHeight,
+          courseId: courseId ?? null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.video.uploadError"));
+      const { videoId, libraryId, signature, expiration, hlsUrl } = json.data;
+      await new Promise<void>((resolve, reject) => {
+        const upload = new tus.Upload(file, {
+          endpoint: "https://video.bunnycdn.com/tusupload",
+          retryDelays: [0, 3000, 5000, 10000],
+          headers: {
+            AuthorizationSignature: signature,
+            AuthorizationExpire: String(expiration),
+            VideoId: videoId,
+            LibraryId: String(libraryId),
+          },
+          metadata: { filetype: file.type, title: file.name },
+          onError: reject,
+          onProgress: (sent, total) => setProgress(Math.round((sent / total) * 100)),
+          onSuccess: () => resolve(),
+        });
+        upload.start();
+      });
+      setPhase("processing");
+      let durationSec: number | null = null;
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const s = await fetch(`/api/media/video/${videoId}/status`);
+        const sj = await s.json();
+        if (sj?.data?.finished) {
+          durationSec = typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
+          break;
+        }
+        if (sj?.data?.failed) throw new Error(t("editor.video.processFailed"));
+      }
+      onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec });
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("editor.video.uploadError"));
+      setPhase("idle");
+    }
+  };
+
+  const uploadAudio = async (file: File) => {
+    setError(null);
+    setPhase("uploading");
+    try {
+      const res = await fetch("/api/media/audio-upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type,
+          size: file.size,
+          courseId: courseId ?? null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.audio.uploadError"));
+      const put = await fetch(json.data.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+      if (!put.ok) throw new Error(t("editor.audio.uploadError"));
+      onSelect({ url: json.data.publicUrl, bunnyVideoId: null });
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("editor.audio.uploadError"));
+      setPhase("idle");
+    }
+  };
+
+  const handleFile = (file: File) => (isVideo ? void uploadVideo(file) : void uploadAudio(file));
+
+  return (
+    <ModernDialog
+      open={open}
+      onClose={busy ? () => {} : onClose}
+      maxWidth="sm"
+      title={t(`${ns}.title`)}
+      icon={isVideo ? <VideoFileOutlinedIcon /> : <AudiotrackOutlinedIcon />}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={busy}>
+            {t("common.cancel")}
+          </Button>
+          {tab === "link" ? (
+            <Button
+              variant="contained"
+              disabled={!linkValid || busy}
+              onClick={() => {
+                onSelect({ url: url.trim(), bunnyVideoId: null });
+                onClose();
+              }}
+            >
+              {t(`${ns}.insert`)}
+            </Button>
+          ) : null}
+        </>
+      }
+    >
+      <Box>
+        <ModernTabs<TabKey>
+          value={tab}
+          onChange={setTab}
+          fullWidth
+          ariaLabel={t(`${ns}.title`)}
+          sx={{ mb: 2 }}
+          items={[
+            { value: "upload", label: t("editor.media.tabUpload"), icon: <CloudUploadOutlined />, disabled: busy },
+            { value: "link", label: t("editor.media.tabLink"), icon: <LinkOutlined />, disabled: busy },
+            ...(isVideo
+              ? [
+                  {
+                    value: "library" as TabKey,
+                    label: t("editor.media.tabLibrary"),
+                    icon: <VideoLibraryOutlined />,
+                    disabled: busy,
+                  },
+                ]
+              : []),
+          ]}
+        />
+
+        {tab === "upload" ? (
+          <Stack spacing={2}>
+            <Button component="label" variant="outlined" disabled={busy}>
+              {phase === "uploading"
+                ? t(`${ns}.uploading`)
+                : phase === "processing"
+                  ? t("editor.video.processing")
+                  : t(`${ns}.uploadButton`)}
+              <input
+                type="file"
+                hidden
+                accept={isVideo ? VIDEO_ACCEPT : AUDIO_ACCEPT}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleFile(f);
+                }}
+              />
+            </Button>
+            {phase === "uploading" ? <LinearProgress variant="determinate" value={progress} /> : null}
+            {phase === "processing" ? <LinearProgress /> : null}
+            {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
+            <Box sx={{ minHeight: 4 }} />
+          </Stack>
+        ) : null}
+
+        {tab === "link" ? (
+          <Stack spacing={2}>
+            <ModernTextField
+              label={t(`${ns}.urlLabel`)}
+              placeholder={isVideo ? "https://…/video.mp4  •  YouTube / Vimeo" : "https://…/audio.mp3"}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              fullWidth
+              disabled={busy}
+            />
+            {!isVideo && url.trim() && !linkValid ? (
+              <ModernAlert severity="warning">{t("editor.audio.invalidUrl")}</ModernAlert>
+            ) : null}
+            {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
+            <Box sx={{ minHeight: 4 }} />
+          </Stack>
+        ) : null}
+
+        {tab === "library" && isVideo ? (
+          <VideoLibraryPicker
+            onPick={(v) => {
+              onSelect({ url: v.url, bunnyVideoId: v.bunnyVideoId });
+              onClose();
+            }}
+          />
+        ) : null}
+      </Box>
+    </ModernDialog>
+  );
+}
