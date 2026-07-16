@@ -1,4 +1,4 @@
-# QA Media-Authoring Bugfix Plan (D-198)
+# QA Media-Authoring Bugfix Plan (D-199)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -17,7 +17,7 @@
 - **Run only the affected test files**, not the full suite: `npx vitest run <path>`.
 - Writes route through `requirePermission`/`requireAuth`; responses use `jsonOk`/`jsonError` + `handleApiError`. **Admin bypasses ownership scoping** (project rule, D-196).
 - Every task ends with a commit. Do not bundle "while I'm here" changes.
-- The Decision Log entry is **D-198** (the log runs through D-197).
+- The Decision Log entry is **D-199** (the log runs through D-198 — the multimedia asset library).
 
 ## Owner decisions locked in (2026-07-17)
 
@@ -31,24 +31,24 @@ The owner wants a `/teach/multimedia` asset manager: every uploaded video/audio/
 
 ## File Structure
 
-| File | Responsibility | Tasks |
-| --- | --- | --- |
-| `src/app/teach/components/LessonEditor.tsx` | Lesson metadata state, dirty tracking, duration resolution, PATCH payload shaping | 1, 2, 3, 4, 8 |
-| `src/app/teach/components/LessonEditor.test.tsx` | Regression tests for the above | 1, 2, 3, 4, 8 |
-| `src/app/api/lessons/[id]/route.ts` | Server guard: no Bunny cleanup on a type switch | 1 |
-| `src/app/api/lessons/[id]/route.test.ts` | Route regression test | 1 |
-| `src/components/Media/MediaSourceDialog.tsx` | Upload polling bounds, link validation, library pick payload | 4, 5, 7 |
-| `src/utils/probe-video-height.ts` | **New** — the upload flow's one real-media dependency, extracted so it's mockable (jsdom fires no media events) | 5 |
-| `src/components/Media/MediaSourceDialog.test.tsx` | **New** — dialog tests (the old `VideoSourceDialog.test.tsx` was deleted with its component) | 5, 7 |
-| `src/components/Media/VideoLibraryPicker.tsx` | Reuse grid — drops the bogus duration | 4 |
-| `src/app/api/media/video/library/route.ts` | Reuse list — drops the bogus duration, dedupes in the DB | 4, 10 |
-| `src/app/api/media/video/library/route.test.ts` | Route tests | 4, 10 |
-| `src/app/api/media/video/[id]/status/route.ts` | Encoding status — ownership scoping | 6 |
-| `src/app/api/media/video/[id]/status/route.test.ts` | Route tests | 6 |
-| `src/components/Auth/ProfileSection.tsx` | Server-side field-error → localized message mapping | 9 |
-| `src/components/Auth/ProfileSection.test.tsx` | Regression test | 9 |
-| `src/i18n/messages/vi.ts` + `en.ts` | New strings | 2, 5, 7, 8 |
-| `docs/learning-platform-redesign.md` | Decision Log D-198 | 11 |
+| File                                                | Responsibility                                                                                                  | Tasks         |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------- |
+| `src/app/teach/components/LessonEditor.tsx`         | Lesson metadata state, dirty tracking, duration resolution, PATCH payload shaping                               | 1, 2, 3, 4, 8 |
+| `src/app/teach/components/LessonEditor.test.tsx`    | Regression tests for the above                                                                                  | 1, 2, 3, 4, 8 |
+| `src/app/api/lessons/[id]/route.ts`                 | Server guard: no Bunny cleanup on a type switch                                                                 | 1             |
+| `src/app/api/lessons/[id]/route.test.ts`            | Route regression test                                                                                           | 1             |
+| `src/components/Media/MediaSourceDialog.tsx`        | Upload polling bounds, link validation, library pick payload                                                    | 4, 5, 7       |
+| `src/utils/probe-video-height.ts`                   | **New** — the upload flow's one real-media dependency, extracted so it's mockable (jsdom fires no media events) | 5             |
+| `src/components/Media/MediaSourceDialog.test.tsx`   | **New** — dialog tests (the old `VideoSourceDialog.test.tsx` was deleted with its component)                    | 5, 7          |
+| `src/components/Media/VideoLibraryPicker.tsx`       | Reuse grid — drops the bogus duration                                                                           | 4             |
+| `src/app/api/media/video/library/route.ts`          | Reuse list — drops the bogus duration, dedupes in the DB                                                        | 4, 10         |
+| `src/app/api/media/video/library/route.test.ts`     | Route tests                                                                                                     | 4, 10         |
+| `src/app/api/media/video/[id]/status/route.ts`      | Encoding status — ownership scoping                                                                             | 6             |
+| `src/app/api/media/video/[id]/status/route.test.ts` | Route tests                                                                                                     | 6             |
+| `src/components/Auth/ProfileSection.tsx`            | Server-side field-error → localized message mapping                                                             | 9             |
+| `src/components/Auth/ProfileSection.test.tsx`       | Regression test                                                                                                 | 9             |
+| `src/i18n/messages/vi.ts` + `en.ts`                 | New strings                                                                                                     | 2, 5, 7, 8    |
+| `docs/learning-platform-redesign.md`                | Decision Log D-199                                                                                              | 11            |
 
 ---
 
@@ -59,11 +59,13 @@ The owner wants a `/teach/multimedia` asset manager: every uploaded video/audio/
 **Fix:** the payload only carries a media column when the lesson type owns it; omitted ⇒ untouched. Plus a server guard so no caller can trigger cleanup while switching away from VIDEO.
 
 **Files:**
+
 - Modify: `src/app/teach/components/LessonEditor.tsx:512-544` (`saveMeta`)
 - Modify: `src/app/api/lessons/[id]/route.ts:61-85`
 - Test: `src/app/teach/components/LessonEditor.test.tsx`, `src/app/api/lessons/[id]/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: nothing from other tasks.
 - Produces: `saveMeta` PATCH body no longer always contains `videoUrl`/`bunnyVideoId`/`audioUrl` — Task 3 adds `setUserTouchedMeta(false)` to this same function's success path.
 
@@ -72,20 +74,20 @@ The owner wants a `/teach/multimedia` asset manager: every uploaded video/audio/
 Add to `src/app/api/lessons/[id]/route.test.ts` inside `describe("PATCH /api/lessons/[id]")`, directly after the existing `"does not delete the Bunny video on a PATCH that omits bunnyVideoId"` test:
 
 ```ts
-  it("does not delete the Bunny video when the lesson type switches away from VIDEO", async () => {
-    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
-    mockedRequirePermission.mockResolvedValue({} as never);
-    prismaMock.lesson.findUnique.mockResolvedValue({ bunnyVideoId: "old" });
-    prismaMock.lesson.count.mockResolvedValue(0);
-    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "READING" });
+it("does not delete the Bunny video when the lesson type switches away from VIDEO", async () => {
+  mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+  mockedRequirePermission.mockResolvedValue({} as never);
+  prismaMock.lesson.findUnique.mockResolvedValue({ bunnyVideoId: "old" });
+  prismaMock.lesson.count.mockResolvedValue(0);
+  prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "READING" });
 
-    // Switching type is not "the teacher replaced the video" — the upload stays
-    // on Bunny so switching back restores it (D-198).
-    const res = await PATCH(makeReq({ type: "READING", bunnyVideoId: null }), params);
+  // Switching type is not "the teacher replaced the video" — the upload stays
+  // on Bunny so switching back restores it (D-199).
+  const res = await PATCH(makeReq({ type: "READING", bunnyVideoId: null }), params);
 
-    expect(res.status).toBe(200);
-    expect(mockedDeleteBunnyVideo).not.toHaveBeenCalled();
-  });
+  expect(res.status).toBe(200);
+  expect(mockedDeleteBunnyVideo).not.toHaveBeenCalled();
+});
 ```
 
 - [ ] **Step 2: Run it to verify it fails**
@@ -98,18 +100,18 @@ Expected: FAIL — `expected "deleteBunnyVideo" not to be called, but it was cal
 In `src/app/api/lessons/[id]/route.ts`, replace the `existing` lookup block (currently lines 61-67):
 
 ```ts
-    // Read the current Bunny video id so we can clean it up if this PATCH
-    // replaces it with a new upload. Only touched when the body actually carries
-    // `bunnyVideoId` — a title-only PATCH must never delete the video (D-193).
-    //
-    // A PATCH that switches the lesson *away* from VIDEO is never a replace
-    // either: the upload stays on Bunny (and attached to the row) so switching
-    // back restores it, and it stays listable in the reuse library (D-198).
-    const leavingVideo = data.type !== undefined && data.type !== "VIDEO";
-    const existing =
-      data.bunnyVideoId !== undefined && !leavingVideo
-        ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
-        : null;
+// Read the current Bunny video id so we can clean it up if this PATCH
+// replaces it with a new upload. Only touched when the body actually carries
+// `bunnyVideoId` — a title-only PATCH must never delete the video (D-193).
+//
+// A PATCH that switches the lesson *away* from VIDEO is never a replace
+// either: the upload stays on Bunny (and attached to the row) so switching
+// back restores it, and it stays listable in the reuse library (D-199).
+const leavingVideo = data.type !== undefined && data.type !== "VIDEO";
+const existing =
+  data.bunnyVideoId !== undefined && !leavingVideo
+    ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
+    : null;
 ```
 
 - [ ] **Step 4: Run the route tests**
@@ -122,7 +124,7 @@ Expected: PASS — all tests green, including the three pre-existing Bunny-clean
 Add to `src/app/teach/components/LessonEditor.test.tsx` a new describe block after `describe("LessonEditor video duration (D-197)")`:
 
 ```ts
-describe("LessonEditor type switch keeps the upload (D-198)", () => {
+describe("LessonEditor type switch keeps the upload (D-199)", () => {
   const HLS = "https://vz-x.b-cdn.net/g/playlist.m3u8";
 
   afterEach(() => vi.unstubAllGlobals());
@@ -171,50 +173,50 @@ Expected: FAIL — `expected { … bunnyVideoId: null … } not to have property
 In `src/app/teach/components/LessonEditor.tsx`, replace the body of `saveMeta`'s `try` block up to the `fetch` call:
 
 ```ts
-  const saveMeta = async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      // Media columns are only sent by the type that owns them. A type switch
-      // must OMIT them rather than null them: nulling `bunnyVideoId` reads to
-      // the server as "the video was replaced" and deletes the upload from
-      // Bunny for good. Omitted = untouched, so switching back restores it,
-      // and it stays listable in the reuse library (D-198).
-      const body: Record<string, unknown> = {
-        title,
-        type,
-        optional,
-        estimatedMinutes: minutes ? Number(minutes) : null,
-        sectionId: sectionId || null,
-        completionRule: rule,
-        completionThreshold:
-          ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
-        completionEnforced,
-      };
-      if (type === "VIDEO") {
-        body.videoUrl = videoUrl || null;
-        body.bunnyVideoId = bunnyVideoId;
-      }
-      if (type === "AUDIO") {
-        body.audioUrl = audioUrl || null;
-      }
-
-      const res = await fetch(`/api/lessons/${lesson.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
-      snackbar.success(t("teach.lesson.saved"));
-      setInfoOpen(false);
-      router.refresh();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
-    } finally {
-      setBusy(false);
+const saveMeta = async () => {
+  setBusy(true);
+  setError(null);
+  try {
+    // Media columns are only sent by the type that owns them. A type switch
+    // must OMIT them rather than null them: nulling `bunnyVideoId` reads to
+    // the server as "the video was replaced" and deletes the upload from
+    // Bunny for good. Omitted = untouched, so switching back restores it,
+    // and it stays listable in the reuse library (D-199).
+    const body: Record<string, unknown> = {
+      title,
+      type,
+      optional,
+      estimatedMinutes: minutes ? Number(minutes) : null,
+      sectionId: sectionId || null,
+      completionRule: rule,
+      completionThreshold:
+        ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
+      completionEnforced,
+    };
+    if (type === "VIDEO") {
+      body.videoUrl = videoUrl || null;
+      body.bunnyVideoId = bunnyVideoId;
     }
-  };
+    if (type === "AUDIO") {
+      body.audioUrl = audioUrl || null;
+    }
+
+    const res = await fetch(`/api/lessons/${lesson.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
+    snackbar.success(t("teach.lesson.saved"));
+    setInfoOpen(false);
+    router.refresh();
+  } catch (e) {
+    setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+  } finally {
+    setBusy(false);
+  }
+};
 ```
 
 - [ ] **Step 8: Run the tests**
@@ -239,11 +241,13 @@ git commit -m "fix(lesson): never delete the Bunny upload when a lesson changes 
 **Fix (owner's choice):** the quiz editor's Save owns the value. Remove the duplicate baseline from `LessonEditor`, and tell the teacher where it's saved. The unsaved-changes guard still covers it via `contentDirty` (QuizEditor reports dirty through `onDirtyChange`).
 
 **Files:**
+
 - Modify: `src/app/teach/components/LessonEditor.tsx:173, 251-260, 473-486, 1030-1050`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 - Test: `src/app/teach/components/LessonEditor.test.tsx`
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: `initialPassingScore` no longer exists; `handleQuizStats` becomes a stable `useCallback` with an empty dep array, seeding `passingScore` once via `seededScoreRef`.
 
@@ -286,7 +290,7 @@ Run `npx vitest run src/app/teach/components/LessonEditor.test.tsx` now: the fil
 Add this describe block at the end of `src/app/teach/components/LessonEditor.test.tsx`:
 
 ```ts
-describe("LessonEditor passing score ownership (D-198)", () => {
+describe("LessonEditor passing score ownership (D-199)", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("does not claim the passing score in the lesson-details Save", async () => {
@@ -339,47 +343,47 @@ In `src/app/teach/components/LessonEditor.tsx`:
 (a) Delete the `initialPassingScore` state (line 173) and replace it with a seed guard next to the other refs:
 
 ```ts
-  const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
-  // The quiz editor reports its loaded passing score through `onStats`; seed the
-  // local mirror from the first report only, so the teacher's later edits aren't
-  // clobbered by the next stats tick. The *baseline* for dirtiness lives in
-  // QuizEditor (it saves the value and rebases on save) — LessonEditor must not
-  // keep a second copy it never rebases (D-198).
-  const seededScoreRef = useRef(false);
+const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
+// The quiz editor reports its loaded passing score through `onStats`; seed the
+// local mirror from the first report only, so the teacher's later edits aren't
+// clobbered by the next stats tick. The *baseline* for dirtiness lives in
+// QuizEditor (it saves the value and rebases on save) — LessonEditor must not
+// keep a second copy it never rebases (D-199).
+const seededScoreRef = useRef(false);
 ```
 
 (b) Replace `handleQuizStats` (lines 251-260):
 
 ```ts
-  const handleQuizStats = useCallback(
-    (s: { questions: number; passingScore: number; byType: Record<string, number> }) => {
-      setQuizStats(s);
-      if (!seededScoreRef.current) {
-        seededScoreRef.current = true;
-        setPassingScore(s.passingScore);
-      }
-    },
-    [],
-  );
+const handleQuizStats = useCallback(
+  (s: { questions: number; passingScore: number; byType: Record<string, number> }) => {
+    setQuizStats(s);
+    if (!seededScoreRef.current) {
+      seededScoreRef.current = true;
+      setPassingScore(s.passingScore);
+    }
+  },
+  [],
+);
 ```
 
 (c) In `getChangedFields`, replace the `!optional` block (lines 473-486):
 
 ```ts
-    if (!optional) {
-      // NOTE: a QUIZ lesson's passing score is deliberately absent here — it is
-      // saved by QuizEditor's own Save (which rebases its baseline), and it is
-      // not a field of PATCH /api/lessons/[id]. Tracking it here produced a Save
-      // button that could never go clean (D-198).
-      if (type !== "QUIZ") {
-        if (rule !== lesson.completionRule) changes.push("completionRule");
-        if (ruleHasThreshold(rule)) {
-          const savedThreshold = completionThreshold ? Number(completionThreshold) : null;
-          if (savedThreshold !== lesson.completionThreshold) changes.push("completionThreshold");
-        }
-        if (completionEnforced !== lesson.completionEnforced) changes.push("completionEnforced");
-      }
+if (!optional) {
+  // NOTE: a QUIZ lesson's passing score is deliberately absent here — it is
+  // saved by QuizEditor's own Save (which rebases its baseline), and it is
+  // not a field of PATCH /api/lessons/[id]. Tracking it here produced a Save
+  // button that could never go clean (D-199).
+  if (type !== "QUIZ") {
+    if (rule !== lesson.completionRule) changes.push("completionRule");
+    if (ruleHasThreshold(rule)) {
+      const savedThreshold = completionThreshold ? Number(completionThreshold) : null;
+      if (savedThreshold !== lesson.completionThreshold) changes.push("completionThreshold");
     }
+    if (completionEnforced !== lesson.completionEnforced) changes.push("completionEnforced");
+  }
+}
 ```
 
 (d) In the drawer's QUIZ branch (lines 1030-1050), drop the stale dirty highlight and add the hint:
@@ -429,10 +433,12 @@ git commit -m "fix(lesson): let the quiz editor own the passing score's save + b
 **Fix (owner's choice):** separate "the teacher typed something" from "the machine computed something". Save stays enabled (the computed value is genuinely worth persisting); the nag does not fire.
 
 **Files:**
+
 - Modify: `src/app/teach/components/LessonEditor.tsx`
 - Test: `src/app/teach/components/LessonEditor.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `saveMeta` from Task 1 (adds `setUserTouchedMeta(false)` to its success path).
 - Produces: `userTouchedMeta` state + the `dirty` (guard) vs `metaDirty` (Save) split. Task 8 adds `metaValid` to the same Save-button condition.
 
@@ -441,40 +447,40 @@ git commit -m "fix(lesson): let the quiz editor own the passing score's save + b
 Add to `src/app/teach/components/LessonEditor.test.tsx`, inside the existing `describe("LessonEditor video duration (D-197)")` block (it already has the `stubStatus` helper and the `HLS` constant):
 
 ```ts
-  it("does not nag about unsaved changes when only auto-duration filled the value", async () => {
-    const user = userEvent.setup();
-    stubStatus(250); // 4:10 → 4 min, and the lesson has never stored a duration
-    renderEditor(
-      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: null }),
-    );
-    await screen.findByText("4:10"); // the Bunny length has landed
+it("does not nag about unsaved changes when only auto-duration filled the value", async () => {
+  const user = userEvent.setup();
+  stubStatus(250); // 4:10 → 4 min, and the lesson has never stored a duration
+  renderEditor(
+    lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: null }),
+  );
+  await screen.findByText("4:10"); // the Bunny length has landed
 
-    // The computed value is worth saving, so Save is live…
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
-    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: /^close$/i }));
+  // The computed value is worth saving, so Save is live…
+  await user.click(screen.getByRole("button", { name: /lesson details/i }));
+  expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
+  await user.click(screen.getByRole("button", { name: /^close$/i }));
 
-    // …but the teacher changed nothing, so leaving must not be blocked.
-    await user.click(screen.getByRole("button", { name: "Module 1" }));
-    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
-  });
+  // …but the teacher changed nothing, so leaving must not be blocked.
+  await user.click(screen.getByRole("button", { name: "Module 1" }));
+  expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+});
 
-  it("still nags when the teacher actually edits the duration", async () => {
-    const user = userEvent.setup();
-    stubStatus(250);
-    renderEditor(
-      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
-    );
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
-    await user.click(screen.getByRole("switch", { name: /auto from video length/i })); // → manual
-    const minutesField = screen.getByDisplayValue("4");
-    await user.clear(minutesField);
-    await user.type(minutesField, "12");
-    await user.click(screen.getByRole("button", { name: /^close$/i }));
+it("still nags when the teacher actually edits the duration", async () => {
+  const user = userEvent.setup();
+  stubStatus(250);
+  renderEditor(
+    lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
+  );
+  await user.click(screen.getByRole("button", { name: /lesson details/i }));
+  await user.click(screen.getByRole("switch", { name: /auto from video length/i })); // → manual
+  const minutesField = screen.getByDisplayValue("4");
+  await user.clear(minutesField);
+  await user.type(minutesField, "12");
+  await user.click(screen.getByRole("button", { name: /^close$/i }));
 
-    await user.click(screen.getByRole("button", { name: "Module 1" }));
-    expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
-  });
+  await user.click(screen.getByRole("button", { name: "Module 1" }));
+  expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
+});
 ```
 
 - [ ] **Step 2: Run to verify the first fails**
@@ -487,13 +493,13 @@ Expected: FAIL — "Unsaved changes" **is** in the document (the leave dialog op
 In `src/app/teach/components/LessonEditor.tsx`, add the state next to `hasAttemptedLeave`:
 
 ```ts
-  const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
-  // True once the teacher edits a metadata field themselves. The auto-duration
-  // effect writes `minutes` on its own the moment a Bunny length arrives, which
-  // is a real pending change (Save stays enabled for it) but is NOT a reason to
-  // block navigation or flash a "changed" badge at someone who only opened the
-  // page (D-198).
-  const [userTouchedMeta, setUserTouchedMeta] = useState(false);
+const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
+// True once the teacher edits a metadata field themselves. The auto-duration
+// effect writes `minutes` on its own the moment a Bunny length arrives, which
+// is a real pending change (Save stays enabled for it) but is NOT a reason to
+// block navigation or flash a "changed" badge at someone who only opened the
+// page (D-199).
+const [userTouchedMeta, setUserTouchedMeta] = useState(false);
 ```
 
 - [ ] **Step 4: Split guard-dirty from save-dirty**
@@ -501,15 +507,15 @@ In `src/app/teach/components/LessonEditor.tsx`, add the state next to `hasAttemp
 Replace the dirty block (currently lines 491-498):
 
 ```ts
-  const changedFields = getChangedFields();
-  const changedCount = changedFields.length;
-  // Unsaved metadata, whatever produced it → drives the Save button.
-  const metaDirty = changedCount > 0;
+const changedFields = getChangedFields();
+const changedCount = changedFields.length;
+// Unsaved metadata, whatever produced it → drives the Save button.
+const metaDirty = changedCount > 0;
 
-  // Either the content editor, the assignment config, or *teacher-made* metadata
-  // edits have unsaved changes → drives the unload/leave guard and the badge.
-  const dirty = contentDirty || configDirty || (metaDirty && userTouchedMeta);
-  dirtyRef.current = dirty;
+// Either the content editor, the assignment config, or *teacher-made* metadata
+// edits have unsaved changes → drives the unload/leave guard and the badge.
+const dirty = contentDirty || configDirty || (metaDirty && userTouchedMeta);
+dirtyRef.current = dirty;
 ```
 
 - [ ] **Step 5: Mark every teacher-driven metadata edit**
@@ -615,10 +621,10 @@ The passing-score field is deliberately **not** in this list — after Task 2 it
 In `saveMeta`'s success path (from Task 1), add the reset next to the snackbar:
 
 ```ts
-      snackbar.success(t("teach.lesson.saved"));
-      setUserTouchedMeta(false);
-      setInfoOpen(false);
-      router.refresh();
+snackbar.success(t("teach.lesson.saved"));
+setUserTouchedMeta(false);
+setInfoOpen(false);
+router.refresh();
 ```
 
 - [ ] **Step 7: Run the tests**
@@ -638,11 +644,14 @@ git commit -m "fix(lesson): don't warn about unsaved changes the teacher never m
 
 ## Task 4: Reusing a video carries its real length, not a teacher's guess (M2)
 
+> **Shrunk by D-198 (multimedia library).** The reuse picker already reads the real `durationSec` from the `MediaAsset` registry (`GET /api/media/assets`) and `VideoLibraryPicker`'s bogus `durationMinutes` is gone. What remains here is only to confirm/finish resolving the real Bunny length in `handleVideoChange` for the _fresh-upload_ and _re-edit_ paths in `LessonEditor` (the reuse path is done).
+
 **Bug:** `GET /api/media/video/library` returns `durationMinutes: r.estimatedMinutes` — a **teacher-typed estimate**, not the video's length. Picking that video PATCHes the wrong duration immediately, and ~1s later the D-197 status fetch returns the true length and overwrites it → the lesson goes dirty again right after "Saved". `VideoLibraryPicker` never even displays the value; it only forwards it.
 
 **Fix:** delete the bogus number end-to-end and resolve the real Bunny length in `handleVideoChange` (a fresh upload already carries it; a reused video reads it from the status route).
 
 **Files:**
+
 - Modify: `src/app/api/media/video/library/route.ts:25-53`
 - Modify: `src/app/api/media/video/library/route.test.ts`
 - Modify: `src/components/Media/VideoLibraryPicker.tsx:11-19, 26-30, 87-98`
@@ -651,6 +660,7 @@ git commit -m "fix(lesson): don't warn about unsaved changes the teacher never m
 - Test: `src/app/teach/components/LessonEditor.test.tsx`
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: `LibraryVideo` loses `durationMinutes`; `VideoLibraryPicker`'s `onPick` becomes `(v: { bunnyVideoId: string; url: string }) => void`; new `resolveVideoSeconds(result: MediaSourceResult): Promise<number | null>` inside `LessonEditor`. `MediaSourceResult` keeps its optional `durationSec` (a fresh upload still provides it).
 
@@ -659,31 +669,31 @@ git commit -m "fix(lesson): don't warn about unsaved changes the teacher never m
 Add to `src/app/teach/components/LessonEditor.test.tsx`, inside `describe("LessonEditor video duration (D-197)")`:
 
 ```ts
-  it("saves the real Bunny length when a video is reused, not a stale estimate", async () => {
-    const fetchMock = vi.fn(async (url: string) => ({
-      ok: true,
-      json: async () =>
-        String(url).includes("/status")
-          ? { success: true, data: { status: 4, finished: true, failed: false, durationSec: 1800 } }
-          : { success: true, data: {} },
-    }));
-    vi.stubGlobal("fetch", fetchMock);
+it("saves the real Bunny length when a video is reused, not a stale estimate", async () => {
+  const fetchMock = vi.fn(async (url: string) => ({
+    ok: true,
+    json: async () =>
+      String(url).includes("/status")
+        ? { success: true, data: { status: 4, finished: true, failed: false, durationSec: 1800 } }
+        : { success: true, data: {} },
+  }));
+  vi.stubGlobal("fetch", fetchMock);
 
-    // A brand-new VIDEO lesson (auto-duration ON, nothing saved yet); the reuse
-    // picker hands over a video with NO duration — it must come from Bunny.
-    renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
+  // A brand-new VIDEO lesson (auto-duration ON, nothing saved yet); the reuse
+  // picker hands over a video with NO duration — it must come from Bunny.
+  renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
 
-    const dialog = mediaDialogProps();
-    await act(async () => {
-      dialog.onSelect({ url: HLS, bunnyVideoId: "g" });
-    });
-
-    const patch = fetchMock.mock.calls.find(
-      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
-    );
-    const body = JSON.parse((patch![1] as RequestInit).body as string);
-    expect(body.estimatedMinutes).toBe(30); // 1800s, not a hand-typed guess
+  const dialog = mediaDialogProps();
+  await act(async () => {
+    dialog.onSelect({ url: HLS, bunnyVideoId: "g" });
   });
+
+  const patch = fetchMock.mock.calls.find(
+    (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+  );
+  const body = JSON.parse((patch![1] as RequestInit).body as string);
+  expect(body.estimatedMinutes).toBe(30); // 1800s, not a hand-typed guess
+});
 ```
 
 This needs a way to reach the dialog's `onSelect`. Add these imports and the file-level mock **at the top of the test file**, replacing the existing `vi.mock("@/components/Media/VideoUrlDialog", …)` line (that component is no longer used by `LessonEditor`):
@@ -720,7 +730,7 @@ In `src/app/teach/components/LessonEditor.tsx`, add the helper directly above `h
    * it (the dialog polls Bunny until the encode finishes); a video picked from
    * the reuse library does not, so read Bunny's encoded length from the status
    * route. Never derive it from another lesson's `estimatedMinutes` — that's a
-   * teacher-editable guess, not the video's length (D-198).
+   * teacher-editable guess, not the video's length (D-199).
    */
   const resolveVideoSeconds = async (result: MediaSourceResult): Promise<number | null> => {
     if (typeof result.durationSec === "number" && result.durationSec > 0) return result.durationSec;
@@ -812,18 +822,20 @@ And both call sites:
 In `src/components/Media/MediaSourceDialog.tsx`, replace the library tab block:
 
 ```tsx
-        {tab === "library" && isVideo ? (
-          <VideoLibraryPicker
-            onPick={(v) => {
-              // No duration here on purpose: the reuse list has no idea how long
-              // the video is (the lesson estimate it used to send was a
-              // teacher's guess). LessonEditor reads the real encoded length
-              // from Bunny's status route (D-198).
-              onSelect({ url: v.url, bunnyVideoId: v.bunnyVideoId });
-              onClose();
-            }}
-          />
-        ) : null}
+{
+  tab === "library" && isVideo ? (
+    <VideoLibraryPicker
+      onPick={(v) => {
+        // No duration here on purpose: the reuse list has no idea how long
+        // the video is (the lesson estimate it used to send was a
+        // teacher's guess). LessonEditor reads the real encoded length
+        // from Bunny's status route (D-199).
+        onSelect({ url: v.url, bunnyVideoId: v.bunnyVideoId });
+        onClose();
+      }}
+    />
+  ) : null;
+}
 ```
 
 - [ ] **Step 6: Drop it from the route**
@@ -841,14 +853,14 @@ In `src/app/api/media/video/library/route.ts`, remove `estimatedMinutes: true` f
 ```
 
 ```ts
-      videos.push({
-        bunnyVideoId: r.bunnyVideoId,
-        url: r.videoUrl ?? "",
-        title: r.title,
-        courseTitle: r.module?.course?.title ?? "",
-        thumbnailUrl: bunnySignedThumbUrl(r.bunnyVideoId),
-        updatedAt: r.updatedAt.toISOString(),
-      });
+videos.push({
+  bunnyVideoId: r.bunnyVideoId,
+  url: r.videoUrl ?? "",
+  title: r.title,
+  courseTitle: r.module?.course?.title ?? "",
+  thumbnailUrl: bunnySignedThumbUrl(r.bunnyVideoId),
+  updatedAt: r.updatedAt.toISOString(),
+});
 ```
 
 - [ ] **Step 7: Update the route test**
@@ -856,14 +868,14 @@ In `src/app/api/media/video/library/route.ts`, remove `estimatedMinutes: true` f
 In `src/app/api/media/video/library/route.test.ts`, drop the duration assertions from the first test (leave the rest of the file untouched):
 
 ```ts
-  it("returns distinct videos with signed thumbnails", async () => {
-    const res = await GET(makeReq());
-    const json = await res.json();
-    expect(json.data.videos).toHaveLength(2);
-    expect(json.data.videos[0]).toMatchObject({ bunnyVideoId: "v1", thumbnailUrl: "thumb:v1" });
-    // A lesson's estimate is a teacher's guess, never the video's length (D-198).
-    expect(json.data.videos[0]).not.toHaveProperty("durationMinutes");
-  });
+it("returns distinct videos with signed thumbnails", async () => {
+  const res = await GET(makeReq());
+  const json = await res.json();
+  expect(json.data.videos).toHaveLength(2);
+  expect(json.data.videos[0]).toMatchObject({ bunnyVideoId: "v1", thumbnailUrl: "thumb:v1" });
+  // A lesson's estimate is a teacher's guess, never the video's length (D-199).
+  expect(json.data.videos[0]).not.toHaveProperty("durationMinutes");
+});
 ```
 
 - [ ] **Step 8: Run the tests**
@@ -885,17 +897,19 @@ git commit -m "fix(media): take a reused video's duration from Bunny, not a less
 
 **Bug:** `MediaSourceDialog`'s `for (;;)` poll only breaks on `finished`/`failed`. A status call that 401s (expired session), 500s, or a video stuck mid-encode falls through both branches and loops every 3s **forever**, behind a dialog whose Cancel is disabled while busy — the teacher must reload the page and lose unsaved work.
 
-**Fix:** bound the loop by a deadline and a short run of consecutive status-call failures. A failed *encode* stays terminal and keeps its existing message.
+**Fix:** bound the loop by a deadline and a short run of consecutive status-call failures. A failed _encode_ stays terminal and keeps its existing message.
 
 **Testability note (verified, not assumed):** `uploadVideo` first awaits the module-private `probeHeight(file)`, which resolves from a `<video>`'s `loadedmetadata`/`error`. In jsdom a `<video>` fires **neither** event (probed on 2026-07-17: `URL.createObjectURL` exists, but assigning `src` produces no event at all), so the real probe never settles and no test could ever reach the poll. Step 2 therefore extracts it into `src/utils/probe-video-height.ts` — a mockable seam, mirroring the existing `src/utils/attach-hls.ts` precedent for DOM-media helpers.
 
 **Files:**
+
 - Create: `src/utils/probe-video-height.ts`
 - Modify: `src/components/Media/MediaSourceDialog.tsx:24-39, 91-145`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 - Test: `src/components/Media/MediaSourceDialog.test.tsx` (**new file**)
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: `probeVideoHeight(file: File): Promise<number>` (exported from `src/utils/probe-video-height.ts`); `pollUntilEncoded(videoId: string): Promise<number | null>` and `class EncodeFailedError extends Error` (both module-private to `MediaSourceDialog.tsx`). Task 7 adds `isHttpUrl` to the same component and reuses this task's test file.
 
@@ -953,7 +967,7 @@ import { probeVideoHeight } from "@/utils/probe-video-height";
 Then update its one call site inside `uploadVideo`:
 
 ```ts
-      const sourceHeight = await probeVideoHeight(file);
+const sourceHeight = await probeVideoHeight(file);
 ```
 
 - [ ] **Step 3: Write the failing test**
@@ -982,7 +996,7 @@ vi.mock("tus-js-client", () => ({
 
 // jsdom loads no media: a <video> fires neither `loadedmetadata` nor `error`, so
 // the real probe would hang the upload forever here. It lives in its own module
-// precisely so it can be stubbed (D-198).
+// precisely so it can be stubbed (D-199).
 vi.mock("@/utils/probe-video-height", () => ({ probeVideoHeight: vi.fn(async () => 1080) }));
 
 const CREATE_OK = {
@@ -1031,10 +1045,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe("MediaSourceDialog encoding poll (D-198)", () => {
+describe("MediaSourceDialog encoding poll (D-199)", () => {
   it("gives up with an error when the status route keeps failing", async () => {
     vi.useFakeTimers();
-    stubFetch(() => ({ ok: false, status: 500, json: async () => ({ success: false, error: "boom" }) }));
+    stubFetch(() => ({
+      ok: false,
+      status: 500,
+      json: async () => ({ success: false, error: "boom" }),
+    }));
     renderDialog();
     uploadAFile();
 
@@ -1106,7 +1124,7 @@ In `src/components/Media/MediaSourceDialog.tsx`, add the constants next to `AUDI
 ```ts
 // Encoding poll bounds. Bunny reports progress through our status route; a route
 // that keeps failing (expired session, 500) or a video stuck mid-encode used to
-// spin this loop forever behind a dialog with no way out (D-198).
+// spin this loop forever behind a dialog with no way out (D-199).
 const POLL_INTERVAL_MS = 3000;
 const POLL_DEADLINE_MS = 10 * 60 * 1000;
 const POLL_MAX_CONSECUTIVE_ERRORS = 3;
@@ -1118,44 +1136,44 @@ class EncodeFailedError extends Error {}
 Add the poll helper inside the component, directly above `uploadVideo`:
 
 ```ts
-  /**
-   * Poll Bunny's encoding status until the video is ready, resolving its encoded
-   * length. Throws on a failed encode, a short run of failed status calls, or the
-   * deadline — it must always terminate, since the dialog is locked while it runs.
-   */
-  const pollUntilEncoded = async (videoId: string): Promise<number | null> => {
-    const deadline = Date.now() + POLL_DEADLINE_MS;
-    let consecutiveErrors = 0;
-    for (;;) {
-      await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
-      try {
-        const s = await fetch(`/api/media/video/${videoId}/status`);
-        const sj = await s.json();
-        if (!s.ok || !sj?.success) throw new Error(sj?.error ?? "status request failed");
-        consecutiveErrors = 0;
-        if (sj.data?.failed) throw new EncodeFailedError(t("editor.video.processFailed"));
-        if (sj.data?.finished) {
-          return typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
-        }
-      } catch (e) {
-        if (e instanceof EncodeFailedError) throw e;
-        // A failed status *call* is transient until it isn't.
-        if (++consecutiveErrors >= POLL_MAX_CONSECUTIVE_ERRORS) {
-          throw new Error(t("editor.video.processStatusError"));
-        }
+/**
+ * Poll Bunny's encoding status until the video is ready, resolving its encoded
+ * length. Throws on a failed encode, a short run of failed status calls, or the
+ * deadline — it must always terminate, since the dialog is locked while it runs.
+ */
+const pollUntilEncoded = async (videoId: string): Promise<number | null> => {
+  const deadline = Date.now() + POLL_DEADLINE_MS;
+  let consecutiveErrors = 0;
+  for (;;) {
+    await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+    try {
+      const s = await fetch(`/api/media/video/${videoId}/status`);
+      const sj = await s.json();
+      if (!s.ok || !sj?.success) throw new Error(sj?.error ?? "status request failed");
+      consecutiveErrors = 0;
+      if (sj.data?.failed) throw new EncodeFailedError(t("editor.video.processFailed"));
+      if (sj.data?.finished) {
+        return typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
       }
-      if (Date.now() >= deadline) throw new Error(t("editor.video.processTimeout"));
+    } catch (e) {
+      if (e instanceof EncodeFailedError) throw e;
+      // A failed status *call* is transient until it isn't.
+      if (++consecutiveErrors >= POLL_MAX_CONSECUTIVE_ERRORS) {
+        throw new Error(t("editor.video.processStatusError"));
+      }
     }
-  };
+    if (Date.now() >= deadline) throw new Error(t("editor.video.processTimeout"));
+  }
+};
 ```
 
 Replace the inline loop in `uploadVideo` (the `setPhase("processing")` block) with:
 
 ```ts
-      setPhase("processing");
-      const durationSec = await pollUntilEncoded(videoId);
-      onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec });
-      onClose();
+setPhase("processing");
+const durationSec = await pollUntilEncoded(videoId);
+onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec });
+onClose();
 ```
 
 - [ ] **Step 6: Run the tests**
@@ -1180,10 +1198,12 @@ git commit -m "fix(media): bound the video encoding poll instead of spinning for
 **Fix:** a video already attached to a lesson is readable only by that course's team (owner or accepted co-teacher — the same team rule the lesson editor page uses); admins bypass (D-196). A video no lesson references is an upload in flight (the dialog polls before the lesson row is PATCHed), so any teacher may poll it.
 
 **Files:**
+
 - Modify: `src/app/api/media/video/[id]/status/route.ts`
 - Test: `src/app/api/media/video/[id]/status/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `isCourseTeacher(userId: string, courseId: string): Promise<boolean>` from `@/lib/auth`.
 - Produces: nothing for later tasks.
 
@@ -1297,7 +1317,7 @@ export const dynamic = "force-dynamic";
 // Scope: a video already attached to a lesson is readable only by that course's
 // team; admin bypasses (D-196). A video no lesson references is an upload still
 // in flight — the dialog polls it before the lesson row is PATCHed — so any
-// teacher may read it (D-198).
+// teacher may read it (D-199).
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth(req);
@@ -1346,12 +1366,14 @@ git commit -m "fix(media): scope video encoding status to the course team (admin
 **Fix:** require an http(s) URL for both, and show the same inline warning the audio tab already has.
 
 **Files:**
+
 - Modify: `src/components/Media/MediaSourceDialog.tsx:26-27, 88-89, 258-274`
 - Test: `src/components/Media/MediaSourceDialog.test.tsx`
 
 **No new i18n keys:** `editor.video.invalidUrl` already exists in both catalogs (en `"URL is not valid."` / vi `"Đường dẫn bạn cung cấp không hợp lệ."`) — it is what `VideoUrlDialog` uses. Reuse it; do **not** re-declare it (a duplicate key in `vi.ts` silently overwrites and breaks the `Messages` shape).
 
 **Interfaces:**
+
 - Consumes: the test file + `renderDialog` helper created in Task 5.
 - Produces: `isHttpUrl(value: string): boolean` (module-private).
 
@@ -1360,7 +1382,7 @@ git commit -m "fix(media): scope video encoding status to the course team (admin
 Add to `src/components/Media/MediaSourceDialog.test.tsx` (it already has `renderDialog`; add `userEvent` to the existing `../../../test/render` import). These tests use real timers — the `afterEach` in the file already restores them:
 
 ```tsx
-describe("MediaSourceDialog link validation (D-198)", () => {
+describe("MediaSourceDialog link validation (D-199)", () => {
   it("refuses a video link that isn't a URL", async () => {
     const user = userEvent.setup();
     renderDialog();
@@ -1396,7 +1418,7 @@ In `src/components/Media/MediaSourceDialog.tsx`, add next to `AUDIO_EXT`:
 ```ts
 /**
  * A pasted link must at least be an http(s) URL — the API's zod `.url()` would
- * otherwise bounce it back as a generic 400 toast, with nothing marked (D-198).
+ * otherwise bounce it back as a generic 400 toast, with nothing marked (D-199).
  */
 function isHttpUrl(value: string): boolean {
   try {
@@ -1411,19 +1433,19 @@ function isHttpUrl(value: string): boolean {
 Replace the `linkValid` line:
 
 ```ts
-  const linkValid = isVideo
-    ? isHttpUrl(url)
-    : isHttpUrl(url) && AUDIO_EXT.test(url.trim());
+const linkValid = isVideo ? isHttpUrl(url) : isHttpUrl(url) && AUDIO_EXT.test(url.trim());
 ```
 
 Replace the audio-only warning with one that covers both:
 
 ```tsx
-            {url.trim() && !linkValid ? (
-              <ModernAlert severity="warning">
-                {isVideo ? t("editor.video.invalidUrl") : t("editor.audio.invalidUrl")}
-              </ModernAlert>
-            ) : null}
+{
+  url.trim() && !linkValid ? (
+    <ModernAlert severity="warning">
+      {isVideo ? t("editor.video.invalidUrl") : t("editor.audio.invalidUrl")}
+    </ModernAlert>
+  ) : null;
+}
 ```
 
 - [ ] **Step 4: Run the tests**
@@ -1450,11 +1472,13 @@ git commit -m "fix(media): validate a pasted video link inline instead of on the
 **Fix:** validate inline and keep Save disabled while a number is invalid.
 
 **Files:**
+
 - Modify: `src/app/teach/components/LessonEditor.tsx`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 - Test: `src/app/teach/components/LessonEditor.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `metaDirty` + `setUserTouchedMeta` from Task 3.
 - Produces: `isPositiveInt(value: string): boolean` (module-private) and `metaValid`.
 
@@ -1481,7 +1505,7 @@ In `src/i18n/messages/en.ts`, same place:
 Add to `src/app/teach/components/LessonEditor.test.tsx`:
 
 ```ts
-describe("LessonEditor numeric validation (D-198)", () => {
+describe("LessonEditor numeric validation (D-199)", () => {
   it("blocks Save and marks the field when the duration isn't a positive integer", async () => {
     const user = userEvent.setup();
     renderEditor(lessonFixture({ type: "READING", estimatedMinutes: 10 }));
@@ -1517,17 +1541,17 @@ const isPositiveInt = (value: string) => {
 Add the derived errors right after `const metaDirty = changedCount > 0;`:
 
 ```ts
-  // The API takes a positive int for both numbers; a 0 / negative / decimal used
-  // to bounce back as a generic 400 banner with nothing marked (D-198).
-  const minutesError =
-    minutes.trim() !== "" && !isPositiveInt(minutes)
-      ? t("teach.lesson.validation.positiveInt")
-      : null;
-  const thresholdError =
-    completionThreshold.trim() !== "" && !isPositiveInt(completionThreshold)
-      ? t("teach.lesson.validation.positiveInt")
-      : null;
-  const metaValid = !minutesError && !thresholdError;
+// The API takes a positive int for both numbers; a 0 / negative / decimal used
+// to bounce back as a generic 400 banner with nothing marked (D-199).
+const minutesError =
+  minutes.trim() !== "" && !isPositiveInt(minutes)
+    ? t("teach.lesson.validation.positiveInt")
+    : null;
+const thresholdError =
+  completionThreshold.trim() !== "" && !isPositiveInt(completionThreshold)
+    ? t("teach.lesson.validation.positiveInt")
+    : null;
+const metaValid = !minutesError && !thresholdError;
 ```
 
 Wire the minutes field (it already has the `setUserTouchedMeta` from Task 3):
@@ -1610,10 +1634,12 @@ git commit -m "fix(lesson): validate duration + threshold inline instead of via 
 **Fix:** re-run the client's own field rules to produce an accurate localized message; fall back to the generic localized validation string when the client can't reproduce the server's complaint.
 
 **Files:**
+
 - Modify: `src/components/Auth/ProfileSection.tsx:138-170`
 - Test: `src/components/Auth/ProfileSection.test.tsx`
 
 **Interfaces:**
+
 - Consumes: nothing.
 - Produces: `fieldError(field: keyof typeof form): string | undefined`, used by both `validate` and `applyServerFieldErrors`.
 
@@ -1624,31 +1650,31 @@ Add to `src/components/Auth/ProfileSection.test.tsx`, inside the existing top-le
 The username **must pass every client rule** — otherwise `validate()` blocks the request and the client path renders the right message on its own, which would green the test without the fix:
 
 ```tsx
-  it("does not claim a valid username is too short when the server rejects it", async () => {
-    const u = userEvent.setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => ({
-        ok: false,
-        status: 400,
-        json: async () => ({
-          success: false,
-          error: "Validation failed",
-          details: { properties: { username: { errors: ["Invalid input"] } } },
-        }),
-      })),
-    );
-    renderProfile();
+it("does not claim a valid username is too short when the server rejects it", async () => {
+  const u = userEvent.setup();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        success: false,
+        error: "Validation failed",
+        details: { properties: { username: { errors: ["Invalid input"] } } },
+      }),
+    })),
+  );
+  renderProfile();
 
-    // 8 characters, all legal — the client is happy, so this reaches the server.
-    await u.type(screen.getByLabelText(/username/i), "goodname");
-    await u.click(screen.getByRole("button", { name: /^save$/i }));
+  // 8 characters, all legal — the client is happy, so this reaches the server.
+  await u.type(screen.getByLabelText(/username/i), "goodname");
+  await u.click(screen.getByRole("button", { name: /^save$/i }));
 
-    // The old map answered every server username issue with "at least 3
-    // characters" — nonsense for an 8-character name (D-198).
-    expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
-    expect(screen.queryByText("Username must be at least 3 characters.")).not.toBeInTheDocument();
-  });
+  // The old map answered every server username issue with "at least 3
+  // characters" — nonsense for an 8-character name (D-199).
+  expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
+  expect(screen.queryByText("Username must be at least 3 characters.")).not.toBeInTheDocument();
+});
 ```
 
 - [ ] **Step 2: Run to verify it fails**
@@ -1661,49 +1687,49 @@ Expected: FAIL — `Username must be at least 3 characters.` is rendered instead
 In `src/components/Auth/ProfileSection.tsx`, replace `validate` and `applyServerFieldErrors`:
 
 ```ts
-  /**
-   * The one place a field's rule lives, so the client check and the server-error
-   * mapping can never disagree. Returns a localized message, or undefined when
-   * the field is fine.
-   */
-  const fieldError = (field: keyof typeof form): string | undefined => {
-    if (field === "name" && form.name.trim().length === 0) {
-      return t("account.profile.nameRequired");
-    }
-    if (field === "username" && form.username) {
-      if (form.username.trim().length < 3) return t("account.profile.usernameShort");
-      if (!/^[a-zA-Z0-9_]+$/.test(form.username.trim())) return t("account.profile.usernameChars");
-    }
-    return undefined;
-  };
+/**
+ * The one place a field's rule lives, so the client check and the server-error
+ * mapping can never disagree. Returns a localized message, or undefined when
+ * the field is fine.
+ */
+const fieldError = (field: keyof typeof form): string | undefined => {
+  if (field === "name" && form.name.trim().length === 0) {
+    return t("account.profile.nameRequired");
+  }
+  if (field === "username" && form.username) {
+    if (form.username.trim().length < 3) return t("account.profile.usernameShort");
+    if (!/^[a-zA-Z0-9_]+$/.test(form.username.trim())) return t("account.profile.usernameChars");
+  }
+  return undefined;
+};
 
-  const validate = () => {
-    const errs: Partial<typeof form> = {};
-    for (const key of Object.keys(form) as (keyof typeof form)[]) {
-      const msg = fieldError(key);
-      if (msg) errs[key] = msg;
-    }
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
+const validate = () => {
+  const errs: Partial<typeof form> = {};
+  for (const key of Object.keys(form) as (keyof typeof form)[]) {
+    const msg = fieldError(key);
+    if (msg) errs[key] = msg;
+  }
+  setErrors(errs);
+  return Object.keys(errs).length === 0;
+};
 
-  // Map a server validation payload (zod treeified via handleApiError) onto the
-  // matching form fields so 400s show inline/red on the offending field instead
-  // of a generic toast. The message comes from our own rules — the server's zod
-  // text is English-only, and its `username` issues are not all "too short"
-  // (the old map claimed they were). Returns true when a field error was applied.
-  const applyServerFieldErrors = (details: unknown): boolean => {
-    const props = (details as { properties?: Record<string, { errors?: string[] }> } | undefined)
-      ?.properties;
-    if (!props) return false;
-    const errs: Partial<typeof form> = {};
-    for (const key of Object.keys(form) as (keyof typeof form)[]) {
-      if (props[key]?.errors?.length) errs[key] = fieldError(key) ?? t("errors.validation");
-    }
-    if (Object.keys(errs).length === 0) return false;
-    setErrors(errs);
-    return true;
-  };
+// Map a server validation payload (zod treeified via handleApiError) onto the
+// matching form fields so 400s show inline/red on the offending field instead
+// of a generic toast. The message comes from our own rules — the server's zod
+// text is English-only, and its `username` issues are not all "too short"
+// (the old map claimed they were). Returns true when a field error was applied.
+const applyServerFieldErrors = (details: unknown): boolean => {
+  const props = (details as { properties?: Record<string, { errors?: string[] }> } | undefined)
+    ?.properties;
+  if (!props) return false;
+  const errs: Partial<typeof form> = {};
+  for (const key of Object.keys(form) as (keyof typeof form)[]) {
+    if (props[key]?.errors?.length) errs[key] = fieldError(key) ?? t("errors.validation");
+  }
+  if (Object.keys(errs).length === 0) return false;
+  setErrors(errs);
+  return true;
+};
 ```
 
 - [ ] **Step 4: Run the tests**
@@ -1723,15 +1749,19 @@ git commit -m "fix(account): show the rule the server actually rejected, localiz
 
 ## Task 10: Dedupe the reuse library in the DB (L4)
 
+> **DROPPED by D-198 (multimedia library).** `GET /api/media/video/library` no longer exists — the reuse picker reads the `MediaAsset` registry, which already stores one row per asset, so there is nothing to dedupe and no `take: 300` lesson scan. Skip this task.
+
 **Bug:** the route fetches `take: 300` **lessons** and dedupes to ≤100 videos in memory. A video reused by 5 lessons eats 5 slots of the fetch window, so a teacher (or an admin, who sees the whole platform) can silently lose older uploads from the list.
 
 **Fix:** group by `bunnyVideoId` in the DB so the cap counts videos, then hydrate the newest lesson per video.
 
 **Files:**
+
 - Modify: `src/app/api/media/video/library/route.ts`
 - Test: `src/app/api/media/video/library/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: the payload shape from Task 4 (no `durationMinutes`).
 - Produces: nothing for later tasks.
 
@@ -1804,7 +1834,7 @@ describe("GET /api/media/video/library", () => {
       title: "L1",
       courseTitle: "C",
     });
-    // A lesson's estimate is a teacher's guess, never the video's length (D-198).
+    // A lesson's estimate is a teacher's guess, never the video's length (D-199).
     expect(json.data.videos[0]).not.toHaveProperty("durationMinutes");
   });
 
@@ -1815,7 +1845,7 @@ describe("GET /api/media/video/library", () => {
       expect.objectContaining({ by: ["bunnyVideoId"], take: 100 }),
     );
     // The old build fetched 300 *lessons* and deduped in memory, so a reused
-    // video could push older uploads out of the window entirely (D-198).
+    // video could push older uploads out of the window entirely (D-199).
     expect(prismaMock.lesson.findMany).not.toHaveBeenCalledWith(
       expect.objectContaining({ take: 300 }),
     );
@@ -1876,7 +1906,7 @@ export async function GET(req: NextRequest) {
 
     // Dedupe in the DB so the cap counts *videos*, not lessons: a video reused
     // across 5 lessons used to eat 5 slots of the fetch window and could push a
-    // teacher's older uploads out of the list entirely (D-198).
+    // teacher's older uploads out of the list entirely (D-199).
     const groups = await prisma.lesson.groupBy({
       by: ["bunnyVideoId"],
       where,
@@ -1947,13 +1977,15 @@ git commit -m "fix(media): dedupe the reuse library in the DB so the cap counts 
 ## Task 11: Verify the whole change + log the decision
 
 **Files:**
-- Modify: `docs/learning-platform-redesign.md` (Decision Log §9 — append **D-198** at the bottom, never edit history)
+
+- Modify: `docs/learning-platform-redesign.md` (Decision Log §9 — append **D-199** at the bottom, never edit history)
 
 - [ ] **Step 1: Run every affected test file**
 
 ```bash
 npx vitest run src/app/teach/components/LessonEditor.test.tsx src/components/Media/MediaSourceDialog.test.tsx src/components/Auth/ProfileSection.test.tsx src/app/api/media/video/library/route.test.ts "src/app/api/media/video/[id]/status/route.test.ts" "src/app/api/lessons/[id]/route.test.ts"
 ```
+
 Expected: all 6 files green. Do **not** run the full suite (the `QuizEditor.test.tsx` flake is known and unrelated).
 
 - [ ] **Step 2: Lint + typecheck + build**
@@ -1963,6 +1995,7 @@ npx eslint src/app/teach/components/LessonEditor.tsx src/components/Media/MediaS
 npx tsc --noEmit
 npm run build
 ```
+
 Expected: no errors. (If the build trips on stale routes, delete `.next` and rebuild — see CLAUDE.md.)
 
 - [ ] **Step 3: Append the Decision Log entry**
@@ -1970,14 +2003,14 @@ Expected: no errors. (If the build trips on stale routes, delete `.next` and reb
 Add one row at the bottom of the Decision Log table in `docs/learning-platform-redesign.md`:
 
 ```markdown
-| D-198 | 2026-07-17 | **QA regression sweep on the media-authoring epic: 10 behaviour bugs fixed, no schema change.** A behaviour-QA pass over D-192→D-197 (lifecycle matrix: save → reload → re-open → re-edit → toggle back → change type → delete) found bugs no happy-path test covered. **(1) A type switch destroyed the upload (High).** `LessonEditor.saveMeta` sent `bunnyVideoId: type === "VIDEO" ? bunnyVideoId : null`, and `PATCH /api/lessons/[id]` reads a *changed* `bunnyVideoId` as "the video was replaced" → switching a lesson VIDEO→READING and saving **permanently deleted the Bunny video** (the parallel `handleAudioChange` path never cleared it, so the same transition had two outcomes). Media columns are now only sent by the type that owns them — omitted, never nulled — plus a server guard that skips Bunny cleanup on any PATCH that switches the lesson away from VIDEO. Per the owner's call, a switched-away video is simply **unused**: it stays on Bunny and stays attached, so switching back restores it and it stays listable in the reuse library. **(2) The passing score could never go clean (High).** `LessonEditor` kept a second baseline (`initialPassingScore`) seeded once from the first `onStats` and never rebased, while `QuizEditor` already tracked and rebased the same value — and `saveMeta` PATCHes a route that has no `passingScore` field, so the drawer's Save both lit up forever and couldn't have saved it. The duplicate is gone; the quiz editor's Save owns the value and the drawer says so. **(3) Auto-duration faked an unsaved edit (Medium).** Opening a VIDEO lesson with no stored duration let the D-197 status fetch write `minutes`, which read as dirty → Save + badge + leave-guard on a teacher who touched nothing. Guard-dirty is now split from save-dirty (`userTouchedMeta`): Save stays live for the computed value, the nag doesn't fire. **(4) Reuse carried a fake duration (Medium).** `GET /api/media/video/library` returned `durationMinutes: estimatedMinutes` — a teacher-typed guess — which was PATCHed on pick and then overwritten a second later by the real Bunny length, re-dirtying a just-saved lesson. The field is gone end-to-end; `handleVideoChange` resolves the real encoded length from the status route (a fresh upload already carries it). **(5) The encoding poll never terminated (Medium).** `for(;;)` only broke on finished/failed, so a 401/500 status call spun every 3s forever behind a dialog with Cancel disabled. Now bounded by a 10-minute deadline + 3 consecutive status-call failures, with a terminal `EncodeFailedError` for a genuinely failed encode. **(6–10) Lows:** the status route now scopes to the video's course team (admin bypass; an unattached video = an upload in flight, so any teacher may poll it); a pasted video link is validated as an http(s) URL inline instead of bouncing off the API's zod; duration/threshold reject 0/negative/decimal inline instead of via a generic 400; `ProfileSection` maps a server field error through the client's own rules (it used to claim every username issue was "too short"); the reuse library dedupes with `groupBy` in the DB so its 100 cap counts videos rather than lessons. Plan: `docs/superpowers/plans/2026-07-17-qa-media-authoring-fixes.md`. | Owner (2026-07-17, via `/qa-hunt` → `/writing-plans`): asked for a full regression sweep, then chose — a type switch marks the video **unused** rather than deleting it (and asked for a future `/teach/multimedia` manager, see below); the quiz's own Save owns the passing score; an auto-computed duration must not nag. **Follow-up epic requested (not built here):** `/teach/multimedia` — a manager for every uploaded video/audio/image with a used/unused flag for teachers **and** admins, plus reuse-library treatment for the image-insert dialog. It needs an upload registry (`MediaAsset`), since today's library lists assets only by lesson reference. |
+| D-199 | 2026-07-17 | **QA regression sweep on the media-authoring epic: 10 behaviour bugs fixed, no schema change.** A behaviour-QA pass over D-192→D-197 (lifecycle matrix: save → reload → re-open → re-edit → toggle back → change type → delete) found bugs no happy-path test covered. **(1) A type switch destroyed the upload (High).** `LessonEditor.saveMeta` sent `bunnyVideoId: type === "VIDEO" ? bunnyVideoId : null`, and `PATCH /api/lessons/[id]` reads a _changed_ `bunnyVideoId` as "the video was replaced" → switching a lesson VIDEO→READING and saving **permanently deleted the Bunny video** (the parallel `handleAudioChange` path never cleared it, so the same transition had two outcomes). Media columns are now only sent by the type that owns them — omitted, never nulled — plus a server guard that skips Bunny cleanup on any PATCH that switches the lesson away from VIDEO. Per the owner's call, a switched-away video is simply **unused**: it stays on Bunny and stays attached, so switching back restores it and it stays listable in the reuse library. **(2) The passing score could never go clean (High).** `LessonEditor` kept a second baseline (`initialPassingScore`) seeded once from the first `onStats` and never rebased, while `QuizEditor` already tracked and rebased the same value — and `saveMeta` PATCHes a route that has no `passingScore` field, so the drawer's Save both lit up forever and couldn't have saved it. The duplicate is gone; the quiz editor's Save owns the value and the drawer says so. **(3) Auto-duration faked an unsaved edit (Medium).** Opening a VIDEO lesson with no stored duration let the D-197 status fetch write `minutes`, which read as dirty → Save + badge + leave-guard on a teacher who touched nothing. Guard-dirty is now split from save-dirty (`userTouchedMeta`): Save stays live for the computed value, the nag doesn't fire. **(4) Reuse carried a fake duration (Medium).** `GET /api/media/video/library` returned `durationMinutes: estimatedMinutes` — a teacher-typed guess — which was PATCHed on pick and then overwritten a second later by the real Bunny length, re-dirtying a just-saved lesson. The field is gone end-to-end; `handleVideoChange` resolves the real encoded length from the status route (a fresh upload already carries it). **(5) The encoding poll never terminated (Medium).** `for(;;)` only broke on finished/failed, so a 401/500 status call spun every 3s forever behind a dialog with Cancel disabled. Now bounded by a 10-minute deadline + 3 consecutive status-call failures, with a terminal `EncodeFailedError` for a genuinely failed encode. **(6–10) Lows:** the status route now scopes to the video's course team (admin bypass; an unattached video = an upload in flight, so any teacher may poll it); a pasted video link is validated as an http(s) URL inline instead of bouncing off the API's zod; duration/threshold reject 0/negative/decimal inline instead of via a generic 400; `ProfileSection` maps a server field error through the client's own rules (it used to claim every username issue was "too short"); the reuse library dedupes with `groupBy` in the DB so its 100 cap counts videos rather than lessons. Plan: `docs/superpowers/plans/2026-07-17-qa-media-authoring-fixes.md`. | Owner (2026-07-17, via `/qa-hunt` → `/writing-plans`): asked for a full regression sweep, then chose — a type switch marks the video **unused** rather than deleting it (and asked for a future `/teach/multimedia` manager, see below); the quiz's own Save owns the passing score; an auto-computed duration must not nag. **Follow-up epic requested (not built here):** `/teach/multimedia` — a manager for every uploaded video/audio/image with a used/unused flag for teachers **and** admins, plus reuse-library treatment for the image-insert dialog. It needs an upload registry (`MediaAsset`), since today's library lists assets only by lesson reference. |
 ```
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add docs/learning-platform-redesign.md docs/superpowers/plans/2026-07-17-qa-media-authoring-fixes.md
-git commit -m "docs: log the media-authoring QA regression sweep (D-198)"
+git commit -m "docs: log the media-authoring QA regression sweep (D-199)"
 ```
 
 ---
