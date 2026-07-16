@@ -34,16 +34,20 @@ vi.mock("@/lib/course-access", () => ({
 
 vi.mock("@/utils/lesson-content", () => ({ deleteLessonContent: vi.fn() }));
 
+vi.mock("@/utils/bunny-stream", () => ({ deleteBunnyVideo: vi.fn() }));
+
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { deleteLessonContent } from "@/utils/lesson-content";
+import { deleteBunnyVideo } from "@/utils/bunny-stream";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
+const mockedDeleteBunnyVideo = vi.mocked(deleteBunnyVideo);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -128,6 +132,32 @@ describe("PATCH /api/lessons/[id]", () => {
     });
   });
 
+  it("deletes the previous Bunny video when bunnyVideoId is replaced", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ bunnyVideoId: "old" });
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", bunnyVideoId: "new" });
+
+    const res = await PATCH(
+      makeReq({ bunnyVideoId: "new", videoUrl: "https://v/new.m3u8" }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedDeleteBunnyVideo).toHaveBeenCalledWith("old");
+  });
+
+  it("does not delete the Bunny video on a PATCH that omits bunnyVideoId", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ bunnyVideoId: "old" });
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", title: "New" });
+
+    await PATCH(makeReq({ title: "New" }), params);
+
+    expect(mockedDeleteBunnyVideo).not.toHaveBeenCalled();
+  });
+
   it("refuses to un-enforce completion while the quiz is required (400)", async () => {
     mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
     mockedRequirePermission.mockResolvedValue({} as never);
@@ -182,6 +212,19 @@ describe("DELETE /api/lessons/[id]", () => {
     expect(res.status).toBe(200);
     expect(body).toEqual({ success: true, data: { id: "l1", fileDeleted: true } });
     expect(mockedDeleteLessonContent).toHaveBeenCalledWith("c1", "l1");
+  });
+
+  it("deletes the Bunny video on lesson delete", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ bunnyVideoId: "g" });
+    prismaMock.lesson.delete.mockResolvedValue({ id: "l1" });
+    mockedDeleteLessonContent.mockResolvedValue(undefined);
+
+    const res = await DELETE(makeReq(), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedDeleteBunnyVideo).toHaveBeenCalledWith("g");
   });
 
   it("still succeeds with fileDeleted:false when the R2 delete throws", async () => {

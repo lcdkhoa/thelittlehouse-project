@@ -5,6 +5,7 @@ import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 import { lessonUpdateSchema } from "@/lib/validation";
 import { deleteLessonContent } from "@/utils/lesson-content";
+import { deleteBunnyVideo } from "@/utils/bunny-stream";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,7 +58,24 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       }
     }
 
+    // Read the current Bunny video id so we can clean it up if this PATCH
+    // replaces it with a new upload. Only touched when the body actually carries
+    // `bunnyVideoId` — a title-only PATCH must never delete the video (D-193).
+    const existing =
+      data.bunnyVideoId !== undefined
+        ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
+        : null;
+
     const updated = await prisma.lesson.update({ where: { id }, data });
+
+    if (existing?.bunnyVideoId && existing.bunnyVideoId !== data.bunnyVideoId) {
+      // Best-effort: a Bunny failure must not fail the lesson update.
+      try {
+        await deleteBunnyVideo(existing.bunnyVideoId);
+      } catch (err) {
+        console.error("[PATCH /api/lessons/[id]] Bunny cleanup (replace) failed:", err);
+      }
+    }
     return jsonOk(updated);
   } catch (error) {
     return handleApiError(error, "PATCH /api/lessons/[id]");
@@ -72,6 +90,13 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (!ctx) return jsonError(404, "Lesson not found");
 
     await requirePermission(req, "delete", "lesson", { courseId: ctx.courseId });
+
+    // Grab the Bunny video id before deleting the row so uploaded video isn't
+    // orphaned (billable storage) once the lesson is gone (D-193).
+    const lesson = await prisma.lesson.findUnique({
+      where: { id },
+      select: { bunnyVideoId: true },
+    });
     await prisma.lesson.delete({ where: { id } });
 
     let fileDeleted = true;
@@ -80,6 +105,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     } catch (err) {
       fileDeleted = false;
       console.error("[DELETE /api/lessons/[id]] R2 delete failed:", err);
+    }
+    if (lesson?.bunnyVideoId) {
+      // Best-effort: a Bunny failure must not block deleting the lesson.
+      try {
+        await deleteBunnyVideo(lesson.bunnyVideoId);
+      } catch (err) {
+        console.error("[DELETE /api/lessons/[id]] Bunny cleanup failed:", err);
+      }
     }
     return jsonOk({ id, fileDeleted });
   } catch (error) {
