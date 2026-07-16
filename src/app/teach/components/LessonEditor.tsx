@@ -41,7 +41,7 @@ import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/Modern
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { QUESTION_TYPE_META } from "@/components/quiz/questionTypeMeta";
-import VideoUrlDialog from "@/components/Media/VideoUrlDialog";
+import VideoSourceDialog, { type VideoSourceResult } from "@/components/Media/VideoSourceDialog";
 import AudioSourceDialog from "@/components/Media/AudioSourceDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -77,6 +77,7 @@ interface LessonData {
   optional: boolean;
   estimatedMinutes: number | null;
   videoUrl: string | null;
+  bunnyVideoId: string | null;
   audioUrl: string | null;
   completionRule: string;
   completionThreshold: number | null;
@@ -102,6 +103,7 @@ export default function LessonEditor({
   const [optional, setOptional] = useState(lesson.optional);
   const [minutes, setMinutes] = useState(lesson.estimatedMinutes?.toString() ?? "");
   const [videoUrl, setVideoUrl] = useState(lesson.videoUrl ?? "");
+  const [bunnyVideoId, setBunnyVideoId] = useState<string | null>(lesson.bunnyVideoId ?? null);
   const [videoDialog, setVideoDialog] = useState(false);
   const [audioUrl, setAudioUrl] = useState(lesson.audioUrl ?? "");
   const [audioDialog, setAudioDialog] = useState(false);
@@ -389,6 +391,7 @@ export default function LessonEditor({
     if (type === "VIDEO") {
       const savedVideoUrl = videoUrl || null;
       if (savedVideoUrl !== lesson.videoUrl) changes.push("videoUrl");
+      if ((bunnyVideoId ?? null) !== (lesson.bunnyVideoId ?? null)) changes.push("bunnyVideoId");
     }
 
     if (type === "AUDIO") {
@@ -448,6 +451,7 @@ export default function LessonEditor({
           optional,
           estimatedMinutes: minutes ? Number(minutes) : null,
           videoUrl: type === "VIDEO" ? videoUrl || null : null,
+          bunnyVideoId: type === "VIDEO" ? bunnyVideoId : null,
           audioUrl: type === "AUDIO" ? audioUrl || null : null,
           sectionId: sectionId || null,
           completionRule: rule,
@@ -468,8 +472,11 @@ export default function LessonEditor({
     }
   };
 
-  const handleVideoChange = async (newUrl: string) => {
+  const handleVideoChange = async (result: VideoSourceResult) => {
+    const newUrl = result.url;
+    const newBunnyId = result.bunnyVideoId;
     setVideoUrl(newUrl);
+    setBunnyVideoId(newBunnyId);
     setBusy(true);
     setError(null);
     try {
@@ -482,6 +489,7 @@ export default function LessonEditor({
           optional,
           estimatedMinutes: minutes ? Number(minutes) : null,
           videoUrl: newUrl || null,
+          bunnyVideoId: newBunnyId,
           sectionId: sectionId || null,
           completionRule: rule,
           completionThreshold:
@@ -1139,15 +1147,16 @@ export default function LessonEditor({
             <VideoPreview
               url={videoUrl}
               onChange={() => setVideoDialog(true)}
-              onRemove={() => handleVideoChange("")}
+              onRemove={() => handleVideoChange({ url: "", bunnyVideoId: null })}
             />
           </Box>
 
-          <VideoUrlDialog
+          <VideoSourceDialog
             open={videoDialog}
             onClose={() => setVideoDialog(false)}
             initialUrl={videoUrl}
-            onSelect={(v) => handleVideoChange(v.url)}
+            courseId={lesson.courseId}
+            onSelect={handleVideoChange}
           />
 
           <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1.5 }}>

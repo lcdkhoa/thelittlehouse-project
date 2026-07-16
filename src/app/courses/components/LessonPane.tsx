@@ -381,6 +381,7 @@ export default function LessonPane({
                 type={lesson.type}
                 lessonId={lesson.id}
                 videoUrl={lesson.videoUrl}
+                bunnyVideoId={lesson.bunnyVideoId}
                 audioUrl={lesson.audioUrl}
                 content={content}
                 title={lesson.title}
@@ -547,6 +548,7 @@ function LessonBody({
   type,
   lessonId,
   videoUrl,
+  bunnyVideoId,
   audioUrl,
   content,
   title,
@@ -567,6 +569,7 @@ function LessonBody({
   type: string;
   lessonId: string;
   videoUrl: string | null;
+  bunnyVideoId: string | null;
   audioUrl: string | null;
   content: unknown;
   title: string;
@@ -605,6 +608,11 @@ function LessonBody({
         onRequiredQuizChange={onRequiredQuizChange}
         onControllerReady={onControllerReady}
       />
+    ) : bunnyVideoId ? (
+      // Uploaded to Bunny but the HLS URL isn't persisted yet — the video is
+      // still transcoding (rare: videoUrl is normally set only once encoding
+      // finishes). Defensive, D-193.
+      <EmptyNote text={t("courses.video.processing")} />
     ) : (
       <EmptyNote text={t("courses.player.noVideoSource")} />
     );

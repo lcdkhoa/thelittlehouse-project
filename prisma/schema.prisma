@@ -732,6 +732,10 @@ model Lesson {
   estimatedMinutes Int?
   // VIDEO lessons: external/uploaded URL. READING bodies live in R2 (block JSON).
   videoUrl         String?
+  // VIDEO lessons uploaded to Bunny Stream: the Bunny video GUID. Used to poll
+  // encoding status, delete the video on cleanup, and (future) request captions.
+  // Null for YouTube/Vimeo/direct-file videos and non-VIDEO lessons (D-193).
+  bunnyVideoId     String?
   // AUDIO lessons: R2 public URL (uploaded) or external direct-file URL (.mp3…).
   audioUrl         String?
   // ── Completion criteria (configurable per lesson) ──

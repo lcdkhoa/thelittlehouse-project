@@ -25,6 +25,7 @@ export interface PlayerLesson {
   optional: boolean;
   estimatedMinutes: number | null;
   videoUrl: string | null;
+  bunnyVideoId: string | null;
   audioUrl: string | null;
   completionRule: string;
   completionThreshold: number | null;
@@ -191,6 +192,7 @@ export async function getCoursePlayerData(
         optional: l.optional,
         estimatedMinutes: l.estimatedMinutes,
         videoUrl: lock.locked ? null : l.videoUrl,
+        bunnyVideoId: lock.locked ? null : l.bunnyVideoId,
         audioUrl: lock.locked ? null : l.audioUrl,
         completionRule: l.completionRule,
         completionThreshold: l.completionThreshold,

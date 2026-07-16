@@ -105,6 +105,7 @@ function makeLesson(overrides: Partial<PlayerLesson> = {}): PlayerLesson {
     optional: false,
     estimatedMinutes: 5,
     videoUrl: null,
+    bunnyVideoId: null,
     audioUrl: null,
     completionRule: "MANUAL",
     completionThreshold: null,

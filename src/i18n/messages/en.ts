@@ -1211,6 +1211,7 @@ export const en: Messages = {
       checkpointWrong: "Not quite. Think it over and answer again to keep watching.",
       fullscreenExited:
         "Exited fullscreen to show the question. You'll return to fullscreen after you answer.",
+      processing: "This video is being processed, please check back shortly.",
     },
     audio: {
       speed: "Speed",
@@ -2372,6 +2373,11 @@ export const en: Messages = {
       invalidUrl: "URL is not valid.",
       sourceDirect: "Direct video",
       sourceEmbed: "Embed URL",
+      uploadButton: "Upload video",
+      uploading: "Uploading…",
+      processing: "Processing video…",
+      processFailed: "Video processing failed. Please try another file.",
+      uploadError: "Couldn't upload the video. Please try again.",
     },
     audio: {
       title: "Audio source",

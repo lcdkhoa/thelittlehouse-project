@@ -37,7 +37,7 @@ const CHECKPOINT_REWIND_SEC = 10;
 const maxWatchedKey = (lessonId: string) => `lh:maxWatched:${lessonId}`;
 
 // ── Source detection ──────────────────────────────────────────────────────────
-type VideoKind = "youtube" | "vimeo" | "direct";
+type VideoKind = "youtube" | "vimeo" | "direct" | "hls";
 function youTubeId(url: string): string | null {
   for (const re of [
     /youtube\.com\/watch\?v=([^&?/\s]+)/,
@@ -57,6 +57,8 @@ function vimeoId(url: string): string | null {
 function kindOf(url: string): VideoKind {
   if (youTubeId(url)) return "youtube";
   if (vimeoId(url)) return "vimeo";
+  // Bunny Stream (and any HLS) plays through a native <video> + hls.js (D-193).
+  if (/\.m3u8(\?.*)?$/i.test(url)) return "hls";
   return "direct";
 }
 
@@ -620,9 +622,31 @@ export default function VideoLessonPlayer({
       }, 400);
     };
 
-    if (kind === "direct") {
+    if (kind === "direct" || kind === "hls") {
       const v = videoRef.current;
       if (v) {
+        // HLS (Bunny, D-193): Safari plays it natively; elsewhere attach hls.js.
+        // Either way playback runs through the same native <video>, so the whole
+        // checkpoint/anti-seek/notes engine below is reused unchanged.
+        let hls: import("hls.js").default | null = null;
+        if (kind === "hls") {
+          if (v.canPlayType("application/vnd.apple.mpegurl")) {
+            // Safari plays HLS natively.
+            v.src = url;
+          } else {
+            void import("hls.js").then(({ default: Hls }) => {
+              if (cancelled) return;
+              if (!Hls.isSupported()) {
+                v.src = url;
+                return;
+              }
+              hls = new Hls();
+              hls.loadSource(url);
+              hls.attachMedia(v);
+            });
+          }
+        }
+        // `direct` (and audio) bind their `src` in the JSX below.
         controllerRef.current = {
           getTime: () => v.currentTime,
           getDuration: () => v.duration || 0,
@@ -631,7 +655,9 @@ export default function VideoLessonPlayer({
           seekTo: (s) => {
             v.currentTime = s;
           },
-          destroy: () => {},
+          destroy: () => {
+            if (hls) hls.destroy();
+          },
         };
         onControllerReadyRef.current?.(controllerRef.current);
         startPolling();
@@ -952,13 +978,15 @@ export default function VideoLessonPlayer({
 
   return (
     <Box>
-      {kind === "direct" ? (
+      {kind === "direct" || kind === "hls" ? (
         <Box
           component={mediaTag === "audio" ? "audio" : "video"}
           ref={videoRef}
           controls
           preload="metadata"
-          src={url}
+          // HLS binds its src in the setup effect (hls.js / Safari-native), so
+          // the browser doesn't try to load the .m3u8 natively where unsupported.
+          src={kind === "hls" ? undefined : url}
           title={title}
           onTimeUpdate={() => {
             const v = videoRef.current;

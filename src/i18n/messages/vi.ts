@@ -1196,6 +1196,7 @@ export const vi = {
       checkpointWrong: "Chưa chính xác. Suy nghĩ thêm một chút và thử lại để tiếp tục xem nhé.",
       fullscreenExited:
         "Đã tạm thoát toàn màn hình để hiển thị câu hỏi. Trả lời xong sẽ tự trở lại toàn màn hình.",
+      processing: "Video đang được xử lý, vui lòng quay lại sau giây lát.",
     },
     audio: {
       speed: "Tốc độ",
@@ -2363,6 +2364,11 @@ export const vi = {
       invalidUrl: "Đường dẫn bạn cung cấp không hợp lệ.",
       sourceDirect: "Tệp video trực tiếp",
       sourceEmbed: "Mã nhúng web (Embed URL)",
+      uploadButton: "Tải video lên",
+      uploading: "Đang tải lên…",
+      processing: "Đang xử lý video…",
+      processFailed: "Xử lý video thất bại. Vui lòng thử tệp khác.",
+      uploadError: "Không thể tải video lên. Vui lòng thử lại.",
     },
     audio: {
       title: "Nguồn âm thanh",

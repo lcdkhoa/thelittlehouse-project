@@ -9,6 +9,20 @@ vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
 }));
 
+// hls.js is dynamically imported by the HLS (Bunny) branch — stub it so the
+// component mounts without a real HLS engine.
+vi.mock("hls.js", () => {
+  class Hls {
+    static isSupported() {
+      return true;
+    }
+    loadSource() {}
+    attachMedia() {}
+    destroy() {}
+  }
+  return { default: Hls };
+});
+
 const IMG = "https://cdn.example.com/bang-thong-ke.png";
 
 /** Serve one in-video checkpoint question from GET /api/lessons/:id/quiz. */
@@ -408,5 +422,27 @@ describe("audio media (D-192)", () => {
     );
     expect(container.querySelector("audio")).toBeTruthy();
     expect(container.querySelector("video")).toBeNull();
+  });
+});
+
+describe("VideoLessonPlayer — HLS (Bunny) source", () => {
+  it("renders a <video> element for an .m3u8 URL (not the iframe host)", () => {
+    mockQuiz(choice("q1", 10, "Câu một"));
+    const { container } = renderWithProviders(
+      <VideoLessonPlayer
+        lessonId="l1"
+        url="https://vz-test.b-cdn.net/guid/playlist.m3u8"
+        title="Uploaded lesson"
+        watchThresholdPct={90}
+        watchEnforced={false}
+        completed={false}
+        isAuthenticated
+        preview={false}
+        onWatchedEnough={vi.fn()}
+      />,
+    );
+    expect(container.querySelector("video")).toBeTruthy();
+    // HLS plays through <video>, never the YouTube/Vimeo iframe host.
+    expect(container.querySelector("iframe")).toBeNull();
   });
 });

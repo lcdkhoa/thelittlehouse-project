@@ -16,6 +16,7 @@ import {
   getCatalog,
   getEntitlementSnapshot,
   getFeatureValue,
+  getFeatureValueForTier,
   getLimit,
   getLimitForTier,
   hasFeatureForTier,
@@ -52,12 +53,21 @@ function seedCatalog() {
       key: "ultra",
       name: "Ultra",
       rank: 2,
-      features: [{ enabled: true, value: "10", feature: { key: "device_limit" } }],
+      features: [
+        { enabled: true, value: "10", feature: { key: "device_limit" } },
+        { enabled: true, value: "4k", feature: { key: "video_upload_max_resolution" } },
+      ],
     },
   ]);
   prismaMock.feature.findMany.mockResolvedValue([
     { key: "autosave", name: "Autosave", valueType: "boolean", enumOptions: [] },
     { key: "device_limit", name: "Devices", valueType: "number", enumOptions: [] },
+    {
+      key: "video_upload_max_resolution",
+      name: "Max resolution",
+      valueType: "enum",
+      enumOptions: ["1080p", "4k"],
+    },
   ]);
 }
 
@@ -213,5 +223,12 @@ describe("tier-string variants (auth hooks, no request)", () => {
     await expect(requireWithinForTier("free", "device_limit", 2)).rejects.toBeInstanceOf(
       FeatureError,
     );
+  });
+
+  it("getFeatureValueForTier resolves an enum on the owner tier (4k only on ultra)", async () => {
+    // ultra has the "4k" DB value; free/premium degrade to the registry default.
+    expect(await getFeatureValueForTier("ultra", "video_upload_max_resolution")).toBe("4k");
+    expect(await getFeatureValueForTier("premium", "video_upload_max_resolution")).toBe("1080p");
+    expect(await getFeatureValueForTier("free", "video_upload_max_resolution")).toBe("1080p");
   });
 });
