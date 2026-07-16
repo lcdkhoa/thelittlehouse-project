@@ -132,6 +132,71 @@ describe("LessonEditor video preview (D-194)", () => {
   });
 });
 
+describe("LessonEditor video duration (D-197)", () => {
+  const HLS = "https://vz-x.b-cdn.net/g/playlist.m3u8";
+
+  // Bunny HLS can't be probed by a bare <video>; the editor reads the encoded
+  // length from the status route (`durationSec`). Stub it so re-editing an
+  // already-uploaded video has a real length to work with.
+  function stubStatus(durationSec: number | null) {
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        String(url).includes("/status")
+          ? { success: true, data: { status: 4, finished: true, failed: false, durationSec } }
+          : { success: true, data: null },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the real Bunny length in the Length stat for an uploaded video", async () => {
+    stubStatus(250); // 4:10
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 20 }),
+    );
+    expect(await screen.findByText("4:10")).toBeInTheDocument();
+  });
+
+  it("falls back to the persisted minutes when the Bunny length is unavailable", () => {
+    stubStatus(null); // still encoding / not returned
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 20 }),
+    );
+    expect(screen.getByText("20 min")).toBeInTheDocument();
+  });
+
+  it("does not mark the lesson dirty when auto-duration is toggled but the value is unchanged", async () => {
+    const user = userEvent.setup();
+    stubStatus(250); // 4:10 → 4 min, matching the saved estimate
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
+    );
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    const save = screen.getByRole("button", { name: /save lesson details/i });
+    expect(save).toBeDisabled();
+    await user.click(screen.getByRole("switch", { name: /auto from video length/i }));
+    expect(save).toBeDisabled();
+  });
+
+  it("recomputes duration from the Bunny length when auto is toggled back on", async () => {
+    const user = userEvent.setup();
+    stubStatus(250); // 4:10 → 4 min
+    // Teacher previously turned auto off and typed 20 manually; turning auto
+    // back on must recompute from the video length (the missed behaviour).
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 20 }),
+    );
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    expect(screen.getByDisplayValue("20")).toBeInTheDocument();
+    await user.click(screen.getByRole("switch", { name: /auto from video length/i }));
+    expect(await screen.findByDisplayValue("4")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
+  });
+});
+
 describe("LessonEditor header (Batch D)", () => {
   it("renders the lesson type chip", () => {
     renderEditor();

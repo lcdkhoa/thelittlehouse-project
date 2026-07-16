@@ -283,12 +283,31 @@ export default function LessonEditor({
     setVideoSeconds(null);
     let cancelled = false;
     if (provider === "direct") {
-      // Bunny HLS can't be probed natively (needs hls.js + a signed URL); its
-      // duration is captured from Bunny at upload time and persisted. Only probe
-      // a plain progressive file (a pasted .mp4 link).
+      // Bunny HLS can't be probed natively (needs hls.js + a signed URL). Read
+      // the encoded length Bunny persisted for this upload from the status
+      // route, so auto-duration + the length stat work when *re-editing* — not
+      // only right after upload (D-197). Only a plain progressive file (a pasted
+      // .mp4 link) is probed in-browser below.
       if (isHlsUrl(videoUrl)) {
-        setVideoSeconds(null);
-        return;
+        if (!bunnyVideoId) {
+          setVideoSeconds(null);
+          return;
+        }
+        (async () => {
+          try {
+            const res = await fetch(`/api/media/video/${bunnyVideoId}/status`);
+            const json = await res.json();
+            const secs = json?.data?.durationSec;
+            if (!cancelled) {
+              setVideoSeconds(typeof secs === "number" && secs > 0 ? secs : null);
+            }
+          } catch {
+            if (!cancelled) setVideoSeconds(null);
+          }
+        })();
+        return () => {
+          cancelled = true;
+        };
       }
       const v = document.createElement("video");
       v.preload = "metadata";
@@ -318,7 +337,7 @@ export default function LessonEditor({
     return () => {
       cancelled = true;
     };
-  }, [type, videoUrl]);
+  }, [type, videoUrl, bunnyVideoId]);
 
   // Detect real audio length from the R2 file (a plain progressive file — probes
   // natively, unlike Bunny HLS).
@@ -429,14 +448,11 @@ export default function LessonEditor({
     if (optional !== lesson.optional) changes.push("optional");
 
     if (type !== "DISCUSSION") {
-      const initialAutoDuration =
-        isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null;
-      if (autoDuration !== initialAutoDuration) {
-        changes.push("autoDuration");
-      } else if (!autoDuration) {
-        const savedMinutes = minutes ? Number(minutes) : null;
-        if (savedMinutes !== lesson.estimatedMinutes) changes.push("estimatedMinutes");
-      }
+      // Auto-duration is a UI-only mode (not persisted) — it just controls how
+      // `minutes` is computed. Only the resulting estimatedMinutes is saved, so
+      // dirtiness depends solely on whether that value differs from the record.
+      const savedMinutes = minutes ? Number(minutes) : null;
+      if (savedMinutes !== lesson.estimatedMinutes) changes.push("estimatedMinutes");
     }
 
     if (sections.length > 0) {
@@ -727,7 +743,15 @@ export default function LessonEditor({
           <Stat
             icon={<ClockIcon size={20} />}
             palette="info"
-            value={videoSeconds != null ? formatDuration(videoSeconds) : "—"}
+            value={
+              videoSeconds != null
+                ? formatDuration(videoSeconds)
+                : // Bunny HLS can't be probed natively — fall back to the
+                  // persisted/estimated minutes instead of an em dash.
+                  minutes
+                  ? t("teach.builder.minutes", { count: Number(minutes) })
+                  : "—"
+            }
             label={t("teach.lesson.stats.duration")}
           />
           <Stat
@@ -859,49 +883,40 @@ export default function LessonEditor({
                 fullWidth
                 disabled={autoDuration && canAutoDuration}
                 sx={
-                  !autoDuration && (minutes ? Number(minutes) : null) !== lesson.estimatedMinutes
+                  (minutes ? Number(minutes) : null) !== lesson.estimatedMinutes
                     ? dirtyFieldSx
                     : undefined
                 }
               />
               {canAutoDuration ? (
-                <Box
-                  sx={
-                    autoDuration !==
-                    (isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null)
-                      ? dirtySwitchSx
-                      : undefined
+                <FormControlLabel
+                  sx={{ mt: 0.5 }}
+                  control={
+                    <Switch
+                      size="small"
+                      checked={autoDuration}
+                      onChange={(e) => setAutoDuration(e.target.checked)}
+                    />
                   }
-                >
-                  <FormControlLabel
-                    sx={{ mt: 0.5 }}
-                    control={
-                      <Switch
-                        size="small"
-                        checked={autoDuration}
-                        onChange={(e) => setAutoDuration(e.target.checked)}
+                  label={
+                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                      <SparkleIcon size={16} sx={{ color: "text.secondary" }} />
+                      {type === "VIDEO"
+                        ? t("teach.lesson.autoDurationVideo")
+                        : t("teach.lesson.autoDuration")}
+                      <ModernHelpTooltip
+                        title={
+                          type === "VIDEO"
+                            ? t("teach.lesson.autoDurationVideoHint")
+                            : t("teach.lesson.autoDurationHint")
+                        }
+                        variant="info"
+                        bare
+                        ariaLabel={t("teach.lesson.autoDuration")}
                       />
-                    }
-                    label={
-                      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                        <SparkleIcon size={16} sx={{ color: "text.secondary" }} />
-                        {type === "VIDEO"
-                          ? t("teach.lesson.autoDurationVideo")
-                          : t("teach.lesson.autoDuration")}
-                        <ModernHelpTooltip
-                          title={
-                            type === "VIDEO"
-                              ? t("teach.lesson.autoDurationVideoHint")
-                              : t("teach.lesson.autoDurationHint")
-                          }
-                          variant="info"
-                          bare
-                          ariaLabel={t("teach.lesson.autoDuration")}
-                        />
-                      </Stack>
-                    }
-                  />
-                </Box>
+                    </Stack>
+                  }
+                />
               ) : null}
             </Box>
           ) : null}
