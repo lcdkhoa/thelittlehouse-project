@@ -2364,6 +2364,11 @@ export const vi = {
       invalidUrl: "Đường dẫn bạn cung cấp không hợp lệ.",
       sourceDirect: "Tệp video trực tiếp",
       sourceEmbed: "Mã nhúng web (Embed URL)",
+      uploadButton: "Tải video lên",
+      uploading: "Đang tải lên…",
+      processing: "Đang xử lý video…",
+      processFailed: "Xử lý video thất bại. Vui lòng thử tệp khác.",
+      uploadError: "Không thể tải video lên. Vui lòng thử lại.",
     },
     audio: {
       title: "Nguồn âm thanh",
@@ -2373,16 +2378,6 @@ export const vi = {
       uploadButton: "Tải tệp âm thanh lên",
       uploading: "Đang tải lên…",
       uploadError: "Không thể tải âm thanh lên. Vui lòng thử lại.",
-    },
-    video: {
-      title: "Nguồn video",
-      insert: "Dùng liên kết",
-      urlLabel: "Hoặc dán liên kết",
-      uploadButton: "Tải video lên",
-      uploading: "Đang tải lên…",
-      processing: "Đang xử lý video…",
-      processFailed: "Xử lý video thất bại. Vui lòng thử tệp khác.",
-      uploadError: "Không thể tải video lên. Vui lòng thử lại.",
     },
     textField: {
       togglePassword: "hiển thị/che giấu mật khẩu",

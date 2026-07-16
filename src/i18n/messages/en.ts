@@ -2373,6 +2373,11 @@ export const en: Messages = {
       invalidUrl: "URL is not valid.",
       sourceDirect: "Direct video",
       sourceEmbed: "Embed URL",
+      uploadButton: "Upload video",
+      uploading: "Uploading…",
+      processing: "Processing video…",
+      processFailed: "Video processing failed. Please try another file.",
+      uploadError: "Couldn't upload the video. Please try again.",
     },
     audio: {
       title: "Audio source",
@@ -2382,16 +2387,6 @@ export const en: Messages = {
       uploadButton: "Upload audio file",
       uploading: "Uploading…",
       uploadError: "Couldn't upload the audio. Please try again.",
-    },
-    video: {
-      title: "Video source",
-      insert: "Use link",
-      urlLabel: "Or paste a link",
-      uploadButton: "Upload video",
-      uploading: "Uploading…",
-      processing: "Processing video…",
-      processFailed: "Video processing failed. Please try another file.",
-      uploadError: "Couldn't upload the video. Please try again.",
     },
     textField: {
       togglePassword: "show/hide password",
