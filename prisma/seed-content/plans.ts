@@ -284,6 +284,16 @@ export const SEED_FEATURES = [
     enumOptions: [] as string[],
     unit: null,
   },
+  {
+    key: "audio_upload_max_mb",
+    name: "Dung lượng tối đa mỗi file audio tải lên",
+    category: "Soạn thảo",
+    icon: "AudiotrackOutlined",
+    order: 25,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "MB",
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -296,6 +306,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     max_assignments_per_course: { enabled: true, value: "2" },
     question_bank_size: { enabled: true, value: "50" },
     co_teachers_per_course: { enabled: true, value: "0" },
+    audio_upload_max_mb: { enabled: true, value: "10" },
   },
   premium: {
     rich_editor_math: { enabled: true },
@@ -317,6 +328,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     interactive_classification: { enabled: true },
     question_groups: { enabled: true },
     quiz_proctoring: { enabled: true },
+    audio_upload_max_mb: { enabled: true, value: "50" },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -344,6 +356,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     question_groups: { enabled: true },
     quiz_proctoring: { enabled: true },
     course_backup_restore: { enabled: true },
+    audio_upload_max_mb: { enabled: true, value: "200" },
   },
 };
 

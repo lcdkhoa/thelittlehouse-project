@@ -2165,6 +2165,7 @@ export const vi = {
       co_teachers_per_course: "Số lượng trợ giảng hợp tác mỗi khóa",
       live_sessions: "Lên lịch và gửi lời nhắc phòng học trực tuyến",
       course_backup_restore: "Sao lưu & khôi phục khóa học",
+      audio_upload_max_mb: "Dung lượng tối đa mỗi file audio tải lên",
     },
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
     // an English key, never display text — always render it through here.
@@ -2176,6 +2177,7 @@ export const vi = {
       person: "người",
       question: "câu",
       student: "học viên",
+      MB: "MB",
     },
     gate: {
       privateCourse: "Nâng cấp để khóa học chỉ dành cho Khách mời (Chế độ Riêng tư)",

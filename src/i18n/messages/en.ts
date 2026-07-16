@@ -2176,6 +2176,7 @@ export const en: Messages = {
       co_teachers_per_course: "Co-teachers per course",
       live_sessions: "Schedule live sessions",
       course_backup_restore: "Course backup & restore",
+      audio_upload_max_mb: "Max size per uploaded audio file",
     },
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
     // an English key, never display text — always render it through here.
@@ -2187,6 +2188,7 @@ export const en: Messages = {
       person: "people",
       question: "questions",
       student: "students",
+      MB: "MB",
     },
     gate: {
       privateCourse: "Upgrade to make a course Private",
