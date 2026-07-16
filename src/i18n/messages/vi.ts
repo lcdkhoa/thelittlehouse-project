@@ -2391,7 +2391,6 @@ export const vi = {
       tabUpload: "Tải lên",
       tabLink: "Chèn liên kết",
       tabLibrary: "Video đã tải lên",
-      reuse: "Dùng lại",
       libraryEmpty: "Chưa có video nào được tải lên",
       libraryHint: "Các video bạn tải lên sẽ xuất hiện ở đây để bạn dùng lại mà không cần tải lên lần nữa.",
       librarySearch: "Tìm video của bạn…",

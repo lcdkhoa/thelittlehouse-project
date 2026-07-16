@@ -276,7 +276,11 @@ export default function MediaSourceDialog({
         {tab === "library" && isVideo ? (
           <VideoLibraryPicker
             onPick={(v) => {
-              onSelect({ url: v.url, bunnyVideoId: v.bunnyVideoId });
+              onSelect({
+                url: v.url,
+                bunnyVideoId: v.bunnyVideoId,
+                durationSec: v.durationMinutes != null ? v.durationMinutes * 60 : null,
+              });
               onClose();
             }}
           />

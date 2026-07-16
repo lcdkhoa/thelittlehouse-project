@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
         bunnyVideoId: true,
         videoUrl: true,
         title: true,
+        estimatedMinutes: true,
         updatedAt: true,
         module: { select: { course: { select: { title: true } } } },
       },
@@ -43,6 +44,8 @@ export async function GET(req: NextRequest) {
         title: r.title,
         courseTitle: r.module?.course?.title ?? "",
         thumbnailUrl: bunnySignedThumbUrl(r.bunnyVideoId),
+        // So reusing a video carries its duration over instead of blanking it.
+        durationMinutes: r.estimatedMinutes ?? null,
         updatedAt: r.updatedAt.toISOString(),
       });
       if (videos.length >= 100) break;

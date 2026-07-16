@@ -14,6 +14,7 @@ interface LibraryVideo {
   title: string;
   courseTitle: string;
   thumbnailUrl: string;
+  durationMinutes: number | null;
   updatedAt: string;
 }
 
@@ -25,7 +26,7 @@ interface LibraryVideo {
 export default function VideoLibraryPicker({
   onPick,
 }: {
-  onPick: (v: { bunnyVideoId: string; url: string }) => void;
+  onPick: (v: { bunnyVideoId: string; url: string; durationMinutes: number | null }) => void;
 }) {
   const { t } = useTranslation();
   const [videos, setVideos] = useState<LibraryVideo[] | null>(null);
@@ -88,9 +89,12 @@ export default function VideoLibraryPicker({
             <Box
               role="button"
               tabIndex={0}
-              onClick={() => onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url })}
+              onClick={() =>
+                onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url, durationMinutes: v.durationMinutes })
+              }
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url });
+                if (e.key === "Enter" || e.key === " ")
+                  onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url, durationMinutes: v.durationMinutes });
               }}
               sx={{
                 cursor: "pointer",
