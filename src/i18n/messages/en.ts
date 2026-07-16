@@ -1211,6 +1211,7 @@ export const en: Messages = {
       checkpointWrong: "Not quite. Think it over and answer again to keep watching.",
       fullscreenExited:
         "Exited fullscreen to show the question. You'll return to fullscreen after you answer.",
+      processing: "This video is being processed, please check back shortly.",
     },
     audio: {
       speed: "Speed",
@@ -2381,6 +2382,16 @@ export const en: Messages = {
       uploadButton: "Upload audio file",
       uploading: "Uploading…",
       uploadError: "Couldn't upload the audio. Please try again.",
+    },
+    video: {
+      title: "Video source",
+      insert: "Use link",
+      urlLabel: "Or paste a link",
+      uploadButton: "Upload video",
+      uploading: "Uploading…",
+      processing: "Processing video…",
+      processFailed: "Video processing failed. Please try another file.",
+      uploadError: "Couldn't upload the video. Please try again.",
     },
     textField: {
       togglePassword: "show/hide password",
