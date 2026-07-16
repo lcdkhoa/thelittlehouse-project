@@ -201,14 +201,14 @@ export default function VideoLessonPlayer({
   onRequiredQuizChange?: (hasRequiredQuiz: boolean) => void;
   /** Hands playback controls to the parent (null on teardown) — D-145 notes. */
   onControllerReady?: (controls: PlayerControls | null) => void;
-  /** Render an <audio> element instead of <video> (AUDIO lessons, D-188). Default "video". */
+  /** Render an <audio> element instead of <video> (AUDIO lessons, D-192). Default "video". */
   mediaTag?: "video" | "audio";
 }) {
   const router = useRouter();
   const { t } = useTranslation();
   // AUDIO lessons drive playback through a plain <audio> element, which exposes
   // the same native media API as the "direct" video branch — so the whole
-  // checkpoint/anti-seek/notes engine below is reused unchanged (D-188).
+  // checkpoint/anti-seek/notes engine below is reused unchanged (D-192).
   const kind: VideoKind = mediaTag === "audio" ? "direct" : kindOf(url);
 
   // Strict playback: block forward seeks past the furthest genuinely watched
@@ -266,7 +266,7 @@ export default function VideoLessonPlayer({
   const [seekBlocked, setSeekBlocked] = useState(false);
   const seekBlockedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // A-B segment loop (audio only, D-188). Owned here so the long-lived tick can
+  // A-B segment loop (audio only, D-192). Owned here so the long-lived tick can
   // read the latest A/B via a ref and seek back to A when playback passes B.
   const [abLoop, setAbLoop] = useState<AbLoop | null>(null);
   const abLoopRef = useRef(abLoop);
@@ -467,7 +467,7 @@ export default function VideoLessonPlayer({
       const gated = qs.length > 0 && requiredRef.current;
       if (duration > 0) durationRef.current = duration;
 
-      // A-B loop (audio, D-188): once playback passes B, jump back to A. This is
+      // A-B loop (audio, D-192): once playback passes B, jump back to A. This is
       // a backward seek, so it never advances the anti-seek marker below.
       const loop = abLoopRef.current;
       if (loop && loop.b != null && time >= loop.b) {

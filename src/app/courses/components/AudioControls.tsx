@@ -13,7 +13,7 @@ export interface AbLoop {
 }
 
 /**
- * Audio-only control strip (D-188): playback speed + A-B segment loop. Loop A/B
+ * Audio-only control strip (D-192): playback speed + A-B segment loop. Loop A/B
  * state is owned by the parent player (so its tick loop can seek back to A when
  * time ≥ B); this component just captures times and fires callbacks.
  */

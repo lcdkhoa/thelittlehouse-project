@@ -128,7 +128,7 @@ export async function objectExists(key: string): Promise<boolean> {
 }
 
 /**
- * Public base for browser-fetchable media (audio, D-188). A Cloudflare-fronted
+ * Public base for browser-fetchable media (audio, D-192). A Cloudflare-fronted
  * public R2 domain → free egress + native HTTP Range (so `<audio>` seeking works).
  */
 function requirePublicBase(): string {

@@ -611,7 +611,7 @@ function LessonBody({
   }
   if (type === "AUDIO") {
     // Reuses VideoLessonPlayer with mediaTag="audio" — same checkpoint/anti-seek/
-    // notes engine over a plain <audio> element (D-188).
+    // notes engine over a plain <audio> element (D-192).
     return audioUrl ? (
       <VideoLessonPlayer
         key={lessonId}

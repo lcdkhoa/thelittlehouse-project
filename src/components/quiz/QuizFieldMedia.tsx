@@ -5,7 +5,7 @@ import VideoEmbed from "@/components/content/VideoEmbed";
 
 /**
  * Renders the image/video/audio attached to a quiz prompt, answer, or matching
- * card (quiz_media, D-140; AUDIO added D-188). Shared by the course player
+ * card (quiz_media, D-140; AUDIO added D-192). Shared by the course player
  * (QuizRunner) and MatchingField so media renders identically everywhere. Accepts
  * the flat DB shape ({ mediaUrl, mediaKind }) or the nested one ({ url, kind }).
  */

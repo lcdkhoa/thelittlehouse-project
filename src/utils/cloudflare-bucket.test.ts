@@ -226,7 +226,7 @@ describe("getObjectText", () => {
   });
 });
 
-describe("audio helpers (D-188)", () => {
+describe("audio helpers (D-192)", () => {
   it("publicUrlFor joins the public base and key without a double slash", async () => {
     process.env.CLOUDFLARE_R2_PUBLIC_URL = "https://media.example.com";
     const { publicUrlFor } = await import("./cloudflare-bucket");

@@ -171,7 +171,7 @@ const lessonCreateShape = {
   optional: z.boolean().default(false),
   estimatedMinutes: z.number().int().positive().nullable().optional(),
   videoUrl: z.string().trim().url().nullable().optional(),
-  // AUDIO lessons: R2 public URL (uploaded) or external direct-file URL (D-188).
+  // AUDIO lessons: R2 public URL (uploaded) or external direct-file URL (D-192).
   audioUrl: z.string().trim().url().nullable().optional(),
   // Sub-module this lesson belongs to (null = ungrouped). Comes from the body.
   sectionId: z.string().min(1).nullable().optional(),

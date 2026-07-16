@@ -343,7 +343,7 @@ enum QuestionType {
 }
 
 // How a quiz media attachment (Question/QuestionOption.mediaUrl) is rendered:
-// IMAGE = <img>; VIDEO = VideoEmbed (YouTube/Vimeo/direct); AUDIO = <audio> (D-188).
+// IMAGE = <img>; VIDEO = VideoEmbed (YouTube/Vimeo/direct); AUDIO = <audio> (D-192).
 // See quiz_media, D-140.
 enum QuizMediaKind {
   IMAGE

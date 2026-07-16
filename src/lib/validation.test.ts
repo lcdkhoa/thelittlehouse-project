@@ -1075,7 +1075,7 @@ describe("liveSessionUpdateSchema / proctorConfigSchema / adminAuditLogsQuerySch
   });
 });
 
-describe("audio validation (D-188)", () => {
+describe("audio validation (D-192)", () => {
   it("LESSON_TYPES includes AUDIO", () => {
     expect(LESSON_TYPES).toContain("AUDIO");
   });

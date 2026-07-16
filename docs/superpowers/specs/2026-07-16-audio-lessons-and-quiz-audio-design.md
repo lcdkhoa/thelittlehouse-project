@@ -155,7 +155,7 @@ Follow the repo Vitest + RTL patterns:
 - `src/lib/validation.ts` — schemas.
 - Lesson type icon/label map + `LessonTypeIcon`.
 - `src/i18n/messages/{vi,en}.ts`.
-- `docs/learning-platform-redesign.md` — Decision Log entry **D-188**.
+- `docs/learning-platform-redesign.md` — Decision Log entry **D-192**.
 
 ## Out of Scope (later sub-projects)
 

@@ -12,7 +12,7 @@ const AUDIO_EXT = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i;
 const AUDIO_ACCEPT = "audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg";
 
 /**
- * Audio source dialog (D-188): upload a file to R2 (presigned PUT) or paste a
+ * Audio source dialog (D-192): upload a file to R2 (presigned PUT) or paste a
  * direct audio link (.mp3/.m4a/.wav/.ogg). Mirrors VideoUrlDialog's shell.
  * External embeds are intentionally unsupported (they lack a JS media API, which
  * would break in-audio checkpoints / anti-seek).

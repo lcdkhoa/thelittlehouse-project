@@ -66,13 +66,13 @@ import ChartQuestionFields, {
   toWireChart,
 } from "./ChartQuestionFields";
 
-// One image/video/audio attachment (quiz_media, D-140; AUDIO added D-188). url =
+// One image/video/audio attachment (quiz_media, D-140; AUDIO added D-192). url =
 // Cloudinary image, YouTube/Vimeo/direct video URL, or R2/direct audio URL; kind
 // drives how the player renders it.
 type Media = { url: string; kind: "IMAGE" | "VIDEO" | "AUDIO" };
 type Option = { text: string; isCorrect: boolean; media: Media | null };
 // FILL_BLANK: one blank per entry; `accept` holds accepted answers joined by "|".
-// Dictation (D-188) is just a FILL_BLANK whose prompt carries an AUDIO attachment —
+// Dictation (D-192) is just a FILL_BLANK whose prompt carries an AUDIO attachment —
 // no separate question type; the shared QuizQuestionItem renders the prompt audio.
 type Blank = { accept: string };
 type Pair = { left: string; right: string; leftMedia: Media | null; rightMedia: Media | null };
@@ -3281,7 +3281,7 @@ function QuizEditor({
         </Stack>
       </ModernDialog>
 
-      {/* Audio attach = upload to R2 or paste a direct audio link (D-188). The
+      {/* Audio attach = upload to R2 or paste a direct audio link (D-192). The
           size cap resolves on the actor's tier here (QuizEditor has no courseId);
           the teacher editing a quiz is the owner in the common case. */}
       <AudioSourceDialog

@@ -389,7 +389,7 @@ describe("VideoLessonPlayer — checkpoint grading feedback", () => {
   });
 });
 
-describe("audio media (D-188)", () => {
+describe("audio media (D-192)", () => {
   it("renders an <audio> element when mediaTag=audio", () => {
     mockQuiz(choice("q1", 10, "Câu một"));
     const { container } = renderWithProviders(

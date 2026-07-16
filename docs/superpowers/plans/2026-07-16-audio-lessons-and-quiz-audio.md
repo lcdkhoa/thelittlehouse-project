@@ -114,7 +114,7 @@ git commit -m "feat(db): AUDIO lesson type, Lesson.audioUrl, AUDIO quiz media ki
 In `src/configs/features.ts`, add before the closing `} as const satisfies …`:
 ```ts
   // Max size (MB) of a single audio file a teacher may upload for an AUDIO
-  // lesson or a quiz audio attachment (D-188). free 10 / premium 50 / ultra 200.
+  // lesson or a quiz audio attachment (D-192). free 10 / premium 50 / ultra 200.
   // Resolved on the course-OWNER tier for course-scoped uploads, actor tier for
   // question-bank uploads. Direct-link audio (no upload) is never gated.
   audio_upload_max_mb: {
@@ -479,7 +479,7 @@ Append to `src/lib/validation.test.ts`:
 ```ts
 import { LESSON_TYPES, MEDIA_KINDS } from "./validation";
 
-describe("audio validation (D-188)", () => {
+describe("audio validation (D-192)", () => {
   it("LESSON_TYPES includes AUDIO", () => {
     expect(LESSON_TYPES).toContain("AUDIO");
   });
@@ -717,7 +717,7 @@ export interface AbLoop {
 }
 
 /**
- * Audio-only control strip (D-188): playback speed + A-B segment loop. Loop A/B
+ * Audio-only control strip (D-192): playback speed + A-B segment loop. Loop A/B
  * state is owned by the parent player (so its tick loop can seek back to A when
  * time ≥ B); this component just captures times and fires callbacks.
  */
@@ -1323,7 +1323,7 @@ Add the `onAudio` prop to the small media-toolbar component that currently expos
 
 - [ ] **Step 4: Confirm dictation needs no new type**
 
-Verify a `FILL_BLANK` question with prompt media renders the prompt audio: the shared `QuizQuestionItem` renders prompt media above the answer inputs for every type. No code change beyond Steps 1-3 — add a one-line comment in `QuizEditor.tsx` near the FILL_BLANK editor noting "dictation = FILL_BLANK + audio prompt (D-188)".
+Verify a `FILL_BLANK` question with prompt media renders the prompt audio: the shared `QuizQuestionItem` renders prompt media above the answer inputs for every type. No code change beyond Steps 1-3 — add a one-line comment in `QuizEditor.tsx` near the FILL_BLANK editor noting "dictation = FILL_BLANK + audio prompt (D-192)".
 
 - [ ] **Step 5: Update the backup schema if it enumerates the kind**
 
@@ -1345,13 +1345,13 @@ git commit -m "feat(quiz): AUDIO media picker for prompt/option/matching (dictat
 ### Task 12: Decision Log + verification
 
 **Files:**
-- Modify: `docs/learning-platform-redesign.md` (add Decision Log entry D-188)
+- Modify: `docs/learning-platform-redesign.md` (add Decision Log entry D-192)
 
 - [ ] **Step 1: Add the Decision Log entry**
 
 Append after D-187 in `docs/learning-platform-redesign.md`:
 ```markdown
-- **D-188 (2026-07-16): Audio lessons + quiz audio.** New `LessonType.AUDIO`
+- **D-192 (2026-07-16): Audio lessons + quiz audio.** New `LessonType.AUDIO`
   (dedicated `Lesson.audioUrl`) reusing `VideoLessonPlayer`'s checkpoint/anti-seek/
   notes engine via a `mediaTag="audio"` `<audio>` branch, plus audio-only speed +
   A-B loop controls. New `QuizMediaKind.AUDIO` extends `quiz_media` (D-140) to
@@ -1381,7 +1381,7 @@ Run `npm run dev`, then as a teacher: create an AUDIO lesson (upload a small mp3
 - [ ] **Step 4: Commit**
 ```bash
 git add docs/learning-platform-redesign.md
-git commit -m "docs: Decision Log D-188 (audio lessons + quiz audio)"
+git commit -m "docs: Decision Log D-192 (audio lessons + quiz audio)"
 ```
 
 ---

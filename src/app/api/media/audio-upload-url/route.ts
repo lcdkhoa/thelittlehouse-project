@@ -28,7 +28,7 @@ const bodySchema = z.object({
 });
 
 // ─── POST /api/media/audio-upload-url ─────────────────────────────────────────
-// Returns a presigned R2 PUT URL for a teacher/admin audio upload (D-188). Size
+// Returns a presigned R2 PUT URL for a teacher/admin audio upload (D-192). Size
 // capped by audio_upload_max_mb on the course-OWNER tier (course-scoped upload)
 // or the actor tier (question-bank upload); admin bypasses. The client PUTs the
 // file directly to `uploadUrl`, then persists `publicUrl` to the lesson/quiz.
