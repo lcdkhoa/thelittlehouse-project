@@ -7,7 +7,10 @@ vi.mock("@/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("@/lib/media-usage", () => ({
   countUsage: vi.fn().mockResolvedValue(new Map([["m1", 3]])),
 }));
-vi.mock("@/utils/bunny-stream", () => ({ bunnySignedThumbUrl: (id: string) => `thumb:${id}` }));
+vi.mock("@/utils/bunny-stream", () => ({
+  bunnySignedThumbUrl: (id: string) => `thumb:${id}`,
+  bunnyHlsUrl: (id: string) => `hls:${id}`,
+}));
 
 import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";

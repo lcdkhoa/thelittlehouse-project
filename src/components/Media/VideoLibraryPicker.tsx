@@ -12,21 +12,29 @@ interface LibraryVideo {
   bunnyVideoId: string;
   url: string;
   title: string;
-  courseTitle: string;
-  thumbnailUrl: string;
-  durationMinutes: number | null;
-  updatedAt: string;
+  thumbnailUrl: string | null;
+  durationSec: number | null;
+}
+
+// Shape of a VIDEO row from GET /api/media/assets (the fields this picker uses).
+interface AssetRow {
+  bunnyVideoId: string | null;
+  url: string | null;
+  name: string;
+  thumbnailUrl: string | null;
+  durationSec: number | null;
 }
 
 /**
- * VideoLibraryPicker — lists the signed-in teacher's previously uploaded Bunny
- * videos (GET /api/media/video/library) so a lesson can reuse one instead of
- * re-uploading. Rendered inside the "library" tab of MediaSourceDialog.
+ * VideoLibraryPicker — lists the teacher's previously uploaded, ready Bunny
+ * videos from the media asset registry (GET /api/media/assets?kind=VIDEO) so a
+ * lesson can reuse one instead of re-uploading. Rendered inside the "library"
+ * tab of MediaSourceDialog. (Replaced the lesson-scanning library route, D-198.)
  */
 export default function VideoLibraryPicker({
   onPick,
 }: {
-  onPick: (v: { bunnyVideoId: string; url: string; durationMinutes: number | null }) => void;
+  onPick: (v: { bunnyVideoId: string; url: string; durationSec: number | null }) => void;
 }) {
   const { t } = useTranslation();
   const [videos, setVideos] = useState<LibraryVideo[] | null>(null);
@@ -37,11 +45,20 @@ export default function VideoLibraryPicker({
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/api/media/video/library");
+        const res = await fetch("/api/media/assets?kind=VIDEO&status=READY");
         const json = await res.json();
         if (cancelled) return;
         if (!res.ok || !json.success) throw new Error();
-        setVideos(json.data.videos);
+        const rows = (json.data.assets as AssetRow[])
+          .filter((a) => a.bunnyVideoId && a.url)
+          .map((a) => ({
+            bunnyVideoId: a.bunnyVideoId as string,
+            url: a.url as string,
+            title: a.name,
+            thumbnailUrl: a.thumbnailUrl,
+            durationSec: a.durationSec,
+          }));
+        setVideos(rows);
       } catch {
         if (!cancelled) setError(true);
       }
@@ -90,11 +107,11 @@ export default function VideoLibraryPicker({
               role="button"
               tabIndex={0}
               onClick={() =>
-                onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url, durationMinutes: v.durationMinutes })
+                onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url, durationSec: v.durationSec })
               }
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ")
-                  onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url, durationMinutes: v.durationMinutes });
+                  onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url, durationSec: v.durationSec });
               }}
               sx={{
                 cursor: "pointer",
@@ -108,7 +125,7 @@ export default function VideoLibraryPicker({
             >
               <Box
                 component="img"
-                src={v.thumbnailUrl}
+                src={v.thumbnailUrl ?? undefined}
                 alt=""
                 sx={{
                   width: "100%",
@@ -122,16 +139,6 @@ export default function VideoLibraryPicker({
                 <Typography variant="caption" sx={{ display: "block" }} noWrap>
                   {v.title}
                 </Typography>
-                {v.courseTitle ? (
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ display: "block", fontSize: "0.65rem" }}
-                    noWrap
-                  >
-                    {v.courseTitle}
-                  </Typography>
-                ) : null}
               </Box>
             </Box>
           </Grid>

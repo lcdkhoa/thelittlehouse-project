@@ -3,7 +3,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { countUsage } from "@/lib/media-usage";
-import { bunnySignedThumbUrl } from "@/utils/bunny-stream";
+import { bunnyHlsUrl, bunnySignedThumbUrl } from "@/utils/bunny-stream";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,6 +75,9 @@ export async function GET(req: NextRequest) {
 
     let assets = rows.map((r) => ({
       ...r,
+      // A Bunny video stores no url (derived from the id at request time, spec §4).
+      // Surface the playable HLS url so the reuse picker + preview have a source.
+      url: r.kind === "VIDEO" && r.bunnyVideoId ? bunnyHlsUrl(r.bunnyVideoId) : r.url,
       updatedAt: r.updatedAt.toISOString(),
       createdAt: r.createdAt.toISOString(),
       thumbnailUrl:
