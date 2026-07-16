@@ -50,10 +50,14 @@ function authLoader(Hls: typeof import("hls.js").default, src: string) {
  * URL only works through the authLoader hook, and native playback offers no way
  * to re-sign the relative sub-requests. Native is the no-MSE fallback only
  * (iOS Safari < 17.1), where a signed URL plays just its master playlist.
+ *
+ * @param opts.preferredHeight Default 720. Sets the initial playback level to the
+ * highest rendition ≤ preferred height; ABR still allowed to move up once Auto is picked.
  */
 export async function attachHls(
   video: HTMLMediaElement,
   url: string,
+  opts?: { preferredHeight?: number },
 ): Promise<import("hls.js").default | null> {
   const { default: Hls } = await import("hls.js");
   if (!Hls.isSupported()) {
@@ -61,6 +65,22 @@ export async function attachHls(
     return null;
   }
   const hls = new Hls({ loader: authLoader(Hls, url) });
+  const preferred = opts?.preferredHeight ?? 720;
+  hls.on(Hls.Events.MANIFEST_PARSED, () => {
+    // Start at the highest rendition ≤ preferred (e.g. 720p), so the default
+    // isn't the top rendition on first play. The quality menu can switch to Auto.
+    const levels = hls.levels;
+    if (!levels.length) return;
+    let idx = -1;
+    let best = -1;
+    levels.forEach((lvl, i) => {
+      if (lvl.height <= preferred && lvl.height > best) {
+        best = lvl.height;
+        idx = i;
+      }
+    });
+    if (idx >= 0) hls.currentLevel = idx;
+  });
   hls.loadSource(url);
   hls.attachMedia(video);
   return hls;
