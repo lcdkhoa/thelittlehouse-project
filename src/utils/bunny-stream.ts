@@ -82,6 +82,13 @@ export function bunnySignedHlsUrl(videoId: string, ttlSeconds?: number): string 
   return auth ? `${url}?${auth}` : url;
 }
 
+/** Signed thumbnail URL for a Bunny video (same directory token as playback). */
+export function bunnySignedThumbUrl(videoId: string): string {
+  const auth = signBunnyDir(videoId);
+  const url = `https://${pullZoneHost()}/${videoId}/thumbnail.jpg`;
+  return auth ? `${url}?${auth}` : url;
+}
+
 /**
  * A TUS upload signature so the browser can PUT the file straight to Bunny
  * without the API key: sha256(libraryId + apiKey + expiration + videoId).
