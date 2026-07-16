@@ -78,6 +78,7 @@
     "dotenv": "^17.4.2",
     "github-slugger": "2.0.0",
     "gray-matter": "^4.0.3",
+    "hls.js": "^1.6.16",
     "katex": "^0.16.47",
     "mammoth": "^1.12.0",
     "mathlive": "^0.105.3",
