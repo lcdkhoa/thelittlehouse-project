@@ -73,7 +73,11 @@ export default function MediaSourceDialog({
 
   useEffect(() => {
     if (open) {
-      setTab("upload");
+      // Open on the tab that shows the current source: a pasted external link
+      // (YouTube/Vimeo/direct file) lands on the Link tab so its value is
+      // visible; an uploaded video (HLS .m3u8) or a fresh lesson lands on Upload.
+      const looksLikeLink = !!initialUrl.trim() && !/\.m3u8(\?.*)?$/i.test(initialUrl);
+      setTab(looksLikeLink ? "link" : "upload");
       setUrl(initialUrl);
       setError(null);
       setPhase("idle");
@@ -240,7 +244,11 @@ export default function MediaSourceDialog({
                 }}
               />
             </Button>
-            {phase === "uploading" ? <LinearProgress variant="determinate" value={progress} /> : null}
+            {phase === "uploading" ? (
+              // Video TUS reports real progress; audio (a single fetch PUT) has
+              // none, so it shows an indeterminate bar rather than a stuck 0%.
+              isVideo ? <LinearProgress variant="determinate" value={progress} /> : <LinearProgress />
+            ) : null}
             {phase === "processing" ? <LinearProgress /> : null}
             {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
             <Box sx={{ minHeight: 4 }} />
