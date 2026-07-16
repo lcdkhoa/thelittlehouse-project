@@ -43,6 +43,7 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
               optional: true,
               estimatedMinutes: true,
               videoUrl: true,
+              audioUrl: true,
               completionRule: true,
               completionThreshold: true,
               completionEnforced: true,

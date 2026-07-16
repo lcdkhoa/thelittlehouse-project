@@ -33,8 +33,10 @@ import {
   CheckIcon,
 } from "@/components/icons";
 import { tokens } from "@/styles/color";
+import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
 import MathInputDialog from "@/components/quiz/MathInputDialog";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
+import AudioSourceDialog from "@/components/Media/AudioSourceDialog";
 import VideoEmbed from "@/components/content/VideoEmbed";
 import { AUTOSAVE_DEFAULT_INTERVAL, clampInterval } from "@/lib/autosave-pref";
 import ModernTextField from "@/components/ModernTextField";
@@ -64,17 +66,20 @@ import ChartQuestionFields, {
   toWireChart,
 } from "./ChartQuestionFields";
 
-// One image/video attachment (quiz_media, D-140). url = Cloudinary image or
-// YouTube/Vimeo/direct video URL; kind drives how the player renders it.
-type Media = { url: string; kind: "IMAGE" | "VIDEO" };
+// One image/video/audio attachment (quiz_media, D-140; AUDIO added D-188). url =
+// Cloudinary image, YouTube/Vimeo/direct video URL, or R2/direct audio URL; kind
+// drives how the player renders it.
+type Media = { url: string; kind: "IMAGE" | "VIDEO" | "AUDIO" };
 type Option = { text: string; isCorrect: boolean; media: Media | null };
 // FILL_BLANK: one blank per entry; `accept` holds accepted answers joined by "|".
+// Dictation (D-188) is just a FILL_BLANK whose prompt carries an AUDIO attachment —
+// no separate question type; the shared QuizQuestionItem renders the prompt audio.
 type Blank = { accept: string };
 type Pair = { left: string; right: string; leftMedia: Media | null; rightMedia: Media | null };
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
-/** Opens the media picker (image dialog or video-URL dialog) for a field. */
-type OpenMediaPicker = (kind: "IMAGE" | "VIDEO", onPick: (url: string) => void) => void;
+/** Opens the media picker (image / video-URL / audio-source dialog) for a field. */
+type OpenMediaPicker = (kind: "IMAGE" | "VIDEO" | "AUDIO", onPick: (url: string) => void) => void;
 
 /** Opens the visual formula editor for a field, inserting `$…$` at the cursor. */
 type OpenMathEditor = (
@@ -216,7 +221,7 @@ const emptyQuestion = (): Question => ({
 
 /** Read a stored media pair (flat url+kind, or a nested object) into `Media | null`. */
 function toMedia(url?: string | null, kind?: string | null): Media | null {
-  return url && (kind === "IMAGE" || kind === "VIDEO") ? { url, kind } : null;
+  return url && (kind === "IMAGE" || kind === "VIDEO" || kind === "AUDIO") ? { url, kind } : null;
 }
 
 /** Structural equality for two media slots (used by the dirty check). */
@@ -373,6 +378,7 @@ function InsertMenu({
   onFormula,
   onImage,
   onVideo,
+  onAudio,
   canMedia,
   onLockedMedia,
   mediaEnabled = true,
@@ -381,6 +387,7 @@ function InsertMenu({
   onFormula: () => void;
   onImage: () => void;
   onVideo: () => void;
+  onAudio: () => void;
   canMedia: boolean;
   onLockedMedia: () => void;
   // false = formula-only field (e.g. explanation, which has no media slot).
@@ -427,6 +434,14 @@ function InsertMenu({
             <ListItemText>{t("teach.quiz.insert.video")}</ListItemText>
           </MenuItem>
         ) : null}
+        {mediaEnabled ? (
+          <MenuItem onClick={() => run(canMedia ? onAudio : onLockedMedia)}>
+            <ListItemIcon>
+              {canMedia ? <AudiotrackOutlinedIcon sx={{ fontSize: 18 }} /> : <LockIcon size={18} />}
+            </ListItemIcon>
+            <ListItemText>{t("teach.quiz.insert.audio")}</ListItemText>
+          </MenuItem>
+        ) : null}
       </Menu>
     </>
   );
@@ -448,6 +463,7 @@ function FormulaAdornment({ t, onFormula }: { t: TFn; onFormula: () => void }) {
         onFormula={onFormula}
         onImage={() => {}}
         onVideo={() => {}}
+        onAudio={() => {}}
       />
     </InputAdornment>
   );
@@ -479,10 +495,14 @@ function MediaThumb({ media, onRemove, t }: { media: Media | null; onRemove: () 
         />
       ) : (
         <Stack direction="row" sx={{ alignItems: "center", gap: 1, px: 1.5, py: 1, maxWidth: 260 }}>
-          <VideoIcon size={18} sx={{ color: "primary.main", flexShrink: 0 }} />
+          {media.kind === "AUDIO" ? (
+            <AudiotrackOutlinedIcon sx={{ fontSize: 18, color: "primary.main", flexShrink: 0 }} />
+          ) : (
+            <VideoIcon size={18} sx={{ color: "primary.main", flexShrink: 0 }} />
+          )}
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="caption" sx={{ fontWeight: 700, display: "block" }}>
-              {t("teach.quiz.insert.video")}
+              {t(media.kind === "AUDIO" ? "teach.quiz.insert.audio" : "teach.quiz.insert.video")}
             </Typography>
             <Typography variant="caption" color="text.secondary" noWrap sx={{ display: "block" }}>
               {media.url}
@@ -574,6 +594,7 @@ const QuestionEditorItem = memo(
         onFormula={() => onOpenMathEditor(value, setValue, getEl())}
         onImage={() => onOpenMediaPicker("IMAGE", (url) => setMedia({ url, kind: "IMAGE" }))}
         onVideo={() => onOpenMediaPicker("VIDEO", (url) => setMedia({ url, kind: "VIDEO" }))}
+        onAudio={() => onOpenMediaPicker("AUDIO", (url) => setMedia({ url, kind: "AUDIO" }))}
       />
     );
     return (
@@ -1298,6 +1319,7 @@ function MatchingFields({
       onFormula={() => onOpenMathEditor(value, setValue, getEl())}
       onImage={() => onOpenMediaPicker("IMAGE", (url) => setMedia({ url, kind: "IMAGE" }))}
       onVideo={() => onOpenMediaPicker("VIDEO", (url) => setMedia({ url, kind: "VIDEO" }))}
+      onAudio={() => onOpenMediaPicker("AUDIO", (url) => setMedia({ url, kind: "AUDIO" }))}
     />
   );
   return (
@@ -1816,6 +1838,11 @@ function ChoiceOptionsFields({
                             setOption(oi, { media: { url, kind: "VIDEO" } }),
                           )
                         }
+                        onAudio={() =>
+                          onOpenMediaPicker("AUDIO", (url) =>
+                            setOption(oi, { media: { url, kind: "AUDIO" } }),
+                          )
+                        }
                       />
                     </InputAdornment>
                   ),
@@ -2212,7 +2239,7 @@ function QuizEditor({
   // Media picker (image dialog / video-URL dialog). One target at a time; the
   // field passes a callback that stores the chosen URL into its media slot.
   const [mediaTarget, setMediaTarget] = useState<{
-    kind: "IMAGE" | "VIDEO";
+    kind: "IMAGE" | "VIDEO" | "AUDIO";
     onPick: (url: string) => void;
   } | null>(null);
   const handleOpenMediaPicker = useCallback<OpenMediaPicker>((kind, onPick) => {
@@ -3253,6 +3280,18 @@ function QuizEditor({
           {/^https?:\/\//i.test(videoUrl.trim()) ? <VideoEmbed url={videoUrl.trim()} /> : null}
         </Stack>
       </ModernDialog>
+
+      {/* Audio attach = upload to R2 or paste a direct audio link (D-188). The
+          size cap resolves on the actor's tier here (QuizEditor has no courseId);
+          the teacher editing a quiz is the owner in the common case. */}
+      <AudioSourceDialog
+        open={mediaTarget?.kind === "AUDIO"}
+        onClose={() => setMediaTarget(null)}
+        onSelect={(url) => {
+          mediaTarget?.onPick(url);
+          setMediaTarget(null);
+        }}
+      />
     </Stack>
   );
 }

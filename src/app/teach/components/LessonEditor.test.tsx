@@ -45,6 +45,7 @@ function lessonFixture(overrides: Partial<LessonProp> = {}): LessonProp {
     optional: false,
     estimatedMinutes: null,
     videoUrl: null,
+    audioUrl: null,
     completionRule: "MANUAL",
     completionThreshold: null,
     completionEnforced: false,

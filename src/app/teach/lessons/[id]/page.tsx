@@ -61,6 +61,7 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
         optional: lesson.optional,
         estimatedMinutes: lesson.estimatedMinutes,
         videoUrl: lesson.videoUrl,
+        audioUrl: lesson.audioUrl,
         completionRule: lesson.completionRule,
         completionThreshold: lesson.completionThreshold,
         completionEnforced: lesson.completionEnforced,

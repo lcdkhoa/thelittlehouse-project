@@ -19,8 +19,8 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { QUESTION_TYPES } from "@/lib/validation";
 import { tokens } from "@/styles/color";
 
-// Media attached to a bank question/answer (quiz_media, D-140).
-type BankMedia = { url: string; kind: "IMAGE" | "VIDEO" } | null;
+// Media attached to a bank question/answer (quiz_media, D-140; AUDIO added D-188).
+type BankMedia = { url: string; kind: "IMAGE" | "VIDEO" | "AUDIO" } | null;
 
 export interface BankQuestionFull {
   id: string;
