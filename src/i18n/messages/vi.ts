@@ -995,6 +995,8 @@ export const vi = {
       lockClosedAt: "Đã đóng từ {date}",
       lockPassword: "Yêu cầu mật khẩu",
       previewBanner: "Chế độ xem thử — tiến độ học tập của bạn sẽ không được lưu.",
+      quality: "Chất lượng",
+      qualityAuto: "Tự động",
       congratsTitle: "Chúc mừng bạn đã hoàn thành khóa học!",
       congratsBody:
         "Bạn đã hoàn thành xuất sắc toàn bộ bài học. Chứng chỉ của bạn đã sẵn sàng để tải xuống.",

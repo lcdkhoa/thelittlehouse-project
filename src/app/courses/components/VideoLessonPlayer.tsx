@@ -7,6 +7,7 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernDialog from "@/components/ModernDialog";
 import AudioControls, { type AbLoop } from "./AudioControls";
+import QualityMenu from "./QualityMenu";
 import { encodeChartAnswerPart } from "@/lib/chart-question";
 import { groupAnswerKey } from "@/lib/group-question";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -610,6 +611,11 @@ export default function VideoLessonPlayer({
     handleEndedRef.current = handleEnded;
   }, [handleEnded]);
 
+  // hls.js instance for the current HLS source, exposed only so `QualityMenu`
+  // can read `.levels`/drive `.currentLevel` — playback itself doesn't need it
+  // in state (see the `hls` local var captured by the controller's `destroy`).
+  const [hlsInstance, setHlsInstance] = useState<import("hls.js").default | null>(null);
+
   // ── Set up the player + a polling loop for the current time ──
   useEffect(() => {
     let interval: ReturnType<typeof setInterval> | null = null;
@@ -640,6 +646,7 @@ export default function VideoLessonPlayer({
               return;
             }
             hls = instance;
+            setHlsInstance(instance);
           });
         }
         // `direct` (and audio) bind their `src` in the JSX below.
@@ -737,6 +744,7 @@ export default function VideoLessonPlayer({
       controllerRef.current?.destroy();
       controllerRef.current = null;
       onControllerReadyRef.current?.(null);
+      setHlsInstance(null);
     };
   }, [kind, url]);
 
@@ -1026,6 +1034,12 @@ export default function VideoLessonPlayer({
           <Box ref={hostRef} sx={{ position: "absolute", inset: 0 }} />
         </Box>
       )}
+
+      {kind === "hls" ? (
+        <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 0.5 }}>
+          <QualityMenu hls={hlsInstance} />
+        </Box>
+      ) : null}
 
       {mediaTag === "audio" ? (
         <AudioControls

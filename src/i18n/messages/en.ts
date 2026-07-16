@@ -1009,6 +1009,8 @@ export const en: Messages = {
       lockClosedAt: "Closed {date}",
       lockPassword: "Password required",
       previewBanner: "Preview mode — your learning activity won't be saved.",
+      quality: "Quality",
+      qualityAuto: "Auto",
       congratsTitle: "Congratulations on completing the course!",
       congratsBody:
         "You have completed all the lessons. Your certificate of completion is ready to download.",

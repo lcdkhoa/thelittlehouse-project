@@ -36,6 +36,7 @@ import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
+import QualityMenu from "@/app/courses/components/QualityMenu";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
@@ -1456,6 +1457,7 @@ function VideoPreview({
   const snackbar = useSnackbar();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isHls = !!playbackUrl && isHlsUrl(playbackUrl);
+  const [hlsInstance, setHlsInstance] = useState<import("hls.js").default | null>(null);
 
   // A Bunny upload is HLS, which no desktop browser plays via `<video src>` — it
   // needs hls.js, and its signed sub-requests need the shared attach helper. The
@@ -1471,10 +1473,12 @@ function VideoPreview({
         return;
       }
       hls = instance;
+      setHlsInstance(instance);
     });
     return () => {
       cancelled = true;
       hls?.destroy();
+      setHlsInstance(null);
     };
   }, [isHls, playbackUrl]);
 
@@ -1596,6 +1600,7 @@ function VideoPreview({
         >
           {t("teach.lesson.changeVideo")}
         </ModernButton>
+        {isHls ? <QualityMenu hls={hlsInstance} /> : null}
         <Button
           size="small"
           color="error"
