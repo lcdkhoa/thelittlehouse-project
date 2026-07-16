@@ -995,6 +995,8 @@ export const vi = {
       lockClosedAt: "Đã đóng từ {date}",
       lockPassword: "Yêu cầu mật khẩu",
       previewBanner: "Chế độ xem thử — tiến độ học tập của bạn sẽ không được lưu.",
+      quality: "Chất lượng",
+      qualityAuto: "Tự động",
       congratsTitle: "Chúc mừng bạn đã hoàn thành khóa học!",
       congratsBody:
         "Bạn đã hoàn thành xuất sắc toàn bộ bài học. Chứng chỉ của bạn đã sẵn sàng để tải xuống.",
@@ -1629,6 +1631,12 @@ export const vi = {
       video: "Video",
       changeVideo: "Thay đổi video",
       chooseVideo: "Chọn video",
+      sourceUploaded: "Đã tải lên",
+      sourceYoutube: "YouTube",
+      sourceVimeo: "Vimeo",
+      sourceLink: "Liên kết ngoài",
+      copyUrl: "Sao chép đường dẫn",
+      urlCopied: "Đã sao chép đường dẫn",
       saveMeta: "Lưu chi tiết bài học",
       autosave: {
         title: "Tự động lưu",
@@ -2378,6 +2386,15 @@ export const vi = {
       uploadButton: "Tải tệp âm thanh lên",
       uploading: "Đang tải lên…",
       uploadError: "Không thể tải âm thanh lên. Vui lòng thử lại.",
+    },
+    media: {
+      tabUpload: "Tải lên",
+      tabLink: "Chèn liên kết",
+      tabLibrary: "Video đã tải lên",
+      libraryEmpty: "Chưa có video nào được tải lên",
+      libraryHint: "Các video bạn tải lên sẽ xuất hiện ở đây để bạn dùng lại mà không cần tải lên lần nữa.",
+      librarySearch: "Tìm video của bạn…",
+      libraryError: "Không thể tải danh sách video. Vui lòng thử lại.",
     },
     textField: {
       togglePassword: "hiển thị/che giấu mật khẩu",

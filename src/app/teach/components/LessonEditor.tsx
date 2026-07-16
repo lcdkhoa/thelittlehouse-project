@@ -3,8 +3,10 @@
 import {
   Box,
   Button,
+  Chip,
   Fab,
   FormControlLabel,
+  IconButton,
   MenuItem,
   Stack,
   Switch,
@@ -12,6 +14,7 @@ import {
   Typography,
   Zoom,
 } from "@mui/material";
+import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import {
@@ -33,6 +36,7 @@ import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
+import QualityMenu from "@/app/courses/components/QualityMenu";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
@@ -42,8 +46,7 @@ import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/Modern
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { QUESTION_TYPE_META } from "@/components/quiz/questionTypeMeta";
-import VideoSourceDialog, { type VideoSourceResult } from "@/components/Media/VideoSourceDialog";
-import AudioSourceDialog from "@/components/Media/AudioSourceDialog";
+import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -70,6 +73,11 @@ import { estimateReadingMinutes } from "@/lib/reading-time";
 import { LESSON_TYPES, QUESTION_TYPES } from "@/lib/validation";
 import AssignmentConfigPanel from "./AssignmentConfigPanel";
 import QuizEditor from "./QuizEditor";
+
+// Lesson types whose duration can be auto-derived (reading time, video/audio
+// length) vs. teacher-timed (QUIZ) or open-ended (DISCUSSION, ASSIGNMENT).
+const AUTO_DURATION_TYPES = new Set(["READING", "VIDEO", "AUDIO"]);
+const isAutoDurationType = (t: string) => AUTO_DURATION_TYPES.has(t);
 
 interface LessonData {
   id: string;
@@ -140,6 +148,7 @@ export default function LessonEditor({
   const [imageCount, setImageCount] = useState(0);
   const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
   const [videoProvider, setVideoProvider] = useState<"youtube" | "vimeo" | "direct" | null>(null);
+  const [audioSeconds, setAudioSeconds] = useState<number | null>(null);
   const [quizStats, setQuizStats] = useState<{
     questions: number;
     passingScore: number;
@@ -212,14 +221,22 @@ export default function LessonEditor({
 
   const readingMinutes = estimateReadingMinutes(wordCount);
   const videoMinutes = videoSeconds != null ? Math.max(1, Math.round(videoSeconds / 60)) : 0;
+  const audioMinutes = audioSeconds != null ? Math.max(1, Math.round(audioSeconds / 60)) : 0;
   // Minutes the auto-duration toggle would apply, by type (reading time / video
-  // length). QUIZ is teacher-timed and DISCUSSION is open-ended → no auto.
-  const autoMinutes = type === "READING" ? readingMinutes : type === "VIDEO" ? videoMinutes : 0;
-  const canAutoDuration = type === "READING" || type === "VIDEO";
-  // Auto-fill the duration. On for new reading/video lessons; off (manual) when
-  // a duration already exists. Locks to manual once toggled off.
+  // or audio length). QUIZ is teacher-timed and DISCUSSION is open-ended → no auto.
+  const autoMinutes =
+    type === "READING"
+      ? readingMinutes
+      : type === "VIDEO"
+        ? videoMinutes
+        : type === "AUDIO"
+          ? audioMinutes
+          : 0;
+  const canAutoDuration = type === "READING" || type === "VIDEO" || type === "AUDIO";
+  // Auto-fill the duration. On for new reading/video/audio lessons; off (manual)
+  // when a duration already exists. Locks to manual once toggled off.
   const [autoDuration, setAutoDuration] = useState(
-    (lesson.type === "READING" || lesson.type === "VIDEO") && lesson.estimatedMinutes == null,
+    isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null,
   );
 
   const handleDirtyChange = useCallback((isDirty: boolean) => {
@@ -266,6 +283,13 @@ export default function LessonEditor({
     setVideoSeconds(null);
     let cancelled = false;
     if (provider === "direct") {
+      // Bunny HLS can't be probed natively (needs hls.js + a signed URL); its
+      // duration is captured from Bunny at upload time and persisted. Only probe
+      // a plain progressive file (a pasted .mp4 link).
+      if (isHlsUrl(videoUrl)) {
+        setVideoSeconds(null);
+        return;
+      }
       const v = document.createElement("video");
       v.preload = "metadata";
       v.onloadedmetadata = () => {
@@ -295,6 +319,29 @@ export default function LessonEditor({
       cancelled = true;
     };
   }, [type, videoUrl]);
+
+  // Detect real audio length from the R2 file (a plain progressive file — probes
+  // natively, unlike Bunny HLS).
+  useEffect(() => {
+    if (type !== "AUDIO" || !audioUrl) {
+      setAudioSeconds(null);
+      return;
+    }
+    let cancelled = false;
+    const a = document.createElement("audio");
+    a.preload = "metadata";
+    a.onloadedmetadata = () => {
+      if (!cancelled) setAudioSeconds(Number.isFinite(a.duration) ? a.duration : null);
+    };
+    a.onerror = () => {
+      if (!cancelled) setAudioSeconds(null);
+    };
+    a.src = audioUrl;
+    return () => {
+      cancelled = true;
+      a.removeAttribute("src");
+    };
+  }, [type, audioUrl]);
 
   // Latest unsaved state (content OR metadata), read by the unload guard.
   const dirtyRef = useRef(false);
@@ -383,7 +430,7 @@ export default function LessonEditor({
 
     if (type !== "DISCUSSION") {
       const initialAutoDuration =
-        (lesson.type === "READING" || lesson.type === "VIDEO") && lesson.estimatedMinutes == null;
+        isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null;
       if (autoDuration !== initialAutoDuration) {
         changes.push("autoDuration");
       } else if (!autoDuration) {
@@ -480,11 +527,18 @@ export default function LessonEditor({
     }
   };
 
-  const handleVideoChange = async (result: VideoSourceResult) => {
+  const handleVideoChange = async (result: MediaSourceResult) => {
     const newUrl = result.url;
     const newBunnyId = result.bunnyVideoId;
     setVideoUrl(newUrl);
     setBunnyVideoId(newBunnyId);
+    if (typeof result.durationSec === "number") setVideoSeconds(result.durationSec);
+    // If auto-duration is on, persist the freshly computed minutes with this same PATCH.
+    const autoMin =
+      autoDuration && typeof result.durationSec === "number"
+        ? Math.max(1, Math.round(result.durationSec / 60))
+        : null;
+    if (autoMin != null) setMinutes(String(autoMin));
     setBusy(true);
     setError(null);
     try {
@@ -495,7 +549,7 @@ export default function LessonEditor({
           title,
           type,
           optional,
-          estimatedMinutes: minutes ? Number(minutes) : null,
+          estimatedMinutes: autoMin ?? (minutes ? Number(minutes) : null),
           videoUrl: newUrl || null,
           bunnyVideoId: newBunnyId,
           sectionId: sectionId || null,
@@ -814,8 +868,7 @@ export default function LessonEditor({
                 <Box
                   sx={
                     autoDuration !==
-                    ((lesson.type === "READING" || lesson.type === "VIDEO") &&
-                      lesson.estimatedMinutes == null)
+                    (isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null)
                       ? dirtySwitchSx
                       : undefined
                   }
@@ -1165,7 +1218,8 @@ export default function LessonEditor({
             />
           </Box>
 
-          <VideoSourceDialog
+          <MediaSourceDialog
+            mediaType="video"
             open={videoDialog}
             onClose={() => setVideoDialog(false)}
             initialUrl={videoUrl}
@@ -1216,12 +1270,13 @@ export default function LessonEditor({
             )}
           </Box>
 
-          <AudioSourceDialog
+          <MediaSourceDialog
+            mediaType="audio"
             open={audioDialog}
             onClose={() => setAudioDialog(false)}
             initialUrl={audioUrl}
             courseId={lesson.courseId}
-            onSelect={(u) => handleAudioChange(u)}
+            onSelect={(r) => handleAudioChange(r.url)}
           />
 
           <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1.5 }}>
@@ -1399,8 +1454,10 @@ function VideoPreview({
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isHls = !!playbackUrl && isHlsUrl(playbackUrl);
+  const [hlsInstance, setHlsInstance] = useState<import("hls.js").default | null>(null);
 
   // A Bunny upload is HLS, which no desktop browser plays via `<video src>` — it
   // needs hls.js, and its signed sub-requests need the shared attach helper. The
@@ -1416,10 +1473,12 @@ function VideoPreview({
         return;
       }
       hls = instance;
+      setHlsInstance(instance);
     });
     return () => {
       cancelled = true;
       hls?.destroy();
+      setHlsInstance(null);
     };
   }, [isHls, playbackUrl]);
 
@@ -1505,13 +1564,33 @@ function VideoPreview({
           />
         )}
       </Box>
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        sx={{ display: "block", mt: 1, wordBreak: "break-all" }}
-      >
-        {url}
-      </Typography>
+      <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
+        <Chip
+          size="small"
+          icon={<PlayIcon size={14} />}
+          label={
+            yt
+              ? t("teach.lesson.sourceYoutube")
+              : isVimeo
+                ? t("teach.lesson.sourceVimeo")
+                : isHls
+                  ? t("teach.lesson.sourceUploaded")
+                  : t("teach.lesson.sourceLink")
+          }
+          variant="outlined"
+        />
+        <Tooltip title={t("teach.lesson.copyUrl")}>
+          <IconButton
+            size="small"
+            onClick={() => {
+              void navigator.clipboard.writeText(url);
+              snackbar.success(t("teach.lesson.urlCopied"));
+            }}
+          >
+            <ContentCopyOutlinedIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
+      </Stack>
       <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
         <ModernButton
           buttonVariant="secondary"
@@ -1521,6 +1600,7 @@ function VideoPreview({
         >
           {t("teach.lesson.changeVideo")}
         </ModernButton>
+        {isHls ? <QualityMenu hls={hlsInstance} /> : null}
         <Button
           size="small"
           color="error"

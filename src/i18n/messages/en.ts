@@ -1009,6 +1009,8 @@ export const en: Messages = {
       lockClosedAt: "Closed {date}",
       lockPassword: "Password required",
       previewBanner: "Preview mode — your learning activity won't be saved.",
+      quality: "Quality",
+      qualityAuto: "Auto",
       congratsTitle: "Congratulations on completing the course!",
       congratsBody:
         "You have completed all the lessons. Your certificate of completion is ready to download.",
@@ -1644,6 +1646,12 @@ export const en: Messages = {
       video: "Video",
       changeVideo: "Change video",
       chooseVideo: "Choose video",
+      sourceUploaded: "Uploaded",
+      sourceYoutube: "YouTube",
+      sourceVimeo: "Vimeo",
+      sourceLink: "External link",
+      copyUrl: "Copy link",
+      urlCopied: "Link copied",
       saveMeta: "Save lesson details",
       autosave: {
         title: "Autosave",
@@ -2387,6 +2395,15 @@ export const en: Messages = {
       uploadButton: "Upload audio file",
       uploading: "Uploading…",
       uploadError: "Couldn't upload the audio. Please try again.",
+    },
+    media: {
+      tabUpload: "Upload",
+      tabLink: "Insert link",
+      tabLibrary: "Your uploads",
+      libraryEmpty: "No uploaded videos yet",
+      libraryHint: "Videos you upload will show up here so you can reuse them without uploading again.",
+      librarySearch: "Search your videos…",
+      libraryError: "Couldn't load your video library. Please try again.",
     },
     textField: {
       togglePassword: "show/hide password",

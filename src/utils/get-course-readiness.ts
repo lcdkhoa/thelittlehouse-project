@@ -10,6 +10,7 @@ import type { SafeCourseDetail } from "./get-course";
  * when, by type:
  *   READING    — a body document exists in R2
  *   VIDEO      — a videoUrl is set
+ *   AUDIO      — an audioUrl is set
  *   QUIZ       — the quiz has at least one question
  *   DISCUSSION — always ready (no authored content needed)
  *
@@ -51,9 +52,11 @@ export async function getCourseReadiness(
           ? true
           : l.type === "VIDEO"
             ? !!l.videoUrl
-            : l.type === "QUIZ"
-              ? quizReady.has(l.id)
-              : (readingReady.get(l.id) ?? false);
+            : l.type === "AUDIO"
+              ? !!l.audioUrl
+              : l.type === "QUIZ"
+                ? quizReady.has(l.id)
+                : (readingReady.get(l.id) ?? false);
     }
     return map;
   } catch {
