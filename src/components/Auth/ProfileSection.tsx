@@ -70,6 +70,8 @@ export default function ProfileSection() {
   const handleFieldChange = (field: keyof typeof form, value: string) => {
     setIsDirty(true);
     setForm((f) => ({ ...f, [field]: value }));
+    // Clear this field's inline error as soon as the user edits it.
+    setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
   };
 
   const initials = (user?.name ?? user?.email ?? "?")
@@ -136,12 +138,34 @@ export default function ProfileSection() {
 
   const validate = () => {
     const errs: Partial<typeof form> = {};
-    if (form.name.trim().length === 0) errs.name = t("errors.validation");
-    if (form.username && form.username.length < 3) errs.username = t("errors.validation");
-    if (form.username && !/^[a-zA-Z0-9_]+$/.test(form.username))
-      errs.username = t("errors.validation");
+    if (form.name.trim().length === 0) errs.name = t("account.profile.nameRequired");
+    if (form.username && form.username.trim().length < 3)
+      errs.username = t("account.profile.usernameShort");
+    else if (form.username && !/^[a-zA-Z0-9_]+$/.test(form.username.trim()))
+      errs.username = t("account.profile.usernameChars");
     setErrors(errs);
     return Object.keys(errs).length === 0;
+  };
+
+  // Map a server validation payload (zod treeified via handleApiError) onto the
+  // matching form fields so 400s show inline/red on the offending field instead
+  // of a generic toast. Returns true when at least one field error was applied.
+  const applyServerFieldErrors = (details: unknown): boolean => {
+    const props = (details as { properties?: Record<string, { errors?: string[] }> } | undefined)
+      ?.properties;
+    if (!props) return false;
+    const localized: Partial<Record<keyof typeof form, string>> = {
+      name: t("account.profile.nameRequired"),
+      username: t("account.profile.usernameShort"),
+    };
+    const errs: Partial<typeof form> = {};
+    for (const key of Object.keys(form) as (keyof typeof form)[]) {
+      const first = props[key]?.errors?.[0];
+      if (first) errs[key] = localized[key] ?? first;
+    }
+    if (Object.keys(errs).length === 0) return false;
+    setErrors(errs);
+    return true;
   };
 
   const handleSave = async () => {
@@ -163,15 +187,17 @@ export default function ProfileSection() {
       const json = await res.json();
       if (json.success) {
         setIsDirty(false);
+        setErrors({});
         // Refresh Better Auth session so updated fields propagate to AuthContext
         await authClient.getSession({ fetchOptions: { cache: "no-store" } });
         snackbar.success(t("account.profile.saved"));
+      } else if (res.status === 409) {
+        // Username uniqueness conflict → inline on the username field, not a toast.
+        setErrors({ username: t("account.profile.usernameTaken") });
+      } else if (res.status === 400 && applyServerFieldErrors(json.details)) {
+        // Field-level validation errors were shown inline; no toast needed.
       } else {
-        const msg =
-          res.status === 409
-            ? t("account.profile.usernameTaken")
-            : (json.error ?? t("account.profile.saveFailed"));
-        snackbar.error(msg);
+        snackbar.error(json.error ?? t("account.profile.saveFailed"));
       }
     } catch {
       snackbar.error(t("account.profile.saveFailed"));
@@ -306,7 +332,8 @@ export default function ProfileSection() {
             onChange={(e) => handleFieldChange("username", e.target.value)}
             error={Boolean(errors.username)}
             helperText={errors.username}
-            autoComplete="username"
+            // Not a login field — stop the browser autofilling the saved email here.
+            autoComplete="off"
             fullWidth
           />
 

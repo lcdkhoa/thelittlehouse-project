@@ -1,5 +1,7 @@
 import type { NextRequest } from "next/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { requireAuth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 
 vi.mock("@/lib/auth", () => ({ requireAuth: vi.fn().mockResolvedValue({ id: "u1", role: "teacher" }) }));
 vi.mock("@/utils/bunny-stream", () => ({ bunnySignedThumbUrl: (id: string) => `thumb:${id}` }));
@@ -17,6 +19,14 @@ vi.mock("@/lib/prisma", () => ({
 
 import { GET } from "./route";
 
+const findManyMock = prisma.lesson.findMany as unknown as ReturnType<typeof vi.fn>;
+const requireAuthMock = requireAuth as unknown as ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  requireAuthMock.mockResolvedValue({ id: "u1", role: "teacher" });
+  findManyMock.mockClear();
+});
+
 function makeReq(): NextRequest {
   return { headers: new Headers() } as unknown as NextRequest;
 }
@@ -33,5 +43,22 @@ describe("GET /api/media/video/library", () => {
     });
     // A lesson with no estimate maps to null, not undefined.
     expect(json.data.videos[1].durationMinutes).toBeNull();
+  });
+
+  it("scopes a teacher to videos in courses they own", async () => {
+    await GET(makeReq());
+    expect(findManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { bunnyVideoId: { not: null }, module: { course: { ownerId: "u1" } } },
+      }),
+    );
+  });
+
+  it("lets an admin bypass ownership and see every uploaded video", async () => {
+    requireAuthMock.mockResolvedValue({ id: "admin1", role: "admin" });
+    await GET(makeReq());
+    expect(findManyMock).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { bunnyVideoId: { not: null } } }),
+    );
   });
 });

@@ -7,9 +7,10 @@ import { bunnySignedThumbUrl } from "@/utils/bunny-stream";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// GET /api/media/video/library — distinct Bunny videos the signed-in teacher has
-// uploaded (across their owned courses), so a new lesson can reuse one instead of
-// re-uploading. Owner-scoped; admins see their own uploads too.
+// GET /api/media/video/library — distinct Bunny videos available to reuse when
+// authoring a lesson, so a new lesson can reuse one instead of re-uploading.
+// Teachers are strictly owner-scoped (a teacher never sees another teacher's
+// uploads); admins bypass the scope and see every uploaded video.
 export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
@@ -18,7 +19,8 @@ export async function GET(req: NextRequest) {
     const rows = await prisma.lesson.findMany({
       where: {
         bunnyVideoId: { not: null },
-        module: { course: { ownerId: user.id } },
+        // Admin bypasses ownership (project rule); teachers see only their own.
+        ...(user.role === "admin" ? {} : { module: { course: { ownerId: user.id } } }),
       },
       select: {
         bunnyVideoId: true,

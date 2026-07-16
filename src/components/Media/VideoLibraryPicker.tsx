@@ -118,9 +118,21 @@ export default function VideoLibraryPicker({
                   bgcolor: "common.black",
                 }}
               />
-              <Typography variant="caption" sx={{ display: "block", p: 0.75 }} noWrap>
-                {v.title}
-              </Typography>
+              <Box sx={{ p: 0.75 }}>
+                <Typography variant="caption" sx={{ display: "block" }} noWrap>
+                  {v.title}
+                </Typography>
+                {v.courseTitle ? (
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: "block", fontSize: "0.65rem" }}
+                    noWrap
+                  >
+                    {v.courseTitle}
+                  </Typography>
+                ) : null}
+              </Box>
             </Box>
           </Grid>
         ))}
