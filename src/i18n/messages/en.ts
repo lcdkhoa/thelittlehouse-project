@@ -576,6 +576,7 @@ export const en: Messages = {
     courses: {
       title: "Courses",
       subtitle: "All public and private courses.",
+      listTitle: "All courses",
       colTitle: "Title",
       colOwner: "Owner",
       colVisibility: "Visibility",

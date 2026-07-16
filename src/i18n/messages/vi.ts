@@ -567,6 +567,7 @@ export const vi = {
     courses: {
       title: "Khóa học",
       subtitle: "Tất cả khóa học công khai và riêng tư trên nền tảng.",
+      listTitle: "Danh sách khóa học",
       colTitle: "Tên khóa học",
       colOwner: "Người tạo",
       colVisibility: "Hiển thị",

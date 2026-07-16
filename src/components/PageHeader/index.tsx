@@ -1,7 +1,6 @@
 "use client";
 
 import { Box, Stack, Typography, type SxProps, type Theme } from "@mui/material";
-import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb, { type Crumb } from "@/components/ModernBreadcrumb";
 
 // ─── PageHeader — one header anatomy for every page ──────────────────────────
@@ -10,6 +9,8 @@ import ModernBreadcrumb, { type Crumb } from "@/components/ModernBreadcrumb";
 // Replaces the per-page mix of h2/h3 titles, ad-hoc "back to home" buttons and
 // left/right action placement. Layout: optional breadcrumb (ModernBreadcrumb) →
 // (eyebrow) + title (always h3) + subtitle on the left, primary action on the right.
+// The subtitle is a quiet description line — NOT a boxed info alert. Reserve
+// ModernAlert for status the reader must act on (design_philosophy §8.5).
 
 export type { Crumb };
 
@@ -78,12 +79,15 @@ export default function PageHeader({
         {action ? <Box sx={{ flexShrink: 0 }}>{action}</Box> : null}
       </Stack>
 
-      {/* Page description rendered as an inline info banner (ModernAlert) for a
-          consistent treatment across every screen. */}
+      {/* Page description as a quiet muted line under the title — a description,
+          not an alert. Kept to a readable measure so it doesn't run edge-to-edge. */}
       {subtitle ? (
-        <ModernAlert severity="info" sx={{ mt: 2 }}>
+        <Typography
+          variant="body2"
+          sx={{ color: "text.secondary", mt: 1, maxWidth: "68ch" }}
+        >
           {subtitle}
-        </ModernAlert>
+        </Typography>
       ) : null}
     </Box>
   );

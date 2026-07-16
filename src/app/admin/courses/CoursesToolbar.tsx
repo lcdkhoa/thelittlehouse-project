@@ -19,7 +19,7 @@ export default function CoursesToolbar({ initialQuery }: { initialQuery: string 
   };
 
   return (
-    <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
+    <Stack direction="row" spacing={1.5}>
       <ModernTextField
         kind="search"
         placeholder={t("admin.courses.searchPlaceholder")}

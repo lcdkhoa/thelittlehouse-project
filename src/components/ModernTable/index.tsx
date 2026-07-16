@@ -10,6 +10,7 @@ import {
   TableHead,
   TableRow,
   Typography,
+  type Theme,
 } from "@mui/material";
 import { Fragment, type ReactNode } from "react";
 
@@ -84,21 +85,26 @@ export default function ModernTable<T>({
   emptyMessage,
   onRowClick,
   stickyHeader = false,
+  flush = false,
   sx,
 }: ModernTableProps<T>) {
+  // When flush, the framed parent (e.g. ModernPanel) owns the border/bg, so the
+  // table's own container chrome is dropped to avoid a nested double border.
+  const frameSx = flush
+    ? { overflowX: "auto" as const }
+    : {
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 1.5,
+        overflowX: "auto" as const,
+        backgroundColor: (theme: Theme) => theme.palette.table.rowBg,
+      };
+
   // ── Loading state ──────────────────────────────────────────────────
   if (loading) {
     return (
       <Box sx={sx}>
-        <Box
-          sx={{
-            border: "1px solid",
-            borderColor: "divider",
-            borderRadius: 1,
-            overflowX: "auto",
-            backgroundColor: (theme) => theme.palette.table.rowBg,
-          }}
-        >
+        <Box sx={frameSx}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -145,15 +151,7 @@ export default function ModernTable<T>({
   if (!data || data.length === 0) {
     return (
       <Box sx={sx}>
-        <Box
-          sx={{
-            border: "1px solid",
-            borderColor: "divider",
-            borderRadius: 1,
-            overflowX: "auto",
-            backgroundColor: (theme) => theme.palette.table.rowBg,
-          }}
-        >
+        <Box sx={frameSx}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -241,15 +239,7 @@ export default function ModernTable<T>({
 
   return (
     <Box sx={sx}>
-      <TableContainer
-        sx={{
-          border: "1px solid",
-          borderColor: "divider",
-          borderRadius: 1.5,
-          overflowX: "auto",
-          backgroundColor: (theme) => theme.palette.table.rowBg,
-        }}
-      >
+      <TableContainer sx={frameSx}>
         <Table size="small" stickyHeader={stickyHeader} sx={{ fontVariantNumeric: "tabular-nums" }}>
           <TableHead>
             <TableRow>
@@ -306,7 +296,7 @@ export default function ModernTable<T>({
       </TableContainer>
 
       {showPager && (
-        <Box sx={{ mt: 2 }}>
+        <Box sx={flush ? { px: { xs: 2, sm: 2.5 }, pt: 2, pb: 2 } : { mt: 2 }}>
           <ModernPagination
             page={page ?? 1}
             pageSize={pageSize}

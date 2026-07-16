@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Box, IconButton, MenuItem, Paper, Stack, Typography } from "@mui/material";
+import { IconButton, MenuItem, Stack, Typography } from "@mui/material";
 import {
   FEATURE_CATEGORY_ORDER,
   FEATURE_REGISTRY,
@@ -13,6 +13,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { formatVnd } from "@/utils/format";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import ModernPanel from "@/components/ModernPanel";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernTextField from "@/components/ModernTextField";
@@ -296,9 +297,10 @@ export default function PlansManager({
   return (
     <Stack spacing={3}>
       {/* Plans management */}
-      <Paper sx={{ p: 2 }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-          <Typography variant="h6">{t("admin.plans.plans")}</Typography>
+      <ModernPanel
+        title={t("admin.plans.plans")}
+        count={plans.length}
+        action={
           <ModernButton
             buttonVariant="primary"
             startIcon={<PlusIcon size={16} />}
@@ -306,35 +308,37 @@ export default function PlansManager({
           >
             {t("admin.plans.newPlan")}
           </ModernButton>
-        </Box>
+        }
+        bodyPadding={false}
+      >
         <ModernTable<PlanData>
           columns={planColumns}
           data={plans}
           rowKey={(p) => p.id}
           paginated={false}
+          flush
           emptyMessage={t("admin.plans.emptyPlans")}
         />
-      </Paper>
+      </ModernPanel>
 
       {/* Feature-plan value matrix. Features come from code (FEATURE_REGISTRY),
           grouped by category; this screen only edits the per-plan values. */}
-      <Paper sx={{ p: 2, overflowX: "auto" }}>
-        <Typography variant="h6" sx={{ mb: 0.5 }}>
-          {t("admin.plans.matrix")}
-        </Typography>
-        <Typography variant="caption" sx={{ color: "text.secondary", display: "block", mb: 2 }}>
-          {t("admin.plans.matrixHint")}
-        </Typography>
+      <ModernPanel
+        title={t("admin.plans.matrix")}
+        description={t("admin.plans.matrixHint")}
+        bodyPadding={false}
+      >
         <ModernTable<MatrixRow>
           columns={matrixColumns}
           data={matrixData}
           rowKey={(r) => r.feature.id}
           paginated={false}
+          flush
           groupBy={(r) => r.category}
           renderGroupHeader={(cat) => t(`features.category.${cat}`)}
           emptyMessage={t("admin.plans.matrixHint")}
         />
-      </Paper>
+      </ModernPanel>
 
       <PlanFormDialog
         open={planDialog.open}

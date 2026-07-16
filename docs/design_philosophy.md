@@ -162,10 +162,10 @@ Bóng **mềm, ám nâu-xanh rừng** `rgba(28,36,28,…)` (light) thay bóng in
 Áp dụng `/admin`, `/teach`, `/account` và mọi khu quản lý sau này (D-83/D-84):
 
 1. **Global Header** (overlay).
-2. **Area SectionNav** (`src/components/SectionNav`) trong `layout.tsx` của khu — không phải breadcrumb; mục active = pill primary (contained), active theo longest-prefix; mỗi mục là một route thật.
+2. **Area SectionNav** (`src/components/SectionNav`) trong `layout.tsx` của khu — không phải breadcrumb; **tab kiểu gạch chân (D-189):** mục active = chữ pine + gạch chân 2px pine nằm trên đường divider đáy bar (không phải pill), active theo longest-prefix; mỗi mục là một route thật. **KHÔNG sticky** — bar sticky nền đặc sẽ cuộn đè che mất tiêu đề trang. (`/help` là ngoại lệ: rail dọc riêng, D-185.)
 3. **`PageContainer tier`** — `reading 720` / `content 1080` / `wide 1280`; khu quản lý mặc định `wide`.
-4. **`PageHeader`** — (eyebrow mono) → title `h3` trái · action chính phải. _Lưu ý:_ Nếu trang có nhiều nút hành động (như Settings, Classroom, Gradebook, Preview, Published...), để tránh tiêu đề bị ép nhỏ hoặc chồng lấp ở màn hình nhỡ, hãy xếp chồng dọc (`direction="column"`, `alignItems="stretch"`, `gap={2}`) và đặt hàng nút hành động bên dưới tiêu đề, cho phép tự động xuống hàng (`flexWrap="wrap"`, `useFlexGap`).
-5. **Content** — stack dọc, gap 24.
+4. **`PageHeader`** — (eyebrow mono) → title `h3` trái · action chính phải. **`subtitle` = một dòng chữ xám mờ (`text.secondary`, ≤68ch) ngay dưới title — KHÔNG phải hộp `ModernAlert` (D-189).** `ModernAlert` chỉ dành cho trạng thái cần hành động (§8.5). _Lưu ý:_ Nếu trang có nhiều nút hành động (như Settings, Classroom, Gradebook, Preview, Published...), để tránh tiêu đề bị ép nhỏ hoặc chồng lấp ở màn hình nhỡ, hãy xếp chồng dọc (`direction="column"`, `alignItems="stretch"`, `gap={2}`) và đặt hàng nút hành động bên dưới tiêu đề, cho phép tự động xuống hàng (`flexWrap="wrap"`, `useFlexGap`).
+5. **Content** — stack dọc, gap 24; mỗi khối lớn gói trong **`ModernPanel`** (§8.5) để nội dung luôn có khung, không phải thẻ trơ nổi trên nền linen (D-189).
 
 URL: mỗi mục nav = route con; refactor từ tab-state giữ link cũ bằng redirect. Ngoại lệ: Landing `/` và player `/courses/<slug>` tự dựng chrome.
 
@@ -210,9 +210,9 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 
 ### 8.5 Ngôn ngữ component — status, data & momentum (Foundation C, Batch 4, D-162)
 
-- **`ModernAlert`** — radius `radius.sm`, icon severity custom (như `ModernSnackbar`), close = `XIcon`.
-- **`ModernEmptyState`** — radius `radius.md`; icon nằm trong **ô tile tròn nền pine nhạt** (không còn icon trơ màu xám).
-- **`ModernTable`** — header **in hoa + giãn chữ** (eyebrow sans, mono đã bỏ ở Foundation A), số dùng `tabular-nums`; row hover sẵn có.
+- **`ModernAlert`** — radius `radius.sm`, icon severity custom (như `ModernSnackbar`), close = `XIcon`. **Chỉ dùng cho trạng thái cần hành động — KHÔNG dùng làm mô tả trang** (mô tả trang là `PageHeader subtitle`, D-189).
+- **`ModernPanel`** (D-189) — mặt phẳng nội dung có khung duy nhất; chuẩn hoá pattern "Card có header" (§10). Paper viền `divider` radius `md`, header tuỳ chọn (`title` font display · `count` mờ · `action` phải) + slot `description`/`toolbar` + `bodyPadding`. Bảng đặt trong panel: `bodyPadding={false}` + `<ModernTable flush>` để viền panel là khung duy nhất (không viền lồng đôi). Gói khối lớn của page bằng cái này thay vì `<Paper>` trơ.
+- **`ModernTable`** — header **in hoa + giãn chữ** (eyebrow sans, mono đã bỏ ở Foundation A), số dùng `tabular-nums`; row hover sẵn có. Prop **`flush`** (D-189, mặc định false) bỏ viền/radius/nền riêng để nằm gọn trong `ModernPanel`.
 - **`ResumeHero`** (Continue-learning) — radius `radius.md`, eyebrow bỏ `var(--font-mono)` cũ (Be Vietnam Pro in hoa + tracking), nút = `ModernButton withArrow`.
 - **Momentum shells (streak pill / XP ring / badge shelf) — DEFER** (quyết định owner 2026-07-08): là presentational thuần, chưa có dữ liệu và chưa gắn surface → dựng khi rollout student-experience (nơi chúng được đặt + có dữ liệu), tránh code chưa dùng. Xem §7 spec (gamification engine tách spec sau).
 
@@ -231,7 +231,7 @@ Bộ line-icon riêng ở `src/components/icons/` — 24×24, `stroke-width` 2, 
 
 > Trước khi tạo component chung mới dưới `src/components/`, **tìm xem đã có chưa**; gần đúng → mở rộng (thêm prop) và hỏi user, không fork (CLAUDE.md).
 
-Primitive ưu tiên: `ModernFormDrawer` (+`DrawerSection`, `FieldLabel`) · `ModernHelpTooltip` (tooltip duy nhất) · `StatStrip`/`Stat` · `SaveStatus` · `ModernDialog`/`ModernAlert`/`ModernTextField` · `ModernTable` (không hand-roll `<Table>`) · `ModernPagination` · `ModernPremiumFeature` (lock badge — dùng màu **Rơm**) · `ModernFavoriteButton` (tim yêu thích — tim đầy màu **Son**, optimistic, an toàn trong card có Link) · `ModernShareButton` (share sheet / copy link + toast, có `privateNotice` cho khoá riêng tư) · `QUESTION_TYPE_META`+`QuestionTypeIcon`.
+Primitive ưu tiên: `ModernPanel` (khối nội dung có khung — không hand-roll `<Paper>` + hàng tiêu đề) · `ModernFormDrawer` (+`DrawerSection`, `FieldLabel`) · `ModernHelpTooltip` (tooltip duy nhất) · `StatStrip`/`Stat` · `SaveStatus` · `ModernDialog`/`ModernAlert`/`ModernTextField` · `ModernTable` (không hand-roll `<Table>`) · `ModernPagination` · `ModernPremiumFeature` (lock badge — dùng màu **Rơm**) · `ModernFavoriteButton` (tim yêu thích — tim đầy màu **Son**, optimistic, an toàn trong card có Link) · `ModernShareButton` (share sheet / copy link + toast, có `privateNotice` cho khoá riêng tư) · `QUESTION_TYPE_META`+`QuestionTypeIcon`.
 
 Pattern bắt buộc:
 

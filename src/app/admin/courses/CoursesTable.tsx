@@ -100,6 +100,7 @@ export default function CoursesTable({
       pageSize={pageSize}
       basePath="/admin/courses"
       params={{ q }}
+      flush
       emptyMessage={t("admin.courses.empty")}
     />
   );

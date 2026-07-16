@@ -79,6 +79,12 @@ export interface ModernTableProps<T> {
   onRowClick?: (row: T) => void;
   /** Stick the table header when scrolling. Defaults to false. */
   stickyHeader?: boolean;
+  /**
+   * Drop the table's own outer border / radius / background so it sits flush
+   * inside a framed parent (e.g. `<ModernPanel bodyPadding={false}>`) without a
+   * nested double border. Defaults to false (self-framed).
+   */
+  flush?: boolean;
   /** Extra sx overrides for the outer container Box. */
   sx?: SxProps<Theme>;
 }

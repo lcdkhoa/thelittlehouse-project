@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import ModernPanel from "@/components/ModernPanel";
 import CoursesToolbar from "./CoursesToolbar";
 import CoursesTable from "./CoursesTable";
 import { parsePageSize } from "@/components/ModernTable/constants";
@@ -63,20 +64,26 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
   return (
     <PageContainer tier="wide">
       <PageHeader title={t("admin.courses.title")} subtitle={t("admin.courses.subtitle")} />
-      <CoursesToolbar initialQuery={q} />
-      <CoursesTable
-        courses={courses.map((c) => ({
-          id: c.id,
-          slug: c.slug,
-          title: c.title,
-          visibility: c.visibility,
-          ownerEmail: c.owner?.email ?? null,
-        }))}
-        page={page}
-        total={total}
-        pageSize={pageSize}
-        q={q}
-      />
+      <ModernPanel
+        title={t("admin.courses.listTitle")}
+        count={total}
+        toolbar={<CoursesToolbar initialQuery={q} />}
+        bodyPadding={false}
+      >
+        <CoursesTable
+          courses={courses.map((c) => ({
+            id: c.id,
+            slug: c.slug,
+            title: c.title,
+            visibility: c.visibility,
+            ownerEmail: c.owner?.email ?? null,
+          }))}
+          page={page}
+          total={total}
+          pageSize={pageSize}
+          q={q}
+        />
+      </ModernPanel>
     </PageContainer>
   );
 }
