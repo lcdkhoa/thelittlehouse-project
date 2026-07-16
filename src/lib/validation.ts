@@ -115,7 +115,14 @@ export const courseInviteSchema = z.object({
 // String-literal enums mirroring the Prisma enums (kept in sync by hand). Using
 // z.enum rather than z.nativeEnum avoids depending on Prisma's runtime enum
 // object, which isn't reliably available in the bundled server runtime.
-export const LESSON_TYPES = ["READING", "VIDEO", "QUIZ", "DISCUSSION", "ASSIGNMENT"] as const;
+export const LESSON_TYPES = [
+  "READING",
+  "VIDEO",
+  "AUDIO",
+  "QUIZ",
+  "DISCUSSION",
+  "ASSIGNMENT",
+] as const;
 export const QUESTION_TYPES = [
   "SINGLE_CHOICE",
   "MULTIPLE_CHOICE",
@@ -164,6 +171,8 @@ const lessonCreateShape = {
   optional: z.boolean().default(false),
   estimatedMinutes: z.number().int().positive().nullable().optional(),
   videoUrl: z.string().trim().url().nullable().optional(),
+  // AUDIO lessons: R2 public URL (uploaded) or external direct-file URL (D-188).
+  audioUrl: z.string().trim().url().nullable().optional(),
   // Sub-module this lesson belongs to (null = ungrouped). Comes from the body.
   sectionId: z.string().min(1).nullable().optional(),
   // Completion criteria (see COMPLETION_RULES). threshold null = per-rule default.
@@ -213,7 +222,7 @@ export const courseSettingSchema = z.object({
 // A prompt/answer may carry one image or one video. Flat mediaUrl + mediaKind
 // mirror the DB columns; both must be set together (enforced by mediaRefine).
 // mediaUrl = Cloudinary image OR YouTube/Vimeo/direct video URL.
-export const MEDIA_KINDS = ["IMAGE", "VIDEO"] as const;
+export const MEDIA_KINDS = ["IMAGE", "VIDEO", "AUDIO"] as const;
 // Exported for reuse by course-backup-schema.ts (question/option media fields).
 export const mediaFields = {
   mediaUrl: z.string().trim().url().max(2048).nullable().optional(),
