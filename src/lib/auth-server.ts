@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin, magicLink, oneTimeToken } from "better-auth/plugins";
 import { nextCookies } from "better-auth/next-js";
+import { expo } from "@better-auth/expo";
 import { Redis } from "@upstash/redis";
 import { prisma } from "./prisma";
 import { getLimitForTier } from "./entitlements";
@@ -283,6 +284,7 @@ export const auth = betterAuth({
     admin({ defaultRole: "student", adminRoles: ["admin"] }),
     // One-time token: powers QR scan-to-approve cross-device login (Phase 6).
     oneTimeToken(),
+    expo(),
     // nextCookies must be the LAST plugin so it can set cookies on responses.
     nextCookies(),
   ],
