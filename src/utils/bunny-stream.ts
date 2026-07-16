@@ -118,14 +118,19 @@ export async function createBunnyVideo(
   return { videoId: json.guid, libraryId: lib };
 }
 
-/** Bunny encoding status code (0..4 finished, 5 failed). */
-export async function getBunnyVideoStatus(videoId: string): Promise<number> {
+/** Bunny encoding status (0..4 finished, 5 failed) plus encoded length in seconds. */
+export async function getBunnyVideoStatus(
+  videoId: string,
+): Promise<{ status: number; length: number }> {
   const res = await fetch(`${API_BASE}/library/${libraryId()}/videos/${videoId}`, {
     headers: { AccessKey: requireEnv("BUNNY_STREAM_API_KEY"), Accept: "application/json" },
   });
   if (!res.ok) throw new Error(`Bunny status failed: ${res.status}`);
-  const json = (await res.json()) as { status?: number };
-  return typeof json.status === "number" ? json.status : -1;
+  const json = (await res.json()) as { status?: number; length?: number };
+  return {
+    status: typeof json.status === "number" ? json.status : -1,
+    length: typeof json.length === "number" ? json.length : 0,
+  };
 }
 
 /** Delete a Bunny video. Idempotent — a 404 (already gone) is not an error. */

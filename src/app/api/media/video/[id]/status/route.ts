@@ -13,8 +13,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission");
     const { id } = await params;
-    const status = await getBunnyVideoStatus(id);
-    return jsonOk({ status, finished: status === 4, failed: status === 5 });
+    const { status, length } = await getBunnyVideoStatus(id);
+    return jsonOk({ status, finished: status === 4, failed: status === 5, durationSec: length });
   } catch (error) {
     return handleApiError(error, "GET /api/media/video/[id]/status");
   }
