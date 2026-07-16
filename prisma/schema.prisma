@@ -305,6 +305,7 @@ model Verification {
 enum LessonType {
   READING
   VIDEO
+  AUDIO
   QUIZ
   DISCUSSION
   ASSIGNMENT
@@ -342,10 +343,12 @@ enum QuestionType {
 }
 
 // How a quiz media attachment (Question/QuestionOption.mediaUrl) is rendered:
-// IMAGE = <img>; VIDEO = VideoEmbed (YouTube/Vimeo/direct). See quiz_media, D-140.
+// IMAGE = <img>; VIDEO = VideoEmbed (YouTube/Vimeo/direct); AUDIO = <audio> (D-188).
+// See quiz_media, D-140.
 enum QuizMediaKind {
   IMAGE
   VIDEO
+  AUDIO
 
   @@schema("littlehouse")
 }
@@ -729,10 +732,13 @@ model Lesson {
   estimatedMinutes Int?
   // VIDEO lessons: external/uploaded URL. READING bodies live in R2 (block JSON).
   videoUrl         String?
+  // AUDIO lessons: R2 public URL (uploaded) or external direct-file URL (.mp3…).
+  audioUrl         String?
   // ── Completion criteria (configurable per lesson) ──
   // How the lesson is marked complete. Valid values depend on `type`:
   //   READING:    MANUAL | SCROLL_END | MIN_TIME
   //   VIDEO:      MANUAL | WATCH_END   (+ optional in-video quiz checkpoints)
+  //   AUDIO:      MANUAL | WATCH_END   (+ optional in-audio quiz checkpoints)
   //   QUIZ:       PASS_QUIZ (graded server-side via Quiz.passingScore)
   //   DISCUSSION: MANUAL
   //   ASSIGNMENT: SUBMIT_ASSIGNMENT (complete once a submission exists — grading
