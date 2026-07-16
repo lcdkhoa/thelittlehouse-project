@@ -809,12 +809,7 @@ import { assertStorageWithin } from "./media-storage";
 import { getLimitForTier } from "@/lib/entitlements";
 
 const mockedLimit = vi.mocked(getLimitForTier);
-
-beforeEach(() => {
-  resetPrismaMock();
-  vi.clearAllMocks();
-  mockedLimit.mockResolvedValue(200); // 200 MB cap
-});
+mockedLimit.mockResolvedValue(200); // 200 MB free cap
 
 describe("assertStorageWithin", () => {
   it("allows an upload that fits under the cap", async () => {
@@ -824,16 +819,16 @@ describe("assertStorageWithin", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("throws FEATURE_LOCKED when the sum would exceed the cap", async () => {
+  it("throws FeatureError when the sum would exceed the cap", async () => {
     prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 180 * 1024 * 1024 } });
     await expect(
       assertStorageWithin({ ownerId: "o1", ownerTier: "free", addBytes: 50 * 1024 * 1024 }),
-    ).rejects.toMatchObject({ code: "FEATURE_LOCKED" });
+    ).rejects.toMatchObject({ name: "FeatureError", feature: "storage_max_mb" });
   });
 });
 ```
 
-Note: confirm the thrown error's shape by reading `FeatureError` in `src/lib/entitlements-core.ts` (or wherever it lives) before finalizing the `toMatchObject` — match its real `code`/`name`.
+Note: `FeatureError` (verified in `src/lib/entitlements-core.ts`) has `name = "FeatureError"`, `status = 403`, `feature`, `requiredPlan`, `limit`, `current` — there is **no** `code` field on the instance. `FEATURE_LOCKED` is the envelope code `handleApiError` emits. This test also needs the catalog mocked — add `vi.mock("@/lib/entitlements-core", …)` returning a stub `resolveValue`/`resolveRequiredPlan` OR mock `getCatalog`; see Step 3.
 
 - [ ] **Step 2: Run to verify it fails**
 
@@ -860,8 +855,10 @@ export async function usedBytesForOwner(ownerId: string): Promise<number> {
 }
 
 /**
- * Throw FEATURE_LOCKED (upsell) when adding `addBytes` would push the owner over
- * their storage_max_mb cap. Byte-sum vs cap — not the count-based requireWithin.
+ * Throw FeatureError (→ FEATURE_LOCKED upsell via handleApiError) when adding
+ * `addBytes` would push the owner over their storage_max_mb cap. A byte-sum vs
+ * cap, not the count-based requireWithin. `requiredPlan` is left null — the
+ * upsell keys off `code`/`feature`, and storage isn't a single "unlock at plan X".
  */
 export async function assertStorageWithin(opts: {
   ownerId: string;
@@ -872,7 +869,7 @@ export async function assertStorageWithin(opts: {
   const capBytes = capMb * 1024 * 1024;
   const used = await usedBytesForOwner(opts.ownerId);
   if (used + opts.addBytes > capBytes) {
-    throw new FeatureError("storage_max_mb", "premium", {
+    throw new FeatureError("storage_max_mb", null, {
       message: "Storage limit reached",
       limit: capMb,
       current: Math.round(used / (1024 * 1024)),
@@ -881,7 +878,7 @@ export async function assertStorageWithin(opts: {
 }
 ```
 
-Note: match `FeatureError`'s real constructor signature (read `entitlements-core.ts`). If `resolveRequiredPlan` is needed for the second arg, import and use it like the other gates do.
+`FeatureError` signature (verified): `new FeatureError(feature, requiredPlan: {key,name}|null, details?: {message,limit,current})`.
 
 - [ ] **Step 4: Run the test**
 
@@ -1106,7 +1103,8 @@ git commit -m "feat(media): GET /api/media/assets list with computed usage"
 **Files:**
 - Create: `src/app/api/media/assets/[id]/route.ts`
 - Create: `src/app/api/media/assets/[id]/route.test.ts`
-- Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` (delete-blocked + image-unknown warning strings, used by the client in Task 11)
+- Modify: `src/configs/admin-audit-actions.ts` (register `media_asset` resource + `media_asset.delete` action — `logAdminAction` won't compile otherwise)
+- Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` (delete-blocked + image-unknown warnings + the `/admin/audits` action label)
 
 **Interfaces:**
 - Consumes: `findUsage`, `countUsage` (Task 4); `deleteBunnyVideo`, `deleteObject`, Cloudinary `destroy`.
@@ -1126,11 +1124,13 @@ vi.mock("@/lib/auth", () => ({ requireAuth: vi.fn() }));
 vi.mock("@/lib/media-usage", () => ({ countUsage: vi.fn(), findUsage: vi.fn().mockResolvedValue([]) }));
 vi.mock("@/utils/bunny-stream", () => ({ deleteBunnyVideo: vi.fn() }));
 vi.mock("@/utils/cloudflare-bucket", () => ({ deleteObject: vi.fn() }));
+vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 
 import { GET, PATCH, DELETE } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { countUsage } from "@/lib/media-usage";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
+import { logAdminAction } from "@/lib/admin-audit";
 
 const mockedAuth = vi.mocked(requireAuth);
 const mockedCount = vi.mocked(countUsage);
@@ -1142,7 +1142,7 @@ function makeReq(body?: unknown, url = "http://x/api/media/assets/m1"): NextRequ
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
-  mockedAuth.mockResolvedValue({ id: "u1", role: "teacher" } as never);
+  mockedAuth.mockResolvedValue({ id: "u1", role: "teacher", email: "t@x.com" } as never);
 });
 
 describe("PATCH /api/media/assets/[id]", () => {
@@ -1178,14 +1178,16 @@ describe("DELETE /api/media/assets/[id]", () => {
   });
 
   it("lets an admin force-delete an in-use asset and clear references", async () => {
-    mockedAuth.mockResolvedValue({ id: "a1", role: "admin" } as never);
-    prismaMock.mediaAsset.findUnique.mockResolvedValue({ id: "m1", ownerId: "u1", kind: "VIDEO", bunnyVideoId: "g", provider: "BUNNY", providerKey: null });
+    mockedAuth.mockResolvedValue({ id: "a1", role: "admin", email: "a@x.com" } as never);
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({ id: "m1", name: "Clip", ownerId: "u1", kind: "VIDEO", bunnyVideoId: "g", url: null, provider: "BUNNY", providerKey: null });
     mockedCount.mockResolvedValue(new Map([["m1", 2]]));
     prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
     const res = await DELETE(makeReq(undefined, "http://x/api/media/assets/m1?force=1"), params);
     expect(res.status).toBe(200);
     expect(prismaMock.lesson.updateMany).toHaveBeenCalled(); // references cleared
-    expect(prismaMock.adminAuditLog.create).toHaveBeenCalled();
+    expect(logAdminAction).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "media_asset.delete", resource: "media_asset" }),
+    );
   });
 });
 ```
@@ -1197,9 +1199,11 @@ Expected: FAIL — module not found.
 
 - [ ] **Step 3: Implement the route**
 
-Implement `GET` (detail + `findUsage`), `PATCH` (zod `{ name?: string.min(1).max(300), description?: string.max(2000).nullable() }`, owner-or-admin), `DELETE` (owner-or-admin; block with 409 + `findUsage` payload when `usedCount>0` and not `force`; on force by admin, in a `$transaction` clear references by kind then delete row + write `adminAuditLog`; best-effort provider cleanup by `provider`). Add a `destroyCloudinaryImage(publicId)` helper call for images (configure Cloudinary inline as the upload route does). Owner scoping: load `ownerId`; `if (user.role !== "admin" && asset.ownerId !== user.id) return 404`.
+First register the audit vocabulary in `src/configs/admin-audit-actions.ts`: add `"media_asset.delete"` to `ADMIN_AUDIT_ACTIONS` (keep alphabetical) and `"media_asset"` to `ADMIN_AUDIT_RESOURCES`. Add the label i18n `admin.audits.actionLabels.media_asset_delete` (vi/en) — `actionLabelKey("media_asset.delete") === "media_asset_delete"`.
 
-Reference-clearing statements for a force delete:
+Implement `GET` (detail + `findUsage`), `PATCH` (zod `{ name?: string.min(1).max(300), description?: string.max(2000).nullable() }`, owner-or-admin), `DELETE` (owner-or-admin; block with 409 + `findUsage` payload when `usedCount>0` and not `force`; on force by admin, clear references by kind + delete row in a `$transaction`, then log via `logAdminAction`; best-effort provider cleanup by `provider`). Owner scoping: load `ownerId`; `if (user.role !== "admin" && asset.ownerId !== user.id) return 404`.
+
+Reference-clearing + delete transaction (the audit log is written **after** commit — `logAdminAction` is best-effort and catches its own errors, so it must not sit inside the transaction):
 
 ```ts
 await prisma.$transaction(async (tx) => {
@@ -1214,11 +1218,21 @@ await prisma.$transaction(async (tx) => {
     await tx.bankQuestionOption.updateMany({ where: { mediaUrl: asset.url }, data: { mediaUrl: null, mediaKind: null } });
   }
   await tx.mediaAsset.delete({ where: { id: asset.id } });
-  await tx.adminAuditLog.create({ data: { /* match AdminAuditLog shape: actorId, action, resource:"media_asset", targetId, detail */ } });
 });
+// After commit (best-effort, never fails the request):
+if (forced) {
+  await logAdminAction({
+    actor: { id: user.id, email: user.email },
+    action: "media_asset.delete",
+    resource: "media_asset",
+    targetId: asset.id,
+    targetLabel: asset.name,
+    detail: { kind: asset.kind, forced: true, usedCount },
+  });
+}
 ```
 
-Read the `AdminAuditLog` model + an existing `adminAuditLog.create` call (e.g. in the course-backup or admin routes) to match the exact field names before writing the audit line.
+For the image provider cleanup, configure Cloudinary inline exactly as `upload-image/route.ts` does and call `cloudinary.uploader.destroy(asset.providerKey)`. The test mocks `logAdminAction` from `@/lib/admin-audit`; `requireAuth`'s user must carry `email` (the mock returns `{ id, role, email }`).
 
 - [ ] **Step 4: Add i18n strings**
 
