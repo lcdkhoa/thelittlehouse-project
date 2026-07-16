@@ -69,11 +69,18 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const updated = await prisma.lesson.update({ where: { id }, data });
 
     if (existing?.bunnyVideoId && existing.bunnyVideoId !== data.bunnyVideoId) {
-      // Best-effort: a Bunny failure must not fail the lesson update.
-      try {
-        await deleteBunnyVideo(existing.bunnyVideoId);
-      } catch (err) {
-        console.error("[PATCH /api/lessons/[id]] Bunny cleanup (replace) failed:", err);
+      // A video can be reused across lessons (D-193 reuse); only clean it up
+      // from Bunny when no other lesson still references it.
+      const stillUsed = await prisma.lesson.count({
+        where: { bunnyVideoId: existing.bunnyVideoId, id: { not: id } },
+      });
+      if (stillUsed === 0) {
+        // Best-effort: a Bunny failure must not fail the lesson update.
+        try {
+          await deleteBunnyVideo(existing.bunnyVideoId);
+        } catch (err) {
+          console.error("[PATCH /api/lessons/[id]] Bunny cleanup (replace) failed:", err);
+        }
       }
     }
     return jsonOk(updated);
@@ -107,11 +114,18 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       console.error("[DELETE /api/lessons/[id]] R2 delete failed:", err);
     }
     if (lesson?.bunnyVideoId) {
-      // Best-effort: a Bunny failure must not block deleting the lesson.
-      try {
-        await deleteBunnyVideo(lesson.bunnyVideoId);
-      } catch (err) {
-        console.error("[DELETE /api/lessons/[id]] Bunny cleanup failed:", err);
+      // A video can be reused across lessons (D-193 reuse); only clean it up
+      // from Bunny when no other lesson still references it.
+      const stillUsed = await prisma.lesson.count({
+        where: { bunnyVideoId: lesson.bunnyVideoId, id: { not: id } },
+      });
+      if (stillUsed === 0) {
+        // Best-effort: a Bunny failure must not block deleting the lesson.
+        try {
+          await deleteBunnyVideo(lesson.bunnyVideoId);
+        } catch (err) {
+          console.error("[DELETE /api/lessons/[id]] Bunny cleanup failed:", err);
+        }
       }
     }
     return jsonOk({ id, fileDeleted });
