@@ -496,6 +496,7 @@ export const en: Messages = {
         feature_delete: "Delete feature",
         feature_update: "Update feature",
         impersonate_start: "Start impersonation",
+        media_asset_delete: "Delete media file",
         order_activate: "Activate order",
         order_auto_activate: "Auto-activate order",
         order_cancel: "Cancel order",
@@ -523,6 +524,7 @@ export const en: Messages = {
         plan_feature: "Plan feature",
         course: "Course",
         course_backup: "Course backup",
+        media_asset: "Media file",
       },
     },
     certificates: {
@@ -2210,6 +2212,7 @@ export const en: Messages = {
       live_sessions: "Schedule live sessions",
       course_backup_restore: "Course backup & restore",
       audio_upload_max_mb: "Max size per uploaded audio file",
+      storage_max_mb: "Total media storage",
     },
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
     // an English key, never display text — always render it through here.

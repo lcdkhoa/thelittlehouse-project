@@ -487,6 +487,7 @@ export const vi = {
         feature_delete: "Xóa tính năng",
         feature_update: "Cập nhật tính năng",
         impersonate_start: "Bắt đầu giả danh",
+        media_asset_delete: "Xóa tệp media",
         order_activate: "Kích hoạt đơn hàng",
         order_auto_activate: "Tự động kích hoạt đơn hàng",
         order_cancel: "Hủy đơn hàng",
@@ -514,6 +515,7 @@ export const vi = {
         plan_feature: "Tính năng gói",
         course: "Khóa học",
         course_backup: "Bản sao lưu",
+        media_asset: "Tệp media",
       },
     },
     certificates: {
@@ -2199,6 +2201,7 @@ export const vi = {
       live_sessions: "Lên lịch và gửi lời nhắc phòng học trực tuyến",
       course_backup_restore: "Sao lưu & khôi phục khóa học",
       audio_upload_max_mb: "Dung lượng tối đa mỗi file audio tải lên",
+      storage_max_mb: "Tổng dung lượng lưu trữ media",
     },
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
     // an English key, never display text — always render it through here.
