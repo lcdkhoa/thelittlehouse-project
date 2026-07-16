@@ -2379,6 +2379,12 @@ export const vi = {
       uploading: "Đang tải lên…",
       uploadError: "Không thể tải âm thanh lên. Vui lòng thử lại.",
     },
+    media: {
+      libraryEmpty: "Chưa có video nào được tải lên",
+      libraryHint: "Các video bạn tải lên sẽ xuất hiện ở đây để bạn dùng lại mà không cần tải lên lần nữa.",
+      librarySearch: "Tìm video của bạn…",
+      libraryError: "Không thể tải danh sách video. Vui lòng thử lại.",
+    },
     textField: {
       togglePassword: "hiển thị/che giấu mật khẩu",
       clearSearch: "xóa nội dung tìm kiếm",

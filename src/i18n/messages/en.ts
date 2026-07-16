@@ -2388,6 +2388,12 @@ export const en: Messages = {
       uploading: "Uploading…",
       uploadError: "Couldn't upload the audio. Please try again.",
     },
+    media: {
+      libraryEmpty: "No uploaded videos yet",
+      libraryHint: "Videos you upload will show up here so you can reuse them without uploading again.",
+      librarySearch: "Search your videos…",
+      libraryError: "Couldn't load your video library. Please try again.",
+    },
     textField: {
       togglePassword: "show/hide password",
       clearSearch: "clear search",
