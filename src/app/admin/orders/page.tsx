@@ -11,6 +11,7 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernDateTimePicker, { type DateRange } from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
 import ModernCopyButton from "@/components/Buttons/ModernCopyButton";
+import ModernPanel from "@/components/ModernPanel";
 import ModernTable from "@/components/ModernTable";
 import type { ModernTableColumn } from "@/components/ModernTable";
 import { parsePageSize } from "@/components/ModernTable";
@@ -341,104 +342,112 @@ function AdminOrdersInner() {
     <PageContainer tier="wide">
       <PageHeader title={t("admin.orders.title")} subtitle={t("admin.orders.subtitle")} />
 
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 2 }}>
-        <ModernTextField
-          kind="search"
-          placeholder={t("admin.orders.searchPlaceholder")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onClear={() => setQ("")}
-          size="small"
-          sx={{ flex: 1 }}
-        />
-        <ModernTextField
-          select
-          label={t("admin.orders.statusFilter")}
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          size="small"
-          sx={{ minWidth: 150 }}
-        >
-          <MenuItem value="">{t("admin.orders.allStatus")}</MenuItem>
-          <MenuItem value="PENDING">PENDING</MenuItem>
-          <MenuItem value="PAID">PAID</MenuItem>
-          <MenuItem value="CANCELED">CANCELED</MenuItem>
-          <MenuItem value="FAILED">FAILED</MenuItem>
-        </ModernTextField>
-        <ModernTextField
-          select
-          label={t("admin.orders.planFilter")}
-          value={planFilter}
-          onChange={(e) => setPlanFilter(e.target.value)}
-          size="small"
-          sx={{ minWidth: 150 }}
-        >
-          <MenuItem value="">{t("admin.orders.allPlans")}</MenuItem>
-          <MenuItem value="PREMIUM">PREMIUM</MenuItem>
-          <MenuItem value="ULTRA">ULTRA</MenuItem>
-        </ModernTextField>
-        <ModernTextField
-          select
-          label={t("admin.orders.dateFilter")}
-          value={datePreset}
-          onChange={(e) => setDatePreset(e.target.value)}
-          size="small"
-          sx={{ minWidth: 160 }}
-        >
-          <MenuItem value="all">{t("admin.orders.datePresets.all")}</MenuItem>
-          <MenuItem value="today">{t("admin.orders.datePresets.today")}</MenuItem>
-          <MenuItem value="yesterday">{t("admin.orders.datePresets.yesterday")}</MenuItem>
-          <MenuItem value="7days">{t("admin.orders.datePresets.last7days")}</MenuItem>
-          <MenuItem value="30days">{t("admin.orders.datePresets.last30days")}</MenuItem>
-          <MenuItem value="custom">{t("admin.orders.datePresets.custom")}</MenuItem>
-        </ModernTextField>
-      </Stack>
-
-      {datePreset === "custom" && (
-        <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
-          <Box sx={{ width: 360 }}>
-            <ModernDateTimePicker
-              mode="range"
-              size="small"
-              fullWidth
-              value={[
-                startDate ? new Date(`${startDate}T00:00:00`) : null,
-                endDate ? new Date(`${endDate}T00:00:00`) : null,
-              ]}
-              onChange={(v) => {
-                const [s, e] = v as DateRange;
-                const ymd = (d: Date | null) =>
-                  d
-                    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-                        d.getDate(),
-                      ).padStart(2, "0")}`
-                    : "";
-                setStartDate(ymd(s));
-                setEndDate(ymd(e));
-              }}
-            />
-          </Box>
-        </Stack>
-      )}
-
       {error && (
         <ModernAlert severity="error" sx={{ mb: 3 }}>
           {error}
         </ModernAlert>
       )}
 
-      <ModernTable
-        columns={columns}
-        data={orders}
-        rowKey="id"
-        loading={loading}
-        page={currentPage}
-        total={total}
-        pageSize={pageSize}
-        basePath="/admin/orders"
-        onRowClick={openDetail}
-        emptyMessage={t("admin.orders.empty")}
-      />
+      <ModernPanel
+        title={t("common.list")}
+        count={total}
+        bodyPadding={false}
+        toolbar={
+          <Stack spacing={1.5}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <ModernTextField
+                kind="search"
+                placeholder={t("admin.orders.searchPlaceholder")}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                onClear={() => setQ("")}
+                size="small"
+                sx={{ flex: 1 }}
+              />
+              <ModernTextField
+                select
+                label={t("admin.orders.statusFilter")}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                size="small"
+                sx={{ minWidth: 150 }}
+              >
+                <MenuItem value="">{t("admin.orders.allStatus")}</MenuItem>
+                <MenuItem value="PENDING">PENDING</MenuItem>
+                <MenuItem value="PAID">PAID</MenuItem>
+                <MenuItem value="CANCELED">CANCELED</MenuItem>
+                <MenuItem value="FAILED">FAILED</MenuItem>
+              </ModernTextField>
+              <ModernTextField
+                select
+                label={t("admin.orders.planFilter")}
+                value={planFilter}
+                onChange={(e) => setPlanFilter(e.target.value)}
+                size="small"
+                sx={{ minWidth: 150 }}
+              >
+                <MenuItem value="">{t("admin.orders.allPlans")}</MenuItem>
+                <MenuItem value="PREMIUM">PREMIUM</MenuItem>
+                <MenuItem value="ULTRA">ULTRA</MenuItem>
+              </ModernTextField>
+              <ModernTextField
+                select
+                label={t("admin.orders.dateFilter")}
+                value={datePreset}
+                onChange={(e) => setDatePreset(e.target.value)}
+                size="small"
+                sx={{ minWidth: 160 }}
+              >
+                <MenuItem value="all">{t("admin.orders.datePresets.all")}</MenuItem>
+                <MenuItem value="today">{t("admin.orders.datePresets.today")}</MenuItem>
+                <MenuItem value="yesterday">{t("admin.orders.datePresets.yesterday")}</MenuItem>
+                <MenuItem value="7days">{t("admin.orders.datePresets.last7days")}</MenuItem>
+                <MenuItem value="30days">{t("admin.orders.datePresets.last30days")}</MenuItem>
+                <MenuItem value="custom">{t("admin.orders.datePresets.custom")}</MenuItem>
+              </ModernTextField>
+            </Stack>
+
+            {datePreset === "custom" && (
+              <Box sx={{ width: 360, maxWidth: "100%" }}>
+                <ModernDateTimePicker
+                  mode="range"
+                  size="small"
+                  fullWidth
+                  value={[
+                    startDate ? new Date(`${startDate}T00:00:00`) : null,
+                    endDate ? new Date(`${endDate}T00:00:00`) : null,
+                  ]}
+                  onChange={(v) => {
+                    const [s, e] = v as DateRange;
+                    const ymd = (d: Date | null) =>
+                      d
+                        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+                            d.getDate(),
+                          ).padStart(2, "0")}`
+                        : "";
+                    setStartDate(ymd(s));
+                    setEndDate(ymd(e));
+                  }}
+                />
+              </Box>
+            )}
+          </Stack>
+        }
+      >
+        <ModernTable
+          columns={columns}
+          data={orders}
+          rowKey="id"
+          loading={loading}
+          page={currentPage}
+          total={total}
+          pageSize={pageSize}
+          basePath="/admin/orders"
+          flush
+          onRowClick={openDetail}
+          emptyMessage={t("admin.orders.empty")}
+        />
+      </ModernPanel>
 
       {/* Order Details Dialog */}
       <ModernDialog

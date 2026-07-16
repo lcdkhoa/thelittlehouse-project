@@ -6,6 +6,7 @@ import { Box, Button, Divider, Paper, Stack, Typography } from "@mui/material";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import ModernButton from "@/components/ModernButton";
+import ModernPanel from "@/components/ModernPanel";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import { BanIcon, XIcon, CheckCircleIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -63,6 +64,7 @@ export default function RevocationQueue({
       {items.length === 0 ? (
         <ModernEmptyState icon={<CheckCircleIcon />} description={t("admin.certificates.empty")} />
       ) : (
+        <ModernPanel title={t("common.list")} count={items.length}>
         <Stack spacing={2}>
           {items.map((item) => (
             <Paper
@@ -126,6 +128,7 @@ export default function RevocationQueue({
             </Paper>
           ))}
         </Stack>
+        </ModernPanel>
       )}
     </PageContainer>
   );

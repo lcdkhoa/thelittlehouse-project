@@ -80,7 +80,7 @@ export default function SectionNav({ scope, items }: SectionNavProps) {
                   borderColor: active ? "primary.main" : "transparent",
                   color: active ? "primary.main" : "text.secondary",
                   fontSize: "0.875rem",
-                  fontWeight: active ? 600 : 500,
+                  fontWeight: active ? 700 : 500,
                   lineHeight: 1.2,
                   textDecoration: "none",
                   whiteSpace: "nowrap",

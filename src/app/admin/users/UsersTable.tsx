@@ -100,6 +100,7 @@ export default function UsersTable({
       pageSize={pageSize}
       basePath="/admin/users"
       params={pageParams}
+      flush
       onRowClick={(u) => router.push(`/admin/users/${u.id}`)}
       emptyMessage={t("admin.users.empty")}
     />

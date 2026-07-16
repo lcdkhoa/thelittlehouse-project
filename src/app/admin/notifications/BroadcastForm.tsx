@@ -1,8 +1,9 @@
 "use client";
 
-import { Box, MenuItem, Paper, Stack } from "@mui/material";
+import { Box, MenuItem, Stack } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
+import ModernPanel from "@/components/ModernPanel";
 import ModernTextField from "@/components/ModernTextField";
 import { SendIcon } from "@/components/icons";
 import { useRouter } from "nextjs-toploader/app";
@@ -62,10 +63,7 @@ export default function BroadcastForm() {
   const canSubmit = title.trim() !== "" && body.trim() !== "" && !ctaInvalid && !submitting;
 
   return (
-    <Paper
-      elevation={1}
-      sx={{ p: 3, mb: 4, borderRadius: 3, border: "1px solid", borderColor: "divider" }}
-    >
+    <ModernPanel title={t("admin.notifications.compose")} sx={{ mb: 4 }}>
       <Stack spacing={2.5}>
         <ModernTextField
           select
@@ -125,6 +123,6 @@ export default function BroadcastForm() {
           </ModernButton>
         </Box>
       </Stack>
-    </Paper>
+    </ModernPanel>
   );
 }

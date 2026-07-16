@@ -8,6 +8,7 @@ import PageHeader from "@/components/PageHeader";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDateTimePicker, { type DateRange } from "@/components/ModernDateTimePicker";
 import ModernTextField from "@/components/ModernTextField";
+import ModernPanel from "@/components/ModernPanel";
 import { parsePageSize } from "@/components/ModernTable";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { ADMIN_AUDIT_ACTIONS, actionLabelKey } from "@/configs/admin-audit-actions";
@@ -144,89 +145,96 @@ function AdminAuditsInner() {
     <PageContainer tier="wide">
       <PageHeader title={t("admin.audits.title")} subtitle={t("admin.audits.subtitle")} />
 
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ mb: 2 }}>
-        <ModernTextField
-          kind="search"
-          placeholder={t("admin.audits.actorPlaceholder")}
-          value={actor}
-          onChange={(e) => setActor(e.target.value)}
-          onClear={() => setActor("")}
-          size="small"
-          sx={{ flex: 1 }}
-        />
-        <ModernTextField
-          select
-          label={t("admin.audits.actionFilter")}
-          value={actionFilter}
-          onChange={(e) => setActionFilter(e.target.value)}
-          size="small"
-          sx={{ minWidth: 200 }}
-        >
-          <MenuItem value="">{t("admin.audits.allActions")}</MenuItem>
-          {ADMIN_AUDIT_ACTIONS.map((action) => (
-            <MenuItem key={action} value={action}>
-              {t(`admin.audits.actionLabels.${actionLabelKey(action)}`)}
-            </MenuItem>
-          ))}
-        </ModernTextField>
-        <ModernTextField
-          select
-          label={t("admin.audits.dateFilter")}
-          value={datePreset}
-          onChange={(e) => setDatePreset(e.target.value)}
-          size="small"
-          sx={{ minWidth: 160 }}
-        >
-          <MenuItem value="all">{t("admin.audits.datePresets.all")}</MenuItem>
-          <MenuItem value="today">{t("admin.audits.datePresets.today")}</MenuItem>
-          <MenuItem value="yesterday">{t("admin.audits.datePresets.yesterday")}</MenuItem>
-          <MenuItem value="7days">{t("admin.audits.datePresets.last7days")}</MenuItem>
-          <MenuItem value="30days">{t("admin.audits.datePresets.last30days")}</MenuItem>
-          <MenuItem value="custom">{t("admin.audits.datePresets.custom")}</MenuItem>
-        </ModernTextField>
-      </Stack>
-
-      {datePreset === "custom" && (
-        <Stack direction="row" spacing={1.5} sx={{ mb: 2 }}>
-          <Box sx={{ width: 360 }}>
-            <ModernDateTimePicker
-              mode="range"
-              size="small"
-              fullWidth
-              value={[
-                startDate ? new Date(`${startDate}T00:00:00`) : null,
-                endDate ? new Date(`${endDate}T00:00:00`) : null,
-              ]}
-              onChange={(v) => {
-                const [s, e] = v as DateRange;
-                const ymd = (d: Date | null) =>
-                  d
-                    ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
-                        d.getDate(),
-                      ).padStart(2, "0")}`
-                    : "";
-                setStartDate(ymd(s));
-                setEndDate(ymd(e));
-              }}
-            />
-          </Box>
-        </Stack>
-      )}
-
       {error && (
         <ModernAlert severity="error" sx={{ mb: 3 }}>
           {error}
         </ModernAlert>
       )}
 
-      <AuditLogsTable
-        logs={logs}
-        page={currentPage}
-        total={total}
-        pageSize={pageSize}
-        params={tableParams}
-        loading={loading}
-      />
+      <ModernPanel
+        title={t("common.list")}
+        count={total}
+        bodyPadding={false}
+        toolbar={
+          <Stack spacing={1.5}>
+            <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+              <ModernTextField
+                kind="search"
+                placeholder={t("admin.audits.actorPlaceholder")}
+                value={actor}
+                onChange={(e) => setActor(e.target.value)}
+                onClear={() => setActor("")}
+                size="small"
+                sx={{ flex: 1 }}
+              />
+              <ModernTextField
+                select
+                label={t("admin.audits.actionFilter")}
+                value={actionFilter}
+                onChange={(e) => setActionFilter(e.target.value)}
+                size="small"
+                sx={{ minWidth: 200 }}
+              >
+                <MenuItem value="">{t("admin.audits.allActions")}</MenuItem>
+                {ADMIN_AUDIT_ACTIONS.map((action) => (
+                  <MenuItem key={action} value={action}>
+                    {t(`admin.audits.actionLabels.${actionLabelKey(action)}`)}
+                  </MenuItem>
+                ))}
+              </ModernTextField>
+              <ModernTextField
+                select
+                label={t("admin.audits.dateFilter")}
+                value={datePreset}
+                onChange={(e) => setDatePreset(e.target.value)}
+                size="small"
+                sx={{ minWidth: 160 }}
+              >
+                <MenuItem value="all">{t("admin.audits.datePresets.all")}</MenuItem>
+                <MenuItem value="today">{t("admin.audits.datePresets.today")}</MenuItem>
+                <MenuItem value="yesterday">{t("admin.audits.datePresets.yesterday")}</MenuItem>
+                <MenuItem value="7days">{t("admin.audits.datePresets.last7days")}</MenuItem>
+                <MenuItem value="30days">{t("admin.audits.datePresets.last30days")}</MenuItem>
+                <MenuItem value="custom">{t("admin.audits.datePresets.custom")}</MenuItem>
+              </ModernTextField>
+            </Stack>
+
+            {datePreset === "custom" && (
+              <Box sx={{ width: 360, maxWidth: "100%" }}>
+                <ModernDateTimePicker
+                  mode="range"
+                  size="small"
+                  fullWidth
+                  value={[
+                    startDate ? new Date(`${startDate}T00:00:00`) : null,
+                    endDate ? new Date(`${endDate}T00:00:00`) : null,
+                  ]}
+                  onChange={(v) => {
+                    const [s, e] = v as DateRange;
+                    const ymd = (d: Date | null) =>
+                      d
+                        ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+                            d.getDate(),
+                          ).padStart(2, "0")}`
+                        : "";
+                    setStartDate(ymd(s));
+                    setEndDate(ymd(e));
+                  }}
+                />
+              </Box>
+            )}
+          </Stack>
+        }
+      >
+        <AuditLogsTable
+          logs={logs}
+          page={currentPage}
+          total={total}
+          pageSize={pageSize}
+          params={tableParams}
+          loading={loading}
+        />
+      </ModernPanel>
     </PageContainer>
   );
 }

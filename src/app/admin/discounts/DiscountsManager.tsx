@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Box, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { bcp47, formatVnd } from "@/utils/format";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import ModernPanel from "@/components/ModernPanel";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { PlusIcon, PencilIcon, TrashIcon } from "@/components/icons";
@@ -195,9 +196,10 @@ export default function DiscountsManager({
 
   return (
     <Stack spacing={3}>
-      <Paper sx={{ p: 2 }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
-          <Typography variant="h6">{t("admin.discounts.listTitle")}</Typography>
+      <ModernPanel
+        title={t("admin.discounts.listTitle")}
+        count={discounts.length}
+        action={
           <ModernButton
             buttonVariant="primary"
             startIcon={<PlusIcon size={16} />}
@@ -205,15 +207,18 @@ export default function DiscountsManager({
           >
             {t("admin.discounts.newDiscount")}
           </ModernButton>
-        </Box>
+        }
+        bodyPadding={false}
+      >
         <ModernTable<DiscountData>
           columns={columns}
           data={discounts}
           rowKey={(d) => d.id}
           paginated={false}
+          flush
           emptyMessage={t("admin.discounts.empty")}
         />
-      </Paper>
+      </ModernPanel>
 
       <DiscountFormDialog
         open={dialog.open}

@@ -86,6 +86,7 @@ export default function AuditLogsTable({
         basePath="/admin/audits"
         params={params}
         loading={loading}
+        flush
         emptyMessage={t("admin.audits.empty")}
         onRowClick={(row) => setSelected(row)}
       />

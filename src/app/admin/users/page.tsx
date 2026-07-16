@@ -5,6 +5,7 @@ import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import ModernPanel from "@/components/ModernPanel";
 import UsersToolbar from "./UsersToolbar";
 import UsersTable from "./UsersTable";
 import { parsePageSize } from "@/components/ModernTable/constants";
@@ -65,20 +66,26 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
     <PageContainer tier="wide">
       <PageHeader title={t("admin.users.title")} subtitle={t("admin.users.subtitle")} />
 
-      <UsersToolbar initialQuery={q} initialRole={role} initialStatus={status} />
-      <UsersTable
-        users={users.map((u) => ({
-          ...u,
-          banned: Boolean(u.banned),
-          createdAt: u.createdAt.toISOString(),
-        }))}
-        page={page}
-        total={total}
-        pageSize={pageSize}
-        q={q}
-        role={role}
-        status={status}
-      />
+      <ModernPanel
+        title={t("common.list")}
+        count={total}
+        toolbar={<UsersToolbar initialQuery={q} initialRole={role} initialStatus={status} />}
+        bodyPadding={false}
+      >
+        <UsersTable
+          users={users.map((u) => ({
+            ...u,
+            banned: Boolean(u.banned),
+            createdAt: u.createdAt.toISOString(),
+          }))}
+          page={page}
+          total={total}
+          pageSize={pageSize}
+          q={q}
+          role={role}
+          status={status}
+        />
+      </ModernPanel>
     </PageContainer>
   );
 }
