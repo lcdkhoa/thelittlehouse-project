@@ -2,18 +2,25 @@
 
 import {
   Box,
+  Button,
   Checkbox,
   FormControlLabel,
   LinearProgress,
+  Link as MuiLink,
   MenuItem,
   Pagination,
   Stack,
   Typography,
 } from "@mui/material";
-import { useCallback, useEffect, useState } from "react";
+import NextLink from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { HeadphonesIcon, ImageIcon, VideoIcon } from "@/components/icons";
+import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
 import ModernAlert from "@/components/ModernAlert";
+import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
+import ModernDialog from "@/components/ModernDialog";
+import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernTextField from "@/components/ModernTextField";
@@ -22,7 +29,17 @@ import PageHeader from "@/components/PageHeader";
 import { FEATURES } from "@/configs/features";
 import { useLimit } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import { formatDate } from "@/utils/format";
+
+interface UsageRef {
+  kind: "lesson" | "question";
+  lessonId?: string;
+  lessonTitle?: string;
+  courseSlug?: string;
+  label: string;
+}
 
 export type MediaKind = "VIDEO" | "AUDIO" | "IMAGE";
 
@@ -80,8 +97,9 @@ const KIND_META: Record<MediaKind, { icon: typeof VideoIcon; labelKey: string }>
  * uploaded video/audio/image with computed usage + a storage-quota bar. The
  * detail drawer + delete/replace flows are layered on in Task 11.
  */
-export default function MediaManager() {
+export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean }) {
   const { t, locale } = useTranslation();
+  const snackbar = useSnackbar();
   const capMb = useLimit(FEATURES.STORAGE_MAX_MB);
 
   const [rows, setRows] = useState<AssetRow[]>([]);
@@ -93,6 +111,21 @@ export default function MediaManager() {
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Detail drawer + its edit form + usage list.
+  const [selected, setSelected] = useState<AssetRow | null>(null);
+  const [usage, setUsage] = useState<UsageRef[] | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [savingMeta, setSavingMeta] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  // Delete confirm + the two-step replace flow.
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [replaceSourceOpen, setReplaceSourceOpen] = useState(false);
+  // 0 = no dialog, 1 = consequences, 2 = final confirm.
+  const [replaceStep, setReplaceStep] = useState<0 | 1 | 2>(0);
+  const [pendingAssetId, setPendingAssetId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -117,6 +150,108 @@ export default function MediaManager() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const openDrawer = useCallback(async (row: AssetRow) => {
+    setSelected(row);
+    setEditName(row.name);
+    setEditDescription(row.description ?? "");
+    setUsage(null);
+    try {
+      const res = await fetch(`/api/media/assets/${row.id}`);
+      const json = await res.json();
+      if (res.ok && json.success) setUsage(json.data.usage as UsageRef[]);
+      else setUsage([]);
+    } catch {
+      setUsage([]);
+    }
+  }, []);
+
+  const closeDrawer = () => {
+    setSelected(null);
+    setUsage(null);
+  };
+
+  const saveMeta = async () => {
+    if (!selected) return;
+    setSavingMeta(true);
+    try {
+      const res = await fetch(`/api/media/assets/${selected.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: editName, description: editDescription.trim() || null }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error();
+      snackbar.success(t("teach.media.saved"));
+      await load();
+    } catch {
+      snackbar.error(t("teach.media.genericError"));
+    } finally {
+      setSavingMeta(false);
+    }
+  };
+
+  const doDelete = async () => {
+    if (!selected) return;
+    const forced = isAdmin && (selected.usedCount ?? 0) > 0;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/media/assets/${selected.id}${forced ? "?force=1" : ""}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error();
+      snackbar.success(t("teach.media.deleted"));
+      setDeleteOpen(false);
+      closeDrawer();
+      await load();
+    } catch {
+      snackbar.error(t("teach.media.genericError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // The upload produced a fully-registered asset B; gate the swap behind two
+  // confirmations (spec §8, owner's requirement).
+  const onReplacePicked = (result: MediaSourceResult) => {
+    setReplaceSourceOpen(false);
+    if (!result.assetId) {
+      snackbar.error(t("teach.media.genericError"));
+      return;
+    }
+    setPendingAssetId(result.assetId);
+    setReplaceStep(1);
+  };
+
+  const confirmReplace = async () => {
+    if (!selected || !pendingAssetId) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/media/assets/${selected.id}/replace`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ newAssetId: pendingAssetId }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error();
+      snackbar.success(t("teach.media.replaced"));
+      setReplaceStep(0);
+      setPendingAssetId(null);
+      closeDrawer();
+      await load();
+    } catch {
+      snackbar.error(t("teach.media.genericError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const selectedInUse = !!selected && (selected.usedCount ?? 0) > 0;
+  const selectedIsImage = selected?.kind === "IMAGE";
+  // A teacher can't delete a file that's still referenced; an admin can force it.
+  const deleteBlockedForTeacher = !isAdmin && selectedInUse;
+  const canReplace = selected?.kind === "VIDEO" || selected?.kind === "AUDIO";
 
   const capBytes = capMb * 1024 * 1024;
   const usedPct = capBytes > 0 ? Math.min(100, Math.round((usedBytes / capBytes) * 100)) : 0;
@@ -324,6 +459,7 @@ export default function MediaManager() {
           paginated={false}
           loading={loading}
           emptyMessage={t("teach.media.empty")}
+          onRowClick={openDrawer}
           flush
         />
         {pageCount > 1 ? (
@@ -338,6 +474,233 @@ export default function MediaManager() {
           </Stack>
         ) : null}
       </ModernPanel>
+
+      <ModernFormDrawer
+        open={!!selected}
+        onClose={closeDrawer}
+        title={t("teach.media.drawerTitle")}
+        footer={
+          selected ? (
+            <Stack direction="row" spacing={1} sx={{ justifyContent: "space-between" }}>
+              <Button
+                color="error"
+                onClick={() => setDeleteOpen(true)}
+                disabled={busy || deleteBlockedForTeacher}
+              >
+                {t("teach.media.deleteCta")}
+              </Button>
+              <Stack direction="row" spacing={1}>
+                {canReplace ? (
+                  <ModernButton
+                    buttonVariant="secondary"
+                    onClick={() => setReplaceSourceOpen(true)}
+                  >
+                    {t("teach.media.replaceCta")}
+                  </ModernButton>
+                ) : null}
+                <ModernButton buttonVariant="primary" onClick={saveMeta} disabled={savingMeta}>
+                  {t("teach.media.save")}
+                </ModernButton>
+              </Stack>
+            </Stack>
+          ) : null
+        }
+      >
+        {selected ? (
+          <>
+            <MediaPreview asset={selected} />
+            {deleteBlockedForTeacher ? (
+              <ModernAlert severity="info">
+                {t("teach.media.deleteBlocked", { count: selected.usedCount ?? 0 })}
+              </ModernAlert>
+            ) : null}
+            <Box>
+              <FieldLabel label={t("teach.media.fieldName")} />
+              <ModernTextField
+                value={editName}
+                onChange={(e) => setEditName(e.target.value)}
+                fullWidth
+              />
+            </Box>
+            <Box>
+              <FieldLabel label={t("teach.media.fieldDescription")} />
+              <ModernTextField
+                value={editDescription}
+                onChange={(e) => setEditDescription(e.target.value)}
+                fullWidth
+                multiline
+                minRows={2}
+              />
+            </Box>
+            <DrawerSection title={t("teach.media.usedByTitle")}>
+              {usage === null ? null : usage.length === 0 ? (
+                <Typography variant="body2" color="text.secondary">
+                  {t("teach.media.usedByEmpty")}
+                </Typography>
+              ) : (
+                <Stack spacing={0.75}>
+                  {usage.map((u, i) =>
+                    u.lessonId ? (
+                      <MuiLink
+                        key={`${u.lessonId}-${i}`}
+                        component={NextLink}
+                        href={`/teach/lessons/${u.lessonId}`}
+                        variant="body2"
+                      >
+                        {u.label}
+                      </MuiLink>
+                    ) : (
+                      <Typography key={i} variant="body2">
+                        {u.label}
+                      </Typography>
+                    ),
+                  )}
+                </Stack>
+              )}
+            </DrawerSection>
+          </>
+        ) : null}
+      </ModernFormDrawer>
+
+      {/* Delete confirm. Force copy for an admin deleting an in-use file; the
+          image copy warns that content usage can't be verified. */}
+      <ModernDialog
+        open={deleteOpen}
+        onClose={() => setDeleteOpen(false)}
+        maxWidth="xs"
+        title={t("teach.media.deleteConfirmTitle")}
+        footer={
+          <>
+            <ModernButton
+              buttonVariant="ghost"
+              onClick={() => setDeleteOpen(false)}
+              disabled={busy}
+            >
+              {t("common.cancel")}
+            </ModernButton>
+            <Button variant="contained" color="error" onClick={doDelete} disabled={busy}>
+              {t("common.delete")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">
+          {isAdmin && selectedInUse
+            ? t("teach.media.forceDeleteBody", { count: selected?.usedCount ?? 0 })
+            : selectedIsImage
+              ? t("teach.media.deleteImageUnknown")
+              : t("teach.media.deleteConfirmBody")}
+        </Typography>
+      </ModernDialog>
+
+      {selected && canReplace ? (
+        <MediaSourceDialog
+          open={replaceSourceOpen}
+          onClose={() => setReplaceSourceOpen(false)}
+          onSelect={onReplacePicked}
+          mediaType={selected.kind === "VIDEO" ? "video" : "audio"}
+          courseId={selected.courseId ?? undefined}
+        />
+      ) : null}
+
+      {/* Replace confirmation, step 1 of 2: consequences + affected lessons. */}
+      <ModernDialog
+        open={replaceStep === 1}
+        onClose={() => setReplaceStep(0)}
+        maxWidth="sm"
+        title={t("teach.media.replaceWarn1Title", { count: usage?.length ?? 0 })}
+        footer={
+          <>
+            <ModernButton buttonVariant="ghost" onClick={() => setReplaceStep(0)}>
+              {t("common.cancel")}
+            </ModernButton>
+            <ModernButton buttonVariant="primary" onClick={() => setReplaceStep(2)}>
+              {t("teach.media.replaceContinue")}
+            </ModernButton>
+          </>
+        }
+      >
+        <Stack spacing={1.5}>
+          <Typography variant="body2">{t("teach.media.replaceWarn1Body")}</Typography>
+          {usage && usage.length > 0 ? (
+            <Stack spacing={0.5}>
+              {usage.map((u, i) => (
+                <Typography key={i} variant="body2" color="text.secondary">
+                  • {u.label}
+                </Typography>
+              ))}
+            </Stack>
+          ) : null}
+        </Stack>
+      </ModernDialog>
+
+      {/* Replace confirmation, step 2 of 2: final go/no-go before the POST. */}
+      <ModernDialog
+        open={replaceStep === 2}
+        onClose={() => setReplaceStep(0)}
+        maxWidth="xs"
+        title={t("teach.media.replaceWarn2Title")}
+        footer={
+          <>
+            <ModernButton buttonVariant="ghost" onClick={() => setReplaceStep(0)} disabled={busy}>
+              {t("common.cancel")}
+            </ModernButton>
+            <Button variant="contained" color="error" onClick={confirmReplace} disabled={busy}>
+              {t("teach.media.replaceConfirm")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">{t("teach.media.replaceWarn2Body")}</Typography>
+      </ModernDialog>
     </PageContainer>
   );
+}
+
+/** In-drawer preview: HLS video (never a new player — the shared attachHls),
+ *  native audio, or the image itself. */
+function MediaPreview({ asset }: { asset: AssetRow }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const v = videoRef.current;
+    if (asset.kind !== "VIDEO" || !v || !asset.url) return;
+    let instance: Awaited<ReturnType<typeof attachHls>> | null = null;
+    if (isHlsUrl(asset.url)) {
+      void attachHls(v, asset.url).then((i) => {
+        instance = i;
+      });
+    } else {
+      v.src = asset.url;
+    }
+    return () => {
+      instance?.destroy();
+    };
+  }, [asset.kind, asset.url]);
+
+  const frame = {
+    width: "100%",
+    borderRadius: 2,
+    bgcolor: "common.black",
+    aspectRatio: "16 / 9",
+    display: "block",
+  } as const;
+
+  if (asset.kind === "VIDEO") {
+    return <Box component="video" ref={videoRef} controls sx={frame} />;
+  }
+  if (asset.kind === "AUDIO" && asset.url) {
+    return <Box component="audio" src={asset.url} controls sx={{ width: "100%" }} />;
+  }
+  if (asset.kind === "IMAGE" && asset.url) {
+    return (
+      <Box
+        component="img"
+        src={asset.url}
+        alt={asset.name}
+        sx={{ width: "100%", borderRadius: 2, display: "block" }}
+      />
+    );
+  }
+  return null;
 }

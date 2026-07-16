@@ -19,6 +19,9 @@ export interface MediaSourceResult {
   url: string;
   bunnyVideoId: string | null;
   durationSec?: number | null;
+  /** The MediaAsset id for a freshly-uploaded file (D-198), used by the replace
+   *  flow. Absent for a pasted link or a reused library video. */
+  assetId?: string | null;
 }
 
 const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,video/x-matroska";
@@ -106,7 +109,7 @@ export default function MediaSourceDialog({
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.video.uploadError"));
-      const { videoId, libraryId, signature, expiration, hlsUrl } = json.data;
+      const { videoId, libraryId, signature, expiration, hlsUrl, assetId } = json.data;
       await new Promise<void>((resolve, reject) => {
         const upload = new tus.Upload(file, {
           endpoint: "https://video.bunnycdn.com/tusupload",
@@ -136,7 +139,7 @@ export default function MediaSourceDialog({
         }
         if (sj?.data?.failed) throw new Error(t("editor.video.processFailed"));
       }
-      onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec });
+      onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec, assetId });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("editor.video.uploadError"));
@@ -166,7 +169,7 @@ export default function MediaSourceDialog({
         body: file,
       });
       if (!put.ok) throw new Error(t("editor.audio.uploadError"));
-      onSelect({ url: json.data.publicUrl, bunnyVideoId: null });
+      onSelect({ url: json.data.publicUrl, bunnyVideoId: null, assetId: json.data.assetId });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("editor.audio.uploadError"));
@@ -211,8 +214,18 @@ export default function MediaSourceDialog({
           ariaLabel={t(`${ns}.title`)}
           sx={{ mb: 2 }}
           items={[
-            { value: "upload", label: t("editor.media.tabUpload"), icon: <CloudUploadOutlined />, disabled: busy },
-            { value: "link", label: t("editor.media.tabLink"), icon: <LinkOutlined />, disabled: busy },
+            {
+              value: "upload",
+              label: t("editor.media.tabUpload"),
+              icon: <CloudUploadOutlined />,
+              disabled: busy,
+            },
+            {
+              value: "link",
+              label: t("editor.media.tabLink"),
+              icon: <LinkOutlined />,
+              disabled: busy,
+            },
             ...(isVideo
               ? [
                   {
@@ -247,7 +260,11 @@ export default function MediaSourceDialog({
             {phase === "uploading" ? (
               // Video TUS reports real progress; audio (a single fetch PUT) has
               // none, so it shows an indeterminate bar rather than a stuck 0%.
-              isVideo ? <LinearProgress variant="determinate" value={progress} /> : <LinearProgress />
+              isVideo ? (
+                <LinearProgress variant="determinate" value={progress} />
+              ) : (
+                <LinearProgress />
+              )
             ) : null}
             {phase === "processing" ? <LinearProgress /> : null}
             {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
@@ -259,7 +276,9 @@ export default function MediaSourceDialog({
           <Stack spacing={2}>
             <ModernTextField
               label={t(`${ns}.urlLabel`)}
-              placeholder={isVideo ? "https://…/video.mp4  •  YouTube / Vimeo" : "https://…/audio.mp3"}
+              placeholder={
+                isVideo ? "https://…/video.mp4  •  YouTube / Vimeo" : "https://…/audio.mp3"
+              }
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               fullWidth
@@ -279,7 +298,7 @@ export default function MediaSourceDialog({
               onSelect({
                 url: v.url,
                 bunnyVideoId: v.bunnyVideoId,
-                durationSec: v.durationMinutes != null ? v.durationMinutes * 60 : null,
+                durationSec: v.durationSec,
               });
               onClose();
             }}

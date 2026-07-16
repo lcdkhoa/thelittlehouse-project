@@ -16,5 +16,5 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function TeachMultimediaPage() {
   const user = await getCurrentUser();
   if (!user || user.role === "student") notFound();
-  return <MediaManager />;
+  return <MediaManager isAdmin={user.role === "admin"} />;
 }

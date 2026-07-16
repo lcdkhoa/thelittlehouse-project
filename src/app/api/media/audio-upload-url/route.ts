@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     const publicUrl = publicUrlFor(key);
     // Register the upload (UPLOADING — the client PUTs directly to R2; Phase 1 has
     // no completion ping, which is acceptable, spec §5).
-    await createMediaAsset({
+    const { id: assetId } = await createMediaAsset({
       kind: "AUDIO",
       provider: "R2",
       url: publicUrl,
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
       actor: user,
       courseId: courseId ?? null,
     });
-    return jsonOk({ uploadUrl, publicUrl, key });
+    return jsonOk({ uploadUrl, publicUrl, key, assetId });
   } catch (error) {
     return handleApiError(error, "POST /api/media/audio-upload-url");
   }

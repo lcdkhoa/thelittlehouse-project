@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
     const { signature, expiration } = signTusUpload(videoId);
     // Register the upload so /teach/multimedia can track it (UPLOADING until the
     // status route sees Bunny finish encoding). URL derived from the id, not stored.
-    await createMediaAsset({
+    const { id: assetId } = await createMediaAsset({
       kind: "VIDEO",
       provider: "BUNNY",
       bunnyVideoId: videoId,
@@ -75,7 +75,16 @@ export async function POST(req: NextRequest) {
       actor: user,
       courseId: courseId ?? null,
     });
-    return jsonOk({ videoId, libraryId, signature, expiration, hlsUrl: bunnyHlsUrl(videoId) });
+    // assetId lets the caller reference this new asset (e.g. the /teach/multimedia
+    // replace flow) without re-resolving it by bunnyVideoId (D-198).
+    return jsonOk({
+      videoId,
+      libraryId,
+      signature,
+      expiration,
+      hlsUrl: bunnyHlsUrl(videoId),
+      assetId,
+    });
   } catch (error) {
     return handleApiError(error, "POST /api/media/video/create");
   }
