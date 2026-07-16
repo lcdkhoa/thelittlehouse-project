@@ -3,8 +3,10 @@
 import {
   Box,
   Button,
+  Chip,
   Fab,
   FormControlLabel,
+  IconButton,
   MenuItem,
   Stack,
   Switch,
@@ -12,6 +14,7 @@ import {
   Typography,
   Zoom,
 } from "@mui/material";
+import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import {
@@ -1450,6 +1453,7 @@ function VideoPreview({
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const isHls = !!playbackUrl && isHlsUrl(playbackUrl);
 
@@ -1556,13 +1560,33 @@ function VideoPreview({
           />
         )}
       </Box>
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        sx={{ display: "block", mt: 1, wordBreak: "break-all" }}
-      >
-        {url}
-      </Typography>
+      <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
+        <Chip
+          size="small"
+          icon={<PlayIcon size={14} />}
+          label={
+            yt
+              ? t("teach.lesson.sourceYoutube")
+              : isVimeo
+                ? t("teach.lesson.sourceVimeo")
+                : isHls
+                  ? t("teach.lesson.sourceUploaded")
+                  : t("teach.lesson.sourceLink")
+          }
+          variant="outlined"
+        />
+        <Tooltip title={t("teach.lesson.copyUrl")}>
+          <IconButton
+            size="small"
+            onClick={() => {
+              void navigator.clipboard.writeText(url);
+              snackbar.success(t("teach.lesson.urlCopied"));
+            }}
+          >
+            <ContentCopyOutlinedIcon sx={{ fontSize: 16 }} />
+          </IconButton>
+        </Tooltip>
+      </Stack>
       <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
         <ModernButton
           buttonVariant="secondary"

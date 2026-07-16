@@ -1629,6 +1629,12 @@ export const vi = {
       video: "Video",
       changeVideo: "Thay đổi video",
       chooseVideo: "Chọn video",
+      sourceUploaded: "Đã tải lên",
+      sourceYoutube: "YouTube",
+      sourceVimeo: "Vimeo",
+      sourceLink: "Liên kết ngoài",
+      copyUrl: "Sao chép đường dẫn",
+      urlCopied: "Đã sao chép đường dẫn",
       saveMeta: "Lưu chi tiết bài học",
       autosave: {
         title: "Tự động lưu",

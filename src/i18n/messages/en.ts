@@ -1644,6 +1644,12 @@ export const en: Messages = {
       video: "Video",
       changeVideo: "Change video",
       chooseVideo: "Choose video",
+      sourceUploaded: "Uploaded",
+      sourceYoutube: "YouTube",
+      sourceVimeo: "Vimeo",
+      sourceLink: "External link",
+      copyUrl: "Copy link",
+      urlCopied: "Link copied",
       saveMeta: "Save lesson details",
       autosave: {
         title: "Autosave",

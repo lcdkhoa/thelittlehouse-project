@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps, ReactNode } from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -102,10 +102,25 @@ describe("LessonEditor video preview (D-194)", () => {
     expect(container.querySelector("video")?.getAttribute("src")).toBeNull();
   });
 
-  it("shows the canonical url as the caption, never leaking the token", async () => {
+  it("shows a tidy source chip instead of the raw url, never leaking the token", async () => {
     renderVideo(SIGNED);
-    expect(await screen.findByText(HLS)).toBeInTheDocument();
+    expect(
+      await screen.findByText("Uploaded", { selector: ".MuiChip-label" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(HLS)).not.toBeInTheDocument();
     expect(screen.queryByText(/token=TOK/)).not.toBeInTheDocument();
+  });
+
+  it("copies the canonical url (not the signed playback url) via the copy button", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+    renderVideo(SIGNED);
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+
+    expect(writeText).toHaveBeenCalledWith(HLS);
   });
 
   it("binds a plain direct file natively, without hls.js", async () => {
