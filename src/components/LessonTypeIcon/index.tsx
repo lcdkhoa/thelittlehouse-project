@@ -8,6 +8,7 @@ import { radius } from "@/styles/brand.config";
 import {
   BookOpenIcon,
   PlayIcon,
+  HeadphonesIcon,
   HelpIcon,
   ChatIcon,
   FileIcon,
@@ -28,6 +29,7 @@ export const LESSON_TYPE_META: Record<
 > = {
   READING: { palette: "primary", Icon: BookOpenIcon },
   VIDEO: { palette: "error", Icon: PlayIcon },
+  AUDIO: { palette: "info", Icon: HeadphonesIcon },
   QUIZ: { palette: "secondary", Icon: HelpIcon },
   DISCUSSION: { palette: "success", Icon: ChatIcon },
   ASSIGNMENT: { palette: "info", Icon: FileIcon },

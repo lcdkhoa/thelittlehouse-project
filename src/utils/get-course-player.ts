@@ -25,6 +25,7 @@ export interface PlayerLesson {
   optional: boolean;
   estimatedMinutes: number | null;
   videoUrl: string | null;
+  audioUrl: string | null;
   completionRule: string;
   completionThreshold: number | null;
   completionEnforced: boolean;
@@ -177,7 +178,10 @@ export async function getCoursePlayerData(
       if (status === "COMPLETED") tc.completed += 1;
       byTypeMap.set(l.type, tc);
       const hasRequiredQuiz =
-        l.type === "VIDEO" && !!l.quiz && l.quiz.required && l.quiz.questions.length > 0;
+        (l.type === "VIDEO" || l.type === "AUDIO") &&
+        !!l.quiz &&
+        l.quiz.required &&
+        l.quiz.questions.length > 0;
       return {
         id: l.id,
         title: l.title,
@@ -187,6 +191,7 @@ export async function getCoursePlayerData(
         optional: l.optional,
         estimatedMinutes: l.estimatedMinutes,
         videoUrl: lock.locked ? null : l.videoUrl,
+        audioUrl: lock.locked ? null : l.audioUrl,
         completionRule: l.completionRule,
         completionThreshold: l.completionThreshold,
         completionEnforced: l.completionEnforced,

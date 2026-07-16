@@ -233,7 +233,7 @@ export default function LessonPane({
       : completionRequirementHint(
           rule,
           effectiveThreshold(rule, lesson.completionThreshold),
-          lesson.type === "VIDEO" && videoRequiredQuiz,
+          (lesson.type === "VIDEO" || lesson.type === "AUDIO") && videoRequiredQuiz,
         );
 
   return (
@@ -381,6 +381,7 @@ export default function LessonPane({
                 type={lesson.type}
                 lessonId={lesson.id}
                 videoUrl={lesson.videoUrl}
+                audioUrl={lesson.audioUrl}
                 content={content}
                 title={lesson.title}
                 isAuthenticated={isAuthenticated}
@@ -407,7 +408,7 @@ export default function LessonPane({
                   onDelete={(id) => void removeNote(id)}
                 />
               ) : null}
-              {notesEnabled && lesson.type === "VIDEO" ? (
+              {notesEnabled && (lesson.type === "VIDEO" || lesson.type === "AUDIO") ? (
                 <VideoNoteComposer
                   controls={videoControls}
                   notes={notes}
@@ -546,6 +547,7 @@ function LessonBody({
   type,
   lessonId,
   videoUrl,
+  audioUrl,
   content,
   title,
   isAuthenticated,
@@ -565,6 +567,7 @@ function LessonBody({
   type: string;
   lessonId: string;
   videoUrl: string | null;
+  audioUrl: string | null;
   content: unknown;
   title: string;
   isAuthenticated: boolean;
@@ -604,6 +607,29 @@ function LessonBody({
       />
     ) : (
       <EmptyNote text={t("courses.player.noVideoSource")} />
+    );
+  }
+  if (type === "AUDIO") {
+    // Reuses VideoLessonPlayer with mediaTag="audio" — same checkpoint/anti-seek/
+    // notes engine over a plain <audio> element (D-188).
+    return audioUrl ? (
+      <VideoLessonPlayer
+        key={lessonId}
+        lessonId={lessonId}
+        url={audioUrl}
+        title={title}
+        mediaTag="audio"
+        watchThresholdPct={watchThresholdPct}
+        watchEnforced={watchEnforced}
+        completed={status === "COMPLETED"}
+        isAuthenticated={isAuthenticated}
+        preview={preview}
+        onWatchedEnough={onWatchedEnough}
+        onRequiredQuizChange={onRequiredQuizChange}
+        onControllerReady={onControllerReady}
+      />
+    ) : (
+      <EmptyNote text={t("courses.player.noAudioSource")} />
     );
   }
   if (type === "QUIZ") {
@@ -777,6 +803,8 @@ function labelForType(type: string, t: TFn): string {
   switch (type) {
     case "VIDEO":
       return t("courses.player.type.video");
+    case "AUDIO":
+      return t("courses.player.type.audio");
     case "QUIZ":
       return t("courses.player.type.quiz");
     case "DISCUSSION":

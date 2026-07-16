@@ -17,6 +17,7 @@ export function rulesForType(type: string): CompletionRule[] {
     case "READING":
       return ["MANUAL", "SCROLL_END", "MIN_TIME"];
     case "VIDEO":
+    case "AUDIO":
       return ["MANUAL", "WATCH_END"];
     case "QUIZ":
       // Quiz completion is always "pass the quiz" (Quiz.passingScore) — not a
