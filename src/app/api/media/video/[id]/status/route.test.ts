@@ -5,6 +5,7 @@ vi.mock("@/lib/auth", () => ({ requireAuth: vi.fn().mockResolvedValue({ role: "t
 vi.mock("@/utils/bunny-stream", () => ({
   getBunnyVideoStatus: vi.fn().mockResolvedValue({ status: 4, length: 123 }),
 }));
+vi.mock("@/lib/media-assets", () => ({ completeMediaAsset: vi.fn() }));
 
 import { GET } from "./route";
 
