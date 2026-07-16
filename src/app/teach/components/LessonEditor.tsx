@@ -70,6 +70,11 @@ import { LESSON_TYPES, QUESTION_TYPES } from "@/lib/validation";
 import AssignmentConfigPanel from "./AssignmentConfigPanel";
 import QuizEditor from "./QuizEditor";
 
+// Lesson types whose duration can be auto-derived (reading time, video/audio
+// length) vs. teacher-timed (QUIZ) or open-ended (DISCUSSION, ASSIGNMENT).
+const AUTO_DURATION_TYPES = new Set(["READING", "VIDEO", "AUDIO"]);
+const isAutoDurationType = (t: string) => AUTO_DURATION_TYPES.has(t);
+
 interface LessonData {
   id: string;
   title: string;
@@ -139,6 +144,7 @@ export default function LessonEditor({
   const [imageCount, setImageCount] = useState(0);
   const [videoSeconds, setVideoSeconds] = useState<number | null>(null);
   const [videoProvider, setVideoProvider] = useState<"youtube" | "vimeo" | "direct" | null>(null);
+  const [audioSeconds, setAudioSeconds] = useState<number | null>(null);
   const [quizStats, setQuizStats] = useState<{
     questions: number;
     passingScore: number;
@@ -211,14 +217,22 @@ export default function LessonEditor({
 
   const readingMinutes = estimateReadingMinutes(wordCount);
   const videoMinutes = videoSeconds != null ? Math.max(1, Math.round(videoSeconds / 60)) : 0;
+  const audioMinutes = audioSeconds != null ? Math.max(1, Math.round(audioSeconds / 60)) : 0;
   // Minutes the auto-duration toggle would apply, by type (reading time / video
-  // length). QUIZ is teacher-timed and DISCUSSION is open-ended → no auto.
-  const autoMinutes = type === "READING" ? readingMinutes : type === "VIDEO" ? videoMinutes : 0;
-  const canAutoDuration = type === "READING" || type === "VIDEO";
-  // Auto-fill the duration. On for new reading/video lessons; off (manual) when
-  // a duration already exists. Locks to manual once toggled off.
+  // or audio length). QUIZ is teacher-timed and DISCUSSION is open-ended → no auto.
+  const autoMinutes =
+    type === "READING"
+      ? readingMinutes
+      : type === "VIDEO"
+        ? videoMinutes
+        : type === "AUDIO"
+          ? audioMinutes
+          : 0;
+  const canAutoDuration = type === "READING" || type === "VIDEO" || type === "AUDIO";
+  // Auto-fill the duration. On for new reading/video/audio lessons; off (manual)
+  // when a duration already exists. Locks to manual once toggled off.
   const [autoDuration, setAutoDuration] = useState(
-    (lesson.type === "READING" || lesson.type === "VIDEO") && lesson.estimatedMinutes == null,
+    isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null,
   );
 
   const handleDirtyChange = useCallback((isDirty: boolean) => {
@@ -265,6 +279,13 @@ export default function LessonEditor({
     setVideoSeconds(null);
     let cancelled = false;
     if (provider === "direct") {
+      // Bunny HLS can't be probed natively (needs hls.js + a signed URL); its
+      // duration is captured from Bunny at upload time and persisted. Only probe
+      // a plain progressive file (a pasted .mp4 link).
+      if (isHlsUrl(videoUrl)) {
+        setVideoSeconds(null);
+        return;
+      }
       const v = document.createElement("video");
       v.preload = "metadata";
       v.onloadedmetadata = () => {
@@ -294,6 +315,29 @@ export default function LessonEditor({
       cancelled = true;
     };
   }, [type, videoUrl]);
+
+  // Detect real audio length from the R2 file (a plain progressive file — probes
+  // natively, unlike Bunny HLS).
+  useEffect(() => {
+    if (type !== "AUDIO" || !audioUrl) {
+      setAudioSeconds(null);
+      return;
+    }
+    let cancelled = false;
+    const a = document.createElement("audio");
+    a.preload = "metadata";
+    a.onloadedmetadata = () => {
+      if (!cancelled) setAudioSeconds(Number.isFinite(a.duration) ? a.duration : null);
+    };
+    a.onerror = () => {
+      if (!cancelled) setAudioSeconds(null);
+    };
+    a.src = audioUrl;
+    return () => {
+      cancelled = true;
+      a.removeAttribute("src");
+    };
+  }, [type, audioUrl]);
 
   // Latest unsaved state (content OR metadata), read by the unload guard.
   const dirtyRef = useRef(false);
@@ -382,7 +426,7 @@ export default function LessonEditor({
 
     if (type !== "DISCUSSION") {
       const initialAutoDuration =
-        (lesson.type === "READING" || lesson.type === "VIDEO") && lesson.estimatedMinutes == null;
+        isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null;
       if (autoDuration !== initialAutoDuration) {
         changes.push("autoDuration");
       } else if (!autoDuration) {
@@ -484,6 +528,13 @@ export default function LessonEditor({
     const newBunnyId = result.bunnyVideoId;
     setVideoUrl(newUrl);
     setBunnyVideoId(newBunnyId);
+    if (typeof result.durationSec === "number") setVideoSeconds(result.durationSec);
+    // If auto-duration is on, persist the freshly computed minutes with this same PATCH.
+    const autoMin =
+      autoDuration && typeof result.durationSec === "number"
+        ? Math.max(1, Math.round(result.durationSec / 60))
+        : null;
+    if (autoMin != null) setMinutes(String(autoMin));
     setBusy(true);
     setError(null);
     try {
@@ -494,7 +545,7 @@ export default function LessonEditor({
           title,
           type,
           optional,
-          estimatedMinutes: minutes ? Number(minutes) : null,
+          estimatedMinutes: autoMin ?? (minutes ? Number(minutes) : null),
           videoUrl: newUrl || null,
           bunnyVideoId: newBunnyId,
           sectionId: sectionId || null,
@@ -813,8 +864,7 @@ export default function LessonEditor({
                 <Box
                   sx={
                     autoDuration !==
-                    ((lesson.type === "READING" || lesson.type === "VIDEO") &&
-                      lesson.estimatedMinutes == null)
+                    (isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null)
                       ? dirtySwitchSx
                       : undefined
                   }
