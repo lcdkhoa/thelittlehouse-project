@@ -41,6 +41,15 @@ describe("getCourseReadiness", () => {
     expect(result).toEqual({ v1: true, v2: false });
   });
 
+  it("marks AUDIO lessons ready only when audioUrl is set", async () => {
+    const c = course([
+      lesson({ id: "a1", type: "AUDIO", audioUrl: "https://cdn/x.mp3" }),
+      lesson({ id: "a2", type: "AUDIO", audioUrl: null }),
+    ]);
+    const result = await getCourseReadiness(c);
+    expect(result).toEqual({ a1: true, a2: false });
+  });
+
   it("marks QUIZ lessons ready when the quiz has at least one question", async () => {
     const c = course([
       lesson({ id: "q1", type: "QUIZ" }),
