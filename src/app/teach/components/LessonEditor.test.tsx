@@ -35,6 +35,14 @@ vi.mock("./AssignmentConfigPanel", () => ({
 }));
 vi.mock("@/components/Media/VideoUrlDialog", () => ({ default: () => null }));
 
+// hls.js is dynamically imported and needs MSE (absent in jsdom) — stub the
+// attach helper and assert the wiring instead. `isHlsUrl` stays real.
+const attachHlsMock = vi.hoisted(() => vi.fn(async () => null));
+vi.mock("@/utils/attach-hls", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/utils/attach-hls")>()),
+  attachHls: attachHlsMock,
+}));
+
 type LessonProp = ComponentProps<typeof LessonEditor>["lesson"];
 
 function lessonFixture(overrides: Partial<LessonProp> = {}): LessonProp {
@@ -65,6 +73,49 @@ function renderEditor(lesson: LessonProp = lessonFixture()) {
     locale: "en",
   });
 }
+
+describe("LessonEditor video preview (D-194)", () => {
+  const HLS = "https://vz-x.b-cdn.net/g/playlist.m3u8";
+  const SIGNED = `${HLS}?token=TOK&expires=99&token_path=%2Fg%2F`;
+
+  beforeEach(() => attachHlsMock.mockClear());
+
+  function renderVideo(videoPreviewUrl: string | null, videoUrl: string | null = HLS) {
+    const lesson = lessonFixture({ type: "VIDEO", videoUrl, bunnyVideoId: "g" });
+    return renderWithProviders(
+      withSnackbar(
+        <LessonEditor lesson={lesson} sections={[]} videoPreviewUrl={videoPreviewUrl} />,
+      ),
+      { locale: "en" },
+    );
+  }
+
+  it("plays a Bunny upload through hls.js using the SIGNED url", async () => {
+    renderVideo(SIGNED);
+    await waitFor(() => expect(attachHlsMock).toHaveBeenCalled());
+    expect(attachHlsMock.mock.calls[0][1]).toBe(SIGNED);
+  });
+
+  it("never binds an .m3u8 to <video src> — no browser can play it natively", async () => {
+    const { container } = renderVideo(SIGNED);
+    await waitFor(() => expect(attachHlsMock).toHaveBeenCalled());
+    expect(container.querySelector("video")?.getAttribute("src")).toBeNull();
+  });
+
+  it("shows the canonical url as the caption, never leaking the token", async () => {
+    renderVideo(SIGNED);
+    expect(await screen.findByText(HLS)).toBeInTheDocument();
+    expect(screen.queryByText(/token=TOK/)).not.toBeInTheDocument();
+  });
+
+  it("binds a plain direct file natively, without hls.js", async () => {
+    const mp4 = "https://cdn.example.com/a.mp4";
+    const { container } = renderVideo(mp4, mp4);
+    await waitFor(() => expect(container.querySelector("video")).toBeTruthy());
+    expect(container.querySelector("video")?.getAttribute("src")).toBe(mp4);
+    expect(attachHlsMock).not.toHaveBeenCalled();
+  });
+});
 
 describe("LessonEditor header (Batch D)", () => {
   it("renders the lesson type chip", () => {
@@ -166,7 +217,9 @@ describe("LessonEditor metadata save flow", () => {
     const save = screen.getByRole("button", { name: /save lesson details/i });
     expect(save).toBeEnabled();
     await user.click(save);
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/lessons/l1", expect.any(Object)));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/lessons/l1", expect.any(Object)),
+    );
     const [, init] = fetchMock.mock.calls[0];
     expect(init.method).toBe("PATCH");
     const body = JSON.parse(init.body as string);

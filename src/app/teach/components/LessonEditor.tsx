@@ -32,6 +32,7 @@ import ModernTextField from "@/components/ModernTextField";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
@@ -91,9 +92,16 @@ interface LessonData {
 export default function LessonEditor({
   lesson,
   sections,
+  videoPreviewUrl = null,
 }: {
   lesson: LessonData;
   sections: { id: string; title: string }[];
+  /**
+   * Playback-only URL for the video preview — a Bunny URL signed server-side with
+   * an expiring token (D-194). Deliberately NOT folded into `videoUrl` state,
+   * which is PATCHed back to the DB and must stay the canonical, token-free value.
+   */
+  videoPreviewUrl?: string | null;
 }) {
   const router = useRouter();
   const snackbar = useSnackbar();
@@ -1146,6 +1154,12 @@ export default function LessonEditor({
             </Typography>
             <VideoPreview
               url={videoUrl}
+              // The signed URL only matches while the editor still holds the
+              // saved video; right after a change it's stale, so fall back to the
+              // canonical one until handleVideoChange's router.refresh() lands.
+              playbackUrl={
+                videoUrl === (lesson.videoUrl ?? "") ? (videoPreviewUrl ?? videoUrl) : videoUrl
+              }
               onChange={() => setVideoDialog(true)}
               onRemove={() => handleVideoChange({ url: "", bunnyVideoId: null })}
             />
@@ -1373,14 +1387,41 @@ function QuizBreakdown({ byType }: { byType: Record<string, number> }) {
  */
 function VideoPreview({
   url,
+  playbackUrl,
   onChange,
   onRemove,
 }: {
+  /** Canonical, token-free URL — what the editor saves and shows as the caption. */
   url: string;
+  /** What actually plays: signed for a Bunny upload, identical to `url` otherwise. */
+  playbackUrl: string;
   onChange: () => void;
   onRemove: () => void;
 }) {
   const { t } = useTranslation();
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const isHls = !!playbackUrl && isHlsUrl(playbackUrl);
+
+  // A Bunny upload is HLS, which no desktop browser plays via `<video src>` — it
+  // needs hls.js, and its signed sub-requests need the shared attach helper. The
+  // same code path the learner's player uses (D-194).
+  useEffect(() => {
+    const v = videoRef.current;
+    if (!v || !isHls) return;
+    let cancelled = false;
+    let hls: import("hls.js").default | null = null;
+    void attachHls(v, playbackUrl).then((instance) => {
+      if (cancelled) {
+        instance?.destroy();
+        return;
+      }
+      hls = instance;
+    });
+    return () => {
+      cancelled = true;
+      hls?.destroy();
+    };
+  }, [isHls, playbackUrl]);
 
   if (!url) {
     return (
@@ -1447,7 +1488,10 @@ function VideoPreview({
         ) : (
           <Box
             component="video"
-            src={url}
+            ref={videoRef}
+            // HLS binds its source through hls.js in the effect above, so the
+            // browser never tries to load the .m3u8 natively (it can't).
+            src={isHls ? undefined : playbackUrl}
             preload="metadata"
             controls
             sx={{

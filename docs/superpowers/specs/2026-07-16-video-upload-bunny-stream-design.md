@@ -128,9 +128,14 @@ Extend `src/app/courses/components/VideoLessonPlayer.tsx`:
 
 - Add a `hls` kind to `VideoKind` / `kindOf(url)`: a URL ending in `.m3u8` → `hls`.
 - In the setup effect, the `hls` branch renders the same `<video>` element as
-  `direct` and, on non-Safari browsers, `dynamic import("hls.js")` and attaches
-  it (`hls.loadSource(url); hls.attachMedia(video)`). Safari plays HLS natively →
-  set `video.src = url` and skip hls.js.
+  `direct` and `dynamic import("hls.js")`, then attaches it
+  (`hls.loadSource(url); hls.attachMedia(video)`).
+  **Amended by D-194:** hls.js is preferred over Safari's *native* HLS wherever
+  MSE exists, because token-signed playback needs a request hook (`authLoader`)
+  to re-attach the token query to each sub-playlist/segment — native HLS offers
+  none. Native is now only the no-MSE fallback (iOS Safari < 17.1), where a
+  signed URL plays just its master playlist (known gap; signed MP4 fallback is
+  the fix if needed).
 - The controller (`getTime/getDuration/pause/play/seekTo`) is identical to the
   `direct` branch (it operates on the `<video>` element), so **the entire
   checkpoint / anti-seek / notes / A-B-loop engine is reused with no changes**.
@@ -174,12 +179,28 @@ elsewhere. `admin` bypasses all tier checks.
   avoid orphaned, billable storage. Hook this into the existing lesson
   delete/PATCH paths. Best-effort: a failed Bunny delete is logged but does not
   block the DB write.
-- **Security (protected videos):** for private / paid courses, enable Bunny CDN
-  **token authentication (signed URLs)** on the pull zone and build time-limited
-  signed playback URLs (`BUNNY_STREAM_TOKEN_AUTH_KEY`). **This must be verified
-  during implementation** — the exact token-auth mechanism/headers weren't
-  confirmed from docs at design time (TODO already noted in memory). Public
-  courses use plain URLs.
+- **Security (protected videos): RESOLVED — see D-194 (2026-07-16).** Bunny CDN
+  token authentication is enabled and playback URLs are **signed per request**
+  (`bunnySignedHlsUrl`), never persisted (the token expires). Verified against
+  the live CDN:
+
+  ```
+  token = base64url(sha256(tokenKey + dir + expires + "token_path=" + dir))
+  url   = https://{vz-host}/{videoId}/playlist.m3u8?token=…&expires=…&token_path=%2F{videoId}%2F
+  ```
+
+  The token **must be directory-scoped** (`token_path`), not per-file: hls.js and
+  native HLS resolve a playlist's relative URIs (`1080p/video.m3u8`, `video1.m4s`)
+  against the playlist URL — which drops the query — and Bunny does not rewrite
+  them, so a per-file token 403s on the first rendition. Two prerequisites on the
+  Bunny library, both non-obvious:
+  - `BUNNY_STREAM_PULL_ZONE` must be the **Stream library** host (`vz-xxxx.b-cdn.net`),
+    **not** a Storage-zone pull zone → otherwise 404.
+  - **"Block direct URL file access" must be OFF**, or every direct file 403s
+    (thumbnail included) regardless of token, leaving only the iframe embed —
+    which this design deliberately rejects.
+
+  With no `BUNNY_STREAM_TOKEN_AUTH_KEY` set, plain unsigned URLs are used.
 
 ## 8. Encoding-status UX
 

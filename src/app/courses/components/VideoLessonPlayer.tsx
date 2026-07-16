@@ -10,6 +10,7 @@ import AudioControls, { type AbLoop } from "./AudioControls";
 import { encodeChartAnswerPart } from "@/lib/chart-question";
 import { groupAnswerKey } from "@/lib/group-question";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 import QuizQuestionItem, {
   initialChartParts,
   normalizeGroupChildren,
@@ -58,7 +59,7 @@ function kindOf(url: string): VideoKind {
   if (youTubeId(url)) return "youtube";
   if (vimeoId(url)) return "vimeo";
   // Bunny Stream (and any HLS) plays through a native <video> + hls.js (D-193).
-  if (/\.m3u8(\?.*)?$/i.test(url)) return "hls";
+  if (isHlsUrl(url)) return "hls";
   return "direct";
 }
 
@@ -630,21 +631,16 @@ export default function VideoLessonPlayer({
         // checkpoint/anti-seek/notes engine below is reused unchanged.
         let hls: import("hls.js").default | null = null;
         if (kind === "hls") {
-          if (v.canPlayType("application/vnd.apple.mpegurl")) {
-            // Safari plays HLS natively.
-            v.src = url;
-          } else {
-            void import("hls.js").then(({ default: Hls }) => {
-              if (cancelled) return;
-              if (!Hls.isSupported()) {
-                v.src = url;
-                return;
-              }
-              hls = new Hls();
-              hls.loadSource(url);
-              hls.attachMedia(v);
-            });
-          }
+          // Bunny HLS: attached via the shared helper, which re-signs every
+          // sub-request (D-194). Playback stays on this same <video>, so the
+          // checkpoint/anti-seek/notes engine below is reused unchanged.
+          void attachHls(v, url).then((instance) => {
+            if (cancelled) {
+              instance?.destroy();
+              return;
+            }
+            hls = instance;
+          });
         }
         // `direct` (and audio) bind their `src` in the JSX below.
         controllerRef.current = {
@@ -899,8 +895,7 @@ export default function VideoLessonPlayer({
     const atEnd = durationRef.current > 0 && time >= durationRef.current - 1;
     const next =
       questionsRef.current.find(
-        (q) =>
-          !nextAnswered.has(q.id) && (atEnd || (q.atSeconds != null && time >= q.atSeconds)),
+        (q) => !nextAnswered.has(q.id) && (atEnd || (q.atSeconds != null && time >= q.atSeconds)),
       ) ?? null;
 
     if (next) {

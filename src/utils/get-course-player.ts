@@ -4,6 +4,7 @@ import type { AuthUser } from "@/lib/auth";
 import { canViewCourse } from "@/lib/course-access";
 import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
+import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
 
 /**
  * Assemble everything the course player needs for one viewer: course meta,
@@ -191,7 +192,15 @@ export async function getCoursePlayerData(
         sectionId: l.sectionId,
         optional: l.optional,
         estimatedMinutes: l.estimatedMinutes,
-        videoUrl: lock.locked ? null : l.videoUrl,
+        // A Bunny upload's playback URL is minted here, per request, from the
+        // durable `bunnyVideoId` — its CDN token expires, and the stored
+        // `videoUrl` may carry a stale pull-zone host (D-193). Embeds
+        // (YouTube/Vimeo) and direct files keep their stored URL.
+        videoUrl: lock.locked
+          ? null
+          : l.bunnyVideoId
+            ? bunnySignedHlsUrl(l.bunnyVideoId)
+            : l.videoUrl,
         bunnyVideoId: lock.locked ? null : l.bunnyVideoId,
         audioUrl: lock.locked ? null : l.audioUrl,
         completionRule: l.completionRule,

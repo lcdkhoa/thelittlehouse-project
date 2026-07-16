@@ -31,9 +31,55 @@ function pullZoneHost(): string {
     .replace(/\/+$/, "");
 }
 
-/** HLS playlist URL for a Bunny video. */
+/** HLS playlist URL for a Bunny video (unsigned — the canonical, storable form). */
 export function bunnyHlsUrl(videoId: string): string {
   return `https://${pullZoneHost()}/${videoId}/playlist.m3u8`;
+}
+
+/** How long a minted playback token stays valid — long enough to outlive a sitting. */
+const PLAYBACK_TOKEN_TTL_SEC = 12 * 3600;
+
+/**
+ * A **directory-scoped** Bunny CDN token for everything under `/{videoId}/`.
+ *
+ * Scheme (verified against the live CDN on 2026-07-16 — Bunny's other documented
+ * variants all 403):
+ *   token = base64url(sha256(tokenKey + dir + expires + "token_path=" + dir))
+ * and the URL carries `token`, `expires` and a url-encoded `token_path`.
+ *
+ * It MUST be directory-scoped, not per-file: hls.js (and native HLS) resolve the
+ * relative URIs inside playlist.m3u8 — `1080p/video.m3u8`, `video1.m4s` — against
+ * the playlist URL, which drops the query string. Bunny does not rewrite those
+ * URIs, so a per-file token plays the master playlist and then 403s on the first
+ * rendition. One directory token covers the playlist, every rendition, every
+ * segment and the MP4 fallbacks.
+ */
+function signBunnyDir(videoId: string, ttlSeconds = PLAYBACK_TOKEN_TTL_SEC): string | null {
+  const key = process.env.BUNNY_STREAM_TOKEN_AUTH_KEY?.trim();
+  // Token auth is optional (a pull zone may serve these files unprotected).
+  if (!key) return null;
+  const dir = `/${videoId}/`;
+  const expires = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const token = createHash("sha256")
+    .update(`${key}${dir}${expires}token_path=${dir}`)
+    .digest("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=/g, "");
+  return `token=${token}&expires=${expires}&token_path=${encodeURIComponent(dir)}`;
+}
+
+/**
+ * Playback URL for a Bunny video, signed when the pull zone has token auth on.
+ *
+ * Minted per request rather than persisted: the token expires, so a stored URL
+ * would rot. `Lesson.bunnyVideoId` is the durable source of truth — the host
+ * comes from env, so a pull-zone change needs no data migration (D-193).
+ */
+export function bunnySignedHlsUrl(videoId: string, ttlSeconds?: number): string {
+  const auth = signBunnyDir(videoId, ttlSeconds);
+  const url = bunnyHlsUrl(videoId);
+  return auth ? `${url}?${auth}` : url;
 }
 
 /**
