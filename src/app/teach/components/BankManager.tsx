@@ -8,18 +8,28 @@ import {
   IconButton,
   MenuItem,
   Pagination,
-  Paper,
   Stack,
   Typography,
 } from "@mui/material";
-import { LockIcon, PencilIcon, PlusIcon, TrashIcon, UploadIcon } from "@/components/icons";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CheckCircleIcon,
+  LockIcon,
+  PencilIcon,
+  PlusIcon,
+  TrashIcon,
+  UploadIcon,
+} from "@/components/icons";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { QuestionTypeIcon } from "@/components/quiz/questionTypeMeta";
-import { useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
+import ModernPanel from "@/components/ModernPanel";
+import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import PageContainer from "@/components/PageContainer";
+import PageHeader from "@/components/PageHeader";
 import { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
 import ModernTextField from "@/components/ModernTextField";
 import { FEATURES } from "@/configs/features";
@@ -28,7 +38,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import type { ChartData } from "@/lib/chart-question";
 import { QUESTION_TYPES } from "@/lib/validation";
-import { tokens } from "@/styles/color";
+import { formatDate } from "@/utils/format";
 import ChartQuestionFields, {
   chartDraftIssues,
   emptyChartData,
@@ -53,12 +63,13 @@ interface BankQuestion {
   tags: string[];
   options: Option[];
   data?: { chart?: unknown } | null;
+  updatedAt?: string;
 }
 const PAGE_SIZE = 20;
 const CHOICE_TYPES = ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"];
 
 export default function BankManager() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const snackbar = useSnackbar();
   const limit = useLimit(FEATURES.QUESTION_BANK_SIZE);
   const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
@@ -160,175 +171,251 @@ export default function BankManager() {
 
   const pageCount = Math.ceil(total / PAGE_SIZE);
 
-  return (
-    <Box
-      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
-    >
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 1 }}
-      >
-        <Box>
-          <Typography
-            component="span"
-            sx={{
-              display: "block",
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.1em",
-              color: "secondary.dark",
-            }}
-          >
-            {t("teach.bank.eyebrow")}
+  // Management table columns (design_philosophy §7.2 list standard, D-190).
+  // Ordered like a Moodle/Canvas question bank: type · question · correct
+  // answer · points · tags · updated · actions.
+  const columns: ModernTableColumn<BankQuestion>[] = [
+    {
+      key: "type",
+      title: t("teach.bank.type"),
+      width: "170px",
+      renderFn: (r) => (
+        <Stack direction="row" spacing={1} sx={{ alignItems: "center", minWidth: 0 }}>
+          <QuestionTypeIcon type={r.type} size={30} />
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            {t(`teach.quiz.types.${r.type}`)}
           </Typography>
-          <Typography variant="h4">{t("teach.bank.title")}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 640 }}>
-            {t("teach.bank.subtitle")}
-          </Typography>
-        </Box>
-        <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-          <ModernChip
-            tone={total >= limit ? "warning" : "neutral"}
-            label={t("teach.bank.usage", { used: total, limit })}
-          />
-          <ModernButton
-            buttonVariant="secondary"
-            startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
-            disabled={importing}
-            onClick={() =>
-              canImportDocx ? fileInputRef.current?.click() : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
-            }
-          >
-            {t("teach.bank.importDocx")}
-          </ModernButton>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            hidden
-            onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
-          />
-          <ModernButton
-            buttonVariant="primary"
-            startIcon={<PlusIcon size={18} />}
-            onClick={openCreate}
-            disabled={total >= limit}
-          >
-            {t("teach.bank.newQuestion")}
-          </ModernButton>
         </Stack>
-      </Stack>
+      ),
+    },
+    {
+      key: "prompt",
+      title: t("teach.bank.question"),
+      renderFn: (r) => (
+        <Typography
+          variant="body2"
+          sx={{
+            maxWidth: 340,
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+          }}
+        >
+          {r.prompt}
+        </Typography>
+      ),
+    },
+    {
+      key: "answer",
+      title: t("teach.bank.colAnswer"),
+      renderFn: (r) => {
+        const correct = CHOICE_TYPES.includes(r.type)
+          ? r.options
+              .filter((o) => o.isCorrect)
+              .map((o) => o.text.trim())
+              .filter(Boolean)
+          : [];
+        if (correct.length === 0) {
+          return <Typography sx={{ color: "text.disabled" }}>—</Typography>;
+        }
+        return (
+          <Stack
+            direction="row"
+            spacing={0.75}
+            sx={{ alignItems: "center", color: "success.main", maxWidth: 260, minWidth: 0 }}
+          >
+            <CheckCircleIcon size={15} sx={{ flexShrink: 0 }} />
+            <Typography
+              variant="body2"
+              sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+            >
+              {correct.join(", ")}
+            </Typography>
+          </Stack>
+        );
+      },
+    },
+    {
+      key: "points",
+      title: t("teach.bank.points"),
+      align: "center",
+      width: "80px",
+      renderFn: (r) => (
+        <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>
+          {r.points}
+        </Typography>
+      ),
+    },
+    {
+      key: "tags",
+      title: t("teach.bank.tags"),
+      width: "190px",
+      renderFn: (r) =>
+        r.tags.length === 0 ? (
+          <Typography sx={{ color: "text.disabled" }}>—</Typography>
+        ) : (
+          <Stack direction="row" sx={{ gap: 0.5, flexWrap: "wrap", alignItems: "center" }}>
+            {r.tags.slice(0, 3).map((tag) => (
+              <ModernChip key={tag} tone="neutral" label={tag} sx={{ height: 20 }} />
+            ))}
+            {r.tags.length > 3 ? (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                +{r.tags.length - 3}
+              </Typography>
+            ) : null}
+          </Stack>
+        ),
+    },
+    {
+      key: "updatedAt",
+      title: t("teach.bank.colUpdated"),
+      width: "130px",
+      renderFn: (r) => (
+        <Typography variant="body2" sx={{ color: "text.secondary", whiteSpace: "nowrap" }}>
+          {r.updatedAt ? formatDate(r.updatedAt, locale) : "—"}
+        </Typography>
+      ),
+    },
+    {
+      key: "actions",
+      title: t("teach.bank.colActions"),
+      align: "right",
+      width: "104px",
+      renderFn: (r) => (
+        <Stack direction="row" sx={{ justifyContent: "flex-end" }}>
+          <IconButton size="small" onClick={() => setEditing(r)} aria-label="edit">
+            <PencilIcon size={18} />
+          </IconButton>
+          <IconButton
+            size="small"
+            color="error"
+            onClick={() => setDeleteId(r.id)}
+            aria-label="delete"
+          >
+            <TrashIcon size={18} />
+          </IconButton>
+        </Stack>
+      ),
+    },
+  ];
+
+  return (
+    <PageContainer tier="wide">
+      <PageHeader
+        eyebrow={t("teach.bank.eyebrow")}
+        title={t("teach.bank.title")}
+        subtitle={t("teach.bank.subtitle")}
+        action={
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ alignItems: "center", flexWrap: "wrap", justifyContent: "flex-end" }}
+          >
+            <ModernChip
+              tone={total >= limit ? "warning" : "neutral"}
+              label={t("teach.bank.usage", { used: total, limit })}
+            />
+            <ModernButton
+              buttonVariant="secondary"
+              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
+              disabled={importing}
+              onClick={() =>
+                canImportDocx
+                  ? fileInputRef.current?.click()
+                  : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
+              }
+            >
+              {t("teach.bank.importDocx")}
+            </ModernButton>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+              hidden
+              onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
+            />
+            <ModernButton
+              buttonVariant="primary"
+              startIcon={<PlusIcon size={18} />}
+              onClick={openCreate}
+              disabled={total >= limit}
+            >
+              {t("teach.bank.newQuestion")}
+            </ModernButton>
+          </Stack>
+        }
+      />
 
       {error ? (
-        <ModernAlert severity="error" sx={{ my: 2 }} onClose={() => setError(null)}>
+        <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
           {error}
         </ModernAlert>
       ) : null}
 
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ my: 2 }}>
-        <ModernTextField
-          size="small"
-          placeholder={t("teach.bank.search")}
-          value={q}
-          onChange={(e) => {
-            setPage(1);
-            setQ(e.target.value);
-          }}
-          sx={{ flex: 1 }}
-        />
-        <ModernTextField
-          select
-          size="small"
-          label={t("teach.bank.filterType")}
-          value={typeFilter}
-          onChange={(e) => {
-            setPage(1);
-            setTypeFilter(e.target.value);
-          }}
-          sx={{ minWidth: 200 }}
-        >
-          <MenuItem value="">{t("teach.bank.allTypes")}</MenuItem>
-          {BANK_TYPES.map((qt) => (
-            <MenuItem key={qt} value={qt}>
-              {t(`teach.quiz.types.${qt}`)}
-            </MenuItem>
-          ))}
-        </ModernTextField>
-      </Stack>
-
-      {loading ? (
-        <LoadingOverlay open />
-      ) : rows.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 4, textAlign: "center" }}>
-          {t("teach.bank.empty")}
-        </Typography>
-      ) : (
-        <Stack spacing={1.5}>
-          {rows.map((r) => (
-            <Paper
-              key={r.id}
-              elevation={0}
-              sx={{
-                p: 1.5,
-                borderRadius: `${tokens.radius.md}px`,
-                border: "1px solid",
-                borderColor: "divider",
-                transition: "border-color 0.15s ease",
-                "&:hover": { borderColor: "primary.light" },
-                "&:focus-within": { borderColor: "primary.main" },
-                "& .bank-card-actions": { opacity: 0, transition: "opacity 0.15s ease" },
-                "&:hover .bank-card-actions, &:focus-within .bank-card-actions": { opacity: 1 },
-                "@media (hover: none)": { "& .bank-card-actions": { opacity: 1 } },
+      <ModernPanel
+        title={t("teach.bank.listTitle")}
+        count={total || undefined}
+        toolbar={
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+            <ModernTextField
+              size="small"
+              kind="search"
+              placeholder={t("teach.bank.search")}
+              value={q}
+              onChange={(e) => {
+                setPage(1);
+                setQ(e.target.value);
               }}
+              onClear={() => {
+                setPage(1);
+                setQ("");
+              }}
+              sx={{ flex: 1 }}
+            />
+            <ModernTextField
+              select
+              size="small"
+              label={t("teach.bank.filterType")}
+              value={typeFilter}
+              onChange={(e) => {
+                setPage(1);
+                setTypeFilter(e.target.value);
+              }}
+              sx={{ minWidth: 200 }}
             >
-              <Stack direction="row" sx={{ gap: 1.5, alignItems: "flex-start" }}>
-                <QuestionTypeIcon type={r.type} size={38} />
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                    {r.prompt.length > 120 ? `${r.prompt.slice(0, 120)}…` : r.prompt}
-                  </Typography>
-                  <Stack
-                    direction="row"
-                    sx={{ gap: 0.5, mt: 0.5, flexWrap: "wrap", alignItems: "center" }}
-                  >
-                    <Typography variant="caption" color="text.secondary">
-                      {t(`teach.quiz.types.${r.type}`)} · {r.points} {t("teach.bank.points")}
-                    </Typography>
-                    {r.tags.map((tag) => (
-                      <ModernChip key={tag} tone="neutral" label={tag} sx={{ height: 20 }} />
-                    ))}
-                  </Stack>
-                </Box>
-                <Stack direction="row" className="bank-card-actions" sx={{ flexShrink: 0 }}>
-                  <IconButton size="small" onClick={() => setEditing(r)} aria-label="edit">
-                    <PencilIcon size={18} />
-                  </IconButton>
-                  <IconButton
-                    size="small"
-                    color="error"
-                    onClick={() => setDeleteId(r.id)}
-                    aria-label="delete"
-                  >
-                    <TrashIcon size={18} />
-                  </IconButton>
-                </Stack>
-              </Stack>
-            </Paper>
-          ))}
-        </Stack>
-      )}
-      {pageCount > 1 ? (
-        <Stack sx={{ alignItems: "center", mt: 2 }}>
-          <Pagination
-            count={pageCount}
-            page={page}
-            onChange={(_, p) => setPage(p)}
-            color="primary"
-            shape="rounded"
-          />
-        </Stack>
-      ) : null}
+              <MenuItem value="">{t("teach.bank.allTypes")}</MenuItem>
+              {BANK_TYPES.map((qt) => (
+                <MenuItem key={qt} value={qt}>
+                  {t(`teach.quiz.types.${qt}`)}
+                </MenuItem>
+              ))}
+            </ModernTextField>
+          </Stack>
+        }
+        bodyPadding={false}
+      >
+        <ModernTable<BankQuestion>
+          columns={columns}
+          data={rows}
+          rowKey="id"
+          paginated={false}
+          loading={loading}
+          emptyMessage={t("teach.bank.empty")}
+          flush
+        />
+        {pageCount > 1 ? (
+          <Stack sx={{ alignItems: "center", py: 2 }}>
+            <Pagination
+              count={pageCount}
+              page={page}
+              onChange={(_, p) => setPage(p)}
+              color="primary"
+              shape="rounded"
+            />
+          </Stack>
+        ) : null}
+      </ModernPanel>
 
       {editing ? (
         <QuestionDialog
@@ -366,7 +453,7 @@ export default function BankManager() {
       >
         <Typography variant="body2">{t("teach.bank.deleteConfirm")}</Typography>
       </ModernDialog>
-    </Box>
+    </PageContainer>
   );
 }
 
