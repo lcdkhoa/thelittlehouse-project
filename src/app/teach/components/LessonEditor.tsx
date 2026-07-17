@@ -170,6 +170,12 @@ export default function LessonEditor({
   }, []);
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
+  // True once the teacher edits a metadata field themselves. The auto-duration
+  // effect writes `minutes` on its own the moment a Bunny length arrives, which
+  // is a real pending change (Save stays enabled for it) but is NOT a reason to
+  // block navigation or flash a "changed" badge at someone who only opened the
+  // page (D-199).
+  const [userTouchedMeta, setUserTouchedMeta] = useState(false);
   // The quiz editor reports its loaded passing score through `onStats`; seed the
   // local mirror from the first report only, so the teacher's later edits aren't
   // clobbered by the next stats tick. The *baseline* for dirtiness lives in
@@ -495,11 +501,12 @@ export default function LessonEditor({
 
   const changedFields = getChangedFields();
   const changedCount = changedFields.length;
+  // Unsaved metadata, whatever produced it → drives the Save button.
   const metaDirty = changedCount > 0;
 
-  // Either the content editor, the assignment config, or the metadata has
-  // unsaved changes.
-  const dirty = contentDirty || configDirty || metaDirty;
+  // Either the content editor, the assignment config, or *teacher-made* metadata
+  // edits have unsaved changes → drives the unload/leave guard and the badge.
+  const dirty = contentDirty || configDirty || (metaDirty && userTouchedMeta);
   dirtyRef.current = dirty;
 
   // Breadcrumb navigation with the unsaved-changes guard: dirty → confirm
@@ -550,6 +557,7 @@ export default function LessonEditor({
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
       snackbar.success(t("teach.lesson.saved"));
+      setUserTouchedMeta(false);
       setInfoOpen(false);
       router.refresh();
     } catch (e) {
@@ -863,7 +871,10 @@ export default function LessonEditor({
             <FieldLabel label={t("teach.fields.title")} required />
             <ModernTextField
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setUserTouchedMeta(true);
+                setTitle(e.target.value);
+              }}
               required
               fullWidth
               sx={title !== lesson.title ? dirtyFieldSx : undefined}
@@ -874,7 +885,10 @@ export default function LessonEditor({
             <ModernTextField
               select
               value={type}
-              onChange={(e) => setType(e.target.value)}
+              onChange={(e) => {
+                setUserTouchedMeta(true);
+                setType(e.target.value);
+              }}
               fullWidth
               sx={type !== lesson.type ? dirtyFieldSx : undefined}
             >
@@ -895,7 +909,10 @@ export default function LessonEditor({
               <ModernTextField
                 type="number"
                 value={minutes}
-                onChange={(e) => setMinutes(e.target.value)}
+                onChange={(e) => {
+                  setUserTouchedMeta(true);
+                  setMinutes(e.target.value);
+                }}
                 fullWidth
                 disabled={autoDuration && canAutoDuration}
                 sx={
@@ -911,7 +928,10 @@ export default function LessonEditor({
                     <Switch
                       size="small"
                       checked={autoDuration}
-                      onChange={(e) => setAutoDuration(e.target.checked)}
+                      onChange={(e) => {
+                        setUserTouchedMeta(true);
+                        setAutoDuration(e.target.checked);
+                      }}
                     />
                   }
                   label={
@@ -942,7 +962,10 @@ export default function LessonEditor({
               <ModernTextField
                 select
                 value={sectionId}
-                onChange={(e) => setSectionId(e.target.value)}
+                onChange={(e) => {
+                  setUserTouchedMeta(true);
+                  setSectionId(e.target.value);
+                }}
                 fullWidth
                 sx={(sectionId || null) !== lesson.sectionId ? dirtyFieldSx : undefined}
               >
@@ -958,7 +981,13 @@ export default function LessonEditor({
           <Box sx={optional !== lesson.optional ? dirtySwitchSx : undefined}>
             <FormControlLabel
               control={
-                <Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />
+                <Switch
+                  checked={optional}
+                  onChange={(e) => {
+                    setUserTouchedMeta(true);
+                    setOptional(e.target.checked);
+                  }}
+                />
               }
               label={
                 <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
@@ -1076,7 +1105,10 @@ export default function LessonEditor({
                 <ModernTextField
                   select
                   value={rule}
-                  onChange={(e) => setCompletionRule(e.target.value)}
+                  onChange={(e) => {
+                    setUserTouchedMeta(true);
+                    setCompletionRule(e.target.value);
+                  }}
                   fullWidth
                   disabled={optional}
                   sx={rule !== lesson.completionRule ? dirtyFieldSx : undefined}
@@ -1100,7 +1132,10 @@ export default function LessonEditor({
                   <ModernTextField
                     type="number"
                     value={completionThreshold}
-                    onChange={(e) => setCompletionThreshold(e.target.value)}
+                    onChange={(e) => {
+                      setUserTouchedMeta(true);
+                      setCompletionThreshold(e.target.value);
+                    }}
                     placeholder={String(effectiveThreshold(rule, null))}
                     fullWidth
                     disabled={optional}
@@ -1121,7 +1156,10 @@ export default function LessonEditor({
                   control={
                     <Switch
                       checked={completionEnforced}
-                      onChange={(e) => setCompletionEnforced(e.target.checked)}
+                      onChange={(e) => {
+                        setUserTouchedMeta(true);
+                        setCompletionEnforced(e.target.checked);
+                      }}
                     />
                   }
                   label={

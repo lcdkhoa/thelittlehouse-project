@@ -213,6 +213,46 @@ describe("LessonEditor video duration (D-197)", () => {
     expect(await screen.findByDisplayValue("4")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
   });
+
+  it("does not nag about unsaved changes when only auto-duration filled the value", async () => {
+    const user = userEvent.setup();
+    stubStatus(250); // 4:10 → 4 min, and the lesson has never stored a duration
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: null }),
+    );
+    await screen.findByText("4:10"); // the Bunny length has landed
+
+    // The computed value is worth saving, so Save is live…
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: /^close$/i }));
+    // The drawer's exit transition unmounts asynchronously; wait it out so the
+    // breadcrumb behind it is no longer aria-hidden by the (still-closing) modal.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // …but the teacher changed nothing, so leaving must not be blocked.
+    await user.click(screen.getByRole("button", { name: "Module 1" }));
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+  });
+
+  it("still nags when the teacher actually edits the duration", async () => {
+    const user = userEvent.setup();
+    stubStatus(250);
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
+    );
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    // A stored estimate (estimatedMinutes: 4) starts auto-duration OFF (D-197),
+    // so the field is already editable — no switch toggle needed here.
+    const minutesField = screen.getByDisplayValue("4");
+    await user.clear(minutesField);
+    await user.type(minutesField, "12");
+    await user.click(screen.getByRole("button", { name: /^close$/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Module 1" }));
+    expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
+  });
 });
 
 describe("LessonEditor type switch keeps the upload (D-199)", () => {
