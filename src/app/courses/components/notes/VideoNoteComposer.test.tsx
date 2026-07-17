@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders, userEvent } from "../../../../../test/render";
-import VideoNoteComposer, { formatTimestamp } from "./VideoNoteComposer";
+import VideoNoteComposer from "./VideoNoteComposer";
 import type { PlayerControls } from "../VideoLessonPlayer";
 import type { CreateNoteInput, LessonNoteDto } from "./useLessonNotes";
 
@@ -53,25 +53,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("formatTimestamp", () => {
-  it.each([
-    [0, "0:00"],
-    [5, "0:05"],
-    [65, "1:05"],
-    [599, "9:59"],
-    [600, "10:00"],
-    // Past an hour the minutes zero-pad and an hours part appears.
-    [3670, "1:01:10"],
-    [3600, "1:00:00"],
-    [7325, "2:02:05"],
-  ])("formats %ss as %s", (sec, expected) => {
-    expect(formatTimestamp(sec)).toBe(expected);
-  });
-
-  it("floors fractional seconds rather than rounding up", () => {
-    expect(formatTimestamp(65.9)).toBe("1:05");
-  });
-});
+// formatTimestamp moved to src/utils/format-timestamp.ts — see its test there.
 
 describe("VideoNoteComposer — starting a draft", () => {
   it("disables the save-note button until the player hands over controls", () => {

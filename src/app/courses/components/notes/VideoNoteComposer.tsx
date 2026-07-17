@@ -7,17 +7,9 @@ import ModernChip from "@/components/ModernChip";
 import ModernTextField from "@/components/ModernTextField";
 import { PencilIcon, PlayIcon, StickyNoteIcon, TrashIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { formatTimestamp } from "@/utils/format-timestamp";
 import type { PlayerControls } from "../VideoLessonPlayer";
 import type { CreateNoteInput, LessonNoteDto } from "./useLessonNotes";
-
-/** 65 → "1:05"; 3670 → "1:01:10". */
-export function formatTimestamp(sec: number): string {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = Math.floor(sec % 60);
-  const mm = h > 0 ? String(m).padStart(2, "0") : String(m);
-  return `${h > 0 ? `${h}:` : ""}${mm}:${String(s).padStart(2, "0")}`;
-}
 
 /**
  * Coursera-style timestamped video notes (D-145). "Save a note" captures the
