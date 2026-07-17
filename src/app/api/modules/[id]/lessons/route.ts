@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { getModuleContext } from "@/lib/course-access";
-import { requireWithin } from "@/lib/entitlements";
+import { requireWithinForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { lessonCreateSchema } from "@/lib/validation";
@@ -24,14 +24,17 @@ export async function POST(req: NextRequest, { params }: Params) {
     await requirePermission(req, "create", "lesson", { courseId: ctx.courseId });
     const data = lessonCreateSchema.parse(await req.json());
 
-    // Assignment lessons are capped per course by the owner's plan (Phase 11,
-    // D-135). Count existing ASSIGNMENT lessons in the course; over the limit →
-    // FEATURE_LOCKED (upgrade modal). admin bypasses via the entitlement layer.
+    // Assignment lessons are capped per course by the OWNER's plan (Phase 11,
+    // D-135) — never the acting author's: an ACCEPTED co-teacher passes
+    // requirePermission, so gating on the actor would block a free co-teacher
+    // from adding assignments the Ultra owner paid for, and let an Ultra
+    // co-teacher exceed a Premium owner's cap (D-203). Count existing ASSIGNMENT
+    // lessons in the course; over the limit → FEATURE_LOCKED (upgrade modal).
     if (data.type === "ASSIGNMENT") {
       const used = await prisma.lesson.count({
         where: { module: { courseId: ctx.courseId }, type: "ASSIGNMENT" },
       });
-      await requireWithin(req, FEATURES.MAX_ASSIGNMENTS_PER_COURSE, used);
+      await requireWithinForTier(ctx.ownerTier, FEATURES.MAX_ASSIGNMENTS_PER_COURSE, used);
     }
 
     const created = await prisma.lesson.create({ data: { ...data, moduleId } });
