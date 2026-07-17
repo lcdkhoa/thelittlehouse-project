@@ -25,6 +25,7 @@
     "test:e2e:ui": "playwright test --ui",
     "typecheck": "tsc --noEmit",
     "test:features": "tsx scripts/check-feature-sync.ts",
+    "test:new-files": "tsx scripts/check-new-files-have-tests.ts",
     "test:cert-gen": "tsx --conditions=react-server scripts/check-cert-generator.ts",
     "test:apply": "tsx --env-file=.env.test scripts/test-apply-subscription.ts",
     "help:manifest": "tsx scripts/generate-help-image-exists.ts",
