@@ -4,6 +4,7 @@ import { FEATURES } from "@/configs/features";
 import { AuthError, requireAuth, type AuthUser } from "./auth";
 import { requireFeatureForTier } from "./entitlements";
 import { prisma } from "./prisma";
+import { effectiveTier } from "./subscription-core";
 import type { ProctorPolicy } from "./quiz-proctor";
 
 export type { ProctorPolicy };
@@ -25,16 +26,19 @@ export async function requireProctorOwner(
   const user = await requireAuth(req);
   const course = await prisma.course.findUnique({
     where: { id: courseId },
-    select: { ownerId: true, owner: { select: { tier: true } } },
+    select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
   });
   if (!course) throw new AuthError(403, "Course not found");
   const isOwner = course.ownerId === user.id;
   if (!isOwner && user.role !== "admin") {
     throw new AuthError(403, "You can only modify your own content");
   }
-  // Admin bypasses the tier check entirely.
+  // Admin bypasses the tier check entirely. Gate on the owner's EFFECTIVE tier —
+  // a paid tier that has expired (before the daily cron flips the column) reads
+  // as free, so an expired owner cannot re-enable proctoring.
   if (opts.gate && user.role !== "admin") {
-    await requireFeatureForTier(course.owner?.tier, FEATURES.QUIZ_PROCTORING);
+    const ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
+    await requireFeatureForTier(ownerTier, FEATURES.QUIZ_PROCTORING);
   }
   return { user, ownerId: course.ownerId };
 }

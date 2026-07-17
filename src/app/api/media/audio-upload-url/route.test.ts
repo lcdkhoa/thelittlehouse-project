@@ -85,6 +85,16 @@ describe("POST /api/media/audio-upload-url", () => {
     expect(getLimitForTier).toHaveBeenCalledWith("premium", "audio_upload_max_mb");
   });
 
+  it("resolves the cap on the owner's EFFECTIVE tier — an expired paid tier reads as free", async () => {
+    // Owner's `tier` column still says premium, but it expired before the daily
+    // cron flipped it. The cap must resolve on the effective tier (free).
+    asMock(prisma.course.findUnique).mockResolvedValue({
+      owner: { tier: "premium", tierExpiresAt: new Date("2020-01-01") },
+    });
+    await POST(req({ fileName: "a.mp3", contentType: "audio/mpeg", size: 1000, courseId: "c1" }));
+    expect(getLimitForTier).toHaveBeenCalledWith("free", "audio_upload_max_mb");
+  });
+
   it("404s when the course is not found", async () => {
     asMock(prisma.course.findUnique).mockResolvedValue(null);
     const res = await POST(
