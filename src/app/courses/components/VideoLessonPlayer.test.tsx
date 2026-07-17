@@ -16,6 +16,13 @@ vi.mock("hls.js", () => {
     static isSupported() {
       return true;
     }
+    // attachHls reads Events/DefaultConfig statics and picks a start level off
+    // `levels` on MANIFEST_PARSED — the stub must carry them or it throws.
+    static Events = { MANIFEST_PARSED: "hlsManifestParsed" };
+    static DefaultConfig = { loader: class {} };
+    levels: { height: number }[] = [];
+    currentLevel = -1;
+    on() {}
     loadSource() {}
     attachMedia() {}
     destroy() {}

@@ -89,6 +89,12 @@ export default defineConfig({
         test: {
           name: "dom",
           environment: "jsdom",
+          // Heavy MUI trees (the 300-row cyclic TimeWheel, CourseEditor,
+          // QuizEditor) take ~1-4s each on their own; under the full parallel
+          // run — more so with v8 coverage instrumentation — they blow the 5s
+          // default and fail as flaky timeouts. The work is real, not hung.
+          testTimeout: 20_000,
+          hookTimeout: 20_000,
           include: [
             "src/components/**/*.test.{ts,tsx}",
             "src/hooks/**/*.test.{ts,tsx}",

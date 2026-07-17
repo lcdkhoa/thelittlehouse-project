@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LESSON_TYPES } from "@/lib/validation";
 import { renderWithProviders } from "../../../test/render";
 import LessonTypeIcon, { LESSON_TYPE_META } from "./index";
 
@@ -23,7 +24,7 @@ describe("<LessonTypeIcon />", () => {
     expect(container.querySelector("div")).toBeNull();
   });
 
-  it("covers all five lesson types", () => {
-    expect(TYPES).toHaveLength(5);
+  it("covers every lesson type", () => {
+    expect(TYPES.slice().sort()).toEqual(LESSON_TYPES.slice().sort());
   });
 });
