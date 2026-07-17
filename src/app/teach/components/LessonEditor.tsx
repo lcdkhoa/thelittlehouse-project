@@ -567,21 +567,40 @@ export default function LessonEditor({
     }
   };
 
+  /**
+   * The uploaded video's real length in seconds. A fresh upload already carries
+   * it (the dialog polls Bunny until the encode finishes); a video picked from
+   * the reuse library does not, so read Bunny's encoded length from the status
+   * route. Never derive it from another lesson's `estimatedMinutes` — that's a
+   * teacher-editable guess, not the video's length (D-199).
+   */
+  const resolveVideoSeconds = async (result: MediaSourceResult): Promise<number | null> => {
+    if (typeof result.durationSec === "number" && result.durationSec > 0) return result.durationSec;
+    if (!result.bunnyVideoId) return null;
+    try {
+      const res = await fetch(`/api/media/video/${result.bunnyVideoId}/status`);
+      const json = await res.json();
+      const secs = json?.data?.durationSec;
+      return typeof secs === "number" && secs > 0 ? secs : null;
+    } catch {
+      return null;
+    }
+  };
+
   const handleVideoChange = async (result: MediaSourceResult) => {
     const newUrl = result.url;
     const newBunnyId = result.bunnyVideoId;
     setVideoUrl(newUrl);
     setBunnyVideoId(newBunnyId);
-    if (typeof result.durationSec === "number") setVideoSeconds(result.durationSec);
-    // If auto-duration is on, persist the freshly computed minutes with this same PATCH.
-    const autoMin =
-      autoDuration && typeof result.durationSec === "number"
-        ? Math.max(1, Math.round(result.durationSec / 60))
-        : null;
-    if (autoMin != null) setMinutes(String(autoMin));
     setBusy(true);
     setError(null);
     try {
+      const durationSec = await resolveVideoSeconds(result);
+      if (durationSec != null) setVideoSeconds(durationSec);
+      // If auto-duration is on, persist the freshly computed minutes with this same PATCH.
+      const autoMin =
+        autoDuration && durationSec != null ? Math.max(1, Math.round(durationSec / 60)) : null;
+      if (autoMin != null) setMinutes(String(autoMin));
       const res = await fetch(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },

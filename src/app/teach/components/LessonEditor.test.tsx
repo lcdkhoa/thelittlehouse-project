@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useEffect, type ComponentProps, type ReactNode } from "react";
+import { act, useEffect, type ComponentProps, type ReactNode } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
@@ -53,7 +53,18 @@ vi.mock("./QuizEditor", () => {
 vi.mock("./AssignmentConfigPanel", () => ({
   default: () => <div data-testid="assignment-config" />,
 }));
-vi.mock("@/components/Media/VideoUrlDialog", () => ({ default: () => null }));
+// Capture MediaSourceDialog's props so a test can drive `onSelect` the way the
+// upload / reuse flows do, without rendering the real upload machinery.
+const mediaDialogProps = vi.hoisted(() => {
+  const captured: { current: { onSelect: (r: unknown) => void } | null } = { current: null };
+  return Object.assign(() => captured.current!, { captured });
+});
+vi.mock("@/components/Media/MediaSourceDialog", () => ({
+  default: (props: { onSelect: (r: unknown) => void }) => {
+    mediaDialogProps.captured.current = props;
+    return <div data-testid="media-source-dialog" />;
+  },
+}));
 
 // hls.js is dynamically imported and needs MSE (absent in jsdom) — stub the
 // attach helper and assert the wiring instead. `isHlsUrl` stays real.
@@ -252,6 +263,32 @@ describe("LessonEditor video duration (D-197)", () => {
 
     await user.click(screen.getByRole("button", { name: "Module 1" }));
     expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
+  });
+
+  it("saves the real Bunny length when a video is reused, not a stale estimate", async () => {
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        String(url).includes("/status")
+          ? { success: true, data: { status: 4, finished: true, failed: false, durationSec: 1800 } }
+          : { success: true, data: {} },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    // A brand-new VIDEO lesson (auto-duration ON, nothing saved yet); the reuse
+    // picker hands over a video with NO duration — it must come from Bunny.
+    renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
+
+    const dialog = mediaDialogProps();
+    await act(async () => {
+      dialog.onSelect({ url: HLS, bunnyVideoId: "g" });
+    });
+
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
+    const body = JSON.parse((patch![1] as RequestInit).body as string);
+    expect(body.estimatedMinutes).toBe(30); // 1800s, not a hand-typed guess
   });
 });
 
