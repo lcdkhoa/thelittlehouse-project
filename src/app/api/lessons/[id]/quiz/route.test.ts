@@ -200,10 +200,7 @@ describe("PUT /api/lessons/[id]/quiz", () => {
   // free-tier co-teacher cannot save ANY edit to a quiz whose media the Ultra
   // owner already paid for — and, in reverse, an Ultra co-teacher could add
   // Ultra-only content to a Premium owner's course.
-  // PROVEN RED 2026-07-17, awaiting the owner's decision on which tier should
-  // decide an authoring capability — the course's (owner) or the author's (actor).
-  // Unskip when that is settled; do NOT delete.
-  it.skip("gates quiz media on the course OWNER's tier, not the editing co-teacher's", async () => {
+  it("gates quiz media on the course OWNER's tier, not the editing co-teacher's", async () => {
     mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "ultra" } as never);
     // A free-tier co-teacher is doing the editing.
     mockedRequirePermission.mockResolvedValue({

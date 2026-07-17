@@ -23,7 +23,7 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requirePermission: vi.fn() };
 });
 
-vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
+vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
 vi.mock("@/lib/course-access", () => ({ getCourseOwner: vi.fn() }));
 vi.mock("@/utils/get-course", () => ({
   serializeModule: (m: { passwordHash: string | null }) => {
@@ -34,11 +34,11 @@ vi.mock("@/utils/get-course", () => ({
 
 import { POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
-import { requireFeature } from "@/lib/entitlements";
+import { requireFeatureForTier } from "@/lib/entitlements";
 import { getCourseOwner } from "@/lib/course-access";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
-const mockedRequireFeature = vi.mocked(requireFeature);
+const mockedRequireFeature = vi.mocked(requireFeatureForTier);
 const mockedGetCourseOwner = vi.mocked(getCourseOwner);
 
 function makeReq(body?: unknown): NextRequest {
@@ -54,7 +54,7 @@ beforeEach(() => {
 
 describe("POST /api/courses/[id]/modules", () => {
   it("creates a module (no lock) and returns 201", async () => {
-    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher" } as never);
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher", ownerTier: "premium" } as never);
     mockedRequirePermission.mockResolvedValue(teacherCtx as never);
     prismaMock.module.create.mockResolvedValue({ id: "m1", passwordHash: null });
 
@@ -69,7 +69,7 @@ describe("POST /api/courses/[id]/modules", () => {
   });
 
   it("gates a password-locked module through module_access_lock", async () => {
-    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher" } as never);
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher", ownerTier: "premium" } as never);
     mockedRequirePermission.mockResolvedValue(teacherCtx as never);
     prismaMock.module.create.mockResolvedValue({ id: "m2", passwordHash: "hashed" });
 
@@ -86,7 +86,7 @@ describe("POST /api/courses/[id]/modules", () => {
   });
 
   it("returns 400 on an empty title (zod validation)", async () => {
-    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher" } as never);
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher", ownerTier: "premium" } as never);
     mockedRequirePermission.mockResolvedValue(teacherCtx as never);
 
     const res = await POST(makeReq({ title: "" }), params);
@@ -95,7 +95,7 @@ describe("POST /api/courses/[id]/modules", () => {
   });
 
   it("maps an AuthError from requirePermission to 403", async () => {
-    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher" } as never);
+    mockedGetCourseOwner.mockResolvedValue({ ownerId: "u-teacher", ownerTier: "premium" } as never);
     mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
 
     const res = await POST(makeReq({ title: "x" }), params);

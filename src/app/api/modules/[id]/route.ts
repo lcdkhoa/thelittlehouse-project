@@ -4,7 +4,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
-import { requireFeature } from "@/lib/entitlements";
+import { requireFeatureForTier } from "@/lib/entitlements";
 import { computeModuleLock } from "@/lib/module-gating";
 import { hashModulePassword } from "@/lib/module-password";
 import { prisma } from "@/lib/prisma";
@@ -79,7 +79,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       rest.availableFrom != null ||
       rest.availableUntil != null
     ) {
-      await requireFeature(req, FEATURES.MODULE_ACCESS_LOCK);
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.MODULE_ACCESS_LOCK);
     }
 
     const passwordData: Prisma.ModuleUpdateInput =

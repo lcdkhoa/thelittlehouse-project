@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
-import { requireFeature } from "@/lib/entitlements";
+import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { assignmentSchema } from "@/lib/validation";
@@ -46,8 +46,10 @@ export async function PUT(req: NextRequest, { params }: Params) {
     const data = assignmentSchema.parse(await req.json());
 
     if (data.rubric) {
-      // Attaching a rubric is a premium+ capability.
-      await requireFeature(req, FEATURES.GRADING_RUBRIC);
+      // Attaching a rubric is a premium+ capability, resolved on the course
+      // OWNER's tier — an ACCEPTED co-teacher passes requirePermission, and the
+      // owner's plan decides what their course may contain (D-203).
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.GRADING_RUBRIC);
       const sum = data.rubric.criteria.reduce((acc, c) => acc + c.maxPoints, 0);
       if (sum !== data.maxPoints) {
         return jsonError(400, "Rubric criteria points must sum to the assignment's max points");

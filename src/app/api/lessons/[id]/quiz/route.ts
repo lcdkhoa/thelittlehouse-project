@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
-import { requireFeature } from "@/lib/entitlements";
+import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { getProctorPolicy } from "@/lib/proctor-config";
@@ -161,22 +161,30 @@ export async function PUT(req: NextRequest, { params }: Params) {
       (data.poolSize != null && data.poolSize > 0) ||
       data.shuffleQuestions === true ||
       data.shuffleOptions === true;
-    if (usesRandom) await requireFeature(req, FEATURES.QUIZ_RANDOM_POOL);
+    // Every gate below resolves on the course OWNER's tier, never the acting
+    // author's (D-203): requirePermission admits an ACCEPTED co-teacher, so an
+    // actor gate blocked a free co-teacher from editing content the Ultra owner
+    // paid for, and let an Ultra co-teacher add Ultra-only content to a Premium
+    // owner's course. Admin bypasses inside requireFeatureForTier.
+    if (usesRandom) await requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_RANDOM_POOL);
 
     // Image/video on any question/answer/pair is premium+ (quiz_media). Only gate
     // when media is present; a media-free save (incl. clearing media) is free.
-    if (questionsUseMedia(data.questions)) await requireFeature(req, FEATURES.QUIZ_MEDIA);
+    if (questionsUseMedia(data.questions))
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.QUIZ_MEDIA);
 
     // Interactive chart questions are Ultra (interactive_chart, D-141). Only
     // gate when the payload contains a CHART question; a CHART-free save is free.
-    if (questionsUseChart(data.questions)) await requireFeature(req, FEATURES.INTERACTIVE_CHART);
+    if (questionsUseChart(data.questions))
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CHART);
 
     // Drag-and-drop classification (top-level or inside a group) is premium+
     // (interactive_classification, D-175); composite GROUP questions are premium+
     // (question_groups). Only gate when the payload actually contains them.
     if (questionsUseClassification(data.questions))
-      await requireFeature(req, FEATURES.INTERACTIVE_CLASSIFICATION);
-    if (questionsUseGroup(data.questions)) await requireFeature(req, FEATURES.QUESTION_GROUPS);
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CLASSIFICATION);
+    if (questionsUseGroup(data.questions))
+      await requireFeatureForTier(ctx.ownerTier, FEATURES.QUESTION_GROUPS);
 
     const examFields = {
       timeLimitSeconds:

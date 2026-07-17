@@ -28,19 +28,19 @@ vi.mock("@/lib/course-access", () => ({
   getLessonContext: vi.fn(),
 }));
 
-vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
+vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
 vi.mock("@/configs/features", () => ({ FEATURES: { GRADING_RUBRIC: "grading_rubric" } }));
 
 import { DELETE, GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
-import { requireFeature } from "@/lib/entitlements";
+import { requireFeatureForTier } from "@/lib/entitlements";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
-const mockedRequireFeature = vi.mocked(requireFeature);
+const mockedRequireFeature = vi.mocked(requireFeatureForTier);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -92,7 +92,7 @@ describe("GET /api/lessons/[id]/assignment", () => {
 
 describe("PUT /api/lessons/[id]/assignment", () => {
   it("upserts a config without a rubric (no feature gate)", async () => {
-    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
     mockedRequirePermission.mockResolvedValue({} as never);
     prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
 
@@ -105,7 +105,7 @@ describe("PUT /api/lessons/[id]/assignment", () => {
   });
 
   it("gates a rubric behind grading_rubric and validates the points sum", async () => {
-    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
     mockedRequirePermission.mockResolvedValue({} as never);
     prismaMock.assignment.upsert.mockResolvedValue({ id: "a1" });
 
@@ -123,7 +123,7 @@ describe("PUT /api/lessons/[id]/assignment", () => {
   });
 
   it("returns 400 when rubric criteria do not sum to maxPoints", async () => {
-    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
     mockedRequirePermission.mockResolvedValue({} as never);
 
     const res = await PUT(
@@ -140,7 +140,7 @@ describe("PUT /api/lessons/[id]/assignment", () => {
   });
 
   it("returns 400 on an empty submissionTypes (zod)", async () => {
-    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
     mockedRequirePermission.mockResolvedValue({} as never);
 
     const res = await PUT(makeReq({ maxPoints: 100, submissionTypes: [] }), params);
@@ -148,7 +148,7 @@ describe("PUT /api/lessons/[id]/assignment", () => {
   });
 
   it("maps an AuthError from requirePermission to 403", async () => {
-    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
     mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
 
     const res = await PUT(makeReq({ maxPoints: 100, submissionTypes: ["TEXT"] }), params);
@@ -158,7 +158,7 @@ describe("PUT /api/lessons/[id]/assignment", () => {
 
 describe("DELETE /api/lessons/[id]/assignment", () => {
   it("removes the assignment config (idempotent)", async () => {
-    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
     mockedRequirePermission.mockResolvedValue({} as never);
     prismaMock.assignment.deleteMany.mockResolvedValue({ count: 1 });
 
