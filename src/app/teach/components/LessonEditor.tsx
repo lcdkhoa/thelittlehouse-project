@@ -513,23 +513,34 @@ export default function LessonEditor({
     setBusy(true);
     setError(null);
     try {
+      // Media columns are only sent by the type that owns them. A type switch
+      // must OMIT them rather than null them: nulling `bunnyVideoId` reads to
+      // the server as "the video was replaced" and deletes the upload from
+      // Bunny for good. Omitted = untouched, so switching back restores it,
+      // and it stays listable in the reuse library (D-199).
+      const body: Record<string, unknown> = {
+        title,
+        type,
+        optional,
+        estimatedMinutes: minutes ? Number(minutes) : null,
+        sectionId: sectionId || null,
+        completionRule: rule,
+        completionThreshold:
+          ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
+        completionEnforced,
+      };
+      if (type === "VIDEO") {
+        body.videoUrl = videoUrl || null;
+        body.bunnyVideoId = bunnyVideoId;
+      }
+      if (type === "AUDIO") {
+        body.audioUrl = audioUrl || null;
+      }
+
       const res = await fetch(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          type,
-          optional,
-          estimatedMinutes: minutes ? Number(minutes) : null,
-          videoUrl: type === "VIDEO" ? videoUrl || null : null,
-          bunnyVideoId: type === "VIDEO" ? bunnyVideoId : null,
-          audioUrl: type === "AUDIO" ? audioUrl || null : null,
-          sectionId: sectionId || null,
-          completionRule: rule,
-          completionThreshold:
-            ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
-          completionEnforced,
-        }),
+        body: JSON.stringify(body),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));

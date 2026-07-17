@@ -175,6 +175,21 @@ describe("PATCH /api/lessons/[id]", () => {
     expect(mockedDeleteBunnyVideo).not.toHaveBeenCalled();
   });
 
+  it("does not delete the Bunny video when the lesson type switches away from VIDEO", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.findUnique.mockResolvedValue({ bunnyVideoId: "old" });
+    prismaMock.lesson.count.mockResolvedValue(0);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "READING" });
+
+    // Switching type is not "the teacher replaced the video" — the upload stays
+    // on Bunny so switching back restores it (D-199).
+    const res = await PATCH(makeReq({ type: "READING", bunnyVideoId: null }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedDeleteBunnyVideo).not.toHaveBeenCalled();
+  });
+
   it("refuses to un-enforce completion while the quiz is required (400)", async () => {
     mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
     mockedRequirePermission.mockResolvedValue({} as never);

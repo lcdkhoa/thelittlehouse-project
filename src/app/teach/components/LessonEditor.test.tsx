@@ -104,9 +104,7 @@ describe("LessonEditor video preview (D-194)", () => {
 
   it("shows a tidy source chip instead of the raw url, never leaking the token", async () => {
     renderVideo(SIGNED);
-    expect(
-      await screen.findByText("Uploaded", { selector: ".MuiChip-label" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Uploaded", { selector: ".MuiChip-label" })).toBeInTheDocument();
     expect(screen.queryByText(HLS)).not.toBeInTheDocument();
     expect(screen.queryByText(/token=TOK/)).not.toBeInTheDocument();
   });
@@ -194,6 +192,44 @@ describe("LessonEditor video duration (D-197)", () => {
     await user.click(screen.getByRole("switch", { name: /auto from video length/i }));
     expect(await screen.findByDisplayValue("4")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
+  });
+});
+
+describe("LessonEditor type switch keeps the upload (D-199)", () => {
+  const HLS = "https://vz-x.b-cdn.net/g/playlist.m3u8";
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("omits the video fields when switching type away from VIDEO", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        String(url).includes("/status")
+          ? { success: true, data: { status: 4, finished: true, failed: false, durationSec: 250 } }
+          : { success: true, data: {} },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
+    );
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+
+    // Switch the lesson type VIDEO → Reading (the type select is the first one).
+    await user.click(screen.getAllByRole("combobox")[0]);
+    await user.click(await screen.findByRole("option", { name: "Reading" }));
+    await user.click(screen.getByRole("button", { name: /save lesson details/i }));
+
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
+    expect(patch).toBeTruthy();
+    const body = JSON.parse((patch![1] as RequestInit).body as string);
+    expect(body.type).toBe("READING");
+    // Nulling either of these makes the server delete the Bunny upload.
+    expect(body).not.toHaveProperty("bunnyVideoId");
+    expect(body).not.toHaveProperty("videoUrl");
   });
 });
 

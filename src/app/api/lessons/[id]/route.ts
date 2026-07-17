@@ -44,7 +44,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!ctx) return jsonError(404, "Lesson not found");
 
     await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
-    const data = lessonUpdateSchema.parse(await req.json());
+    const rawBody = (await req.json()) as Record<string, unknown>;
+    const data = lessonUpdateSchema.parse(rawBody);
 
     // A required quiz forces completionEnforced=true (D-143): refuse to lower
     // it here while the quiz stays required, mirroring the quiz PUT clamp.
@@ -61,8 +62,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // Read the current Bunny video id so we can clean it up if this PATCH
     // replaces it with a new upload. Only touched when the body actually carries
     // `bunnyVideoId` — a title-only PATCH must never delete the video (D-193).
+    //
+    // A PATCH that switches the lesson *away* from VIDEO is never a replace
+    // either: the upload stays on Bunny (and attached to the row) so switching
+    // back restores it, and it stays listable in the reuse library (D-199).
+    // Checked against the raw body, not `data`: the schema's `type` field
+    // carries `.default("READING")`, so `.partial()` still fills it in even
+    // when the caller omitted the key — `data.type` is never `undefined`.
+    const leavingVideo = "type" in rawBody && data.type !== "VIDEO";
     const existing =
-      data.bunnyVideoId !== undefined
+      data.bunnyVideoId !== undefined && !leavingVideo
         ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
         : null;
 
