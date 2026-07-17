@@ -517,3 +517,18 @@ describe("LessonEditor passing score ownership (D-199)", () => {
     expect(screen.getByText("Saved with the quiz below.")).toBeInTheDocument();
   });
 });
+
+describe("LessonEditor numeric validation (D-199)", () => {
+  it("blocks Save and marks the field when the duration isn't a positive integer", async () => {
+    const user = userEvent.setup();
+    renderEditor(lessonFixture({ type: "READING", estimatedMinutes: 10 }));
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+
+    const minutesField = screen.getByDisplayValue("10");
+    await user.clear(minutesField);
+    await user.type(minutesField, "0");
+
+    expect(screen.getByText("Enter a whole number greater than 0.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeDisabled();
+  });
+});

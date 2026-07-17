@@ -1692,6 +1692,9 @@ export const en: Messages = {
         completionEnforcedLocked:
           "This lesson has must-answer-correctly questions, so completion is always enforced. Turn off the quiz's required toggle to change this.",
       },
+      validation: {
+        positiveInt: "Enter a whole number greater than 0.",
+      },
       deleteConfirm: "Delete lesson “{title}”?",
       deleteButton: "Delete lesson",
       deleted: "Lesson deleted",

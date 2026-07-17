@@ -79,6 +79,12 @@ import QuizEditor from "./QuizEditor";
 const AUTO_DURATION_TYPES = new Set(["READING", "VIDEO", "AUDIO"]);
 const isAutoDurationType = (t: string) => AUTO_DURATION_TYPES.has(t);
 
+/** True for a string that parses as a positive integer — the API's zod rule. */
+const isPositiveInt = (value: string) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0;
+};
+
 interface LessonData {
   id: string;
   title: string;
@@ -504,6 +510,18 @@ export default function LessonEditor({
   // Unsaved metadata, whatever produced it → drives the Save button.
   const metaDirty = changedCount > 0;
 
+  // The API takes a positive int for both numbers; a 0 / negative / decimal used
+  // to bounce back as a generic 400 banner with nothing marked (D-199).
+  const minutesError =
+    minutes.trim() !== "" && !isPositiveInt(minutes)
+      ? t("teach.lesson.validation.positiveInt")
+      : null;
+  const thresholdError =
+    completionThreshold.trim() !== "" && !isPositiveInt(completionThreshold)
+      ? t("teach.lesson.validation.positiveInt")
+      : null;
+  const metaValid = !minutesError && !thresholdError;
+
   // Either the content editor, the assignment config, or *teacher-made* metadata
   // edits have unsaved changes → drives the unload/leave guard and the badge.
   const dirty = contentDirty || configDirty || (metaDirty && userTouchedMeta);
@@ -876,7 +894,7 @@ export default function LessonEditor({
               <ModernButton
                 buttonVariant="primary"
                 onClick={saveMeta}
-                disabled={busy || !metaDirty}
+                disabled={busy || !metaDirty || !metaValid}
               >
                 {t("teach.lesson.saveMeta")}
               </ModernButton>
@@ -934,6 +952,8 @@ export default function LessonEditor({
                 }}
                 fullWidth
                 disabled={autoDuration && canAutoDuration}
+                error={!!minutesError}
+                helperText={minutesError ?? undefined}
                 sx={
                   (minutes ? Number(minutes) : null) !== lesson.estimatedMinutes
                     ? dirtyFieldSx
@@ -1158,6 +1178,8 @@ export default function LessonEditor({
                     placeholder={String(effectiveThreshold(rule, null))}
                     fullWidth
                     disabled={optional}
+                    error={!!thresholdError}
+                    helperText={thresholdError ?? undefined}
                     sx={
                       (completionThreshold ? Number(completionThreshold) : null) !==
                       lesson.completionThreshold

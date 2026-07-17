@@ -1676,6 +1676,9 @@ export const vi = {
         completionEnforcedLocked:
           "Bài học này chứa các câu hỏi bắt buộc nên tiêu chí hoàn thành luôn được kích hoạt. Hãy tắt tùy chọn bắt buộc trong câu hỏi nếu muốn thay đổi.",
       },
+      validation: {
+        positiveInt: "Nhập một số nguyên lớn hơn 0.",
+      },
       deleteConfirm: "Bạn muốn xóa bài học “{title}”?",
       deleteButton: "Xóa bài học",
       deleted: "Đã xóa bài học",
