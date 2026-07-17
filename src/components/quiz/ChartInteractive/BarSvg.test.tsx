@@ -35,13 +35,7 @@ describe("BarSvg", () => {
   it("shows '?' for an unlabeled part", () => {
     const unlabeled: SvgPart[] = [{ label: null, values: [10], color: "#123456", state: null }];
     const { container } = render(
-      <BarSvg
-        {...common}
-        parts={unlabeled}
-        editable={false}
-        onMatrix={vi.fn()}
-        expected={null}
-      />,
+      <BarSvg {...common} parts={unlabeled} editable={false} onMatrix={vi.fn()} expected={null} />,
     );
     expect(container.textContent).toContain("?");
   });
@@ -129,16 +123,13 @@ describe("BarSvg", () => {
       <BarSvg {...common} parts={parts()} editable onMatrix={onMatrix} expected={null} />,
     );
     const svg = container.querySelector("svg") as SVGSVGElement;
-    svg.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, width: 400, height: 220 }) as DOMRect;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 220 }) as DOMRect;
     const handle = container.querySelectorAll('[role="slider"]')[0] as SVGGElement;
     (handle as unknown as { setPointerCapture?: () => void }).setPointerCapture = vi.fn();
     handle.dispatchEvent(
       new PointerEvent("pointerdown", { bubbles: true, clientX: 60, clientY: 100 }),
     );
-    svg.dispatchEvent(
-      new PointerEvent("pointermove", { bubbles: true, clientX: 60, clientY: 20 }),
-    );
+    svg.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 60, clientY: 20 }));
     expect(onMatrix).toHaveBeenCalled();
     svg.dispatchEvent(new PointerEvent("pointerleave", { bubbles: true }));
   });

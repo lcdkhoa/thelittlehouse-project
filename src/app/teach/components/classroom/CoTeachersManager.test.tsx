@@ -44,9 +44,7 @@ afterEach(() => {
 describe("CoTeachersManager owner-only invariant", () => {
   it("does not render the invite form or fetch data for a non-owner", async () => {
     renderPanel({ isOwner: false });
-    expect(
-      screen.getByText("Only the course owner can manage co-teachers."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Only the course owner can manage co-teachers.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Teacher's email")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Invite" })).not.toBeInTheDocument();
     // The list load is also gated on isOwner — no request should fire.

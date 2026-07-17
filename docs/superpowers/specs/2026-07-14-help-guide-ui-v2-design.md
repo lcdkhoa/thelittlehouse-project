@@ -44,7 +44,7 @@ carried over. Every color, radius, shadow and font in the new UI resolves throug
 active theme skin (`theme.palette.*`, `var(--font-display)`), so `/help` re-skins with the
 rest of the app.
 
-**Signature element:** each step's screenshot sits in an *app-window frame* — a rounded
+**Signature element:** each step's screenshot sits in an _app-window frame_ — a rounded
 surface with a hairline border and a slim top bar carrying three muted dots. It says "this
 is the screen you are about to see" without a word of copy, and it is the one decorative
 move on the page. Everything else (rail, TOC, pager) stays quiet.
@@ -97,7 +97,7 @@ Two new build-time readers, both pure Node/`fs` in a `"server-only"` module. Exi
 **`getHelpSearchIndex(): HelpSearchEntry[]`** — the search corpus.
 
 - One entry per (group, H2 section, locale): `{ slug, sectionId, groupTitle, sectionTitle,
-  text, locale }`, where `text` is the section body stripped of JSX tags and MDX syntax to
+text, locale }`, where `text` is the section body stripped of JSX tags and MDX syntax to
   plain prose.
 - Built at build time, passed to the client as plain JSON through the layout. Expect
   ~30–50KB — acceptable for a docs surface, and it is static so it caches.
@@ -107,7 +107,7 @@ Two new build-time readers, both pure Node/`fs` in a `"server-only"` module. Exi
 Fixed rail. Search box on top, then categories → groups → H2 sections. The group matching
 the current route is expanded; others collapse. Section links navigate to
 `/help/<slug>#<sectionId>`. Active group and active section both get a state treatment
-(pill + accent rail), driven by `usePathname()`; the active *section* also tracks scroll
+(pill + accent rail), driven by `usePathname()`; the active _section_ also tracks scroll
 position, reusing the observer that already exists in `HelpTableOfContents`.
 
 Below `md` the rail is hidden and `HelpMobileNav` renders it as a left drawer (upgraded

@@ -29,9 +29,7 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, numb
   const videoIds = assets
     .filter((a) => a.kind === "VIDEO" && a.bunnyVideoId)
     .map((a) => a.bunnyVideoId as string);
-  const audioUrls = assets
-    .filter((a) => a.kind === "AUDIO" && a.url)
-    .map((a) => a.url as string);
+  const audioUrls = assets.filter((a) => a.kind === "AUDIO" && a.url).map((a) => a.url as string);
 
   if (videoIds.length) {
     const rows = await prisma.lesson.groupBy({
@@ -75,7 +73,10 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, numb
       }),
     ]);
     const tally = new Map<string, number>();
-    const add = (rows: Array<Record<string, unknown> & { _count: { _all: number } }>, keyField: string) => {
+    const add = (
+      rows: Array<Record<string, unknown> & { _count: { _all: number } }>,
+      keyField: string,
+    ) => {
       for (const r of rows) {
         const key = r[keyField] as string | null;
         if (key) tally.set(key, (tally.get(key) ?? 0) + r._count._all);

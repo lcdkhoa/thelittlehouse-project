@@ -26,15 +26,18 @@
 ### Task 1: Schema — AUDIO lesson type, `Lesson.audioUrl`, AUDIO media kind
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (`enum LessonType` ~line 305; `model Lesson` ~line 731; `enum QuizMediaKind` ~line 346)
 - Create: `prisma/migrations/20260716120000_audio_lessons/migration.sql`
 
 **Interfaces:**
+
 - Produces: `LessonType.AUDIO`, `Lesson.audioUrl String?`, `QuizMediaKind.AUDIO` — consumed by every later task.
 
 - [ ] **Step 1: Add the enum values and column to `schema.prisma`**
 
 In `enum LessonType`:
+
 ```prisma
 enum LessonType {
   READING
@@ -47,9 +50,11 @@ enum LessonType {
   @@schema("littlehouse")
 }
 ```
+
 (Keep the existing `@@schema` line if present; only add `AUDIO`.)
 
 In `enum QuizMediaKind`, add `AUDIO`:
+
 ```prisma
 enum QuizMediaKind {
   IMAGE
@@ -61,6 +66,7 @@ enum QuizMediaKind {
 ```
 
 In `model Lesson`, add `audioUrl` right after `videoUrl` (line 731) and update the comment:
+
 ```prisma
   // VIDEO lessons: external/uploaded URL. READING bodies live in R2 (block JSON).
   videoUrl         String?
@@ -69,6 +75,7 @@ In `model Lesson`, add `audioUrl` right after `videoUrl` (line 731) and update t
 ```
 
 Also extend the completion-rule doc comment block above `completionRule` to add:
+
 ```prisma
   //   AUDIO:      MANUAL | WATCH_END   (+ optional in-audio quiz checkpoints)
 ```
@@ -76,6 +83,7 @@ Also extend the completion-rule doc comment block above `completionRule` to add:
 - [ ] **Step 2: Hand-author the migration SQL**
 
 Create `prisma/migrations/20260716120000_audio_lessons/migration.sql`:
+
 ```sql
 -- Add AUDIO to the lesson type + quiz media kind enums, and Lesson.audioUrl.
 ALTER TYPE "littlehouse"."LessonType" ADD VALUE IF NOT EXISTS 'AUDIO';
@@ -83,6 +91,7 @@ ALTER TYPE "littlehouse"."QuizMediaKind" ADD VALUE IF NOT EXISTS 'AUDIO';
 
 ALTER TABLE "littlehouse"."lessons" ADD COLUMN IF NOT EXISTS "audioUrl" TEXT;
 ```
+
 > Note: `ALTER TYPE … ADD VALUE` cannot run inside a transaction with other statements on some Postgres versions. If `db:migrate:deploy` errors on the mixed file, split into two migration folders — one per `ALTER TYPE`, then one for the column. Verify the exact enum type name against the `_init` migration (schema-qualified `"littlehouse"."LessonType"`).
 
 - [ ] **Step 3: Apply the migration and regenerate the client**
@@ -91,6 +100,7 @@ Run: `npm run db:migrate:deploy && npm run db:generate`
 Expected: migration applied, Prisma client regenerated with `audioUrl` and the new enum members.
 
 - [ ] **Step 4: Commit**
+
 ```bash
 git add prisma/schema.prisma prisma/migrations/20260716120000_audio_lessons
 git commit -m "feat(db): AUDIO lesson type, Lesson.audioUrl, AUDIO quiz media kind"
@@ -101,17 +111,20 @@ git commit -m "feat(db): AUDIO lesson type, Lesson.audioUrl, AUDIO quiz media ki
 ### Task 2: Feature `audio_upload_max_mb` (registry + seed + i18n + sync)
 
 **Files:**
+
 - Modify: `src/configs/features.ts` (`FEATURE_REGISTRY`, after `course_backup_restore` ~line 257)
 - Modify: `prisma/seed-content/plans.ts` (`SEED_FEATURES` array; `SEED_MATRIX` free/premium/ultra)
 - Modify: `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts` (`features.names.*`)
 - Test: `npm run test:features`
 
 **Interfaces:**
+
 - Produces: `FEATURES.AUDIO_UPLOAD_MAX_MB === "audio_upload_max_mb"` (number feature, default 10) — consumed by Tasks 4 and 9/11 for the size cap.
 
 - [ ] **Step 1: Add the feature to the registry**
 
 In `src/configs/features.ts`, add before the closing `} as const satisfies …`:
+
 ```ts
   // Max size (MB) of a single audio file a teacher may upload for an AUDIO
   // lesson or a quiz audio attachment (D-192). free 10 / premium 50 / ultra 200.
@@ -129,6 +142,7 @@ In `src/configs/features.ts`, add before the closing `} as const satisfies …`:
 - [ ] **Step 2: Seed the feature row + per-plan values**
 
 In `prisma/seed-content/plans.ts`, append to `SEED_FEATURES` (use the next `order` value after the current max):
+
 ```ts
   {
     key: "audio_upload_max_mb",
@@ -141,9 +155,11 @@ In `prisma/seed-content/plans.ts`, append to `SEED_FEATURES` (use the next `orde
     unit: "MB",
   },
 ```
+
 > If `order: 30` collides with an existing entry, use `max(existing order) + 1`.
 
 Add to `SEED_MATRIX`:
+
 ```ts
 // free:
     audio_upload_max_mb: { enabled: true, value: "10" },
@@ -156,10 +172,13 @@ Add to `SEED_MATRIX`:
 - [ ] **Step 3: Add the i18n display name**
 
 In `src/i18n/messages/vi.ts`, in the `features.names` object (near line 2157):
+
 ```ts
       audio_upload_max_mb: "Dung lượng tối đa mỗi file audio tải lên",
 ```
+
 In `src/i18n/messages/en.ts`, the matching `features.names` entry:
+
 ```ts
       audio_upload_max_mb: "Max size per uploaded audio file",
 ```
@@ -175,6 +194,7 @@ Run: `npm run db:seed`
 Expected: seed completes; `planFeature` rows for `audio_upload_max_mb` upserted.
 
 - [ ] **Step 6: Commit**
+
 ```bash
 git add src/configs/features.ts prisma/seed-content/plans.ts src/i18n/messages/vi.ts src/i18n/messages/en.ts
 git commit -m "feat(entitlements): audio_upload_max_mb (free 10 / premium 50 / ultra 200)"
@@ -185,11 +205,13 @@ git commit -m "feat(entitlements): audio_upload_max_mb (free 10 / premium 50 / u
 ### Task 3: R2 presign + public-URL helpers
 
 **Files:**
+
 - Modify: `src/utils/cloudflare-bucket.ts` (add helpers + import presigner)
 - Modify: `.env.sample` (document `CLOUDFLARE_R2_PUBLIC_URL`)
 - Test: `src/utils/cloudflare-bucket.test.ts` (create)
 
 **Interfaces:**
+
 - Produces:
   - `presignAudioPut(key: string, contentType: string): Promise<string>` — presigned PUT URL (600s expiry).
   - `publicUrlFor(key: string): string` — public GET URL from `CLOUDFLARE_R2_PUBLIC_URL`.
@@ -199,6 +221,7 @@ git commit -m "feat(entitlements): audio_upload_max_mb (free 10 / premium 50 / u
 - [ ] **Step 1: Write the failing test**
 
 Create `src/utils/cloudflare-bucket.test.ts`:
+
 ```ts
 import { describe, it, expect, beforeEach } from "vitest";
 import { publicUrlFor, buildAudioKey } from "./cloudflare-bucket";
@@ -234,14 +257,17 @@ Expected: FAIL — `publicUrlFor` / `buildAudioKey` not exported.
 - [ ] **Step 3: Implement the helpers**
 
 In `src/utils/cloudflare-bucket.ts`, add at the top with the other imports:
+
 ```ts
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { createId } from "@paralleldrive/cuid2";
 ```
+
 > If `@paralleldrive/cuid2` is not a dependency, generate the id with `crypto.randomUUID().replace(/-/g, "")` instead — no new dependency.
 
 Append these exports:
+
 ```ts
 /** Public base for browser-fetchable media (audio). Cloudflare-fronted → free egress. */
 function requirePublicBase(): string {
@@ -282,6 +308,7 @@ Expected: PASS (3 tests).
 - [ ] **Step 5: Document the env var**
 
 In `.env.sample`, in the Cloudflare R2 section, add:
+
 ```
 # Public (Cloudflare-fronted) R2 domain that serves uploaded audio to browsers.
 # e.g. https://media.yourdomain.com  (must map to the same R2 bucket).
@@ -289,6 +316,7 @@ CLOUDFLARE_R2_PUBLIC_URL=
 ```
 
 - [ ] **Step 6: Commit**
+
 ```bash
 git add src/utils/cloudflare-bucket.ts src/utils/cloudflare-bucket.test.ts .env.sample
 git commit -m "feat(r2): presignAudioPut + publicUrlFor + buildAudioKey helpers"
@@ -299,16 +327,19 @@ git commit -m "feat(r2): presignAudioPut + publicUrlFor + buildAudioKey helpers"
 ### Task 4: Upload route `POST /api/media/audio-upload-url`
 
 **Files:**
+
 - Create: `src/app/api/media/audio-upload-url/route.ts`
 - Test: `src/app/api/media/audio-upload-url/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `requireAuth` (`src/lib/auth`), `getLimit`/`getLimitForTier` (`src/lib/entitlements`), `presignAudioPut`/`publicUrlFor`/`buildAudioKey` (Task 3), `jsonOk`/`jsonError`/`handleApiError` (`src/lib/api-helpers`).
 - Produces: `POST` accepting `{ fileName, contentType, size, courseId? }` → `{ uploadUrl, publicUrl, key }`. Consumed by Tasks 9 (lesson editor) and 11 (quiz editor).
 
 - [ ] **Step 1: Write the failing test**
 
 Create `src/app/api/media/audio-upload-url/route.test.ts`:
+
 ```ts
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
@@ -340,13 +371,21 @@ const req = (body: unknown) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  (requireAuth as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", role: "teacher", tier: "free" });
+  (requireAuth as ReturnType<typeof vi.fn>).mockResolvedValue({
+    id: "u1",
+    role: "teacher",
+    tier: "free",
+  });
   (getLimit as ReturnType<typeof vi.fn>).mockResolvedValue(10);
 });
 
 describe("POST /api/media/audio-upload-url", () => {
   it("rejects students", async () => {
-    (requireAuth as ReturnType<typeof vi.fn>).mockResolvedValue({ id: "u1", role: "student", tier: "free" });
+    (requireAuth as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: "u1",
+      role: "student",
+      tier: "free",
+    });
     const res = await POST(req({ fileName: "a.mp3", contentType: "audio/mpeg", size: 1000 }));
     expect(res.status).toBe(403);
   });
@@ -357,12 +396,16 @@ describe("POST /api/media/audio-upload-url", () => {
   });
 
   it("rejects a file over the tier cap", async () => {
-    const res = await POST(req({ fileName: "a.mp3", contentType: "audio/mpeg", size: 11 * 1024 * 1024 }));
+    const res = await POST(
+      req({ fileName: "a.mp3", contentType: "audio/mpeg", size: 11 * 1024 * 1024 }),
+    );
     expect(res.status).toBe(413);
   });
 
   it("returns a presigned url for a valid request", async () => {
-    const res = await POST(req({ fileName: "a.mp3", contentType: "audio/mpeg", size: 5 * 1024 * 1024 }));
+    const res = await POST(
+      req({ fileName: "a.mp3", contentType: "audio/mpeg", size: 5 * 1024 * 1024 }),
+    );
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.data.uploadUrl).toContain("PUT");
@@ -379,6 +422,7 @@ Expected: FAIL — `./route` has no `POST` export.
 - [ ] **Step 3: Implement the route**
 
 Create `src/app/api/media/audio-upload-url/route.ts`:
+
 ```ts
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -449,6 +493,7 @@ export async function POST(req: NextRequest) {
   }
 }
 ```
+
 > Verify the `Course` model's owner relation field name (`owner` vs `user`/`teacher`) against `prisma/schema.prisma` and adjust the `select`. If the owner is stored as `ownerId` with a relation named differently, match it.
 
 - [ ] **Step 4: Run the test to confirm it passes**
@@ -457,6 +502,7 @@ Run: `npx vitest run src/app/api/media/audio-upload-url/route.test.ts`
 Expected: PASS (4 tests).
 
 - [ ] **Step 5: Commit**
+
 ```bash
 git add src/app/api/media/audio-upload-url
 git commit -m "feat(api): POST /api/media/audio-upload-url (presigned R2 audio upload, size-capped)"
@@ -467,15 +513,18 @@ git commit -m "feat(api): POST /api/media/audio-upload-url (presigned R2 audio u
 ### Task 5: Validation schemas — AUDIO lesson type, `audioUrl`, AUDIO media kind
 
 **Files:**
+
 - Modify: `src/lib/validation.ts` (`LESSON_TYPES` line 118, lesson schema `videoUrl` line 166, `MEDIA_KINDS` line 216)
 - Test: `src/lib/validation.test.ts` (append cases)
 
 **Interfaces:**
+
 - Produces: `LESSON_TYPES` includes `"AUDIO"`; lesson schema accepts `audioUrl`; `MEDIA_KINDS` includes `"AUDIO"`. Consumed by the lesson/quiz write routes and the editors.
 
 - [ ] **Step 1: Write the failing test**
 
 Append to `src/lib/validation.test.ts`:
+
 ```ts
 import { LESSON_TYPES, MEDIA_KINDS } from "./validation";
 
@@ -488,6 +537,7 @@ describe("audio validation (D-192)", () => {
   });
 });
 ```
+
 > If `LESSON_TYPES`/`MEDIA_KINDS` are already imported at the top of the test file, drop the duplicate import.
 
 - [ ] **Step 2: Run it to confirm it fails**
@@ -498,14 +548,26 @@ Expected: FAIL — AUDIO not in the arrays.
 - [ ] **Step 3: Update the schemas**
 
 `src/lib/validation.ts` line 118:
+
 ```ts
-export const LESSON_TYPES = ["READING", "VIDEO", "AUDIO", "QUIZ", "DISCUSSION", "ASSIGNMENT"] as const;
+export const LESSON_TYPES = [
+  "READING",
+  "VIDEO",
+  "AUDIO",
+  "QUIZ",
+  "DISCUSSION",
+  "ASSIGNMENT",
+] as const;
 ```
+
 Line 216:
+
 ```ts
 export const MEDIA_KINDS = ["IMAGE", "VIDEO", "AUDIO"] as const;
 ```
+
 After the `videoUrl` field (line 166) in the lesson schema, add:
+
 ```ts
   audioUrl: z.string().trim().url().nullable().optional(),
 ```
@@ -522,6 +584,7 @@ Search the lesson create/update route for `videoUrl` (`src/app/api/lessons/route
 Run: `npm run lint` — Expected: no new errors.
 
 - [ ] **Step 6: Commit**
+
 ```bash
 git add src/lib/validation.ts src/lib/validation.test.ts src/app/api/lessons
 git commit -m "feat(validation): AUDIO lesson type, audioUrl, AUDIO media kind"
@@ -532,16 +595,19 @@ git commit -m "feat(validation): AUDIO lesson type, audioUrl, AUDIO media kind"
 ### Task 6: `VideoLessonPlayer` audio render branch
 
 **Files:**
+
 - Modify: `src/app/courses/components/VideoLessonPlayer.tsx`
 - Test: `src/app/courses/components/VideoLessonPlayer.test.tsx` (append)
 
 **Interfaces:**
+
 - Consumes: existing `VideoLessonPlayer` props.
 - Produces: a new optional prop `mediaTag?: "video" | "audio"` (default `"video"`). When `"audio"`, the player renders an `<audio>` element wired to the same `Controller`, reusing all tick/checkpoint/anti-seek logic. Consumed by Task 8 (LessonPane).
 
 - [ ] **Step 1: Write the failing test**
 
 Append to `src/app/courses/components/VideoLessonPlayer.test.tsx`:
+
 ```ts
 it("renders an <audio> element when mediaTag=audio", () => {
   const { container } = render(
@@ -562,6 +628,7 @@ it("renders an <audio> element when mediaTag=audio", () => {
   expect(container.querySelector("video")).toBeNull();
 });
 ```
+
 > Match the existing test file's `render` import and any `fetch` mock setup (the component fetches `/api/lessons/:id/quiz` on mount — reuse the file's existing mock).
 
 - [ ] **Step 2: Run it to confirm it fails**
@@ -572,21 +639,26 @@ Expected: FAIL — no `<audio>` rendered / `mediaTag` unknown.
 - [ ] **Step 3: Add the `mediaTag` prop and treat audio like `direct`**
 
 In the props type (after `preview: boolean;`), add:
+
 ```ts
   /** Render an <audio> element instead of <video> (AUDIO lessons). Default "video". */
   mediaTag?: "video" | "audio";
 ```
+
 In the destructure, add `mediaTag = "video",`.
 
 `kindOf` currently returns `youtube | vimeo | direct`. Force audio to the direct-media path:
+
 ```ts
 const kind: VideoKind = mediaTag === "audio" ? "direct" : kindOf(url);
 ```
+
 (Replace the existing `const kind = kindOf(url);` at line 205.)
 
 - [ ] **Step 4: Render `<audio>` in the direct branch**
 
 At the render (line 929), the `kind === "direct"` branch renders `<Box component="video" …>`. Change it to switch the element by `mediaTag`, keeping the SAME `ref`, event handlers, `controls`, `preload`, and `src`:
+
 ```tsx
 {kind === "direct" ? (
   <Box
@@ -619,6 +691,7 @@ At the render (line 929), the `kind === "direct"` branch renders `<Box component
   />
 ) : ( /* …existing iframe host branch unchanged… */ )}
 ```
+
 > `videoRef` is typed `HTMLVideoElement | null`. Widen it to `HTMLMediaElement | null` (both `<video>` and `<audio>` are `HTMLMediaElement`, so `currentTime`/`duration`/`play`/`pause` all resolve). Update the `useRef<HTMLVideoElement | null>(null)` at line 216 to `useRef<HTMLMediaElement | null>(null)`.
 
 - [ ] **Step 5: Run the test to confirm it passes**
@@ -627,6 +700,7 @@ Run: `npx vitest run src/app/courses/components/VideoLessonPlayer.test.tsx -t "a
 Expected: PASS.
 
 - [ ] **Step 6: Commit**
+
 ```bash
 git add src/app/courses/components/VideoLessonPlayer.tsx src/app/courses/components/VideoLessonPlayer.test.tsx
 git commit -m "feat(player): audio render branch in VideoLessonPlayer (reuses checkpoint/anti-seek engine)"
@@ -637,17 +711,20 @@ git commit -m "feat(player): audio render branch in VideoLessonPlayer (reuses ch
 ### Task 7: Audio controls — playback speed + A-B loop
 
 **Files:**
+
 - Create: `src/app/courses/components/AudioControls.tsx`
 - Modify: `src/app/courses/components/VideoLessonPlayer.tsx` (render `AudioControls` when `mediaTag==="audio"`; enforce the A-B loop in `tick`)
 - Modify: `src/i18n/messages/vi.ts` + `en.ts` (`courses.audio.*`)
 - Test: `src/app/courses/components/AudioControls.test.tsx`
 
 **Interfaces:**
+
 - Produces: `AudioControls` — a control strip taking `{ getTime, seekTo, setRate, loop, onSetA, onSetB, onClearLoop, t }`. The parent owns loop A/B state (so `tick` can read it via a ref) and passes it down.
 
 - [ ] **Step 1: Write the failing test**
 
 Create `src/app/courses/components/AudioControls.test.tsx`:
+
 ```tsx
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
@@ -702,6 +779,7 @@ Expected: FAIL — `./AudioControls` not found.
 - [ ] **Step 3: Implement `AudioControls`**
 
 Create `src/app/courses/components/AudioControls.tsx`:
+
 ```tsx
 "use client";
 
@@ -756,12 +834,7 @@ export default function AudioControls({
           {t("courses.audio.speed")}
         </Typography>
         {SPEEDS.map((s) => (
-          <ModernButton
-            key={s}
-            size="small"
-            buttonVariant="secondary"
-            onClick={() => setRate(s)}
-          >
+          <ModernButton key={s} size="small" buttonVariant="secondary" onClick={() => setRate(s)}>
             {`${s}×`}
           </ModernButton>
         ))}
@@ -798,11 +871,13 @@ export default function AudioControls({
   );
 }
 ```
+
 > Confirm `TFn` is exported from `@/contexts/LocaleContext` (LessonPane imports a `TFn` type); if it lives elsewhere, import from the same place LessonPane does.
 
 - [ ] **Step 4: Wire it into `VideoLessonPlayer`**
 
 In `VideoLessonPlayer.tsx`, add loop state + a ref near the other refs:
+
 ```ts
 const [abLoop, setAbLoop] = useState<import("./AudioControls").AbLoop | null>(null);
 const abLoopRef = useRef(abLoop);
@@ -810,7 +885,9 @@ useEffect(() => {
   abLoopRef.current = abLoop;
 }, [abLoop]);
 ```
+
 In `tick`, at the very top (after reading `qs`), enforce the loop before anything else:
+
 ```ts
 const loop = abLoopRef.current;
 if (loop && loop.b != null && time >= loop.b) {
@@ -819,28 +896,34 @@ if (loop && loop.b != null && time >= loop.b) {
   return; // backward seek to A — never counts as forward progress
 }
 ```
+
 Render the controls under the media element, only for audio:
+
 ```tsx
-{mediaTag === "audio" && controllerRef.current ? (
-  <AudioControls
-    getTime={() => controllerRef.current?.getTime() ?? 0}
-    seekTo={(s) => controllerRef.current?.seekTo(s)}
-    setRate={(r) => {
-      if (videoRef.current) videoRef.current.playbackRate = r;
-    }}
-    loop={abLoop}
-    onSetA={(a) => setAbLoop({ a, b: null })}
-    onSetB={(b) => setAbLoop((prev) => (prev ? { ...prev, b } : { a: 0, b }))}
-    onClearLoop={() => setAbLoop(null)}
-    t={t}
-  />
-) : null}
+{
+  mediaTag === "audio" && controllerRef.current ? (
+    <AudioControls
+      getTime={() => controllerRef.current?.getTime() ?? 0}
+      seekTo={(s) => controllerRef.current?.seekTo(s)}
+      setRate={(r) => {
+        if (videoRef.current) videoRef.current.playbackRate = r;
+      }}
+      loop={abLoop}
+      onSetA={(a) => setAbLoop({ a, b: null })}
+      onSetB={(b) => setAbLoop((prev) => (prev ? { ...prev, b } : { a: 0, b }))}
+      onClearLoop={() => setAbLoop(null)}
+      t={t}
+    />
+  ) : null;
+}
 ```
+
 Add the import: `import AudioControls from "./AudioControls";`.
 
 - [ ] **Step 5: Add i18n keys**
 
 `src/i18n/messages/vi.ts` under a new `courses.audio` group (nest beside `courses.video`):
+
 ```ts
       audio: {
         speed: "Tốc độ",
@@ -850,7 +933,9 @@ Add the import: `import AudioControls from "./AudioControls";`.
         clearLoop: "Xóa lặp",
       },
 ```
+
 `src/i18n/messages/en.ts`:
+
 ```ts
       audio: {
         speed: "Speed",
@@ -867,6 +952,7 @@ Run: `npx vitest run src/app/courses/components/AudioControls.test.tsx src/app/c
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
+
 ```bash
 git add src/app/courses/components/AudioControls.tsx src/app/courses/components/AudioControls.test.tsx src/app/courses/components/VideoLessonPlayer.tsx src/i18n/messages/vi.ts src/i18n/messages/en.ts
 git commit -m "feat(player): audio speed control + A-B segment loop"
@@ -877,18 +963,21 @@ git commit -m "feat(player): audio speed control + A-B segment loop"
 ### Task 8: LessonPane AUDIO branch + type label/icon + notes parity
 
 **Files:**
+
 - Modify: `src/lib/lesson-completion.ts` (`rulesForType` add AUDIO)
 - Modify: `src/app/courses/components/LessonPane.tsx` (AUDIO render branch, notes, label; `LessonBody` gets `audioUrl`)
 - Modify: `src/i18n/messages/vi.ts` + `en.ts` (`courses.player.type.audio`, `courses.player.noAudioSource`)
 - Test: `src/app/courses/components/LessonPane.test.tsx` (append) + `src/lib/lesson-completion.test.ts` if present
 
 **Interfaces:**
+
 - Consumes: `VideoLessonPlayer` with `mediaTag="audio"` (Task 6/7).
 - Produces: AUDIO lessons play in the course player with checkpoints/notes.
 
 - [ ] **Step 1: Add AUDIO to `rulesForType`**
 
 `src/lib/lesson-completion.ts`, in the `switch (type)` (line 16), add a case sharing VIDEO's rules:
+
 ```ts
     case "VIDEO":
     case "AUDIO":
@@ -898,6 +987,7 @@ git commit -m "feat(player): audio speed control + A-B segment loop"
 - [ ] **Step 2: Write the failing test**
 
 Append to `src/app/courses/components/LessonPane.test.tsx` a case that renders a lesson with `type: "AUDIO"` and `audioUrl` set, asserting an `<audio>` element appears (mirror the existing VIDEO-lesson test's setup and mocks).
+
 ```ts
 it("renders the audio player for an AUDIO lesson", async () => {
   // …build the same PlayerLesson fixture the VIDEO test uses, but with:
@@ -906,13 +996,16 @@ it("renders the audio player for an AUDIO lesson", async () => {
   expect(container.querySelector("audio")).toBeTruthy();
 });
 ```
+
 > Reuse the existing test's provider wrappers and `/api/lessons/:id/quiz` fetch mock.
 
 - [ ] **Step 3: Thread `audioUrl` into `LessonBody` and add the branch**
 
 In `LessonPane.tsx`:
+
 - Add `audioUrl` to the `LessonBody` props type (beside `videoUrl: string | null;`) and pass `audioUrl={lesson.audioUrl}` where `videoUrl={lesson.videoUrl}` is passed (line 383).
 - Add the render branch right after the `type === "VIDEO"` block (line 608):
+
 ```tsx
 if (type === "AUDIO") {
   return audioUrl ? (
@@ -936,12 +1029,15 @@ if (type === "AUDIO") {
   );
 }
 ```
+
 - Enable notes for AUDIO: change `notesEnabled && lesson.type === "VIDEO"` (line 410) to `notesEnabled && (lesson.type === "VIDEO" || lesson.type === "AUDIO")`.
 - Add the type label: in `labelForType` (line 776) add:
+
 ```tsx
     case "AUDIO":
       return t("courses.player.type.audio");
 ```
+
 - The hint line at 236 (`lesson.type === "VIDEO" && videoRequiredQuiz`): change to `(lesson.type === "VIDEO" || lesson.type === "AUDIO") && videoRequiredQuiz`.
 
 - [ ] **Step 4: Add i18n keys**
@@ -959,6 +1055,7 @@ Run: `npx vitest run src/app/courses/components/LessonPane.test.tsx src/lib/less
 Expected: PASS (skip the second path if the file doesn't exist).
 
 - [ ] **Step 7: Commit**
+
 ```bash
 git add src/lib/lesson-completion.ts src/app/courses/components/LessonPane.tsx src/utils/get-course-player.ts src/i18n/messages/vi.ts src/i18n/messages/en.ts src/app/courses/components/LessonPane.test.tsx
 git commit -m "feat(player): AUDIO lesson branch, notes parity, type label"
@@ -969,18 +1066,21 @@ git commit -m "feat(player): AUDIO lesson branch, notes parity, type label"
 ### Task 9: Authoring — AudioSourceDialog + LessonEditor AUDIO type
 
 **Files:**
+
 - Create: `src/components/Media/AudioSourceDialog.tsx`
 - Modify: `src/app/teach/components/LessonEditor.tsx` (AUDIO type option, audio source field, persist `audioUrl`)
 - Modify: `src/i18n/messages/vi.ts` + `en.ts` (`editor.audio.*`, `teach.lesson.*` as needed)
 - Test: `src/components/Media/AudioSourceDialog.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `POST /api/media/audio-upload-url` (Task 4).
 - Produces: `AudioSourceDialog` — `{ open, onClose, onSelect: (url: string) => void, initialUrl?, courseId? }`. On upload it requests a presigned URL, PUTs the file, and calls `onSelect(publicUrl)`; on link it validates the extension and calls `onSelect(url)`.
 
 - [ ] **Step 1: Write the failing test**
 
 Create `src/components/Media/AudioSourceDialog.test.tsx`:
+
 ```tsx
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
@@ -1019,6 +1119,7 @@ Expected: FAIL — component missing.
 - [ ] **Step 3: Implement `AudioSourceDialog`**
 
 Create `src/components/Media/AudioSourceDialog.tsx` modeled on `VideoUrlDialog.tsx` (same `ModernDialog` + `ModernTextField` shell), with two modes — paste link and upload file:
+
 ```tsx
 "use client";
 
@@ -1150,6 +1251,7 @@ export default function AudioSourceDialog({
 - Add `"AUDIO"` to the lesson-type selector options (find where `LESSON_TYPES` drives the type dropdown/segmented control and ensure AUDIO appears with an icon `AudiotrackOutlined` and label `teach.lesson.type.audio`).
 - Add state mirroring video: `const [audioUrl, setAudioUrl] = useState(lesson.audioUrl ?? "");` and `const [audioDialog, setAudioDialog] = useState(false);`. Add `audioUrl: string | null;` to the `lesson` prop type (line 78 area).
 - In the type-specific authoring section, add a `type === "AUDIO"` branch (parallel to the `type === "VIDEO"` block at line 1091) that renders a source preview + an "add/replace/remove" affordance opening `AudioSourceDialog`:
+
 ```tsx
 ) : type === "AUDIO" ? (
   <>
@@ -1186,14 +1288,18 @@ export default function AudioSourceDialog({
   </>
 ) : type === "DISCUSSION" ? (
 ```
+
 > Confirm the editor has access to the owning `courseId` (it needs it for the size cap). If `lesson.courseId` isn't on the prop, thread it through from the parent page (`src/app/teach/lessons/[id]/page.tsx`).
+
 - In the save payload (lines 441 and 474), add `audioUrl: type === "AUDIO" ? audioUrl || null : null,` next to the existing `videoUrl` field.
 - In the dirty-tracking (line 385 block), add an AUDIO analogue:
+
 ```ts
 if (type === "AUDIO") {
   if ((audioUrl || null) !== lesson.audioUrl) changes.push("audioUrl");
 }
 ```
+
 - Extend `canAutoDuration` / `autoMinutes` (lines 203-208) so AUDIO can auto-fill duration too if desired — optional; if skipped, AUDIO uses manual minutes (acceptable for v1).
 
 - [ ] **Step 5: Add i18n keys**
@@ -1206,6 +1312,7 @@ Run: `npx vitest run src/components/Media/AudioSourceDialog.test.tsx && npm run 
 Expected: PASS, no new lint errors.
 
 - [ ] **Step 7: Commit**
+
 ```bash
 git add src/components/Media/AudioSourceDialog.tsx src/components/Media/AudioSourceDialog.test.tsx src/app/teach/components/LessonEditor.tsx src/app/teach/lessons/[id]/page.tsx src/i18n/messages/vi.ts src/i18n/messages/en.ts
 git commit -m "feat(teach): AUDIO lesson authoring (upload/link source dialog)"
@@ -1216,15 +1323,18 @@ git commit -m "feat(teach): AUDIO lesson authoring (upload/link source dialog)"
 ### Task 10: `QuizFieldMedia` AUDIO case
 
 **Files:**
+
 - Modify: `src/components/quiz/QuizFieldMedia.tsx`
 - Test: `src/components/quiz/QuizFieldMedia.test.tsx` (create)
 
 **Interfaces:**
+
 - Produces: `QuizFieldMedia` renders `<audio controls>` when `kind === "AUDIO"`. Consumed by QuizRunner / checkpoint dialog / MatchingField automatically.
 
 - [ ] **Step 1: Write the failing test**
 
 Create `src/components/quiz/QuizFieldMedia.test.tsx`:
+
 ```tsx
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
@@ -1255,19 +1365,22 @@ Expected: FAIL — no `<audio>` (AUDIO not handled).
 - [ ] **Step 3: Add the AUDIO case**
 
 In `src/components/quiz/QuizFieldMedia.tsx`, update the guard on line 34 and add the branch:
+
 ```tsx
-  if (!url || (kind !== "IMAGE" && kind !== "VIDEO" && kind !== "AUDIO")) return null;
+if (!url || (kind !== "IMAGE" && kind !== "VIDEO" && kind !== "AUDIO")) return null;
 
-  if (kind === "AUDIO") {
-    return (
-      <Box sx={{ my: 0.75 }}>
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-        <audio controls preload="metadata" src={url} style={{ width: "100%" }} />
-      </Box>
-    );
-  }
+if (kind === "AUDIO") {
+  return (
+    <Box sx={{ my: 0.75 }}>
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <audio controls preload="metadata" src={url} style={{ width: "100%" }} />
+    </Box>
+  );
+}
 
-  if (kind === "VIDEO") { /* …unchanged… */ }
+if (kind === "VIDEO") {
+  /* …unchanged… */
+}
 ```
 
 - [ ] **Step 4: Run the test to confirm it passes**
@@ -1276,6 +1389,7 @@ Run: `npx vitest run src/components/quiz/QuizFieldMedia.test.tsx`
 Expected: PASS.
 
 - [ ] **Step 5: Commit**
+
 ```bash
 git add src/components/quiz/QuizFieldMedia.tsx src/components/quiz/QuizFieldMedia.test.tsx
 git commit -m "feat(quiz): render AUDIO attachments via <audio> in QuizFieldMedia"
@@ -1286,18 +1400,21 @@ git commit -m "feat(quiz): render AUDIO attachments via <audio> in QuizFieldMedi
 ### Task 11: QuizEditor AUDIO media picker (prompt / option / matching) + dictation
 
 **Files:**
+
 - Modify: `src/app/teach/components/QuizEditor.tsx`
 - Modify: `src/app/teach/components/BankPickerDialog.tsx` (widen `BankMedia` kind union)
 - Modify: `src/lib/course-backup-schema.ts` if it pins the media kind union (grep for `"VIDEO"`)
 - Test: existing QuizEditor tests must still pass; add a focused unit test if practical (avoid the known-flaky `QuizEditor.test.tsx` case).
 
 **Interfaces:**
+
 - Consumes: `AudioSourceDialog` (Task 9), `AUDIO` media kind (Task 1/5).
 - Produces: teachers can attach AUDIO to a question prompt, each option, and matching cards; a dictation question is a `FILL_BLANK` whose prompt carries AUDIO.
 
 - [ ] **Step 1: Widen the media-kind unions**
 
 In `QuizEditor.tsx`:
+
 - Line 69: `type Media = { url: string; kind: "IMAGE" | "VIDEO" | "AUDIO" };`
 - Line 77: `type OpenMediaPicker = (kind: "IMAGE" | "VIDEO" | "AUDIO", onPick: (url: string) => void) => void;`
 - Line 219: `return url && (kind === "IMAGE" || kind === "VIDEO" || kind === "AUDIO") ? { url, kind } : null;`
@@ -1312,13 +1429,17 @@ In `BankPickerDialog.tsx` line 23: `type BankMedia = { url: string; kind: "IMAGE
 - [ ] **Step 3: Add the "Audio" affordance next to the existing Image/Video buttons**
 
 Wherever the prompt/option/matching media toolbar renders `onImage`/`onVideo` triggers (e.g. lines 576, 1300, 1815), add an `onAudio` trigger:
+
 ```tsx
 onAudio={() => onOpenMediaPicker("AUDIO", (url) => setMedia({ url, kind: "AUDIO" }))}
 ```
+
 and for options (line 1815 pattern):
+
 ```tsx
-onOpenMediaPicker("AUDIO", (url) => setOption(oi, { media: { url, kind: "AUDIO" } }))
+onOpenMediaPicker("AUDIO", (url) => setOption(oi, { media: { url, kind: "AUDIO" } }));
 ```
+
 Add the `onAudio` prop to the small media-toolbar component that currently exposes `onImage`/`onVideo`, rendering an audio icon button (`AudiotrackOutlined`, label `teach.quiz.media.audio`).
 
 - [ ] **Step 4: Confirm dictation needs no new type**
@@ -1335,6 +1456,7 @@ Run: `npx vitest run src/app/teach/components/QuizEditor.test.tsx` (expect the k
 Expected: build passes; no new test failures.
 
 - [ ] **Step 7: Commit**
+
 ```bash
 git add src/app/teach/components/QuizEditor.tsx src/app/teach/components/BankPickerDialog.tsx src/lib/course-backup-schema.ts src/i18n/messages/vi.ts src/i18n/messages/en.ts
 git commit -m "feat(quiz): AUDIO media picker for prompt/option/matching (dictation via FILL_BLANK)"
@@ -1345,11 +1467,13 @@ git commit -m "feat(quiz): AUDIO media picker for prompt/option/matching (dictat
 ### Task 12: Decision Log + verification
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md` (add Decision Log entry D-192)
 
 - [ ] **Step 1: Add the Decision Log entry**
 
 Append after D-187 in `docs/learning-platform-redesign.md`:
+
 ```markdown
 - **D-192 (2026-07-16): Audio lessons + quiz audio.** New `LessonType.AUDIO`
   (dedicated `Lesson.audioUrl`) reusing `VideoLessonPlayer`'s checkpoint/anti-seek/
@@ -1366,12 +1490,14 @@ Append after D-187 in `docs/learning-platform-redesign.md`:
 - [ ] **Step 2: Full verification pass**
 
 Run in order:
+
 ```bash
 npm run test:features
 npx vitest run
 npm run lint
 npm run build
 ```
+
 Expected: feature sync OK; tests pass (except the one documented pre-existing flaky `QuizEditor` case); lint clean; build succeeds. If the build fails on stale routes, delete `.next` and rebuild.
 
 - [ ] **Step 3: Manual smoke test (dev)**
@@ -1379,6 +1505,7 @@ Expected: feature sync OK; tests pass (except the one documented pre-existing fl
 Run `npm run dev`, then as a teacher: create an AUDIO lesson (upload a small mp3), add an in-audio checkpoint question, and verify as a learner that (a) audio plays, (b) speed + A-B loop work, (c) the checkpoint pauses and grades, (d) a quiz question with an AUDIO prompt plays. Confirm a free-tier upload over 10 MB is rejected with the cap message.
 
 - [ ] **Step 4: Commit**
+
 ```bash
 git add docs/learning-platform-redesign.md
 git commit -m "docs: Decision Log D-192 (audio lessons + quiz audio)"

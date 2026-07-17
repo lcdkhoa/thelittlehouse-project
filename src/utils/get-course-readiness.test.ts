@@ -51,10 +51,7 @@ describe("getCourseReadiness", () => {
   });
 
   it("marks QUIZ lessons ready when the quiz has at least one question", async () => {
-    const c = course([
-      lesson({ id: "q1", type: "QUIZ" }),
-      lesson({ id: "q2", type: "QUIZ" }),
-    ]);
+    const c = course([lesson({ id: "q1", type: "QUIZ" }), lesson({ id: "q2", type: "QUIZ" })]);
     prismaMock.quiz.findMany.mockResolvedValue([
       { lessonId: "q1", _count: { questions: 2 } },
       { lessonId: "q2", _count: { questions: 0 } },

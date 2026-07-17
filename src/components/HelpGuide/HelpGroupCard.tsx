@@ -37,7 +37,10 @@ export default function HelpGroupCard({ group }: HelpGroupCardProps) {
         "&:hover": { borderColor: "primary.main", transform: "translateY(-2px)" },
       }}
     >
-      <Stack direction="row" sx={{ alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, mb: 1.5 }}>
+      <Stack
+        direction="row"
+        sx={{ alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, mb: 1.5 }}
+      >
         <Box
           sx={{
             width: 38,
@@ -57,7 +60,9 @@ export default function HelpGroupCard({ group }: HelpGroupCardProps) {
           <Chip size="small" label={t("help.comingSoon")} sx={{ fontSize: 11, fontWeight: 700 }} />
         ) : null}
       </Stack>
-      <Typography sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5, mb: 0.5 }}>
+      <Typography
+        sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5, mb: 0.5 }}
+      >
         {resolveLocale(group.title, locale)}
       </Typography>
       <Typography sx={{ fontSize: 13.5, color: "text.secondary", mb: 1.5 }}>
@@ -65,7 +70,13 @@ export default function HelpGroupCard({ group }: HelpGroupCardProps) {
       </Typography>
       <Stack
         direction="row"
-        sx={{ alignItems: "center", gap: 0.5, fontSize: 12.5, fontWeight: 700, color: "primary.main" }}
+        sx={{
+          alignItems: "center",
+          gap: 0.5,
+          fontSize: 12.5,
+          fontWeight: 700,
+          color: "primary.main",
+        }}
       >
         {t("help.readGuide")}
         <ArrowForwardOutlined sx={{ fontSize: 14 }} />

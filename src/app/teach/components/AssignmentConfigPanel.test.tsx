@@ -63,7 +63,9 @@ describe("AssignmentConfigPanel", () => {
     await u.clear(maxPointsInput);
     await u.type(maxPointsInput, "50");
 
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+    );
     await u.click(screen.getByRole("button", { name: "Save settings" }));
 
     await waitFor(() => {
@@ -95,7 +97,9 @@ describe("AssignmentConfigPanel", () => {
     const maxPointsInput = screen.getByDisplayValue("100");
     await u.clear(maxPointsInput);
     await u.type(maxPointsInput, "10");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+    );
     await u.click(screen.getByRole("button", { name: "Save settings" }));
 
     expect(await screen.findByText("Pick at least one submission type.")).toBeInTheDocument();
@@ -124,14 +128,19 @@ describe("AssignmentConfigPanel", () => {
     // and hits the PUT endpoint rather than showing the sum-mismatch error.
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (init?.method === "PUT") {
-        return { ok: true, json: async () => ({ success: true, data: JSON.parse(String(init.body)) }) };
+        return {
+          ok: true,
+          json: async () => ({ success: true, data: JSON.parse(String(init.body)) }),
+        };
       }
       return { ok: true, json: async () => noAssignmentYet };
     });
     vi.stubGlobal("fetch", fetchMock);
 
     await u.type(screen.getByPlaceholderText("Criterion title"), "Clarity");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save settings" })).toBeEnabled(),
+    );
     await u.click(screen.getByRole("button", { name: "Save settings" }));
 
     await waitFor(() => {

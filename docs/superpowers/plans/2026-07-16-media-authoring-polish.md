@@ -24,11 +24,13 @@
 ## File Structure
 
 **Create**
+
 - `src/components/Media/MediaSourceDialog.tsx` — one tabbed dialog (Upload / Insert link / Your uploads) serving both video and audio. Replaces `VideoSourceDialog.tsx` + `AudioSourceDialog.tsx`.
 - `src/app/api/media/video/library/route.ts` — `GET`: the signed-in teacher's distinct uploaded Bunny videos, for the reuse picker.
 - `src/app/courses/components/QualityMenu.tsx` — a small hls.js quality selector (Auto / 1080p / 720p …) shared by the player and the teacher preview.
 
 **Modify**
+
 - `src/utils/get-course-readiness.ts:49-56` — add an `AUDIO` branch (bug A1).
 - `src/utils/bunny-stream.ts` — `getBunnyVideoStatus` returns `{ status, length }`; add `bunnySignedThumbUrl(videoId)`.
 - `src/app/api/media/video/[id]/status/route.ts` — return `durationSec` from the video length.
@@ -39,6 +41,7 @@
 - `src/i18n/messages/vi.ts` + `src/i18n/messages/en.ts` — new keys (each task lists them).
 
 **Delete (Task 6)**
+
 - `src/components/Media/VideoSourceDialog.tsx`
 - `src/components/Media/AudioSourceDialog.tsx`
 - `src/components/Media/VideoUrlDialog.tsx` (already superseded/unused — confirm no imports first)
@@ -50,6 +53,7 @@
 ### Task 1: Fix audio false "Chưa có nội dung" (bug A1)
 
 **Files:**
+
 - Modify: `src/utils/get-course-readiness.ts:47-57`
 - Test: `src/utils/get-course-readiness.test.ts` (create if absent)
 
@@ -95,16 +99,16 @@ Expected: FAIL — `a1` is `false` (no AUDIO branch).
 In `src/utils/get-course-readiness.ts`, replace the assignment in the `for` loop (lines 49-56):
 
 ```ts
-      map[l.id] =
-        l.type === "DISCUSSION"
-          ? true
-          : l.type === "VIDEO"
-            ? !!l.videoUrl
-            : l.type === "AUDIO"
-              ? !!l.audioUrl
-              : l.type === "QUIZ"
-                ? quizReady.has(l.id)
-                : (readingReady.get(l.id) ?? false);
+map[l.id] =
+  l.type === "DISCUSSION"
+    ? true
+    : l.type === "VIDEO"
+      ? !!l.videoUrl
+      : l.type === "AUDIO"
+        ? !!l.audioUrl
+        : l.type === "QUIZ"
+          ? quizReady.has(l.id)
+          : (readingReady.get(l.id) ?? false);
 ```
 
 Also update the doc comment (lines 12-16) to add: `AUDIO — an audioUrl is set`.
@@ -126,11 +130,13 @@ git commit -m "fix(readiness): count AUDIO lessons with audioUrl as having conte
 ### Task 2: Uploaded-video duration from Bunny (bug A2, video)
 
 **Files:**
+
 - Modify: `src/utils/bunny-stream.ts:122-129`
 - Modify: `src/app/api/media/video/[id]/status/route.ts:16-17`
 - Test: `src/app/api/media/video/[id]/status/route.test.ts` (create)
 
 **Interfaces:**
+
 - Produces: `getBunnyVideoStatus(videoId) → Promise<{ status: number; length: number }>`; status route JSON `data: { status, finished, failed, durationSec }`.
 
 **Root cause:** the client probe set a `.m3u8` URL on a bare `<video>` (no hls.js, unsigned) → `onerror` → `null`. Bunny already knows the encoded length; read it server-side instead.
@@ -161,9 +167,9 @@ export async function getBunnyVideoStatus(
 In `src/app/api/media/video/[id]/status/route.ts` replace lines 15-17:
 
 ```ts
-    const { id } = await params;
-    const { status, length } = await getBunnyVideoStatus(id);
-    return jsonOk({ status, finished: status === 4, failed: status === 5, durationSec: length });
+const { id } = await params;
+const { status, length } = await getBunnyVideoStatus(id);
+return jsonOk({ status, finished: status === 4, failed: status === 5, durationSec: length });
 ```
 
 - [ ] **Step 3: Write the test**
@@ -205,10 +211,12 @@ git commit -m "feat(video): expose encoded duration from Bunny status"
 ### Task 3: Plumb duration into the editor for uploaded video + audio (bug A2)
 
 **Files:**
+
 - Modify: `src/components/Media/VideoSourceDialog.tsx` (temporary — carried into `MediaSourceDialog` in Task 5) OR do this directly in the new dialog. **Do Task 3 as part of `MediaSourceDialog` if Phase 1 is executed in the same batch; otherwise patch `VideoSourceDialog` now.**
 - Modify: `src/app/teach/components/LessonEditor.tsx` (duration state/effects/handlers)
 
 **Interfaces:**
+
 - Consumes: status route `durationSec` (Task 2).
 - Produces: `MediaSourceResult` / `VideoSourceResult` gains `durationSec?: number | null`; editor state `audioSeconds`.
 
@@ -229,18 +237,18 @@ export interface VideoSourceResult {
 In the polling loop, capture the duration and hand it back:
 
 ```ts
-      let durationSec: number | null = null;
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 3000));
-        const s = await fetch(`/api/media/video/${videoId}/status`);
-        const sj = await s.json();
-        if (sj?.data?.finished) {
-          durationSec = typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
-          break;
-        }
-        if (sj?.data?.failed) throw new Error(t("editor.video.processFailed"));
-      }
-      onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec });
+let durationSec: number | null = null;
+for (;;) {
+  await new Promise((r) => setTimeout(r, 3000));
+  const s = await fetch(`/api/media/video/${videoId}/status`);
+  const sj = await s.json();
+  if (sj?.data?.finished) {
+    durationSec = typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
+    break;
+  }
+  if (sj?.data?.failed) throw new Error(t("editor.video.processFailed"));
+}
+onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec });
 ```
 
 - [ ] **Step 2: Editor — add an audio-duration helper and state**
@@ -248,16 +256,22 @@ In the polling loop, capture the duration and hand it back:
 In `LessonEditor.tsx`, near the other duration derivations (around line 213-223), add:
 
 ```ts
-  const [audioSeconds, setAudioSeconds] = useState<number | null>(null);
-  const audioMinutes = audioSeconds != null ? Math.max(1, Math.round(audioSeconds / 60)) : 0;
+const [audioSeconds, setAudioSeconds] = useState<number | null>(null);
+const audioMinutes = audioSeconds != null ? Math.max(1, Math.round(audioSeconds / 60)) : 0;
 ```
 
 Replace `autoMinutes` / `canAutoDuration` (lines 217-218):
 
 ```ts
-  const autoMinutes =
-    type === "READING" ? readingMinutes : type === "VIDEO" ? videoMinutes : type === "AUDIO" ? audioMinutes : 0;
-  const canAutoDuration = type === "READING" || type === "VIDEO" || type === "AUDIO";
+const autoMinutes =
+  type === "READING"
+    ? readingMinutes
+    : type === "VIDEO"
+      ? videoMinutes
+      : type === "AUDIO"
+        ? audioMinutes
+        : 0;
+const canAutoDuration = type === "READING" || type === "VIDEO" || type === "AUDIO";
 ```
 
 Add a small module-level predicate (top of file, near other helpers) and use it in the two `(lesson.type === "READING" || lesson.type === "VIDEO")` spots (lines 222 and 816-818):
@@ -270,15 +284,15 @@ const isAutoDurationType = (t: string) => AUTO_DURATION_TYPES.has(t);
 Line 221-223 becomes:
 
 ```ts
-  const [autoDuration, setAutoDuration] = useState(
-    isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null,
-  );
+const [autoDuration, setAutoDuration] = useState(
+  isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null,
+);
 ```
 
 And the dirty-comparison at 816-818 becomes:
 
 ```ts
-                    autoDuration !== (isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null)
+autoDuration !== (isAutoDurationType(lesson.type) && lesson.estimatedMinutes == null);
 ```
 
 - [ ] **Step 3: Editor — probe audio length; skip the broken HLS video probe**
@@ -286,28 +300,28 @@ And the dirty-comparison at 816-818 becomes:
 Replace the direct branch inside the video effect (`LessonEditor.tsx:268-282`) so HLS is left to Bunny:
 
 ```ts
-    if (provider === "direct") {
-      // Bunny HLS can't be probed natively (needs hls.js + a signed URL); its
-      // duration is captured from Bunny at upload time and persisted. Only probe
-      // a plain progressive file (a pasted .mp4 link).
-      if (isHlsUrl(videoUrl)) {
-        setVideoSeconds(null);
-        return;
-      }
-      const v = document.createElement("video");
-      v.preload = "metadata";
-      v.onloadedmetadata = () => {
-        if (!cancelled) setVideoSeconds(Number.isFinite(v.duration) ? v.duration : null);
-      };
-      v.onerror = () => {
-        if (!cancelled) setVideoSeconds(null);
-      };
-      v.src = videoUrl;
-      return () => {
-        cancelled = true;
-        v.removeAttribute("src");
-      };
-    }
+if (provider === "direct") {
+  // Bunny HLS can't be probed natively (needs hls.js + a signed URL); its
+  // duration is captured from Bunny at upload time and persisted. Only probe
+  // a plain progressive file (a pasted .mp4 link).
+  if (isHlsUrl(videoUrl)) {
+    setVideoSeconds(null);
+    return;
+  }
+  const v = document.createElement("video");
+  v.preload = "metadata";
+  v.onloadedmetadata = () => {
+    if (!cancelled) setVideoSeconds(Number.isFinite(v.duration) ? v.duration : null);
+  };
+  v.onerror = () => {
+    if (!cancelled) setVideoSeconds(null);
+  };
+  v.src = videoUrl;
+  return () => {
+    cancelled = true;
+    v.removeAttribute("src");
+  };
+}
 ```
 
 (Ensure `isHlsUrl` is imported from `@/utils/attach-hls` — it already is per the preview code.)
@@ -315,28 +329,28 @@ Replace the direct branch inside the video effect (`LessonEditor.tsx:268-282`) s
 Add a new effect right after the video effect for audio length:
 
 ```ts
-  // Detect real audio length from the R2 file (a plain progressive file — probes
-  // natively, unlike Bunny HLS).
-  useEffect(() => {
-    if (type !== "AUDIO" || !audioUrl) {
-      setAudioSeconds(null);
-      return;
-    }
-    let cancelled = false;
-    const a = document.createElement("audio");
-    a.preload = "metadata";
-    a.onloadedmetadata = () => {
-      if (!cancelled) setAudioSeconds(Number.isFinite(a.duration) ? a.duration : null);
-    };
-    a.onerror = () => {
-      if (!cancelled) setAudioSeconds(null);
-    };
-    a.src = audioUrl;
-    return () => {
-      cancelled = true;
-      a.removeAttribute("src");
-    };
-  }, [type, audioUrl]);
+// Detect real audio length from the R2 file (a plain progressive file — probes
+// natively, unlike Bunny HLS).
+useEffect(() => {
+  if (type !== "AUDIO" || !audioUrl) {
+    setAudioSeconds(null);
+    return;
+  }
+  let cancelled = false;
+  const a = document.createElement("audio");
+  a.preload = "metadata";
+  a.onloadedmetadata = () => {
+    if (!cancelled) setAudioSeconds(Number.isFinite(a.duration) ? a.duration : null);
+  };
+  a.onerror = () => {
+    if (!cancelled) setAudioSeconds(null);
+  };
+  a.src = audioUrl;
+  return () => {
+    cancelled = true;
+    a.removeAttribute("src");
+  };
+}, [type, audioUrl]);
 ```
 
 - [ ] **Step 4: Editor — apply the upload's duration immediately**
@@ -399,18 +413,26 @@ git commit -m "fix(duration): auto-fill lesson duration for uploaded video (Bunn
 ### Task 4: Create `MediaSourceDialog` (shared, tabbed)
 
 **Files:**
+
 - Create: `src/components/Media/MediaSourceDialog.tsx`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Produces:
   ```ts
-  export interface MediaSourceResult { url: string; bunnyVideoId: string | null; durationSec?: number | null; }
+  export interface MediaSourceResult {
+    url: string;
+    bunnyVideoId: string | null;
+    durationSec?: number | null;
+  }
   export default function MediaSourceDialog(props: {
-    open: boolean; onClose: () => void;
+    open: boolean;
+    onClose: () => void;
     onSelect: (result: MediaSourceResult) => void;
     mediaType: "video" | "audio";
-    initialUrl?: string; courseId?: string;
+    initialUrl?: string;
+    courseId?: string;
   }): JSX.Element;
   ```
 - Consumes (Task 7, wired in Task 8): `GET /api/media/video/library`.
@@ -545,7 +567,12 @@ export default function MediaSourceDialog({
       const res = await fetch("/api/media/video/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: file.name, size: file.size, sourceHeight, courseId: courseId ?? null }),
+        body: JSON.stringify({
+          title: file.name,
+          size: file.size,
+          sourceHeight,
+          courseId: courseId ?? null,
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.video.uploadError"));
@@ -594,11 +621,20 @@ export default function MediaSourceDialog({
       const res = await fetch("/api/media/audio-upload-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fileName: file.name, contentType: file.type, size: file.size, courseId: courseId ?? null }),
+        body: JSON.stringify({
+          fileName: file.name,
+          contentType: file.type,
+          size: file.size,
+          courseId: courseId ?? null,
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.audio.uploadError"));
-      const put = await fetch(json.data.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+      const put = await fetch(json.data.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
       if (!put.ok) throw new Error(t("editor.audio.uploadError"));
       onSelect({ url: json.data.publicUrl, bunnyVideoId: null });
       onClose();
@@ -640,7 +676,9 @@ export default function MediaSourceDialog({
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
         <Tab value="upload" label={t("editor.media.tabUpload")} disabled={busy} />
         <Tab value="link" label={t("editor.media.tabLink")} disabled={busy} />
-        {isVideo ? <Tab value="library" label={t("editor.media.tabLibrary")} disabled={busy} /> : null}
+        {isVideo ? (
+          <Tab value="library" label={t("editor.media.tabLibrary")} disabled={busy} />
+        ) : null}
       </Tabs>
 
       {tab === "upload" ? (
@@ -672,7 +710,9 @@ export default function MediaSourceDialog({
         <Stack spacing={2}>
           <ModernTextField
             label={t(`${ns}.urlLabel`)}
-            placeholder={isVideo ? "https://…/video.mp4  •  YouTube / Vimeo" : "https://…/audio.mp3"}
+            placeholder={
+              isVideo ? "https://…/video.mp4  •  YouTube / Vimeo" : "https://…/audio.mp3"
+            }
             value={url}
             onChange={(e) => setUrl(e.target.value)}
             fullWidth
@@ -718,6 +758,7 @@ git commit -m "feat(media): unified tabbed MediaSourceDialog for video + audio"
 ### Task 5: Wire `LessonEditor` to `MediaSourceDialog`; retire the old dialogs
 
 **Files:**
+
 - Modify: `src/app/teach/components/LessonEditor.tsx:45-46, 1168-1174, 1219-1225, 483, 519`
 
 - [ ] **Step 1: Swap imports** (lines 45-46)
@@ -731,27 +772,27 @@ Remove the `VideoSourceDialog` and `AudioSourceDialog` imports. Update `handleVi
 - [ ] **Step 2: Replace the video dialog** (1168-1174)
 
 ```tsx
-          <MediaSourceDialog
-            mediaType="video"
-            open={videoDialog}
-            onClose={() => setVideoDialog(false)}
-            initialUrl={videoUrl}
-            courseId={lesson.courseId}
-            onSelect={handleVideoChange}
-          />
+<MediaSourceDialog
+  mediaType="video"
+  open={videoDialog}
+  onClose={() => setVideoDialog(false)}
+  initialUrl={videoUrl}
+  courseId={lesson.courseId}
+  onSelect={handleVideoChange}
+/>
 ```
 
 - [ ] **Step 3: Replace the audio dialog** (1219-1225)
 
 ```tsx
-          <MediaSourceDialog
-            mediaType="audio"
-            open={audioDialog}
-            onClose={() => setAudioDialog(false)}
-            initialUrl={audioUrl}
-            courseId={lesson.courseId}
-            onSelect={(r) => handleAudioChange(r.url)}
-          />
+<MediaSourceDialog
+  mediaType="audio"
+  open={audioDialog}
+  onClose={() => setAudioDialog(false)}
+  initialUrl={audioUrl}
+  courseId={lesson.courseId}
+  onSelect={(r) => handleAudioChange(r.url)}
+/>
 ```
 
 - [ ] **Step 4: Verify no other importers, then delete the old dialogs**
@@ -783,6 +824,7 @@ git commit -m "refactor(editor): use MediaSourceDialog; remove VideoSourceDialog
 ### Task 6: Replace the raw URL caption with a tidy source row
 
 **Files:**
+
 - Modify: `src/app/teach/components/LessonEditor.tsx:1508-1514` (`VideoPreview`)
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
@@ -813,33 +855,33 @@ urlCopied: "Link copied",
 Compute a friendly source label and render a chip + copy button instead of the raw URL. `VideoPreview` needs `useSnackbar` (import at top of file already available) — pass a small copy handler:
 
 ```tsx
-      <Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
-        <Chip
-          size="small"
-          icon={<PlayIcon size={14} />}
-          label={
-            yt
-              ? t("teach.lesson.sourceYoutube")
-              : isVimeo
-                ? t("teach.lesson.sourceVimeo")
-                : isHls
-                  ? t("teach.lesson.sourceUploaded")
-                  : t("teach.lesson.sourceLink")
-          }
-          variant="outlined"
-        />
-        <Tooltip title={t("teach.lesson.copyUrl")}>
-          <IconButton
-            size="small"
-            onClick={() => {
-              void navigator.clipboard.writeText(url);
-              snackbar.success(t("teach.lesson.urlCopied"));
-            }}
-          >
-            <CopyIcon size={16} />
-          </IconButton>
-        </Tooltip>
-      </Stack>
+<Stack direction="row" spacing={1} sx={{ mt: 1, alignItems: "center" }}>
+  <Chip
+    size="small"
+    icon={<PlayIcon size={14} />}
+    label={
+      yt
+        ? t("teach.lesson.sourceYoutube")
+        : isVimeo
+          ? t("teach.lesson.sourceVimeo")
+          : isHls
+            ? t("teach.lesson.sourceUploaded")
+            : t("teach.lesson.sourceLink")
+    }
+    variant="outlined"
+  />
+  <Tooltip title={t("teach.lesson.copyUrl")}>
+    <IconButton
+      size="small"
+      onClick={() => {
+        void navigator.clipboard.writeText(url);
+        snackbar.success(t("teach.lesson.urlCopied"));
+      }}
+    >
+      <CopyIcon size={16} />
+    </IconButton>
+  </Tooltip>
+</Stack>
 ```
 
 Add the needed imports (`Chip`, `Tooltip`, `IconButton` from `@mui/material`; a `CopyIcon` from the project's icon set — check `src/components` icon exports and reuse the existing copy/clipboard icon). Thread `snackbar` into `VideoPreview` (either read `useSnackbar()` inside it or pass `onCopy`). Prefer calling `useSnackbar()` inside `VideoPreview` to keep the signature small.
@@ -862,11 +904,13 @@ git commit -m "feat(editor): tidy video source row (chip + copy) instead of raw 
 ### Task 7: `GET /api/media/video/library` — the teacher's uploaded videos
 
 **Files:**
+
 - Create: `src/app/api/media/video/library/route.ts`
 - Modify: `src/utils/bunny-stream.ts` (add `bunnySignedThumbUrl`)
 - Test: `src/app/api/media/video/library/route.test.ts`
 
 **Interfaces:**
+
 - Produces: `GET → jsonOk({ videos: Array<{ bunnyVideoId: string; url: string; title: string; courseTitle: string; thumbnailUrl: string; updatedAt: string }> })`, newest first, deduped by `bunnyVideoId`, owner-scoped, limit 100.
 
 - [ ] **Step 1: Add the thumbnail helper** to `src/utils/bunny-stream.ts`
@@ -946,15 +990,35 @@ export async function GET(req: NextRequest) {
 ```ts
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/auth", () => ({ requireAuth: vi.fn().mockResolvedValue({ id: "u1", role: "teacher" }) }));
+vi.mock("@/lib/auth", () => ({
+  requireAuth: vi.fn().mockResolvedValue({ id: "u1", role: "teacher" }),
+}));
 vi.mock("@/utils/bunny-stream", () => ({ bunnySignedThumbUrl: (id: string) => `thumb:${id}` }));
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     lesson: {
       findMany: vi.fn().mockResolvedValue([
-        { bunnyVideoId: "v1", videoUrl: "u1", title: "L1", updatedAt: new Date("2026-07-16"), module: { course: { title: "C" } } },
-        { bunnyVideoId: "v1", videoUrl: "u1", title: "L1 dup", updatedAt: new Date("2026-07-15"), module: { course: { title: "C" } } },
-        { bunnyVideoId: "v2", videoUrl: "u2", title: "L2", updatedAt: new Date("2026-07-14"), module: { course: { title: "C" } } },
+        {
+          bunnyVideoId: "v1",
+          videoUrl: "u1",
+          title: "L1",
+          updatedAt: new Date("2026-07-16"),
+          module: { course: { title: "C" } },
+        },
+        {
+          bunnyVideoId: "v1",
+          videoUrl: "u1",
+          title: "L1 dup",
+          updatedAt: new Date("2026-07-15"),
+          module: { course: { title: "C" } },
+        },
+        {
+          bunnyVideoId: "v2",
+          videoUrl: "u2",
+          title: "L2",
+          updatedAt: new Date("2026-07-14"),
+          module: { course: { title: "C" } },
+        },
       ]),
     },
   },
@@ -989,10 +1053,12 @@ git commit -m "feat(video): list a teacher's uploaded videos for reuse"
 ### Task 8: `VideoLibraryPicker` — the reuse UI (wired into the dialog's library tab)
 
 **Files:**
+
 - Create: `src/components/Media/VideoLibraryPicker.tsx`
 - (Uses the `library` tab already present in `MediaSourceDialog` from Task 4.)
 
 **Interfaces:**
+
 - Consumes: `GET /api/media/video/library` (Task 7).
 - Produces: `VideoLibraryPicker({ onPick }: { onPick: (v: { bunnyVideoId: string; url: string }) => void })`.
 
@@ -1066,7 +1132,12 @@ export default function VideoLibraryPicker({
       </Box>
     );
   if (videos.length === 0)
-    return <ModernEmptyState title={t("editor.media.libraryEmpty")} description={t("editor.media.libraryHint")} />;
+    return (
+      <ModernEmptyState
+        title={t("editor.media.libraryEmpty")}
+        description={t("editor.media.libraryHint")}
+      />
+    );
 
   return (
     <Stack spacing={2}>
@@ -1085,7 +1156,8 @@ export default function VideoLibraryPicker({
               tabIndex={0}
               onClick={() => onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url })}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url });
+                if (e.key === "Enter" || e.key === " ")
+                  onPick({ bunnyVideoId: v.bunnyVideoId, url: v.url });
               }}
               sx={{
                 cursor: "pointer",
@@ -1101,7 +1173,13 @@ export default function VideoLibraryPicker({
                 component="img"
                 src={v.thumbnailUrl}
                 alt=""
-                sx={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", display: "block", bgcolor: "common.black" }}
+                sx={{
+                  width: "100%",
+                  aspectRatio: "16 / 9",
+                  objectFit: "cover",
+                  display: "block",
+                  bgcolor: "common.black",
+                }}
               />
               <Typography variant="caption" sx={{ display: "block", p: 0.75, noWrap: true }} noWrap>
                 {String(resolveLocale(v.title as never, locale) ?? v.title)}
@@ -1133,6 +1211,7 @@ git commit -m "feat(media): reusable uploaded-video picker in the media dialog"
 ### Task 9: Guard Bunny cleanup against shared (reused) videos
 
 **Files:**
+
 - Modify: `src/app/api/lessons/[id]/route.ts:64-78` (replace path) and `:96-116` (delete path)
 - Test: `src/app/api/lessons/[id]/route.test.ts` (extend)
 
@@ -1156,35 +1235,35 @@ Wire the mocks to whatever `prisma.lesson.count` shape the existing test harness
 - [ ] **Step 2: Add the guard — replace path** (`route.ts`, after line 69)
 
 ```ts
-    if (existing?.bunnyVideoId && existing.bunnyVideoId !== data.bunnyVideoId) {
-      const stillUsed = await prisma.lesson.count({
-        where: { bunnyVideoId: existing.bunnyVideoId, id: { not: id } },
-      });
-      if (stillUsed === 0) {
-        try {
-          await deleteBunnyVideo(existing.bunnyVideoId);
-        } catch (err) {
-          console.error("[PATCH /api/lessons/[id]] Bunny cleanup (replace) failed:", err);
-        }
-      }
+if (existing?.bunnyVideoId && existing.bunnyVideoId !== data.bunnyVideoId) {
+  const stillUsed = await prisma.lesson.count({
+    where: { bunnyVideoId: existing.bunnyVideoId, id: { not: id } },
+  });
+  if (stillUsed === 0) {
+    try {
+      await deleteBunnyVideo(existing.bunnyVideoId);
+    } catch (err) {
+      console.error("[PATCH /api/lessons/[id]] Bunny cleanup (replace) failed:", err);
     }
+  }
+}
 ```
 
 - [ ] **Step 3: Add the guard — delete path** (`route.ts`, around line 109)
 
 ```ts
-    if (lesson?.bunnyVideoId) {
-      const stillUsed = await prisma.lesson.count({
-        where: { bunnyVideoId: lesson.bunnyVideoId, id: { not: id } },
-      });
-      if (stillUsed === 0) {
-        try {
-          await deleteBunnyVideo(lesson.bunnyVideoId);
-        } catch (err) {
-          console.error("[DELETE /api/lessons/[id]] Bunny cleanup failed:", err);
-        }
-      }
+if (lesson?.bunnyVideoId) {
+  const stillUsed = await prisma.lesson.count({
+    where: { bunnyVideoId: lesson.bunnyVideoId, id: { not: id } },
+  });
+  if (stillUsed === 0) {
+    try {
+      await deleteBunnyVideo(lesson.bunnyVideoId);
+    } catch (err) {
+      console.error("[DELETE /api/lessons/[id]] Bunny cleanup failed:", err);
     }
+  }
+}
 ```
 
 (For DELETE, run the `count` **before** `prisma.lesson.delete` so the deleted row isn't accidentally excluded — the `id: { not: id }` filter already excludes it, so either order is safe; keep it before the delete for clarity.)
@@ -1208,9 +1287,11 @@ git commit -m "fix(video): don't delete a Bunny video still reused by another le
 ### Task 10: Default HLS playback to 720p in `attach-hls`
 
 **Files:**
+
 - Modify: `src/utils/attach-hls.ts:54-67`
 
 **Interfaces:**
+
 - Produces: `attachHls(video, url, opts?: { preferredHeight?: number }) → Promise<Hls | null>`. Default `preferredHeight = 720`. Sets the initial level to the highest rendition ≤ preferredHeight; ABR still allowed to move up once the user picks Auto.
 
 - [ ] **Step 1: Extend `attachHls`**
@@ -1266,12 +1347,14 @@ git commit -m "feat(player): default HLS playback to 720p (with ABR opt-in via A
 ### Task 11: `QualityMenu` and mount it in the player + preview
 
 **Files:**
+
 - Create: `src/app/courses/components/QualityMenu.tsx`
 - Modify: `src/app/courses/components/VideoLessonPlayer.tsx` (capture the hls instance, render the menu for the `hls` kind)
 - Modify: `src/app/teach/components/LessonEditor.tsx` (`VideoPreview` — render the menu under the frame)
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Produces: `QualityMenu({ hls }: { hls: import("hls.js").default | null })`.
 
 - [ ] **Step 1: Add i18n keys** (both files, under a `player` group)
@@ -1332,7 +1415,11 @@ export default function QualityMenu({ hls }: { hls: import("hls.js").default | n
   return (
     <>
       <Tooltip title={t("player.quality")}>
-        <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} aria-label={t("player.quality")}>
+        <IconButton
+          size="small"
+          onClick={(e) => setAnchor(e.currentTarget)}
+          aria-label={t("player.quality")}
+        >
           <SettingsOutlinedIcon fontSize="small" />
         </IconButton>
       </Tooltip>
@@ -1379,6 +1466,7 @@ git commit -m "feat(player): HLS quality selector (Auto/1080p/720p…) defaultin
 ### Task 12: Decision Log + verification
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md` (Decision Log §9)
 
 - [ ] **Step 1: Append a Decision Log entry** (next id after D-194)
@@ -1403,6 +1491,7 @@ git commit -m "docs: log media authoring polish (D-195)"
 ## Self-Review
 
 **Spec coverage:**
+
 - B1 (unified tabbed dialog) → Tasks 4, 5.
 - B2 (tidy source display) → Task 6; (reuse library) → Tasks 7, 8; (reuse safety) → Task 9.
 - B3 (quality selector, default 720p) → Tasks 10, 11.
@@ -1411,6 +1500,7 @@ git commit -m "docs: log media authoring polish (D-195)"
 - Docs/Decision Log → Task 12.
 
 **Verify-before-finishing anchors to confirm during execution (don't guess):**
+
 - Prisma relation path `Lesson.module.course.ownerId/title` and whether `title` is `LocalizedString` (Task 7).
 - `ModernEmptyState` / `ModernTextField` / tabs primitive prop names; prefer an existing `ModernTabs` if present (Tasks 4, 8).
 - The exact `attachHls` call site + cleanup in `VideoLessonPlayer.tsx` (Task 11).

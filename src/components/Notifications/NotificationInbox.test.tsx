@@ -22,7 +22,10 @@ function item(overrides: Partial<NotificationItem> = {}): NotificationItem {
 }
 
 function page(items: NotificationItem[], unreadCount: number, nextCursor: string | null = null) {
-  return { ok: true, json: async () => ({ success: true, data: { items, unreadCount, nextCursor } }) };
+  return {
+    ok: true,
+    json: async () => ({ success: true, data: { items, unreadCount, nextCursor } }),
+  };
 }
 
 beforeEach(() => {
@@ -69,7 +72,9 @@ describe("NotificationInbox", () => {
   });
 
   it("marks all read locally and fires the read-all request", async () => {
-    vi.mocked(fetch).mockResolvedValue(page([item(), item({ id: "n2", title: "Second" })], 2) as Response);
+    vi.mocked(fetch).mockResolvedValue(
+      page([item(), item({ id: "n2", title: "Second" })], 2) as Response,
+    );
     const u = userEvent.setup();
     renderWithProviders(<NotificationInbox />);
     await screen.findByText("Welcome");
@@ -117,7 +122,9 @@ describe("NotificationInbox", () => {
   it("shows a Load more button only when a nextCursor is present, and appends the next page", async () => {
     vi.mocked(fetch)
       .mockResolvedValueOnce(page([item()], 1, "cursor-2") as Response)
-      .mockResolvedValueOnce(page([item({ id: "n2", title: "Second page item" })], 1, null) as Response);
+      .mockResolvedValueOnce(
+        page([item({ id: "n2", title: "Second page item" })], 1, null) as Response,
+      );
     const u = userEvent.setup();
     renderWithProviders(<NotificationInbox />);
     const loadMore = await screen.findByRole("button", { name: /load more/i });

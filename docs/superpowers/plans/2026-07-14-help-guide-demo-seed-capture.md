@@ -24,9 +24,11 @@ This is **Plan 2 of 2** for the 2026-07-14 help-guide-screenshots-v2 spec. **Req
 ### Task 1: Capture script — locale, output paths, corrected cleanup, CLI flags
 
 **Files:**
+
 - Modify: `scripts/capture-help-screenshots.ts`
 
 **Interfaces:**
+
 - Produces: an updated `shot(page, group, id, spots?)` signature — `spots` is an array of Playwright `Locator`s (or a single `Locator`) whose `boundingBox()` is captured and recorded into an in-memory `capturedSpots: Record<string, ImageSpot[]>` map, keyed `"<locale>/<group>/<id>"`.
 - Produces: `writeManifests()` — called once at the end of a successful run, writing `src/components/HelpGuide/imageSpots.generated.ts` from `capturedSpots`, then invoking `collectImageKeys` (imported from `scripts/generate-help-image-exists.ts`, added in Plan 1) to regenerate `imageExists.generated.ts`.
 - Produces: `cleanupDemoData()` — deletes demo `Course` rows (by matching `ownerId` against demo teacher ids found via the `@help-demo.invalid` domain, **and** by title prefix `"Nhập môn Lập trình Web"` as a second, independent match in case a course got reassigned) before deleting demo `User` rows.
@@ -64,13 +66,13 @@ const CLEANUP_ONLY = process.argv.includes("--cleanup-only");
 Replace line 324 (`await context.addCookies([{ name: "locale", value: "en", domain: "localhost", path: "/" }]);`) with:
 
 ```ts
-  await context.addCookies([{ name: "locale", value: LOCALE, domain: "localhost", path: "/" }]);
+await context.addCookies([{ name: "locale", value: LOCALE, domain: "localhost", path: "/" }]);
 ```
 
 Also replace the same line inside `reLogin` (line 141):
 
 ```ts
-  await context.addCookies([{ name: "locale", value: LOCALE, domain: "localhost", path: "/" }]);
+await context.addCookies([{ name: "locale", value: LOCALE, domain: "localhost", path: "/" }]);
 ```
 
 - [ ] **Step 3: Rewrite `shot()` to capture spot coordinates**
@@ -120,7 +122,9 @@ async function shot(page: Page, group: string, id: string, spotSource?: SpotSour
   }
 
   await page.screenshot({ path: file });
-  log(`captured ${group}/${id}.png${spotSource ? ` (${capturedSpots[`${LOCALE}/${group}/${id}`]?.length ?? 0} spots)` : ""}`);
+  log(
+    `captured ${group}/${id}.png${spotSource ? ` (${capturedSpots[`${LOCALE}/${group}/${id}`]?.length ?? 0} spots)` : ""}`,
+  );
 }
 ```
 
@@ -146,7 +150,10 @@ function serializeImageSpots(spots: Record<string, ImageSpot[]>): string {
   const body = keys
     .map((key) => {
       const rects = spots[key]
-        .map((s) => `{ x: ${s.x.toFixed(4)}, y: ${s.y.toFixed(4)}, w: ${s.w.toFixed(4)}, h: ${s.h.toFixed(4)} }`)
+        .map(
+          (s) =>
+            `{ x: ${s.x.toFixed(4)}, y: ${s.y.toFixed(4)}, w: ${s.w.toFixed(4)}, h: ${s.h.toFixed(4)} }`,
+        )
         .join(", ");
       return `  "${key}": [${rects}],`;
     })
@@ -173,7 +180,9 @@ ${body}
 
 function writeManifests() {
   fs.writeFileSync(IMAGE_SPOTS_FILE, serializeImageSpots(capturedSpots));
-  log(`wrote ${Object.keys(capturedSpots).length} spot entries to ${path.relative(process.cwd(), IMAGE_SPOTS_FILE)}`);
+  log(
+    `wrote ${Object.keys(capturedSpots).length} spot entries to ${path.relative(process.cwd(), IMAGE_SPOTS_FILE)}`,
+  );
 
   const keys = collectImageKeys(path.join(process.cwd(), "public/images/help"))
     .map((key) => key.split(path.sep).join("/"))
@@ -392,9 +401,11 @@ git commit -m "feat(help): locale param, spot capture, and cascade-safe demo cle
 ### Task 2: Demo course seed script
 
 **Files:**
+
 - Create: `scripts/help-demo-seed.ts`
 
 **Interfaces:**
+
 - Consumes: a `PrismaClient` instance and `{ runId: number; teacherId: string; teacherName: string; courseId: string }` from Task 1's `main()`.
 - Produces: `seedHelpDemoData(prisma, opts): Promise<void>` — the only export Task 1 needs. Everything else in this file is private.
 
@@ -489,7 +500,7 @@ async function seedExtraContent(prisma: PrismaClient, courseId: string) {
     proseDoc([
       "Biến (variable) là một vùng nhớ được đặt tên, dùng để lưu trữ giá trị mà chương trình có thể đọc và thay đổi trong khi chạy.",
       "Trong JavaScript, bạn khai báo biến bằng let hoặc const. Dùng const khi giá trị không đổi, dùng let khi bạn cần gán lại.",
-      'Ví dụ: const soHoc = 10; khai báo một biến không đổi tên soHoc với giá trị 10.',
+      "Ví dụ: const soHoc = 10; khai báo một biến không đổi tên soHoc với giá trị 10.",
     ]),
   );
   const videoLesson = await prisma.lesson.create({
@@ -564,7 +575,7 @@ async function seedQuizContent(prisma: PrismaClient, courseId: string) {
   await prisma.question.create({
     data: {
       quizId: quiz.id,
-      prompt: "typeof null trả về \"object\" trong JavaScript.",
+      prompt: 'typeof null trả về "object" trong JavaScript.',
       type: "TRUE_FALSE",
       points: 1,
       sortOrder: 2,
@@ -579,7 +590,7 @@ async function seedQuizContent(prisma: PrismaClient, courseId: string) {
   await prisma.question.create({
     data: {
       quizId: quiz.id,
-      prompt: "Điền từ khóa để khai báo một hàm: ____ chao(ten) { return \"Xin chào \" + ten; }",
+      prompt: 'Điền từ khóa để khai báo một hàm: ____ chao(ten) { return "Xin chào " + ten; }',
       type: "FILL_BLANK",
       points: 1,
       sortOrder: 3,
@@ -750,8 +761,16 @@ async function seedSubmissions(
     "Em vẫn đang hoàn thiện phần cuối, xin nộp trước để thầy/cô xem qua.",
   ];
   const statuses: Array<{ grade: number | null; feedback: string | null; graded: boolean }> = [
-    { grade: 92, feedback: "Bài làm rõ ràng, giải thích tốt. Cố gắng thêm ví dụ thực tế nhé!", graded: true },
-    { grade: 68, feedback: "Đúng hướng nhưng thiếu xử lý trường hợp biên. Xem lại phần điều kiện.", graded: true },
+    {
+      grade: 92,
+      feedback: "Bài làm rõ ràng, giải thích tốt. Cố gắng thêm ví dụ thực tế nhé!",
+      graded: true,
+    },
+    {
+      grade: 68,
+      feedback: "Đúng hướng nhưng thiếu xử lý trường hợp biên. Xem lại phần điều kiện.",
+      graded: true,
+    },
     { grade: null, feedback: null, graded: false },
   ];
 
@@ -900,6 +919,7 @@ git commit -m "feat(help): Vietnamese demo-course seed data for screenshot captu
 ### Task 3: Expand capture coverage — authoring, quiz, grading, classroom
 
 **Files:**
+
 - Modify: `scripts/capture-help-screenshots.ts`
 - Modify: `src/app/help/content/authoring.mdx`
 - Modify: `src/app/help/content/quiz.mdx`
@@ -907,6 +927,7 @@ git commit -m "feat(help): Vietnamese demo-course seed data for screenshot captu
 - Modify: `src/app/help/content/classroom.mdx`
 
 **Interfaces:**
+
 - Consumes: `shot(page, group, id, spotSource?)` from Task 1.
 - Consumes: real selectors researched against `src/app/teach/components/GradebookView.tsx`, `SubmissionsManager.tsx`, `BankManager.tsx`, `QuizEditor.tsx`, `classroom/CoTeachersManager.tsx`, `classroom/LiveSessionsPanel.tsx`, `classroom/AnnouncementsManager.tsx`.
 
@@ -975,7 +996,7 @@ async function captureQuestionBank(page: Page) {
 Call it from `main()`, right after `await section("quiz", () => captureQuiz(page, courseUrl));`:
 
 ```ts
-    await section("question bank", () => captureQuestionBank(page));
+await section("question bank", () => captureQuestionBank(page));
 ```
 
 - [ ] **Step 3: Extend `captureGrading`**
@@ -1057,8 +1078,8 @@ async function captureClassroom(page: Page, courseUrl: string) {
 In the `main()` function written in Task 1, insert `captureGradingDetail` between the seed step and `captureClassroom`:
 
 ```ts
-    await section("grading detail", () => captureGradingDetail(page, courseUrl));
-    await section("classroom", () => captureClassroom(page, courseUrl));
+await section("grading detail", () => captureGradingDetail(page, courseUrl));
+await section("classroom", () => captureClassroom(page, courseUrl));
 ```
 
 - [ ] **Step 6: Add `image="..."` to the matching MDX steps**
@@ -1077,12 +1098,12 @@ In `src/app/help/content/quiz.mdx`, for both the `<LocaleContent locale="en">` a
 In `src/app/help/content/grading.mdx`, add `image="grading/submissions-list"` to whichever `<Step>` describes opening the submissions list, and add two new steps (in both locale blocks) after it:
 
 ```mdx
-  <Step title="Open a submission to grade it" image="grading/grade-submission-drawer">
-    Click any row to open the grading drawer with the student's work, a grade field, and feedback.
-  </Step>
-  <Step title="Review the gradebook" image="grading/gradebook">
-    The gradebook shows every student's score across every gradable lesson, with CSV export.
-  </Step>
+<Step title="Open a submission to grade it" image="grading/grade-submission-drawer">
+  Click any row to open the grading drawer with the student's work, a grade field, and feedback.
+</Step>
+<Step title="Review the gradebook" image="grading/gradebook">
+  The gradebook shows every student's score across every gradable lesson, with CSV export.
+</Step>
 ```
 
 In `src/app/help/content/classroom.mdx`, add `image="classroom/announcement-composer"` to the step describing "Also email students", `image="classroom/co-teacher-invite-form"` to the step describing inviting a co-teacher by email, and `image="classroom/live-session-form"` to the step describing scheduling a live session (match against the file's existing 28 steps — only add the attribute, don't restructure).
@@ -1120,6 +1141,7 @@ git commit -m "feat(help): capture gradebook, question bank, and classroom scree
 ### Task 4: Expand capture coverage — certificates, backup, billing, appearance
 
 **Files:**
+
 - Modify: `scripts/capture-help-screenshots.ts`
 - Modify: `src/app/help/content/certificates.mdx`
 - Modify: `src/app/help/content/backup.mdx`
@@ -1127,6 +1149,7 @@ git commit -m "feat(help): capture gradebook, question bank, and classroom scree
 - Modify: `src/app/help/content/appearance.mdx`
 
 **Interfaces:**
+
 - Consumes: `shot(page, group, id, spotSource?)` from Task 1; the demo `Certificate` row and its `code` (from Task 2's `seedCertificate`) for the `/verify/[code]` capture.
 
 - [ ] **Step 1: Extend `captureCertificates`**
@@ -1212,7 +1235,7 @@ async function captureAppearanceBackground(page: Page, courseSlug: string) {
 
   // The gear icon has no accessible name (Tooltip only) — same pattern as the
   // avatar menu already handled elsewhere in this script.
-  await page.locator('button:has(svg)').filter({ hasText: "" }).last().click();
+  await page.locator("button:has(svg)").filter({ hasText: "" }).last().click();
   await shot(page, "appearance", "course-settings-dialog", page.getByRole("dialog"));
 
   const imageMode = page.getByRole("button", { name: "Image", exact: true });
@@ -1223,10 +1246,10 @@ async function captureAppearanceBackground(page: Page, courseSlug: string) {
 }
 ```
 
-Call it from `main()` after `captureAppearance`. The player route needs the course **slug**, not the course id `captureAppearanceBackground`'s other callers key off — `COURSE_SLUG` is already a module-level `const` (set once, near the top of the file, from `RUN_ID`; see `COURSE_SLUG = \`help-guide-demo-${RUN_ID}\`` in the original script), so no extra plumbing is needed. Add right after `await section("appearance", () => captureAppearance(page, courseUrl));`:
+Call it from `main()` after `captureAppearance`. The player route needs the course **slug**, not the course id `captureAppearanceBackground`'s other callers key off — `COURSE_SLUG` is already a module-level `const` (set once, near the top of the file, from `RUN_ID`; see `COURSE_SLUG = \`help-guide-demo-${RUN_ID}\``in the original script), so no extra plumbing is needed. Add right after`await section("appearance", () => captureAppearance(page, courseUrl));`:
 
 ```ts
-    await section("appearance background", () => captureAppearanceBackground(page, COURSE_SLUG));
+await section("appearance background", () => captureAppearanceBackground(page, COURSE_SLUG));
 ```
 
 - [ ] **Step 5: Call the certificate-verify capture**
@@ -1273,13 +1296,13 @@ async function seedCertificate(
 In `seedHelpDemoData`, change:
 
 ```ts
-  await seedCertificate(prisma, courseId, teacherName, students[0], runId);
+await seedCertificate(prisma, courseId, teacherName, students[0], runId);
 ```
 
 to:
 
 ```ts
-  const certificateCode = await seedCertificate(prisma, courseId, teacherName, students[0], runId);
+const certificateCode = await seedCertificate(prisma, courseId, teacherName, students[0], runId);
 ```
 
 and change the function's signature and final line from `Promise<void>` / (no return) to:
@@ -1318,45 +1341,45 @@ to:
 and change the "seed demo data" section (added in Task 1 Step 5) from:
 
 ```ts
-    await section("seed demo data", async () => {
-      const adapter = new PrismaPg({ connectionString: readDbUrl() });
-      const prisma = new PrismaClient({ adapter });
-      const teacher = await prisma.user.findUniqueOrThrow({ where: { email: TEACHER_EMAIL } });
-      await seedHelpDemoData(prisma, {
-        runId: RUN_ID,
-        teacherId: teacher.id,
-        teacherName: TEACHER_NAME,
-        courseId,
-      });
-      await prisma.$disconnect();
-    });
+await section("seed demo data", async () => {
+  const adapter = new PrismaPg({ connectionString: readDbUrl() });
+  const prisma = new PrismaClient({ adapter });
+  const teacher = await prisma.user.findUniqueOrThrow({ where: { email: TEACHER_EMAIL } });
+  await seedHelpDemoData(prisma, {
+    runId: RUN_ID,
+    teacherId: teacher.id,
+    teacherName: TEACHER_NAME,
+    courseId,
+  });
+  await prisma.$disconnect();
+});
 ```
 
 to:
 
 ```ts
-    await section("seed demo data", async () => {
-      const adapter = new PrismaPg({ connectionString: readDbUrl() });
-      const prisma = new PrismaClient({ adapter });
-      const teacher = await prisma.user.findUniqueOrThrow({ where: { email: TEACHER_EMAIL } });
-      const result = await seedHelpDemoData(prisma, {
-        runId: RUN_ID,
-        teacherId: teacher.id,
-        teacherName: TEACHER_NAME,
-        courseId,
-      });
-      certificateCode = result.certificateCode;
-      await prisma.$disconnect();
-    });
+await section("seed demo data", async () => {
+  const adapter = new PrismaPg({ connectionString: readDbUrl() });
+  const prisma = new PrismaClient({ adapter });
+  const teacher = await prisma.user.findUniqueOrThrow({ where: { email: TEACHER_EMAIL } });
+  const result = await seedHelpDemoData(prisma, {
+    runId: RUN_ID,
+    teacherId: teacher.id,
+    teacherName: TEACHER_NAME,
+    courseId,
+  });
+  certificateCode = result.certificateCode;
+  await prisma.$disconnect();
+});
 ```
 
 Finally, add the new capture call right after `await section("certificates", () => captureCertificates(page, courseUrl));`:
 
 ```ts
-    await section("certificate verify page", async () => {
-      if (!certificateCode) throw new Error("certificateCode was not set by the seed step");
-      await captureCertificateVerify(page, certificateCode);
-    });
+await section("certificate verify page", async () => {
+  if (!certificateCode) throw new Error("certificateCode was not set by the seed step");
+  await captureCertificateVerify(page, certificateCode);
+});
 ```
 
 - [ ] **Step 6: Add `image="..."` to the matching MDX steps**

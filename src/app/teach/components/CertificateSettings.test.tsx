@@ -53,7 +53,11 @@ const ISSUED = [
 
 function mockFetchDefault() {
   return vi.fn(async (url: string, init?: RequestInit) => {
-    if (typeof url === "string" && url.endsWith("/certificate") && (!init || init.method === undefined)) {
+    if (
+      typeof url === "string" &&
+      url.endsWith("/certificate") &&
+      (!init || init.method === undefined)
+    ) {
       return { ok: true, json: async () => ({ data: CFG }) };
     }
     if (typeof url === "string" && url.endsWith("/certificate/issued")) {
@@ -192,6 +196,8 @@ describe("CertificateSettings loaded state", () => {
       return { ok: true, json: async () => ({ data: {} }) };
     });
     renderPanel();
-    expect(await screen.findByText("No certificates issued for this course yet.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("No certificates issued for this course yet."),
+    ).toBeInTheDocument();
   });
 });

@@ -65,69 +65,69 @@ export default function RevocationQueue({
         <ModernEmptyState icon={<CheckCircleIcon />} description={t("admin.certificates.empty")} />
       ) : (
         <ModernPanel title={t("common.list")} count={items.length}>
-        <Stack spacing={2}>
-          {items.map((item) => (
-            <Paper
-              key={item.id}
-              elevation={0}
-              sx={{ p: 2.5, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
-            >
-              <Stack
-                direction={{ xs: "column", md: "row" }}
-                spacing={2}
-                sx={{ alignItems: { md: "center" }, justifyContent: "space-between" }}
+          <Stack spacing={2}>
+            {items.map((item) => (
+              <Paper
+                key={item.id}
+                elevation={0}
+                sx={{ p: 2.5, borderRadius: "16px", border: "1px solid", borderColor: "divider" }}
               >
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                    {item.studentName}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {item.courseTitle}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      fontFamily: "var(--font-mono)",
-                      color: "text.secondary",
-                      display: "block",
-                      mt: 0.5,
-                    }}
-                  >
-                    {t("admin.certificates.colCode")}: {item.code}
-                  </Typography>
-                  <Divider sx={{ my: 1 }} />
-                  <Typography variant="body2">
-                    <strong>{t("admin.certificates.colReason")}:</strong> {item.reason}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {t("admin.certificates.colRequested")}:{" "}
-                    {formatDate(item.createdAt, locale, { withTime: true })}
-                  </Typography>
-                </Box>
-                <Stack direction="row" spacing={1.5} sx={{ flexShrink: 0 }}>
-                  <Button
-                    variant="contained"
-                    color="error"
-                    startIcon={<BanIcon size={16} />}
-                    disabled={busyCode === item.code}
-                    onClick={() => resolve(item.code, "approve")}
-                    sx={{ textTransform: "none", fontWeight: 600 }}
-                  >
-                    {t("admin.certificates.approve")}
-                  </Button>
-                  <ModernButton
-                    buttonVariant="secondary"
-                    startIcon={<XIcon size={16} />}
-                    disabled={busyCode === item.code}
-                    onClick={() => resolve(item.code, "reject")}
-                  >
-                    {t("admin.certificates.reject")}
-                  </ModernButton>
+                <Stack
+                  direction={{ xs: "column", md: "row" }}
+                  spacing={2}
+                  sx={{ alignItems: { md: "center" }, justifyContent: "space-between" }}
+                >
+                  <Box sx={{ minWidth: 0, flex: 1 }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
+                      {item.studentName}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      {item.courseTitle}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        fontFamily: "var(--font-mono)",
+                        color: "text.secondary",
+                        display: "block",
+                        mt: 0.5,
+                      }}
+                    >
+                      {t("admin.certificates.colCode")}: {item.code}
+                    </Typography>
+                    <Divider sx={{ my: 1 }} />
+                    <Typography variant="body2">
+                      <strong>{t("admin.certificates.colReason")}:</strong> {item.reason}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {t("admin.certificates.colRequested")}:{" "}
+                      {formatDate(item.createdAt, locale, { withTime: true })}
+                    </Typography>
+                  </Box>
+                  <Stack direction="row" spacing={1.5} sx={{ flexShrink: 0 }}>
+                    <Button
+                      variant="contained"
+                      color="error"
+                      startIcon={<BanIcon size={16} />}
+                      disabled={busyCode === item.code}
+                      onClick={() => resolve(item.code, "approve")}
+                      sx={{ textTransform: "none", fontWeight: 600 }}
+                    >
+                      {t("admin.certificates.approve")}
+                    </Button>
+                    <ModernButton
+                      buttonVariant="secondary"
+                      startIcon={<XIcon size={16} />}
+                      disabled={busyCode === item.code}
+                      onClick={() => resolve(item.code, "reject")}
+                    >
+                      {t("admin.certificates.reject")}
+                    </ModernButton>
+                  </Stack>
                 </Stack>
-              </Stack>
-            </Paper>
-          ))}
-        </Stack>
+              </Paper>
+            ))}
+          </Stack>
         </ModernPanel>
       )}
     </PageContainer>

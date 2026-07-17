@@ -70,8 +70,8 @@ describe("createResendProvider", () => {
     sendMock.mockResolvedValue({ error: { message: "invalid recipient" } });
 
     const provider = createResendProvider();
-    await expect(
-      provider.send({ to: "bad", subject: "Hi", html: "<p>hi</p>" }),
-    ).rejects.toThrow("Resend send failed: invalid recipient");
+    await expect(provider.send({ to: "bad", subject: "Hi", html: "<p>hi</p>" })).rejects.toThrow(
+      "Resend send failed: invalid recipient",
+    );
   });
 });

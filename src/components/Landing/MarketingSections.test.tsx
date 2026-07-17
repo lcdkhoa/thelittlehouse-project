@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../test/render";
-import MarketingSections, { type LandingFeaturedCourse, type LandingPlan } from "./MarketingSections";
+import MarketingSections, {
+  type LandingFeaturedCourse,
+  type LandingPlan,
+} from "./MarketingSections";
 
 const course = (overrides: Partial<LandingFeaturedCourse> = {}): LandingFeaturedCourse => ({
   slug: "algebra",
@@ -24,7 +27,10 @@ describe("MarketingSections — feature grid", () => {
 
   it("always renders the final CTA and footer", () => {
     renderWithProviders(<MarketingSections featured={[]} plans={[]} />);
-    expect(screen.getByRole("link", { name: /start for free/i })).toHaveAttribute("href", "/signup");
+    expect(screen.getByRole("link", { name: /start for free/i })).toHaveAttribute(
+      "href",
+      "/signup",
+    );
     expect(screen.getByText(/Ngôi Nhà Nhỏ/)).toBeInTheDocument();
   });
 });
@@ -51,7 +57,9 @@ describe("MarketingSections — featured courses", () => {
   });
 
   it("omits the category label when categoryName is null", () => {
-    renderWithProviders(<MarketingSections featured={[course({ categoryName: null })]} plans={[]} />);
+    renderWithProviders(
+      <MarketingSections featured={[course({ categoryName: null })]} plans={[]} />,
+    );
     expect(screen.getByText("Algebra Basics")).toBeInTheDocument();
   });
 

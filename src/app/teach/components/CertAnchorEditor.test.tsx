@@ -40,7 +40,10 @@ function renderEditor(props: Partial<Parameters<typeof CertAnchorEditor>[0]> = {
 beforeEach(() => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => ({ ok: true, json: async () => ({ data: { url: "https://example.com/bg.png" } }) })),
+    vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ data: { url: "https://example.com/bg.png" } }),
+    })),
   );
 });
 

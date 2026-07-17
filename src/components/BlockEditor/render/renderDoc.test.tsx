@@ -148,13 +148,19 @@ describe("renderDoc", () => {
         {
           type: "bulletList",
           content: [
-            { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "bullet 1" }] }] },
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "bullet 1" }] }],
+            },
           ],
         },
         {
           type: "orderedList",
           content: [
-            { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "item 1" }] }] },
+            {
+              type: "listItem",
+              content: [{ type: "paragraph", content: [{ type: "text", text: "item 1" }] }],
+            },
           ],
         },
       ],
@@ -175,7 +181,11 @@ describe("renderDoc", () => {
         { type: "horizontalRule" },
         {
           type: "paragraph",
-          content: [{ type: "text", text: "line1" }, { type: "hardBreak" }, { type: "text", text: "line2" }],
+          content: [
+            { type: "text", text: "line1" },
+            { type: "hardBreak" },
+            { type: "text", text: "line2" },
+          ],
         },
       ],
     });
@@ -263,7 +273,11 @@ describe("renderDoc", () => {
       content: [
         {
           type: "videoEmbed",
-          attrs: { url: "https://youtube.com/watch?v=abc123", title: "My video", caption: "vid caption" },
+          attrs: {
+            url: "https://youtube.com/watch?v=abc123",
+            title: "My video",
+            caption: "vid caption",
+          },
         },
       ],
     });
@@ -281,13 +295,19 @@ describe("renderDoc", () => {
             {
               type: "tableRow",
               content: [
-                { type: "tableHeader", content: [{ type: "paragraph", content: [{ type: "text", text: "Col A" }] }] },
+                {
+                  type: "tableHeader",
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "Col A" }] }],
+                },
               ],
             },
             {
               type: "tableRow",
               content: [
-                { type: "tableCell", content: [{ type: "paragraph", content: [{ type: "text", text: "Val A" }] }] },
+                {
+                  type: "tableCell",
+                  content: [{ type: "paragraph", content: [{ type: "text", text: "Val A" }] }],
+                },
               ],
             },
           ],

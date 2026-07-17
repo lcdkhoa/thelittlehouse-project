@@ -27,11 +27,13 @@
 ### Task 1: Schema — add `bunnyVideoId` to Lesson
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (the `Lesson` model, near `videoUrl` ~line 734)
 - Create: `prisma/migrations/<timestamp>_lesson_bunny_video_id/migration.sql`
 - Modify: `src/lib/validation.ts:173` (lesson schema — add `bunnyVideoId`)
 
 **Interfaces:**
+
 - Produces: `Lesson.bunnyVideoId: string | null` (Prisma field); `bunnyVideoId` accepted by the lesson create/update zod schema.
 
 - [ ] **Step 1: Add the column to the Prisma schema**
@@ -87,10 +89,12 @@ git commit -m "feat(schema): add Lesson.bunnyVideoId for Bunny Stream uploads (D
 ### Task 2: Bunny Stream server helper
 
 **Files:**
+
 - Create: `src/utils/bunny-stream.ts`
 - Test: `src/utils/bunny-stream.test.ts`
 
 **Interfaces:**
+
 - Produces:
   - `createBunnyVideo(title: string): Promise<{ videoId: string; libraryId: string }>`
   - `signTusUpload(videoId: string, expirySeconds?: number): { signature: string; expiration: number; libraryId: string }`
@@ -259,12 +263,14 @@ git commit -m "feat(bunny): server helper for Bunny Stream create/sign/status/de
 ### Task 3: Feature registry + seed + enum-by-tier resolver
 
 **Files:**
+
 - Modify: `src/configs/features.ts` (add two features)
 - Modify: `prisma/seed-content/plans.ts` (SEED_FEATURES + SEED_MATRIX)
 - Modify: `src/lib/entitlements.ts` (add `getFeatureValueForTier`)
 - Test: `src/lib/entitlements.test.ts` (or the nearest existing entitlements test file — create if none)
 
 **Interfaces:**
+
 - Produces:
   - Registry keys `video_upload_max_mb` (number, default `0`) and `video_upload_max_resolution` (enum, default `"1080p"`, options `["1080p","4k"]`).
   - `getFeatureValueForTier(tier: string | null | undefined, featureKey: string): Promise<string>`
@@ -392,10 +398,12 @@ git commit -m "feat(entitlements): video upload MB + resolution features + enum-
 ### Task 4: `POST /api/media/video/create` — gate + Bunny create + sign
 
 **Files:**
+
 - Create: `src/app/api/media/video/create/route.ts`
 - Test: `src/app/api/media/video/create/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `createBunnyVideo`, `signTusUpload`, `bunnyHlsUrl` (Task 2); `getLimitForTier`, `getFeatureValueForTier` (Task 3).
 - Produces: `POST /api/media/video/create` — body `{ title, size, sourceHeight, courseId }` → `{ success, data: { videoId, libraryId, signature, expiration, hlsUrl } }`.
 
@@ -436,7 +444,9 @@ describe("POST /api/media/video/create", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("creates a video and returns signed TUS credentials within the size cap", async () => {
-    const res = await POST(req({ title: "L1", size: 100 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }));
+    const res = await POST(
+      req({ title: "L1", size: 100 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }),
+    );
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.data.videoId).toBe("guid-1");
@@ -444,12 +454,16 @@ describe("POST /api/media/video/create", () => {
   });
 
   it("rejects a file above the owner-tier MB cap (413)", async () => {
-    const res = await POST(req({ title: "L1", size: 600 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }));
+    const res = await POST(
+      req({ title: "L1", size: 600 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }),
+    );
     expect(res.status).toBe(413);
   });
 
   it("rejects a >1080p source when the owner tier lacks 4k (403)", async () => {
-    const res = await POST(req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 2160, courseId: "c1" }));
+    const res = await POST(
+      req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 2160, courseId: "c1" }),
+    );
     expect(res.status).toBe(403);
   });
 });
@@ -545,10 +559,12 @@ git commit -m "feat(api): POST /api/media/video/create — gate + Bunny create/s
 ### Task 5: `GET /api/media/video/[id]/status`
 
 **Files:**
+
 - Create: `src/app/api/media/video/[id]/status/route.ts`
 - Test: `src/app/api/media/video/[id]/status/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `getBunnyVideoStatus` (Task 2).
 - Produces: `GET /api/media/video/[id]/status` → `{ success, data: { status: number, finished: boolean, failed: boolean } }`.
 
@@ -632,10 +648,12 @@ git commit -m "feat(api): GET /api/media/video/[id]/status — encoding poll (D-
 ### Task 6: Cleanup — delete Bunny video on lesson delete / video replace
 
 **Files:**
+
 - Modify: `src/app/api/lessons/[id]/route.ts` (DELETE handler, and PATCH when `videoUrl`/`bunnyVideoId` changes)
 - Test: `src/app/api/lessons/[id]/route.test.ts` (add cases; create if absent)
 
 **Interfaces:**
+
 - Consumes: `deleteBunnyVideo` (Task 2); the lesson's existing `bunnyVideoId`.
 
 - [ ] **Step 1: Read the current handlers**
@@ -716,11 +734,13 @@ git commit -m "feat(api): delete Bunny video on lesson delete/replace (D-193)"
 ### Task 7: Client `VideoSourceDialog` — upload (TUS) + poll + link
 
 **Files:**
+
 - Create: `src/components/Media/VideoSourceDialog.tsx`
 - Test: `src/components/Media/VideoSourceDialog.test.tsx`
 - Modify: `package.json` (add `tus-js-client`)
 
 **Interfaces:**
+
 - Produces: `<VideoSourceDialog open onClose onSelect initialUrl courseId />` where `onSelect(result: { url: string; bunnyVideoId: string | null })`.
 - Consumes: `POST /api/media/video/create`, `GET /api/media/video/[id]/status`.
 
@@ -760,6 +780,7 @@ Expected: FAIL — module not found.
 - [ ] **Step 4: Implement the dialog**
 
 Create `src/components/Media/VideoSourceDialog.tsx`. Model it on `AudioSourceDialog.tsx`, with these differences:
+
 - On file select: probe height via a temp `<video>` element (`videoWidth`/`videoHeight` after `loadedmetadata`), then `POST /api/media/video/create` with `{ title, size, sourceHeight, courseId }`.
 - Upload the file with `tus-js-client` to `https://video.bunnycdn.com/tusupload`, headers `AuthorizationSignature`, `AuthorizationExpire`, `VideoId`, `LibraryId` (from the create response), showing a progress bar.
 - After upload, poll `GET /api/media/video/[id]/status` every 3s until `finished` (then `onSelect({ url: hlsUrl, bunnyVideoId: videoId })`) or `failed` (show error).
@@ -837,7 +858,12 @@ export default function VideoSourceDialog({
       const res = await fetch("/api/media/video/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: file.name, size: file.size, sourceHeight, courseId: courseId ?? null }),
+        body: JSON.stringify({
+          title: file.name,
+          size: file.size,
+          sourceHeight,
+          courseId: courseId ?? null,
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.video.uploadError"));
@@ -955,9 +981,11 @@ git commit -m "feat(media): VideoSourceDialog — TUS upload + encoding poll (D-
 ### Task 8: Wire `VideoSourceDialog` into `LessonEditor`
 
 **Files:**
+
 - Modify: `src/app/teach/components/LessonEditor.tsx` (VIDEO branch ~1133-1151; state + save payload)
 
 **Interfaces:**
+
 - Consumes: `VideoSourceDialog` + `VideoSourceResult` (Task 7).
 - Produces: LessonEditor persists `videoUrl` + `bunnyVideoId` on save.
 
@@ -966,7 +994,7 @@ git commit -m "feat(media): VideoSourceDialog — TUS upload + encoding poll (D-
 Near the existing `const [videoUrl, setVideoUrl] = useState(lesson.videoUrl ?? "");` (line 104), add:
 
 ```tsx
-  const [bunnyVideoId, setBunnyVideoId] = useState<string | null>(lesson.bunnyVideoId ?? null);
+const [bunnyVideoId, setBunnyVideoId] = useState<string | null>(lesson.bunnyVideoId ?? null);
 ```
 
 Add `bunnyVideoId: string | null;` to the `lesson` prop type (near `videoUrl: string | null;`, line 79).
@@ -976,11 +1004,11 @@ Add `bunnyVideoId: string | null;` to the `lesson` prop type (near `videoUrl: st
 Change `handleVideoChange` so it takes the dialog result and sets both fields (find its definition — it currently takes a URL string). New signature:
 
 ```tsx
-  const handleVideoChange = (result: { url: string; bunnyVideoId: string | null }) => {
-    setVideoUrl(result.url);
-    setBunnyVideoId(result.bunnyVideoId);
-    // ... keep the existing dirty-tracking / dialog-close logic
-  };
+const handleVideoChange = (result: { url: string; bunnyVideoId: string | null }) => {
+  setVideoUrl(result.url);
+  setBunnyVideoId(result.bunnyVideoId);
+  // ... keep the existing dirty-tracking / dialog-close logic
+};
 ```
 
 Update its call sites: the remove button (`onRemove={() => handleVideoChange({ url: "", bunnyVideoId: null })}`) and the dialog `onSelect`.
@@ -998,13 +1026,13 @@ And include `"bunnyVideoId"` in the VIDEO change-detection list (line ~389-391) 
 Replace the `VideoUrlDialog` usage (lines 1146-1151) with `VideoSourceDialog`:
 
 ```tsx
-          <VideoSourceDialog
-            open={videoDialog}
-            onClose={() => setVideoDialog(false)}
-            initialUrl={videoUrl}
-            courseId={lesson.courseId}
-            onSelect={handleVideoChange}
-          />
+<VideoSourceDialog
+  open={videoDialog}
+  onClose={() => setVideoDialog(false)}
+  initialUrl={videoUrl}
+  courseId={lesson.courseId}
+  onSelect={handleVideoChange}
+/>
 ```
 
 Update the import at the top of the file (replace the `VideoUrlDialog` import with `VideoSourceDialog`). Keep `VideoPreview` as-is.
@@ -1026,11 +1054,13 @@ git commit -m "feat(teach): wire VideoSourceDialog + persist bunnyVideoId (D-193
 ### Task 9: Player — `hls` source kind (hls.js)
 
 **Files:**
+
 - Modify: `src/app/courses/components/VideoLessonPlayer.tsx`
 - Test: `src/app/courses/components/VideoLessonPlayer.test.tsx` (add a case)
 - Modify: `package.json` (add `hls.js`)
 
 **Interfaces:**
+
 - Consumes: an HLS URL (`.m3u8`) in the existing `url` prop.
 - Produces: `kindOf(url)` returns `"hls"` for `.m3u8`; the `hls` branch renders a native `<video>` and attaches hls.js, reusing the whole controller/tick engine.
 
@@ -1158,9 +1188,11 @@ git commit -m "feat(player): HLS source kind (hls.js) reusing the engagement eng
 ### Task 10: i18n strings (vi + en)
 
 **Files:**
+
 - Modify: the i18n message files (locate via `src/contexts/LocaleContext` / the `t()` catalog — likely `src/i18n/*` or `src/locales/*`; grep for `editor.audio.title` to find the file and mirror its location).
 
 **Interfaces:**
+
 - Produces: every `t("editor.video.*")` key used in Tasks 7-9, in BOTH `vi` and `en`.
 
 - [ ] **Step 1: Find the catalog**
@@ -1206,6 +1238,7 @@ git commit -m "i18n(video): upload/processing strings vi+en (D-193)"
 ### Task 11: Env docs, learner processing guard, Decision Log, memory
 
 **Files:**
+
 - Modify: `.env.sample` (Cloudflare/Bunny section)
 - Modify: `src/app/courses/**` — the learner lesson view that renders `VideoLessonPlayer` (guard: if `type === "VIDEO"` and `bunnyVideoId` set but no playable `videoUrl` yet → `ModernEmptyState` with `courses.video.processing`). Locate via `grep -rl "VideoLessonPlayer" src/app/courses`.
 - Modify: `docs/learning-platform-redesign.md` (Decision Log — add D-193)
@@ -1263,6 +1296,7 @@ git commit -m "docs(video): env sample, learner processing guard, Decision Log D
 ## Self-Review
 
 **1. Spec coverage**
+
 - §2 host decision → recorded in D-193 (Task 11) + spec already committed. ✓
 - §3 data model (reuse VIDEO, add `bunnyVideoId`) → Task 1. ✓
 - §4 upload flow (create/sign/TUS/poll + env) → Tasks 2, 4, 5, 7, 11. ✓
@@ -1277,6 +1311,7 @@ git commit -m "docs(video): env sample, learner processing guard, Decision Log D
 **2. Placeholder scan** — Tasks 6, 8, 10, 11 reference "locate via grep / mirror existing" for spots that depend on the current file's private helpers (LessonEditor's `handleVideoChange` internals, the i18n catalog path, the learner lesson view path). These are lookups in existing code, not unimplemented logic — the exact edits and code are given. No "TODO/TBD/implement later" in any code step.
 
 **3. Type consistency**
+
 - `bunnyVideoId: string | null` consistent across schema, validation, LessonEditor state, save payload, cleanup.
 - `VideoSourceResult { url, bunnyVideoId }` produced by Task 7, consumed by Task 8's `handleVideoChange`.
 - Bunny helper signatures (`createBunnyVideo`, `signTusUpload`, `getBunnyVideoStatus`, `deleteBunnyVideo`, `bunnyHlsUrl`) consistent between Task 2 (definition) and Tasks 4/5/6 (consumers).

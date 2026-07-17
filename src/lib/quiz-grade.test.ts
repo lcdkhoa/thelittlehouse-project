@@ -185,10 +185,7 @@ describe("gradeQuestion — CLASSIFICATION", () => {
       },
     });
     const g = gradeQuestion(q, {
-      q1: [
-        encodeClassificationPlacement("k1", "x"),
-        encodeClassificationPlacement("k2", "y"),
-      ],
+      q1: [encodeClassificationPlacement("k1", "x"), encodeClassificationPlacement("k2", "y")],
     });
     expect(g.correct).toBe(true);
     expect(g.earned).toBe(4);

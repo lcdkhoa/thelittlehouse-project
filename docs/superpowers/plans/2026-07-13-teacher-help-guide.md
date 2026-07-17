@@ -54,10 +54,12 @@ src/app/help/page.tsx            Create — Server Component route shell (no tes
 ### Task 1: Add the `help` i18n namespace
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts` (insert before the final `};`, i.e. right after the `datetimePicker` block)
 - Modify: `src/i18n/messages/en.ts` (insert at the mirrored location)
 
 **Interfaces:**
+
 - Produces: dotted i18n keys under `help.*`, consumed by `src/content/help-guide.ts` (Task 2) and by `HelpGuideView`/its children (Tasks 4–10) via `t("help.…")`.
 
 - [ ] **Step 1: Add the `help` namespace to `vi.ts` (canonical catalog)**
@@ -527,10 +529,12 @@ git commit -m "feat(help): add help.* i18n copy for the teacher help guide"
 ### Task 2: Content model (`src/content/help-guide.ts`)
 
 **Files:**
+
 - Create: `src/content/help-guide.ts`
 - Test: `src/content/help-guide.test.ts`
 
 **Interfaces:**
+
 - Consumes: i18n keys added in Task 1 (referenced as string literals only — this file does not import `src/i18n`).
 - Produces: `HelpStep`, `HelpTopic`, `HelpGroup` types and the `HELP_GUIDE: HelpGroup[]` array, consumed by `HelpGuideView` (Task 10) and its children (Tasks 4–9).
 
@@ -775,9 +779,11 @@ git commit -m "feat(help): add typed HELP_GUIDE content model"
 ### Task 3: Group icon map
 
 **Files:**
+
 - Create: `src/components/HelpGuide/groupIcons.ts`
 
 **Interfaces:**
+
 - Consumes: `HelpGroup.id` string values from Task 2 (`getStarted`, `authoring`, `quiz`, `grading`, `classroom`, `certificates`, `appearance`, `billing`, `backup`).
 - Produces: `GROUP_ICONS: Record<string, IconComponent>` and the `IconComponent` type, consumed by `HelpSidebarNav` (Task 8), `HelpMobileNav` (Task 9), and `HelpGroupSection` (Task 7).
 
@@ -825,10 +831,12 @@ git commit -m "feat(help): add group icon lookup map"
 ### Task 4: `HelpStepRow` component
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpStepRow.tsx`
 - Test: `src/components/HelpGuide/HelpStepRow.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpStep` type (Task 2), `Translator` type from `@/i18n` (`(key: string, params?: TranslateParams) => string`).
 - Produces: `HelpStepRow` default export, props `{ step: HelpStep; index: number; t: Translator }`, consumed by `HelpTopicCard` (Task 5).
 
@@ -959,10 +967,12 @@ git commit -m "feat(help): add HelpStepRow component"
 ### Task 5: `HelpTopicCard` component
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpTopicCard.tsx`
 - Test: `src/components/HelpGuide/HelpTopicCard.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpTopic` type (Task 2), `HelpStepRow` (Task 4), `Translator` type.
 - Produces: `HelpTopicCard` default export, props `{ topic: HelpTopic; t: Translator }` — only rendered for topics that have `steps.length > 0` (the caller, `HelpGroupSection` in Task 7, is responsible for routing stub topics to `HelpStubGroupCard` instead).
 
@@ -981,8 +991,16 @@ const baseTopic: HelpTopic = {
   titleKey: "help.topics.createCourse.title",
   noteKey: "help.topics.createCourse.note",
   steps: [
-    { id: "step1", titleKey: "help.topics.createCourse.steps.step1.title", bodyKey: "help.topics.createCourse.steps.step1.body" },
-    { id: "step2", titleKey: "help.topics.createCourse.steps.step2.title", bodyKey: "help.topics.createCourse.steps.step2.body" },
+    {
+      id: "step1",
+      titleKey: "help.topics.createCourse.steps.step1.title",
+      bodyKey: "help.topics.createCourse.steps.step1.body",
+    },
+    {
+      id: "step2",
+      titleKey: "help.topics.createCourse.steps.step2.title",
+      bodyKey: "help.topics.createCourse.steps.step2.body",
+    },
   ],
 };
 
@@ -1038,7 +1056,10 @@ export default function HelpTopicCard({ topic, t }: HelpTopicCardProps) {
       variant="outlined"
       sx={{ borderRadius: 2.25, p: { xs: 2.5, md: 3 }, borderColor: "divider" }}
     >
-      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1.5 }}>
+      <Stack
+        direction="row"
+        sx={{ alignItems: "center", justifyContent: "space-between", gap: 1.5 }}
+      >
         <Typography sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5 }}>
           {t(topic.titleKey)}
         </Typography>
@@ -1095,10 +1116,12 @@ git commit -m "feat(help): add HelpTopicCard component"
 ### Task 6: `HelpStubGroupCard` component
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpStubGroupCard.tsx`
 - Test: `src/components/HelpGuide/HelpStubGroupCard.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpTopic` type (Task 2, only the `id`/`titleKey` fields are used), `Translator` type.
 - Produces: `HelpStubGroupCard` default export, props `{ topics: HelpTopic[]; t: Translator }`, consumed by `HelpGroupSection` (Task 7).
 
@@ -1195,10 +1218,12 @@ git commit -m "feat(help): add HelpStubGroupCard component"
 ### Task 7: `HelpGroupSection` component
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpGroupSection.tsx`
 - Test: `src/components/HelpGuide/HelpGroupSection.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpGroup` type (Task 2), `GROUP_ICONS` (Task 3), `HelpTopicCard` (Task 5), `HelpStubGroupCard` (Task 6), `Translator` type.
 - Produces: `HelpGroupSection` default export, props `{ group: HelpGroup; t: Translator }`, rendering `id={group.id}` on its root `<section>` so `HelpSidebarNav`/`HelpMobileNav` anchor links (`#${group.id}`) land here. Consumed by `HelpGuideView` (Task 10).
 
@@ -1293,7 +1318,9 @@ export default function HelpGroupSection({ group, t }: HelpGroupSectionProps) {
           <Typography variant="h5" sx={{ fontFamily: "var(--font-display)", fontWeight: 800 }}>
             {t(group.titleKey)}
           </Typography>
-          <Typography sx={{ fontSize: 13.5, color: "text.secondary" }}>{t(group.descKey)}</Typography>
+          <Typography sx={{ fontSize: 13.5, color: "text.secondary" }}>
+            {t(group.descKey)}
+          </Typography>
         </Box>
       </Stack>
 
@@ -1325,10 +1352,12 @@ git commit -m "feat(help): add HelpGroupSection component"
 ### Task 8: `HelpSidebarNav` component (desktop TOC)
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpSidebarNav.tsx`
 - Test: `src/components/HelpGuide/HelpSidebarNav.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpGroup` type (Task 2), `GROUP_ICONS` (Task 3), `Translator` type.
 - Produces: `HelpSidebarNav` default export, props `{ groups: HelpGroup[]; t: Translator }`, consumed by `HelpGuideView` (Task 10). Renders `<a href="#{group.id}">` per group — no scrollspy/active-state in v1 (see plan note below).
 
@@ -1354,7 +1383,9 @@ describe("<HelpSidebarNav />", () => {
 
   it("labels each link with the group's translated title", () => {
     renderWithProviders(<HelpSidebarNav groups={HELP_GUIDE} t={t} />);
-    expect(screen.getByRole("link", { name: new RegExp(HELP_GUIDE[0].titleKey) })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: new RegExp(HELP_GUIDE[0].titleKey) }),
+    ).toBeInTheDocument();
   });
 });
 ```
@@ -1453,10 +1484,12 @@ git commit -m "feat(help): add HelpSidebarNav component"
 ### Task 9: `HelpMobileNav` component (small-screen TOC)
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpMobileNav.tsx`
 - Test: `src/components/HelpGuide/HelpMobileNav.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpGroup` type (Task 2), `GROUP_ICONS` (Task 3), `Translator` type.
 - Produces: `HelpMobileNav` default export, props `{ groups: HelpGroup[]; t: Translator }`, consumed by `HelpGuideView` (Task 10). A horizontally scrollable chip row (adapts the spec's "dropdown/drawer" intent to a simpler CSS-only pattern — no JS state needed; noted in Task 10's implementation comment).
 
@@ -1520,7 +1553,12 @@ export default function HelpMobileNav({ groups, t }: HelpMobileNavProps) {
           href={`#${group.id}`}
           clickable
           label={t(group.titleKey)}
-          sx={{ flexShrink: 0, bgcolor: "background.paper", border: "1px solid", borderColor: "divider" }}
+          sx={{
+            flexShrink: 0,
+            bgcolor: "background.paper",
+            border: "1px solid",
+            borderColor: "divider",
+          }}
         />
       ))}
     </Box>
@@ -1545,10 +1583,12 @@ git commit -m "feat(help): add HelpMobileNav component"
 ### Task 10: `HelpGuideView` component (orchestrator)
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpGuideView.tsx`
 - Test: `src/components/HelpGuide/HelpGuideView.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HELP_GUIDE` (Task 2), `HelpSidebarNav` (Task 8), `HelpMobileNav` (Task 9), `HelpGroupSection` (Task 7), `useTranslation` from `@/contexts/LocaleContext`.
 - Produces: `HelpGuideView` default export (no props — it is the page's single top-level client entry point), consumed by `src/app/help/page.tsx` (Task 11).
 
@@ -1639,9 +1679,11 @@ git commit -m "feat(help): add HelpGuideView orchestrator component"
 ### Task 11: `/help` route (Server Component page shell)
 
 **Files:**
+
 - Create: `src/app/help/page.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpGuideView` (Task 10), `PageContainer` (`@/components/PageContainer`), `PageHeader` (`@/components/PageHeader`), `getT` (`@/i18n/server`), `pageTitleFromKey` (`@/lib/page-metadata`).
 - Produces: the public route `/help`. No test file — `src/app/**/page.tsx` is excluded from coverage per `docs/testing-strategy.md` §4; verified instead by the manual smoke check in Step 2.
 
@@ -1686,6 +1728,7 @@ export default async function HelpPage() {
 Run: `npm run dev`, then open `http://localhost:3000/help` in a browser.
 
 Expected:
+
 - Page loads with no console errors, breadcrumb reads "Trang chủ / Hướng dẫn sử dụng", title "Hướng dẫn sử dụng".
 - Left sidebar (desktop width) lists all 9 groups with icons; clicking one jumps to its section.
 - Below `md` width, the sidebar disappears and a horizontal scrollable chip row appears instead.

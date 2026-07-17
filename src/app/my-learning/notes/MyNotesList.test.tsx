@@ -46,7 +46,13 @@ describe("MyNotesList — course grid", () => {
           note({ id: "n2", lesson: { id: "l2", title: "Lesson Two", type: "VIDEO" } }),
           note({
             id: "n3",
-            course: { id: "c2", slug: "course-2", title: "Biology", coverImage: null, coverPosition: null },
+            course: {
+              id: "c2",
+              slug: "course-2",
+              title: "Biology",
+              coverImage: null,
+              coverPosition: null,
+            },
           }),
         ]}
       />,
@@ -110,7 +116,9 @@ describe("MyNotesList — detail panel", () => {
 
     // No notes left for this course → `selected` becomes undefined → grid renders,
     // but the grid itself is now empty too → the top-level empty state shows.
-    await waitFor(() => expect(screen.getByText(/no notes or highlights yet/i)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByText(/no notes or highlights yet/i)).toBeInTheDocument(),
+    );
   });
 
   it("edits a note's body inline and persists it", async () => {

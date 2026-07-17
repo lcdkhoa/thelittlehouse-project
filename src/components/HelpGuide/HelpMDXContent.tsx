@@ -11,7 +11,10 @@ const mdxOptions = {
   mdxOptions: {
     rehypePlugins: [
       rehypeSlug,
-      [rehypeAutolinkHeadings, { behavior: "wrap", properties: { className: ["help-heading-anchor"] } }],
+      [
+        rehypeAutolinkHeadings,
+        { behavior: "wrap", properties: { className: ["help-heading-anchor"] } },
+      ],
     ],
   },
 };

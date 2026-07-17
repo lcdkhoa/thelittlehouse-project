@@ -105,7 +105,9 @@ describe("LessonActions — mark complete", () => {
     renderWithProviders(<LessonActions {...baseProps} />);
     await u.click(screen.getByRole("button", { name: /mark as complete/i }));
 
-    await waitFor(() => expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument(),
+    );
     expect(refresh).not.toHaveBeenCalled();
   });
 
@@ -115,7 +117,9 @@ describe("LessonActions — mark complete", () => {
     renderWithProviders(<LessonActions {...baseProps} />);
     await u.click(screen.getByRole("button", { name: /mark as complete/i }));
 
-    await waitFor(() => expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument(),
+    );
   });
 
   it("in preview mode, flips the checkmark locally without calling the API", async () => {

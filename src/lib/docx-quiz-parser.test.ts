@@ -196,7 +196,10 @@ describe("parseDocxQuiz", () => {
     // Only 1 accepted answer (1 blank) but the prompt carries 2 markers → mismatch.
     expect(q.prompt).toContain("<1>");
     expect(r.warnings).toContainEqual(
-      expect.objectContaining({ code: "blankCountMismatch", params: expect.objectContaining({ number: 2 }) }),
+      expect.objectContaining({
+        code: "blankCountMismatch",
+        params: expect.objectContaining({ number: 2 }),
+      }),
     );
   });
 

@@ -85,7 +85,10 @@ describe("ReadingAnnotator", () => {
     fireEvent.click(swatch);
 
     expect(onCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ color: "yellow", anchor: expect.objectContaining({ exact: "world" }) }),
+      expect.objectContaining({
+        color: "yellow",
+        anchor: expect.objectContaining({ exact: "world" }),
+      }),
     );
   });
 

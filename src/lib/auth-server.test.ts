@@ -183,7 +183,10 @@ describe("databaseHooks.user.create.before — role clamping + brand capture", (
       { email: "a@test.dev" },
       {
         body: {},
-        headers: fakeHeaders({ "x-forwarded-host": otherHost, host: "totally-unrelated.example.com" }),
+        headers: fakeHeaders({
+          "x-forwarded-host": otherHost,
+          host: "totally-unrelated.example.com",
+        }),
       },
     );
     expect((result as { data: { brandId: string | null } }).data.brandId).toBe(otherBrandId);
@@ -260,7 +263,9 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
   it("does nothing when the internal adapter is not reachable on the context", async () => {
     const options = await loadAuthOptions();
     const after = (
-      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
     ).session.create.after;
 
     await after({ userId: "u1" }, {});
@@ -270,7 +275,9 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
   it("does not evict anything when session count is within the limit", async () => {
     const options = await loadAuthOptions();
     const after = (
-      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
     ).session.create.after;
 
     prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
@@ -287,7 +294,9 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
   it("evicts the oldest sessions beyond the limit, exactly at the overflow count", async () => {
     const options = await loadAuthOptions();
     const after = (
-      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
     ).session.create.after;
 
     prismaMock.user.findUnique.mockResolvedValue({ tier: "premium", tierExpiresAt: null });
@@ -305,7 +314,9 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
   it("falls back to the free tier when the user cannot be found", async () => {
     const options = await loadAuthOptions();
     const after = (
-      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
     ).session.create.after;
 
     prismaMock.user.findUnique.mockResolvedValue(null);
@@ -319,7 +330,9 @@ describe("databaseHooks.session.create.after — per-tier device-session evictio
   it("resolves effectiveTier using tierExpiresAt (expired premium falls back to free)", async () => {
     const options = await loadAuthOptions();
     const after = (
-      options.databaseHooks as { session: { create: { after: (s: unknown, c: unknown) => Promise<void> } } }
+      options.databaseHooks as {
+        session: { create: { after: (s: unknown, c: unknown) => Promise<void> } };
+      }
     ).session.create.after;
 
     prismaMock.user.findUnique.mockResolvedValue({
@@ -368,7 +381,10 @@ describe("emailAndPassword.sendResetPassword / emailVerification.sendVerificatio
       }
     ).sendVerificationEmail;
 
-    await sendVerificationEmail({ user: { email: "a@test.dev" }, url: "https://app.test/verify?t=x" });
+    await sendVerificationEmail({
+      user: { email: "a@test.dev" },
+      url: "https://app.test/verify?t=x",
+    });
 
     expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
   });

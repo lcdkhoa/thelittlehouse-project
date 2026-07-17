@@ -229,7 +229,9 @@ describe("CoursesIndexClient", () => {
     renderWithProviders(
       <CoursesIndexClient
         {...baseProps}
-        courses={[course({ id: "c1", title: "Math 101", category: { slug: "math", name: "Math" } })]}
+        courses={[
+          course({ id: "c1", title: "Math 101", category: { slug: "math", name: "Math" } }),
+        ]}
         categories={[{ slug: "math", name: "Math", group: "stem", groupName: "STEM" }]}
       />,
     );
@@ -242,7 +244,9 @@ describe("CoursesIndexClient", () => {
       <CoursesIndexClient
         {...baseProps}
         query="math"
-        courses={[course({ id: "c1", title: "Math 101", category: { slug: "math", name: "Math" } })]}
+        courses={[
+          course({ id: "c1", title: "Math 101", category: { slug: "math", name: "Math" } }),
+        ]}
         categories={[
           { slug: "math", name: "Math", group: "stem", groupName: "STEM" },
           { slug: "art", name: "Art", group: "humanities", groupName: "Humanities" },
@@ -277,10 +281,7 @@ describe("CoursesIndexClient — CourseCard", () => {
 
   it("shows a DRAFT badge for a draft course and a PRIVATE badge for a private one", () => {
     const { rerender } = renderWithProviders(
-      <CoursesIndexClient
-        {...baseProps}
-        courses={[course({ visibility: "DRAFT" })]}
-      />,
+      <CoursesIndexClient {...baseProps} courses={[course({ visibility: "DRAFT" })]} />,
     );
     expect(screen.getByText("Draft")).toBeInTheDocument();
 
@@ -289,7 +290,9 @@ describe("CoursesIndexClient — CourseCard", () => {
   });
 
   it("shows no visibility badge for a PUBLIC course", () => {
-    renderWithProviders(<CoursesIndexClient {...baseProps} courses={[course({ visibility: "PUBLIC" })]} />);
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[course({ visibility: "PUBLIC" })]} />,
+    );
     expect(screen.queryByText("Draft")).not.toBeInTheDocument();
     expect(screen.queryByText("Private")).not.toBeInTheDocument();
   });
@@ -346,7 +349,9 @@ describe("CoursesIndexClient — CourseCard", () => {
   });
 
   it("shows no progress section at all for a non-enrolled course", () => {
-    renderWithProviders(<CoursesIndexClient {...baseProps} courses={[course({ enrollments: [] })]} />);
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[course({ enrollments: [] })]} />,
+    );
     expect(screen.queryByText("Enrolled")).not.toBeInTheDocument();
   });
 });

@@ -96,7 +96,11 @@ describe("uploadSubmissionFile", () => {
   it("PUTs the file body at the given key", async () => {
     send.mockResolvedValue({});
     const buf = Buffer.from("file-bytes");
-    await uploadSubmissionFile("courses/c1/submissions/a1/u1/files/1-x.pdf", buf, "application/pdf");
+    await uploadSubmissionFile(
+      "courses/c1/submissions/a1/u1/files/1-x.pdf",
+      buf,
+      "application/pdf",
+    );
     const command = send.mock.calls[0][0];
     expect(command.input).toEqual({
       Bucket: "test-bucket",

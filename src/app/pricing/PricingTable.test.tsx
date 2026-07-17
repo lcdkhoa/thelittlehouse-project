@@ -38,9 +38,30 @@ const plans = [
 ];
 
 const features = [
-  { id: "f-bool", key: "autosave", name: "Autosave", category: "authoring", valueType: "boolean" as const, unit: null },
-  { id: "f-num", key: "max_courses", name: "Max courses", category: "authoring", valueType: "number" as const, unit: "course" },
-  { id: "f-unlimited", key: "bank_size", name: "Bank size", category: "authoring", valueType: "number" as const, unit: null },
+  {
+    id: "f-bool",
+    key: "autosave",
+    name: "Autosave",
+    category: "authoring",
+    valueType: "boolean" as const,
+    unit: null,
+  },
+  {
+    id: "f-num",
+    key: "max_courses",
+    name: "Max courses",
+    category: "authoring",
+    valueType: "number" as const,
+    unit: "course",
+  },
+  {
+    id: "f-unlimited",
+    key: "bank_size",
+    name: "Bank size",
+    category: "authoring",
+    valueType: "number" as const,
+    unit: null,
+  },
 ];
 
 const baseProps = {
@@ -69,7 +90,9 @@ describe("PricingTable — plan cards", () => {
 
   it("shows a signup CTA for the free plan when the visitor is anonymous", async () => {
     const u = userEvent.setup();
-    renderWithProviders(<PricingTable {...baseProps} isAuthenticated={false} currentPlanKey="free" />);
+    renderWithProviders(
+      <PricingTable {...baseProps} isAuthenticated={false} currentPlanKey="free" />,
+    );
     const cta = screen.getByRole("button", { name: /start for free/i });
     await u.click(cta);
     expect(push).toHaveBeenCalledWith("/signup");

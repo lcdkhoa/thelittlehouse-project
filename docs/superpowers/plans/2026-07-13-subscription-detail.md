@@ -270,7 +270,9 @@ describe("grantTierByAdmin", () => {
     expect(Math.round((tierExpiresAt - tierStartedAt) / 86_400_000)).toBe(90);
 
     expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ type: "ADMIN", toTier: "ultra" }) }),
+      expect.objectContaining({
+        data: expect.objectContaining({ type: "ADMIN", toTier: "ultra" }),
+      }),
     );
     expect(invalidateEntitlements).toHaveBeenCalled();
     expect(refreshUserSessionCache).toHaveBeenCalledWith("u1");
@@ -380,52 +382,52 @@ In `src/lib/subscription.ts`:
 (a) In `applySubscriptionForOrder`, widen the user select and stamp the start date. Replace the `tx.user.findUniqueOrThrow` select and the `tx.user.update` call:
 
 ```ts
-  const user = await tx.user.findUniqueOrThrow({
-    where: { id: order.userId },
-    select: { id: true, tier: true, tierExpiresAt: true, tierStartedAt: true },
-  });
+const user = await tx.user.findUniqueOrThrow({
+  where: { id: order.userId },
+  select: { id: true, tier: true, tierExpiresAt: true, tierStartedAt: true },
+});
 ```
 
 ```ts
-  await tx.user.update({
-    where: { id: user.id },
-    data: {
-      tier: result.tier,
-      tierExpiresAt: result.expiresAt,
-      // A RENEW continues the current period, so its start is preserved; a GRANT
-      // or UPGRADE begins a new one.
-      tierStartedAt: result.eventType === "RENEW" ? (user.tierStartedAt ?? now) : now,
-      expiryReminderFor: null,
-    },
-  });
+await tx.user.update({
+  where: { id: user.id },
+  data: {
+    tier: result.tier,
+    tierExpiresAt: result.expiresAt,
+    // A RENEW continues the current period, so its start is preserved; a GRANT
+    // or UPGRADE begins a new one.
+    tierStartedAt: result.eventType === "RENEW" ? (user.tierStartedAt ?? now) : now,
+    expiryReminderFor: null,
+  },
+});
 ```
 
 (b) In `downgradeByCredit`, the target plan is a brand-new period — add `tierStartedAt: now` to its `tx.user.update` data:
 
 ```ts
-    await tx.user.update({
-      where: { id: user.id },
-      data: {
-        tier: result.tier,
-        tierExpiresAt: result.expiresAt,
-        tierStartedAt: now,
-        expiryReminderFor: null,
-      },
-    });
+await tx.user.update({
+  where: { id: user.id },
+  data: {
+    tier: result.tier,
+    tierExpiresAt: result.expiresAt,
+    tierStartedAt: now,
+    expiryReminderFor: null,
+  },
+});
 ```
 
 (c) In `expireDueSubscriptions`, add `tierStartedAt: null` to the `tx.user.updateMany` data:
 
 ```ts
-        const { count } = await tx.user.updateMany({
-          where: { id: u.id, tier: { not: "free" }, tierExpiresAt: { lt: now } },
-          data: {
-            tier: "free",
-            tierExpiresAt: null,
-            tierStartedAt: null,
-            expiryReminderFor: null,
-          },
-        });
+const { count } = await tx.user.updateMany({
+  where: { id: u.id, tier: { not: "free" }, tierExpiresAt: { lt: now } },
+  data: {
+    tier: "free",
+    tierExpiresAt: null,
+    tierStartedAt: null,
+    expiryReminderFor: null,
+  },
+});
 ```
 
 (d) Append the new grant chokepoint, after `downgradeByCredit`:
@@ -600,7 +602,11 @@ describe("PATCH /api/admin/users/[id]/tier", () => {
     prismaMock.user.findUnique.mockResolvedValue({ id: "u1", email: "u@x.com", tier: "free" });
     const expiresAt = new Date("2026-10-11T00:00:00Z");
     const startedAt = new Date("2026-07-13T00:00:00Z");
-    mockedGrant.mockResolvedValue({ tier: "ultra", tierExpiresAt: expiresAt, tierStartedAt: startedAt });
+    mockedGrant.mockResolvedValue({
+      tier: "ultra",
+      tierExpiresAt: expiresAt,
+      tierStartedAt: startedAt,
+    });
 
     const res = await PATCH(makeReq({ tier: "ultra", months: 3 }), params);
     const body = await res.json();
@@ -855,16 +861,16 @@ In `src/app/admin/users/[id]/UserActionsPanel.tsx`:
 Extend the user prop type (at :31, next to `tier: string;`):
 
 ```ts
-  tier: string;
-  tierStartedAt: string | null;
-  tierExpiresAt: string | null;
+tier: string;
+tierStartedAt: string | null;
+tierExpiresAt: string | null;
 ```
 
 Add the duration state next to the existing `tier` state (:68):
 
 ```ts
-  const [tier, setTier] = useState(user.tier);
-  const [months, setMonths] = useState<number>(1);
+const [tier, setTier] = useState(user.tier);
+const [months, setMonths] = useState<number>(1);
 ```
 
 Declare the duration options at module scope, above the component. Do **not** import `ADMIN_GRANT_MONTHS` from `@/lib/subscription` — that module is `"server-only"`, and importing it into a client component pulls Prisma into the browser bundle and throws at build time:
@@ -877,81 +883,83 @@ const GRANT_MONTHS = [1, 3, 6, 12] as const;
 Drop `tier` from the profile save (:95-99):
 
 ```ts
-  const saveProfile = () =>
-    run(
-      () => call(`/api/admin/users/${user.id}`, "PATCH", { name, email }),
-      t("admin.detail.profileSaved"),
-    );
+const saveProfile = () =>
+  run(
+    () => call(`/api/admin/users/${user.id}`, "PATCH", { name, email }),
+    t("admin.detail.profileSaved"),
+  );
 
-  const saveTier = () =>
-    run(
-      () =>
-        call(`/api/admin/users/${user.id}/tier`, "PATCH", {
-          tier,
-          ...(tier === "free" ? {} : { months }),
-        }),
-      t("admin.detail.tierSaved"),
-    );
+const saveTier = () =>
+  run(
+    () =>
+      call(`/api/admin/users/${user.id}/tier`, "PATCH", {
+        tier,
+        ...(tier === "free" ? {} : { months }),
+      }),
+    t("admin.detail.tierSaved"),
+  );
 ```
 
 Remove the tier `<ModernTextField select>` from the profile `<Paper>` (:204-216), and add a new section immediately after that `</Paper>`:
 
 ```tsx
-      {/* Subscription — a paid tier is always granted WITH an expiry (see
-          grantTierByAdmin); the profile form above can no longer touch it. */}
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, mb: 2 }}>
-        <Typography variant="h6" sx={{ mb: 0.5 }}>
-          {t("admin.detail.subscription")}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          {t("admin.detail.subscriptionHint")}
-        </Typography>
+{
+  /* Subscription — a paid tier is always granted WITH an expiry (see
+          grantTierByAdmin); the profile form above can no longer touch it. */
+}
+<Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2, mb: 2 }}>
+  <Typography variant="h6" sx={{ mb: 0.5 }}>
+    {t("admin.detail.subscription")}
+  </Typography>
+  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+    {t("admin.detail.subscriptionHint")}
+  </Typography>
 
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          {user.tierExpiresAt
-            ? t("admin.detail.currentPeriod", {
-                start: user.tierStartedAt ? formatDate(user.tierStartedAt, locale) : "—",
-                end: formatDate(user.tierExpiresAt, locale),
-              })
-            : t("admin.detail.noPeriod")}
-        </Typography>
+  <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+    {user.tierExpiresAt
+      ? t("admin.detail.currentPeriod", {
+          start: user.tierStartedAt ? formatDate(user.tierStartedAt, locale) : "—",
+          end: formatDate(user.tierExpiresAt, locale),
+        })
+      : t("admin.detail.noPeriod")}
+  </Typography>
 
-        <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-          <ModernTextField
-            select
-            label={t("admin.detail.tier")}
-            value={tier}
-            onChange={(e) => setTier(e.target.value)}
-            fullWidth
-          >
-            {PLAN_KEYS.map((k) => (
-              <MenuItem key={k} value={k}>
-                {t(`admin.tiers.${k}`)}
-              </MenuItem>
-            ))}
-          </ModernTextField>
-          {tier !== "free" && (
-            <ModernTextField
-              select
-              label={t("admin.detail.duration")}
-              value={months}
-              onChange={(e) => setMonths(Number(e.target.value))}
-              fullWidth
-            >
-              {GRANT_MONTHS.map((m) => (
-                <MenuItem key={m} value={m}>
-                  {t("admin.detail.months", { n: m })}
-                </MenuItem>
-              ))}
-            </ModernTextField>
-          )}
-        </Stack>
-        <Box sx={{ mt: 2 }}>
-          <ModernButton buttonVariant="primary" onClick={saveTier} disabled={busy}>
-            {t("admin.detail.saveTier")}
-          </ModernButton>
-        </Box>
-      </Paper>
+  <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+    <ModernTextField
+      select
+      label={t("admin.detail.tier")}
+      value={tier}
+      onChange={(e) => setTier(e.target.value)}
+      fullWidth
+    >
+      {PLAN_KEYS.map((k) => (
+        <MenuItem key={k} value={k}>
+          {t(`admin.tiers.${k}`)}
+        </MenuItem>
+      ))}
+    </ModernTextField>
+    {tier !== "free" && (
+      <ModernTextField
+        select
+        label={t("admin.detail.duration")}
+        value={months}
+        onChange={(e) => setMonths(Number(e.target.value))}
+        fullWidth
+      >
+        {GRANT_MONTHS.map((m) => (
+          <MenuItem key={m} value={m}>
+            {t("admin.detail.months", { n: m })}
+          </MenuItem>
+        ))}
+      </ModernTextField>
+    )}
+  </Stack>
+  <Box sx={{ mt: 2 }}>
+    <ModernButton buttonVariant="primary" onClick={saveTier} disabled={busy}>
+      {t("admin.detail.saveTier")}
+    </ModernButton>
+  </Box>
+</Paper>;
 ```
 
 The component already has `const { t } = useTranslation();` — change it to `const { t, locale } = useTranslation();` and add the date helper import:
@@ -1040,8 +1048,7 @@ import { describe, expect, it } from "vitest";
 import { renderWithProviders, screen } from "../../../test/render";
 import SubscriptionStatusCard from "./SubscriptionStatusCard";
 
-const iso = (daysFromNow: number) =>
-  new Date(Date.now() + daysFromNow * 86_400_000).toISOString();
+const iso = (daysFromNow: number) => new Date(Date.now() + daysFromNow * 86_400_000).toISOString();
 
 describe("SubscriptionStatusCard", () => {
   it("shows the plan, days remaining, and both dates when active", () => {
@@ -1625,37 +1632,37 @@ import type { PlanBenefit } from "@/components/Auth/PlanBenefits";
 After `const userTier = …` (:91), resolve every registry feature on the user's plan:
 
 ```ts
-  // Resolve the whole registry on the user's PLAN — note isAdmin: false even for
-  // an admin: this card describes what the plan grants, not the viewer's bypass.
-  const { catalog } = await getCatalog();
-  const benefits: PlanBenefit[] = (Object.values(FEATURE_REGISTRY) as FeatureDef[]).map((def) => ({
-    key: def.key,
-    category: def.category,
-    valueType: def.type,
-    unit: def.unit ?? null,
-    value: resolveValue(catalog, def.key, { planKey: userTier, isAdmin: false }),
-  }));
+// Resolve the whole registry on the user's PLAN — note isAdmin: false even for
+// an admin: this card describes what the plan grants, not the viewer's bypass.
+const { catalog } = await getCatalog();
+const benefits: PlanBenefit[] = (Object.values(FEATURE_REGISTRY) as FeatureDef[]).map((def) => ({
+  key: def.key,
+  category: def.category,
+  valueType: def.type,
+  unit: def.unit ?? null,
+  value: resolveValue(catalog, def.key, { planKey: userTier, isAdmin: false }),
+}));
 ```
 
 Then pass the new props to `<PaymentSection>`:
 
 ```tsx
-      <PaymentSection
-        userTier={userTier}
-        tierStartedAt={user?.tierStartedAt?.toISOString() ?? null}
-        tierExpiresAt={user?.tierExpiresAt?.toISOString() ?? null}
-        benefits={benefits}
-        orders={orders.map((o) => ({
-          id: o.id,
-          orderCode: o.orderCode,
-          planKey: o.planKey,
-          interval: o.interval,
-          amount: o.amount,
-          provider: o.provider,
-          status: o.status,
-          createdAt: o.createdAt.toISOString(),
-        }))}
-      />
+<PaymentSection
+  userTier={userTier}
+  tierStartedAt={user?.tierStartedAt?.toISOString() ?? null}
+  tierExpiresAt={user?.tierExpiresAt?.toISOString() ?? null}
+  benefits={benefits}
+  orders={orders.map((o) => ({
+    id: o.id,
+    orderCode: o.orderCode,
+    planKey: o.planKey,
+    interval: o.interval,
+    amount: o.amount,
+    provider: o.provider,
+    status: o.status,
+    createdAt: o.createdAt.toISOString(),
+  }))}
+/>
 ```
 
 - [ ] **Step 2: Render the new components in `PaymentSection`**

@@ -43,9 +43,7 @@ vi.mock("./QuizRunner", () => ({
   default: () => <div data-testid="quiz-runner" />,
 }));
 vi.mock("./UnlockForm", () => ({
-  default: ({ moduleId }: { moduleId: string }) => (
-    <div data-testid="unlock-form">{moduleId}</div>
-  ),
+  default: ({ moduleId }: { moduleId: string }) => <div data-testid="unlock-form">{moduleId}</div>,
 }));
 vi.mock("./VideoLessonPlayer", () => ({
   default: () => <div data-testid="video-lesson-player" />,
@@ -118,7 +116,10 @@ function makeLesson(overrides: Partial<PlayerLesson> = {}): PlayerLesson {
 
 const BASE_PROPS = {
   courseId: "course-1",
-  content: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }] },
+  content: {
+    type: "doc",
+    content: [{ type: "paragraph", content: [{ type: "text", text: "Hi" }] }],
+  },
   enrolled: true,
   isAuthenticated: true,
   isTeacher: false,
@@ -149,9 +150,7 @@ describe("LessonPane", () => {
   });
 
   it("renders a reading lesson's title, type eyebrow, and content", () => {
-    renderPane(
-      <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
-    );
+    renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
     expect(screen.getByText("My Lesson")).toBeInTheDocument();
     expect(screen.getByText("Reading")).toBeInTheDocument();
     expect(screen.getByText("Hi")).toBeInTheDocument();
@@ -160,39 +159,23 @@ describe("LessonPane", () => {
 
   it("shows the optional chip when the lesson is optional", () => {
     renderPane(
-      <LessonPane
-        {...BASE_PROPS}
-        lesson={makeLesson({ optional: true })}
-        module={makeModule()}
-      />,
+      <LessonPane {...BASE_PROPS} lesson={makeLesson({ optional: true })} module={makeModule()} />,
     );
     expect(screen.getByText("Optional")).toBeInTheDocument();
   });
 
   it("shows the preview banner in preview mode and never calls resume", async () => {
-    renderPane(
-      <LessonPane
-        {...BASE_PROPS}
-        preview
-        lesson={makeLesson()}
-        module={makeModule()}
-      />,
-    );
+    renderPane(<LessonPane {...BASE_PROPS} preview lesson={makeLesson()} module={makeModule()} />);
     expect(
       screen.getByText("Preview mode — your learning activity won't be saved."),
     ).toBeInTheDocument();
     await waitFor(() => {
-      expect(fetch).not.toHaveBeenCalledWith(
-        "/api/lessons/lesson-1/resume",
-        expect.anything(),
-      );
+      expect(fetch).not.toHaveBeenCalledWith("/api/lessons/lesson-1/resume", expect.anything());
     });
   });
 
   it("posts a resume ping for an authenticated learner on an unlocked module", async () => {
-    renderPane(
-      <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
-    );
+    renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         "/api/lessons/lesson-1/resume",
@@ -202,9 +185,7 @@ describe("LessonPane", () => {
   });
 
   it("shows the reading annotator and notes section for a READING lesson", () => {
-    renderPane(
-      <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
-    );
+    renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
     expect(screen.getByTestId("reading-annotator")).toBeInTheDocument();
     expect(screen.getByTestId("lesson-notes-section")).toBeInTheDocument();
     expect(screen.queryByTestId("video-note-composer")).not.toBeInTheDocument();
@@ -231,9 +212,7 @@ describe("LessonPane", () => {
         module={makeModule()}
       />,
     );
-    expect(
-      screen.getByText("This video lesson has no video source yet."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("This video lesson has no video source yet.")).toBeInTheDocument();
   });
 
   it("renders the player and note composer for an AUDIO lesson with a source", () => {
@@ -268,9 +247,7 @@ describe("LessonPane", () => {
       />,
     );
     expect(screen.getByTestId("quiz-runner")).toBeInTheDocument();
-    expect(
-      screen.getByText("Pass the quiz and you've completed this lesson."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Pass the quiz and you've completed this lesson.")).toBeInTheDocument();
   });
 
   it("hides the quiz requirement hint once the quiz lesson is completed", () => {
@@ -314,9 +291,7 @@ describe("LessonPane", () => {
     renderPane(
       <LessonPane {...BASE_PROPS} content={null} lesson={makeLesson()} module={makeModule()} />,
     );
-    expect(
-      screen.getByText("Reading content will be available soon."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Reading content will be available soon.")).toBeInTheDocument();
   });
 
   it("shows the password unlock form for a password-locked module and hides the lesson body", () => {
@@ -372,25 +347,14 @@ describe("LessonPane", () => {
 
   it("hides the LessonActions bar for teacher viewers outside preview", () => {
     renderPane(
-      <LessonPane
-        {...BASE_PROPS}
-        isTeacher
-        lesson={makeLesson()}
-        module={makeModule()}
-      />,
+      <LessonPane {...BASE_PROPS} isTeacher lesson={makeLesson()} module={makeModule()} />,
     );
     expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
   });
 
   it("shows LessonActions for a teacher in preview mode", () => {
     renderPane(
-      <LessonPane
-        {...BASE_PROPS}
-        isTeacher
-        preview
-        lesson={makeLesson()}
-        module={makeModule()}
-      />,
+      <LessonPane {...BASE_PROPS} isTeacher preview lesson={makeLesson()} module={makeModule()} />,
     );
     expect(screen.getByTestId("lesson-actions")).toBeInTheDocument();
   });
@@ -435,13 +399,9 @@ describe("LessonPane", () => {
         module={makeModule()}
       />,
     );
-    expect(
-      screen.getByText("Congratulations on completing the course!"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Congratulations on completing the course!")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Download certificate" }));
-    await waitFor(() =>
-      expect(fetch).toHaveBeenCalledWith("/api/account/certs/course-1"),
-    );
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/account/certs/course-1"));
     await waitFor(() =>
       expect(openSpy).toHaveBeenCalledWith(
         "https://cdn.example.com/cert.pdf",
@@ -462,9 +422,7 @@ describe("LessonPane", () => {
         module={makeModule()}
       />,
     );
-    expect(
-      screen.queryByText("Congratulations on completing the course!"),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Congratulations on completing the course!")).not.toBeInTheDocument();
   });
 
   it("disables notes (no annotator) for a guest viewer", () => {

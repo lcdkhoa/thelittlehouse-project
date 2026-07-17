@@ -21,7 +21,15 @@ function renderWithProviders(ui: ReactElement) {
   return renderBase(<SnackbarProvider>{ui}</SnackbarProvider>);
 }
 
-function session(overrides: Partial<{ id: string; token: string; userAgent: string | null; ipAddress: string | null; updatedAt: string }> = {}) {
+function session(
+  overrides: Partial<{
+    id: string;
+    token: string;
+    userAgent: string | null;
+    ipAddress: string | null;
+    updatedAt: string;
+  }> = {},
+) {
   return {
     id: "s1",
     token: "tok-1",

@@ -45,7 +45,10 @@ function stubMatchMedia(matches: boolean) {
 
 beforeEach(() => {
   stubMatchMedia(false); // desktop by default
-  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ success: true }) })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true, json: async () => ({ success: true }) })),
+  );
 });
 
 afterEach(() => {
@@ -117,7 +120,9 @@ describe("PlayerShell", () => {
     const { rerender } = renderWithProviders(<PlayerShell {...baseProps} />);
     expect(screen.queryByText(/share:/)).not.toBeInTheDocument();
 
-    rerender(<DeviceProvider>{<PlayerShell {...baseProps} shareTitle="My Course" />}</DeviceProvider>);
+    rerender(
+      <DeviceProvider>{<PlayerShell {...baseProps} shareTitle="My Course" />}</DeviceProvider>,
+    );
     expect(screen.getByText("share:My Course")).toBeInTheDocument();
   });
 
@@ -170,9 +175,7 @@ describe("PlayerShell — quiz countdown chip", () => {
   }
 
   it("shows the countdown chip once a quiz timer is active + started", async () => {
-    renderWithProviders(
-      <PlayerShell {...baseProps} pane={<TimerStarter minutes={10} />} />,
-    );
+    renderWithProviders(<PlayerShell {...baseProps} pane={<TimerStarter minutes={10} />} />);
     // 10:00 countdown chip (mm:ss format), rendered once the timer effect commits.
     expect(await screen.findByText(/^10:00$/)).toBeInTheDocument();
   });

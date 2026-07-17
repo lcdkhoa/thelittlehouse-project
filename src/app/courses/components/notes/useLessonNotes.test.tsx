@@ -113,10 +113,7 @@ describe("useLessonNotes", () => {
       (fetch as ReturnType<typeof vi.fn>)
         .mockResolvedValueOnce(jsonResponse({ success: true, data: [] }))
         .mockResolvedValueOnce(
-          jsonResponse(
-            { success: false, details: { code: "NOTE_LIMIT" } },
-            false,
-          ),
+          jsonResponse({ success: false, details: { code: "NOTE_LIMIT" } }, false),
         );
       const { result } = renderHook(() => useLessonNotes("lesson-1", true));
       await waitFor(() => expect(result.current.loaded).toBe(true));

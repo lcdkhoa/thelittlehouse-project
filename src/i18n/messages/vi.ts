@@ -1,6 +1,8 @@
 // ─── Vietnamese catalog (Marketing & Linguist Optimized) ───────────────────
 // This object's shape mirrors en.ts (enforced by the `Messages` type).
 
+import type { FeatureCategory, FeatureKey, FeatureUnit } from "@/configs/features";
+
 export const vi = {
   common: {
     appName: "Ngôi Nhà Nhỏ",
@@ -2232,7 +2234,9 @@ export const vi = {
       account: "Quản lý Tài khoản",
       customize: "Tùy biến Giao diện",
       support: "Dịch vụ Hỗ trợ",
-    },
+    } satisfies Record<FeatureCategory, string>,
+    // Mọi key trong FEATURE_REGISTRY phải có tên ở đây (ràng buộc bởi `satisfies`
+    // bên dưới) — thiếu một key thì hỏng build, không phải cảnh báo lúc chạy.
     names: {
       rich_editor_math: "Trình soạn thảo nâng cao (công thức toán / ký hiệu / phối màu)",
       device_limit: "Số lượng thiết bị truy cập đồng thời",
@@ -2260,8 +2264,10 @@ export const vi = {
       live_sessions: "Lên lịch và gửi lời nhắc phòng học trực tuyến",
       course_backup_restore: "Sao lưu & khôi phục khóa học",
       audio_upload_max_mb: "Dung lượng tối đa mỗi file audio tải lên",
+      video_upload_max_mb: "Dung lượng tối đa mỗi file video tải lên",
+      video_upload_max_resolution: "Độ phân giải tối đa khi tải video lên",
       storage_max_mb: "Tổng dung lượng lưu trữ media",
-    },
+    } satisfies Record<FeatureKey, string>,
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
     // an English key, never display text — always render it through here.
     units: {
@@ -2273,7 +2279,7 @@ export const vi = {
       question: "câu",
       student: "học viên",
       MB: "MB",
-    },
+    } satisfies Record<FeatureUnit, string>,
     gate: {
       privateCourse: "Nâng cấp để khóa học chỉ dành cho Khách mời (Chế độ Riêng tư)",
       moduleLock: "Nâng cấp để khóa chặt chương bằng mật mã bảo vệ hoặc lịch phát sóng",

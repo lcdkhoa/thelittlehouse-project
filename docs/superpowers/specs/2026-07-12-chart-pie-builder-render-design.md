@@ -26,7 +26,7 @@ labelled **pie** on the right; a running total line; and a submit/check button. 
 ## New behaviour (customer decisions)
 
 1. **Student chooses the number of parts** (2 … max), max = `min(12, max(partCount,
-   labelChips.length))`.
+labelChips.length))`.
 2. **No forced total of 100.** Sliders are **independent** (0…100, snapped to `step`);
    "how much you set is what counts". The pie renders by proportion of the actual sum.
    A total line is shown as a **hint only** (turns success-coloured at 100%,
@@ -49,14 +49,14 @@ single-task PIE, the DB schema, migrations, the submit route, `gradeChart`, and
   `onChange(parts)`. It reuses `PieSvg` (display-only) + `palette.seriesColor` +
   `useBrand`. Left column = part-count `ModernTextField select` + per-part row
   (colour dot, "Phần {n}", MUI `Slider`, `%` readout, label `ModernTextField
-  select`) + total hint. Right column = `PieSvg` (in review: expected overlay +
+select`) + total hint. Right column = `PieSvg` (in review: expected overlay +
   per-part ✓/✗). Label uniqueness mirrors `ChartInteractive` (assigning a label
   clears it elsewhere). Count change preserves existing parts by index and appends
   new parts at an equal share.
 - **`QuizRunner.tsx`** CHART branch: when the pie-builder condition holds, compute
   variable-count `parts` from the wire (`selected.map(parseChartAnswerPart)`, falling
   back to `initialChartParts(pub)` when untouched) and render `<PieBuilder … onChange=
-  {(next) => setWhole(q, next.map(encodeChartAnswerPart))} />`; otherwise keep
+{(next) => setWhole(q, next.map(encodeChartAnswerPart))} />`; otherwise keep
   `<ChartInteractive>`. The "untouched chart still counts as an answer" path is
   unchanged (still serialises `initialChartParts`).
 - **i18n:** new `quizChart.builder.*` keys (vi + en): part-count label + unit,

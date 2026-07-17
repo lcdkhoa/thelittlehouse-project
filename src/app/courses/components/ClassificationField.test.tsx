@@ -85,9 +85,7 @@ describe("ClassificationField", () => {
       { id: "card1", categoryId: "cat1" },
       { id: "card2", categoryId: "cat2" },
     ];
-    renderWithProviders(
-      <ClassificationField {...baseProps({ value, correctCards })} />,
-    );
+    renderWithProviders(<ClassificationField {...baseProps({ value, correctCards })} />);
     // Both cards were placed in the "Mammals" basket (cat1) — card1 correctly,
     // card2 wrongly (its correct category is cat2) — so that basket's score is
     // 1/2 correct, not 1/1; the "Birds" basket has nothing placed and renders
@@ -102,9 +100,7 @@ describe("ClassificationField", () => {
     const onChange = vi.fn();
     const value = [encodeClassificationPlacement("card1", "cat1")];
     const correctCards = [{ id: "card1", categoryId: "cat1" }];
-    renderWithProviders(
-      <ClassificationField {...baseProps({ value, correctCards, onChange })} />,
-    );
+    renderWithProviders(<ClassificationField {...baseProps({ value, correctCards, onChange })} />);
     await user.click(screen.getByText("Eagle"));
     await user.click(screen.getByText("Mammals"));
     expect(onChange).not.toHaveBeenCalled();

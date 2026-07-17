@@ -5,6 +5,7 @@
 > orients you and hands you ready-to-paste prompts. Always re-verify against code before acting.
 >
 > **Canonical docs (authoritative, always current):**
+>
 > - `docs/learning-platform-redesign.md` — vision, roadmap, **Decision Log** (through **D-180**).
 > - `CLAUDE.md` — architecture summary + conventions.
 > - `docs/auth.md`, `docs/superpowers/specs/**`, `docs/superpowers/plans/**` — deep dives.
@@ -42,12 +43,14 @@ for lesson/assignment bodies). Prisma CLI loads `.env.local` via `prisma.config.
 **Working tree clean. `master` == `origin/master`. All feature branches merged. Nothing pending in git.**
 
 ### ✅ Playful Editorial epic (D-162 → D-174) — COMPLETE + MERGED
+
 Full per-surface UI recompose onto the custom design system. Rollout order all done:
 teacher studio (D-163→168) → student experience (D-169→172) → account/admin (D-173→174).
 Every surface is MUI-icon-free (documented exceptions only). Custom icon set = **78** glyphs
 (BATCH_A→M). Merge commits: student `b24cdd4`, account `6412092`, admin `132258a`.
 
 ### ✅ Post-epic work (all shipped, merged, pushed)
+
 - **D-175** — Quiz UI polish: `MathText` now honors author Enter key (renders `\n`→`<br/>`, spaces
   still collapse); MC/single-choice option cards get `spacing={1.25}`.
 - **D-176 / D-177** — **Two new quiz question types**: `CLASSIFICATION` (drag/tap cards into bins,
@@ -55,7 +58,7 @@ Every surface is MUI-icon-free (documented exceptions only). Custom icon set = *
   scored per-child summed). Both **premium+**, both live in `Question.data` (no new tables; enum-only
   migration `20260711000000_classification_group_question_types`). New gated features
   `interactive_classification` + `question_groups`. Pure helpers `src/lib/classification-question.ts`
-  + `src/lib/group-question.ts`. D-177 refined authoring to category-centric + tap-first placement.
+  - `src/lib/group-question.ts`. D-177 refined authoring to category-centric + tap-first placement.
 - **D-178** — DISCUSSION lessons get an **optional authorable body** (reuses READING body pipeline +
   BlockEditor, same R2 path, no schema change) + fixed **co-teacher preview 404** in
   `getCoursePlayerData` (was the one player loader not team-aware).
@@ -70,12 +73,12 @@ Every surface is MUI-icon-free (documented exceptions only). Custom icon set = *
 
 Ranked by how concrete they are. Each has a ready-to-paste prompt in §4.
 
-| # | Item | Status | Size |
-|---|------|--------|------|
-| A | **Phase 14 — AI-assisted authoring** (D-135) | Specced, **not built** | Large |
-| B | **Anon Landing polish** | Deferred since S1 | Small–Med |
-| C | **Real gamification backend** (streak/XP/badge persistence) | Shells only (D-172) | Large |
-| D | MoMo / VNPay checkout UI | Built, hidden pending business reg | Business, not dev |
+| #   | Item                                                        | Status                             | Size              |
+| --- | ----------------------------------------------------------- | ---------------------------------- | ----------------- |
+| A   | **Phase 14 — AI-assisted authoring** (D-135)                | Specced, **not built**             | Large             |
+| B   | **Anon Landing polish**                                     | Deferred since S1                  | Small–Med         |
+| C   | **Real gamification backend** (streak/XP/badge persistence) | Shells only (D-172)                | Large             |
+| D   | MoMo / VNPay checkout UI                                    | Built, hidden pending business reg | Business, not dev |
 
 **Details:**
 

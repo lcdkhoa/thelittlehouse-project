@@ -138,9 +138,7 @@ describe("badgeEarned", () => {
 
   it("firstLesson requires at least 1 completed lesson", () => {
     expect(badgeEarned("firstLesson", baseInput, zeroStreak)).toBe(false);
-    expect(badgeEarned("firstLesson", { ...baseInput, completedCount: 1 }, zeroStreak)).toBe(
-      true,
-    );
+    expect(badgeEarned("firstLesson", { ...baseInput, completedCount: 1 }, zeroStreak)).toBe(true);
   });
 
   it("streak5 is earned by current streak or historical record", () => {
@@ -151,36 +149,34 @@ describe("badgeEarned", () => {
   });
 
   it("lessons50 requires 50 completed lessons", () => {
-    expect(badgeEarned("lessons50", { ...baseInput, completedCount: 49 }, zeroStreak)).toBe(
-      false,
-    );
+    expect(badgeEarned("lessons50", { ...baseInput, completedCount: 49 }, zeroStreak)).toBe(false);
     expect(badgeEarned("lessons50", { ...baseInput, completedCount: 50 }, zeroStreak)).toBe(true);
   });
 
   it("firstCourse requires 1 completed course", () => {
-    expect(
-      badgeEarned("firstCourse", { ...baseInput, coursesCompletedCount: 0 }, zeroStreak),
-    ).toBe(false);
-    expect(
-      badgeEarned("firstCourse", { ...baseInput, coursesCompletedCount: 1 }, zeroStreak),
-    ).toBe(true);
+    expect(badgeEarned("firstCourse", { ...baseInput, coursesCompletedCount: 0 }, zeroStreak)).toBe(
+      false,
+    );
+    expect(badgeEarned("firstCourse", { ...baseInput, coursesCompletedCount: 1 }, zeroStreak)).toBe(
+      true,
+    );
   });
 
   it("courses3 requires 3 completed courses", () => {
-    expect(
-      badgeEarned("courses3", { ...baseInput, coursesCompletedCount: 2 }, zeroStreak),
-    ).toBe(false);
-    expect(
-      badgeEarned("courses3", { ...baseInput, coursesCompletedCount: 3 }, zeroStreak),
-    ).toBe(true);
+    expect(badgeEarned("courses3", { ...baseInput, coursesCompletedCount: 2 }, zeroStreak)).toBe(
+      false,
+    );
+    expect(badgeEarned("courses3", { ...baseInput, coursesCompletedCount: 3 }, zeroStreak)).toBe(
+      true,
+    );
   });
 
   it("firstCertificate requires at least 1 non-revoked certificate", () => {
-    expect(
-      badgeEarned("firstCertificate", { ...baseInput, certificateCount: 0 }, zeroStreak),
-    ).toBe(false);
-    expect(
-      badgeEarned("firstCertificate", { ...baseInput, certificateCount: 1 }, zeroStreak),
-    ).toBe(true);
+    expect(badgeEarned("firstCertificate", { ...baseInput, certificateCount: 0 }, zeroStreak)).toBe(
+      false,
+    );
+    expect(badgeEarned("firstCertificate", { ...baseInput, certificateCount: 1 }, zeroStreak)).toBe(
+      true,
+    );
   });
 });

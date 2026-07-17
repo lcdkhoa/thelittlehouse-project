@@ -289,9 +289,7 @@ describe("ChartQuestionFields interactions (real i18n)", () => {
 
   it("shows BAR-specific axis max/unit fields when kind is BAR", () => {
     const chart = normalizeChartData({ kind: "BAR", series: [{ label: "A", values: [50] }] });
-    const { getByLabelText } = renderWithProviders(
-      <Wrapper chart={chart} onChange={vi.fn()} />,
-    );
+    const { getByLabelText } = renderWithProviders(<Wrapper chart={chart} onChange={vi.fn()} />);
     expect(getByLabelText("Y-axis maximum")).toBeTruthy();
     expect(getByLabelText("Unit")).toBeTruthy();
   });

@@ -4,10 +4,19 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
 import CertificatesSection from "./CertificatesSection";
 
-function course(overrides: Partial<{
-  id: string; title: string; slug: string; coverImage: string | null; excerpt: string;
-  code: string | null; issuedAt: string | null; revoked: boolean; enrolledAt: string;
-}> = {}) {
+function course(
+  overrides: Partial<{
+    id: string;
+    title: string;
+    slug: string;
+    coverImage: string | null;
+    excerpt: string;
+    code: string | null;
+    issuedAt: string | null;
+    revoked: boolean;
+    enrolledAt: string;
+  }> = {},
+) {
   return {
     id: "c1",
     title: "Algebra Basics",

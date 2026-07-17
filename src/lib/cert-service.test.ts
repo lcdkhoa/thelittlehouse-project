@@ -93,10 +93,12 @@ describe("isCourseComplete", () => {
 });
 
 function arrangeHappyPath() {
-  prismaMock.certificate.findUnique.mockImplementation(({ where }: { where: Record<string, unknown> }) => {
-    if (where.code) return Promise.resolve(null); // no collision
-    return Promise.resolve(null); // no existing cert
-  });
+  prismaMock.certificate.findUnique.mockImplementation(
+    ({ where }: { where: Record<string, unknown> }) => {
+      if (where.code) return Promise.resolve(null); // no collision
+      return Promise.resolve(null); // no existing cert
+    },
+  );
   prismaMock.courseCertConfig.findUnique.mockResolvedValue(baseConfig);
   prismaMock.course.findUnique.mockResolvedValue(baseCourse);
   prismaMock.lesson.count.mockResolvedValue(3);

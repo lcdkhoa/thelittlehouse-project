@@ -22,7 +22,13 @@ describe("getInstructorProfile", () => {
   it("looks up by id first, and falls back to username when id lookup misses", async () => {
     prismaMock.user.findUnique
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ id: "t1", name: "Teacher", image: null, bio: "bio", role: "teacher" });
+      .mockResolvedValueOnce({
+        id: "t1",
+        name: "Teacher",
+        image: null,
+        bio: "bio",
+        role: "teacher",
+      });
     prismaMock.course.findMany.mockResolvedValue([]);
 
     const result = await getInstructorProfile("teacher-handle", viewer);

@@ -71,7 +71,11 @@ describe("PlayerProgressBar — breakdown popover", () => {
   it("falls back to READING metadata for an unrecognized lesson type", async () => {
     const u = userEvent.setup();
     renderWithProviders(
-      <PlayerProgressBar completed={0} total={2} byType={[{ type: "MYSTERY", total: 2, completed: 0 }]} />,
+      <PlayerProgressBar
+        completed={0}
+        total={2}
+        byType={[{ type: "MYSTERY", total: 2, completed: 0 }]}
+      />,
     );
     await u.click(screen.getByRole("button"));
     expect(await screen.findByText("Reading")).toBeInTheDocument();
@@ -107,12 +111,12 @@ describe("PlayerProgressBar — certificate download", () => {
       <PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" />,
     );
     await u.click(screen.getByRole("button"));
-    expect(await screen.findByRole("button", { name: /download certificate/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("button", { name: /download certificate/i }),
+    ).toBeInTheDocument();
 
     rerender(<PlayerProgressBar completed={10} total={10} byType={[]} courseId="c1" preview />);
-    expect(
-      screen.queryByRole("button", { name: /download certificate/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /download certificate/i })).not.toBeInTheDocument();
   });
 
   it("hides the download button below 100% completion", async () => {
@@ -120,9 +124,7 @@ describe("PlayerProgressBar — certificate download", () => {
     renderWithProviders(<PlayerProgressBar completed={5} total={10} byType={[]} courseId="c1" />);
     await u.click(screen.getByRole("button"));
     await screen.findByText("Your progress");
-    expect(
-      screen.queryByRole("button", { name: /download certificate/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /download certificate/i })).not.toBeInTheDocument();
   });
 
   it("fetches the cert URL and opens it in a new tab on click", async () => {

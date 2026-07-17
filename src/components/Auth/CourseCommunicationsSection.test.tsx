@@ -34,7 +34,10 @@ describe("CourseCommunicationsSection", () => {
 
   it("falls back to a display-only owner label when ownerName is missing", async () => {
     vi.mocked(fetch).mockResolvedValue({
-      json: async () => ({ success: true, data: [{ id: "c1", title: "Algebra Basics", slug: "algebra" }] }),
+      json: async () => ({
+        success: true,
+        data: [{ id: "c1", title: "Algebra Basics", slug: "algebra" }],
+      }),
     } as Response);
     renderWithProviders(<CourseCommunicationsSection />);
     await screen.findByText("Algebra Basics");

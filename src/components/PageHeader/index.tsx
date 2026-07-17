@@ -82,10 +82,7 @@ export default function PageHeader({
       {/* Page description as a quiet muted line under the title — a description,
           not an alert. Kept to a readable measure so it doesn't run edge-to-edge. */}
       {subtitle ? (
-        <Typography
-          variant="body2"
-          sx={{ color: "text.secondary", mt: 1, maxWidth: "68ch" }}
-        >
+        <Typography variant="body2" sx={{ color: "text.secondary", mt: 1, maxWidth: "68ch" }}>
           {subtitle}
         </Typography>
       ) : null}

@@ -118,7 +118,9 @@ describe("Toolbar", () => {
     const user = userEvent.setup();
     renderToolbar(<Toolbar editor={editor} />);
     await user.click(iconBtn("Callout"));
-    await waitFor(() => expect(editor.getJSON().content?.some((n) => n.type === "callout")).toBe(true));
+    await waitFor(() =>
+      expect(editor.getJSON().content?.some((n) => n.type === "callout")).toBe(true),
+    );
   });
 
   it("inserts a horizontal rule", async () => {
@@ -134,7 +136,9 @@ describe("Toolbar", () => {
     const user = userEvent.setup();
     renderToolbar(<Toolbar editor={editor} />);
     await user.click(iconBtn("Table"));
-    await waitFor(() => expect(editor.getJSON().content?.some((n) => n.type === "table")).toBe(true));
+    await waitFor(() =>
+      expect(editor.getJSON().content?.some((n) => n.type === "table")).toBe(true),
+    );
   });
 
   it("disables undo/redo appropriately", () => {

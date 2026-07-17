@@ -64,7 +64,10 @@ describe("CourseOverview — hero", () => {
 
   it("shows a visibility chip for DRAFT/PRIVATE, none for PUBLIC", () => {
     const { rerender } = renderWithProviders(
-      <CourseOverview {...baseProps} data={overview({ course: { ...overview().course, visibility: "DRAFT" } })} />,
+      <CourseOverview
+        {...baseProps}
+        data={overview({ course: { ...overview().course, visibility: "DRAFT" } })}
+      />,
     );
     expect(screen.getByText("Draft")).toBeInTheDocument();
 
@@ -104,7 +107,9 @@ describe("CourseOverview — hero", () => {
   });
 
   it("shows the favorite button only when the viewer is authenticated", () => {
-    const { rerender } = renderWithProviders(<CourseOverview {...baseProps} isAuthenticated={false} />);
+    const { rerender } = renderWithProviders(
+      <CourseOverview {...baseProps} isAuthenticated={false} />,
+    );
     expect(screen.queryByRole("button", { name: /favorite/i })).not.toBeInTheDocument();
 
     rerender(
@@ -129,7 +134,10 @@ describe("CourseOverview — stat card", () => {
 
   it("shows the duration stat when totalMinutes > 0", () => {
     renderWithProviders(
-      <CourseOverview {...baseProps} data={overview({ stats: { moduleCount: 1, lessonCount: 1, totalMinutes: 45 } })} />,
+      <CourseOverview
+        {...baseProps}
+        data={overview({ stats: { moduleCount: 1, lessonCount: 1, totalMinutes: 45 } })}
+      />,
     );
     expect(screen.getByText("Total length")).toBeInTheDocument();
   });
@@ -176,8 +184,26 @@ describe("CourseOverview — tabs", () => {
             title: "Series",
             excerpt: null,
             courses: [
-              { id: "c1", slug: "course-1", title: "A", excerpt: "", coverImage: null, coverPosition: null, level: "MOI_CAP", seriesOrder: 0 },
-              { id: "c2", slug: "course-2", title: "B", excerpt: "", coverImage: null, coverPosition: null, level: "MOI_CAP", seriesOrder: 1 },
+              {
+                id: "c1",
+                slug: "course-1",
+                title: "A",
+                excerpt: "",
+                coverImage: null,
+                coverPosition: null,
+                level: "MOI_CAP",
+                seriesOrder: 0,
+              },
+              {
+                id: "c2",
+                slug: "course-2",
+                title: "B",
+                excerpt: "",
+                coverImage: null,
+                coverPosition: null,
+                level: "MOI_CAP",
+                seriesOrder: 1,
+              },
             ],
           },
         })}
@@ -197,7 +223,16 @@ describe("CourseOverview — tabs", () => {
             title: "Series",
             excerpt: null,
             courses: [
-              { id: "c1", slug: "course-1", title: "A", excerpt: "", coverImage: null, coverPosition: null, level: "MOI_CAP", seriesOrder: 0 },
+              {
+                id: "c1",
+                slug: "course-1",
+                title: "A",
+                excerpt: "",
+                coverImage: null,
+                coverPosition: null,
+                level: "MOI_CAP",
+                seriesOrder: 0,
+              },
             ],
           },
         })}
@@ -211,7 +246,9 @@ describe("CourseOverview — tabs", () => {
     renderWithProviders(
       <CourseOverview
         {...baseProps}
-        data={overview({ modules: [{ id: "m1", title: "Module 1", summary: null, sections: [], lessons: [] }] })}
+        data={overview({
+          modules: [{ id: "m1", title: "Module 1", summary: null, sections: [], lessons: [] }],
+        })}
       />,
     );
     expect(screen.getByText("About this course")).toBeInTheDocument();
@@ -256,7 +293,9 @@ describe("CourseOverview — tabs", () => {
     renderWithProviders(
       <CourseOverview
         {...baseProps}
-        data={overview({ course: { ...overview().course, description: null, excerpt: "Fallback excerpt" } })}
+        data={overview({
+          course: { ...overview().course, description: null, excerpt: "Fallback excerpt" },
+        })}
       />,
     );
     expect(screen.getAllByText("Fallback excerpt").length).toBeGreaterThan(0);
@@ -272,7 +311,9 @@ describe("CourseOverview — sidebar", () => {
       <SnackbarProvider>
         <CourseOverview
           {...baseProps}
-          data={overview({ instructor: { id: "u1", name: "Ms. Lan", image: null, bio: "Loves math" } })}
+          data={overview({
+            instructor: { id: "u1", name: "Ms. Lan", image: null, bio: "Loves math" },
+          })}
         />
       </SnackbarProvider>,
     );

@@ -13,6 +13,7 @@ them inside the course player with the **full existing engagement engine**
 that YouTube/Vimeo/direct-file videos and audio lessons already use.
 
 **In scope**
+
 - Upload pipeline to **Bunny Stream** (host chosen 2026-07-16 — see §2).
 - Playback of Bunny HLS through the existing `VideoLessonPlayer` via a new
   `hls` source kind (hls.js), reusing the checkpoint / anti-seek / notes engine
@@ -25,6 +26,7 @@ that YouTube/Vimeo/direct-file videos and audio lessons already use.
   replaced/removed) to avoid orphaned billable storage.
 
 **Out of scope**
+
 - Transcripts / captions — that is **sub-project D**. The design keeps
   `bunnyVideoId` on the row so Bunny **Transcribe AI** can be wired up later
   without a schema change.
@@ -40,12 +42,12 @@ recommendation of Cloudflare Stream. Decision context:
 - **Cost comparison at small scale** (all ~$30–45/mo, difference ≈ $15/mo, so
   cost was not decisive; owner picked cheapest):
 
-  | Host | ~Monthly | Transcript |
-  |---|---|---|
-  | Cloudflare Stream | ~$45 | AI captions free |
-  | **Bunny Stream (chosen)** | ~$31 | Transcribe AI add-on ($0.10/min/lang) |
-  | Mux | ~$39 + $45 one-time encode | auto captions |
-  | Vimeo | rejected — 2026 pricing forces business → ~$20k/yr + API siege | — |
+  | Host                      | ~Monthly                                                       | Transcript                            |
+  | ------------------------- | -------------------------------------------------------------- | ------------------------------------- |
+  | Cloudflare Stream         | ~$45                                                           | AI captions free                      |
+  | **Bunny Stream (chosen)** | ~$31                                                           | Transcribe AI add-on ($0.10/min/lang) |
+  | Mux                       | ~$39 + $45 one-time encode                                     | auto captions                         |
+  | Vimeo                     | rejected — 2026 pricing forces business → ~$20k/yr + API siege | —                                     |
 
 - **Bunny pricing:** storage $0.01/GB·mo; delivery $0.01/GB (EU/NA) but
   **$0.03/GB Asia = our audience**; H.264 encode to **1080p is free**; premium
@@ -106,6 +108,7 @@ transcodes **asynchronously**:
 **New server routes** (Node runtime, `force-dynamic`, through `handleApiError`;
 writes validate with zod and go through `requireAuth` + role check like
 `audio-upload-url`):
+
 - `POST /api/media/video/create` — creates the Bunny video object + signs the
   TUS upload; enforces the gating in §6 before creating anything.
 - `GET /api/media/video/[id]/status` — proxies Bunny encoding status.
@@ -113,6 +116,7 @@ writes validate with zod and go through `requireAuth` + role check like
   paths (see §7), not a standalone public route.
 
 **New env vars** (add to `.env.sample` + Vercel):
+
 - `BUNNY_STREAM_LIBRARY_ID`
 - `BUNNY_STREAM_API_KEY` — server-only; never sent to the client.
 - `BUNNY_STREAM_PULL_ZONE` — e.g. `vz-xxxx.b-cdn.net`; used to build playback URLs.
@@ -130,7 +134,7 @@ Extend `src/app/courses/components/VideoLessonPlayer.tsx`:
 - In the setup effect, the `hls` branch renders the same `<video>` element as
   `direct` and `dynamic import("hls.js")`, then attaches it
   (`hls.loadSource(url); hls.attachMedia(video)`).
-  **Amended by D-194:** hls.js is preferred over Safari's *native* HLS wherever
+  **Amended by D-194:** hls.js is preferred over Safari's _native_ HLS wherever
   MSE exists, because token-signed playback needs a request hook (`authLoader`)
   to re-attach the token query to each sub-playlist/segment — native HLS offers
   none. Native is now only the no-MSE fallback (iOS Safari < 17.1), where a
@@ -151,13 +155,13 @@ resolved on the **course-owner** tier via `requireFeatureForTier` /
 `getLimitForTier`, consistent with audio and the other owner-tier media gates.
 Category: **Authoring**.
 
-| Key | Type | free / premium / ultra | Enforced where |
-|---|---|---|---|
-| `video_upload_max_mb` | number | **TBC** (owner to fill; `0` on free = no upload) | `POST /api/media/video/create` — reject if `size > cap*MB`; `0` → 403 (free keeps YouTube/Vimeo embeds, which are free to Bunny) |
-| `video_upload_max_resolution` | enum (`1080p` \| `4k`) | **TBC** (owner to fill; `4k` is the paid capability) | `POST /api/media/video/create` — see 4K enforcement below |
+| Key                           | Type                   | free / premium / ultra                               | Enforced where                                                                                                                   |
+| ----------------------------- | ---------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `video_upload_max_mb`         | number                 | **TBC** (owner to fill; `0` on free = no upload)     | `POST /api/media/video/create` — reject if `size > cap*MB`; `0` → 403 (free keeps YouTube/Vimeo embeds, which are free to Bunny) |
+| `video_upload_max_resolution` | enum (`1080p` \| `4k`) | **TBC** (owner to fill; `4k` is the paid capability) | `POST /api/media/video/create` — see 4K enforcement below                                                                        |
 
-*The tier numbers are deliberately left "TBC": the owner chose to lock the
-**mechanism** now and fill the numeric/enum values after reviewing.* The
+_The tier numbers are deliberately left "TBC": the owner chose to lock the
+**mechanism** now and fill the numeric/enum values after reviewing._ The
 mechanism is fixed; only the per-plan values in the seed/`PlanFeature` remain to
 be chosen.
 
@@ -214,6 +218,7 @@ elsewhere. `admin` bypasses all tier checks.
 ## 9. Testing
 
 Following the existing testing strategy (`docs/testing-strategy.md`):
+
 - **Unit:** TUS `AuthorizationSignature` (SHA256) builder; HLS-URL builder;
   4K/size resolution gate; owner-tier feature resolution.
 - **Component:** `VideoLessonPlayer` selects the `hls` kind for `.m3u8` URLs and

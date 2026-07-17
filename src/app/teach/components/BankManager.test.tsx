@@ -153,32 +153,28 @@ describe("BankManager dialogs (Batch C)", () => {
     expect(await screen.findByText(/at least 2/i)).toBeInTheDocument();
   });
 
-  it(
-    "saves a new question via POST /api/bank/questions",
-    async () => {
-      const user = userEvent.setup();
-      renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
-      const newBtn = await screen.findByRole("button", { name: /new question/i });
-      await user.click(newBtn);
+  it("saves a new question via POST /api/bank/questions", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    const newBtn = await screen.findByRole("button", { name: /new question/i });
+    await user.click(newBtn);
 
-      const textFields = screen.getAllByRole("textbox");
-      fireEvent.change(textFields[0], { target: { value: "New prompt" } });
-      const options = screen.getAllByPlaceholderText("Option text");
-      fireEvent.change(options[0], { target: { value: "Answer A" } });
-      fireEvent.change(options[1], { target: { value: "Answer B" } });
+    const textFields = screen.getAllByRole("textbox");
+    fireEvent.change(textFields[0], { target: { value: "New prompt" } });
+    const options = screen.getAllByPlaceholderText("Option text");
+    fireEvent.change(options[0], { target: { value: "Answer A" } });
+    fireEvent.change(options[1], { target: { value: "Answer B" } });
 
-      const saveBtn = screen.getByRole("button", { name: /^save$/i });
-      await user.click(saveBtn);
+    const saveBtn = screen.getByRole("button", { name: /^save$/i });
+    await user.click(saveBtn);
 
-      await waitFor(() => {
-        expect(fetch).toHaveBeenCalledWith(
-          "/api/bank/questions",
-          expect.objectContaining({ method: "POST" }),
-        );
-      });
-    },
-    15000,
-  );
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/bank/questions",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+  }, 15000);
 
   it("deletes a question through the confirm dialog", async () => {
     const user = userEvent.setup();

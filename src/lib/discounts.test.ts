@@ -48,17 +48,35 @@ describe("resolveDiscountCode", () => {
   it("throws INVALID_CODE when the code does not exist", async () => {
     prismaMock.discount.findUnique.mockResolvedValue(null);
     await expect(
-      resolveDiscountCode({ code: "nope", userId: "u1", planKey: "premium", interval: "MONTH", amount: 100000 }),
+      resolveDiscountCode({
+        code: "nope",
+        userId: "u1",
+        planKey: "premium",
+        interval: "MONTH",
+        amount: 100000,
+      }),
     ).rejects.toMatchObject({ message: "INVALID_CODE", status: 400 });
     await expect(
-      resolveDiscountCode({ code: "nope", userId: "u1", planKey: "premium", interval: "MONTH", amount: 100000 }),
+      resolveDiscountCode({
+        code: "nope",
+        userId: "u1",
+        planKey: "premium",
+        interval: "MONTH",
+        amount: 100000,
+      }),
     ).rejects.toBeInstanceOf(DomainError);
   });
 
   it("throws INVALID_CODE when the row is an AUTO campaign, not a CODE", async () => {
     prismaMock.discount.findUnique.mockResolvedValue(makeDiscount({ kind: "AUTO" }));
     await expect(
-      resolveDiscountCode({ code: "SAVE10", userId: "u1", planKey: "premium", interval: "MONTH", amount: 100000 }),
+      resolveDiscountCode({
+        code: "SAVE10",
+        userId: "u1",
+        planKey: "premium",
+        interval: "MONTH",
+        amount: 100000,
+      }),
     ).rejects.toMatchObject({ message: "INVALID_CODE" });
   });
 
@@ -79,17 +97,27 @@ describe("resolveDiscountCode", () => {
       makeDiscount({ endsAt: new Date("2020-01-01") }),
     );
     await expect(
-      resolveDiscountCode({ code: "SAVE10", userId: "u1", planKey: "premium", interval: "MONTH", amount: 100000 }),
+      resolveDiscountCode({
+        code: "SAVE10",
+        userId: "u1",
+        planKey: "premium",
+        interval: "MONTH",
+        amount: 100000,
+      }),
     ).rejects.toMatchObject({ message: "INVALID_CODE" });
   });
 
   it("throws INVALID_CODE when the per-user cap is exhausted (used >= max)", async () => {
-    prismaMock.discount.findUnique.mockResolvedValue(
-      makeDiscount({ maxRedemptionsPerUser: 2 }),
-    );
+    prismaMock.discount.findUnique.mockResolvedValue(makeDiscount({ maxRedemptionsPerUser: 2 }));
     prismaMock.order.count.mockResolvedValue(2);
     await expect(
-      resolveDiscountCode({ code: "SAVE10", userId: "u1", planKey: "premium", interval: "MONTH", amount: 100000 }),
+      resolveDiscountCode({
+        code: "SAVE10",
+        userId: "u1",
+        planKey: "premium",
+        interval: "MONTH",
+        amount: 100000,
+      }),
     ).rejects.toMatchObject({ message: "INVALID_CODE" });
     expect(prismaMock.order.count).toHaveBeenCalledWith({
       where: { userId: "u1", discountId: "d1", status: { in: ["PENDING", "PAID"] } },
@@ -97,9 +125,7 @@ describe("resolveDiscountCode", () => {
   });
 
   it("allows a per-user-capped code when usage is still under the cap", async () => {
-    prismaMock.discount.findUnique.mockResolvedValue(
-      makeDiscount({ maxRedemptionsPerUser: 2 }),
-    );
+    prismaMock.discount.findUnique.mockResolvedValue(makeDiscount({ maxRedemptionsPerUser: 2 }));
     prismaMock.order.count.mockResolvedValue(1);
     const resolved = await resolveDiscountCode({
       code: "SAVE10",
@@ -116,7 +142,13 @@ describe("resolveDiscountCode", () => {
   it("throws INVALID_CODE when the computed discount amount is 0 (floor already reached)", async () => {
     prismaMock.discount.findUnique.mockResolvedValue(makeDiscount({ value: 10 }));
     await expect(
-      resolveDiscountCode({ code: "SAVE10", userId: "u1", planKey: "premium", interval: "MONTH", amount: 1000 }),
+      resolveDiscountCode({
+        code: "SAVE10",
+        userId: "u1",
+        planKey: "premium",
+        interval: "MONTH",
+        amount: 1000,
+      }),
     ).rejects.toMatchObject({ message: "INVALID_CODE" });
   });
 
@@ -136,7 +168,12 @@ describe("resolveDiscountCode", () => {
 describe("findApplicableAutoDiscounts", () => {
   it("only queries kind=AUTO isActive=true campaigns", async () => {
     prismaMock.discount.findMany.mockResolvedValue([]);
-    await findApplicableAutoDiscounts({ userId: "u1", planKey: "premium", interval: "MONTH", amount: 100000 });
+    await findApplicableAutoDiscounts({
+      userId: "u1",
+      planKey: "premium",
+      interval: "MONTH",
+      amount: 100000,
+    });
     expect(prismaMock.discount.findMany).toHaveBeenCalledWith({
       where: { kind: "AUTO", isActive: true },
     });
@@ -199,7 +236,12 @@ describe("resolveCheckoutDiscount", () => {
 
   it("throws INVALID_CODE when a code is supplied without a userId", async () => {
     await expect(
-      resolveCheckoutDiscount({ code: "SAVE10", planKey: "premium", interval: "MONTH", amount: 100000 }),
+      resolveCheckoutDiscount({
+        code: "SAVE10",
+        planKey: "premium",
+        interval: "MONTH",
+        amount: 100000,
+      }),
     ).rejects.toMatchObject({ message: "INVALID_CODE" });
   });
 

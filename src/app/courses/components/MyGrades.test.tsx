@@ -69,7 +69,13 @@ describe("MyGrades", () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonOk({
         items: [
-          { lessonId: "l1", assignmentId: "a1", title: "Submitted essay", type: "ASSIGNMENT", max: 50 },
+          {
+            lessonId: "l1",
+            assignmentId: "a1",
+            title: "Submitted essay",
+            type: "ASSIGNMENT",
+            max: 50,
+          },
           { lessonId: "l2", assignmentId: null, title: "Untouched quiz", type: "QUIZ", max: 100 },
         ],
         student: {

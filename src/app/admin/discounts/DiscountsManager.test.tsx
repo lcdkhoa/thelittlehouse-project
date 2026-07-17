@@ -193,7 +193,10 @@ describe("DiscountsManager — delete flow", () => {
   });
 
   it("opens a confirmation dialog and deletes on confirm, then refreshes", async () => {
-    vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({ success: true }) } as Response);
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true }),
+    } as Response);
     const u = userEvent.setup();
     renderWithProviders(<DiscountsManager discounts={[discount()]} plans={plans} />);
     await u.click(screen.getByRole("button", { name: /^delete$/i }));

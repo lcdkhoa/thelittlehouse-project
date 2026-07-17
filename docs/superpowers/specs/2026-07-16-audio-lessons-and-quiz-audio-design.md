@@ -50,8 +50,8 @@ is **reused as-is**, and no third-party host is required (R2 egress is free).
   `QuestionOption.mediaKind`, `BankQuestion.mediaKind`, `BankQuestionOption.mediaKind`
   (columns already exist; only the enum grows).
 - **Completion criteria:** AUDIO reuses VIDEO's config — `WATCH_END` + `completionEnforced`
-  + `watchThresholdPct`. Anti-seek is on only when the teacher enables completion enforcement
-  (respects that listening practice often needs re-listening).
+  - `watchThresholdPct`. Anti-seek is on only when the teacher enables completion enforcement
+    (respects that listening practice often needs re-listening).
 
 No new tables. Per-file cap is checked at upload time, so no cumulative-storage schema is
 needed in v1 (total-storage quota is explicitly deferred).
@@ -132,6 +132,7 @@ audio lesson type label, audio source dialog, speed/A-B loop controls, upload er
 ## Testing
 
 Follow the repo Vitest + RTL patterns:
+
 - Unit: source/kind detection (audio vs video vs direct), `audio_upload_max_mb` resolution per
   tier, upload-route validation (size/type reject), `publicUrlFor`/presign helpers.
 - Component: audio render branch mounts `<audio>`; A–B loop seeks back at B; speed sets

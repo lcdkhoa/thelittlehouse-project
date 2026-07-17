@@ -63,7 +63,10 @@ describe("BankPickerDialog", () => {
   it("shows the empty state when the bank has no questions", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: { items: [], total: 0 } }) })),
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: true, data: { items: [], total: 0 } }),
+      })),
     );
     renderDialog();
     expect(await screen.findByText("Your bank has no questions yet.")).toBeInTheDocument();

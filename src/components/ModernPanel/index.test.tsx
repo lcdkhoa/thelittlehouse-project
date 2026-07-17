@@ -12,11 +12,7 @@ import ModernPanel from "./index";
 describe("<ModernPanel />", () => {
   it("renders title, count, action and body", () => {
     renderWithProviders(
-      <ModernPanel
-        title="Gói dịch vụ"
-        count={3}
-        action={<ModernButton>Thêm gói</ModernButton>}
-      >
+      <ModernPanel title="Gói dịch vụ" count={3} action={<ModernButton>Thêm gói</ModernButton>}>
         <div>Body content</div>
       </ModernPanel>,
     );
@@ -28,7 +24,11 @@ describe("<ModernPanel />", () => {
 
   it("renders the toolbar and description slots", () => {
     renderWithProviders(
-      <ModernPanel title="Danh sách" description="Mô tả phụ" toolbar={<input aria-label="search" />}>
+      <ModernPanel
+        title="Danh sách"
+        description="Mô tả phụ"
+        toolbar={<input aria-label="search" />}
+      >
         <div>rows</div>
       </ModernPanel>,
     );

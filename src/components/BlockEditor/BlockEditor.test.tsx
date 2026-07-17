@@ -34,7 +34,17 @@ function renderEditor(ui: ReactElement) {
 // mousedown coordinates) on every real DOM-input transaction — typing into
 // contenteditable throws mid-test without these.
 const zeroRect = () =>
-  ({ x: 0, y: 0, top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0, toJSON() {} }) as DOMRect;
+  ({
+    x: 0,
+    y: 0,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: 0,
+    height: 0,
+    toJSON() {},
+  }) as DOMRect;
 if (!Range.prototype.getClientRects) {
   Range.prototype.getClientRects = () => ({
     length: 0,
@@ -96,9 +106,7 @@ describe("BlockEditor", () => {
           data: {
             content: {
               type: "doc",
-              content: [
-                { type: "paragraph", content: [{ type: "text", text: "hello world" }] },
-              ],
+              content: [{ type: "paragraph", content: [{ type: "text", text: "hello world" }] }],
             },
           },
         },
@@ -114,7 +122,12 @@ describe("BlockEditor", () => {
   it("enables the save button once the doc becomes dirty, and saves on click", async () => {
     const user = userEvent.setup();
     mockFetchSequence([
-      { body: { success: true, data: { content: { type: "doc", content: [{ type: "paragraph" }] } } } },
+      {
+        body: {
+          success: true,
+          data: { content: { type: "doc", content: [{ type: "paragraph" }] } },
+        },
+      },
       { body: { success: true } }, // PUT save response
     ]);
     const onDirtyChange = vi.fn();

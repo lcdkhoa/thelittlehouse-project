@@ -113,10 +113,7 @@ describe("QrLogin", () => {
     );
 
     await waitFor(
-      () =>
-        expect(
-          screen.getByRole("button", { name: /generate a new one/i }),
-        ).toBeInTheDocument(),
+      () => expect(screen.getByRole("button", { name: /generate a new one/i })).toBeInTheDocument(),
       { timeout: 4000 },
     );
   }, 10000);

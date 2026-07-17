@@ -300,6 +300,13 @@ export const FEATURE_REGISTRY = {
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;
 
+/** Every `unit` actually declared above. i18n's `features.units` must cover it. */
+export type FeatureUnit = {
+  [K in FeatureKey]: (typeof FEATURE_REGISTRY)[K] extends { unit: infer U extends string }
+    ? U
+    : never;
+}[FeatureKey];
+
 /** Back-compat string-key map: FEATURES.RICH_EDITOR_MATH === "rich_editor_math". */
 export const FEATURES = Object.fromEntries(
   Object.values(FEATURE_REGISTRY).map((f) => [f.key.toUpperCase(), f.key]),

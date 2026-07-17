@@ -85,9 +85,7 @@ describe("LoginForm", () => {
     await u.click(screen.getByRole("button", { name: /^sign in$/i }));
 
     await waitFor(() => {
-      expect(push).toHaveBeenCalledWith(
-        expect.stringContaining("email=jane%40example.com"),
-      );
+      expect(push).toHaveBeenCalledWith(expect.stringContaining("email=jane%40example.com"));
     });
   });
 

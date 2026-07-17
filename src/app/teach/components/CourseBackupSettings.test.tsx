@@ -180,9 +180,6 @@ describe("CourseBackupSettings", () => {
     await u.click(within(dialog).getByRole("button", { name: /cancel/i }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(fetchMock).not.toHaveBeenCalledWith(
-      "/api/courses/c1/backup/restore",
-      expect.anything(),
-    );
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/courses/c1/backup/restore", expect.anything());
   });
 });

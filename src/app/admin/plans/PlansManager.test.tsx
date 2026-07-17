@@ -40,7 +40,10 @@ const DEFAULT_FEATURES: FeatureRow[] = [
 ];
 
 function renderPanel(props: Partial<Parameters<typeof PlansManager>[0]> = {}) {
-  const plans = props.plans ?? [plan(), plan({ id: "p2", key: "premium", name: "Premium", rank: 1 })];
+  const plans = props.plans ?? [
+    plan(),
+    plan({ id: "p2", key: "premium", name: "Premium", rank: 1 }),
+  ];
   const features = props.features ?? DEFAULT_FEATURES;
   return renderWithProviders(
     withSnackbar(

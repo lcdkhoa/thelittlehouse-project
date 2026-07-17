@@ -217,7 +217,10 @@ describe("CourseEditor meta save flow", () => {
 
   it("PATCHes the course once the title is edited and Save is clicked", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: [] }) }));
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ success: true, data: [] }),
+    }));
     vi.stubGlobal("fetch", fetchMock);
     renderEditor(courseFixture({ ownerId: null, title: "Đại số 10" }));
     await user.click(screen.getByRole("button", { name: "Settings" }));
@@ -228,7 +231,10 @@ describe("CourseEditor meta save flow", () => {
     expect(save).toBeEnabled();
     await user.click(save);
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/api/courses/c1", expect.objectContaining({ method: "PATCH" })),
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/courses/c1",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
     );
     // calls[0] is the GET /api/series fetch fired when "Settings" opened —
     // find the PATCH call specifically rather than assuming it's first.
@@ -259,13 +265,19 @@ describe("CourseEditor meta save flow", () => {
 describe("CourseEditor lesson deletion", () => {
   it("deletes a lesson via the module tree row and calls the DELETE endpoint", async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) }));
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ success: true, data: {} }),
+    }));
     vi.stubGlobal("fetch", fetchMock);
     renderEditor(moduleFixture(), { l1: true });
     await user.click(screen.getByRole("button", { name: "Delete lesson" }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith("/api/lessons/l1", expect.objectContaining({ method: "DELETE" })),
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/lessons/l1",
+        expect.objectContaining({ method: "DELETE" }),
+      ),
     );
     vi.unstubAllGlobals();
   });

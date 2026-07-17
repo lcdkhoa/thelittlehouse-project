@@ -11,25 +11,27 @@ tôi cho phép; nhiệm vụ chính là PHÁT HIỆN + CHỨNG MINH + BÁO CÁO.
 Phạm vi/chế độ tôi đưa (có thể rỗng): **$ARGUMENTS**
 
 ━━━ BƯỚC 0: NẠP NGỮ CẢNH (bắt buộc, làm trước tiên) ━━━
+
 1. Invoke skill: `superpowers:systematic-debugging` và `learning-platform`.
-2. Đọc: `CLAUDE.md`, `docs/learning-platform-redesign.md` (Decision Log — xem các D-* gần nhất),
+2. Đọc: `CLAUDE.md`, `docs/learning-platform-redesign.md` (Decision Log — xem các D-\* gần nhất),
    và `MEMORY.md`. Ở chế độ A: xác định phần code vừa đổi qua `git diff` / `git log` gần đây.
 
 ━━━ CHỌN CHẾ ĐỘ ━━━
 • Chế độ A — QUÉT HỒI QUY: tôi vừa đổi code X. Hãy tìm mọi hành vi mà thay đổi này có thể
-  phá vỡ, kể cả gián tiếp (component/route/state dùng chung).
+phá vỡ, kể cả gián tiếp (component/route/state dùng chung).
 • Chế độ B — AUDIT TÍNH NĂNG: tôi chỉ tên một mảng (vd "authoring video", "quiz",
-  "enrollment", "billing"). Hãy audit toàn diện mảng đó.
+"enrollment", "billing"). Hãy audit toàn diện mảng đó.
 (Nếu $ARGUMENTS không nói rõ chế độ + phạm vi, hỏi tôi đúng 1 câu để chốt trước khi chạy.)
 
 ━━━ PHƯƠNG PHÁP: MA TRẬN VÒNG ĐỜI ━━━
 Với MỖI tính năng/màn hình trong phạm vi, liệt kê và soi từng transition — KHÔNG chỉ hành động
 đầu tiên mà cả lần thứ hai:
-  create → save → RELOAD trang → MỞ LẠI editor → SỬA → LƯU LẠI → BẬT/TẮT LẠI toggle →
-  đổi loại/đổi nguồn → xoá → khôi phục.
+create → save → RELOAD trang → MỞ LẠI editor → SỬA → LƯU LẠI → BẬT/TẮT LẠI toggle →
+đổi loại/đổi nguồn → xoá → khôi phục.
 Chú ý đặc biệt các đường: "mở lại bản đã lưu", "toggle tắt-rồi-bật-lại", "đổi rồi đổi ngược".
 
 ━━━ DANH MỤC BUG ẨN CẦN TRUY (rút từ lỗi thật của dự án này) ━━━
+
 1. STATE SUY RA TỪ FIELD KHÁC: một cờ UI được infer từ giá trị đã lưu (vd autoDuration ≡
    estimatedMinutes==null). Kiểm: sau khi lưu giá trị, baseline có lệch với state sống không?
 2. STALE BASELINE QUA router.refresh(): state client giữ nguyên nhưng prop server đổi → so
@@ -50,6 +52,7 @@ Chú ý đặc biệt các đường: "mở lại bản đã lưu", "toggle tắ
     (quiz question renderer, quiz-grade-core, MathText…).
 
 ━━━ CÁCH CHỨNG MINH (bắt buộc trước khi kết luận là bug) ━━━
+
 - Trace root cause theo `systematic-debugging` (đọc code, tìm nơi state khởi tạo/so sánh).
 - Ưu tiên viết 1 test hồi quy nhỏ (Vitest+RTL theo mẫu `*.test.tsx` sẵn có) tái hiện bug →
   chạy để thấy ĐỎ. Với route: theo mẫu `route.test.ts`.
@@ -57,6 +60,7 @@ Chú ý đặc biệt các đường: "mở lại bản đã lưu", "toggle tắ
 - Nếu không viết được test tự động (cần Bunny/DB thật), mô tả repro thủ công từng bước rõ ràng.
 
 ━━━ RÀNG BUỘC ━━━
+
 - KHÔNG chạy `npm run format` (nó format cả repo). Chỉ prettier/eslint file bạn đụng.
 - KHÔNG sửa DB/dữ liệu thật; không tạo migration; read-only trừ khi tôi duyệt.
 - Biết các flake sẵn có: `QuizEditor.test.tsx` có 1 test flaky; `format:check` báo nhiều file do
@@ -64,9 +68,9 @@ Chú ý đặc biệt các đường: "mở lại bản đã lưu", "toggle tắ
 
 ━━━ BÁO CÁO (đừng tự sửa) ━━━
 Trả về danh sách xếp theo mức độ (Critical/High/Medium/Low), mỗi bug gồm:
-  • Triệu chứng + repro từng bước (state/đầu vào → kết quả sai).
-  • Root cause: `file:line` + giải thích ngắn.
-  • Dạng bug (theo danh mục trên).
-  • Cách chứng minh (test đỏ đã viết, hay repro thủ công).
-  • Đề xuất fix (1-2 câu) — nhưng CHỜ tôi duyệt mới sửa.
+• Triệu chứng + repro từng bước (state/đầu vào → kết quả sai).
+• Root cause: `file:line` + giải thích ngắn.
+• Dạng bug (theo danh mục trên).
+• Cách chứng minh (test đỏ đã viết, hay repro thủ công).
+• Đề xuất fix (1-2 câu) — nhưng CHỜ tôi duyệt mới sửa.
 Nếu không tìm thấy bug trong một transition, nói rõ đã kiểm gì để tôi tin là đã phủ.

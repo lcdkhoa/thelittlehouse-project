@@ -54,8 +54,8 @@ A typed config array, not hand-written JSX per section, so adding a future topic
 // src/content/help-guide.ts
 interface HelpStep {
   id: string;
-  titleKey: string;   // i18n key
-  bodyKey: string;    // i18n key
+  titleKey: string; // i18n key
+  bodyKey: string; // i18n key
   imagePlaceholder?: string; // label for the mockup frame, e.g. "quiz-editor-add-question"
 }
 
@@ -73,7 +73,9 @@ interface HelpGroup {
   topics: HelpTopic[];
 }
 
-export const HELP_GUIDE: HelpGroup[] = [ /* 9 entries */ ];
+export const HELP_GUIDE: HelpGroup[] = [
+  /* 9 entries */
+];
 ```
 
 A single generic `<HelpGroupSection>` / `<HelpTopicCard>` pair (in `src/components/HelpGuide/`)

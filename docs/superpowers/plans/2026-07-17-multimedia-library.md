@@ -33,43 +33,45 @@
 
 ## File Structure
 
-| File | Responsibility | Tasks |
-| --- | --- | --- |
-| `prisma/schema.prisma` | `MediaAsset` model + 3 enums + `User`/`Course` back-relations | 1 |
-| `prisma/migrations/<ts>_media_assets/migration.sql` | Hand-authored additive migration | 1 |
-| `src/configs/features.ts` | `storage_max_mb` registry entry | 2 |
-| `prisma/seed-content/plans.ts` | `storage_max_mb` seed + matrix | 2 |
-| `src/i18n/messages/{vi,en}.ts` | Feature name + all UI strings | 2, 5, 8, 9, 10, 11 |
-| `src/lib/media-assets.ts` | `"server-only"` — create/complete/owner-resolution helpers shared by upload routes | 3 |
-| `src/lib/media-usage.ts` | `"server-only"` — `countUsage` / `findUsage` (the computed-usage core) | 4 |
-| `src/lib/media-storage.ts` | `"server-only"` — `usedBytesForOwner` + the quota gate | 5 |
-| `src/app/api/media/video/create/route.ts` | Register a VIDEO asset (UPLOADING) + quota | 3, 5 |
-| `src/app/api/media/video/[id]/status/route.ts` | On finish, complete the asset (READY + durationSec) | 3 |
-| `src/app/api/media/audio-upload-url/route.ts` | Register an AUDIO asset (UPLOADING) + quota | 3, 5 |
-| `src/app/api/media/upload-image/route.ts` | Register an IMAGE asset (READY) + quota | 3, 5 |
-| `src/app/api/media/assets/route.ts` | `GET` list (filters + usage) | 6 |
-| `src/app/api/media/assets/[id]/route.ts` | `GET` detail, `PATCH` meta, `DELETE` (+force) | 7 |
-| `src/app/api/media/assets/[id]/replace/route.ts` | `POST` replace bits | 8 |
-| `src/app/api/media/video/library/route.ts` | **Deleted** (Task 9) | 9 |
-| `src/components/Media/VideoLibraryPicker.tsx` | Reads `/api/media/assets?kind=VIDEO` | 9 |
-| `src/app/teach/multimedia/page.tsx` | Server page shell | 10 |
-| `src/app/teach/multimedia/MediaManager.tsx` | Client table + detail drawer + delete/replace dialogs | 10, 11 |
-| `src/app/teach/components/TeachNav.tsx` | Add the multimedia tab | 10 |
-| `src/utils/bunny-stream.ts` | `listBunnyVideos()` for backfill | 12 |
-| `src/utils/cloudflare-bucket.ts` | `listObjects(prefix)` for backfill | 12 |
-| `scripts/backfill-media-assets.ts` | One-off registration of pre-existing Bunny/R2 files | 12 |
-| `docs/learning-platform-redesign.md` | Decision Log D-198 | 13 |
-| `docs/superpowers/plans/2026-07-17-qa-media-authoring-fixes.md` | Renumber D-198→D-199 | 13 |
+| File                                                            | Responsibility                                                                     | Tasks              |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------ |
+| `prisma/schema.prisma`                                          | `MediaAsset` model + 3 enums + `User`/`Course` back-relations                      | 1                  |
+| `prisma/migrations/<ts>_media_assets/migration.sql`             | Hand-authored additive migration                                                   | 1                  |
+| `src/configs/features.ts`                                       | `storage_max_mb` registry entry                                                    | 2                  |
+| `prisma/seed-content/plans.ts`                                  | `storage_max_mb` seed + matrix                                                     | 2                  |
+| `src/i18n/messages/{vi,en}.ts`                                  | Feature name + all UI strings                                                      | 2, 5, 8, 9, 10, 11 |
+| `src/lib/media-assets.ts`                                       | `"server-only"` — create/complete/owner-resolution helpers shared by upload routes | 3                  |
+| `src/lib/media-usage.ts`                                        | `"server-only"` — `countUsage` / `findUsage` (the computed-usage core)             | 4                  |
+| `src/lib/media-storage.ts`                                      | `"server-only"` — `usedBytesForOwner` + the quota gate                             | 5                  |
+| `src/app/api/media/video/create/route.ts`                       | Register a VIDEO asset (UPLOADING) + quota                                         | 3, 5               |
+| `src/app/api/media/video/[id]/status/route.ts`                  | On finish, complete the asset (READY + durationSec)                                | 3                  |
+| `src/app/api/media/audio-upload-url/route.ts`                   | Register an AUDIO asset (UPLOADING) + quota                                        | 3, 5               |
+| `src/app/api/media/upload-image/route.ts`                       | Register an IMAGE asset (READY) + quota                                            | 3, 5               |
+| `src/app/api/media/assets/route.ts`                             | `GET` list (filters + usage)                                                       | 6                  |
+| `src/app/api/media/assets/[id]/route.ts`                        | `GET` detail, `PATCH` meta, `DELETE` (+force)                                      | 7                  |
+| `src/app/api/media/assets/[id]/replace/route.ts`                | `POST` replace bits                                                                | 8                  |
+| `src/app/api/media/video/library/route.ts`                      | **Deleted** (Task 9)                                                               | 9                  |
+| `src/components/Media/VideoLibraryPicker.tsx`                   | Reads `/api/media/assets?kind=VIDEO`                                               | 9                  |
+| `src/app/teach/multimedia/page.tsx`                             | Server page shell                                                                  | 10                 |
+| `src/app/teach/multimedia/MediaManager.tsx`                     | Client table + detail drawer + delete/replace dialogs                              | 10, 11             |
+| `src/app/teach/components/TeachNav.tsx`                         | Add the multimedia tab                                                             | 10                 |
+| `src/utils/bunny-stream.ts`                                     | `listBunnyVideos()` for backfill                                                   | 12                 |
+| `src/utils/cloudflare-bucket.ts`                                | `listObjects(prefix)` for backfill                                                 | 12                 |
+| `scripts/backfill-media-assets.ts`                              | One-off registration of pre-existing Bunny/R2 files                                | 12                 |
+| `docs/learning-platform-redesign.md`                            | Decision Log D-198                                                                 | 13                 |
+| `docs/superpowers/plans/2026-07-17-qa-media-authoring-fixes.md` | Renumber D-198→D-199                                                               | 13                 |
 
 ---
 
 ## Task 1: `MediaAsset` model + migration
 
 **Files:**
+
 - Modify: `prisma/schema.prisma`
 - Create: `prisma/migrations/20260717000000_media_assets/migration.sql`
 
 **Interfaces:**
+
 - Produces: `MediaAsset` Prisma model + `MediaKind`/`MediaProvider`/`MediaStatus` enums, consumed by every later task.
 
 - [ ] **Step 1: Add the enums + model to `prisma/schema.prisma`**
@@ -206,10 +208,12 @@ Note: verify the `users` / `courses` table names against `@@map` in the schema b
 - [ ] **Step 4: Apply the migration + regenerate the client**
 
 Run:
+
 ```bash
 npm run db:migrate:deploy
 npm run db:generate
 ```
+
 Expected: migration applies clean; client regenerates with `MediaAsset` available.
 
 - [ ] **Step 5: Typecheck**
@@ -229,11 +233,13 @@ git commit -m "feat(media): MediaAsset registry model + migration (D-198)"
 ## Task 2: `storage_max_mb` feature + quota plumbing constants
 
 **Files:**
+
 - Modify: `src/configs/features.ts`
 - Modify: `prisma/seed-content/plans.ts`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Produces: `FEATURES.STORAGE_MAX_MB === "storage_max_mb"`, resolvable via `getLimitForTier(tier, "storage_max_mb")`.
 
 - [ ] **Step 1: Add the registry entry**
@@ -322,6 +328,7 @@ git commit -m "feat(media): storage_max_mb quota feature (free 200 / premium 500
 ## Task 3: Register an asset at every upload
 
 **Files:**
+
 - Create: `src/lib/media-assets.ts`
 - Create: `src/lib/media-assets.test.ts`
 - Modify: `src/app/api/media/video/create/route.ts`
@@ -330,6 +337,7 @@ git commit -m "feat(media): storage_max_mb quota feature (free 200 / premium 500
 - Modify: `src/app/api/media/upload-image/route.ts`
 
 **Interfaces:**
+
 - Produces: `createMediaAsset(input): Promise<{ id: string }>`, `completeMediaAsset(bunnyVideoId, patch): Promise<void>`, `resolveOwnerId(user, courseId): Promise<string>`. Consumed by the upload routes and Task 5's quota gate.
 
 - [ ] **Step 1: Write the failing lib test**
@@ -480,7 +488,10 @@ export async function completeMediaAsset(
 ): Promise<void> {
   await prisma.mediaAsset.updateMany({
     where: { bunnyVideoId },
-    data: { status: patch.status ?? "READY", ...(patch.durationSec !== undefined ? { durationSec: patch.durationSec } : {}) },
+    data: {
+      status: patch.status ?? "READY",
+      ...(patch.durationSec !== undefined ? { durationSec: patch.durationSec } : {}),
+    },
   });
 }
 ```
@@ -495,20 +506,20 @@ Expected: PASS.
 In `src/app/api/media/video/create/route.ts`, after `const { videoId, libraryId } = await createBunnyVideo(title);` and before the return, register the asset. Add the import `import { createMediaAsset } from "@/lib/media-assets";` and:
 
 ```ts
-    const { videoId, libraryId } = await createBunnyVideo(title);
-    const { signature, expiration } = signTusUpload(videoId);
-    await createMediaAsset({
-      kind: "VIDEO",
-      provider: "BUNNY",
-      bunnyVideoId: videoId,
-      url: bunnyHlsUrl(videoId),
-      name: title,
-      sizeBytes: size,
-      status: "UPLOADING",
-      actor: user,
-      courseId: courseId ?? null,
-    });
-    return jsonOk({ videoId, libraryId, signature, expiration, hlsUrl: bunnyHlsUrl(videoId) });
+const { videoId, libraryId } = await createBunnyVideo(title);
+const { signature, expiration } = signTusUpload(videoId);
+await createMediaAsset({
+  kind: "VIDEO",
+  provider: "BUNNY",
+  bunnyVideoId: videoId,
+  url: bunnyHlsUrl(videoId),
+  name: title,
+  sizeBytes: size,
+  status: "UPLOADING",
+  actor: user,
+  courseId: courseId ?? null,
+});
+return jsonOk({ videoId, libraryId, signature, expiration, hlsUrl: bunnyHlsUrl(videoId) });
 ```
 
 - [ ] **Step 6: Complete the asset on encode finish**
@@ -516,10 +527,10 @@ In `src/app/api/media/video/create/route.ts`, after `const { videoId, libraryId 
 In `src/app/api/media/video/[id]/status/route.ts`, after computing `finished`, mark the asset READY. Add `import { completeMediaAsset } from "@/lib/media-assets";` and, right before the return:
 
 ```ts
-    const { status, length } = await getBunnyVideoStatus(id);
-    if (status === 4) await completeMediaAsset(id, { durationSec: length > 0 ? length : null });
-    else if (status === 5) await completeMediaAsset(id, { status: "FAILED" });
-    return jsonOk({ status, finished: status === 4, failed: status === 5, durationSec: length });
+const { status, length } = await getBunnyVideoStatus(id);
+if (status === 4) await completeMediaAsset(id, { durationSec: length > 0 ? length : null });
+else if (status === 5) await completeMediaAsset(id, { status: "FAILED" });
+return jsonOk({ status, finished: status === 4, failed: status === 5, durationSec: length });
 ```
 
 (This route also gains owner-scoping in the QA plan's Task 6 / D-199 — leave that for then; here only the completion write is added.)
@@ -529,21 +540,21 @@ In `src/app/api/media/video/[id]/status/route.ts`, after computing `finished`, m
 In `src/app/api/media/audio-upload-url/route.ts`, after `const uploadUrl = await presignAudioPut(...)`, register the asset. Add `import { createMediaAsset } from "@/lib/media-assets";`, capture `fileName` from the body (already parsed), and:
 
 ```ts
-    const key = buildAudioKey({ courseId: courseId ?? undefined, userId: user.id, ext });
-    const uploadUrl = await presignAudioPut(key, contentType);
-    const publicUrl = publicUrlFor(key);
-    await createMediaAsset({
-      kind: "AUDIO",
-      provider: "R2",
-      url: publicUrl,
-      providerKey: key,
-      name: fileName,
-      sizeBytes: size,
-      status: "UPLOADING",
-      actor: user,
-      courseId: courseId ?? null,
-    });
-    return jsonOk({ uploadUrl, publicUrl, key });
+const key = buildAudioKey({ courseId: courseId ?? undefined, userId: user.id, ext });
+const uploadUrl = await presignAudioPut(key, contentType);
+const publicUrl = publicUrlFor(key);
+await createMediaAsset({
+  kind: "AUDIO",
+  provider: "R2",
+  url: publicUrl,
+  providerKey: key,
+  name: fileName,
+  sizeBytes: size,
+  status: "UPLOADING",
+  actor: user,
+  courseId: courseId ?? null,
+});
+return jsonOk({ uploadUrl, publicUrl, key });
 ```
 
 Audio has no separate "finished" callback; leaving it `UPLOADING` is acceptable for Phase 1 (the client PUTs directly to R2). The manager shows it and it counts toward quota. A follow-up "confirm" ping is out of scope.
@@ -553,20 +564,25 @@ Audio has no separate "finished" callback; leaving it `UPLOADING` is acceptable 
 In `src/app/api/media/upload-image/route.ts`, after the Cloudinary upload, register a READY asset. Add `import { createMediaAsset } from "@/lib/media-assets";` and:
 
 ```ts
-    await createMediaAsset({
-      kind: "IMAGE",
-      provider: "CLOUDINARY",
-      url: result.secure_url,
-      providerKey: result.public_id,
-      name: file.name,
-      sizeBytes: file.size,
-      width: result.width,
-      height: result.height,
-      status: "READY",
-      actor: user,
-      courseId: null,
-    });
-    return jsonOk({ url: result.secure_url, publicId: result.public_id, width: result.width, height: result.height });
+await createMediaAsset({
+  kind: "IMAGE",
+  provider: "CLOUDINARY",
+  url: result.secure_url,
+  providerKey: result.public_id,
+  name: file.name,
+  sizeBytes: file.size,
+  width: result.width,
+  height: result.height,
+  status: "READY",
+  actor: user,
+  courseId: null,
+});
+return jsonOk({
+  url: result.secure_url,
+  publicId: result.public_id,
+  width: result.width,
+  height: result.height,
+});
 ```
 
 (Image has no `courseId` today — spec §5 "Known gap"; owner = uploader. Do not invent one.)
@@ -578,6 +594,7 @@ Each modified route has a `route.test.ts` that mocks `@/lib/prisma` and the prov
 ```bash
 npx vitest run src/app/api/media/video/create/route.test.ts "src/app/api/media/video/[id]/status/route.test.ts" src/app/api/media/audio-upload-url/route.test.ts src/app/api/media/upload-image/route.test.ts src/lib/media-assets.test.ts
 ```
+
 Expected: PASS across all five.
 
 - [ ] **Step 10: Commit**
@@ -593,10 +610,12 @@ git commit -m "feat(media): register a MediaAsset at every upload"
 ## Task 4: Computed usage core (`src/lib/media-usage.ts`)
 
 **Files:**
+
 - Create: `src/lib/media-usage.ts`
 - Create: `src/lib/media-usage.test.ts`
 
 **Interfaces:**
+
 - Consumes: nothing from other tasks.
 - Produces: `countUsage(assets: UsageAsset[]): Promise<Map<string, number>>` and `findUsage(asset: UsageAsset): Promise<UsageRef[]>`. `UsageAsset = { id: string; kind: "VIDEO"|"AUDIO"|"IMAGE"; bunnyVideoId: string|null; url: string|null }`; `UsageRef = { kind: "lesson"|"question"; lessonId?: string; lessonTitle?: string; courseId?: string; courseSlug?: string; label: string }`. Consumed by Tasks 6 and 7.
 
@@ -645,7 +664,14 @@ describe("findUsage", () => {
     ]);
     const refs = await findUsage({ id: "m1", kind: "VIDEO", bunnyVideoId: "g", url: null });
     expect(refs).toEqual([
-      { kind: "lesson", lessonId: "l1", lessonTitle: "Lesson 1", courseId: "c1", courseSlug: "s1", label: "Lesson 1" },
+      {
+        kind: "lesson",
+        lessonId: "l1",
+        lessonTitle: "Lesson 1",
+        courseId: "c1",
+        courseSlug: "s1",
+        label: "Lesson 1",
+      },
     ]);
   });
 });
@@ -687,8 +713,12 @@ export interface UsageRef {
 export async function countUsage(assets: UsageAsset[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>();
 
-  const videoIds = assets.filter((a) => a.kind === "VIDEO" && a.bunnyVideoId).map((a) => a.bunnyVideoId!) as string[];
-  const audioUrls = assets.filter((a) => a.kind === "AUDIO" && a.url).map((a) => a.url!) as string[];
+  const videoIds = assets
+    .filter((a) => a.kind === "VIDEO" && a.bunnyVideoId)
+    .map((a) => a.bunnyVideoId!) as string[];
+  const audioUrls = assets
+    .filter((a) => a.kind === "AUDIO" && a.url)
+    .map((a) => a.url!) as string[];
 
   if (videoIds.length) {
     const rows = await prisma.lesson.groupBy({
@@ -705,11 +735,31 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, numb
   if (audioUrls.length) {
     // Sum the five columns an audio URL can appear in.
     const [lesson, q, qo, bq, bqo] = await Promise.all([
-      prisma.lesson.groupBy({ by: ["audioUrl"], where: { audioUrl: { in: audioUrls } }, _count: { _all: true } }),
-      prisma.question.groupBy({ by: ["mediaUrl"], where: { mediaUrl: { in: audioUrls } }, _count: { _all: true } }),
-      prisma.questionOption.groupBy({ by: ["mediaUrl"], where: { mediaUrl: { in: audioUrls } }, _count: { _all: true } }),
-      prisma.bankQuestion.groupBy({ by: ["mediaUrl"], where: { mediaUrl: { in: audioUrls } }, _count: { _all: true } }),
-      prisma.bankQuestionOption.groupBy({ by: ["mediaUrl"], where: { mediaUrl: { in: audioUrls } }, _count: { _all: true } }),
+      prisma.lesson.groupBy({
+        by: ["audioUrl"],
+        where: { audioUrl: { in: audioUrls } },
+        _count: { _all: true },
+      }),
+      prisma.question.groupBy({
+        by: ["mediaUrl"],
+        where: { mediaUrl: { in: audioUrls } },
+        _count: { _all: true },
+      }),
+      prisma.questionOption.groupBy({
+        by: ["mediaUrl"],
+        where: { mediaUrl: { in: audioUrls } },
+        _count: { _all: true },
+      }),
+      prisma.bankQuestion.groupBy({
+        by: ["mediaUrl"],
+        where: { mediaUrl: { in: audioUrls } },
+        _count: { _all: true },
+      }),
+      prisma.bankQuestionOption.groupBy({
+        by: ["mediaUrl"],
+        where: { mediaUrl: { in: audioUrls } },
+        _count: { _all: true },
+      }),
     ]);
     const tally = new Map<string, number>();
     const add = (rows: { _count: { _all: number } }[], keyField: string) => {
@@ -736,7 +786,11 @@ export async function findUsage(asset: UsageAsset): Promise<UsageRef[]> {
   if (asset.kind === "VIDEO" && asset.bunnyVideoId) {
     const lessons = await prisma.lesson.findMany({
       where: { bunnyVideoId: asset.bunnyVideoId },
-      select: { id: true, title: true, module: { select: { course: { select: { id: true, slug: true } } } } },
+      select: {
+        id: true,
+        title: true,
+        module: { select: { course: { select: { id: true, slug: true } } } },
+      },
     });
     return lessons.map((l) => ({
       kind: "lesson",
@@ -750,7 +804,11 @@ export async function findUsage(asset: UsageAsset): Promise<UsageRef[]> {
   if (asset.kind === "AUDIO" && asset.url) {
     const lessons = await prisma.lesson.findMany({
       where: { audioUrl: asset.url },
-      select: { id: true, title: true, module: { select: { course: { select: { id: true, slug: true } } } } },
+      select: {
+        id: true,
+        title: true,
+        module: { select: { course: { select: { id: true, slug: true } } } },
+      },
     });
     return lessons.map((l) => ({
       kind: "lesson",
@@ -785,12 +843,14 @@ git commit -m "feat(media): computed usage core (no index table)"
 ## Task 5: Storage quota gate (`src/lib/media-storage.ts`)
 
 **Files:**
+
 - Create: `src/lib/media-storage.ts`
 - Create: `src/lib/media-storage.test.ts`
 - Modify: `src/app/api/media/video/create/route.ts`, `src/app/api/media/audio-upload-url/route.ts`, `src/app/api/media/upload-image/route.ts`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` (only if a new error string is needed; the FEATURE_LOCKED upsell is client-side and already localized)
 
 **Interfaces:**
+
 - Consumes: `getLimitForTier` from `@/lib/entitlements`, `FeatureError` from wherever entitlements throws it.
 - Produces: `assertStorageWithin(opts: { ownerId: string; ownerTier: string | null; addBytes: number }): Promise<void>` — throws `FeatureError("storage_max_mb", …)` when the sum would exceed the cap.
 
@@ -890,11 +950,11 @@ Expected: PASS.
 In each upload route, before creating the Bunny video / presigning / uploading to Cloudinary, resolve the owner + tier and call the gate. For **video** (`video/create`), which already loads the course owner's tier for the resolution gate, reuse that `tier`:
 
 ```ts
-    // (admin bypasses; free video cap is 0 so this path only runs for paid tiers)
-    if (user.role !== "admin") {
-      const ownerId = await resolveOwnerId(user, courseId ?? null);
-      await assertStorageWithin({ ownerId, ownerTier: tier, addBytes: size });
-    }
+// (admin bypasses; free video cap is 0 so this path only runs for paid tiers)
+if (user.role !== "admin") {
+  const ownerId = await resolveOwnerId(user, courseId ?? null);
+  await assertStorageWithin({ ownerId, ownerTier: tier, addBytes: size });
+}
 ```
 
 For **audio** (`audio-upload-url`), it already resolves `capMb` from the owner tier — capture that tier and gate similarly (owner = course owner or actor). For **image** (`upload-image`), owner = actor; resolve the actor's tier via `getLimitForTier(user.tier, ...)` inside `assertStorageWithin` (pass `ownerTier: user.tier ?? null`).
@@ -908,6 +968,7 @@ Add `vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));` 
 ```bash
 npx vitest run src/app/api/media/video/create/route.test.ts src/app/api/media/audio-upload-url/route.test.ts src/app/api/media/upload-image/route.test.ts src/lib/media-storage.test.ts
 ```
+
 Expected: PASS.
 
 - [ ] **Step 7: Commit**
@@ -923,10 +984,12 @@ git commit -m "feat(media): enforce storage_max_mb on every upload (owner tier, 
 ## Task 6: `GET /api/media/assets` — the list
 
 **Files:**
+
 - Create: `src/app/api/media/assets/route.ts`
 - Create: `src/app/api/media/assets/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `countUsage` (Task 4).
 - Produces: `GET /api/media/assets?kind&courseId&q&unusedOnly&status&page` → `jsonOk({ assets: AssetRow[], total, usedBytes })`. `AssetRow` includes `usedCount: number | null` (null for images). Consumed by Tasks 9, 10.
 
@@ -941,7 +1004,9 @@ import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("@/lib/media-usage", () => ({ countUsage: vi.fn().mockResolvedValue(new Map([["m1", 3]])) }));
+vi.mock("@/lib/media-usage", () => ({
+  countUsage: vi.fn().mockResolvedValue(new Map([["m1", 3]])),
+}));
 vi.mock("@/utils/bunny-stream", () => ({ bunnySignedThumbUrl: (id: string) => `thumb:${id}` }));
 
 import { GET } from "./route";
@@ -963,7 +1028,15 @@ beforeEach(() => {
 describe("GET /api/media/assets", () => {
   it("scopes a teacher to their own assets and attaches usage counts", async () => {
     prismaMock.mediaAsset.findMany.mockResolvedValue([
-      { id: "m1", kind: "VIDEO", bunnyVideoId: "g", url: null, name: "Clip", sizeBytes: 1024, provider: "BUNNY" },
+      {
+        id: "m1",
+        kind: "VIDEO",
+        bunnyVideoId: "g",
+        url: null,
+        name: "Clip",
+        sizeBytes: 1024,
+        provider: "BUNNY",
+      },
     ]);
     prismaMock.mediaAsset.count.mockResolvedValue(1);
 
@@ -1049,9 +1122,22 @@ export async function GET(req: NextRequest) {
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
         select: {
-          id: true, kind: true, provider: true, status: true, bunnyVideoId: true, url: true,
-          name: true, description: true, sizeBytes: true, durationSec: true, width: true, height: true,
-          ownerId: true, courseId: true, updatedAt: true, createdAt: true,
+          id: true,
+          kind: true,
+          provider: true,
+          status: true,
+          bunnyVideoId: true,
+          url: true,
+          name: true,
+          description: true,
+          sizeBytes: true,
+          durationSec: true,
+          width: true,
+          height: true,
+          ownerId: true,
+          courseId: true,
+          updatedAt: true,
+          createdAt: true,
         },
       }),
       prisma.mediaAsset.count({ where }),
@@ -1069,12 +1155,19 @@ export async function GET(req: NextRequest) {
       ...r,
       updatedAt: r.updatedAt.toISOString(),
       createdAt: r.createdAt.toISOString(),
-      thumbnailUrl: r.kind === "VIDEO" && r.bunnyVideoId ? bunnySignedThumbUrl(r.bunnyVideoId) : null,
+      thumbnailUrl:
+        r.kind === "VIDEO" && r.bunnyVideoId ? bunnySignedThumbUrl(r.bunnyVideoId) : null,
       // null = unknown (image); a number = the live count.
       usedCount: r.kind === "IMAGE" ? null : (usage.get(r.id) ?? 0),
     }));
 
-    return jsonOk({ assets, total, page, pageSize: PAGE_SIZE, usedBytes: storageAgg._sum.sizeBytes ?? 0 });
+    return jsonOk({
+      assets,
+      total,
+      page,
+      pageSize: PAGE_SIZE,
+      usedBytes: storageAgg._sum.sizeBytes ?? 0,
+    });
   } catch (error) {
     return handleApiError(error, "GET /api/media/assets");
   }
@@ -1101,12 +1194,14 @@ git commit -m "feat(media): GET /api/media/assets list with computed usage"
 ## Task 7: `GET`/`PATCH`/`DELETE /api/media/assets/[id]`
 
 **Files:**
+
 - Create: `src/app/api/media/assets/[id]/route.ts`
 - Create: `src/app/api/media/assets/[id]/route.test.ts`
 - Modify: `src/configs/admin-audit-actions.ts` (register `media_asset` resource + `media_asset.delete` action — `logAdminAction` won't compile otherwise)
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts` (delete-blocked + image-unknown warnings + the `/admin/audits` action label)
 
 **Interfaces:**
+
 - Consumes: `findUsage`, `countUsage` (Task 4); `deleteBunnyVideo`, `deleteObject`, Cloudinary `destroy`.
 - Produces: `GET` (detail + `usage: UsageRef[]`), `PATCH` ({name?, description?}), `DELETE` (?force=1).
 
@@ -1121,7 +1216,10 @@ import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock"
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/auth", () => ({ requireAuth: vi.fn() }));
-vi.mock("@/lib/media-usage", () => ({ countUsage: vi.fn(), findUsage: vi.fn().mockResolvedValue([]) }));
+vi.mock("@/lib/media-usage", () => ({
+  countUsage: vi.fn(),
+  findUsage: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("@/utils/bunny-stream", () => ({ deleteBunnyVideo: vi.fn() }));
 vi.mock("@/utils/cloudflare-bucket", () => ({ deleteObject: vi.fn() }));
 vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
@@ -1136,7 +1234,12 @@ const mockedAuth = vi.mocked(requireAuth);
 const mockedCount = vi.mocked(countUsage);
 const params = { params: Promise.resolve({ id: "m1" }) };
 function makeReq(body?: unknown, url = "http://x/api/media/assets/m1"): NextRequest {
-  return { headers: new Headers(), json: async () => body, nextUrl: new URL(url), url } as unknown as NextRequest;
+  return {
+    headers: new Headers(),
+    json: async () => body,
+    nextUrl: new URL(url),
+    url,
+  } as unknown as NextRequest;
 }
 
 beforeEach(() => {
@@ -1162,14 +1265,27 @@ describe("PATCH /api/media/assets/[id]", () => {
 
 describe("DELETE /api/media/assets/[id]", () => {
   it("blocks a teacher with 409 when the asset is in use", async () => {
-    prismaMock.mediaAsset.findUnique.mockResolvedValue({ id: "m1", ownerId: "u1", kind: "VIDEO", bunnyVideoId: "g", provider: "BUNNY" });
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      ownerId: "u1",
+      kind: "VIDEO",
+      bunnyVideoId: "g",
+      provider: "BUNNY",
+    });
     mockedCount.mockResolvedValue(new Map([["m1", 2]]));
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(409);
   });
 
   it("deletes an unused video and cleans up Bunny", async () => {
-    prismaMock.mediaAsset.findUnique.mockResolvedValue({ id: "m1", ownerId: "u1", kind: "VIDEO", bunnyVideoId: "g", provider: "BUNNY", providerKey: null });
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      ownerId: "u1",
+      kind: "VIDEO",
+      bunnyVideoId: "g",
+      provider: "BUNNY",
+      providerKey: null,
+    });
     mockedCount.mockResolvedValue(new Map([["m1", 0]]));
     prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
     const res = await DELETE(makeReq(), params);
@@ -1179,7 +1295,16 @@ describe("DELETE /api/media/assets/[id]", () => {
 
   it("lets an admin force-delete an in-use asset and clear references", async () => {
     mockedAuth.mockResolvedValue({ id: "a1", role: "admin", email: "a@x.com" } as never);
-    prismaMock.mediaAsset.findUnique.mockResolvedValue({ id: "m1", name: "Clip", ownerId: "u1", kind: "VIDEO", bunnyVideoId: "g", url: null, provider: "BUNNY", providerKey: null });
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      name: "Clip",
+      ownerId: "u1",
+      kind: "VIDEO",
+      bunnyVideoId: "g",
+      url: null,
+      provider: "BUNNY",
+      providerKey: null,
+    });
     mockedCount.mockResolvedValue(new Map([["m1", 2]]));
     prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
     const res = await DELETE(makeReq(undefined, "http://x/api/media/assets/m1?force=1"), params);
@@ -1208,14 +1333,29 @@ Reference-clearing + delete transaction (the audit log is written **after** comm
 ```ts
 await prisma.$transaction(async (tx) => {
   if (asset.kind === "VIDEO" && asset.bunnyVideoId) {
-    await tx.lesson.updateMany({ where: { bunnyVideoId: asset.bunnyVideoId }, data: { bunnyVideoId: null, videoUrl: null } });
+    await tx.lesson.updateMany({
+      where: { bunnyVideoId: asset.bunnyVideoId },
+      data: { bunnyVideoId: null, videoUrl: null },
+    });
   }
   if (asset.kind === "AUDIO" && asset.url) {
     await tx.lesson.updateMany({ where: { audioUrl: asset.url }, data: { audioUrl: null } });
-    await tx.question.updateMany({ where: { mediaUrl: asset.url }, data: { mediaUrl: null, mediaKind: null } });
-    await tx.questionOption.updateMany({ where: { mediaUrl: asset.url }, data: { mediaUrl: null, mediaKind: null } });
-    await tx.bankQuestion.updateMany({ where: { mediaUrl: asset.url }, data: { mediaUrl: null, mediaKind: null } });
-    await tx.bankQuestionOption.updateMany({ where: { mediaUrl: asset.url }, data: { mediaUrl: null, mediaKind: null } });
+    await tx.question.updateMany({
+      where: { mediaUrl: asset.url },
+      data: { mediaUrl: null, mediaKind: null },
+    });
+    await tx.questionOption.updateMany({
+      where: { mediaUrl: asset.url },
+      data: { mediaUrl: null, mediaKind: null },
+    });
+    await tx.bankQuestion.updateMany({
+      where: { mediaUrl: asset.url },
+      data: { mediaUrl: null, mediaKind: null },
+    });
+    await tx.bankQuestionOption.updateMany({
+      where: { mediaUrl: asset.url },
+      data: { mediaUrl: null, mediaKind: null },
+    });
   }
   await tx.mediaAsset.delete({ where: { id: asset.id } });
 });
@@ -1245,6 +1385,7 @@ For the image provider cleanup, configure Cloudinary inline exactly as `upload-i
       deleteImageUnknown: "Không kiểm tra được tệp ảnh có đang dùng trong nội dung bài giảng hay không. Bạn vẫn muốn xoá?",
     },
 ```
+
 ```ts
 // en
     media: {
@@ -1271,10 +1412,12 @@ git commit -m "feat(media): asset detail/edit/delete (teacher blocked in-use, ad
 ## Task 8: `POST /api/media/assets/[id]/replace`
 
 **Files:**
+
 - Create: `src/app/api/media/assets/[id]/replace/route.ts`
 - Create: `src/app/api/media/assets/[id]/replace/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `deleteBunnyVideo`, `deleteObject`.
 - Produces: `POST { newAssetId }` → re-points references, absorbs the new asset's bits into the existing row, deletes old bits. Consumed by Task 11's replace UI.
 
@@ -1310,17 +1453,40 @@ beforeEach(() => {
 describe("POST /api/media/assets/[id]/replace", () => {
   it("re-points references, deletes B, then copies B's bits onto A", async () => {
     prismaMock.mediaAsset.findUnique
-      .mockResolvedValueOnce({ id: "A", ownerId: "u1", kind: "VIDEO", bunnyVideoId: "old", url: "urlOld", providerKey: null, provider: "BUNNY" })
-      .mockResolvedValueOnce({ id: "B", ownerId: "u1", kind: "VIDEO", status: "READY", bunnyVideoId: "new", url: "urlNew", providerKey: null, sizeBytes: 9, durationSec: 12, provider: "BUNNY" });
+      .mockResolvedValueOnce({
+        id: "A",
+        ownerId: "u1",
+        kind: "VIDEO",
+        bunnyVideoId: "old",
+        url: "urlOld",
+        providerKey: null,
+        provider: "BUNNY",
+      })
+      .mockResolvedValueOnce({
+        id: "B",
+        ownerId: "u1",
+        kind: "VIDEO",
+        status: "READY",
+        bunnyVideoId: "new",
+        url: "urlNew",
+        providerKey: null,
+        sizeBytes: 9,
+        durationSec: 12,
+        provider: "BUNNY",
+      });
 
     const res = await POST(makeReq({ newAssetId: "B" }), params);
     expect(res.status).toBe(200);
     expect(prismaMock.lesson.updateMany).toHaveBeenCalledWith({
-      where: { bunnyVideoId: "old" }, data: { bunnyVideoId: "new", videoUrl: "urlNew" },
+      where: { bunnyVideoId: "old" },
+      data: { bunnyVideoId: "new", videoUrl: "urlNew" },
     });
     expect(prismaMock.mediaAsset.delete).toHaveBeenCalledWith({ where: { id: "B" } });
     expect(prismaMock.mediaAsset.update).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: "A" }, data: expect.objectContaining({ bunnyVideoId: "new" }) }),
+      expect.objectContaining({
+        where: { id: "A" },
+        data: expect.objectContaining({ bunnyVideoId: "new" }),
+      }),
     );
   });
 
@@ -1359,10 +1525,12 @@ git commit -m "feat(media): replace an asset's file, re-pointing every reference
 ## Task 9: Point the reuse picker at the registry; delete the old library route
 
 **Files:**
+
 - Delete: `src/app/api/media/video/library/route.ts`, `src/app/api/media/video/library/route.test.ts`
 - Modify: `src/components/Media/VideoLibraryPicker.tsx`
 
 **Interfaces:**
+
 - Consumes: `GET /api/media/assets?kind=VIDEO&status=READY` (Task 6).
 
 - [ ] **Step 1: Repoint the picker fetch + shape**
@@ -1397,6 +1565,7 @@ git commit -m "refactor(media): reuse picker reads the asset registry; drop the 
 ## Task 10: `/teach/multimedia` page + nav + list table
 
 **Files:**
+
 - Create: `src/app/teach/multimedia/page.tsx`
 - Create: `src/app/teach/multimedia/MediaManager.tsx`
 - Create: `src/app/teach/multimedia/MediaManager.test.tsx`
@@ -1404,6 +1573,7 @@ git commit -m "refactor(media): reuse picker reads the asset registry; drop the 
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `GET /api/media/assets` (Task 6).
 - Produces: the client `MediaManager` (list + filters + storage bar), extended by Task 11.
 
@@ -1446,11 +1616,13 @@ git commit -m "feat(media): /teach/multimedia manager — list, filters, storage
 ## Task 11: Detail drawer + delete + two-step replace
 
 **Files:**
+
 - Modify: `src/app/teach/multimedia/MediaManager.tsx`
 - Modify: `src/app/teach/multimedia/MediaManager.test.tsx`
 - Modify: `src/i18n/messages/vi.ts`, `src/i18n/messages/en.ts`
 
 **Interfaces:**
+
 - Consumes: `GET/PATCH/DELETE /api/media/assets/[id]` (Task 7), `POST …/replace` (Task 8), `MediaSourceDialog` for the replace upload.
 
 - [ ] **Step 1: Add i18n for the drawer/dialogs**
@@ -1488,12 +1660,14 @@ git commit -m "feat(media): asset detail drawer, safe delete, two-step file repl
 ## Task 12: Backfill script for pre-existing Bunny/R2 files
 
 **Files:**
+
 - Modify: `src/utils/bunny-stream.ts` (add `listBunnyVideos`)
 - Modify: `src/utils/cloudflare-bucket.ts` (add `listObjects`)
 - Create: `scripts/backfill-media-assets.ts`
 - Create: `scripts/backfill-media-assets.test.ts` (test the pure mapping core)
 
 **Interfaces:**
+
 - Consumes: `listBunnyVideos`, `listObjects`, `prisma`.
 - Produces: an idempotent `--dry-run`-capable script; a pure `buildAssetFromBunnyVideo` / `buildAssetFromR2Object` core that is unit-tested.
 
@@ -1536,6 +1710,7 @@ Note: running the backfill against live providers is a manual go-live step, not 
 ## Task 13: Verify, log the decision, renumber the QA plan
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md` (Decision Log — append D-198)
 - Modify: `docs/superpowers/plans/2026-07-17-qa-media-authoring-fixes.md` (renumber its D-198 → D-199)
 
@@ -1544,6 +1719,7 @@ Note: running the backfill against live providers is a manual go-live step, not 
 ```bash
 npx vitest run src/lib/media-assets.test.ts src/lib/media-usage.test.ts src/lib/media-storage.test.ts src/app/api/media/assets/route.test.ts "src/app/api/media/assets/[id]/route.test.ts" "src/app/api/media/assets/[id]/replace/route.test.ts" src/app/api/media/video/create/route.test.ts "src/app/api/media/video/[id]/status/route.test.ts" src/app/api/media/audio-upload-url/route.test.ts src/app/api/media/upload-image/route.test.ts src/app/teach/multimedia/MediaManager.test.tsx scripts/backfill-media-assets.test.ts
 ```
+
 Expected: all green.
 
 - [ ] **Step 2: Feature sync + lint + typecheck + build**
@@ -1554,6 +1730,7 @@ npx tsc --noEmit
 npx eslint src/lib/media-assets.ts src/lib/media-usage.ts src/lib/media-storage.ts src/app/api/media/assets src/app/teach/multimedia scripts/backfill-media-assets.ts
 npm run build
 ```
+
 Expected: all clean. (If the build trips on stale `.next`, delete it and rebuild — CLAUDE.md.)
 
 - [ ] **Step 3: Append the Decision Log entry**
@@ -1580,7 +1757,7 @@ git commit -m "docs: log the multimedia library epic (D-198); renumber QA sweep 
 ## Self-review notes
 
 - **Spec coverage:** §4 model → T1; §5 registration → T3; §6 usage → T4; §7 delete → T7; §8 replace → T8; §9 UI/API → T6/T10/T11, route deletion → T9; §10 quota → T2/T5; §11 backfill → T12; §12 phasing (images read-mostly) → honoured throughout; §15 QA impact → T13.
-- **Blueprint docs (`docs/html/` + `docs/md/`) not updated** — per CLAUDE.md this is a new gated capability class, which *would* qualify, but the blueprint set covers DB/auth/RBAC/enrollment/editor/subscription/payment — not media. No covered topic changes, so no blueprint edit. (If a reviewer disagrees, the `06-subscription` doc's feature list is the only candidate, for `storage_max_mb`.)
+- **Blueprint docs (`docs/html/` + `docs/md/`) not updated** — per CLAUDE.md this is a new gated capability class, which _would_ qualify, but the blueprint set covers DB/auth/RBAC/enrollment/editor/subscription/payment — not media. No covered topic changes, so no blueprint edit. (If a reviewer disagrees, the `06-subscription` doc's feature list is the only candidate, for `storage_max_mb`.)
 - **Ordering caveats made explicit** where they bite: the `@unique` release-before-take in replace (T8), the reference-clear-before-delete in force-delete (T7).
 - **Left to the implementer to verify against real code (flagged inline):** the exact `FeatureError` constructor shape (T5), the `AdminAuditLog` field names (T7), the `../` depth of each new test file (stated in Key facts), and the `users`/`courses` table names in the FK SQL (T1).
 - **No `estimatedMinutes` auto-update on replace** — deliberate, traced to D-197; called out in spec §8 and T8.

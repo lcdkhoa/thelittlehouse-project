@@ -2272,6 +2272,8 @@ export const en: Messages = {
       live_sessions: "Schedule live sessions",
       course_backup_restore: "Course backup & restore",
       audio_upload_max_mb: "Max size per uploaded audio file",
+      video_upload_max_mb: "Max size per uploaded video file",
+      video_upload_max_resolution: "Max upload resolution",
       storage_max_mb: "Total media storage",
     },
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is

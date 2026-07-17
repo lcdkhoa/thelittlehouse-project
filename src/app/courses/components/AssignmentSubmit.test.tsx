@@ -26,12 +26,8 @@ describe("AssignmentSubmit", () => {
   });
 
   it("shows a preview note in preview mode without fetching", () => {
-    renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated={false} preview />,
-    );
-    expect(
-      screen.getByText("Preview mode — students submit their work here."),
-    ).toBeInTheDocument();
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated={false} preview />);
+    expect(screen.getByText("Preview mode — students submit their work here.")).toBeInTheDocument();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -49,9 +45,7 @@ describe("AssignmentSubmit", () => {
         data: { role: "student", assignment: ASSIGNMENT, submission: null },
       }),
     );
-    renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />,
-    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     expect(await screen.findByText("Your work")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
   });
@@ -63,10 +57,10 @@ describe("AssignmentSubmit", () => {
         data: { role: "teacher", assignment: ASSIGNMENT, submission: null },
       }),
     );
-    renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />,
-    );
-    expect(await screen.findByText("Preview mode — students submit their work here.")).toBeInTheDocument();
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    expect(
+      await screen.findByText("Preview mode — students submit their work here."),
+    ).toBeInTheDocument();
   });
 
   it("submits text content and reloads the submission state", async () => {
@@ -98,9 +92,7 @@ describe("AssignmentSubmit", () => {
         }),
       );
 
-    renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />,
-    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     await screen.findByText("Your work");
     await user.click(screen.getByRole("button", { name: "Submit" }));
 
@@ -132,9 +124,7 @@ describe("AssignmentSubmit", () => {
         },
       }),
     );
-    renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />,
-    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     expect(await screen.findByText("Graded")).toBeInTheDocument();
     expect(screen.getByText("90/100 points")).toBeInTheDocument();
     expect(screen.getByText("Great work!")).toBeInTheDocument();
@@ -162,9 +152,7 @@ describe("AssignmentSubmit", () => {
       }),
     );
     const user = userEvent.setup();
-    renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />,
-    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     expect(await screen.findByText("Needs revision")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Edit & resubmit" }));
     expect(await screen.findByText("Your work")).toBeInTheDocument();
@@ -181,9 +169,7 @@ describe("AssignmentSubmit", () => {
         },
       }),
     );
-    renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />,
-    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     expect(
       await screen.findByText("Submissions are closed (past due, late submissions not allowed)."),
     ).toBeInTheDocument();
@@ -204,9 +190,7 @@ describe("AssignmentSubmit", () => {
           data: { key: "k1", name: "notes.pdf", size: 100, mime: "application/pdf", url: null },
         }),
       );
-    renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />,
-    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     await screen.findByText("Your work");
     const file = new File(["hello"], "notes.pdf", { type: "application/pdf" });
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
@@ -231,9 +215,7 @@ describe("AssignmentSubmit", () => {
         }),
       )
       .mockResolvedValueOnce(jsonResponse({ success: false, error: "Server exploded" }, false));
-    renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />,
-    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     await screen.findByText("Your work");
     await user.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Server exploded")).toBeInTheDocument();

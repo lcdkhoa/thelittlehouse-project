@@ -42,15 +42,17 @@ persistent sidebar/mobile nav around two routes: `/help` (overview grid of group
 ### Task 1: `help-content.ts` — MDX content loader
 
 **Files:**
+
 - Create: `src/lib/help-content.ts`
 - Test: `src/lib/help-content.test.ts`
 
 **Interfaces:**
+
 - Produces: `HelpGroupStatus = "ready" | "comingSoon"`; `HelpGroupMeta { slug, title:
-  LocalizedString, description: LocalizedString, status: HelpGroupStatus }`; `HelpGroupContent`
+LocalizedString, description: LocalizedString, status: HelpGroupStatus }`; `HelpGroupContent`
   (= `HelpGroupMeta & { content: string }`); `HELP_GROUP_ORDER: readonly string[]` (9 slugs, fixed
   display order); `getAllGroups(contentDir?: string): HelpGroupMeta[]`; `getGroupBySlug(slug:
-  string, contentDir?: string): HelpGroupContent | null`. Both functions accept an optional
+string, contentDir?: string): HelpGroupContent | null`. Both functions accept an optional
   `contentDir` override (defaults to `src/app/help/content`) so they're testable against fixture
   directories without touching real content.
 - Consumes: `LocalizedString` type from `@/utils/resolve-locale` (existing).
@@ -81,7 +83,10 @@ afterEach(() => {
 
 describe("getAllGroups", () => {
   it("parses frontmatter and sorts by HELP_GROUP_ORDER, not filename", () => {
-    writeFixture("quiz", 'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"');
+    writeFixture(
+      "quiz",
+      'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"',
+    );
     writeFixture(
       "getStarted",
       'title:\n  en: "Getting started"\n  vi: "Bat dau"\ndescription:\n  en: "d"\n  vi: "d"',
@@ -93,8 +98,11 @@ describe("getAllGroups", () => {
     expect(HELP_GROUP_ORDER.indexOf("getStarted")).toBeLessThan(HELP_GROUP_ORDER.indexOf("quiz"));
   });
 
-  it("defaults status to \"ready\" and does not leak the raw content field", () => {
-    writeFixture("quiz", 'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"');
+  it('defaults status to "ready" and does not leak the raw content field', () => {
+    writeFixture(
+      "quiz",
+      'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"',
+    );
 
     const [group] = getAllGroups(dir);
 
@@ -242,10 +250,12 @@ git commit -m "feat(help): add MDX content loader for the help guide"
 ### Task 2: `LocaleContent` MDX component
 
 **Files:**
+
 - Create: `src/components/HelpGuide/LocaleContent.tsx`
 - Test: `src/components/HelpGuide/LocaleContent.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `useLocale()` from `@/contexts/LocaleContext` (existing).
 - Produces: `LocaleContent({ locale: "en" | "vi", children: ReactNode })` — default export.
 
@@ -317,11 +327,13 @@ git commit -m "feat(help): add LocaleContent MDX component"
 ### Task 3: `HelpTierBadge` MDX component
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpTierBadge.tsx`
 - Test: `src/components/HelpGuide/HelpTierBadge.test.tsx`
 - Delete: none yet (old `HelpTopicCard.tsx` still references its own inline Chip — retired in Task 16)
 
 **Interfaces:**
+
 - Consumes: `useTranslation()` from `@/contexts/LocaleContext`; i18n keys `help.tierBadge.premium`/`help.tierBadge.ultra` (already exist, unchanged).
 - Produces: `HelpTierBadge({ tier: "premium" | "ultra" })` — default export, exposed to MDX as `TierBadge`.
 
@@ -403,12 +415,14 @@ git commit -m "feat(help): add HelpTierBadge MDX component"
 ### Task 4: `Steps`/`Step` MDX components
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpSteps.tsx`
 - Test: `src/components/HelpGuide/HelpSteps.test.tsx`
 
 **Interfaces:**
+
 - Produces: `Steps({ children: ReactNode })` and `Step({ title: string, image?: string, index?:
-  number, children: ReactNode })` — named exports. `Steps` injects `index` (0-based) into each
+number, children: ReactNode })` — named exports. `Steps` injects `index` (0-based) into each
   `Step` child via `cloneElement`; callers never pass `index` themselves. `image`, when present, is
   a full relative id resolved to `/images/help/${image}.png` (e.g. `"getStarted/create-course-1"`)
   — no real images exist yet in this plan, so every `<Step>` in the content authored here omits it
@@ -538,7 +552,12 @@ export function Step({ title, image, children, index = 0 }: StepProps) {
         }}
       >
         {image ? (
-          <NextImage src={`/images/help/${image}.png`} alt={title} fill style={{ objectFit: "cover" }} />
+          <NextImage
+            src={`/images/help/${image}.png`}
+            alt={title}
+            fill
+            style={{ objectFit: "cover" }}
+          />
         ) : (
           <ImageOutlined data-testid="help-step-placeholder" sx={{ fontSize: 22 }} />
         )}
@@ -552,8 +571,8 @@ interface StepsProps {
 }
 
 export function Steps({ children }: StepsProps) {
-  const items = Children.toArray(children).filter(
-    (child): child is ReactElement<StepProps> => isValidElement(child),
+  const items = Children.toArray(children).filter((child): child is ReactElement<StepProps> =>
+    isValidElement(child),
   );
 
   return (
@@ -585,11 +604,13 @@ git commit -m "feat(help): add Steps/Step MDX components"
 ### Task 5: MDX component map + `HelpMDXContent` renderer
 
 **Files:**
+
 - Create: `src/components/HelpGuide/mdx-components.tsx`
 - Create: `src/components/HelpGuide/HelpMDXContent.tsx`
 - Test: `src/components/HelpGuide/HelpMDXContent.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `LocaleContent` (Task 2), `HelpTierBadge` (Task 3), `Steps`/`Step` (Task 4).
 - Produces: `HelpMDXContent({ content: string })` — async default export (Server Component); renders
   into a `<div className="help-prose">` wrapper that `HelpTableOfContents` (Task 6) scopes its
@@ -689,7 +710,10 @@ const mdxOptions = {
   mdxOptions: {
     rehypePlugins: [
       rehypeSlug,
-      [rehypeAutolinkHeadings, { behavior: "wrap", properties: { className: ["help-heading-anchor"] } }],
+      [
+        rehypeAutolinkHeadings,
+        { behavior: "wrap", properties: { className: ["help-heading-anchor"] } },
+      ],
     ],
   },
 };
@@ -727,10 +751,12 @@ git commit -m "feat(help): add MDX component map and HelpMDXContent renderer"
 ### Task 6: `HelpTableOfContents`
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpTableOfContents.tsx`
 - Test: `src/components/HelpGuide/HelpTableOfContents.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `Translator` type from `@/i18n`; i18n key `help.onThisPage` (added in Task 15).
 - Produces: `HelpTableOfContents({ t: Translator, articleSelector?: string })` — default export,
   `"use client"`. Scans `articleSelector` (default `.help-prose`) for `h2`/`h3` elements on mount,
@@ -778,7 +804,9 @@ describe("<HelpTableOfContents />", () => {
   });
 
   it("lists each h2/h3 found in the article, in document order", () => {
-    renderArticle('<h2 id="a">First topic</h2><h3 id="b">Sub topic</h3><h2 id="c">Second topic</h2>');
+    renderArticle(
+      '<h2 id="a">First topic</h2><h3 id="b">Sub topic</h3><h2 id="c">Second topic</h2>',
+    );
     render(<HelpTableOfContents t={t} />);
 
     const items = screen.getAllByRole("button");
@@ -826,7 +854,10 @@ interface HelpTableOfContentsProps {
   articleSelector?: string;
 }
 
-export default function HelpTableOfContents({ t, articleSelector = ".help-prose" }: HelpTableOfContentsProps) {
+export default function HelpTableOfContents({
+  t,
+  articleSelector = ".help-prose",
+}: HelpTableOfContentsProps) {
   const [toc, setToc] = useState<TocItem[]>([]);
   const [activeId, setActiveId] = useState("");
   const observerRef = useRef<IntersectionObserver | null>(null);
@@ -894,7 +925,12 @@ export default function HelpTableOfContents({ t, articleSelector = ".help-prose"
         <MenuBookOutlined sx={{ fontSize: 16, color: "primary.main", opacity: 0.8 }} />
         <Typography
           variant="caption"
-          sx={{ fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "text.secondary" }}
+          sx={{
+            fontWeight: 700,
+            letterSpacing: "0.06em",
+            textTransform: "uppercase",
+            color: "text.secondary",
+          }}
         >
           {t("help.onThisPage")}
         </Typography>
@@ -951,9 +987,11 @@ git commit -m "feat(help): add HelpTableOfContents"
 ### Task 7: Author `getStarted.mdx` (real content, migrated from i18n)
 
 **Files:**
+
 - Create: `src/app/help/content/getStarted.mdx`
 
 **Interfaces:**
+
 - Consumes: `LocaleContent`, `TierBadge`, `Steps`, `Step` (all resolved via `helpMdxComponents` at
   render time — no import needed inside the `.mdx` file itself).
 
@@ -1077,6 +1115,7 @@ git commit -m "content(help): migrate getStarted group to MDX"
 ### Task 8: Author `quiz.mdx` (real content, migrated from i18n)
 
 **Files:**
+
 - Create: `src/app/help/content/quiz.mdx`
 
 - [ ] **Step 1: Write the file**
@@ -1171,9 +1210,15 @@ Thư viện câu hỏi của riêng bạn, dùng lại giữa nhiều khóa họ
 Premium 500 · Ultra 5000.
 
 <Steps>
-  <Step title='Vào "Ngân hàng câu hỏi"'>Mục riêng trong khu vực dạy học, tách biệt với từng khóa học.</Step>
-  <Step title="Nhập câu hỏi từ file Word">Tải lên .docx theo mẫu để thêm hàng loạt câu hỏi cùng lúc.</Step>
-  <Step title="Chèn vào một Quiz">Chọn câu hỏi có sẵn để thêm vào bất kỳ khóa học nào — không cần soạn lại.</Step>
+  <Step title='Vào "Ngân hàng câu hỏi"'>
+    Mục riêng trong khu vực dạy học, tách biệt với từng khóa học.
+  </Step>
+  <Step title="Nhập câu hỏi từ file Word">
+    Tải lên .docx theo mẫu để thêm hàng loạt câu hỏi cùng lúc.
+  </Step>
+  <Step title="Chèn vào một Quiz">
+    Chọn câu hỏi có sẵn để thêm vào bất kỳ khóa học nào — không cần soạn lại.
+  </Step>
 </Steps>
 
 ## Bật giám sát làm bài (Proctoring)
@@ -1185,7 +1230,9 @@ khi thi.
 
 <Steps>
   <Step title='Mở "Cấu hình giám sát"'>Trong trang chỉnh sửa khóa học, mục Quiz.</Step>
-  <Step title="Bật từng cơ chế cần thiết">Chặn sao chép, theo dõi rời tab, cam kết trung thực — bật riêng từng mục.</Step>
+  <Step title="Bật từng cơ chế cần thiết">
+    Chặn sao chép, theo dõi rời tab, cam kết trung thực — bật riêng từng mục.
+  </Step>
   <Step title="Xem báo cáo trong Sổ điểm">
     Mỗi lượt thi có cờ cảnh báo nếu phát hiện dấu hiệu bất thường — xem chi tiết từng câu.
   </Step>
@@ -1211,6 +1258,7 @@ git commit -m "content(help): migrate quiz group to MDX"
 ### Task 9: Author `grading.mdx` (real content, migrated from i18n)
 
 **Files:**
+
 - Create: `src/app/help/content/grading.mdx`
 
 - [ ] **Step 1: Write the file**
@@ -1304,7 +1352,9 @@ Bảng điểm này miễn phí cho mọi gói — chỉ riêng nút xuất CSV 
   <Step title='Mở "Sổ điểm" của khóa học'>
     Ma trận Học viên × từng Quiz/Bài tập, kèm cờ cảnh báo giám sát nếu có.
   </Step>
-  <Step title="Xuất ra file CSV">Tải toàn bộ bảng điểm để lưu trữ hoặc nhập vào hệ thống khác.</Step>
+  <Step title="Xuất ra file CSV">
+    Tải toàn bộ bảng điểm để lưu trữ hoặc nhập vào hệ thống khác.
+  </Step>
 </Steps>
 
 </LocaleContent>
@@ -1327,6 +1377,7 @@ git commit -m "content(help): migrate grading group to MDX"
 ### Task 10: Author the 6 stub group MDX files
 
 **Files:**
+
 - Create: `src/app/help/content/authoring.mdx`
 - Create: `src/app/help/content/classroom.mdx`
 - Create: `src/app/help/content/certificates.mdx`
@@ -1335,6 +1386,7 @@ git commit -m "content(help): migrate grading group to MDX"
 - Create: `src/app/help/content/backup.mdx`
 
 **Interfaces:**
+
 - Each file sets `status: comingSoon` in frontmatter — `HelpGroupCard` (Task 11) reads this to
   show a "Coming soon" chip on the overview grid. Full content for these 6 groups is Plan 2; this
   task only ports the existing group title/description and stub-topic labels as a short bilingual
@@ -1549,6 +1601,7 @@ Nội dung chi tiết đang được biên soạn. Phần này sẽ bao gồm:
 - [ ] **Step 7: Verify all 9 content files parse together**
 
 Run:
+
 ```bash
 node -e "
 const { readdirSync } = require('fs');
@@ -1567,6 +1620,7 @@ files.forEach((f) => {
 console.log('all frontmatter OK');
 "
 ```
+
 Expected: `files: 9` then `all frontmatter OK`.
 
 - [ ] **Step 8: Commit**
@@ -1581,12 +1635,14 @@ git commit -m "content(help): add coming-soon stub pages for the remaining 6 gro
 ### Task 11: `HelpGroupCard` + `HelpOverviewGrid`
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpGroupCard.tsx`
 - Create: `src/components/HelpGuide/HelpOverviewGrid.tsx`
 - Test: `src/components/HelpGuide/HelpGroupCard.test.tsx`
 - Test: `src/components/HelpGuide/HelpOverviewGrid.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpGroupMeta` (Task 1), `resolveLocale` (`@/utils/resolve-locale`), `GROUP_ICONS`
   (`./groupIcons`, unchanged), `Translator` (`@/i18n`), `Locale` (`@/i18n/config`). New i18n keys
   `help.comingSoon`/`help.readGuide` (added in Task 15).
@@ -1647,8 +1703,18 @@ import HelpOverviewGrid from "./HelpOverviewGrid";
 import type { HelpGroupMeta } from "@/lib/help-content";
 
 const groups: HelpGroupMeta[] = [
-  { slug: "getStarted", title: { en: "Getting started", vi: "Bắt đầu" }, description: { en: "d", vi: "d" }, status: "ready" },
-  { slug: "backup", title: { en: "Backup", vi: "Sao lưu" }, description: { en: "d", vi: "d" }, status: "comingSoon" },
+  {
+    slug: "getStarted",
+    title: { en: "Getting started", vi: "Bắt đầu" },
+    description: { en: "d", vi: "d" },
+    status: "ready",
+  },
+  {
+    slug: "backup",
+    title: { en: "Backup", vi: "Sao lưu" },
+    description: { en: "d", vi: "d" },
+    status: "comingSoon",
+  },
 ];
 
 const t = (key: string) => key;
@@ -1704,7 +1770,10 @@ export default function HelpGroupCard({ group, locale, t }: HelpGroupCardProps) 
         "&:hover": { borderColor: "primary.main", transform: "translateY(-2px)" },
       }}
     >
-      <Stack direction="row" sx={{ alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, mb: 1.5 }}>
+      <Stack
+        direction="row"
+        sx={{ alignItems: "flex-start", justifyContent: "space-between", gap: 1.5, mb: 1.5 }}
+      >
         <Box
           sx={{
             width: 38,
@@ -1724,7 +1793,9 @@ export default function HelpGroupCard({ group, locale, t }: HelpGroupCardProps) 
           <Chip size="small" label={t("help.comingSoon")} sx={{ fontSize: 11, fontWeight: 700 }} />
         ) : null}
       </Stack>
-      <Typography sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5, mb: 0.5 }}>
+      <Typography
+        sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 16.5, mb: 0.5 }}
+      >
         {resolveLocale(group.title, locale)}
       </Typography>
       <Typography sx={{ fontSize: 13.5, color: "text.secondary", mb: 1.5 }}>
@@ -1732,7 +1803,13 @@ export default function HelpGroupCard({ group, locale, t }: HelpGroupCardProps) 
       </Typography>
       <Stack
         direction="row"
-        sx={{ alignItems: "center", gap: 0.5, fontSize: 12.5, fontWeight: 700, color: "primary.main" }}
+        sx={{
+          alignItems: "center",
+          gap: 0.5,
+          fontSize: 12.5,
+          fontWeight: 700,
+          color: "primary.main",
+        }}
       >
         {t("help.readGuide")}
         <ArrowForwardOutlined sx={{ fontSize: 14 }} />
@@ -1758,7 +1835,13 @@ interface HelpOverviewGridProps {
 
 export default function HelpOverviewGrid({ groups, locale, t }: HelpOverviewGridProps) {
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "1fr 1fr 1fr" }, gap: 2.5 }}>
+    <Box
+      sx={{
+        display: "grid",
+        gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", md: "1fr 1fr 1fr" },
+        gap: 2.5,
+      }}
+    >
       {groups.map((group) => (
         <HelpGroupCard key={group.slug} group={group} locale={locale} t={t} />
       ))}
@@ -1784,12 +1867,14 @@ git commit -m "feat(help): add HelpGroupCard and HelpOverviewGrid for the /help 
 ### Task 12: Adapt `HelpSidebarNav` and `HelpMobileNav` — anchors to routes, add active state
 
 **Files:**
+
 - Modify: `src/components/HelpGuide/HelpSidebarNav.tsx` (full rewrite)
 - Modify: `src/components/HelpGuide/HelpMobileNav.tsx` (full rewrite)
 - Modify: `src/components/HelpGuide/HelpSidebarNav.test.tsx` (full rewrite)
 - Modify: `src/components/HelpGuide/HelpMobileNav.test.tsx` (full rewrite)
 
 **Interfaces:**
+
 - Consumes: `HelpGroupMeta` (Task 1), `resolveLocale`, `GROUP_ICONS` (unchanged), `usePathname`
   from `next/navigation` (globally mocked in `test/setup.ts`, override per test with
   `vi.mocked(usePathname).mockReturnValue(...)`).
@@ -1808,8 +1893,18 @@ import HelpSidebarNav from "./HelpSidebarNav";
 import type { HelpGroupMeta } from "@/lib/help-content";
 
 const groups: HelpGroupMeta[] = [
-  { slug: "getStarted", title: { en: "Getting started", vi: "Bắt đầu" }, description: { en: "d", vi: "d" }, status: "ready" },
-  { slug: "quiz", title: { en: "Quizzes", vi: "Quiz" }, description: { en: "d", vi: "d" }, status: "ready" },
+  {
+    slug: "getStarted",
+    title: { en: "Getting started", vi: "Bắt đầu" },
+    description: { en: "d", vi: "d" },
+    status: "ready",
+  },
+  {
+    slug: "quiz",
+    title: { en: "Quizzes", vi: "Quiz" },
+    description: { en: "d", vi: "d" },
+    status: "ready",
+  },
 ];
 
 const t = (key: string) => key;
@@ -1832,7 +1927,9 @@ describe("<HelpSidebarNav />", () => {
     vi.mocked(usePathname).mockReturnValue("/help/quiz");
     renderWithProviders(<HelpSidebarNav groups={groups} locale="en" t={t} />);
     expect(screen.getByRole("link", { name: "Quizzes" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Getting started" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Getting started" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 });
 ```
@@ -1846,8 +1943,18 @@ import HelpMobileNav from "./HelpMobileNav";
 import type { HelpGroupMeta } from "@/lib/help-content";
 
 const groups: HelpGroupMeta[] = [
-  { slug: "getStarted", title: { en: "Getting started", vi: "Bắt đầu" }, description: { en: "d", vi: "d" }, status: "ready" },
-  { slug: "quiz", title: { en: "Quizzes", vi: "Quiz" }, description: { en: "d", vi: "d" }, status: "ready" },
+  {
+    slug: "getStarted",
+    title: { en: "Getting started", vi: "Bắt đầu" },
+    description: { en: "d", vi: "d" },
+    status: "ready",
+  },
+  {
+    slug: "quiz",
+    title: { en: "Quizzes", vi: "Quiz" },
+    description: { en: "d", vi: "d" },
+    status: "ready",
+  },
 ];
 
 const t = (key: string) => key;
@@ -2029,10 +2136,12 @@ git commit -m "feat(help): switch sidebar/mobile nav from anchors to routes with
 ### Task 13: `src/app/help/layout.tsx` + rewrite `src/app/help/page.tsx` (overview)
 
 **Files:**
+
 - Create: `src/app/help/layout.tsx`
 - Modify: `src/app/help/page.tsx` (full rewrite)
 
 **Interfaces:**
+
 - Consumes: `getT`/`getLocale` (`@/i18n/server`), `getAllGroups` (`@/lib/help-content`),
   `HelpSidebarNav`/`HelpMobileNav` (Task 12), `HelpOverviewGrid` (Task 11), `PageContainer`,
   `PageHeader`, `pageTitleFromKey` (`@/lib/page-metadata`, unchanged).
@@ -2118,9 +2227,11 @@ git commit -m "feat(help): add /help layout shell and rewrite the overview page"
 ### Task 14: `src/app/help/[slug]/page.tsx`
 
 **Files:**
+
 - Create: `src/app/help/[slug]/page.tsx`
 
 **Interfaces:**
+
 - Consumes: `getAllGroups`/`getGroupBySlug` (`@/lib/help-content`), `resolveLocale`,
   `pageTitleFromLabel` (`@/lib/page-metadata`, unchanged), `HelpMDXContent` (Task 5),
   `HelpTableOfContents` (Task 6), `PageHeader`.
@@ -2178,7 +2289,14 @@ export default async function HelpGroupPage({ params }: HelpGroupPageProps) {
         title={resolveLocale(group.title, locale)}
         subtitle={resolveLocale(group.description, locale)}
       />
-      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 260px" }, gap: 4, alignItems: "start" }}>
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "1fr 260px" },
+          gap: 4,
+          alignItems: "start",
+        }}
+      >
         <HelpMDXContent content={group.content} />
         <Box sx={{ display: { xs: "none", md: "block" } }}>
           <HelpTableOfContents t={t} />
@@ -2201,10 +2319,12 @@ git commit -m "feat(help): add the per-group /help/[slug] route"
 ### Task 15: Trim `help.*` i18n — drop migrated prose keys, add new chrome keys
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts:2292-2509` (the `help: { ... }` block)
 - Modify: `src/i18n/messages/en.ts:2329-2546` (the `help: { ... }` block)
 
 **Interfaces:**
+
 - Produces: `help.title`, `help.subtitle`, `help.tierBadge.premium`, `help.tierBadge.ultra`
   (unchanged), plus new `help.comingSoon`, `help.onThisPage`, `help.readGuide`. Drops
   `help.groups.*` (now sourced from MDX frontmatter via `getAllGroups()`), `help.stubNote`,
@@ -2268,6 +2388,7 @@ git commit -m "refactor(help): trim help.* i18n to chrome-only keys, drop migrat
 ### Task 16: Retire the typed-config components, config, and their tests
 
 **Files:**
+
 - Delete: `src/configs/help-guide.ts`
 - Delete: `src/components/HelpGuide/HelpGroupSection.tsx`
 - Delete: `src/components/HelpGuide/HelpGroupSection.test.tsx`

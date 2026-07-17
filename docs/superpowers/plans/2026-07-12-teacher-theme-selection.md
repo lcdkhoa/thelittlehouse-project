@@ -25,11 +25,13 @@
 ### Task 1: Theme skin registry (`src/themes/`)
 
 **Files:**
+
 - Create: `src/themes/types.ts`
 - Create: `src/themes/registry.ts`
 - Test: `src/themes/registry.test.ts`
 
 **Interfaces:**
+
 - Consumes: `BrandConfig` (`src/brands/types.ts`), `nhaNho` (`src/brands/nha-nho.ts`), `hocVui` (`src/brands/hoc-vui.ts`), `DEFAULT_BRAND_ID` (`src/brands/registry.ts`).
 - Produces:
   - `type ThemeId = "nha-nho" | "hoc-vui"`
@@ -66,10 +68,18 @@ describe("theme registry", () => {
   });
 
   it("resolveSkinId is fail-closed on entitlement", () => {
-    expect(resolveSkinId({ themePreset: "hoc-vui", canUse: true, hostBrandId: "nha-nho" })).toBe("hoc-vui");
-    expect(resolveSkinId({ themePreset: "hoc-vui", canUse: false, hostBrandId: "nha-nho" })).toBe("nha-nho");
-    expect(resolveSkinId({ themePreset: null, canUse: true, hostBrandId: "hoc-vui" })).toBe("hoc-vui");
-    expect(resolveSkinId({ themePreset: "garbage", canUse: true, hostBrandId: "nha-nho" })).toBe("nha-nho");
+    expect(resolveSkinId({ themePreset: "hoc-vui", canUse: true, hostBrandId: "nha-nho" })).toBe(
+      "hoc-vui",
+    );
+    expect(resolveSkinId({ themePreset: "hoc-vui", canUse: false, hostBrandId: "nha-nho" })).toBe(
+      "nha-nho",
+    );
+    expect(resolveSkinId({ themePreset: null, canUse: true, hostBrandId: "hoc-vui" })).toBe(
+      "hoc-vui",
+    );
+    expect(resolveSkinId({ themePreset: "garbage", canUse: true, hostBrandId: "nha-nho" })).toBe(
+      "nha-nho",
+    );
   });
 });
 ```
@@ -162,11 +172,13 @@ git commit -m "feat(theme): skin-only theme registry + fail-closed resolver"
 ### Task 2: Refactor `theme.ts` to build from a skin
 
 **Files:**
+
 - Modify: `src/styles/theme.ts` (extract `buildSkinTheme`, add `createThemeSkin`, keep `createBrandTheme` as a wrapper)
 - Modify: `src/styles/semantic.ts:22` (accept a skin, not a full brand)
 - Test: `src/styles/theme.test.ts`
 
 **Interfaces:**
+
 - Consumes: `ThemeSkin`, `getThemeSkin`, `THEMES`, `getBrand` (`src/brands/registry.ts`).
 - Produces:
   - `function buildSkinTheme(skin: ThemeSkin): Theme`
@@ -284,11 +296,13 @@ git commit -m "refactor(theme): build MUI theme from a skin; createThemeSkin + b
 ### Task 3: Load the union of theme fonts
 
 **Files:**
+
 - Modify: `src/app/layout.tsx:1-63,88` (declare all fonts with per-font variables; attach all classes)
 - Modify: `src/brands/nha-nho.ts:192-196` and `src/brands/hoc-vui.ts:196-200` (font stacks reference per-font vars)
 - Modify (grep + fix any references): `src/styles/css/*` if `--font-display/--font-body/--font-mono` are consumed there.
 
 **Interfaces:**
+
 - Produces: global CSS vars `--font-baloo2`, `--font-bevn`, `--font-nunito`, `--font-mono` present on `<html>` for every request.
 
 - [ ] **Step 1: Grep for existing font-var consumers**
@@ -383,17 +397,20 @@ git commit -m "feat(theme): load union of theme fonts behind stable per-font var
 ### Task 4: `skinCssVars` generator + `SkinThemeProvider` (subtree re-skin)
 
 **Files:**
+
 - Create: `src/themes/skin-css-vars.ts`
 - Create: `src/themes/SkinThemeProvider.tsx`
 - Test: `src/themes/skin-css-vars.test.ts`
 
 **Interfaces:**
+
 - Consumes: `createThemeSkin` (Task 2), `getThemeSkin`, `semanticCssVars`.
 - Produces:
   - `function skinCssVars(themeId?: string | null): Record<string, string>` — the full CSS-variable override map for a subtree: MUI palette vars (from the skin's theme) + `--lh-*` (semantic) + `--font-display/--font-body/--font-mono` aliases.
   - `SkinThemeProvider({ skinId, children }: { skinId: string; children: ReactNode })` — client component.
 
 **⚠️ Spike first (Step 0).** Verify how MUI emits palette CSS variables for a `cssVariables` theme so `skinCssVars` produces parity names. Two candidate sources; pick whichever the spike confirms:
+
 - (A) `createThemeSkin(id).generateStyleSheets()` → inspect the returned objects for `--mui-palette-*` entries (preferred — guarantees name/channel parity).
 - (B) Walk `theme.colorSchemes.light.palette` and emit `--mui-palette-<color>-<key>` yourself (fallback).
 
@@ -533,12 +550,14 @@ git commit -m "feat(theme): skinCssVars generator + SkinThemeProvider subtree re
 ### Task 5: Persist `User.themePreset`
 
 **Files:**
+
 - Modify: `prisma/schema.prisma` (User model, ~line 51)
 - Create: `prisma/migrations/<timestamp>_add_user_theme_preset/migration.sql`
 - Modify: `src/lib/auth-server.ts:122-135` (Better Auth additional field)
 - Modify: `src/lib/auth.ts:239-250` (getCurrentUser returns `themePreset`) + the `AuthUser` type
 
 **Interfaces:**
+
 - Produces: `AuthUser.themePreset: string | null`; DB column `users.theme_preset`.
 
 - [ ] **Step 1: Add the column to `prisma/schema.prisma`**
@@ -581,14 +600,14 @@ Expected: migration applied (adding a nullable column is non-destructive).
 `src/lib/auth.ts` — extend the `AuthUser` type with `themePreset: string | null` and return it from `getCurrentUser`:
 
 ```ts
-  return {
-    id: session.user.id,
-    email: session.user.email,
-    role: normalizeRole((session.user as { role?: string }).role),
-    tier: (session.user as { tier?: string }).tier ?? "free",
-    tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
-    themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
-  };
+return {
+  id: session.user.id,
+  email: session.user.email,
+  role: normalizeRole((session.user as { role?: string }).role),
+  tier: (session.user as { tier?: string }).tier ?? "free",
+  tierExpiresAt: rawExpires ? new Date(rawExpires) : null,
+  themePreset: (session.user as { themePreset?: string | null }).themePreset ?? null,
+};
 ```
 
 - [ ] **Step 6: Verify typecheck**
@@ -608,11 +627,13 @@ git commit -m "feat(theme): persist User.themePreset (Better Auth field + getCur
 ### Task 6: `PATCH /api/account/theme`
 
 **Files:**
+
 - Modify: `src/lib/validation.ts` (add `updateThemeSchema`)
 - Create: `src/app/api/account/theme/route.ts`
 - Test: `src/app/api/account/theme/route.test.ts`
 
 **Interfaces:**
+
 - Consumes: `requireAuth`, `requireFeature`, `auth.api.updateUser`, `FEATURES.CUSTOMIZE_APPEARANCE`, `isThemeId`.
 - Produces: `PATCH` handler; body `{ themePreset: ThemeId | null }`.
 
@@ -736,6 +757,7 @@ git commit -m "feat(theme): PATCH /api/account/theme (gated set, free clear)"
 ### Task 7: `ThemePreferenceProvider` + server seed helper
 
 **Files:**
+
 - Create: `src/themes/server.ts` (`getThemePreference`)
 - Create: `src/themes/ThemePreferenceContext.tsx`
 - Modify: `src/app/layout.tsx` (call `getThemePreference`, pass to `Providers`)
@@ -743,6 +765,7 @@ git commit -m "feat(theme): PATCH /api/account/theme (gated set, free clear)"
 - Test: `src/themes/server.test.ts`
 
 **Interfaces:**
+
 - Consumes: `getCurrentUser` (now returns `themePreset`), `effectiveTier`, `hasFeatureForTier`, `FEATURES.CUSTOMIZE_APPEARANCE`.
 - Produces:
   - `type ThemePreference = { themePreset: string | null; canSelect: boolean }`
@@ -900,7 +923,7 @@ import type { ThemePreference } from "@/themes/server";
 // wrap the <Grid> ... </Grid> block:
 <ThemePreferenceProvider initial={themePreference}>
   {/* existing <Grid> ... */}
-</ThemePreferenceProvider>
+</ThemePreferenceProvider>;
 ```
 
 - [ ] **Step 7: Verify build**
@@ -920,6 +943,7 @@ git commit -m "feat(theme): server seed + ThemePreferenceProvider"
 ### Task 8: Apply the owner/teacher skin to the two subtrees
 
 **Files:**
+
 - Modify: `src/app/teach/layout.tsx` (wrap in `SkinThemeProvider` using the current teacher's skin)
 - Create: `src/themes/OwnSkinBoundary.tsx` (client — reads `useThemePreference()` for the teacher's own live skin)
 - Modify: `src/utils/get-course-overview.ts:119` (owner select → add `tier, tierExpiresAt, themePreset`)
@@ -927,6 +951,7 @@ git commit -m "feat(theme): server seed + ThemePreferenceProvider"
 - Modify: `src/app/courses/[slug]/learn/page.tsx` (wrap the player in owner `SkinThemeProvider`; load owner tier/preset)
 
 **Interfaces:**
+
 - Consumes: `SkinThemeProvider`, `resolveSkinId`, `useThemePreference`, `getRequestBrand`, `effectiveTier`, `hasFeatureForTier`.
 - Produces: `OwnSkinBoundary` (client wrapper resolving the logged-in teacher's own skin live).
 
@@ -1051,11 +1076,13 @@ git commit -m "feat(theme): apply owner/teacher skin to /teach + course subtrees
 ### Task 9: Avatar-menu switcher UI + i18n
 
 **Files:**
+
 - Modify: `src/components/Header/components/HeaderAuth.tsx` (add the "Giao diện" section)
 - Modify: `src/i18n/messages/vi.ts` and `src/i18n/messages/en.ts` (add `themes` namespace + menu labels)
 - Test: `src/components/Header/components/HeaderAuth.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `useThemePreference`, `THEME_IDS`, `THEMES`, `useFeature(FEATURES.CUSTOMIZE_APPEARANCE)`, `ModernPremiumFeature`, `useTranslation`, `useAuth`.
 - Produces: the account-menu "Giao diện" radio group; `PATCH /api/account/theme` call on change.
 
@@ -1103,11 +1130,15 @@ describe("HeaderAuth appearance switcher", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("shows the theme radio group for a premium teacher", () => {
-    useThemePreference.mockReturnValue({ themePreset: "nha-nho", canSelect: true, setThemePreset: vi.fn() });
+    useThemePreference.mockReturnValue({
+      themePreset: "nha-nho",
+      canSelect: true,
+      setThemePreset: vi.fn(),
+    });
     useFeature.mockReturnValue({ enabled: true });
     // render, open menu
     expect(screen.getByText("themes.label")).toBeInTheDocument();
-    expect(screen.getByText('themes.names.hoc-vui')).toBeInTheDocument();
+    expect(screen.getByText("themes.names.hoc-vui")).toBeInTheDocument();
   });
 
   it("hides the switcher entirely for students", () => {
@@ -1167,35 +1198,39 @@ async function chooseTheme(id: string | null) {
   }
 }
 // ...inside <Menu>, before the sign-out item:
-{isStaff && [
-  <Divider key="th-div" />,
-  <ListSubheader key="th-head" disableSticky sx={{ bgcolor: "transparent", lineHeight: 2 }}>
-    {t("themes.label")}
-    {!canSelect && <Lock sx={{ fontSize: 12, ml: 0.5, verticalAlign: "middle" }} />}
-  </ListSubheader>,
-  <MenuItem
-    key="th-default"
-    disabled={!canSelect}
-    selected={!themePreset}
-    onClick={() => chooseTheme(null)}
-  >
-    <ListItemIcon>{!themePreset ? <Check fontSize="small" /> : <Radio size="small" checked={false} />}</ListItemIcon>
-    <ListItemText>{t("themes.default")}</ListItemText>
-  </MenuItem>,
-  ...THEME_IDS.map((id) => (
+{
+  isStaff && [
+    <Divider key="th-div" />,
+    <ListSubheader key="th-head" disableSticky sx={{ bgcolor: "transparent", lineHeight: 2 }}>
+      {t("themes.label")}
+      {!canSelect && <Lock sx={{ fontSize: 12, ml: 0.5, verticalAlign: "middle" }} />}
+    </ListSubheader>,
     <MenuItem
-      key={id}
+      key="th-default"
       disabled={!canSelect}
-      selected={themePreset === id}
-      onClick={() => chooseTheme(id)}
+      selected={!themePreset}
+      onClick={() => chooseTheme(null)}
     >
       <ListItemIcon>
-        {themePreset === id ? <Check fontSize="small" /> : <Radio size="small" checked={false} />}
+        {!themePreset ? <Check fontSize="small" /> : <Radio size="small" checked={false} />}
       </ListItemIcon>
-      <ListItemText>{t(THEMES[id].nameKey)}</ListItemText>
-    </MenuItem>
-  )),
-]}
+      <ListItemText>{t("themes.default")}</ListItemText>
+    </MenuItem>,
+    ...THEME_IDS.map((id) => (
+      <MenuItem
+        key={id}
+        disabled={!canSelect}
+        selected={themePreset === id}
+        onClick={() => chooseTheme(id)}
+      >
+        <ListItemIcon>
+          {themePreset === id ? <Check fontSize="small" /> : <Radio size="small" checked={false} />}
+        </ListItemIcon>
+        <ListItemText>{t(THEMES[id].nameKey)}</ListItemText>
+      </MenuItem>
+    )),
+  ];
+}
 ```
 
 > If `t(THEMES[id].nameKey)` needs a nested key, ensure `useTranslation` resolves dotted keys (it does for existing nested namespaces). For the locked state, prefer the shared `ModernPremiumFeature` around the subheader if it renders inline cleanly; otherwise the `Lock` glyph + `disabled` items + tooltip is acceptable and lighter.
@@ -1222,6 +1257,7 @@ git commit -m "feat(theme): avatar-menu appearance switcher + i18n (vi/en)"
 ### Task 10: Docs — Decision Log + reconcile
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md` (append the next D-number entry from the spec §15)
 - Modify: `CLAUDE.md` (one line under the design-system paragraph noting teacher-selectable skins)
 
@@ -1239,6 +1275,7 @@ git commit -m "docs(theme): decision log + CLAUDE.md note for teacher theme skin
 ## Self-Review
 
 **Spec coverage:**
+
 - §2 skin≠identity → Tasks 1,4,8 (header/identity untouched). ✅
 - §3 data model → Task 5. ✅
 - §4 registry → Task 1. ✅
@@ -1257,5 +1294,6 @@ git commit -m "docs(theme): decision log + CLAUDE.md note for teacher theme skin
 **Type consistency:** `ThemeSkin`/`ThemeId`/`resolveSkinId({themePreset,canUse,hostBrandId})`/`ThemePreference{themePreset,canSelect}`/`skinCssVars(themeId)`/`createThemeSkin(themeId)` used identically across Tasks 1,2,4,7,8. `themePreset` column/field/prop name consistent across Tasks 5–9. `customize_appearance` gate consistent (Tasks 6,7,8).
 
 **Known verification points (call out during execution):**
+
 - Task 4: MUI `generateStyleSheets()` output shape — spike Step 0 decides A vs B before coding.
 - Task 8 Step 4: exact `owner` property path on the overview loader's return (raw `course.owner` vs sanitized `instructor`) — read tier fields from the raw select.

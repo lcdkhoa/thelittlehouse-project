@@ -218,10 +218,7 @@ describe("expireDueSubscriptions", () => {
     const n = await expireDueSubscriptions(new Date("2026-07-06"));
 
     expect(n).toBe(1);
-    expect(errSpy).toHaveBeenCalledWith(
-      expect.stringContaining("u-bad"),
-      expect.any(Error),
-    );
+    expect(errSpy).toHaveBeenCalledWith(expect.stringContaining("u-bad"), expect.any(Error));
     expect(refreshUserSessionCache).toHaveBeenCalledTimes(1);
     expect(refreshUserSessionCache).toHaveBeenCalledWith("u-good");
     expect(invalidateEntitlements).toHaveBeenCalledOnce();

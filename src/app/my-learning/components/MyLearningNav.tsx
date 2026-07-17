@@ -1,12 +1,7 @@
 "use client";
 
 import SectionNav from "@/components/SectionNav";
-import {
-  BookOpenIcon,
-  CheckCircleIcon,
-  StickyNoteIcon,
-  MedalIcon,
-} from "@/components/icons";
+import { BookOpenIcon, CheckCircleIcon, StickyNoteIcon, MedalIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 const ICON_SIZE = 16;

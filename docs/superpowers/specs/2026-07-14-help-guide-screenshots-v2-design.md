@@ -15,7 +15,7 @@ the 2026-07-13 MDX redesign) has three gaps:
    not like a real course in use.
 3. **No coverage, no pointer.** Only 18 of 81 documented `<Step>`s have a screenshot
    (`grep -c` across `src/app/help/content/*.mdx`), and the ones that exist are
-   full-page 1280×800 captures with no indication of *where* on the page the relevant
+   full-page 1280×800 captures with no indication of _where_ on the page the relevant
    control is — the reader has to hunt.
 
 The owner has an Ultra-tier admin test account (`lcdkhoa@lcdkhoa.com`) but admin
@@ -49,14 +49,14 @@ for a teacher demo account when capturing tier-gated screens.
 
 ## Decision log (from brainstorming)
 
-| Decision | Choice | Why |
-|---|---|---|
-| Data source | Demo teacher account + demo course, deleted after capture | Keeps the shared Supabase DB clean; gives an accurate teacher-tier view (unlike the admin account) |
-| Locale scope | Vietnamese only this pass | Owner has no time for both right now; mechanism must not need rework later |
-| Coverage | Every step naming a concrete screen (~55–60 of 81) | Matches reader need without capturing near-duplicate screens of the same drawer |
-| Framing | Full-page 1280×800 (not cropped) | Owner wants page context preserved — shows *where* a control sits on the page |
-| Pointing | Spotlight mask, coordinates captured from `boundingBox()` at shot time | No hand-typed coordinates to go stale; annotation always matches the current UI |
-| Motion | Real screenshot + CSS spotlight/scroll animation, not a rebuilt "video" UI | A CSS reconstruction of the product is a second copy that silently drifts from the real UI on the next redesign |
+| Decision     | Choice                                                                     | Why                                                                                                             |
+| ------------ | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Data source  | Demo teacher account + demo course, deleted after capture                  | Keeps the shared Supabase DB clean; gives an accurate teacher-tier view (unlike the admin account)              |
+| Locale scope | Vietnamese only this pass                                                  | Owner has no time for both right now; mechanism must not need rework later                                      |
+| Coverage     | Every step naming a concrete screen (~55–60 of 81)                         | Matches reader need without capturing near-duplicate screens of the same drawer                                 |
+| Framing      | Full-page 1280×800 (not cropped)                                           | Owner wants page context preserved — shows _where_ a control sits on the page                                   |
+| Pointing     | Spotlight mask, coordinates captured from `boundingBox()` at shot time     | No hand-typed coordinates to go stale; annotation always matches the current UI                                 |
+| Motion       | Real screenshot + CSS spotlight/scroll animation, not a rebuilt "video" UI | A CSS reconstruction of the product is a second copy that silently drifts from the real UI on the next redesign |
 
 ## Design
 
@@ -190,17 +190,17 @@ Per-file breakdown of currently-missing screens worth capturing (steps that are 
 narration, e.g. "How many retries a student gets depends on your plan", stay
 text-only):
 
-| File | Has image now | Target |
-|---|---|---|
-| getStarted.mdx | 4/14 | ~8 |
-| authoring.mdx | 10/18 | ~14 |
-| quiz.mdx | 4/18 | ~10 |
-| grading.mdx | 2/12 | ~8 |
-| classroom.mdx | 6/28 | ~14 |
-| certificates.mdx | 1/21 | ~8 |
-| backup.mdx | 0/12 | ~4 |
-| billing.mdx | 4/24 | ~6 |
-| appearance.mdx | 4/16 | already good, minor additions only |
+| File             | Has image now | Target                             |
+| ---------------- | ------------- | ---------------------------------- |
+| getStarted.mdx   | 4/14          | ~8                                 |
+| authoring.mdx    | 10/18         | ~14                                |
+| quiz.mdx         | 4/18          | ~10                                |
+| grading.mdx      | 2/12          | ~8                                 |
+| classroom.mdx    | 6/28          | ~14                                |
+| certificates.mdx | 1/21          | ~8                                 |
+| backup.mdx       | 0/12          | ~4                                 |
+| billing.mdx      | 4/24          | ~6                                 |
+| appearance.mdx   | 4/16          | already good, minor additions only |
 
 Exact step-by-step selection happens during implementation (each new `<Step image=...>`
 requires both the MDX edit and a matching capture call) — this table is a target

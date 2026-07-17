@@ -1,5 +1,5 @@
 /**
- * Guards against drift between the code feature registry and the DB seed.
+ * Guards against drift between the code feature registry, the DB seed, and i18n.
  *
  * FEATURE_REGISTRY (src/configs/features.ts) is the single source of truth for
  * which gated features exist. The seed (prisma/seed-content/plans.ts) creates
@@ -8,10 +8,19 @@
  * cell referencing an unknown plan/feature — and warns on seed orphans (DB
  * features not in the registry, which can never be gated by code).
  *
+ * It also checks display labels, which the UI looks up by a DYNAMIC key
+ * (t(`features.names.${key}`) in PlansManager/PlanBenefits/PricingTable), so
+ * TypeScript cannot see those call sites. vi.ts constrains the catalogs to the
+ * registry (`satisfies Record<FeatureKey, string>`), which catches a MISSING
+ * key at build time; this catches what a type cannot — a present but empty
+ * label, or a vi label left identical to the English one.
+ *
  * Run: npm run test:features   (pure — no DB / env needed)
  */
-import { FEATURE_REGISTRY, PLAN_KEYS } from "../src/configs/features";
+import { FEATURE_REGISTRY, PLAN_KEYS, featureDef } from "../src/configs/features";
 import { SEED_FEATURES, SEED_MATRIX } from "../prisma/seed-content/plans";
+import { vi } from "../src/i18n/messages/vi";
+import { en } from "../src/i18n/messages/en";
 
 const registryKeys = new Set<string>(Object.keys(FEATURE_REGISTRY));
 const seedKeys = new Set<string>(SEED_FEATURES.map((f) => f.key));
@@ -53,8 +62,40 @@ for (const [plan, cells] of Object.entries(SEED_MATRIX)) {
   }
 }
 
+// 5. Every feature needs a real, translated display name in both catalogs, and
+//    every declared `unit` needs a label. Rendered via a dynamic i18n key, so
+//    nothing else checks these at the call site.
+const CATALOGS = { vi, en } as const;
+const label = (catalog: keyof typeof CATALOGS, group: "names" | "units", key: string): string =>
+  (CATALOGS[catalog].features[group] as Record<string, string>)[key] ?? "";
+
+for (const key of registryKeys) {
+  for (const catalog of ["vi", "en"] as const) {
+    if (!label(catalog, "names", key).trim()) {
+      fail(`feature "${key}" has no features.names label in ${catalog}.ts`);
+    }
+  }
+  if (label("vi", "names", key) && label("vi", "names", key) === label("en", "names", key)) {
+    console.warn(
+      `  ⚠ feature "${key}" has the same features.names label in vi and en (untranslated?)`,
+    );
+  }
+}
+
+for (const key of registryKeys) {
+  const unit = featureDef(key)?.unit;
+  if (!unit) continue;
+  for (const catalog of ["vi", "en"] as const) {
+    if (!label(catalog, "units", unit).trim()) {
+      fail(
+        `feature "${key}" declares unit "${unit}" with no features.units label in ${catalog}.ts`,
+      );
+    }
+  }
+}
+
 if (failed) {
   console.error(`\n${failed} feature-sync error(s).`);
   process.exit(1);
 }
-console.log(`✓ feature registry ↔ seed in sync (${registryKeys.size} features).`);
+console.log(`✓ feature registry ↔ seed ↔ i18n in sync (${registryKeys.size} features).`);

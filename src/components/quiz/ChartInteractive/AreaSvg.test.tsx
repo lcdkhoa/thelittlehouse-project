@@ -133,10 +133,7 @@ describe("AreaSvg", () => {
         parts={parts()}
         editable={false}
         onMatrix={vi.fn()}
-        expected={[
-          { values: [50, 50] },
-          { values: [50, 50] },
-        ] as never}
+        expected={[{ values: [50, 50] }, { values: [50, 50] }] as never}
         xLabels={["Jan", "Feb"]}
       />,
     );
@@ -178,16 +175,13 @@ describe("AreaSvg", () => {
       />,
     );
     const svg = container.querySelector("svg") as SVGSVGElement;
-    svg.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, width: 496, height: 240 }) as DOMRect;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 496, height: 240 }) as DOMRect;
     const handle = container.querySelectorAll('[role="slider"]')[0] as SVGGElement;
     (handle as unknown as { setPointerCapture?: () => void }).setPointerCapture = vi.fn();
     handle.dispatchEvent(
       new PointerEvent("pointerdown", { bubbles: true, clientX: 38, clientY: 100 }),
     );
-    svg.dispatchEvent(
-      new PointerEvent("pointermove", { bubbles: true, clientX: 38, clientY: 30 }),
-    );
+    svg.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 38, clientY: 30 }));
     expect(onMatrix).toHaveBeenCalled();
     svg.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
   });

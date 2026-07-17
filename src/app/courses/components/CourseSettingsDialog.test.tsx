@@ -17,14 +17,18 @@ vi.mock("@/components/Media/ImagePickerDialog", () => ({
     ) : null,
 }));
 
-function renderDialog(
-  opts: { canCustomizeBg?: boolean; initial?: Partial<CourseSettings> } = {},
-) {
+function renderDialog(opts: { canCustomizeBg?: boolean; initial?: Partial<CourseSettings> } = {}) {
   const settings = { ...DEFAULT_COURSE_SETTINGS, ...opts.initial };
   return renderBase(
-    <CourseSettingsProvider courseId="c1" initial={settings} resetDefaults={DEFAULT_COURSE_SETTINGS}>
-      <CourseSettingsDialog open onClose={vi.fn()} canCustomizeBg={opts.canCustomizeBg} />
-    </CourseSettingsProvider> as ReactElement,
+    (
+      <CourseSettingsProvider
+        courseId="c1"
+        initial={settings}
+        resetDefaults={DEFAULT_COURSE_SETTINGS}
+      >
+        <CourseSettingsDialog open onClose={vi.fn()} canCustomizeBg={opts.canCustomizeBg} />
+      </CourseSettingsProvider>
+    ) as ReactElement,
   );
 }
 

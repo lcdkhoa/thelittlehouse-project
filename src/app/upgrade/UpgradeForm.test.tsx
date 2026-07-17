@@ -16,7 +16,12 @@ vi.mock("@/lib/auth-client", () => ({
 }));
 
 function jsonResponse(body: unknown, ok = true, status = ok ? 200 : 400) {
-  return { ok, status, json: async () => body, clone: () => jsonResponse(body, ok, status) } as Response;
+  return {
+    ok,
+    status,
+    json: async () => body,
+    clone: () => jsonResponse(body, ok, status),
+  } as Response;
 }
 
 const baseProps: UpgradeFormProps = {
@@ -52,7 +57,14 @@ describe("UpgradeForm — plan summary + checkout", () => {
     // perform; spy on the setter instead of letting jsdom throw.
     const hrefSpy = vi.fn();
     Object.defineProperty(window, "location", {
-      value: { get href() { return ""; }, set href(v) { hrefSpy(v); } },
+      value: {
+        get href() {
+          return "";
+        },
+        set href(v) {
+          hrefSpy(v);
+        },
+      },
       writable: true,
     });
 
@@ -68,7 +80,9 @@ describe("UpgradeForm — plan summary + checkout", () => {
   });
 
   it("shows a friendly checkout error and re-enables the button on failure", async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false, error: "PLAN_NOT_FOUND" }, false));
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ success: false, error: "PLAN_NOT_FOUND" }, false),
+    );
     const u = userEvent.setup();
     renderWithProviders(<UpgradeForm {...baseProps} />);
     await u.click(screen.getByRole("button", { name: /proceed to payment/i }));
@@ -97,7 +111,12 @@ describe("UpgradeForm — discount code", () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({
         success: true,
-        data: { code: "SUMMER24", originalAmount: 99000, discountAmount: 20000, finalAmount: 79000 },
+        data: {
+          code: "SUMMER24",
+          originalAmount: 99000,
+          discountAmount: 20000,
+          finalAmount: 79000,
+        },
       }),
     );
     const u = userEvent.setup();
@@ -125,7 +144,12 @@ describe("UpgradeForm — discount code", () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({
         success: true,
-        data: { code: "ENTERCODE", originalAmount: 99000, discountAmount: 10000, finalAmount: 89000 },
+        data: {
+          code: "ENTERCODE",
+          originalAmount: 99000,
+          discountAmount: 10000,
+          finalAmount: 89000,
+        },
       }),
     );
     const u = userEvent.setup();
@@ -157,7 +181,12 @@ describe("UpgradeForm — best-for-buyer discount (auto vs code)", () => {
       jsonResponse({
         success: true,
         // Code is worse than the auto campaign (89000 > 79200).
-        data: { code: "SMALLCODE", originalAmount: 99000, discountAmount: 10000, finalAmount: 89000 },
+        data: {
+          code: "SMALLCODE",
+          originalAmount: 99000,
+          discountAmount: 10000,
+          finalAmount: 89000,
+        },
       }),
     );
     const u = userEvent.setup();
@@ -200,7 +229,9 @@ describe("UpgradeForm — downgrade flow", () => {
     await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
     const dialog = screen.getByRole("dialog");
     await u.click(
-      screen.getAllByRole("button", { name: /confirm downgrade/i }).find((b) => dialog.contains(b))!,
+      screen
+        .getAllByRole("button", { name: /confirm downgrade/i })
+        .find((b) => dialog.contains(b))!,
     );
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/account/subscription?success=1"));
@@ -217,13 +248,17 @@ describe("UpgradeForm — downgrade flow", () => {
   });
 
   it("shows a friendly error when the downgrade request fails", async () => {
-    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false, error: "DOWNGRADE_NOT_LOWER" }, false));
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ success: false, error: "DOWNGRADE_NOT_LOWER" }, false),
+    );
     const u = userEvent.setup();
     renderWithProviders(<UpgradeForm {...downgradeProps} />);
     await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
     const dialog = screen.getByRole("dialog");
     await u.click(
-      screen.getAllByRole("button", { name: /confirm downgrade/i }).find((b) => dialog.contains(b))!,
+      screen
+        .getAllByRole("button", { name: /confirm downgrade/i })
+        .find((b) => dialog.contains(b))!,
     );
     expect(await screen.findByText(/must be lower than your current plan/i)).toBeInTheDocument();
   });
@@ -236,7 +271,9 @@ describe("UpgradeForm — downgrade flow", () => {
     await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
     const dialog = screen.getByRole("dialog");
     await u.click(
-      screen.getAllByRole("button", { name: /confirm downgrade/i }).find((b) => dialog.contains(b))!,
+      screen
+        .getAllByRole("button", { name: /confirm downgrade/i })
+        .find((b) => dialog.contains(b))!,
     );
     await waitFor(() => expect(push).toHaveBeenCalled());
   });

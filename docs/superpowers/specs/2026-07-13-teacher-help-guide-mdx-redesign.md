@@ -14,7 +14,7 @@ Playful Editorial design system (D-162/163), `src/configs/features.ts` (FEATURE_
 The first pass (typed `HELP_GUIDE` config array + `help.*` i18n keys, single anchor-scrolled page)
 shipped for 3 of the 9 groups. Two problems surfaced before the remaining 6 groups were written:
 
-- **Content velocity.** Writing a new topic means editing a TS config array *and* two i18n message
+- **Content velocity.** Writing a new topic means editing a TS config array _and_ two i18n message
   files in lockstep — fine for short UI strings, painful for paragraph-length doc prose across 9
   groups × ~20 topics.
 - **No real visuals.** Every step renders a dashed "screenshot coming" placeholder. The guide's whole
@@ -103,10 +103,7 @@ codebase already uses for feature categories (`src/configs/features.ts`).
 
 </LocaleContent>
 
-<LocaleContent locale="vi">
-## Tạo khóa học đầu tiên
-...
-</LocaleContent>
+<LocaleContent locale="vi">## Tạo khóa học đầu tiên ...</LocaleContent>
 ```
 
 **Custom MDX component map** (`src/components/HelpGuide/mdx-components.tsx`):
@@ -158,7 +155,7 @@ elsewhere.
 5. Script navigates to each target URL at a fixed 1280×800 viewport and saves
    `public/images/help/<group>/<step-id>.png`.
 
-**Known gaps (placeholder stays):** a *completed* VietQR payment depends on manual admin
+**Known gaps (placeholder stays):** a _completed_ VietQR payment depends on manual admin
 confirmation and MoMo/VNPay are hidden pending business registration — those specific steps keep
 the dashed placeholder frame rather than a fabricated "success" screenshot. The implementation plan
 enumerates the exact step list so gaps are named, not silently missing.

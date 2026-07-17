@@ -120,7 +120,9 @@ describe("ImageNode", () => {
     const { editor, container } = mountEditor({ width: 50 });
     await waitFor(() => expect(container.querySelector("img")).toBeInTheDocument());
     editor.commands.setNodeSelection(0);
-    await waitFor(() => expect(screen.getByRole("button", { name: /resize/i })).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /resize/i })).toBeInTheDocument(),
+    );
 
     await user.click(screen.getByRole("button", { name: /resize/i }));
     await waitFor(() => expect(screen.getByText(/Width/)).toBeInTheDocument());

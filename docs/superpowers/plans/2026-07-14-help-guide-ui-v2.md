@@ -28,21 +28,32 @@
 Parses each MDX file's H2 headings per locale, with anchor ids that match what `rehype-slug` generates at render time, and groups the nine help topics into four code-owned categories.
 
 **Files:**
+
 - Modify: `src/lib/help-content.ts` (append; leave `getAllGroups` / `getGroupBySlug` untouched)
 - Modify: `package.json` (promote `github-slugger` to a direct dependency)
 - Test: `src/lib/help-content.test.ts` (append; the file already exists)
 
 **Interfaces:**
+
 - Consumes: `HelpGroupMeta`, `HELP_GROUP_ORDER`, `getGroupBySlug` — already in `src/lib/help-content.ts`.
 - Produces:
   ```ts
   export type HelpNavCategoryId = "start" | "teach" | "advanced" | "account";
-  export interface HelpNavSection { id: string; text: string }
+  export interface HelpNavSection {
+    id: string;
+    text: string;
+  }
   export interface HelpNavGroup extends HelpGroupMeta {
     sections: { en: HelpNavSection[]; vi: HelpNavSection[] };
   }
-  export interface HelpNavCategory { id: HelpNavCategoryId; groups: HelpNavGroup[] }
-  export const HELP_NAV_CATEGORIES: ReadonlyArray<{ id: HelpNavCategoryId; groups: readonly string[] }>;
+  export interface HelpNavCategory {
+    id: HelpNavCategoryId;
+    groups: HelpNavGroup[];
+  }
+  export const HELP_NAV_CATEGORIES: ReadonlyArray<{
+    id: HelpNavCategoryId;
+    groups: readonly string[];
+  }>;
   export function extractSections(content: string): { en: HelpNavSection[]; vi: HelpNavSection[] };
   export function getHelpNav(contentDir?: string): HelpNavCategory[];
   ```
@@ -63,7 +74,7 @@ Expected: `package.json` gains `"github-slugger": "2.0.0"` under `dependencies`;
 
 Append to `src/lib/help-content.test.ts` (the `dir` fixture helpers at the top of that file already exist — reuse them):
 
-```ts
+````ts
 import { extractSections, getHelpNav, HELP_NAV_CATEGORIES } from "./help-content";
 
 describe("extractSections", () => {
@@ -125,9 +136,15 @@ describe("extractSections", () => {
   });
 
   it("strips inline markdown from the heading text before slugging", () => {
-    const content = ['<LocaleContent locale="en">', "## Use the `Steps` **block**", "</LocaleContent>"].join("\n");
+    const content = [
+      '<LocaleContent locale="en">',
+      "## Use the `Steps` **block**",
+      "</LocaleContent>",
+    ].join("\n");
 
-    expect(extractSections(content).en).toEqual([{ id: "use-the-steps-block", text: "Use the Steps block" }]);
+    expect(extractSections(content).en).toEqual([
+      { id: "use-the-steps-block", text: "Use the Steps block" },
+    ]);
   });
 });
 
@@ -160,12 +177,15 @@ describe("getHelpNav", () => {
   });
 
   it("drops categories whose groups have no content file", () => {
-    writeFixture("billing", 'title:\n  en: "Billing"\n  vi: "Thanh toan"\ndescription:\n  en: "d"\n  vi: "d"');
+    writeFixture(
+      "billing",
+      'title:\n  en: "Billing"\n  vi: "Thanh toan"\ndescription:\n  en: "d"\n  vi: "d"',
+    );
 
     expect(getHelpNav(dir).map((category) => category.id)).toEqual(["account"]);
   });
 });
-```
+````
 
 - [ ] **Step 3: Run the tests to verify they fail**
 
@@ -176,7 +196,7 @@ Expected: FAIL — `extractSections`, `getHelpNav`, `HELP_NAV_CATEGORIES` are no
 
 Append to `src/lib/help-content.ts`, and add `import GithubSlugger from "github-slugger";` to the imports at the top:
 
-```ts
+````ts
 export type HelpNavCategoryId = "start" | "teach" | "advanced" | "account";
 
 export interface HelpNavSection {
@@ -276,7 +296,7 @@ export function getHelpNav(contentDir: string = HELP_CONTENT_DIR): HelpNavCatego
     groups: category.groups.map((slug) => bySlug.get(slug)).filter((group) => group !== undefined),
   })).filter((category) => category.groups.length > 0);
 }
-```
+````
 
 - [ ] **Step 5: Run the tests to verify they pass**
 
@@ -297,20 +317,22 @@ git commit -m "feat(help): parse per-locale H2 sections and nav categories from 
 Turns the nine MDX bodies into a flat, plain-text corpus: one entry per (locale, group, H2 section).
 
 **Files:**
+
 - Modify: `src/lib/help-content.ts` (append)
 - Test: `src/lib/help-content.test.ts` (append)
 
 **Interfaces:**
+
 - Consumes: `extractSections` internals (same line-walking shape), `HELP_GROUP_ORDER`, `getGroupBySlug`.
 - Produces:
   ```ts
   export interface HelpSearchEntry {
     locale: "en" | "vi";
-    slug: string;        // group slug → /help/<slug>
-    sectionId: string;   // anchor → #<sectionId>
-    groupTitle: string;  // already resolved for `locale`
+    slug: string; // group slug → /help/<slug>
+    sectionId: string; // anchor → #<sectionId>
+    groupTitle: string; // already resolved for `locale`
     sectionTitle: string;
-    text: string;        // section body as plain prose
+    text: string; // section body as plain prose
   }
   export function getHelpSearchIndex(contentDir?: string): HelpSearchEntry[];
   ```
@@ -381,7 +403,9 @@ describe("getHelpSearchIndex", () => {
 
     const [entry] = getHelpSearchIndex(dir);
 
-    expect(entry.text).toBe("Import from a Word file Upload a .docx to add many questions at once.");
+    expect(entry.text).toBe(
+      "Import from a Word file Upload a .docx to add many questions at once.",
+    );
     expect(entry.text).not.toContain("<");
   });
 
@@ -406,7 +430,7 @@ Expected: FAIL — `getHelpSearchIndex` is not exported.
 
 Append to `src/lib/help-content.ts`:
 
-```ts
+````ts
 export interface HelpSearchEntry {
   locale: "en" | "vi";
   slug: string;
@@ -505,7 +529,7 @@ export function getHelpSearchIndex(contentDir: string = HELP_CONTENT_DIR): HelpS
 
   return entries;
 }
-```
+````
 
 Add `import { resolveLocale } from "@/utils/resolve-locale";` to the imports at the top of `src/lib/help-content.ts`.
 
@@ -528,10 +552,12 @@ git commit -m "feat(help): build a per-locale, per-section search corpus from th
 The matching logic, kept pure so it unit-tests in the fast node project and the component stays presentational.
 
 **Files:**
+
 - Create: `src/lib/help-search.ts`
 - Test: `src/lib/help-search.test.ts`
 
 **Interfaces:**
+
 - Consumes: `HelpSearchEntry` from Task 2.
 - Produces:
   ```ts
@@ -625,9 +651,12 @@ describe("searchHelp", () => {
   it("returns a body snippet with the highlight range when the match is in the text", () => {
     const [result] = searchHelp(entries, "word file", "en");
     expect(result.snippet).toContain("Word file");
-    expect(result.snippet.slice(result.highlight!.start, result.highlight!.start + result.highlight!.length)).toBe(
-      "Word file",
-    );
+    expect(
+      result.snippet.slice(
+        result.highlight!.start,
+        result.highlight!.start + result.highlight!.length,
+      ),
+    ).toBe("Word file");
   });
 
   it("has no highlight range when the match was in a title", () => {
@@ -771,10 +800,12 @@ git commit -m "feat(help): diacritic-insensitive search over the help corpus"
 Every string the new UI shows. Added first so later tasks can use the keys without churn.
 
 **Files:**
+
 - Modify: `src/i18n/messages/vi.ts` (the `help:` block, around line 2363)
 - Modify: `src/i18n/messages/en.ts` (the `help:` block, around line 2372)
 
 **Interfaces:**
+
 - Produces: `help.nav.{start,teach,advanced,account}`, `help.nav.label`, `help.search.{placeholder,noResults,clear}`, `help.toc.open`, `help.pager.{previous,next}`, `help.scrollTop`, `help.image.{zoom,close}`. Existing keys (`help.title`, `help.subtitle`, `help.tierBadge.*`, `help.comingSoon`, `help.onThisPage`, `help.readGuide`) stay as they are.
 
 - [ ] **Step 1: Add the Vietnamese strings**
@@ -858,10 +889,12 @@ git commit -m "feat(help): i18n strings for the rebuilt help guide UI"
 The rail and the table of contents both need "which section am I reading right now". One observer, one hook, two consumers.
 
 **Files:**
+
 - Create: `src/hooks/useActiveHeading.ts`
 - Test: `src/hooks/useActiveHeading.test.tsx`
 
 **Interfaces:**
+
 - Produces: `export function useActiveHeading(ids: string[]): string` — returns the id of the topmost heading currently in view, or `""` when none is.
 
 - [ ] **Step 1: Write the failing test**
@@ -1003,10 +1036,12 @@ git commit -m "feat(help): shared active-heading observer hook"
 The search field at the top of the rail, and its results listbox.
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpSearch.tsx`
 - Test: `src/components/HelpGuide/HelpSearch.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `searchHelp` / `HelpSearchResult` (Task 3), `HelpSearchEntry` (Task 2), `help.search.*` (Task 4).
 - Produces: `export default function HelpSearch({ entries, onNavigate }: { entries: HelpSearchEntry[]; onNavigate?: () => void })`. Results are real `next/link` anchors (`/help/<slug>#<sectionId>`); `onNavigate` lets the mobile drawer close itself on click.
 
@@ -1238,7 +1273,9 @@ export default function HelpSearch({ entries, onNavigate }: HelpSearchProps) {
                   <Typography sx={{ fontSize: 11, fontWeight: 700, color: "text.disabled" }}>
                     {result.groupTitle}
                   </Typography>
-                  <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>{result.sectionTitle}</Typography>
+                  <Typography sx={{ fontSize: 13.5, fontWeight: 700 }}>
+                    {result.sectionTitle}
+                  </Typography>
                   <Typography
                     sx={{
                       fontSize: 12,
@@ -1280,6 +1317,7 @@ git commit -m "feat(help): searchable guide index in the nav rail"
 The navigation body — search, categories, groups, and the current group's sections — plus the fixed rail that hosts it on desktop. `HelpNavList` is factored out so the mobile drawer (Task 8) renders exactly the same tree.
 
 **Files:**
+
 - Create: `src/components/HelpGuide/constants.ts`
 - Create: `src/components/HelpGuide/HelpNavList.tsx`
 - Rewrite: `src/components/HelpGuide/HelpSidebarNav.tsx`
@@ -1287,8 +1325,10 @@ The navigation body — search, categories, groups, and the current group's sect
 - Rewrite: `src/components/HelpGuide/HelpSidebarNav.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpNavCategory` / `HelpSearchEntry` (Tasks 1–2), `useActiveHeading` (Task 5), `HelpSearch` (Task 6), `GROUP_ICONS` (`src/components/HelpGuide/groupIcons.ts`), `help.nav.*` (Task 4).
 - Produces:
+
   ```ts
   // constants.ts
   export const HELP_RAIL_WIDTH = 288;
@@ -1388,7 +1428,9 @@ describe("<HelpNavList />", () => {
     renderWithProviders(<HelpNavList categories={categories} searchIndex={[]} />, { locale: "en" });
 
     expect(screen.getByRole("link", { name: "Quizzes" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Getting started" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Getting started" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 
   it("lets the reader expand a non-active group by hand", async () => {
@@ -1445,10 +1487,15 @@ const categories: HelpNavCategory[] = [
 describe("<HelpSidebarNav />", () => {
   it("renders the nav list inside a labelled landmark", () => {
     vi.mocked(usePathname).mockReturnValue("/help");
-    renderWithProviders(<HelpSidebarNav categories={categories} searchIndex={[]} />, { locale: "en" });
+    renderWithProviders(<HelpSidebarNav categories={categories} searchIndex={[]} />, {
+      locale: "en",
+    });
 
     expect(screen.getByRole("navigation", { name: "Guide sections" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Getting started" })).toHaveAttribute("href", "/help/getStarted");
+    expect(screen.getByRole("link", { name: "Getting started" })).toHaveAttribute(
+      "href",
+      "/help/getStarted",
+    );
   });
 });
 ```
@@ -1572,7 +1619,10 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                         }}
                       >
                         {Icon ? <Icon sx={{ fontSize: 18, opacity: 0.75 }} /> : null}
-                        <Typography component="span" sx={{ fontSize: "inherit", fontWeight: "inherit" }}>
+                        <Typography
+                          component="span"
+                          sx={{ fontSize: "inherit", fontWeight: "inherit" }}
+                        >
                           {resolveLocale(group.title, locale)}
                         </Typography>
                       </Stack>
@@ -1583,7 +1633,10 @@ export default function HelpNavList({ categories, searchIndex, onNavigate }: Hel
                           aria-label={resolveLocale(group.title, locale)}
                           aria-expanded={isOpen}
                           onClick={() =>
-                            setManualOpen((open) => ({ ...open, [group.slug]: !(open[group.slug] ?? isActive) }))
+                            setManualOpen((open) => ({
+                              ...open,
+                              [group.slug]: !(open[group.slug] ?? isActive),
+                            }))
                           }
                           sx={{
                             color: "text.disabled",
@@ -1716,10 +1769,12 @@ git commit -m "feat(help): docked nav rail with categories and section links"
 Below `md` the rail is hidden. The old horizontal chip strip can't express categories or sections, so it becomes a button that opens the same `HelpNavList` in a left drawer.
 
 **Files:**
+
 - Rewrite: `src/components/HelpGuide/HelpMobileNav.tsx`
 - Rewrite: `src/components/HelpGuide/HelpMobileNav.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpNavList` (Task 7), `help.nav.label` (Task 4).
 - Produces: `export default function HelpMobileNav(props: { categories: HelpNavCategory[]; searchIndex: HelpSearchEntry[] })`.
 
@@ -1761,18 +1816,25 @@ const categories: HelpNavCategory[] = [
 describe("<HelpMobileNav />", () => {
   it("keeps the nav closed until the trigger is pressed", () => {
     vi.mocked(usePathname).mockReturnValue("/help");
-    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, { locale: "en" });
+    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, {
+      locale: "en",
+    });
 
     expect(screen.queryByRole("link", { name: "Getting started" })).not.toBeInTheDocument();
   });
 
   it("opens the drawer with the full nav list", async () => {
     vi.mocked(usePathname).mockReturnValue("/help");
-    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, { locale: "en" });
+    renderWithProviders(<HelpMobileNav categories={categories} searchIndex={[]} />, {
+      locale: "en",
+    });
 
     await userEvent.click(screen.getByRole("button", { name: "Guide sections" }));
 
-    expect(screen.getByRole("link", { name: "Getting started" })).toHaveAttribute("href", "/help/getStarted");
+    expect(screen.getByRole("link", { name: "Getting started" })).toHaveAttribute(
+      "href",
+      "/help/getStarted",
+    );
     expect(screen.getByText("Start here")).toBeInTheDocument();
   });
 });
@@ -1856,17 +1918,24 @@ git commit -m "feat(help): mobile nav drawer sharing the rail's nav list"
 The signature of the redesign. A screenshot is presented in an app-window frame — a rounded surface with a hairline border and a slim top bar carrying three muted dots — at full content width, below the step it illustrates. Click to enlarge.
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpImage.tsx`
 - Rewrite: `src/components/HelpGuide/HelpSteps.tsx`
 - Test: `src/components/HelpGuide/HelpImage.test.tsx`
 - Rewrite: `src/components/HelpGuide/HelpSteps.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `help.image.*` (Task 4).
 - Produces:
   ```ts
   export default function HelpImage(props: { src: string; alt: string }): JSX.Element; // src = the `image` slug, e.g. "quiz/quiz-lesson-editor"
-  export function Step(props: { title: string; image?: string; children: ReactNode; index?: number }): JSX.Element;
+  export function Step(props: {
+    title: string;
+    image?: string;
+    children: ReactNode;
+    index?: number;
+  }): JSX.Element;
   export function Steps(props: { children: ReactNode }): JSX.Element;
   ```
   `Steps` keeps injecting the 0-based `index` into each `Step` — the MDX never passes it.
@@ -2012,7 +2081,13 @@ export default function HelpImage({ src, alt }: HelpImageProps) {
           <WindowDots />
         </Box>
         <Box sx={{ position: "relative", width: "100%", aspectRatio: "16 / 9" }}>
-          <NextImage src={source} alt={alt} fill sizes="(max-width: 900px) 100vw, 1040px" style={{ objectFit: "cover" }} />
+          <NextImage
+            src={source}
+            alt={alt}
+            fill
+            sizes="(max-width: 900px) 100vw, 1040px"
+            style={{ objectFit: "cover" }}
+          />
         </Box>
       </ButtonBase>
 
@@ -2106,8 +2181,8 @@ interface StepsProps {
 }
 
 export function Steps({ children }: StepsProps) {
-  const items = Children.toArray(children).filter(
-    (child): child is ReactElement<StepProps> => isValidElement(child),
+  const items = Children.toArray(children).filter((child): child is ReactElement<StepProps> =>
+    isValidElement(child),
   );
 
   return (
@@ -2141,16 +2216,21 @@ git commit -m "feat(help): full-width screenshots in an app-window frame"
 The TOC keeps its scanning behavior but moves onto the shared `useActiveHeading` hook, nests h3s under their h2, and gains a mobile drawer.
 
 **Files:**
+
 - Rewrite: `src/components/HelpGuide/HelpTableOfContents.tsx`
 - Create: `src/components/HelpGuide/HelpTocDrawer.tsx`
 - Rewrite: `src/components/HelpGuide/HelpTableOfContents.test.tsx`
 - Test: `src/components/HelpGuide/HelpTocDrawer.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `useActiveHeading` (Task 5), `help.onThisPage` (existing), `help.toc.open` (Task 4).
 - Produces:
+
   ```ts
-  export default function HelpTableOfContents(props: { articleSelector?: string }): JSX.Element | null;
+  export default function HelpTableOfContents(props: {
+    articleSelector?: string;
+  }): JSX.Element | null;
   export default function HelpTocDrawer(): JSX.Element;
   ```
 
@@ -2194,7 +2274,9 @@ describe("<HelpTableOfContents />", () => {
   });
 
   it("lists each h2/h3 found in the article, in document order", () => {
-    renderArticle('<h2 id="a">First topic</h2><h3 id="b">Sub topic</h3><h2 id="c">Second topic</h2>');
+    renderArticle(
+      '<h2 id="a">First topic</h2><h3 id="b">Sub topic</h3><h2 id="c">Second topic</h2>',
+    );
     renderWithProviders(<HelpTableOfContents />);
 
     const items = screen.getAllByRole("button");
@@ -2298,7 +2380,9 @@ const SCROLL_OFFSET = HEADER_HEIGHT + 26;
 
 // Resolves its own `t` via `useTranslation()` — a function can't cross the
 // server→client prop boundary.
-export default function HelpTableOfContents({ articleSelector = ".help-prose" }: HelpTableOfContentsProps) {
+export default function HelpTableOfContents({
+  articleSelector = ".help-prose",
+}: HelpTableOfContentsProps) {
   const { t } = useTranslation();
   const [toc, setToc] = useState<TocItem[]>([]);
 
@@ -2343,7 +2427,12 @@ export default function HelpTableOfContents({ articleSelector = ".help-prose" }:
         <Box sx={{ width: 3, height: 16, borderRadius: 1, bgcolor: "primary.main" }} />
         <Typography
           variant="caption"
-          sx={{ fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "text.secondary" }}
+          sx={{
+            fontWeight: 700,
+            letterSpacing: "0.06em",
+            textTransform: "uppercase",
+            color: "text.secondary",
+          }}
         >
           {t("help.onThisPage")}
         </Typography>
@@ -2459,16 +2548,22 @@ git commit -m "feat(help): nested table of contents with a mobile drawer"
 Sequential reading and a way back up a long page.
 
 **Files:**
+
 - Create: `src/components/HelpGuide/HelpPager.tsx`
 - Create: `src/components/HelpGuide/HelpScrollTop.tsx`
 - Test: `src/components/HelpGuide/HelpPager.test.tsx`
 - Test: `src/components/HelpGuide/HelpScrollTop.test.tsx`
 
 **Interfaces:**
+
 - Consumes: `HelpGroupMeta` (`src/lib/help-content.ts`), `help.pager.*` / `help.scrollTop` (Task 4).
 - Produces:
+
   ```ts
-  export default function HelpPager(props: { previous?: HelpGroupMeta; next?: HelpGroupMeta }): JSX.Element | null;
+  export default function HelpPager(props: {
+    previous?: HelpGroupMeta;
+    next?: HelpGroupMeta;
+  }): JSX.Element | null;
   export default function HelpScrollTop(): JSX.Element | null;
   ```
 
@@ -2499,7 +2594,10 @@ describe("<HelpPager />", () => {
   it("links both neighbours when they exist", () => {
     renderWithProviders(<HelpPager previous={authoring} next={grading} />, { locale: "en" });
 
-    expect(screen.getByRole("link", { name: /Authoring/ })).toHaveAttribute("href", "/help/authoring");
+    expect(screen.getByRole("link", { name: /Authoring/ })).toHaveAttribute(
+      "href",
+      "/help/authoring",
+    );
     expect(screen.getByRole("link", { name: /Grading/ })).toHaveAttribute("href", "/help/grading");
   });
 
@@ -2602,9 +2700,14 @@ export default function HelpPager({ previous, next }: HelpPagerProps) {
     >
       {previous ? (
         <Paper component={Link} href={`/help/${previous.slug}`} variant="outlined" sx={card}>
-          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, color: "text.disabled", mb: 0.25 }}>
+          <Stack
+            direction="row"
+            sx={{ alignItems: "center", gap: 0.5, color: "text.disabled", mb: 0.25 }}
+          >
             <ArrowBackOutlined sx={{ fontSize: 14 }} />
-            <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{t("help.pager.previous")}</Typography>
+            <Typography sx={{ fontSize: 11, fontWeight: 700 }}>
+              {t("help.pager.previous")}
+            </Typography>
           </Stack>
           <Typography sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 15 }}>
             {resolveLocale(previous.title, locale)}
@@ -2615,10 +2718,21 @@ export default function HelpPager({ previous, next }: HelpPagerProps) {
       )}
 
       {next ? (
-        <Paper component={Link} href={`/help/${next.slug}`} variant="outlined" sx={{ ...card, textAlign: "right" }}>
+        <Paper
+          component={Link}
+          href={`/help/${next.slug}`}
+          variant="outlined"
+          sx={{ ...card, textAlign: "right" }}
+        >
           <Stack
             direction="row"
-            sx={{ alignItems: "center", justifyContent: "flex-end", gap: 0.5, color: "text.disabled", mb: 0.25 }}
+            sx={{
+              alignItems: "center",
+              justifyContent: "flex-end",
+              gap: 0.5,
+              color: "text.disabled",
+              mb: 0.25,
+            }}
           >
             <Typography sx={{ fontSize: 11, fontWeight: 700 }}>{t("help.pager.next")}</Typography>
             <ArrowForwardOutlined sx={{ fontSize: 14 }} />
@@ -2696,6 +2810,7 @@ git commit -m "feat(help): prev/next pager and back-to-top control"
 Wire everything together and drop `PageContainer` from `/help`.
 
 **Files:**
+
 - Rewrite: `src/app/help/layout.tsx`
 - Rewrite: `src/app/help/[slug]/page.tsx`
 - Modify: `src/app/help/page.tsx`
@@ -2703,6 +2818,7 @@ Wire everything together and drop `PageContainer` from `/help`.
 - Modify: `src/components/HelpGuide/HelpOverviewGrid.test.tsx` (only if the column assertion breaks)
 
 **Interfaces:**
+
 - Consumes: everything from Tasks 1–11.
 - Produces: no new exports. Both pages remain Server Components with `generateStaticParams` / `generateMetadata` intact.
 
@@ -2766,11 +2882,7 @@ import HelpMDXContent from "@/components/HelpGuide/HelpMDXContent";
 import HelpTableOfContents from "@/components/HelpGuide/HelpTableOfContents";
 import HelpTocDrawer from "@/components/HelpGuide/HelpTocDrawer";
 import HelpPager from "@/components/HelpGuide/HelpPager";
-import {
-  HELP_BLOCK_MAX,
-  HELP_CONTENT_MAX,
-  HELP_TOC_WIDTH,
-} from "@/components/HelpGuide/constants";
+import { HELP_BLOCK_MAX, HELP_CONTENT_MAX, HELP_TOC_WIDTH } from "@/components/HelpGuide/constants";
 import { HEADER_HEIGHT } from "@/components/Header/visibility";
 
 interface HelpGroupPageProps {
@@ -2807,7 +2919,10 @@ export default async function HelpGroupPage({ params }: HelpGroupPageProps) {
     <Box
       sx={{
         display: "grid",
-        gridTemplateColumns: { xs: "1fr", lg: `minmax(0, ${HELP_CONTENT_MAX}px) ${HELP_TOC_WIDTH}px` },
+        gridTemplateColumns: {
+          xs: "1fr",
+          lg: `minmax(0, ${HELP_CONTENT_MAX}px) ${HELP_TOC_WIDTH}px`,
+        },
         gap: 4,
         alignItems: "start",
         maxWidth: HELP_BLOCK_MAX,
@@ -2828,7 +2943,12 @@ export default async function HelpGroupPage({ params }: HelpGroupPageProps) {
         />
         <Typography
           component="h1"
-          sx={{ fontFamily: "var(--font-display)", fontWeight: 800, fontSize: { xs: 26, md: 34 }, mb: 1 }}
+          sx={{
+            fontFamily: "var(--font-display)",
+            fontWeight: 800,
+            fontSize: { xs: 26, md: 34 },
+            mb: 1,
+          }}
         >
           {resolveLocale(group.title, locale)}
         </Typography>
@@ -2860,16 +2980,16 @@ export default async function HelpGroupPage({ params }: HelpGroupPageProps) {
 In `src/app/help/page.tsx`, wrap the existing `PageHeader` + `HelpOverviewGrid` in the shell's centered block. Replace the returned JSX:
 
 ```tsx
-  return (
-    <Box sx={{ maxWidth: HELP_BLOCK_MAX, mx: "auto" }}>
-      <PageHeader
-        breadcrumbs={[{ label: t("common.home"), href: "/" }, { label: t("help.title") }]}
-        title={t("help.title")}
-        subtitle={t("help.subtitle")}
-      />
-      <HelpOverviewGrid groups={groups} />
-    </Box>
-  );
+return (
+  <Box sx={{ maxWidth: HELP_BLOCK_MAX, mx: "auto" }}>
+    <PageHeader
+      breadcrumbs={[{ label: t("common.home"), href: "/" }, { label: t("help.title") }]}
+      title={t("help.title")}
+      subtitle={t("help.subtitle")}
+    />
+    <HelpOverviewGrid groups={groups} />
+  </Box>
+);
 ```
 
 Add the imports it needs:
@@ -2920,6 +3040,7 @@ git commit -m "feat(help): full-bleed documentation shell for /help"
 ### Task 13: Verify in the browser, then record the decision
 
 **Files:**
+
 - Modify: `docs/learning-platform-redesign.md` (Decision Log)
 
 - [ ] **Step 1: Run the app and look at it**

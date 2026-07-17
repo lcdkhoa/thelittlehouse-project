@@ -43,13 +43,7 @@ function user(overrides: Partial<Parameters<typeof UserActionsPanel>[0]["user"]>
 function renderPanel(props: Partial<Parameters<typeof UserActionsPanel>[0]> = {}) {
   return renderWithProviders(
     withSnackbar(
-      <UserActionsPanel
-        user={user()}
-        sessions={[]}
-        audit={[]}
-        isSelf={false}
-        {...props}
-      />,
+      <UserActionsPanel user={user()} sessions={[]} audit={[]} isSelf={false} {...props} />,
     ),
   );
 }
@@ -199,7 +193,12 @@ describe("UserActionsPanel", () => {
   it("renders audit log entries", () => {
     renderPanel({
       audit: [
-        { id: "a1", action: "ban", actorEmail: "admin@x.com", createdAt: "2026-01-01T10:00:00.000Z" },
+        {
+          id: "a1",
+          action: "ban",
+          actorEmail: "admin@x.com",
+          createdAt: "2026-01-01T10:00:00.000Z",
+        },
       ],
     });
     expect(screen.getByText("ban")).toBeInTheDocument();

@@ -101,7 +101,10 @@ describe("momoProvider.verifyReturn", () => {
 
 describe("momoProvider.createPayment", () => {
   const order = { orderCode: "ORDER123", planKey: "premium", interval: "MONTH", amount: 99000 };
-  const ctx = { ipnUrl: "https://app.test/api/payments/MOMO/ipn", returnUrl: "https://app.test/order" };
+  const ctx = {
+    ipnUrl: "https://app.test/api/payments/MOMO/ipn",
+    returnUrl: "https://app.test/order",
+  };
 
   it("returns the gateway payUrl as redirectUrl on success", async () => {
     const fetchMock = vi.fn(async () => ({
@@ -138,7 +141,10 @@ describe("momoProvider.createPayment", () => {
   });
 
   it("falls back to a generic message when the gateway response carries neither payUrl nor message", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ json: async () => ({}) })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ json: async () => ({}) })),
+    );
     try {
       await expect(momoProvider.createPayment(order as never, ctx)).rejects.toThrow(
         "MoMo create failed: no payUrl",

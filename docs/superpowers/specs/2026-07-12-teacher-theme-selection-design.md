@@ -72,11 +72,11 @@ New, code-owned, client-safe (pure data) — mirrors the `src/brands/` philosoph
 
 Two nested-subtree application points; everything else keeps the root host-brand theme.
 
-| Surface | Skin resolved from | Gate | Audience |
-|---|---|---|---|
-| `/teach/*` | current teacher's `themePreset` | actor tier has `customize_appearance` | the teacher |
-| `/courses/[slug]` overview + `/learn` | **course owner's** `themePreset` | owner `effectiveTier` has `customize_appearance` | everyone (incl. anon) |
-| header, catalog, `/account`, `/admin`, landing | host brand | — | everyone |
+| Surface                                        | Skin resolved from               | Gate                                             | Audience              |
+| ---------------------------------------------- | -------------------------------- | ------------------------------------------------ | --------------------- |
+| `/teach/*`                                     | current teacher's `themePreset`  | actor tier has `customize_appearance`            | the teacher           |
+| `/courses/[slug]` overview + `/learn`          | **course owner's** `themePreset` | owner `effectiveTier` has `customize_appearance` | everyone (incl. anon) |
+| header, catalog, `/account`, `/admin`, landing | host brand                       | —                                                | everyone              |
 
 Resolution rules (a pure helper, e.g. `resolveSkinId({ themePreset, tierOk, hostBrandId })`):
 
@@ -142,7 +142,7 @@ MUI's documented nested-provider scoping.
 
 - Body: `{ themePreset: ThemeId | null }`, validated with a zod schema in `validation.ts`.
 - `requirePermission(req, "update", "user", { ownerId })` (self only) + `requireFeature(req,
-  customize_appearance)` on the **actor** (skipped when clearing to `null` — reverting is never gated,
+customize_appearance)` on the **actor** (skipped when clearing to `null` — reverting is never gated,
   matching the `module_access_lock` "clearing is never gated" convention).
 - Writes `User.themePreset`; returns the updated value via `jsonOk`. `runtime="nodejs"`,
   `dynamic="force-dynamic"`. Errors via `handleApiError`.

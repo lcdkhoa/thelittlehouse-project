@@ -67,12 +67,7 @@ function mockFetchSequence(handlers: Record<string, () => unknown>) {
 function renderRunner(props: Partial<Parameters<typeof QuizRunner>[0]> = {}) {
   return renderWithProviders(
     <QuizTimerProvider>
-      <QuizRunner
-        lessonId="lesson1"
-        isAuthenticated={true}
-        preview={false}
-        {...props}
-      />
+      <QuizRunner lessonId="lesson1" isAuthenticated={true} preview={false} {...props} />
     </QuizTimerProvider>,
   );
 }
@@ -140,9 +135,7 @@ describe("QuizRunner", () => {
     });
     renderRunner({ isAuthenticated: false });
     await screen.findByText("Option A");
-    expect(
-      screen.getByText("Sign in to take the quiz and save your results."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Sign in to take the quiz and save your results.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
   });
 

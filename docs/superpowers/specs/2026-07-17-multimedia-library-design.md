@@ -12,13 +12,13 @@ This spec covers **Phase 1**. Phase 2 (images: reuse tab, replace, Cloudinary ba
 
 ## 2. What exists today (verified 2026-07-17)
 
-| | Video | Audio | Image |
-| --- | --- | --- | --- |
-| Host | Bunny Stream | Cloudflare R2 | **Cloudinary** |
-| Upload route | `POST /api/media/video/create` (+ direct TUS) | `POST /api/media/audio-upload-url` (presigned PUT) | `POST /api/media/upload-image` (server-side) |
-| Recorded anywhere? | **No** | **No** | **No** |
-| Deletable in code? | `deleteBunnyVideo` ✅ | `deleteObject` ✅ | **No delete code exists** ❌ |
-| Referenced from | `Lesson.bunnyVideoId` | `Lesson.audioUrl`, `Question/QuestionOption.mediaUrl`, `BankQuestion/BankQuestionOption.mediaUrl` | all of the audio ones **plus** `Course.coverImage`, `CourseSetting.bgImage`, `User.image`, `DiscussionMessage`, **and images embedded in block JSON on R2** |
+|                    | Video                                         | Audio                                                                                             | Image                                                                                                                                                       |
+| ------------------ | --------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host               | Bunny Stream                                  | Cloudflare R2                                                                                     | **Cloudinary**                                                                                                                                              |
+| Upload route       | `POST /api/media/video/create` (+ direct TUS) | `POST /api/media/audio-upload-url` (presigned PUT)                                                | `POST /api/media/upload-image` (server-side)                                                                                                                |
+| Recorded anywhere? | **No**                                        | **No**                                                                                            | **No**                                                                                                                                                      |
+| Deletable in code? | `deleteBunnyVideo` ✅                         | `deleteObject` ✅                                                                                 | **No delete code exists** ❌                                                                                                                                |
+| Referenced from    | `Lesson.bunnyVideoId`                         | `Lesson.audioUrl`, `Question/QuestionOption.mediaUrl`, `BankQuestion/BankQuestionOption.mediaUrl` | all of the audio ones **plus** `Course.coverImage`, `CourseSetting.bgImage`, `User.image`, `DiscussionMessage`, **and images embedded in block JSON on R2** |
 
 Three consequences drive the design:
 
@@ -107,11 +107,11 @@ Relations: `owner`/`uploadedBy` → `User` (`onDelete: SetNull`, so deleting a u
 
 ## 5. Lifecycle — every upload registers
 
-| Kind | Row created | Completed |
-| --- | --- | --- |
-| Video | `POST /api/media/video/create` (it already validates `size`) → `UPLOADING` | dialog polls Bunny → `PATCH` → `READY` + `durationSec` |
-| Audio | `POST /api/media/audio-upload-url` (already validates `size`) → `UPLOADING` | client PUT succeeds → `PATCH` → `READY` |
-| Image | `POST /api/media/upload-image` runs server-side and knows everything → `READY` immediately (with `width`/`height`/`sizeBytes`/`providerKey`) | — |
+| Kind  | Row created                                                                                                                                  | Completed                                              |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Video | `POST /api/media/video/create` (it already validates `size`) → `UPLOADING`                                                                   | dialog polls Bunny → `PATCH` → `READY` + `durationSec` |
+| Audio | `POST /api/media/audio-upload-url` (already validates `size`) → `UPLOADING`                                                                  | client PUT succeeds → `PATCH` → `READY`                |
+| Image | `POST /api/media/upload-image` runs server-side and knows everything → `READY` immediately (with `width`/`height`/`sizeBytes`/`providerKey`) | —                                                      |
 
 `name` defaults to the uploaded file name; the teacher can rename it later.
 
@@ -123,10 +123,10 @@ An abandoned upload leaves a row stuck at `UPLOADING`, which **shows up in the m
 
 **Video and audio: exact.** For a page of assets, one scoped `groupBy` per reference column:
 
-| Asset kind | Counted from |
-| --- | --- |
-| VIDEO | `Lesson.bunnyVideoId` |
-| AUDIO | `Lesson.audioUrl`, `Question.mediaUrl`, `QuestionOption.mediaUrl`, `BankQuestion.mediaUrl`, `BankQuestionOption.mediaUrl` |
+| Asset kind | Counted from                                                                                                              |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------- |
+| VIDEO      | `Lesson.bunnyVideoId`                                                                                                     |
+| AUDIO      | `Lesson.audioUrl`, `Question.mediaUrl`, `QuestionOption.mediaUrl`, `BankQuestion.mediaUrl`, `BankQuestionOption.mediaUrl` |
 
 **Images: not computed in Phase 1.** The UI shows `Không xác định` — never `Chưa dùng` — because an image can be embedded in block JSON that SQL cannot read. Claiming "unused" there would be a confident lie that gets a lesson broken. Delete warns accordingly (§7).
 
@@ -151,7 +151,7 @@ Server, in one transaction, in this order:
 
 1. **Validate:** both assets exist, same `kind`, `B.status = READY`, requester owns both (or is admin). Reject `kind = IMAGE` (Phase 2).
 2. **Re-point every reference** from A's old identity to B's values: `Lesson.bunnyVideoId` + `videoUrl`, `Lesson.audioUrl`, and the four quiz/bank `mediaUrl` columns. (Reference columns carry no unique constraint, so this is safe to do first.)
-3. **Delete B's row.** This must happen *before* step 4: `bunnyVideoId` and `url` are `@unique`, so B has to release those values before A can take them.
+3. **Delete B's row.** This must happen _before_ step 4: `bunnyVideoId` and `url` are `@unique`, so B has to release those values before A can take them.
 4. **Copy B's provider fields onto A** (`bunnyVideoId`, `url`, `providerKey`, `sizeBytes`, `durationSec`). A keeps its `id`, `name`, `description`, `createdAt`; `updatedAt` bumps.
 
 After commit, delete A's **old** bits from the provider (best-effort).
@@ -171,14 +171,14 @@ After commit, delete A's **old** bits from the provider (best-effort).
 - Empty state via `ModernEmptyState`. Every string through i18n (vi + en).
 - Nav: a `/teach` entry alongside the existing teacher surfaces.
 
-| Route | Purpose |
-| --- | --- |
-| `GET /api/media/assets` | List: pagination, filters, usage counts (§6) |
-| `GET /api/media/assets/[id]` | Detail + `findUsage` |
-| `PATCH /api/media/assets/[id]` | Edit `name` / `description` |
-| `DELETE /api/media/assets/[id]?force=1` | Delete (§7) |
-| `POST /api/media/assets/[id]/replace` | Replace bits (§8) |
-| ~~`GET /api/media/video/library`~~ | **Deleted** — `VideoLibraryPicker` moves to `GET /api/media/assets?kind=VIDEO&status=READY` |
+| Route                                   | Purpose                                                                                     |
+| --------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `GET /api/media/assets`                 | List: pagination, filters, usage counts (§6)                                                |
+| `GET /api/media/assets/[id]`            | Detail + `findUsage`                                                                        |
+| `PATCH /api/media/assets/[id]`          | Edit `name` / `description`                                                                 |
+| `DELETE /api/media/assets/[id]?force=1` | Delete (§7)                                                                                 |
+| `POST /api/media/assets/[id]/replace`   | Replace bits (§8)                                                                           |
+| ~~`GET /api/media/video/library`~~      | **Deleted** — `VideoLibraryPicker` moves to `GET /api/media/assets?kind=VIDEO&status=READY` |
 
 All routes: `runtime="nodejs"`, `dynamic="force-dynamic"`, `jsonOk`/`jsonError`/`handleApiError`, zod validation, `requireAuth` + owner scoping with admin bypass.
 
@@ -232,11 +232,11 @@ Because every new upload registers itself (§5), this script is a one-time recon
 
 This epic ships first, so it takes **D-198** and the QA sweep becomes **D-199** (`docs/superpowers/plans/2026-07-17-qa-media-authoring-fixes.md` must be renumbered).
 
-| QA task | Fate |
-| --- | --- |
+| QA task                                 | Fate                                                                                              |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | #4 (M2 — reuse carried a fake duration) | **Shrinks** — the asset carries a real `durationSec`; the fix becomes "read it from the registry" |
-| #10 (L4 — library dedupe / `take: 300`) | **Deleted** — one row per asset; there is nothing to dedupe, and the route is gone |
-| #1, #2, #3, #5, #6, #7, #8, #9 | **Unchanged** — independent of this epic |
+| #10 (L4 — library dedupe / `take: 300`) | **Deleted** — one row per asset; there is nothing to dedupe, and the route is gone                |
+| #1, #2, #3, #5, #6, #7, #8, #9          | **Unchanged** — independent of this epic                                                          |
 
 ## 16. Known risks
 

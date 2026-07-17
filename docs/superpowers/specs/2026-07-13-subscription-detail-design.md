@@ -51,13 +51,13 @@ tierStartedAt DateTime?   // start of the CURRENT subscription period; null on f
 
 Write points — one rule, applied everywhere a tier changes:
 
-| Where                                                | `tierStartedAt`                             |
-| ---------------------------------------------------- | ------------------------------------------- |
-| `applySubscriptionForOrder` — `GRANT` / `UPGRADE`     | `now` (a new period begins)                 |
-| `applySubscriptionForOrder` — `RENEW`                 | unchanged (period continues; `?? now`)      |
-| `downgradeByCredit`                                   | `now` (new plan, new period)                |
-| `expireDueSubscriptions`                              | `null` (alongside `tier = free`)            |
-| new admin grant (§4)                                  | same rule as above, keyed off `eventType`   |
+| Where                                             | `tierStartedAt`                           |
+| ------------------------------------------------- | ----------------------------------------- |
+| `applySubscriptionForOrder` — `GRANT` / `UPGRADE` | `now` (a new period begins)               |
+| `applySubscriptionForOrder` — `RENEW`             | unchanged (period continues; `?? now`)    |
+| `downgradeByCredit`                               | `now` (new plan, new period)              |
+| `expireDueSubscriptions`                          | `null` (alongside `tier = free`)          |
+| new admin grant (§4)                              | same rule as above, keyed off `eventType` |
 
 The RENEW case keeps the original start on purpose: the progress meter should span the whole
 accumulated period, not restart at each renewal.

@@ -70,7 +70,10 @@ describe("SubmissionsManager", () => {
   it("shows the empty state when there are no submissions", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: { submissions: [] } }) })),
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: true, data: { submissions: [] } }),
+      })),
     );
     renderManager();
     expect(await screen.findByText("No students have submitted yet.")).toBeInTheDocument();

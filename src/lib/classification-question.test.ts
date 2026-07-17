@@ -67,9 +67,7 @@ describe("stripClassification", () => {
   it("keeps media on a media-only card and omits text when absent", () => {
     const withMedia: ClassificationData = {
       categories: DATA.categories,
-      cards: [
-        { id: "m1", categoryId: "b1", mediaUrl: "https://x/i.png", mediaKind: "IMAGE" },
-      ],
+      cards: [{ id: "m1", categoryId: "b1", mediaUrl: "https://x/i.png", mediaKind: "IMAGE" }],
       partialCredit: true,
     };
     const pub = stripClassification(withMedia);

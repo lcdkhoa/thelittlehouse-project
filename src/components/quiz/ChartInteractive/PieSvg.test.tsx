@@ -130,8 +130,7 @@ describe("PieSvg", () => {
       <PieSvg {...common} parts={parts()} editable onMatrix={onMatrix} expected={null} />,
     );
     const svg = container.querySelector("svg") as SVGSVGElement;
-    svg.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, width: 260, height: 260 }) as DOMRect;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 260, height: 260 }) as DOMRect;
     const handle = container.querySelector('[role="slider"]') as SVGGElement;
     (handle as unknown as { setPointerCapture?: () => void }).setPointerCapture = vi.fn();
     handle.dispatchEvent(
