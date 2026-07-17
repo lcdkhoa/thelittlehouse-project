@@ -60,7 +60,10 @@ beforeEach(() => {
     planKey: "free",
   } as unknown as ReturnType<typeof useEntitlements>);
   getSession.mockResolvedValue({ data: null, error: null });
-  vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ success: true, data: {} })));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => jsonResponse({ success: true, data: {} })),
+  );
 });
 
 afterEach(() => {
@@ -104,10 +107,7 @@ describe("ProfileSection", () => {
     await u.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => {
-      expect(fetch).not.toHaveBeenCalledWith(
-        "/api/account/profile",
-        expect.anything(),
-      );
+      expect(fetch).not.toHaveBeenCalledWith("/api/account/profile", expect.anything());
     });
   });
 
@@ -118,10 +118,7 @@ describe("ProfileSection", () => {
     await u.click(screen.getByRole("button", { name: /^save$/i }));
 
     await waitFor(() => {
-      expect(fetch).not.toHaveBeenCalledWith(
-        "/api/account/profile",
-        expect.anything(),
-      );
+      expect(fetch).not.toHaveBeenCalledWith("/api/account/profile", expect.anything());
     });
   });
 
@@ -155,6 +152,32 @@ describe("ProfileSection", () => {
     expect(await screen.findByText("Username is already taken.")).toBeInTheDocument();
   });
 
+  it("does not claim a valid username is too short when the server rejects it", async () => {
+    const u = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({
+          success: false,
+          error: "Validation failed",
+          details: { properties: { username: { errors: ["Invalid input"] } } },
+        }),
+      })),
+    );
+    renderProfile();
+
+    // 8 characters, all legal — the client is happy, so this reaches the server.
+    await u.type(screen.getByLabelText(/username/i), "goodname");
+    await u.click(screen.getByRole("button", { name: /^save$/i }));
+
+    // The old map answered every server username issue with "at least 3
+    // characters" — nonsense for an 8-character name (D-199).
+    expect(await screen.findByText("Invalid data.")).toBeInTheDocument();
+    expect(screen.queryByText("Username must be at least 3 characters.")).not.toBeInTheDocument();
+  });
+
   it("uploads an avatar successfully", async () => {
     (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       jsonResponse({ success: true, data: { url: "https://cdn/avatar.png" } }),
@@ -183,9 +206,6 @@ describe("ProfileSection", () => {
     const input = document.querySelector('input[type="file"]') as HTMLInputElement;
     await u.upload(input, bigFile);
 
-    expect(fetch).not.toHaveBeenCalledWith(
-      "/api/account/avatar",
-      expect.anything(),
-    );
+    expect(fetch).not.toHaveBeenCalledWith("/api/account/avatar", expect.anything());
   });
 });

@@ -286,6 +286,16 @@ export const FEATURE_REGISTRY = {
     options: ["1080p", "4k"] as const,
     category: FeatureCategory.Authoring,
   },
+  // Total storage (MB) a teacher's uploaded media (video+audio+image) may occupy
+  // across Bunny/R2/Cloudinary (D-198). Summed from MediaAsset.sizeBytes on the
+  // OWNER's tier; enforced at every upload route. free 200 / premium 5000 / ultra 50000.
+  storage_max_mb: {
+    key: "storage_max_mb",
+    type: "number",
+    default: 200,
+    unit: "MB",
+    category: FeatureCategory.Authoring,
+  },
 } as const satisfies Record<string, FeatureDef>;
 
 export type FeatureKey = keyof typeof FEATURE_REGISTRY;

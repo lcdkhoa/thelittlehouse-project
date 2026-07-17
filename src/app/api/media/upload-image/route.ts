@@ -2,6 +2,8 @@ import { v2 as cloudinary } from "cloudinary";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
+import { createMediaAsset, resolveOwnerId } from "@/lib/media-assets";
+import { assertStorageWithin } from "@/lib/media-storage";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,6 +32,13 @@ export async function POST(req: NextRequest) {
     const MAX_BYTES = 5 * 1024 * 1024;
     if (file.size > MAX_BYTES) return jsonError(413, "Image must be 5 MB or smaller");
 
+    // Total-storage quota (D-198). Image uploads carry no courseId, so the owner
+    // is the actor (spec §5 "Known gap"); admin bypasses.
+    if (user.role !== "admin") {
+      const ownerId = await resolveOwnerId(user, null);
+      await assertStorageWithin({ ownerId, ownerTier: user.tier, addBytes: file.size });
+    }
+
     const buffer = Buffer.from(await file.arrayBuffer());
     const dataURI = `data:${file.type};base64,${buffer.toString("base64")}`;
 
@@ -38,6 +47,23 @@ export async function POST(req: NextRequest) {
       resource_type: "image",
       public_id: `${Date.now()}-${file.name.replace(/\.[^/.]+$/, "").replace(/\s+/g, "-")}`,
       overwrite: false,
+    });
+
+    // Register the upload (READY — server-side upload knows all fields). The
+    // Cloudinary public_id is finally persisted (providerKey) so the image is
+    // deletable — the first delete path for images (D-198).
+    await createMediaAsset({
+      kind: "IMAGE",
+      provider: "CLOUDINARY",
+      url: result.secure_url,
+      providerKey: result.public_id,
+      name: file.name,
+      sizeBytes: file.size,
+      width: result.width,
+      height: result.height,
+      status: "READY",
+      actor: user,
+      courseId: null,
     });
 
     return jsonOk({

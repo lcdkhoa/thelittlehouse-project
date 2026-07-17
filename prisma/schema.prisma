@@ -30,63 +30,66 @@ datasource db {
 // privileged and never self-assignable. See docs/auth.md.
 
 model User {
-  id            String    @id @default(cuid())
-  name          String
-  email         String    @unique
-  emailVerified Boolean   @default(false)
-  image         String?
-  username      String?   @unique
-  phone         String?
-  dateOfBirth   DateTime?
-  gender        String?   // "male" | "female" | "other"
+  id                     String                  @id @default(cuid())
+  name                   String
+  email                  String                  @unique
+  emailVerified          Boolean                 @default(false)
+  image                  String?
+  username               String?                 @unique
+  phone                  String?
+  dateOfBirth            DateTime?
+  gender                 String? // "male" | "female" | "other"
   // Public instructor intro shown on /instructor/[id] (D-147). Editing UI in
   // /account is deferred; never expose email alongside it.
-  bio           String?
-  role          String?   @default("student")
+  bio                    String?
+  role                   String?                 @default("student")
   // Subscription tier — drives the active-device limit (free=2, premium=5).
   // Set manually for now (no billing yet). See src/lib/device-limit.ts.
-  tier          String?   @default("free")
+  tier                   String?                 @default("free")
   // White-label brand the account signed up under (D-154); null = default
   // brand. Set server-side from the validated request host — never client input.
-  brandId       String?   @map("brand_id")
+  brandId                String?                 @map("brand_id")
   // Chosen visual theme skin (D-175); null = follow the platform (host brand).
   // Set server-side from a validated theme id — never trust raw client input.
-  themePreset   String?   @map("theme_preset")
-  tierExpiresAt     DateTime?   // when the paid tier expires; null = free / never
-  tierStartedAt     DateTime?   // start of the CURRENT paid period; null = free. Powers the account progress meter and traces upgrade/downgrade history.
-  expiryReminderFor DateTime?   // expiry date a 7-day reminder was already sent for (dedupe)
-  banned        Boolean?  @default(false)
-  banReason     String?
-  banExpires    DateTime?
-  accounts      Account[]
-  sessions      Session[]
-  courses       Course[]
-  enrollments   Enrollment[]
-  progress      LessonProgress[]
-  quizAttempts  QuizAttempt[]
-  submissions   Submission[]
-  bankQuestions BankQuestion[]
-  messages      DiscussionMessage[]
-  unlocks       ModuleUnlock[]
-  courseSettings CourseSetting[]
-  notifications  Notification[]          @relation("NotificationRecipient")
-  notificationReceipts NotificationReceipt[]
+  themePreset            String?                 @map("theme_preset")
+  tierExpiresAt          DateTime? // when the paid tier expires; null = free / never
+  tierStartedAt          DateTime? // start of the CURRENT paid period; null = free. Powers the account progress meter and traces upgrade/downgrade history.
+  expiryReminderFor      DateTime? // expiry date a 7-day reminder was already sent for (dedupe)
+  banned                 Boolean?                @default(false)
+  banReason              String?
+  banExpires             DateTime?
+  accounts               Account[]
+  sessions               Session[]
+  courses                Course[]
+  enrollments            Enrollment[]
+  progress               LessonProgress[]
+  quizAttempts           QuizAttempt[]
+  submissions            Submission[]
+  bankQuestions          BankQuestion[]
+  messages               DiscussionMessage[]
+  unlocks                ModuleUnlock[]
+  courseSettings         CourseSetting[]
+  notifications          Notification[]          @relation("NotificationRecipient")
+  notificationReceipts   NotificationReceipt[]
   notificationPreference NotificationPreference?
-  orders            Order[]
-  subscriptionEvents SubscriptionEvent[]
-  certificates  Certificate[]
-  courseFavorites CourseFavorite[]
+  orders                 Order[]
+  subscriptionEvents     SubscriptionEvent[]
+  certificates           Certificate[]
+  courseFavorites        CourseFavorite[]
   // Phase 13b: co-teaching (trợ giảng) memberships + invites I sent.
-  coTeaching        CourseTeacher[] @relation("CoTeacherMember")
-  coTeacherInvites  CourseTeacher[] @relation("CoTeacherInviter")
+  coTeaching             CourseTeacher[]         @relation("CoTeacherMember")
+  coTeacherInvites       CourseTeacher[]         @relation("CoTeacherInviter")
   // Phase 13c: live sessions I created.
-  liveSessions      LiveSession[]
+  liveSessions           LiveSession[]
   // Notes & highlights the learner took while studying (D-145).
-  lessonNotes       LessonNote[]
+  lessonNotes            LessonNote[]
   // Series (chuyên đề) this teacher owns (D-147).
-  series            CourseSeries[]
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  series                 CourseSeries[]
+  // Uploaded media assets (D-198): owned (quota) vs merely uploaded.
+  mediaAssetsOwned       MediaAsset[]            @relation("MediaAssetOwner")
+  mediaAssetsUploaded    MediaAsset[]            @relation("MediaAssetUploader")
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
 
   @@index([tierExpiresAt]) // daily subscription cron scans due/expiring paid users
   @@map("users")
@@ -101,11 +104,11 @@ model User {
 
 model Plan {
   id          String        @id @default(cuid())
-  key         String        @unique          // "free" | "premium" | "ultra"
+  key         String        @unique // "free" | "premium" | "ultra"
   name        String
-  rank        Int                            // 0/1/2 — picks cheapest plan that unlocks a feature
+  rank        Int // 0/1/2 — picks cheapest plan that unlocks a feature
   description String?
-  priceAmount Int?                           // VNĐ; null = free
+  priceAmount Int? // VNĐ; null = free
   badge       String?
   order       Int           @default(0)
   isActive    Boolean       @default(true)
@@ -113,25 +116,27 @@ model Plan {
   prices      PlanPrice[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
+
   @@map("plans")
   @@schema("littlehouse")
 }
 
 model Feature {
   id          String        @id @default(cuid())
-  key         String        @unique          // stable, referenced by code (FEATURES const)
+  key         String        @unique // stable, referenced by code (FEATURES const)
   name        String
   description String?
   icon        String?
   category    String?
   order       Int           @default(0)
-  enabled     Boolean       @default(true)   // global soft-disable (locks for ALL plans)
+  enabled     Boolean       @default(true) // global soft-disable (locks for ALL plans)
   valueType   String        @default("boolean") // "boolean" | "number" | "enum"
-  enumOptions String[]      @default([])      // enum only: admin-editable allowed values
-  unit        String?                          // number only: display unit on /pricing
+  enumOptions String[]      @default([]) // enum only: admin-editable allowed values
+  unit        String? // number only: display unit on /pricing
   plans       PlanFeature[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
+
   @@map("features")
   @@schema("littlehouse")
 }
@@ -141,9 +146,10 @@ model PlanFeature {
   planId    String
   featureId String
   enabled   Boolean @default(true)
-  value     String?                            // number/enum per-plan value; null for boolean
+  value     String? // number/enum per-plan value; null for boolean
   plan      Plan    @relation(fields: [planId], references: [id], onDelete: Cascade)
   feature   Feature @relation(fields: [featureId], references: [id], onDelete: Cascade)
+
   @@unique([planId, featureId])
   @@index([featureId])
   @@map("plan_features")
@@ -156,12 +162,13 @@ model PlanPrice {
   id        String   @id @default(cuid())
   planId    String
   plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
-  interval  String                          // "MONTH" | "YEAR"
-  amount    Int                             // VND
+  interval  String // "MONTH" | "YEAR"
+  amount    Int // VND
   currency  String   @default("VND")
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
   @@unique([planId, interval])
   @@map("plan_prices")
   @@schema("littlehouse")
@@ -173,24 +180,25 @@ model PlanPrice {
 // stacking, best-for-buyer wins). Pure math lives in src/lib/discount-core.ts.
 model Discount {
   id                    String    @id @default(cuid())
-  kind                  String    @default("CODE")   // "CODE" | "AUTO"
-  code                  String?   @unique            // CODE only; stored UPPERCASE
-  name                  String                       // internal label (admin list)
-  type                  String                       // "PERCENT" | "FIXED"
-  value                 Int                          // PERCENT: 1–99; FIXED: VND
-  maxDiscountAmount     Int?                         // PERCENT only: cap on the VND reduction
-  minOrderAmount        Int?                         // minimum order total to qualify
-  planKeys              String[]  @default([])       // empty = all plans
-  intervals             String[]  @default([])       // empty = all intervals ("MONTH"/"YEAR")
+  kind                  String    @default("CODE") // "CODE" | "AUTO"
+  code                  String?   @unique // CODE only; stored UPPERCASE
+  name                  String // internal label (admin list)
+  type                  String // "PERCENT" | "FIXED"
+  value                 Int // PERCENT: 1–99; FIXED: VND
+  maxDiscountAmount     Int? // PERCENT only: cap on the VND reduction
+  minOrderAmount        Int? // minimum order total to qualify
+  planKeys              String[]  @default([]) // empty = all plans
+  intervals             String[]  @default([]) // empty = all intervals ("MONTH"/"YEAR")
   startsAt              DateTime?
   endsAt                DateTime?
-  maxRedemptions        Int?                         // total cap; null = unlimited
-  maxRedemptionsPerUser Int?                         // per-buyer cap; null = unlimited
-  redemptionCount       Int       @default(0)        // consumed at PENDING→PAID (applySubscriptionForOrder)
-  isActive              Boolean   @default(true)     // soft-disable; hard delete blocked once referenced
+  maxRedemptions        Int? // total cap; null = unlimited
+  maxRedemptionsPerUser Int? // per-buyer cap; null = unlimited
+  redemptionCount       Int       @default(0) // consumed at PENDING→PAID (applySubscriptionForOrder)
+  isActive              Boolean   @default(true) // soft-disable; hard delete blocked once referenced
   orders                Order[]
   createdAt             DateTime  @default(now())
   updatedAt             DateTime  @updatedAt
+
   @@index([isActive])
   @@map("discounts")
   @@schema("littlehouse")
@@ -198,29 +206,30 @@ model Discount {
 
 // One purchase attempt. State machine: PENDING → PAID | FAILED | EXPIRED | CANCELED.
 model Order {
-  id            String    @id @default(cuid())
-  orderCode     String    @unique           // our ref → vnp_TxnRef / momo orderId
-  userId        String
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  planKey       String
-  interval      String                       // "MONTH" | "YEAR"
-  amount        Int                           // VND, server-computed snapshot — FINAL payable (post-discount)
-  currency      String    @default("VND")
+  id             String    @id @default(cuid())
+  orderCode      String    @unique // our ref → vnp_TxnRef / momo orderId
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planKey        String
+  interval       String // "MONTH" | "YEAR"
+  amount         Int // VND, server-computed snapshot — FINAL payable (post-discount)
+  currency       String    @default("VND")
   // Discount snapshot (D-153): frozen at checkout so later edits to the Discount
   // never rewrite order history. amount = originalAmount − discountAmount.
   discountId     String?
   discount       Discount? @relation(fields: [discountId], references: [id], onDelete: SetNull)
-  originalAmount Int?                          // pre-discount price; null = no discount
+  originalAmount Int? // pre-discount price; null = no discount
   discountAmount Int       @default(0)
-  provider      String                        // "MOMO" | "VNPAY" | "VIETQR"
-  status        String    @default("PENDING")
-  gatewayTxnRef String?
-  rawPayload    Json?
-  paidAt        DateTime?
-  appliedAt     DateTime?                      // set when tier granted — guards double-apply
-  expiresAt     DateTime?                      // gateway payment-link TTL (~15 min); null = no auto-expiry (VietQR manual transfer, D-114/D-117)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  provider       String // "MOMO" | "VNPAY" | "VIETQR"
+  status         String    @default("PENDING")
+  gatewayTxnRef  String?
+  rawPayload     Json?
+  paidAt         DateTime?
+  appliedAt      DateTime? // set when tier granted — guards double-apply
+  expiresAt      DateTime? // gateway payment-link TTL (~15 min); null = no auto-expiry (VietQR manual transfer, D-114/D-117)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
   @@index([userId])
   @@index([status])
   @@index([createdAt]) // admin orders list orders by createdAt desc
@@ -230,16 +239,17 @@ model Order {
 
 // Audit log of every tier/expiry change — including downgrades (which have no Order).
 model SubscriptionEvent {
-  id            String   @id @default(cuid())
+  id            String    @id @default(cuid())
   userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type          String                         // GRANT | RENEW | UPGRADE | DOWNGRADE | EXPIRE | ADMIN
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type          String // GRANT | RENEW | UPGRADE | DOWNGRADE | EXPIRE | ADMIN
   fromTier      String?
   toTier        String?
   fromExpiresAt DateTime?
   toExpiresAt   DateTime?
   orderId       String?
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
+
   @@index([userId])
   @@map("subscription_events")
   @@schema("littlehouse")
@@ -430,51 +440,52 @@ model CourseSeries {
 }
 
 model Course {
-  id          String       @id @default(cuid())
-  slug        String       @unique
-  title       String
-  excerpt     String
-  description String?
+  id            String               @id @default(cuid())
+  slug          String               @unique
+  title         String
+  excerpt       String
+  description   String?
   // "Bạn sẽ học được gì" bullets on the overview page (D-147); empty = hidden.
-  outcomes    String[]     @default([])
-  coverImage  String?
+  outcomes      String[]             @default([])
+  coverImage    String?
   // Focal point for the cover image as a CSS background/object-position
   // ("x% y%"), set via the editor's drag-to-reposition control. null = center.
   coverPosition String?
   // Subject classification (lĩnh vực). FK to the controlled `Category` table; null = uncategorized.
   // Replaces the old free-text `category` string (see Decision Log D-96).
-  categoryId  String?
-  category    Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryId    String?
+  category      Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   // Level / target audience (cấp học) — orthogonal axis to `category`.
-  level       CourseLevel  @default(MOI_CAP)
-  tags        String[]     @default([])
+  level         CourseLevel          @default(MOI_CAP)
+  tags          String[]             @default([])
   // Per-course brand accent chosen by the teacher (plan-gated: customize_appearance).
   // One of the whitelisted keys in src/configs/course-accents.ts; null = brand default.
-  accentKey   String?
-  visibility  Visibility   @default(DRAFT)
-  sortOrder   Int          @default(0)
+  accentKey     String?
+  visibility    Visibility           @default(DRAFT)
+  sortOrder     Int                  @default(0)
   // Series membership (D-147). Assignment is owner-only; order sorts the
   // series' "Khóa học" tab.
-  seriesId    String?
-  series      CourseSeries? @relation(fields: [seriesId], references: [id], onDelete: SetNull)
-  seriesOrder Int          @default(0)
-  ownerId     String?
-  owner       User?        @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  modules     Module[]
-  enrollments Enrollment[]
-  invites     CourseInvite[]
-  settings    CourseSetting[]
-  certConfig   CourseCertConfig?
+  seriesId      String?
+  series        CourseSeries?        @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  seriesOrder   Int                  @default(0)
+  ownerId       String?
+  owner         User?                @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  modules       Module[]
+  enrollments   Enrollment[]
+  invites       CourseInvite[]
+  settings      CourseSetting[]
+  certConfig    CourseCertConfig?
   proctorConfig CourseProctorConfig?
-  certificates Certificate[]
-  favorites   CourseFavorite[]
+  certificates  Certificate[]
+  favorites     CourseFavorite[]
   // Phase 13: class & communication.
   notifications Notification[]
-  teachers     CourseTeacher[]
-  liveSessions LiveSession[]
-  lessonNotes  LessonNote[]
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  teachers      CourseTeacher[]
+  liveSessions  LiveSession[]
+  lessonNotes   LessonNote[]
+  mediaAssets   MediaAsset[]
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
 
   @@index([ownerId])
   @@index([categoryId])
@@ -640,7 +651,7 @@ model CourseCertConfig {
   // Custom upload (Phase B)
   uploadKey    String?
   uploadType   String? // "image" | "pdf"
-  anchors      Json?   // [{ field, x, y, fontSize, color, align, font }] normalized 0..1
+  anchors      Json? // [{ field, x, y, fontSize, color, align, font }] normalized 0..1
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -650,22 +661,22 @@ model CourseCertConfig {
 
 // An issued certificate — an immutable snapshot for download + public verify.
 model Certificate {
-  id          String    @id @default(cuid())
-  code        String    @unique // public credential code, e.g. LH-7K3D-9QX2
-  userId      String
-  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  courseId    String
-  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  id                 String                  @id @default(cuid())
+  code               String                  @unique // public credential code, e.g. LH-7K3D-9QX2
+  userId             String
+  user               User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId           String
+  course             Course                  @relation(fields: [courseId], references: [id], onDelete: Cascade)
   // Snapshots frozen at issue time.
-  studentName String
-  courseTitle String
-  issuerName  String?
-  language    String    @default("vi")
-  fileKey     String // R2 object key of the PDF
-  issuedAt    DateTime  @default(now())
-  revoked     Boolean   @default(false)
-  revokedAt   DateTime?
-  revokedById String?
+  studentName        String
+  courseTitle        String
+  issuerName         String?
+  language           String                  @default("vi")
+  fileKey            String // R2 object key of the PDF
+  issuedAt           DateTime                @default(now())
+  revoked            Boolean                 @default(false)
+  revokedAt          DateTime?
+  revokedById        String?
   revocationRequests CertRevocationRequest[]
 
   @@unique([userId, courseId])
@@ -717,27 +728,27 @@ model Module {
 }
 
 model Lesson {
-  id               String              @id @default(cuid())
-  moduleId         String
-  module           Module              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  id                  String              @id @default(cuid())
+  moduleId            String
+  module              Module              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
   // Optional sub-module (lesson group) within the module. null = ungrouped
   // (renders directly under the module). Deleting a section moves its lessons
   // back to ungrouped (SetNull), it does not delete them.
-  sectionId        String?
-  section          Section?            @relation(fields: [sectionId], references: [id], onDelete: SetNull)
-  title            String
-  type             LessonType          @default(READING)
-  sortOrder        Int                 @default(0)
-  optional         Boolean             @default(false)
-  estimatedMinutes Int?
+  sectionId           String?
+  section             Section?            @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  title               String
+  type                LessonType          @default(READING)
+  sortOrder           Int                 @default(0)
+  optional            Boolean             @default(false)
+  estimatedMinutes    Int?
   // VIDEO lessons: external/uploaded URL. READING bodies live in R2 (block JSON).
-  videoUrl         String?
+  videoUrl            String?
   // VIDEO lessons uploaded to Bunny Stream: the Bunny video GUID. Used to poll
   // encoding status, delete the video on cleanup, and (future) request captions.
   // Null for YouTube/Vimeo/direct-file videos and non-VIDEO lessons (D-193).
-  bunnyVideoId     String?
+  bunnyVideoId        String?
   // AUDIO lessons: R2 public URL (uploaded) or external direct-file URL (.mp3…).
-  audioUrl         String?
+  audioUrl            String?
   // ── Completion criteria (configurable per lesson) ──
   // How the lesson is marked complete. Valid values depend on `type`:
   //   READING:    MANUAL | SCROLL_END | MIN_TIME
@@ -747,25 +758,96 @@ model Lesson {
   //   DISCUSSION: MANUAL
   //   ASSIGNMENT: SUBMIT_ASSIGNMENT (complete once a submission exists — grading
   //               does not gate completion in v1; see Phase 11 / D-135)
-  completionRule      String   @default("MANUAL")
+  completionRule      String              @default("MANUAL")
   // Threshold for the rule: WATCH_END = percent of the video (1–100);
   // MIN_TIME = seconds of dwell time. null = use the per-rule default.
   completionThreshold Int?
   // true = required (bắt buộc): the learner can't mark complete until the rule
   // is met. false = soft target (tùy chọn): manual completion always allowed.
-  completionEnforced  Boolean  @default(true)
-  quiz             Quiz?
-  assignment       Assignment?
-  progress         LessonProgress[]
-  quizAttempts     QuizAttempt[]
-  messages         DiscussionMessage[]
-  notes            LessonNote[]
-  createdAt        DateTime            @default(now())
-  updatedAt        DateTime            @updatedAt
+  completionEnforced  Boolean             @default(true)
+  quiz                Quiz?
+  assignment          Assignment?
+  progress            LessonProgress[]
+  quizAttempts        QuizAttempt[]
+  messages            DiscussionMessage[]
+  notes               LessonNote[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
 
   @@index([moduleId])
   @@index([sectionId])
   @@map("lessons")
+  @@schema("littlehouse")
+}
+
+// ── Multimedia asset registry (D-198) ──
+// One row per uploaded file so /teach/multimedia can list, show usage, delete
+// and replace them. Usage is computed live from the reference columns (spec §3),
+// never mirrored here.
+enum MediaKind {
+  VIDEO
+  AUDIO
+  IMAGE
+
+  @@schema("littlehouse")
+}
+
+enum MediaProvider {
+  BUNNY
+  R2
+  CLOUDINARY
+
+  @@schema("littlehouse")
+}
+
+enum MediaStatus {
+  UPLOADING
+  READY
+  FAILED
+
+  @@schema("littlehouse")
+}
+
+model MediaAsset {
+  id       String        @id @default(cuid())
+  kind     MediaKind
+  provider MediaProvider
+  status   MediaStatus   @default(UPLOADING)
+
+  // Identity: the join key the usage queries match on.
+  // VIDEO → Lesson.bunnyVideoId. AUDIO/IMAGE → the canonical public URL
+  // (Lesson.audioUrl, Question.mediaUrl…). VIDEO leaves `url` null — a Bunny
+  // playlist URL is derived from bunnyVideoId at request time, never stored
+  // (its token expires / host can change, D-194).
+  bunnyVideoId String? @unique
+  url          String? @unique
+  // Handle to delete the bits: R2 object key / Cloudinary public_id.
+  providerKey  String?
+
+  name        String
+  description String?
+
+  sizeBytes   Int?
+  durationSec Int?
+  width       Int?
+  height      Int?
+
+  // Whose quota this eats (course owner for a course-scoped upload, else the
+  // uploader). null = an orphan the backfill couldn't attribute (admin-only,
+  // counts toward no quota).
+  ownerId      String?
+  owner        User?   @relation("MediaAssetOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  uploadedById String?
+  uploadedBy   User?   @relation("MediaAssetUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+  courseId     String?
+  course       Course? @relation(fields: [courseId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([ownerId, kind])
+  @@index([courseId])
+  @@map("media_assets")
   @@schema("littlehouse")
 }
 
@@ -788,15 +870,15 @@ model Section {
 }
 
 model Quiz {
-  id           String     @id @default(cuid())
-  lessonId     String     @unique
-  lesson       Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  id               String     @id @default(cuid())
+  lessonId         String     @unique
+  lesson           Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   // Percentage (0–100) required to pass.
-  passingScore Int        @default(70)
+  passingScore     Int        @default(70)
   // Whether passing gates completion. true (default) = must pass. false = the
   // questions are shown for engagement only (used by in-video questions that
   // shouldn't block completion); completion then comes from the watch rule.
-  required     Boolean    @default(true)
+  required         Boolean    @default(true)
   // ── Exam features (Phase 12, D-137) ──
   // Time limit for an attempt in seconds; null = untimed. Server enforces it
   // (startedAt + limit + grace); the player counts down. Free (baseline hygiene).
@@ -804,12 +886,12 @@ model Quiz {
   // Randomize question order (shuffleQuestions) and option order (shuffleOptions)
   // per attempt; poolSize = draw N random questions from the quiz's set (null =
   // serve all). All three are gated by `quiz_random_pool` (premium+).
-  shuffleQuestions Boolean @default(false)
-  shuffleOptions   Boolean @default(false)
+  shuffleQuestions Boolean    @default(false)
+  shuffleOptions   Boolean    @default(false)
   poolSize         Int?
-  questions    Question[]
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  questions        Question[]
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
 
   @@map("quizzes")
   @@schema("littlehouse")
@@ -846,12 +928,12 @@ model Question {
 }
 
 model QuestionOption {
-  id         String   @id @default(cuid())
+  id         String         @id @default(cuid())
   questionId String
-  question   Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  question   Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
   text       String
-  isCorrect  Boolean  @default(false)
-  sortOrder  Int      @default(0)
+  isCorrect  Boolean        @default(false)
+  sortOrder  Int            @default(0)
   // Optional per-answer media (quiz_media feature, D-140). See Question.mediaUrl.
   mediaUrl   String?
   mediaKind  QuizMediaKind?
@@ -892,12 +974,12 @@ model BankQuestion {
 }
 
 model BankQuestionOption {
-  id             String       @id @default(cuid())
+  id             String         @id @default(cuid())
   bankQuestionId String
-  bankQuestion   BankQuestion @relation(fields: [bankQuestionId], references: [id], onDelete: Cascade)
+  bankQuestion   BankQuestion   @relation(fields: [bankQuestionId], references: [id], onDelete: Cascade)
   text           String
-  isCorrect      Boolean      @default(false)
-  sortOrder      Int          @default(0)
+  isCorrect      Boolean        @default(false)
+  sortOrder      Int            @default(0)
   // Optional per-answer media (quiz_media, D-140). Mirrors QuestionOption.
   mediaUrl       String?
   mediaKind      QuizMediaKind?
@@ -915,25 +997,25 @@ model BankQuestionOption {
 // at `courses/<courseId>/submissions/<assignmentId>/<userId>.json`.
 
 model Assignment {
-  id       String @id @default(cuid())
-  lessonId String @unique
-  lesson   Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  id              String       @id @default(cuid())
+  lessonId        String       @unique
+  lesson          Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   // Max points the teacher may award. Rubric criteria points must sum to this.
-  maxPoints Int   @default(100)
+  maxPoints       Int          @default(100)
   // Optional deadline. allowLate=false rejects submissions after dueAt.
-  dueAt     DateTime?
-  allowLate Boolean @default(true)
+  dueAt           DateTime?
+  allowLate       Boolean      @default(true)
   // Accepted submission channels: any of "TEXT" | "FILE".
-  submissionTypes String[] @default(["TEXT"])
+  submissionTypes String[]     @default(["TEXT"])
   // File-attachment constraints (server-enforced on submit).
-  maxFileSizeMB Int @default(10)
-  maxFiles      Int @default(3)
+  maxFileSizeMB   Int          @default(10)
+  maxFiles        Int          @default(3)
   // Grading rubric (plan-gated: grading_rubric). Shape:
   //   { criteria: [{ title, description?, maxPoints }] }. null = no rubric.
-  rubric      Json?
-  submissions Submission[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  rubric          Json?
+  submissions     Submission[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
 
   @@map("assignments")
   @@schema("littlehouse")
@@ -965,15 +1047,15 @@ model Submission {
 }
 
 model Enrollment {
-  id           String    @id @default(cuid())
+  id           String   @id @default(cuid())
   userId       String
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   courseId     String
-  course        Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
   // Resume pointer — last lesson the learner opened.
   lastLessonId String?
-  enrolledAt   DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  enrolledAt   DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   @@unique([userId, courseId])
   @@index([courseId])
@@ -1001,15 +1083,15 @@ model LessonProgress {
 }
 
 model QuizAttempt {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  lessonId  String
-  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId        String
+  lesson          Lesson    @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   // null while an exam attempt is in progress (created at `start`, finalized at
   // `submit`). Legacy single-shot attempts set both on submit. 0–100.
-  score     Int?
-  passed    Boolean?
+  score           Int?
+  passed          Boolean?
   // ── Exam attempt snapshot (Phase 12, D-137) ──
   // Question set drawn at attempt start (ordered ids + per-question option order
   // when shuffled): [{ questionId, optionIds? }]. Grading uses THIS, not the live
@@ -1023,7 +1105,7 @@ model QuizAttempt {
   // with `risk` ALWAYS recomputed server-side. `questionTimes` is { questionId: ms }.
   integrity       Json?
   questionTimes   Json?
-  createdAt DateTime @default(now())
+  createdAt       DateTime  @default(now())
 
   @@index([userId, lessonId])
   @@map("quiz_attempts")
@@ -1091,16 +1173,16 @@ enum NotificationAudience {
 }
 
 model Notification {
-  id        String               @id @default(cuid())
+  id        String                @id @default(cuid())
   type      NotificationType
   audience  NotificationAudience
   // Recipient for USER notifications; null for ALL broadcasts.
   userId    String?
-  user      User?                @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  user      User?                 @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
   // Target course for COURSE-audience notifications (announcements, live-session
   // reminders); null otherwise. Visible to enrolled learners + owner/co-teachers.
   courseId  String?
-  course    Course?              @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course    Course?               @relation(fields: [courseId], references: [id], onDelete: Cascade)
   title     String
   body      String
   // Deep-link target. Internal path only (validated server-side) to avoid
@@ -1111,11 +1193,11 @@ model Notification {
   data      Json?
   // Scheduling: a broadcast is visible only once publishAt has passed and before
   // expiresAt (null = never expires). Transactional defaults to now.
-  publishAt DateTime             @default(now())
+  publishAt DateTime              @default(now())
   expiresAt DateTime?
   createdBy String?
   receipts  NotificationReceipt[]
-  createdAt DateTime             @default(now())
+  createdAt DateTime              @default(now())
 
   @@index([userId, publishAt])
   @@index([audience, publishAt])

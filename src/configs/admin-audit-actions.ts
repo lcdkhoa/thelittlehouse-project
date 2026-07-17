@@ -21,6 +21,7 @@ export const ADMIN_AUDIT_ACTIONS = [
   "feature.delete",
   "feature.update",
   "impersonate.start",
+  "media_asset.delete",
   "order.activate",
   "order.auto-activate",
   "order.cancel",
@@ -52,6 +53,7 @@ export const ADMIN_AUDIT_RESOURCES = [
   "plan_feature",
   "course",
   "course_backup",
+  "media_asset",
 ] as const;
 
 export type AdminAuditResource = (typeof ADMIN_AUDIT_RESOURCES)[number];

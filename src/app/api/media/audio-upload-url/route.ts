@@ -4,6 +4,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getLimit, getLimitForTier } from "@/lib/entitlements";
+import { createMediaAsset, resolveOwnerId } from "@/lib/media-assets";
+import { assertStorageWithin } from "@/lib/media-storage";
 import { buildAudioKey, presignAudioPut, publicUrlFor } from "@/utils/cloudflare-bucket";
 
 export const runtime = "nodejs";
@@ -37,13 +39,14 @@ export async function POST(req: NextRequest) {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission to upload");
 
-    const { contentType, size, courseId } = bodySchema.parse(await req.json());
+    const { fileName, contentType, size, courseId } = bodySchema.parse(await req.json());
 
     const ext = AUDIO_MIME_EXT[contentType.toLowerCase()];
     if (!ext) return jsonError(400, "Only audio files (mp3, m4a, wav, ogg) are allowed");
 
     // Cap on the course-owner tier for course uploads; actor tier for bank uploads.
     let capMb: number;
+    let ownerTier: string | null = null;
     if (user.role === "admin") {
       capMb = Number.MAX_SAFE_INTEGER;
     } else if (courseId) {
@@ -52,17 +55,39 @@ export async function POST(req: NextRequest) {
         select: { owner: { select: { tier: true } } },
       });
       if (!course) return jsonError(404, "Course not found");
-      capMb = await getLimitForTier(course.owner?.tier, "audio_upload_max_mb");
+      ownerTier = course.owner?.tier ?? null;
+      capMb = await getLimitForTier(ownerTier, "audio_upload_max_mb");
     } else {
+      ownerTier = user.tier;
       capMb = await getLimit(req, "audio_upload_max_mb");
     }
     if (size > capMb * 1024 * 1024) {
       return jsonError(413, `Audio must be ${capMb} MB or smaller on your plan`);
     }
 
+    // Total-storage quota (D-198), on the resolved owner tier; admin bypasses.
+    const ownerId = await resolveOwnerId(user, courseId ?? null);
+    if (user.role !== "admin") {
+      await assertStorageWithin({ ownerId, ownerTier, addBytes: size });
+    }
+
     const key = buildAudioKey({ courseId: courseId ?? undefined, userId: user.id, ext });
     const uploadUrl = await presignAudioPut(key, contentType);
-    return jsonOk({ uploadUrl, publicUrl: publicUrlFor(key), key });
+    const publicUrl = publicUrlFor(key);
+    // Register the upload (UPLOADING — the client PUTs directly to R2; Phase 1 has
+    // no completion ping, which is acceptable, spec §5).
+    const { id: assetId } = await createMediaAsset({
+      kind: "AUDIO",
+      provider: "R2",
+      url: publicUrl,
+      providerKey: key,
+      name: fileName,
+      sizeBytes: size,
+      status: "UPLOADING",
+      actor: user,
+      courseId: courseId ?? null,
+    });
+    return jsonOk({ uploadUrl, publicUrl, key, assetId });
   } catch (error) {
     return handleApiError(error, "POST /api/media/audio-upload-url");
   }

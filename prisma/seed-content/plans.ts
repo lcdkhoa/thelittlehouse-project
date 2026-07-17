@@ -314,6 +314,16 @@ export const SEED_FEATURES = [
     enumOptions: ["1080p", "4k"] as string[],
     unit: null,
   },
+  {
+    key: "storage_max_mb",
+    name: "Tổng dung lượng lưu trữ media",
+    category: "Soạn thảo",
+    icon: "CloudOutlined",
+    order: 28,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "MB",
+  },
 ] as const;
 
 /** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
@@ -329,6 +339,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     audio_upload_max_mb: { enabled: true, value: "10" },
     video_upload_max_mb: { enabled: true, value: "0" },
     video_upload_max_resolution: { enabled: true, value: "1080p" },
+    storage_max_mb: { enabled: true, value: "200" },
   },
   premium: {
     rich_editor_math: { enabled: true },
@@ -353,6 +364,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     audio_upload_max_mb: { enabled: true, value: "50" },
     video_upload_max_mb: { enabled: true, value: "500" },
     video_upload_max_resolution: { enabled: true, value: "1080p" },
+    storage_max_mb: { enabled: true, value: "5000" },
   },
   ultra: {
     rich_editor_math: { enabled: true },
@@ -383,6 +395,7 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     audio_upload_max_mb: { enabled: true, value: "200" },
     video_upload_max_mb: { enabled: true, value: "2000" },
     video_upload_max_resolution: { enabled: true, value: "4k" },
+    storage_max_mb: { enabled: true, value: "50000" },
   },
 };
 

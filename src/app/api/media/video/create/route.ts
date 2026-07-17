@@ -4,6 +4,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getFeatureValueForTier, getLimitForTier } from "@/lib/entitlements";
+import { createMediaAsset, resolveOwnerId } from "@/lib/media-assets";
+import { assertStorageWithin } from "@/lib/media-storage";
 import { bunnyHlsUrl, createBunnyVideo, signTusUpload } from "@/utils/bunny-stream";
 
 export const runtime = "nodejs";
@@ -29,6 +31,7 @@ export async function POST(req: NextRequest) {
 
     let capMb: number;
     let allow4k: boolean;
+    let ownerTier: string | null = null;
     if (user.role === "admin") {
       capMb = Number.MAX_SAFE_INTEGER;
       allow4k = true;
@@ -39,9 +42,9 @@ export async function POST(req: NextRequest) {
         select: { owner: { select: { tier: true } } },
       });
       if (!course) return jsonError(404, "Course not found");
-      const tier = course.owner?.tier;
-      capMb = await getLimitForTier(tier, "video_upload_max_mb");
-      allow4k = (await getFeatureValueForTier(tier, "video_upload_max_resolution")) === "4k";
+      ownerTier = course.owner?.tier ?? null;
+      capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
+      allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
     }
 
     if (capMb <= 0) return jsonError(403, "Video upload is not available on your plan");
@@ -52,9 +55,36 @@ export async function POST(req: NextRequest) {
       return jsonError(403, "4K upload requires a higher plan");
     }
 
+    // Total-storage quota (D-198), on the course-owner tier; admin bypasses.
+    const ownerId = await resolveOwnerId(user, courseId ?? null);
+    if (user.role !== "admin") {
+      await assertStorageWithin({ ownerId, ownerTier, addBytes: size });
+    }
+
     const { videoId, libraryId } = await createBunnyVideo(title);
     const { signature, expiration } = signTusUpload(videoId);
-    return jsonOk({ videoId, libraryId, signature, expiration, hlsUrl: bunnyHlsUrl(videoId) });
+    // Register the upload so /teach/multimedia can track it (UPLOADING until the
+    // status route sees Bunny finish encoding). URL derived from the id, not stored.
+    const { id: assetId } = await createMediaAsset({
+      kind: "VIDEO",
+      provider: "BUNNY",
+      bunnyVideoId: videoId,
+      name: title,
+      sizeBytes: size,
+      status: "UPLOADING",
+      actor: user,
+      courseId: courseId ?? null,
+    });
+    // assetId lets the caller reference this new asset (e.g. the /teach/multimedia
+    // replace flow) without re-resolving it by bunnyVideoId (D-198).
+    return jsonOk({
+      videoId,
+      libraryId,
+      signature,
+      expiration,
+      hlsUrl: bunnyHlsUrl(videoId),
+      assetId,
+    });
   } catch (error) {
     return handleApiError(error, "POST /api/media/video/create");
   }

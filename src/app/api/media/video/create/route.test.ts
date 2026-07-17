@@ -16,6 +16,12 @@ vi.mock("@/utils/bunny-stream", () => ({
   signTusUpload: vi.fn(() => ({ signature: "sig", expiration: 111, libraryId: "12345" })),
   bunnyHlsUrl: vi.fn(() => "https://vz.b-cdn.net/guid-1/playlist.m3u8"),
 }));
+vi.mock("@/lib/media-assets", () => ({
+  createMediaAsset: vi.fn(async () => ({ id: "m1" })),
+  resolveOwnerId: vi.fn(async () => "u1"),
+  completeMediaAsset: vi.fn(),
+}));
+vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 
 import { POST } from "./route";
 

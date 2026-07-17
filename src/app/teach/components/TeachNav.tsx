@@ -1,7 +1,7 @@
 "use client";
 
 import SectionNav from "@/components/SectionNav";
-import { BookOpenIcon, ClipboardCheckIcon, UsersIcon } from "@/components/icons";
+import { BookOpenIcon, ClipboardCheckIcon, ImageIcon, UsersIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 const ICON_SIZE = 16;
@@ -21,6 +21,11 @@ export default function TeachNav() {
           href: "/teach/questions",
           label: t("teach.bank.link"),
           icon: <ClipboardCheckIcon size={ICON_SIZE} />,
+        },
+        {
+          href: "/teach/multimedia",
+          label: t("teach.nav.media"),
+          icon: <ImageIcon size={ICON_SIZE} />,
         },
         {
           href: "/teach/students",

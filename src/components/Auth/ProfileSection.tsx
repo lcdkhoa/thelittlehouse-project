@@ -136,32 +136,44 @@ export default function ProfileSection() {
     }
   };
 
+  /**
+   * The one place a field's rule lives, so the client check and the server-error
+   * mapping can never disagree. Returns a localized message, or undefined when
+   * the field is fine.
+   */
+  const fieldError = (field: keyof typeof form): string | undefined => {
+    if (field === "name" && form.name.trim().length === 0) {
+      return t("account.profile.nameRequired");
+    }
+    if (field === "username" && form.username) {
+      if (form.username.trim().length < 3) return t("account.profile.usernameShort");
+      if (!/^[a-zA-Z0-9_]+$/.test(form.username.trim())) return t("account.profile.usernameChars");
+    }
+    return undefined;
+  };
+
   const validate = () => {
     const errs: Partial<typeof form> = {};
-    if (form.name.trim().length === 0) errs.name = t("account.profile.nameRequired");
-    if (form.username && form.username.trim().length < 3)
-      errs.username = t("account.profile.usernameShort");
-    else if (form.username && !/^[a-zA-Z0-9_]+$/.test(form.username.trim()))
-      errs.username = t("account.profile.usernameChars");
+    for (const key of Object.keys(form) as (keyof typeof form)[]) {
+      const msg = fieldError(key);
+      if (msg) errs[key] = msg;
+    }
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
   // Map a server validation payload (zod treeified via handleApiError) onto the
   // matching form fields so 400s show inline/red on the offending field instead
-  // of a generic toast. Returns true when at least one field error was applied.
+  // of a generic toast. The message comes from our own rules — the server's zod
+  // text is English-only, and its `username` issues are not all "too short"
+  // (the old map claimed they were). Returns true when a field error was applied.
   const applyServerFieldErrors = (details: unknown): boolean => {
     const props = (details as { properties?: Record<string, { errors?: string[] }> } | undefined)
       ?.properties;
     if (!props) return false;
-    const localized: Partial<Record<keyof typeof form, string>> = {
-      name: t("account.profile.nameRequired"),
-      username: t("account.profile.usernameShort"),
-    };
     const errs: Partial<typeof form> = {};
     for (const key of Object.keys(form) as (keyof typeof form)[]) {
-      const first = props[key]?.errors?.[0];
-      if (first) errs[key] = localized[key] ?? first;
+      if (props[key]?.errors?.length) errs[key] = fieldError(key) ?? t("errors.validation");
     }
     if (Object.keys(errs).length === 0) return false;
     setErrors(errs);

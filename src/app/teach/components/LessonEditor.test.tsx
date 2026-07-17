@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ComponentProps, ReactNode } from "react";
+import { act, useEffect, type ComponentProps, type ReactNode } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
@@ -29,11 +29,42 @@ vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, ve
 vi.mock("@/components/BlockEditor/BlockEditor", () => ({
   default: () => <div data-testid="block-editor" />,
 }));
-vi.mock("./QuizEditor", () => ({ default: () => <div data-testid="quiz-editor" /> }));
+// QuizEditor reports its loaded stats through `onStats` — that's the only channel
+// the editor has for learning the quiz's passing score. Mirror it so the drawer's
+// score field holds a realistic value. Named (not inline-anonymous) so
+// react-hooks/rules-of-hooks recognizes it as a component.
+vi.mock("./QuizEditor", () => {
+  function QuizEditorStub({
+    onStats,
+  }: {
+    onStats?: (s: {
+      questions: number;
+      passingScore: number;
+      byType: Record<string, number>;
+    }) => void;
+  }) {
+    useEffect(() => {
+      onStats?.({ questions: 0, passingScore: 70, byType: {} });
+    }, [onStats]);
+    return <div data-testid="quiz-editor" />;
+  }
+  return { default: QuizEditorStub };
+});
 vi.mock("./AssignmentConfigPanel", () => ({
   default: () => <div data-testid="assignment-config" />,
 }));
-vi.mock("@/components/Media/VideoUrlDialog", () => ({ default: () => null }));
+// Capture MediaSourceDialog's props so a test can drive `onSelect` the way the
+// upload / reuse flows do, without rendering the real upload machinery.
+const mediaDialogProps = vi.hoisted(() => {
+  const captured: { current: { onSelect: (r: unknown) => void } | null } = { current: null };
+  return Object.assign(() => captured.current!, { captured });
+});
+vi.mock("@/components/Media/MediaSourceDialog", () => ({
+  default: (props: { onSelect: (r: unknown) => void }) => {
+    mediaDialogProps.captured.current = props;
+    return <div data-testid="media-source-dialog" />;
+  },
+}));
 
 // hls.js is dynamically imported and needs MSE (absent in jsdom) — stub the
 // attach helper and assert the wiring instead. `isHlsUrl` stays real.
@@ -104,9 +135,7 @@ describe("LessonEditor video preview (D-194)", () => {
 
   it("shows a tidy source chip instead of the raw url, never leaking the token", async () => {
     renderVideo(SIGNED);
-    expect(
-      await screen.findByText("Uploaded", { selector: ".MuiChip-label" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText("Uploaded", { selector: ".MuiChip-label" })).toBeInTheDocument();
     expect(screen.queryByText(HLS)).not.toBeInTheDocument();
     expect(screen.queryByText(/token=TOK/)).not.toBeInTheDocument();
   });
@@ -194,6 +223,110 @@ describe("LessonEditor video duration (D-197)", () => {
     await user.click(screen.getByRole("switch", { name: /auto from video length/i }));
     expect(await screen.findByDisplayValue("4")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
+  });
+
+  it("does not nag about unsaved changes when only auto-duration filled the value", async () => {
+    const user = userEvent.setup();
+    stubStatus(250); // 4:10 → 4 min, and the lesson has never stored a duration
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: null }),
+    );
+    await screen.findByText("4:10"); // the Bunny length has landed
+
+    // The computed value is worth saving, so Save is live…
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: /^close$/i }));
+    // The drawer's exit transition unmounts asynchronously; wait it out so the
+    // breadcrumb behind it is no longer aria-hidden by the (still-closing) modal.
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    // …but the teacher changed nothing, so leaving must not be blocked.
+    await user.click(screen.getByRole("button", { name: "Module 1" }));
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+  });
+
+  it("still nags when the teacher actually edits the duration", async () => {
+    const user = userEvent.setup();
+    stubStatus(250);
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
+    );
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    // A stored estimate (estimatedMinutes: 4) starts auto-duration OFF (D-197),
+    // so the field is already editable — no switch toggle needed here.
+    const minutesField = screen.getByDisplayValue("4");
+    await user.clear(minutesField);
+    await user.type(minutesField, "12");
+    await user.click(screen.getByRole("button", { name: /^close$/i }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Module 1" }));
+    expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
+  });
+
+  it("saves the real Bunny length when a video is reused, not a stale estimate", async () => {
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        String(url).includes("/status")
+          ? { success: true, data: { status: 4, finished: true, failed: false, durationSec: 1800 } }
+          : { success: true, data: {} },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    // A brand-new VIDEO lesson (auto-duration ON, nothing saved yet); the reuse
+    // picker hands over a video with NO duration — it must come from Bunny.
+    renderEditor(lessonFixture({ type: "VIDEO", estimatedMinutes: null }));
+
+    const dialog = mediaDialogProps();
+    await act(async () => {
+      dialog.onSelect({ url: HLS, bunnyVideoId: "g" });
+    });
+
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
+    const body = JSON.parse((patch![1] as RequestInit).body as string);
+    expect(body.estimatedMinutes).toBe(30); // 1800s, not a hand-typed guess
+  });
+});
+
+describe("LessonEditor type switch keeps the upload (D-199)", () => {
+  const HLS = "https://vz-x.b-cdn.net/g/playlist.m3u8";
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("omits the video fields when switching type away from VIDEO", async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () =>
+        String(url).includes("/status")
+          ? { success: true, data: { status: 4, finished: true, failed: false, durationSec: 250 } }
+          : { success: true, data: {} },
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderEditor(
+      lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
+    );
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+
+    // Switch the lesson type VIDEO → Reading (the type select is the first one).
+    await user.click(screen.getAllByRole("combobox")[0]);
+    await user.click(await screen.findByRole("option", { name: "Reading" }));
+    await user.click(screen.getByRole("button", { name: /save lesson details/i }));
+
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
+    expect(patch).toBeTruthy();
+    const body = JSON.parse((patch![1] as RequestInit).body as string);
+    expect(body.type).toBe("READING");
+    // Nulling either of these makes the server delete the Bunny upload.
+    expect(body).not.toHaveProperty("bunnyVideoId");
+    expect(body).not.toHaveProperty("videoUrl");
   });
 });
 
@@ -356,5 +489,46 @@ describe("LessonEditor autosave preference", () => {
     await user.click(toggle);
     expect(toggle).not.toBeChecked();
     expect(screen.queryByText("Save every")).not.toBeInTheDocument();
+  });
+});
+
+describe("LessonEditor passing score ownership (D-199)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("does not claim the passing score in the lesson-details Save", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) })),
+    );
+    renderEditor(lessonFixture({ type: "QUIZ" }));
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    const save = screen.getByRole("button", { name: /save lesson details/i });
+    expect(save).toBeDisabled();
+
+    // The score field mirrors the quiz's value, but editing it is the quiz
+    // editor's business (its own Save persists it and rebases its baseline) —
+    // the drawer must not claim a value its PATCH doesn't even carry.
+    const scoreField = screen.getByDisplayValue("70");
+    await user.clear(scoreField);
+    await user.type(scoreField, "80");
+
+    expect(save).toBeDisabled();
+    expect(screen.getByText("Saved with the quiz below.")).toBeInTheDocument();
+  });
+});
+
+describe("LessonEditor numeric validation (D-199)", () => {
+  it("blocks Save and marks the field when the duration isn't a positive integer", async () => {
+    const user = userEvent.setup();
+    renderEditor(lessonFixture({ type: "READING", estimatedMinutes: 10 }));
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+
+    const minutesField = screen.getByDisplayValue("10");
+    await user.clear(minutesField);
+    await user.type(minutesField, "0");
+
+    expect(screen.getByText("Enter a whole number greater than 0.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeDisabled();
   });
 });

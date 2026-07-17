@@ -3,6 +3,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -163,6 +164,27 @@ export function presignAudioPut(key: string, contentType: string): Promise<strin
     new PutObjectCommand({ Bucket: getR2Bucket(), Key: key, ContentType: contentType }),
     { expiresIn: 600 },
   );
+}
+
+/**
+ * Enumerate objects under a key prefix, following continuation tokens. Used by
+ * the one-off media-asset backfill (D-198) — not on any request path.
+ */
+export async function listObjects(prefix: string): Promise<{ key: string; size: number }[]> {
+  const client = getR2Client();
+  const bucket = getR2Bucket();
+  const out: { key: string; size: number }[] = [];
+  let token: string | undefined;
+  do {
+    const res = await client.send(
+      new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token }),
+    );
+    for (const obj of res.Contents ?? []) {
+      if (obj.Key) out.push({ key: obj.Key, size: obj.Size ?? 0 });
+    }
+    token = res.IsTruncated ? res.NextContinuationToken : undefined;
+  } while (token);
+  return out;
 }
 
 /**

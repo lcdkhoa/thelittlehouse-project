@@ -13,30 +13,44 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { probeVideoHeight } from "@/utils/probe-video-height";
 import VideoLibraryPicker from "./VideoLibraryPicker";
 
 export interface MediaSourceResult {
   url: string;
   bunnyVideoId: string | null;
   durationSec?: number | null;
+  /** The MediaAsset id for a freshly-uploaded file (D-198), used by the replace
+   *  flow. Absent for a pasted link or a reused library video. */
+  assetId?: string | null;
 }
 
 const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,video/x-matroska";
 const AUDIO_ACCEPT = "audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg";
 const AUDIO_EXT = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i;
 
-function probeHeight(file: File): Promise<number> {
-  return new Promise((resolve) => {
-    const el = document.createElement("video");
-    el.preload = "metadata";
-    el.onloadedmetadata = () => {
-      resolve(el.videoHeight || 0);
-      URL.revokeObjectURL(el.src);
-    };
-    el.onerror = () => resolve(0);
-    el.src = URL.createObjectURL(file);
-  });
+/**
+ * A pasted link must at least be an http(s) URL — the API's zod `.url()` would
+ * otherwise bounce it back as a generic 400 toast, with nothing marked (D-199).
+ */
+function isHttpUrl(value: string): boolean {
+  try {
+    const u = new URL(value.trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
+
+// Encoding poll bounds. Bunny reports progress through our status route; a route
+// that keeps failing (expired session, 500) or a video stuck mid-encode used to
+// spin this loop forever behind a dialog with no way out (D-199).
+const POLL_INTERVAL_MS = 3000;
+const POLL_DEADLINE_MS = 10 * 60 * 1000;
+const POLL_MAX_CONSECUTIVE_ERRORS = 3;
+
+/** Bunny reported the encode itself failed — terminal, never retried. */
+class EncodeFailedError extends Error {}
 
 type TabKey = "upload" | "link" | "library";
 
@@ -86,14 +100,44 @@ export default function MediaSourceDialog({
   }, [open, initialUrl]);
 
   const busy = phase !== "idle";
-  const linkValid = isVideo ? !!url.trim() : AUDIO_EXT.test(url.trim());
+  const linkValid = isVideo ? isHttpUrl(url) : isHttpUrl(url) && AUDIO_EXT.test(url.trim());
+
+  /**
+   * Poll Bunny's encoding status until the video is ready, resolving its encoded
+   * length. Throws on a failed encode, a short run of failed status calls, or the
+   * deadline — it must always terminate, since the dialog is locked while it runs.
+   */
+  const pollUntilEncoded = async (videoId: string): Promise<number | null> => {
+    const deadline = Date.now() + POLL_DEADLINE_MS;
+    let consecutiveErrors = 0;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+      try {
+        const s = await fetch(`/api/media/video/${videoId}/status`);
+        const sj = await s.json();
+        if (!s.ok || !sj?.success) throw new Error(sj?.error ?? "status request failed");
+        consecutiveErrors = 0;
+        if (sj.data?.failed) throw new EncodeFailedError(t("editor.video.processFailed"));
+        if (sj.data?.finished) {
+          return typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
+        }
+      } catch (e) {
+        if (e instanceof EncodeFailedError) throw e;
+        // A failed status *call* is transient until it isn't.
+        if (++consecutiveErrors >= POLL_MAX_CONSECUTIVE_ERRORS) {
+          throw new Error(t("editor.video.processStatusError"));
+        }
+      }
+      if (Date.now() >= deadline) throw new Error(t("editor.video.processTimeout"));
+    }
+  };
 
   const uploadVideo = async (file: File) => {
     setError(null);
     setPhase("uploading");
     setProgress(0);
     try {
-      const sourceHeight = await probeHeight(file);
+      const sourceHeight = await probeVideoHeight(file);
       const res = await fetch("/api/media/video/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -106,7 +150,7 @@ export default function MediaSourceDialog({
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.video.uploadError"));
-      const { videoId, libraryId, signature, expiration, hlsUrl } = json.data;
+      const { videoId, libraryId, signature, expiration, hlsUrl, assetId } = json.data;
       await new Promise<void>((resolve, reject) => {
         const upload = new tus.Upload(file, {
           endpoint: "https://video.bunnycdn.com/tusupload",
@@ -125,18 +169,8 @@ export default function MediaSourceDialog({
         upload.start();
       });
       setPhase("processing");
-      let durationSec: number | null = null;
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 3000));
-        const s = await fetch(`/api/media/video/${videoId}/status`);
-        const sj = await s.json();
-        if (sj?.data?.finished) {
-          durationSec = typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
-          break;
-        }
-        if (sj?.data?.failed) throw new Error(t("editor.video.processFailed"));
-      }
-      onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec });
+      const durationSec = await pollUntilEncoded(videoId);
+      onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec, assetId });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("editor.video.uploadError"));
@@ -166,7 +200,7 @@ export default function MediaSourceDialog({
         body: file,
       });
       if (!put.ok) throw new Error(t("editor.audio.uploadError"));
-      onSelect({ url: json.data.publicUrl, bunnyVideoId: null });
+      onSelect({ url: json.data.publicUrl, bunnyVideoId: null, assetId: json.data.assetId });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("editor.audio.uploadError"));
@@ -211,8 +245,18 @@ export default function MediaSourceDialog({
           ariaLabel={t(`${ns}.title`)}
           sx={{ mb: 2 }}
           items={[
-            { value: "upload", label: t("editor.media.tabUpload"), icon: <CloudUploadOutlined />, disabled: busy },
-            { value: "link", label: t("editor.media.tabLink"), icon: <LinkOutlined />, disabled: busy },
+            {
+              value: "upload",
+              label: t("editor.media.tabUpload"),
+              icon: <CloudUploadOutlined />,
+              disabled: busy,
+            },
+            {
+              value: "link",
+              label: t("editor.media.tabLink"),
+              icon: <LinkOutlined />,
+              disabled: busy,
+            },
             ...(isVideo
               ? [
                   {
@@ -247,7 +291,11 @@ export default function MediaSourceDialog({
             {phase === "uploading" ? (
               // Video TUS reports real progress; audio (a single fetch PUT) has
               // none, so it shows an indeterminate bar rather than a stuck 0%.
-              isVideo ? <LinearProgress variant="determinate" value={progress} /> : <LinearProgress />
+              isVideo ? (
+                <LinearProgress variant="determinate" value={progress} />
+              ) : (
+                <LinearProgress />
+              )
             ) : null}
             {phase === "processing" ? <LinearProgress /> : null}
             {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
@@ -259,14 +307,18 @@ export default function MediaSourceDialog({
           <Stack spacing={2}>
             <ModernTextField
               label={t(`${ns}.urlLabel`)}
-              placeholder={isVideo ? "https://…/video.mp4  •  YouTube / Vimeo" : "https://…/audio.mp3"}
+              placeholder={
+                isVideo ? "https://…/video.mp4  •  YouTube / Vimeo" : "https://…/audio.mp3"
+              }
               value={url}
               onChange={(e) => setUrl(e.target.value)}
               fullWidth
               disabled={busy}
             />
-            {!isVideo && url.trim() && !linkValid ? (
-              <ModernAlert severity="warning">{t("editor.audio.invalidUrl")}</ModernAlert>
+            {url.trim() && !linkValid ? (
+              <ModernAlert severity="warning">
+                {isVideo ? t("editor.video.invalidUrl") : t("editor.audio.invalidUrl")}
+              </ModernAlert>
             ) : null}
             {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
             <Box sx={{ minHeight: 4 }} />
@@ -279,7 +331,7 @@ export default function MediaSourceDialog({
               onSelect({
                 url: v.url,
                 bunnyVideoId: v.bunnyVideoId,
-                durationSec: v.durationMinutes != null ? v.durationMinutes * 60 : null,
+                durationSec: v.durationSec,
               });
               onClose();
             }}

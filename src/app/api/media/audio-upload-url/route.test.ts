@@ -15,6 +15,11 @@ vi.mock("@/utils/cloudflare-bucket", () => ({
   publicUrlFor: (k: string) => `https://media.example.com/${k}`,
   buildAudioKey: () => "audio/u1/abc.mp3",
 }));
+vi.mock("@/lib/media-assets", () => ({
+  createMediaAsset: vi.fn(async () => ({ id: "m1" })),
+  resolveOwnerId: vi.fn(async () => "u1"),
+}));
+vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 
 import { POST } from "./route";
 import { requireAuth } from "@/lib/auth";

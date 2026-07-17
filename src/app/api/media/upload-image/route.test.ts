@@ -20,6 +20,11 @@ vi.mock("@/lib/auth", () => {
 });
 
 vi.mock("cloudinary", () => ({ v2: { config: vi.fn(), uploader: { upload: vi.fn() } } }));
+vi.mock("@/lib/media-assets", () => ({
+  createMediaAsset: vi.fn(async () => ({ id: "m1" })),
+  resolveOwnerId: vi.fn(async () => "u1"),
+}));
+vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 
 import { POST } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";

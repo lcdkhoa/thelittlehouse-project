@@ -79,6 +79,12 @@ import QuizEditor from "./QuizEditor";
 const AUTO_DURATION_TYPES = new Set(["READING", "VIDEO", "AUDIO"]);
 const isAutoDurationType = (t: string) => AUTO_DURATION_TYPES.has(t);
 
+/** True for a string that parses as a positive integer — the API's zod rule. */
+const isPositiveInt = (value: string) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n > 0;
+};
+
 interface LessonData {
   id: string;
   title: string;
@@ -170,7 +176,18 @@ export default function LessonEditor({
   }, []);
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
-  const [initialPassingScore, setInitialPassingScore] = useState<number | null>(null);
+  // True once the teacher edits a metadata field themselves. The auto-duration
+  // effect writes `minutes` on its own the moment a Bunny length arrives, which
+  // is a real pending change (Save stays enabled for it) but is NOT a reason to
+  // block navigation or flash a "changed" badge at someone who only opened the
+  // page (D-199).
+  const [userTouchedMeta, setUserTouchedMeta] = useState(false);
+  // The quiz editor reports its loaded passing score through `onStats`; seed the
+  // local mirror from the first report only, so the teacher's later edits aren't
+  // clobbered by the next stats tick. The *baseline* for dirtiness lives in
+  // QuizEditor (it saves the value and rebases on save) — LessonEditor must not
+  // keep a second copy it never rebases (D-199).
+  const seededScoreRef = useRef(false);
 
   const dirtyFieldSx = {
     "& .MuiOutlinedInput-notchedOutline": {
@@ -251,12 +268,12 @@ export default function LessonEditor({
   const handleQuizStats = useCallback(
     (s: { questions: number; passingScore: number; byType: Record<string, number> }) => {
       setQuizStats(s);
-      if (initialPassingScore === null) {
-        setInitialPassingScore(s.passingScore);
+      if (!seededScoreRef.current) {
+        seededScoreRef.current = true;
         setPassingScore(s.passingScore);
       }
     },
-    [initialPassingScore],
+    [],
   );
 
   // Keep the duration in sync with the estimate while auto mode is on.
@@ -471,11 +488,11 @@ export default function LessonEditor({
     }
 
     if (!optional) {
-      if (type === "QUIZ") {
-        if (initialPassingScore !== null && passingScore !== initialPassingScore) {
-          changes.push("passingScore");
-        }
-      } else {
+      // NOTE: a QUIZ lesson's passing score is deliberately absent here — it is
+      // saved by QuizEditor's own Save (which rebases its baseline), and it is
+      // not a field of PATCH /api/lessons/[id]. Tracking it here produced a Save
+      // button that could never go clean (D-199).
+      if (type !== "QUIZ") {
         if (rule !== lesson.completionRule) changes.push("completionRule");
         if (ruleHasThreshold(rule)) {
           const savedThreshold = completionThreshold ? Number(completionThreshold) : null;
@@ -490,11 +507,24 @@ export default function LessonEditor({
 
   const changedFields = getChangedFields();
   const changedCount = changedFields.length;
+  // Unsaved metadata, whatever produced it → drives the Save button.
   const metaDirty = changedCount > 0;
 
-  // Either the content editor, the assignment config, or the metadata has
-  // unsaved changes.
-  const dirty = contentDirty || configDirty || metaDirty;
+  // The API takes a positive int for both numbers; a 0 / negative / decimal used
+  // to bounce back as a generic 400 banner with nothing marked (D-199).
+  const minutesError =
+    minutes.trim() !== "" && !isPositiveInt(minutes)
+      ? t("teach.lesson.validation.positiveInt")
+      : null;
+  const thresholdError =
+    completionThreshold.trim() !== "" && !isPositiveInt(completionThreshold)
+      ? t("teach.lesson.validation.positiveInt")
+      : null;
+  const metaValid = !minutesError && !thresholdError;
+
+  // Either the content editor, the assignment config, or *teacher-made* metadata
+  // edits have unsaved changes → drives the unload/leave guard and the badge.
+  const dirty = contentDirty || configDirty || (metaDirty && userTouchedMeta);
   dirtyRef.current = dirty;
 
   // Breadcrumb navigation with the unsaved-changes guard: dirty → confirm
@@ -513,27 +543,39 @@ export default function LessonEditor({
     setBusy(true);
     setError(null);
     try {
+      // Media columns are only sent by the type that owns them. A type switch
+      // must OMIT them rather than null them: nulling `bunnyVideoId` reads to
+      // the server as "the video was replaced" and deletes the upload from
+      // Bunny for good. Omitted = untouched, so switching back restores it,
+      // and it stays listable in the reuse library (D-199).
+      const body: Record<string, unknown> = {
+        title,
+        type,
+        optional,
+        estimatedMinutes: minutes ? Number(minutes) : null,
+        sectionId: sectionId || null,
+        completionRule: rule,
+        completionThreshold:
+          ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
+        completionEnforced,
+      };
+      if (type === "VIDEO") {
+        body.videoUrl = videoUrl || null;
+        body.bunnyVideoId = bunnyVideoId;
+      }
+      if (type === "AUDIO") {
+        body.audioUrl = audioUrl || null;
+      }
+
       const res = await fetch(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title,
-          type,
-          optional,
-          estimatedMinutes: minutes ? Number(minutes) : null,
-          videoUrl: type === "VIDEO" ? videoUrl || null : null,
-          bunnyVideoId: type === "VIDEO" ? bunnyVideoId : null,
-          audioUrl: type === "AUDIO" ? audioUrl || null : null,
-          sectionId: sectionId || null,
-          completionRule: rule,
-          completionThreshold:
-            ruleHasThreshold(rule) && completionThreshold ? Number(completionThreshold) : null,
-          completionEnforced,
-        }),
+        body: JSON.stringify(body),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("teach.lesson.saveError"));
       snackbar.success(t("teach.lesson.saved"));
+      setUserTouchedMeta(false);
       setInfoOpen(false);
       router.refresh();
     } catch (e) {
@@ -543,21 +585,40 @@ export default function LessonEditor({
     }
   };
 
+  /**
+   * The uploaded video's real length in seconds. A fresh upload already carries
+   * it (the dialog polls Bunny until the encode finishes); a video picked from
+   * the reuse library does not, so read Bunny's encoded length from the status
+   * route. Never derive it from another lesson's `estimatedMinutes` — that's a
+   * teacher-editable guess, not the video's length (D-199).
+   */
+  const resolveVideoSeconds = async (result: MediaSourceResult): Promise<number | null> => {
+    if (typeof result.durationSec === "number" && result.durationSec > 0) return result.durationSec;
+    if (!result.bunnyVideoId) return null;
+    try {
+      const res = await fetch(`/api/media/video/${result.bunnyVideoId}/status`);
+      const json = await res.json();
+      const secs = json?.data?.durationSec;
+      return typeof secs === "number" && secs > 0 ? secs : null;
+    } catch {
+      return null;
+    }
+  };
+
   const handleVideoChange = async (result: MediaSourceResult) => {
     const newUrl = result.url;
     const newBunnyId = result.bunnyVideoId;
     setVideoUrl(newUrl);
     setBunnyVideoId(newBunnyId);
-    if (typeof result.durationSec === "number") setVideoSeconds(result.durationSec);
-    // If auto-duration is on, persist the freshly computed minutes with this same PATCH.
-    const autoMin =
-      autoDuration && typeof result.durationSec === "number"
-        ? Math.max(1, Math.round(result.durationSec / 60))
-        : null;
-    if (autoMin != null) setMinutes(String(autoMin));
     setBusy(true);
     setError(null);
     try {
+      const durationSec = await resolveVideoSeconds(result);
+      if (durationSec != null) setVideoSeconds(durationSec);
+      // If auto-duration is on, persist the freshly computed minutes with this same PATCH.
+      const autoMin =
+        autoDuration && durationSec != null ? Math.max(1, Math.round(durationSec / 60)) : null;
+      if (autoMin != null) setMinutes(String(autoMin));
       const res = await fetch(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -833,7 +894,7 @@ export default function LessonEditor({
               <ModernButton
                 buttonVariant="primary"
                 onClick={saveMeta}
-                disabled={busy || !metaDirty}
+                disabled={busy || !metaDirty || !metaValid}
               >
                 {t("teach.lesson.saveMeta")}
               </ModernButton>
@@ -847,7 +908,10 @@ export default function LessonEditor({
             <FieldLabel label={t("teach.fields.title")} required />
             <ModernTextField
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setUserTouchedMeta(true);
+                setTitle(e.target.value);
+              }}
               required
               fullWidth
               sx={title !== lesson.title ? dirtyFieldSx : undefined}
@@ -858,7 +922,10 @@ export default function LessonEditor({
             <ModernTextField
               select
               value={type}
-              onChange={(e) => setType(e.target.value)}
+              onChange={(e) => {
+                setUserTouchedMeta(true);
+                setType(e.target.value);
+              }}
               fullWidth
               sx={type !== lesson.type ? dirtyFieldSx : undefined}
             >
@@ -879,9 +946,14 @@ export default function LessonEditor({
               <ModernTextField
                 type="number"
                 value={minutes}
-                onChange={(e) => setMinutes(e.target.value)}
+                onChange={(e) => {
+                  setUserTouchedMeta(true);
+                  setMinutes(e.target.value);
+                }}
                 fullWidth
                 disabled={autoDuration && canAutoDuration}
+                error={!!minutesError}
+                helperText={minutesError ?? undefined}
                 sx={
                   (minutes ? Number(minutes) : null) !== lesson.estimatedMinutes
                     ? dirtyFieldSx
@@ -895,7 +967,10 @@ export default function LessonEditor({
                     <Switch
                       size="small"
                       checked={autoDuration}
-                      onChange={(e) => setAutoDuration(e.target.checked)}
+                      onChange={(e) => {
+                        setUserTouchedMeta(true);
+                        setAutoDuration(e.target.checked);
+                      }}
                     />
                   }
                   label={
@@ -926,7 +1001,10 @@ export default function LessonEditor({
               <ModernTextField
                 select
                 value={sectionId}
-                onChange={(e) => setSectionId(e.target.value)}
+                onChange={(e) => {
+                  setUserTouchedMeta(true);
+                  setSectionId(e.target.value);
+                }}
                 fullWidth
                 sx={(sectionId || null) !== lesson.sectionId ? dirtyFieldSx : undefined}
               >
@@ -942,7 +1020,13 @@ export default function LessonEditor({
           <Box sx={optional !== lesson.optional ? dirtySwitchSx : undefined}>
             <FormControlLabel
               control={
-                <Switch checked={optional} onChange={(e) => setOptional(e.target.checked)} />
+                <Switch
+                  checked={optional}
+                  onChange={(e) => {
+                    setUserTouchedMeta(true);
+                    setOptional(e.target.checked);
+                  }}
+                />
               }
               label={
                 <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
@@ -1040,13 +1124,15 @@ export default function LessonEditor({
                   setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))
                 }
                 disabled={optional}
-                sx={{
-                  width: 160,
-                  ...(initialPassingScore !== null && passingScore !== initialPassingScore
-                    ? dirtyFieldSx
-                    : {}),
-                }}
+                sx={{ width: 160 }}
               />
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ mt: 0.5, display: "block" }}
+              >
+                {t("teach.lesson.completion.quizScoreSavedWithQuiz")}
+              </Typography>
             </Box>
           ) : (
             <>
@@ -1058,7 +1144,10 @@ export default function LessonEditor({
                 <ModernTextField
                   select
                   value={rule}
-                  onChange={(e) => setCompletionRule(e.target.value)}
+                  onChange={(e) => {
+                    setUserTouchedMeta(true);
+                    setCompletionRule(e.target.value);
+                  }}
                   fullWidth
                   disabled={optional}
                   sx={rule !== lesson.completionRule ? dirtyFieldSx : undefined}
@@ -1082,10 +1171,15 @@ export default function LessonEditor({
                   <ModernTextField
                     type="number"
                     value={completionThreshold}
-                    onChange={(e) => setCompletionThreshold(e.target.value)}
+                    onChange={(e) => {
+                      setUserTouchedMeta(true);
+                      setCompletionThreshold(e.target.value);
+                    }}
                     placeholder={String(effectiveThreshold(rule, null))}
                     fullWidth
                     disabled={optional}
+                    error={!!thresholdError}
+                    helperText={thresholdError ?? undefined}
                     sx={
                       (completionThreshold ? Number(completionThreshold) : null) !==
                       lesson.completionThreshold
@@ -1103,7 +1197,10 @@ export default function LessonEditor({
                   control={
                     <Switch
                       checked={completionEnforced}
-                      onChange={(e) => setCompletionEnforced(e.target.checked)}
+                      onChange={(e) => {
+                        setUserTouchedMeta(true);
+                        setCompletionEnforced(e.target.checked);
+                      }}
                     />
                   }
                   label={
