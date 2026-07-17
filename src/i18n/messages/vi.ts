@@ -2441,6 +2441,8 @@ export const vi = {
       uploading: "Đang tải lên…",
       processing: "Đang xử lý video…",
       processFailed: "Xử lý video thất bại. Vui lòng thử tệp khác.",
+      processTimeout: "Video xử lý quá lâu. Vui lòng kiểm tra lại sau hoặc thử tải lên lần nữa.",
+      processStatusError: "Không kiểm tra được trạng thái xử lý. Vui lòng thử lại.",
       uploadError: "Không thể tải video lên. Vui lòng thử lại.",
     },
     audio: {

@@ -13,6 +13,7 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { probeVideoHeight } from "@/utils/probe-video-height";
 import VideoLibraryPicker from "./VideoLibraryPicker";
 
 export interface MediaSourceResult {
@@ -28,18 +29,15 @@ const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,video/x-matroska";
 const AUDIO_ACCEPT = "audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg";
 const AUDIO_EXT = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i;
 
-function probeHeight(file: File): Promise<number> {
-  return new Promise((resolve) => {
-    const el = document.createElement("video");
-    el.preload = "metadata";
-    el.onloadedmetadata = () => {
-      resolve(el.videoHeight || 0);
-      URL.revokeObjectURL(el.src);
-    };
-    el.onerror = () => resolve(0);
-    el.src = URL.createObjectURL(file);
-  });
-}
+// Encoding poll bounds. Bunny reports progress through our status route; a route
+// that keeps failing (expired session, 500) or a video stuck mid-encode used to
+// spin this loop forever behind a dialog with no way out (D-199).
+const POLL_INTERVAL_MS = 3000;
+const POLL_DEADLINE_MS = 10 * 60 * 1000;
+const POLL_MAX_CONSECUTIVE_ERRORS = 3;
+
+/** Bunny reported the encode itself failed — terminal, never retried. */
+class EncodeFailedError extends Error {}
 
 type TabKey = "upload" | "link" | "library";
 
@@ -91,12 +89,42 @@ export default function MediaSourceDialog({
   const busy = phase !== "idle";
   const linkValid = isVideo ? !!url.trim() : AUDIO_EXT.test(url.trim());
 
+  /**
+   * Poll Bunny's encoding status until the video is ready, resolving its encoded
+   * length. Throws on a failed encode, a short run of failed status calls, or the
+   * deadline — it must always terminate, since the dialog is locked while it runs.
+   */
+  const pollUntilEncoded = async (videoId: string): Promise<number | null> => {
+    const deadline = Date.now() + POLL_DEADLINE_MS;
+    let consecutiveErrors = 0;
+    for (;;) {
+      await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+      try {
+        const s = await fetch(`/api/media/video/${videoId}/status`);
+        const sj = await s.json();
+        if (!s.ok || !sj?.success) throw new Error(sj?.error ?? "status request failed");
+        consecutiveErrors = 0;
+        if (sj.data?.failed) throw new EncodeFailedError(t("editor.video.processFailed"));
+        if (sj.data?.finished) {
+          return typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
+        }
+      } catch (e) {
+        if (e instanceof EncodeFailedError) throw e;
+        // A failed status *call* is transient until it isn't.
+        if (++consecutiveErrors >= POLL_MAX_CONSECUTIVE_ERRORS) {
+          throw new Error(t("editor.video.processStatusError"));
+        }
+      }
+      if (Date.now() >= deadline) throw new Error(t("editor.video.processTimeout"));
+    }
+  };
+
   const uploadVideo = async (file: File) => {
     setError(null);
     setPhase("uploading");
     setProgress(0);
     try {
-      const sourceHeight = await probeHeight(file);
+      const sourceHeight = await probeVideoHeight(file);
       const res = await fetch("/api/media/video/create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -128,17 +156,7 @@ export default function MediaSourceDialog({
         upload.start();
       });
       setPhase("processing");
-      let durationSec: number | null = null;
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 3000));
-        const s = await fetch(`/api/media/video/${videoId}/status`);
-        const sj = await s.json();
-        if (sj?.data?.finished) {
-          durationSec = typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
-          break;
-        }
-        if (sj?.data?.failed) throw new Error(t("editor.video.processFailed"));
-      }
+      const durationSec = await pollUntilEncoded(videoId);
       onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec, assetId });
       onClose();
     } catch (e) {

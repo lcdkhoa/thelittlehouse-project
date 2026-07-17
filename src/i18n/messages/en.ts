@@ -2451,6 +2451,9 @@ export const en: Messages = {
       uploading: "Uploading…",
       processing: "Processing video…",
       processFailed: "Video processing failed. Please try another file.",
+      processTimeout:
+        "The video is taking too long to process. Check back later or try uploading again.",
+      processStatusError: "Couldn't check the processing status. Please try again.",
       uploadError: "Couldn't upload the video. Please try again.",
     },
     audio: {
