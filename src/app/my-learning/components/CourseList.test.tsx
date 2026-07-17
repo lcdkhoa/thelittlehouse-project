@@ -121,20 +121,20 @@ describe("CourseList — progress", () => {
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
-  // NOTE (documents current behaviour, not necessarily desired): the card counts
-  // EVERY lesson, optional included — unlike `cert-service` and `data.ts`'s
-  // canUnenroll, which both use required-only (`optional: false`, D-151). So a
-  // learner who finishes every required lesson but skips an optional one is
-  // "complete" enough to earn a certificate and be blocked from unenrolling,
-  // while this card still shows them mid-progress. Reported to the owner.
-  it("counts optional lessons in the progress total", () => {
+  // The card used to count EVERY lesson, optional included — unlike cert-service
+  // and data.ts's canUnenroll, which are required-only (D-151). A learner who
+  // finished every required lesson but skipped an optional one earned a
+  // certificate and was blocked from unenrolling, yet this card still showed them
+  // mid-progress and the course never left "In Progress". Owner chose
+  // required-only as the one definition (D-203).
+  it("excludes optional lessons from the progress total", () => {
     const e = enrollment();
     e.course.modules[0].lessons.push({ id: "opt", optional: true });
 
     renderList({ enrollments: [e], completedLessonIds: ["l1", "l2"] });
 
-    expect(screen.getByText("2/3 learning items")).toBeInTheDocument();
-    expect(screen.queryByText("Completed")).not.toBeInTheDocument();
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.queryByText("2/3 learning items")).not.toBeInTheDocument();
   });
 
   it("does not call an empty course complete", () => {

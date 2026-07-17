@@ -27,7 +27,12 @@ export interface MomentumInput {
   completedAtISO: string[];
   /** Count of COMPLETED lessons (drives XP; may exceed completedAtISO for legacy rows). */
   completedCount: number;
-  /** Courses at 100% (the D-151 required-lesson rule is applied upstream). */
+  /**
+   * Courses at 100%. `computeCourseProgress` counts only `optional: false`
+   * lessons, so this agrees with cert issuance and the unenroll guard (D-203).
+   * Before that it did not: this comment claimed the required-lesson rule was
+   * "applied upstream" while no caller applied it.
+   */
   coursesCompletedCount: number;
   /** Non-revoked certificates earned. */
   certificateCount: number;
