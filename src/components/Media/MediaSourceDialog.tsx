@@ -29,6 +29,19 @@ const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,video/x-matroska";
 const AUDIO_ACCEPT = "audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg";
 const AUDIO_EXT = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i;
 
+/**
+ * A pasted link must at least be an http(s) URL — the API's zod `.url()` would
+ * otherwise bounce it back as a generic 400 toast, with nothing marked (D-199).
+ */
+function isHttpUrl(value: string): boolean {
+  try {
+    const u = new URL(value.trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 // Encoding poll bounds. Bunny reports progress through our status route; a route
 // that keeps failing (expired session, 500) or a video stuck mid-encode used to
 // spin this loop forever behind a dialog with no way out (D-199).
@@ -87,7 +100,7 @@ export default function MediaSourceDialog({
   }, [open, initialUrl]);
 
   const busy = phase !== "idle";
-  const linkValid = isVideo ? !!url.trim() : AUDIO_EXT.test(url.trim());
+  const linkValid = isVideo ? isHttpUrl(url) : isHttpUrl(url) && AUDIO_EXT.test(url.trim());
 
   /**
    * Poll Bunny's encoding status until the video is ready, resolving its encoded
@@ -302,8 +315,10 @@ export default function MediaSourceDialog({
               fullWidth
               disabled={busy}
             />
-            {!isVideo && url.trim() && !linkValid ? (
-              <ModernAlert severity="warning">{t("editor.audio.invalidUrl")}</ModernAlert>
+            {url.trim() && !linkValid ? (
+              <ModernAlert severity="warning">
+                {isVideo ? t("editor.video.invalidUrl") : t("editor.audio.invalidUrl")}
+              </ModernAlert>
             ) : null}
             {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
             <Box sx={{ minHeight: 4 }} />

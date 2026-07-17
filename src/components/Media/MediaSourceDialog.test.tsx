@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, renderWithProviders, screen } from "../../../test/render";
+import { fireEvent, renderWithProviders, screen, userEvent } from "../../../test/render";
 import MediaSourceDialog from "./MediaSourceDialog";
 
 // tus-js-client drives a real resumable XHR upload — stub it to succeed at once
@@ -131,5 +131,28 @@ describe("MediaSourceDialog encoding poll (D-199)", () => {
     expect(
       screen.getByText("Video processing failed. Please try another file."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("MediaSourceDialog link validation (D-199)", () => {
+  it("refuses a video link that isn't a URL", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    // ModernTabs renders a ToggleButtonGroup, so the tab itself is an
+    // accessible "button", not a "tab" role.
+    await user.click(screen.getByRole("button", { name: "Insert link" }));
+    await user.type(screen.getByRole("textbox"), "hello");
+
+    expect(screen.getByRole("button", { name: "Insert" })).toBeDisabled();
+    expect(screen.getByText("URL is not valid.")).toBeInTheDocument();
+  });
+
+  it("accepts a real video URL", async () => {
+    const user = userEvent.setup();
+    renderDialog();
+    await user.click(screen.getByRole("button", { name: "Insert link" }));
+    await user.type(screen.getByRole("textbox"), "https://youtube.com/watch?v=abc");
+
+    expect(screen.getByRole("button", { name: "Insert" })).toBeEnabled();
   });
 });
