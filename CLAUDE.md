@@ -141,6 +141,25 @@ The "blueprint" doc set is a Vietnamese-language explanation of the system for t
 
 **Update policy (be sparing to save tokens).** Do **not** touch the blueprint docs for routine or small changes. Update them **only when a change is a large/structural technical shift** to a covered area — e.g. a new payment path, a new auth/RBAC model, a new schema for a covered model, or a whole new gated capability class — not for value tweaks, copy edits, a single new feature flag, refactors, or bug fixes. When you do update, change **both** the matching `docs/md/NN-*.md` **and** `docs/html/NN-*.html` in the same change (verify against real code first — grep/read, cite real `file:line`, match existing style; don't guess). The Decision Log in `docs/learning-platform-redesign.md` — not the blueprint — is the always-update record for decisions; `docs/*.md` and `docs/superpowers/` remain the deeper technical sources.
 
+## Testing (bắt buộc)
+
+Mọi thay đổi phải kèm test. Không có ngoại lệ "để sau".
+
+- **File mới** trong `src/lib/`, `src/utils/`, `src/app/api/**`, `scripts/` ⇒ **phải** có `.test.ts`
+  cùng thư mục. Component mới **có logic** (state / nhánh / handler) ⇒ **phải** có `.test.tsx`.
+  Component thuần presentational (chỉ props → JSX, không nhánh) được miễn.
+- **Bug fix** ⇒ **phải** kèm test tái hiện bug, viết TRƯỚC khi sửa, và phải thấy nó ĐỎ trước rồi
+  mới xanh (`superpowers:test-driven-development`). Không có test đỏ ⇒ chưa chứng minh được là bug.
+- **Mục tiêu coverage: 80%** cả 4 metric, đi lên theo ratchet (D-202). Floor trong
+  `vitest.config.ts` luôn phản ánh mức đã đạt thật (thang 70 → 72 → 75 → 78 → 80, đọc theo
+  **branches** — metric chặt nhất); `npm run test:coverage:ratchet` fail khi tụt dưới
+  `coverage-baseline.json`. **Không được hạ threshold để làm xanh CI** — thêm code thì thêm test.
+- Thêm key `FEATURE_REGISTRY` ⇒ vẫn theo D-200: registry + seed + `features.names` ở **cả** vi & en.
+- `npm run test:new-files` (chạy tự động qua `Stop` hook) cảnh báo file source mới thiếu test.
+- Gotcha đã biết, đừng khám phá lại: `QuizEditor.test.tsx` / `CourseEditor.test.tsx` có test
+  save-flow flaky sẵn; `format:check` báo ~873 file do CRLF; `.next/dev/types` cũ làm
+  `tsc --noEmit` bỏ qua semantic check toàn repo (D-200).
+
 ## Conventions
 
 - **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away).
