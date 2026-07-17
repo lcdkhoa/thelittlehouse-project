@@ -63,7 +63,7 @@ Chú ý đặc biệt các đường: "mở lại bản đã lưu", "toggle tắ
 
 - KHÔNG chạy `npm run format` (nó format cả repo). Chỉ prettier/eslint file bạn đụng.
 - KHÔNG sửa DB/dữ liệu thật; không tạo migration; read-only trừ khi tôi duyệt.
-- Biết các flake sẵn có: `QuizEditor.test.tsx` có 1 test flaky; `format:check` báo nhiều file do
+- Biết các flake sẵn có: `format:check` báo nhiều file do
   CRLF — đừng đuổi theo chúng.
 
 ━━━ BÁO CÁO (đừng tự sửa) ━━━
