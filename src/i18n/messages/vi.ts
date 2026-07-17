@@ -1727,6 +1727,7 @@ export const vi = {
         rule: "Cách thức hoàn thành",
         quizNote: "Bài học được tính là hoàn thành khi học viên đạt số điểm tối thiểu yêu cầu.",
         quizScoreHint: "Ngưỡng điểm học viên cần đạt.",
+        quizScoreSavedWithQuiz: "Được lưu cùng bài trắc nghiệm bên dưới.",
         optionalNote: "Đây là bài học tùy chọn, không có ràng buộc hoàn thành.",
         thresholdPercent: "Tỉ lệ video tối thiểu (%)",
         thresholdSeconds: "Thời gian tối thiểu (giây)",

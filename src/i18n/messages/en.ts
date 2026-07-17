@@ -1744,6 +1744,7 @@ export const en: Messages = {
         quizNote:
           "Completes when the learner reaches the passing score (set in the questions below).",
         quizScoreHint: "Learners complete the quiz when they reach this score.",
+        quizScoreSavedWithQuiz: "Saved with the quiz below.",
         optionalNote: "This lesson is optional, so it has no completion requirement.",
         thresholdPercent: "Percent to watch (%)",
         thresholdSeconds: "Minimum seconds",

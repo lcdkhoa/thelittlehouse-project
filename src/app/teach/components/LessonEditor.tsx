@@ -170,7 +170,12 @@ export default function LessonEditor({
   }, []);
 
   const [hasAttemptedLeave, setHasAttemptedLeave] = useState(false);
-  const [initialPassingScore, setInitialPassingScore] = useState<number | null>(null);
+  // The quiz editor reports its loaded passing score through `onStats`; seed the
+  // local mirror from the first report only, so the teacher's later edits aren't
+  // clobbered by the next stats tick. The *baseline* for dirtiness lives in
+  // QuizEditor (it saves the value and rebases on save) — LessonEditor must not
+  // keep a second copy it never rebases (D-199).
+  const seededScoreRef = useRef(false);
 
   const dirtyFieldSx = {
     "& .MuiOutlinedInput-notchedOutline": {
@@ -251,12 +256,12 @@ export default function LessonEditor({
   const handleQuizStats = useCallback(
     (s: { questions: number; passingScore: number; byType: Record<string, number> }) => {
       setQuizStats(s);
-      if (initialPassingScore === null) {
-        setInitialPassingScore(s.passingScore);
+      if (!seededScoreRef.current) {
+        seededScoreRef.current = true;
         setPassingScore(s.passingScore);
       }
     },
-    [initialPassingScore],
+    [],
   );
 
   // Keep the duration in sync with the estimate while auto mode is on.
@@ -471,11 +476,11 @@ export default function LessonEditor({
     }
 
     if (!optional) {
-      if (type === "QUIZ") {
-        if (initialPassingScore !== null && passingScore !== initialPassingScore) {
-          changes.push("passingScore");
-        }
-      } else {
+      // NOTE: a QUIZ lesson's passing score is deliberately absent here — it is
+      // saved by QuizEditor's own Save (which rebases its baseline), and it is
+      // not a field of PATCH /api/lessons/[id]. Tracking it here produced a Save
+      // button that could never go clean (D-199).
+      if (type !== "QUIZ") {
         if (rule !== lesson.completionRule) changes.push("completionRule");
         if (ruleHasThreshold(rule)) {
           const savedThreshold = completionThreshold ? Number(completionThreshold) : null;
@@ -1051,13 +1056,15 @@ export default function LessonEditor({
                   setPassingScore(Math.max(0, Math.min(100, Number(e.target.value))))
                 }
                 disabled={optional}
-                sx={{
-                  width: 160,
-                  ...(initialPassingScore !== null && passingScore !== initialPassingScore
-                    ? dirtyFieldSx
-                    : {}),
-                }}
+                sx={{ width: 160 }}
               />
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ mt: 0.5, display: "block" }}
+              >
+                {t("teach.lesson.completion.quizScoreSavedWithQuiz")}
+              </Typography>
             </Box>
           ) : (
             <>

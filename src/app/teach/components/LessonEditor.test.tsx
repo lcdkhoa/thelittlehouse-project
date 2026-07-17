@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ComponentProps, ReactNode } from "react";
+import { useEffect, type ComponentProps, type ReactNode } from "react";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
@@ -29,7 +29,27 @@ vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, ve
 vi.mock("@/components/BlockEditor/BlockEditor", () => ({
   default: () => <div data-testid="block-editor" />,
 }));
-vi.mock("./QuizEditor", () => ({ default: () => <div data-testid="quiz-editor" /> }));
+// QuizEditor reports its loaded stats through `onStats` — that's the only channel
+// the editor has for learning the quiz's passing score. Mirror it so the drawer's
+// score field holds a realistic value. Named (not inline-anonymous) so
+// react-hooks/rules-of-hooks recognizes it as a component.
+vi.mock("./QuizEditor", () => {
+  function QuizEditorStub({
+    onStats,
+  }: {
+    onStats?: (s: {
+      questions: number;
+      passingScore: number;
+      byType: Record<string, number>;
+    }) => void;
+  }) {
+    useEffect(() => {
+      onStats?.({ questions: 0, passingScore: 70, byType: {} });
+    }, [onStats]);
+    return <div data-testid="quiz-editor" />;
+  }
+  return { default: QuizEditorStub };
+});
 vi.mock("./AssignmentConfigPanel", () => ({
   default: () => <div data-testid="assignment-config" />,
 }));
@@ -392,5 +412,31 @@ describe("LessonEditor autosave preference", () => {
     await user.click(toggle);
     expect(toggle).not.toBeChecked();
     expect(screen.queryByText("Save every")).not.toBeInTheDocument();
+  });
+});
+
+describe("LessonEditor passing score ownership (D-199)", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("does not claim the passing score in the lesson-details Save", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) })),
+    );
+    renderEditor(lessonFixture({ type: "QUIZ" }));
+    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    const save = screen.getByRole("button", { name: /save lesson details/i });
+    expect(save).toBeDisabled();
+
+    // The score field mirrors the quiz's value, but editing it is the quiz
+    // editor's business (its own Save persists it and rebases its baseline) —
+    // the drawer must not claim a value its PATCH doesn't even carry.
+    const scoreField = screen.getByDisplayValue("70");
+    await user.clear(scoreField);
+    await user.type(scoreField, "80");
+
+    expect(save).toBeDisabled();
+    expect(screen.getByText("Saved with the quiz below.")).toBeInTheDocument();
   });
 });
