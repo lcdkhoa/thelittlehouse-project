@@ -430,6 +430,57 @@ describe("audio media (D-192)", () => {
     expect(container.querySelector("audio")).toBeTruthy();
     expect(container.querySelector("video")).toBeNull();
   });
+
+  /**
+   * Set B is enabled the moment a loop A exists and never checks `b > a`, so a
+   * learner could Set A at 60s, rewind (backward seeks are always allowed), then
+   * Set B at 10s. The tick then matched `time >= loop.b` on EVERY tick and seeked
+   * back to A forever — pinning playback at 60s. Worse, that guard early-returns,
+   * so the checkpoint and watch-threshold logic below it never ran and the lesson
+   * could never be completed. `a === b` (double-click) did the same.
+   */
+  it("ignores a loop B that is not after A, so playback is never pinned", () => {
+    mockQuiz(choice("q1", 10, "Câu một"));
+    const { container } = renderWithProviders(
+      <VideoLessonPlayer
+        lessonId="l1"
+        url="https://media.example.com/audio/a.mp3"
+        title="Listening 1"
+        watchThresholdPct={90}
+        watchEnforced={false}
+        completed={false}
+        isAuthenticated
+        preview={false}
+        onWatchedEnough={vi.fn()}
+        mediaTag="audio"
+      />,
+    );
+    const audio = container.querySelector("audio") as HTMLAudioElement;
+
+    // A settable clock, so we can observe the seek the tick would perform.
+    let now = 0;
+    const seeks: number[] = [];
+    Object.defineProperty(audio, "currentTime", {
+      configurable: true,
+      get: () => now,
+      set: (v: number) => {
+        seeks.push(v);
+        now = v;
+      },
+    });
+    Object.defineProperty(audio, "duration", { value: 300, configurable: true });
+
+    now = 60;
+    fireEvent.click(screen.getByText("Set A"));
+    now = 10; // learner rewinds, then marks B behind A
+    fireEvent.click(screen.getByText("Set B"));
+
+    seeks.length = 0;
+    now = 11;
+    fireEvent.timeUpdate(audio);
+
+    expect(seeks).toEqual([]); // must NOT be yanked back to 60
+  });
 });
 
 describe("VideoLessonPlayer — HLS (Bunny) source", () => {

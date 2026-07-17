@@ -1050,7 +1050,12 @@ export default function VideoLessonPlayer({
           }}
           loop={abLoop}
           onSetA={(a) => setAbLoop({ a, b: null })}
-          onSetB={(b) => setAbLoop((prev) => (prev ? { ...prev, b } : { a: 0, b }))}
+          // A B at or before A would make the tick above seek back to A on every
+          // frame — pinning playback AND early-returning past the checkpoint /
+          // watch-threshold logic, so the lesson could never complete. Ignore it.
+          onSetB={(b) =>
+            setAbLoop((prev) => (prev ? (b > prev.a ? { ...prev, b } : prev) : { a: 0, b }))
+          }
           onClearLoop={() => setAbLoop(null)}
           t={t}
         />

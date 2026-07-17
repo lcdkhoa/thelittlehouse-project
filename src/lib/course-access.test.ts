@@ -55,23 +55,48 @@ describe("canViewCourse (pure)", () => {
 
 describe("ownership context lookups", () => {
   it("getCourseOwner maps the row or null", async () => {
-    prismaMock.course.findUnique.mockResolvedValue({ id: "c1", ownerId: "owner1" });
-    expect(await getCourseOwner("c1")).toEqual({ courseId: "c1", ownerId: "owner1" });
+    prismaMock.course.findUnique.mockResolvedValue({
+      id: "c1",
+      ownerId: "owner1",
+      owner: { tier: "ultra", tierExpiresAt: new Date("2099-01-01") },
+    });
+    expect(await getCourseOwner("c1")).toEqual({
+      courseId: "c1",
+      ownerId: "owner1",
+      ownerTier: "ultra",
+    });
 
     prismaMock.course.findUnique.mockResolvedValue(null);
     expect(await getCourseOwner("missing")).toBeNull();
+  });
+
+  // Course-scoped capabilities gate on this, so a lapsed subscription must read
+  // as free here rather than keeping the course's paid powers alive (D-203).
+  it("getCourseOwner reports an expired paid tier as free", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      id: "c1",
+      ownerId: "owner1",
+      owner: { tier: "premium", tierExpiresAt: new Date("2000-01-01") },
+    });
+    expect((await getCourseOwner("c1"))?.ownerTier).toBe("free");
+  });
+
+  it("getCourseOwner treats an ownerless course as free", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({ id: "c1", ownerId: null, owner: null });
+    expect((await getCourseOwner("c1"))?.ownerTier).toBe("free");
   });
 
   it("getModuleContext resolves the parent course owner", async () => {
     prismaMock.module.findUnique.mockResolvedValue({
       id: "m1",
       courseId: "c1",
-      course: { ownerId: "owner1" },
+      course: { ownerId: "owner1", owner: { tier: "premium", tierExpiresAt: null } },
     });
     expect(await getModuleContext("m1")).toEqual({
       moduleId: "m1",
       courseId: "c1",
       ownerId: "owner1",
+      ownerTier: "premium",
     });
 
     prismaMock.module.findUnique.mockResolvedValue(null);
@@ -99,13 +124,17 @@ describe("ownership context lookups", () => {
     prismaMock.lesson.findUnique.mockResolvedValue({
       id: "l1",
       moduleId: "m1",
-      module: { courseId: "c1", course: { ownerId: "owner1" } },
+      module: {
+        courseId: "c1",
+        course: { ownerId: "owner1", owner: { tier: "ultra", tierExpiresAt: null } },
+      },
     });
     expect(await getLessonContext("l1")).toEqual({
       lessonId: "l1",
       moduleId: "m1",
       courseId: "c1",
       ownerId: "owner1",
+      ownerTier: "ultra",
     });
 
     prismaMock.lesson.findUnique.mockResolvedValue(null);

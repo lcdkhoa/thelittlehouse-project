@@ -5,7 +5,7 @@ import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
 /**
  * API-handler tests for /api/modules/[id] (GET / PATCH / DELETE).
  *
- * Mocked seams: prisma, auth (real AuthError), entitlements (requireFeature),
+ * Mocked seams: prisma, auth (real AuthError), entitlements (requireFeatureForTier),
  * course-access (context/view-access lookups), and the R2 body deleter.
  * `computeModuleLock` (module-gating), `serializeModule` (get-course), and the
  * password hashing (module-password) are REAL/pure — not mocked.
@@ -30,7 +30,7 @@ vi.mock("@/lib/auth", () => {
   };
 });
 
-vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
+vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
 
 vi.mock("@/lib/course-access", () => ({
   getCourseViewAccess: vi.fn(),
@@ -41,14 +41,14 @@ vi.mock("@/utils/lesson-content", () => ({ deleteLessonContent: vi.fn() }));
 
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
-import { requireFeature } from "@/lib/entitlements";
+import { requireFeatureForTier } from "@/lib/entitlements";
 import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { hashModulePassword } from "@/lib/module-password";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
-const mockedRequireFeature = vi.mocked(requireFeature);
+const mockedRequireFeature = vi.mocked(requireFeatureForTier);
 const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
 const mockedGetModuleContext = vi.mocked(getModuleContext);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
@@ -58,7 +58,7 @@ function makeReq(body?: unknown): NextRequest {
 }
 const params = { params: Promise.resolve({ id: "m1" }) };
 
-const moduleCtx = { moduleId: "m1", courseId: "c1", ownerId: "u-owner" };
+const moduleCtx = { moduleId: "m1", courseId: "c1", ownerId: "u-owner", ownerTier: "premium" };
 
 beforeEach(() => {
   resetPrismaMock();

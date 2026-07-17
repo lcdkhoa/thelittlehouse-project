@@ -128,6 +128,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
             select: {
               id: true,
               estimatedMinutes: true,
+              optional: true,
             },
           },
         },
@@ -177,6 +178,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
                     select: {
                       id: true,
                       estimatedMinutes: true,
+                      optional: true,
                     },
                   },
                 },

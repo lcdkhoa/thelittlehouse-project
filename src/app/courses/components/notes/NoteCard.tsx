@@ -11,7 +11,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { NOTE_COLORS } from "./noteColors";
 import type { LessonNoteDto } from "./useLessonNotes";
-import { formatTimestamp } from "./VideoNoteComposer";
+import { formatTimestamp } from "@/utils/format-timestamp";
 
 /**
  * One note/highlight card in a review list (course notes pane, My Learning

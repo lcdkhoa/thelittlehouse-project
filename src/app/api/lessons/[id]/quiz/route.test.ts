@@ -26,18 +26,19 @@ vi.mock("@/lib/course-access", () => ({
   getLessonGate: vi.fn(),
 }));
 
-vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
+vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn(), requireFeatureForTier: vi.fn() }));
 
 import { DELETE, GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
-import { requireFeature } from "@/lib/entitlements";
+import { requireFeature, requireFeatureForTier } from "@/lib/entitlements";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedRequireFeature = vi.mocked(requireFeature);
+const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
 
 function makeReq(body?: unknown): NextRequest {
   return {
@@ -190,6 +191,42 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     expect(body).toEqual({ success: true, data: { ok: true } });
     expect(prismaMock.quiz.upsert).toHaveBeenCalledOnce();
     // No media/chart/random → no feature gate.
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  // Course-scoped capabilities resolve on the course OWNER's tier (D-152) — the
+  // owner pays for what their course can contain. requirePermission lets an
+  // ACCEPTED co-teacher through (no requireOwner), so gating on the actor means a
+  // free-tier co-teacher cannot save ANY edit to a quiz whose media the Ultra
+  // owner already paid for — and, in reverse, an Ultra co-teacher could add
+  // Ultra-only content to a Premium owner's course.
+  it("gates quiz media on the course OWNER's tier, not the editing co-teacher's", async () => {
+    mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "ultra" } as never);
+    // A free-tier co-teacher is doing the editing.
+    mockedRequirePermission.mockResolvedValue({
+      user: { id: "u-coteacher", role: "teacher", tier: "free" },
+    } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+
+    const mediaBody = {
+      ...validBody,
+      questions: [
+        {
+          ...validBody.questions[0],
+          mediaUrl: "https://cdn.example.com/q.png",
+          mediaKind: "IMAGE",
+        },
+      ],
+    };
+
+    const res = await PUT(makeReq(mediaBody), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("ultra", "quiz_media");
+    // The actor's own tier must never decide a course-scoped capability.
     expect(mockedRequireFeature).not.toHaveBeenCalled();
   });
 

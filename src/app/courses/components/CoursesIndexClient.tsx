@@ -28,6 +28,7 @@ interface ClientModule {
   id: string;
   lessons: {
     id: string;
+    optional: boolean;
     estimatedMinutes?: number | null;
   }[];
 }
@@ -140,7 +141,7 @@ export default function CoursesIndexClient({
     [completedLessonIds],
   );
 
-  const getCourseProgress = (courseModules: { lessons: { id: string }[] }[]) =>
+  const getCourseProgress = (courseModules: { lessons: { id: string; optional: boolean }[] }[]) =>
     computeCourseProgress(courseModules, completedLessonIdsSet);
 
   // Build a /courses link preserving the other active filters; pass "all" to clear an axis.

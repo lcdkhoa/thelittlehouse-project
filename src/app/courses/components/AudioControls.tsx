@@ -2,6 +2,7 @@
 
 import { Box, Stack, Typography } from "@mui/material";
 import ModernButton from "@/components/ModernButton";
+import { formatTimestamp } from "@/utils/format-timestamp";
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
@@ -35,12 +36,6 @@ export default function AudioControls({
   onClearLoop: () => void;
   t: TFn;
 }) {
-  const fmt = (s: number) => {
-    const m = Math.floor(s / 60);
-    const sec = Math.floor(s % 60);
-    return `${m}:${sec.toString().padStart(2, "0")}`;
-  };
-
   return (
     <Stack
       direction={{ xs: "column", sm: "row" }}
@@ -76,8 +71,8 @@ export default function AudioControls({
         {loop ? (
           <>
             <Typography variant="caption">
-              {fmt(loop.a)}
-              {loop.b != null ? ` – ${fmt(loop.b)}` : ""}
+              {formatTimestamp(loop.a)}
+              {loop.b != null ? ` – ${formatTimestamp(loop.b)}` : ""}
             </Typography>
             <ModernButton size="small" buttonVariant="secondary" onClick={onClearLoop}>
               {t("courses.audio.clearLoop")}

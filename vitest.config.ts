@@ -16,8 +16,13 @@ import { defineConfig } from "vitest/config";
  *   - `server-only` / `client-only` are import guards that throw outside the
  *     Next bundler; we alias them to an empty stub so server modules (e.g.
  *     `module-gating.ts`, `auth.ts`) import cleanly under test.
- *   - Coverage uses v8 with a 70% floor (BE + FE). Thresholds fail the run when
- *     coverage regresses below target — see docs/testing-strategy.md.
+ *   - Coverage uses v8. The floor tracks what we have ALREADY achieved and is
+ *     stepped up a rung at a time toward the 80% goal (D-202) — see
+ *     `scripts/coverage-ratchet.ts` and `coverage-baseline.json`. Ladder:
+ *     70 → 72 → 75 → 78 → 80, read off BRANCHES (the binding metric; the other
+ *     three run ahead of it). Raise a rung only once branches genuinely clears
+ *     it. NEVER lower this to make CI green — write the tests instead.
+ *     See docs/testing-strategy.md.
  */
 
 const r = (p: string) => fileURLToPath(new URL(p, import.meta.url));
@@ -60,6 +65,7 @@ export default defineConfig({
         // (incl. every reusable primitive) from coverage. True barrels are
         // re-export only (≈0 executable lines) so counting them is harmless.
       ],
+      // Rung 1 of the ladder (70 → 72 → 75 → 78 → 80). Goal: 80% — see D-202.
       thresholds: {
         lines: 70,
         functions: 70,

@@ -1,14 +1,18 @@
 # Testing Strategy
 
 > Status: **Phase 0–2 complete** (BE 80%); **Phase 3 (FE) — logic/primitive scope done** (hooks 100%, contexts 73%, reusable primitives covered; view-heavy components deferred per the option-#2 decision) — 156 test files / 1038 tests — 2026-07-07.
-> Target: **70% coverage on both backend and frontend.**
+> Target: **80% coverage on both backend and frontend** (D-202), reached by ratchet — the
+> `vitest.config.ts` floor tracks what is already achieved and steps up the ladder
+> **70 → 72 → 75 → 78 → 80**, read off **branches** (the binding metric). Current floor and
+> banked numbers live in `coverage-baseline.json`; `npm run test:coverage:ratchet` fails on a
+> regression. The 70% milestone was cleared 2026-07-17.
 > Coverage-config `index.tsx` exclude bug **fixed** (see §7 note) — `components` denominator now honest (2,120 lines, 9%).
 > Owning docs: this file is the always-current plan; see also `docs/auth.md`,
 > `docs/learning-platform-redesign.md` (Decision Log), and the `learning-platform` skill.
 
 This document defines how we test the course platform: the frameworks, what
 lives at each layer of the pyramid, how coverage is measured, and the phased
-roadmap to reach 70% on backend (BE) and frontend (FE).
+roadmap to reach 80% on backend (BE) and frontend (FE).
 
 ---
 
@@ -162,10 +166,15 @@ covered handler pulls in its `lib`/`validation`/`utils` imports too.
 
 ---
 
-## 4. Coverage — how 70% is defined
+## 4. Coverage — how the target is defined
 
-- Provider: **v8**, thresholds set to **70% for lines/functions/branches/
-  statements** in `vitest.config.ts`. Below that, `test:coverage` fails.
+- **Goal: 80%** on lines/functions/branches/statements (D-202).
+- Provider: **v8**. The `vitest.config.ts` thresholds are **not** the goal — they are the
+  **ratchet floor**, i.e. the rung we have already cleared (today: 70). Below it,
+  `test:coverage` fails. Ladder: **70 → 72 → 75 → 78 → 80**, stepped only once **branches**
+  genuinely clears the next rung — branches trails the other three, so it binds.
+- **Never lower a threshold to make CI green.** Adding source without tests drops coverage;
+  the fix is tests, not a smaller number.
 - **Included:** `src/**/*.{ts,tsx}`.
 - **Excluded** (not counted — no meaningful logic to unit-test):
   `*.d.ts`, `*.test.*`, `src/i18n/messages/**` (static tables),
@@ -174,16 +183,22 @@ covered handler pulls in its `lib`/`validation`/`utils` imports too.
   `src/**/index.ts` barrels.
 - **BE vs FE split:** report BE as the `unit` project (`lib`+`utils`+`api`) and
   FE as the `dom` project (`components`+`hooks`+`contexts`). Run each project's
-  coverage separately when you need the per-side number; the global 70% gate is
+  coverage separately when you need the per-side number; the global gate is
   the combined figure.
 
-### Ramp-up gate policy
+### Ratchet policy (D-202)
 
-The 70% thresholds are **defined now** (they document the goal) but CI runs the
-coverage step as **non-blocking** (`continue-on-error: true`) during Phases 1–2.
-The blocking gate during ramp-up is simply "**`npm run test` passes**". Once the
-suite clears 70%, flip the coverage step to blocking so the threshold becomes a
-hard gate and coverage can't regress.
+The floor only ever reflects what we have **already achieved**, so CI stays green and a PR is
+blocked only when it makes coverage **worse**. Flipping straight to 80% would red-line CI for
+~1,250 uncovered branches and block every unrelated PR — hence the ladder.
+
+```bash
+npm run test:coverage:ratchet            # fail if any metric fell below coverage-baseline.json
+npm run test:coverage:ratchet -- --update  # bank a real improvement into the baseline
+```
+
+Tolerance is 0.1% (absorbs v8 instrumentation jitter); an improvement is banked at ≥0.5%.
+When branches clears a rung, raise `vitest.config.ts` thresholds to it in the same commit.
 
 ---
 

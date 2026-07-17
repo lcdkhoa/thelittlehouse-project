@@ -2,6 +2,7 @@ import "server-only";
 import type { LessonType, Visibility } from "@prisma/client";
 import { computeModuleLock, type ModuleLock } from "./module-gating";
 import { prisma } from "./prisma";
+import { effectiveTier } from "./subscription-core";
 
 export interface CourseViewer {
   id: string;
@@ -38,22 +39,48 @@ export function canViewCourse(
 
 export async function getCourseOwner(
   courseId: string,
-): Promise<{ courseId: string; ownerId: string | null } | null> {
+): Promise<{ courseId: string; ownerId: string | null; ownerTier: string } | null> {
   const course = await prisma.course.findUnique({
     where: { id: courseId },
-    select: { id: true, ownerId: true },
+    select: { id: true, ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
   });
-  return course ? { courseId: course.id, ownerId: course.ownerId } : null;
+  return course
+    ? {
+        courseId: course.id,
+        ownerId: course.ownerId,
+        // See getLessonContext's ownerTier — course-scoped capabilities gate on
+        // the owner's plan, not the acting author's (D-203).
+        ownerTier: effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date()),
+      }
+    : null;
 }
 
-export async function getModuleContext(
-  moduleId: string,
-): Promise<{ moduleId: string; courseId: string; ownerId: string | null } | null> {
+export async function getModuleContext(moduleId: string): Promise<{
+  moduleId: string;
+  courseId: string;
+  ownerId: string | null;
+  ownerTier: string;
+} | null> {
   const mod = await prisma.module.findUnique({
     where: { id: moduleId },
-    select: { id: true, courseId: true, course: { select: { ownerId: true } } },
+    select: {
+      id: true,
+      courseId: true,
+      course: { select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } } },
+    },
   });
-  return mod ? { moduleId: mod.id, courseId: mod.courseId, ownerId: mod.course.ownerId } : null;
+  return mod
+    ? {
+        moduleId: mod.id,
+        courseId: mod.courseId,
+        ownerId: mod.course.ownerId,
+        ownerTier: effectiveTier(
+          mod.course.owner?.tier,
+          mod.course.owner?.tierExpiresAt,
+          new Date(),
+        ),
+      }
+    : null;
 }
 
 export async function getSectionContext(sectionId: string): Promise<{
@@ -85,13 +112,29 @@ export async function getLessonContext(lessonId: string): Promise<{
   moduleId: string;
   courseId: string;
   ownerId: string | null;
+  /**
+   * The course OWNER's effective tier. Course-scoped authoring capabilities
+   * (quiz media/chart/groups, rubrics, module locks) resolve on this, never on
+   * the acting author's — an ACCEPTED co-teacher passes `requirePermission`, so
+   * gating on the actor let a free co-teacher be blocked from editing content
+   * the Ultra owner paid for, and an Ultra co-teacher add Ultra-only content to
+   * a Premium owner's course (D-203, extending D-152).
+   */
+  ownerTier: string;
 } | null> {
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
     select: {
       id: true,
       moduleId: true,
-      module: { select: { courseId: true, course: { select: { ownerId: true } } } },
+      module: {
+        select: {
+          courseId: true,
+          course: {
+            select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
+          },
+        },
+      },
     },
   });
   return lesson
@@ -100,6 +143,11 @@ export async function getLessonContext(lessonId: string): Promise<{
         moduleId: lesson.moduleId,
         courseId: lesson.module.courseId,
         ownerId: lesson.module.course.ownerId,
+        ownerTier: effectiveTier(
+          lesson.module.course.owner?.tier,
+          lesson.module.course.owner?.tierExpiresAt,
+          new Date(),
+        ),
       }
     : null;
 }
