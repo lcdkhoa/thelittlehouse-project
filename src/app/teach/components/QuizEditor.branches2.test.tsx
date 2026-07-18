@@ -123,21 +123,22 @@ describe("QuizEditor — group editing", () => {
 });
 
 describe("QuizEditor — video media attach", () => {
+  // Uses fireEvent (not userEvent) throughout: typing a long URL char-by-char is
+  // slow enough to time out under full-suite CPU load — fireEvent.change is instant.
   it("attaches a pasted video URL to the question prompt", async () => {
-    const user = userEvent.setup();
     renderQuiz();
     await screen.findByRole("button", { name: /add question/i });
     const insert = (await screen.findAllByRole("button", { name: /insert/i }))[0];
-    await user.click(insert);
-    await user.click(await screen.findByText("Video"));
+    fireEvent.click(insert);
+    fireEvent.click(await screen.findByText("Video"));
     // The real video-attach dialog opens. Its Insert button is disabled until the
     // URL matches the http(s) regex — exercising that enable/disable branch.
     const urlField = await screen.findByRole("textbox", { name: /video url/i });
     const insertVideo = screen.getByRole("button", { name: "Insert video" });
     expect(insertVideo).toBeDisabled();
-    await user.type(urlField, "https://youtube.com/watch?v=abc123");
+    fireEvent.change(urlField, { target: { value: "https://youtube.com/watch?v=abc123" } });
     await waitFor(() => expect(insertVideo).toBeEnabled());
-    await user.click(insertVideo);
+    fireEvent.click(insertVideo);
     // onPick attaches the media to the prompt → a Remove-media control appears.
     expect(await screen.findByRole("button", { name: /remove media/i })).toBeInTheDocument();
   });
