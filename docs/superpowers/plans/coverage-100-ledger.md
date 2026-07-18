@@ -1,0 +1,290 @@
+# Coverage → 100% — Ledger (single source of truth for resume)
+
+**Goal:** pragmatic 100% branch coverage (see playbook rule 8). **Order:** giant editors first,
+then descending by uncovered-branch count. **Do not lower the ratchet** — orchestrator bumps
+`vitest.config.ts` + `coverage-baseline.json` only at wave boundaries.
+
+## Baseline (measured 2026-07-19, full `npm run test:coverage`)
+- Statements 89.37% (14029/15696) · **Branches 82.21% (10344/12581)** · Functions 82.41% (3272/3970) · Lines 90.95% (12754/14022)
+- Files < 100% branches: **248** · Total uncovered branches: **2237**
+
+## How to resume cheaply (READ FIRST on any resume)
+1. Read THIS file only. The `Status` column is truth: `TODO` / `WIP:<agent>` / `DONE` / `NEEDS-DECISION`.
+2. `git log --oneline -15` to see what already landed. Committed = done, never redo.
+3. Pick the next 5 `TODO` clusters (disjoint files), dispatch parallel subagents (Sonnet 5,
+   shared main working tree, each pointed at `coverage-100-subagent-playbook.md` + its files +
+   a unique agent id a1..a5). They author tests, do NOT commit. Update rows to `WIP:aN`.
+4. On wave return: run scoped lint + full coverage, commit the wave (author `lcdkhoa`, no
+   co-author), bump ratchet in `vitest.config.ts` + `coverage-baseline.json`, mark rows `DONE`.
+5. Never re-run full coverage to "find out where we are" — this ledger + git IS the state.
+   (Full coverage is only for the post-wave verification in step 4.)
+
+Legend: **Status** = TODO | WIP:agentN | DONE | NEEDS-DECISION(owner) · **Br** = branches hit/found at baseline.
+
+## Waves
+- **Wave 1 (giants, in flight):** QuizEditor, CourseEditor, VideoLessonPlayer, LessonEditor, QuizRunner+QuizQuestionItem.
+- Wave 2+: filled from the TODO table below, descending by uncovered-branch count, 5 disjoint clusters per wave.
+
+## Bugs found (append here; NEEDS-DECISION ones wait for owner)
+_(none yet)_
+
+## Wave 1 assignment
+| Agent | Files | Br before | Status |
+|---|---|---|---|
+| A1 | src/app/teach/components/QuizEditor.tsx | 426/688 (61.9%) | TODO |
+| A2 | src/app/teach/components/CourseEditor.tsx | 309/448 (69.0%) | TODO |
+| A3 | src/app/courses/components/VideoLessonPlayer.tsx | 227/356 (63.8%) | TODO |
+| A4 | src/app/teach/components/LessonEditor.tsx | 288/399 (72.2%) | TODO |
+| A5 | src/app/courses/components/QuizRunner.tsx + QuizQuestionItem.tsx | 177/226 + 212/241 | TODO |
+
+## Full target table (all files < 100% branches, ascending — pick next TODO from here)
+| Br% | hit/found | File | Status |
+|---|---|---|---|
+| 0.0 | 0/4 | src/app/sitemap.ts | TODO |
+| 0.0 | 0/8 | src/app/my-learning/data.ts | TODO |
+| 0.0 | 0/8 | src/lib/prisma.ts | TODO |
+| 25.0 | 1/4 | src/app/api/courses/[id]/certificate/route.ts | TODO |
+| 30.0 | 3/10 | src/app/api/courses/route.ts | TODO |
+| 37.5 | 3/8 | src/app/teach/components/classroom/InviteAcceptanceView.tsx | TODO |
+| 50.0 | 1/2 | src/components/Auth/SpamFolderNotice.tsx | TODO |
+| 50.0 | 1/2 | src/components/StatStrip/index.tsx | TODO |
+| 50.0 | 1/2 | src/contexts/LocaleContext.tsx | TODO |
+| 50.0 | 2/4 | src/hooks/usePageTitle.ts | TODO |
+| 50.0 | 4/8 | src/components/UpgradeModal/index.tsx | TODO |
+| 57.1 | 8/14 | src/app/api/admin/orders/route.ts | TODO |
+| 58.3 | 14/24 | src/app/api/admin/discounts/[id]/route.ts | TODO |
+| 58.3 | 7/12 | src/app/api/admin/audit-logs/route.ts | TODO |
+| 59.6 | 28/47 | src/components/Header/components/HeaderNotificationBell.tsx | TODO |
+| 60.4 | 29/48 | src/components/BlockEditor/extensions/ImageNode.tsx | TODO |
+| 61.9 | 426/688 | src/app/teach/components/QuizEditor.tsx | TODO |
+| 62.5 | 5/8 | src/app/api/courses/[id]/invites/route.ts | TODO |
+| 62.5 | 5/8 | src/components/BlockEditor/richText/MathButton.tsx | TODO |
+| 62.5 | 5/8 | src/themes/skin-css-vars.ts | TODO |
+| 63.6 | 14/22 | src/app/api/media/video/create/route.ts | TODO |
+| 63.8 | 227/356 | src/app/courses/components/VideoLessonPlayer.tsx | TODO |
+| 64.0 | 16/25 | src/components/ModernChip/index.tsx | TODO |
+| 64.3 | 18/28 | src/app/api/sessions/[id]/route.ts | TODO |
+| 65.6 | 21/32 | src/contexts/EntitlementContext.tsx | TODO |
+| 66.2 | 47/71 | src/app/teach/components/classroom/LiveSessionsPanel.tsx | TODO |
+| 66.7 | 12/18 | src/app/api/admin/courses/[id]/reset-progress/route.ts | TODO |
+| 66.7 | 14/21 | src/components/HelpGuide/HelpTableOfContents.tsx | TODO |
+| 66.7 | 4/6 | src/app/teach/students/components/RemoveStudentButton.tsx | TODO |
+| 66.7 | 4/6 | src/components/BlockEditor/extensions/CalloutNode.tsx | TODO |
+| 66.7 | 4/6 | src/components/BlockEditor/extensions/VideoNode.tsx | TODO |
+| 67.1 | 49/73 | src/app/teach/components/AssignmentConfigPanel.tsx | TODO |
+| 67.2 | 43/64 | src/app/courses/components/notes/ReadingAnnotator.tsx | TODO |
+| 67.6 | 23/34 | src/app/api/media/assets/route.ts | TODO |
+| 69.0 | 20/29 | src/app/api/lessons/[id]/discussion/route.ts | TODO |
+| 69.0 | 309/448 | src/app/teach/components/CourseEditor.tsx | TODO |
+| 69.4 | 50/72 | src/components/BlockEditor/BlockEditor.tsx | TODO |
+| 69.6 | 32/46 | src/app/teach/components/CourseBackupSettings.tsx | TODO |
+| 69.7 | 23/33 | src/app/api/media/assets/[id]/replace/route.ts | TODO |
+| 69.7 | 46/66 | src/app/courses/components/GroupField.tsx | TODO |
+| 70.0 | 14/20 | src/app/api/bank/questions/route.ts | TODO |
+| 70.0 | 7/10 | src/app/api/cron/subscriptions/route.ts | TODO |
+| 70.5 | 86/122 | src/app/teach/components/BankManager.tsx | TODO |
+| 71.0 | 130/183 | src/app/teach/components/ChartQuestionFields.tsx | TODO |
+| 71.0 | 44/62 | src/components/Header/components/HeaderAuth.tsx | TODO |
+| 71.4 | 10/14 | src/app/api/media/video/[id]/status/route.ts | TODO |
+| 71.4 | 10/14 | src/components/Auth/NotificationPreferencesSection.tsx | TODO |
+| 71.4 | 10/14 | src/components/LessonTypeIcon/index.tsx | TODO |
+| 71.4 | 20/28 | src/app/admin/plans/PlansManager.tsx | TODO |
+| 72.2 | 13/18 | src/components/ModernButton/index.tsx | TODO |
+| 72.2 | 288/399 | src/app/teach/components/LessonEditor.tsx | TODO |
+| 72.3 | 47/65 | src/app/admin/discounts/DiscountFormDialog.tsx | TODO |
+| 72.6 | 69/95 | src/app/teach/components/CertificateSettings.tsx | TODO |
+| 72.7 | 16/22 | src/app/my-learning/notes/MyNotesList.tsx | TODO |
+| 72.7 | 16/22 | src/components/HelpGuide/HelpSearch.tsx | TODO |
+| 72.7 | 40/55 | src/components/BlockEditor/extensions/MathNode.tsx | TODO |
+| 72.7 | 8/11 | src/components/Buttons/ActionButton.tsx | TODO |
+| 73.3 | 33/45 | src/app/teach/components/CertAnchorEditor.tsx | TODO |
+| 73.7 | 14/19 | src/components/Auth/CourseCommunicationsSection.tsx | TODO |
+| 73.8 | 31/42 | src/components/quiz/ChartInteractive/BarSvg.tsx | TODO |
+| 74.1 | 20/27 | src/components/ModernDropzone/index.tsx | TODO |
+| 75.0 | 24/32 | src/components/Notifications/NotificationInbox.tsx | TODO |
+| 75.0 | 3/4 | src/app/api/admin/discounts/route.ts | TODO |
+| 75.0 | 3/4 | src/app/api/admin/plans/[id]/route.ts | TODO |
+| 75.0 | 3/4 | src/components/BlockEditor/richText/SymbolPicker.tsx | TODO |
+| 75.0 | 3/4 | src/components/GroupCard/index.tsx | TODO |
+| 75.0 | 3/4 | src/components/HelpGuide/HelpGroupCard.tsx | TODO |
+| 75.0 | 3/4 | src/components/ImpersonationBanner/index.tsx | TODO |
+| 75.0 | 3/4 | src/components/Landing/WeatherScene.tsx | TODO |
+| 75.0 | 3/4 | src/components/LoadingOverlay/index.tsx | TODO |
+| 75.0 | 3/4 | src/components/ModernToggle/index.tsx | TODO |
+| 75.0 | 3/4 | src/i18n/config.ts | TODO |
+| 75.0 | 3/4 | src/utils/lesson-content.ts | TODO |
+| 75.0 | 36/48 | src/components/Auth/QrLogin.tsx | TODO |
+| 75.0 | 39/52 | src/components/quiz/ChartInteractive/AreaSvg.tsx | TODO |
+| 75.0 | 6/8 | src/components/Header/components/HeaderClockWidget.tsx | TODO |
+| 75.0 | 6/8 | src/components/ModernEmptyState/index.tsx | TODO |
+| 75.0 | 9/12 | src/components/Auth/PlanBenefits.tsx | TODO |
+| 75.4 | 49/65 | src/app/admin/users/[id]/UserActionsPanel.tsx | TODO |
+| 75.5 | 40/53 | src/components/quiz/ChartInteractive/PieSvg.tsx | TODO |
+| 75.6 | 121/160 | src/app/teach/multimedia/MediaManager.tsx | TODO |
+| 75.7 | 28/37 | src/app/api/lessons/[id]/notes/route.ts | TODO |
+| 76.1 | 35/46 | src/components/Auth/DevicesSection.tsx | TODO |
+| 76.2 | 16/21 | src/app/teach/components/CreateCourseButton.tsx | TODO |
+| 76.2 | 32/42 | src/hooks/useQuizProctor.ts | TODO |
+| 76.5 | 26/34 | src/app/api/bank/questions/[id]/route.ts | TODO |
+| 76.7 | 102/133 | src/app/courses/components/MatchingField.tsx | TODO |
+| 76.7 | 23/30 | src/app/api/submissions/[id]/route.ts | TODO |
+| 76.9 | 20/26 | src/app/courses/components/notes/VideoNoteComposer.tsx | TODO |
+| 76.9 | 30/39 | src/utils/cloudflare-bucket.ts | TODO |
+| 77.3 | 34/44 | src/components/Auth/LoginForm.tsx | TODO |
+| 77.8 | 14/18 | src/app/api/admin/plan-features/route.ts | TODO |
+| 77.8 | 14/18 | src/app/teach/components/CourseAccentPicker.tsx | TODO |
+| 77.8 | 56/72 | src/lib/subscription.ts | TODO |
+| 77.8 | 7/9 | src/components/content/Callout.tsx | TODO |
+| 78.3 | 177/226 | src/app/courses/components/QuizRunner.tsx | TODO |
+| 78.5 | 153/195 | src/components/quiz/ChartInteractive/index.tsx | TODO |
+| 78.6 | 11/14 | src/app/api/courses/[id]/teachers/route.ts | TODO |
+| 78.7 | 59/75 | src/app/courses/components/PlayerShell.tsx | TODO |
+| 78.8 | 26/33 | src/app/api/courses/[id]/enroll/route.ts | TODO |
+| 78.8 | 26/33 | src/app/teach/components/classroom/AnnouncementsManager.tsx | TODO |
+| 78.9 | 15/19 | src/app/api/admin/orders/[orderCode]/status/route.ts | TODO |
+| 79.2 | 61/77 | src/app/upgrade/UpgradeForm.tsx | TODO |
+| 79.9 | 135/169 | src/app/courses/components/LessonPane.tsx | TODO |
+| 80.0 | 12/15 | src/i18n/index.ts | TODO |
+| 80.0 | 16/20 | src/app/api/lessons/[id]/progress/route.ts | TODO |
+| 80.0 | 4/5 | src/components/NumberBadge/index.tsx | TODO |
+| 80.0 | 4/5 | src/components/quiz/questionTypeMeta.tsx | TODO |
+| 80.0 | 8/10 | src/app/api/account/courses/route.ts | TODO |
+| 80.0 | 8/10 | src/components/ModernShareButton/index.tsx | TODO |
+| 80.0 | 8/10 | src/components/PageHeader/index.tsx | TODO |
+| 80.0 | 8/10 | src/hooks/useFavorites.ts | TODO |
+| 80.3 | 53/66 | src/app/teach/components/SubmissionsManager.tsx | TODO |
+| 80.3 | 57/71 | src/app/courses/components/notes/anchoring.ts | TODO |
+| 81.2 | 117/144 | src/app/courses/components/AssignmentSubmit.tsx | TODO |
+| 81.2 | 13/16 | src/app/api/lessons/[id]/quiz/check/route.ts | TODO |
+| 81.5 | 44/54 | src/lib/group-question.ts | TODO |
+| 81.8 | 27/33 | src/lib/api-helpers.ts | TODO |
+| 81.8 | 9/11 | src/app/api/series/route.ts | TODO |
+| 82.2 | 37/45 | src/app/teach/components/classroom/CoTeachersManager.tsx | TODO |
+| 82.4 | 28/34 | src/components/content/ContentImage.tsx | TODO |
+| 82.6 | 19/23 | src/app/api/payments/checkout/route.ts | TODO |
+| 82.6 | 19/23 | src/app/teach/components/TeachCourseCard.tsx | TODO |
+| 82.8 | 24/29 | src/app/api/courses/[id]/sessions/route.ts | TODO |
+| 82.9 | 29/35 | src/app/courses/components/CourseSettingsDialog.tsx | TODO |
+| 83.0 | 44/53 | src/lib/auth.ts | TODO |
+| 83.3 | 10/12 | src/app/courses/components/UnlockForm.tsx | TODO |
+| 83.3 | 15/18 | src/app/api/lessons/[id]/submissions/upload/route.ts | TODO |
+| 83.3 | 15/18 | src/components/ModernBreadcrumb/index.tsx | TODO |
+| 83.3 | 25/30 | src/app/courses/components/notes/CourseNotes.tsx | TODO |
+| 83.3 | 5/6 | src/app/admin/courses/CoursesToolbar.tsx | TODO |
+| 83.3 | 5/6 | src/app/api/courses/[id]/gradebook/route.ts | TODO |
+| 83.3 | 5/6 | src/components/FeatureGate/index.tsx | TODO |
+| 83.3 | 5/6 | src/components/ModernSnackbar/index.tsx | TODO |
+| 83.3 | 85/102 | src/app/courses/components/DiscussionThread.tsx | TODO |
+| 83.5 | 111/133 | src/components/Auth/ProfileSection.tsx | TODO |
+| 83.7 | 41/49 | src/app/admin/courses/[id]/CourseProgressPanel.tsx | TODO |
+| 83.9 | 26/31 | src/components/quiz/MathAnswerField.tsx | TODO |
+| 84.0 | 21/25 | src/components/quiz/MathInputDialog.tsx | TODO |
+| 84.0 | 21/25 | src/lib/cert-custom.ts | TODO |
+| 84.2 | 85/101 | src/components/Media/MediaSourceDialog.tsx | TODO |
+| 84.6 | 22/26 | src/app/teach/components/BankPickerDialog.tsx | TODO |
+| 85.2 | 121/142 | src/app/courses/components/ClassificationField.tsx | TODO |
+| 85.7 | 18/21 | src/app/api/lessons/[id]/quiz/import-docx/route.ts | TODO |
+| 85.7 | 18/21 | src/components/ModernTextField/index.tsx | TODO |
+| 85.7 | 24/28 | src/components/BlockEditor/richText/ColorMenu.tsx | TODO |
+| 85.7 | 24/28 | src/components/Landing/MarketingSections.tsx | TODO |
+| 85.7 | 6/7 | src/components/HelpGuide/HelpSteps.tsx | TODO |
+| 85.7 | 6/7 | src/components/ModernAlert/index.tsx | TODO |
+| 86.4 | 19/22 | src/app/courses/components/notes/useLessonNotes.ts | TODO |
+| 86.4 | 76/88 | src/app/api/lessons/[id]/quiz/route.ts | TODO |
+| 87.0 | 20/23 | src/app/api/bank/questions/import-docx/route.ts | TODO |
+| 87.1 | 27/31 | src/app/courses/components/FillBlankField.tsx | TODO |
+| 87.1 | 54/62 | src/app/api/lessons/[id]/submissions/route.ts | TODO |
+| 87.5 | 14/16 | src/app/api/courses/[id]/announcements/route.ts | TODO |
+| 87.5 | 14/16 | src/app/api/courses/[id]/certificate/upload/route.ts | TODO |
+| 87.5 | 14/16 | src/app/api/notes/[id]/route.ts | TODO |
+| 87.5 | 28/32 | src/components/HelpGuide/HelpNavList.tsx | TODO |
+| 87.5 | 28/32 | src/components/ModernHelpTooltip/index.tsx | TODO |
+| 87.5 | 7/8 | src/app/api/admin/users/[id]/role/route.ts | TODO |
+| 87.5 | 7/8 | src/app/api/lessons/[id]/content/route.ts | TODO |
+| 87.5 | 7/8 | src/app/api/modules/[id]/unlock/route.ts | TODO |
+| 87.5 | 7/8 | src/app/courses/components/QualityMenu.tsx | TODO |
+| 87.5 | 7/8 | src/components/Header/components/HeaderSearchBar.tsx | TODO |
+| 87.5 | 7/8 | src/components/UnenrollDialog/index.tsx | TODO |
+| 87.5 | 7/8 | src/utils/resolve-locale.ts | TODO |
+| 87.5 | 70/80 | src/components/quiz/ChartInteractive/PieBuilder.tsx | TODO |
+| 87.7 | 57/65 | src/lib/help-content.ts | TODO |
+| 88.0 | 212/241 | src/app/courses/components/QuizQuestionItem.tsx | TODO |
+| 88.4 | 38/43 | src/app/admin/discounts/DiscountsManager.tsx | TODO |
+| 88.5 | 23/26 | src/components/Media/VideoLibraryPicker.tsx | TODO |
+| 88.9 | 16/18 | src/app/api/notifications/route.ts | TODO |
+| 88.9 | 16/18 | src/components/Auth/SocialButtons.tsx | TODO |
+| 88.9 | 16/18 | src/components/content/VideoEmbed.tsx | TODO |
+| 88.9 | 24/27 | src/components/Media/AudioSourceDialog.tsx | TODO |
+| 88.9 | 24/27 | src/lib/quiz-exam.ts | TODO |
+| 88.9 | 48/54 | src/app/courses/components/overview/CourseOverview.tsx | TODO |
+| 89.3 | 50/56 | src/contexts/QuizTimerContext.tsx | TODO |
+| 89.6 | 43/48 | src/app/courses/components/MyGrades.tsx | TODO |
+| 90.0 | 108/120 | src/lib/docx-quiz-parser.ts | TODO |
+| 90.0 | 18/20 | src/app/api/lessons/[id]/assignment/route.ts | TODO |
+| 90.0 | 18/20 | src/app/api/media/audio-upload-url/route.ts | TODO |
+| 90.0 | 18/20 | src/components/ModernPanel/index.tsx | TODO |
+| 90.0 | 9/10 | src/app/api/media/upload-image/route.ts | TODO |
+| 90.0 | 9/10 | src/app/courses/components/SubmissionEditor.tsx | TODO |
+| 90.0 | 9/10 | src/components/AuthGuard/index.tsx | TODO |
+| 90.1 | 82/91 | src/app/courses/components/PlayerRail.tsx | TODO |
+| 90.5 | 67/74 | src/app/pricing/PricingTable.tsx | TODO |
+| 90.9 | 20/22 | src/components/Header/index.tsx | TODO |
+| 91.1 | 174/191 | src/lib/validation.ts | TODO |
+| 91.2 | 31/34 | src/app/api/lessons/[id]/route.ts | TODO |
+| 91.2 | 31/34 | src/components/HelpGuide/HelpImage.tsx | TODO |
+| 91.4 | 127/139 | src/app/courses/components/CoursesIndexClient.tsx | TODO |
+| 91.4 | 32/35 | src/app/admin/plans/PlanFormDialog.tsx | TODO |
+| 91.4 | 64/70 | src/lib/chart-question.ts | TODO |
+| 91.7 | 11/12 | src/app/api/admin/users/[id]/ban/route.ts | TODO |
+| 91.7 | 11/12 | src/app/api/admin/users/[id]/tier/route.ts | TODO |
+| 91.7 | 11/12 | src/app/api/device-link/[requestId]/route.ts | TODO |
+| 91.7 | 11/12 | src/brands/server.ts | TODO |
+| 91.7 | 11/12 | src/components/Landing/HocVuiLanding.tsx | TODO |
+| 91.7 | 11/12 | src/utils/get-course-readiness.ts | TODO |
+| 91.7 | 33/36 | src/app/courses/components/PlayerProgressBar.tsx | TODO |
+| 91.8 | 45/49 | src/components/Media/ImagePickerDialog.tsx | TODO |
+| 92.0 | 46/50 | src/lib/gradebook.ts | TODO |
+| 92.0 | 81/88 | src/components/BlockEditor/render/renderDoc.tsx | TODO |
+| 92.1 | 35/38 | src/lib/quiz-grade.ts | TODO |
+| 92.3 | 24/26 | src/app/api/payments/[provider]/ipn/route.ts | TODO |
+| 92.3 | 24/26 | src/lib/email/templates.ts | TODO |
+| 92.7 | 38/41 | src/app/api/courses/[id]/route.ts | TODO |
+| 92.9 | 13/14 | src/app/teach/components/IntegrityDetailDialog.tsx | TODO |
+| 92.9 | 26/28 | src/app/api/media/video-duration/route.ts | TODO |
+| 93.0 | 53/57 | src/app/api/media/assets/[id]/route.ts | TODO |
+| 93.1 | 54/58 | src/app/api/lessons/[id]/quiz/start/route.ts | TODO |
+| 93.3 | 14/15 | src/components/quiz/QuizFieldMedia.tsx | TODO |
+| 93.8 | 15/16 | src/app/courses/components/notes/LessonNotesSection.tsx | TODO |
+| 93.8 | 15/16 | src/app/teach/students/components/StudentsToolbar.tsx | TODO |
+| 93.8 | 15/16 | src/components/Analytic/utils.ts | TODO |
+| 93.8 | 15/16 | src/components/Landing/index.tsx | TODO |
+| 93.8 | 15/16 | src/components/quiz/ChartInteractive/chart-math.ts | TODO |
+| 93.8 | 257/274 | src/components/ModernDateTimePicker/index.tsx | TODO |
+| 93.8 | 30/32 | src/app/teach/components/GradebookView.tsx | TODO |
+| 94.1 | 32/34 | src/lib/media-usage.ts | TODO |
+| 94.4 | 17/18 | src/app/courses/components/overview/SeriesCoursesTab.tsx | TODO |
+| 94.4 | 17/18 | src/components/ModernFavoriteButton/index.tsx | TODO |
+| 94.4 | 17/18 | src/lib/cert-generator.ts | TODO |
+| 94.7 | 36/38 | src/lib/cert-service.ts | TODO |
+| 95.0 | 19/20 | src/app/courses/components/notes/NoteCard.tsx | TODO |
+| 95.0 | 19/20 | src/app/courses/components/overview/EnrollCta.tsx | TODO |
+| 95.0 | 19/20 | src/components/BlockEditor/richText/MathStructureToolbar.tsx | TODO |
+| 95.2 | 20/21 | src/components/BlockEditor/render/MathText.tsx | TODO |
+| 95.3 | 61/64 | src/app/api/lessons/[id]/quiz/submit/route.ts | TODO |
+| 95.6 | 43/45 | src/utils/get-course-player.ts | TODO |
+| 95.6 | 65/68 | src/components/ModernTable/index.tsx | TODO |
+| 95.8 | 46/48 | src/app/api/payments/vietqr/webhook/route.ts | TODO |
+| 96.0 | 24/25 | src/lib/help-search.ts | TODO |
+| 96.0 | 48/50 | src/lib/course-backup-restore.ts | TODO |
+| 96.2 | 25/26 | src/lib/discounts.ts | TODO |
+| 96.3 | 26/27 | src/components/Auth/CertificatesSection.tsx | TODO |
+| 96.3 | 26/27 | src/components/SearchAndFilter/SearchFilterBar.tsx | TODO |
+| 96.6 | 28/29 | src/lib/subscription-core.ts | TODO |
+| 96.6 | 56/58 | src/app/courses/components/LessonActions.tsx | TODO |
+| 96.7 | 29/30 | src/app/api/courses/[id]/certificate/preview/route.ts | TODO |
+| 96.8 | 30/31 | src/app/courses/components/ChoiceOptionCard.tsx | TODO |
+| 97.4 | 37/38 | src/lib/discount-core.ts | TODO |
+| 97.4 | 37/38 | src/utils/bunny-stream.ts | TODO |
+| 97.4 | 38/39 | src/lib/auth-server.ts | TODO |
+| 97.7 | 43/44 | src/lib/notifications.ts | TODO |
+| 97.9 | 46/47 | src/utils/get-course-overview.ts | TODO |

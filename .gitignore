@@ -41,6 +41,7 @@ tsconfig.tsbuildinfo
 
 # Test artifacts
 /coverage
+/coverage-*
 /playwright-report
 /test-results
 /blob-report
