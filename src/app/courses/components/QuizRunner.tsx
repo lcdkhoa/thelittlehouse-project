@@ -3,7 +3,6 @@
 import { Box, CircularProgress, Collapse, Paper, Stack, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import ModernChip from "@/components/ModernChip";
 import { ClockIcon, MedalIcon, InfoIcon } from "@/components/icons";
 import { encodeChartAnswerPart } from "@/lib/chart-question";
 import QuizQuestionItem, {
@@ -81,10 +80,17 @@ export default function QuizRunner({
   const [examAttemptId, setExamAttemptId] = useState<string | null>(null);
   const [examServed, setExamServed] = useState<Question[] | null>(null);
   const [examStarting, setExamStarting] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
 
-  const { isActive, isStarted, isExpired, initTimer, startTimer, stopTimer, registerSubmit } =
-    useQuizTimer();
+  const {
+    isActive,
+    isStarted,
+    isExpired,
+    initTimer,
+    startTimer,
+    startExamTimer,
+    stopTimer,
+    registerSubmit,
+  } = useQuizTimer();
 
   // ── Proctoring (D-182) ──
   // Armed only when the course enables it AND this is a real attempt (never in
@@ -294,9 +300,10 @@ export default function QuizRunner({
     setAnswers({});
     if (examMode) {
       // Reset the exam so the learner re-starts (draws a fresh served set + attempt).
+      // Clear the shared timer too so the header countdown resets.
+      stopTimer();
       setExamServed(null);
       setExamAttemptId(null);
-      setSecondsLeft(null);
       return;
     }
     stopTimer();
@@ -327,24 +334,15 @@ export default function QuizRunner({
       setExamAttemptId(json.data.attemptId);
       setExamServed(json.data.questions);
       setAnswers({});
-      if (json.data.timeLimitSeconds) setSecondsLeft(json.data.timeLimitSeconds);
+      // Drive the shared player timer (header countdown) with the server's exact
+      // limit — same path the teacher preview uses. No student-only in-body clock.
+      if (json.data.timeLimitSeconds) startExamTimer(lessonId, json.data.timeLimitSeconds);
     } catch (e) {
       setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
     } finally {
       setExamStarting(false);
     }
   };
-
-  // Local exam countdown (server time wins at submit). Auto-submits at zero.
-  useEffect(() => {
-    if (secondsLeft == null || result) return;
-    if (secondsLeft <= 0) {
-      void submitRef.current(answersRef.current, true);
-      return;
-    }
-    const id = setTimeout(() => setSecondsLeft((s) => (s == null ? s : s - 1)), 1000);
-    return () => clearTimeout(id);
-  }, [secondsLeft, result]);
 
   // Register submit function to context for auto-submission
   useEffect(() => {

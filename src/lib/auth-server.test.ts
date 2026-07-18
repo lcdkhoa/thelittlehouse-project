@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 /**
@@ -424,5 +424,75 @@ describe("auth-server config sanity", () => {
   it("captures the same options object betterAuth was called with", async () => {
     await loadAuthOptions();
     expect(capturedOptions.current).not.toBeNull();
+  });
+});
+
+describe("env-driven optional providers (Upstash + social)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.doUnmock("@upstash/redis");
+    vi.resetModules();
+  });
+
+  it("wires Upstash secondary storage + Google/Microsoft providers when their env is present", async () => {
+    vi.resetModules();
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok");
+    vi.stubEnv("GOOGLE_CLIENT_ID", "gid");
+    vi.stubEnv("GOOGLE_CLIENT_SECRET", "gsecret");
+    vi.stubEnv("MICROSOFT_CLIENT_ID", "mid");
+    vi.stubEnv("MICROSOFT_CLIENT_SECRET", "msecret");
+
+    const redisGet = vi.fn().mockResolvedValue("cached");
+    const redisSet = vi.fn().mockResolvedValue(undefined);
+    const redisDel = vi.fn().mockResolvedValue(undefined);
+    vi.doMock("@upstash/redis", () => ({
+      Redis: class {
+        get = redisGet;
+        set = redisSet;
+        del = redisDel;
+      },
+    }));
+
+    const mod = await import("./auth-server");
+    const options = (mod.auth as unknown as { options: Record<string, unknown> }).options;
+
+    // rateLimit switches to shared secondary storage; both social providers wire up.
+    expect((options.rateLimit as { storage: string }).storage).toBe("secondary-storage");
+    const social = options.socialProviders as Record<string, unknown>;
+    expect(social.google).toBeDefined();
+    expect(social.microsoft).toMatchObject({ tenantId: "common" });
+
+    // Exercise the secondaryStorage adapter (get / set-with-ttl / set-without-ttl / delete).
+    const ss = options.secondaryStorage as {
+      get: (k: string) => Promise<string | null>;
+      set: (k: string, v: string, ttl?: number) => Promise<void>;
+      delete: (k: string) => Promise<void>;
+    };
+    expect(await ss.get("k")).toBe("cached");
+    await ss.set("k", "v", 60);
+    await ss.set("k", "v");
+    await ss.delete("k");
+    expect(redisSet).toHaveBeenCalledWith("k", "v", { ex: 60 });
+    expect(redisSet).toHaveBeenCalledWith("k", "v");
+    expect(redisDel).toHaveBeenCalledWith("k");
+  });
+
+  it("returns null from secondary get when redis has no value", async () => {
+    vi.resetModules();
+    vi.stubEnv("UPSTASH_REDIS_REST_URL", "https://redis.test");
+    vi.stubEnv("UPSTASH_REDIS_REST_TOKEN", "tok");
+    vi.doMock("@upstash/redis", () => ({
+      Redis: class {
+        get = vi.fn().mockResolvedValue(null);
+        set = vi.fn();
+        del = vi.fn();
+      },
+    }));
+
+    const mod = await import("./auth-server");
+    const options = (mod.auth as unknown as { options: Record<string, unknown> }).options;
+    const ss = options.secondaryStorage as { get: (k: string) => Promise<string | null> };
+    expect(await ss.get("missing")).toBeNull();
   });
 });

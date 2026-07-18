@@ -19,11 +19,14 @@ import { GET, PATCH, DELETE } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { countUsage, findUsage } from "@/lib/media-usage";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
+import { deleteObject } from "@/utils/cloudflare-bucket";
 import { logAdminAction } from "@/lib/admin-audit";
 
 const mockedAuth = vi.mocked(requireAuth);
 const mockedCount = vi.mocked(countUsage);
 const mockedFind = vi.mocked(findUsage);
+const mockedDeleteObject = vi.mocked(deleteObject);
+const mockedDeleteBunny = vi.mocked(deleteBunnyVideo);
 const params = { params: Promise.resolve({ id: "m1" }) };
 
 function makeReq(body?: unknown, url = "http://x/api/media/assets/m1"): NextRequest {
@@ -160,6 +163,105 @@ describe("DELETE /api/media/assets/[id]", () => {
       kind: "VIDEO",
     });
     const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("force-deletes an AUDIO asset, nulling every reference and cleaning R2", async () => {
+    mockedAuth.mockResolvedValue({ id: "a1", role: "admin", email: "a@x.com" } as never);
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      name: "Track",
+      ownerId: "u1",
+      kind: "AUDIO",
+      bunnyVideoId: null,
+      url: "https://r2/audio.mp3",
+      provider: "R2",
+      providerKey: "audio/audio.mp3",
+    });
+    mockedCount.mockResolvedValue(new Map([["m1", 3]]));
+    prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
+
+    const res = await DELETE(makeReq(undefined, "http://x/api/media/assets/m1?force=1"), params);
+    expect(res.status).toBe(200);
+    // Every audio reference is nulled inside the transaction.
+    expect(prismaMock.lesson.updateMany).toHaveBeenCalledWith({
+      where: { audioUrl: "https://r2/audio.mp3" },
+      data: { audioUrl: null },
+    });
+    expect(prismaMock.question.updateMany).toHaveBeenCalled();
+    expect(prismaMock.questionOption.updateMany).toHaveBeenCalled();
+    expect(prismaMock.bankQuestion.updateMany).toHaveBeenCalled();
+    expect(prismaMock.bankQuestionOption.updateMany).toHaveBeenCalled();
+    // R2 object removed via providerKey; audit written.
+    expect(mockedDeleteObject).toHaveBeenCalledWith("audio/audio.mp3");
+    expect(logAdminAction).toHaveBeenCalled();
+  });
+
+  it("deletes an unused IMAGE and destroys it in Cloudinary", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      ownerId: "u1",
+      kind: "IMAGE",
+      bunnyVideoId: null,
+      url: "https://cdn/pic.png",
+      provider: "CLOUDINARY",
+      providerKey: "folder/pic",
+    });
+    mockedCount.mockResolvedValue(new Map([["m1", 0]]));
+    prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
+
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(200);
+    // Not forced → no reference clearing, no audit.
+    expect(prismaMock.lesson.updateMany).not.toHaveBeenCalled();
+    expect(logAdminAction).not.toHaveBeenCalled();
+  });
+
+  it("swallows a provider-cleanup failure and still returns 200", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({
+      id: "m1",
+      ownerId: "u1",
+      kind: "VIDEO",
+      bunnyVideoId: "g",
+      url: null,
+      provider: "BUNNY",
+      providerKey: null,
+    });
+    mockedCount.mockResolvedValue(new Map([["m1", 0]]));
+    prismaMock.mediaAsset.delete.mockResolvedValue({ id: "m1" });
+    mockedDeleteBunny.mockRejectedValue(new Error("bunny 500"));
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(200);
+    expect(errSpy).toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+
+  it("returns 403 for a student", async () => {
+    mockedAuth.mockResolvedValue({ id: "s1", role: "student", email: "s@x.com" } as never);
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(403);
+    expect(prismaMock.mediaAsset.findUnique).not.toHaveBeenCalled();
+  });
+});
+
+describe("role gate on GET/PATCH", () => {
+  it("GET returns 403 for a student", async () => {
+    mockedAuth.mockResolvedValue({ id: "s1", role: "student", email: "s@x.com" } as never);
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(403);
+  });
+
+  it("PATCH returns 403 for a student", async () => {
+    mockedAuth.mockResolvedValue({ id: "s1", role: "student", email: "s@x.com" } as never);
+    const res = await PATCH(makeReq({ name: "x" }), params);
+    expect(res.status).toBe(403);
+  });
+
+  it("GET returns 404 when the asset does not exist at all", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue(null);
+    const res = await GET(makeReq(), params);
     expect(res.status).toBe(404);
   });
 });

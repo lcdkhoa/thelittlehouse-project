@@ -10,6 +10,15 @@ export interface QuizTimerContextType {
   lessonId: string | null;
   initTimer: (lessonId: string, durationMinutes: number, isCompleted: boolean) => void;
   startTimer: () => void;
+  /**
+   * Arm AND start the timer in one commit for an exam attempt: the server hands
+   * back an exact `timeLimitSeconds` and the countdown must begin immediately
+   * (the learner already passed the exam-start gate — there is no second "start"
+   * overlay). Doing both atomically avoids the init→start stale-closure dance and
+   * the flash of the estimated-minutes gate. Drives the SAME header countdown a
+   * teacher preview uses, so student and teacher see the timer in one place.
+   */
+  startExamTimer: (lessonId: string, timeLimitSeconds: number) => void;
   stopTimer: () => void;
   /** force=true skips client-side validation (used for timer auto-submit). */
   registerSubmit: (
@@ -77,6 +86,17 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem(`quiz_start_${lessonId}`, now.toString());
     setRemainingSeconds(durationMinutes * 60);
   }, [lessonId, durationMinutes]);
+
+  const startExamTimer = useCallback((id: string, timeLimitSeconds: number) => {
+    setLessonId(id);
+    setDurationMinutes(timeLimitSeconds / 60);
+    submitFnRef.current = null; // re-registered by the runner's registerSubmit effect
+    setIsActive(true);
+    setIsStarted(true);
+    setIsExpired(false);
+    localStorage.setItem(`quiz_start_${id}`, Date.now().toString());
+    setRemainingSeconds(timeLimitSeconds);
+  }, []);
 
   const stopTimer = useCallback(() => {
     if (lessonId) {
@@ -170,6 +190,7 @@ export function QuizTimerProvider({ children }: { children: React.ReactNode }) {
         lessonId,
         initTimer,
         startTimer,
+        startExamTimer,
         stopTimer,
         registerSubmit,
       }}

@@ -316,4 +316,142 @@ describe("proctoring (D-182)", () => {
 
     expect(mockedNotify).not.toHaveBeenCalled();
   });
+
+  it("swallows a notification failure and still returns 200 (best-effort)", async () => {
+    armLearner();
+    mockedGetProctorPolicy.mockResolvedValue(policy);
+    mockedNotify.mockRejectedValue(new Error("bell down"));
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, integrity: highRiskSignals }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedNotify).toHaveBeenCalledOnce();
+  });
+});
+
+// ─── Gate + persistence branches ──────────────────────────────────────────────
+describe("POST /api/lessons/[id]/quiz/submit — gate & persistence branches", () => {
+  beforeEach(() => {
+    mockedRequireWithin.mockResolvedValue(undefined);
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    mockedGetLimit.mockResolvedValue(5);
+  });
+
+  function armStudent(gateOver: Record<string, unknown> = {}) {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, ...gateOver } as never);
+  }
+
+  it("404 when the lesson cannot be viewed", async () => {
+    armStudent({ canView: false });
+    const res = await POST(makeReq({ answers: {} }), params);
+    expect(res.status).toBe(404);
+    expect(prismaMock.quiz.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("403 when the module is locked for a non-owner", async () => {
+    armStudent({ lock: { locked: true } });
+    const res = await POST(makeReq({ answers: {} }), params);
+    expect(res.status).toBe(403);
+  });
+
+  it("404 when the quiz row is missing", async () => {
+    armStudent();
+    prismaMock.quiz.findUnique.mockResolvedValue(null);
+    const res = await POST(makeReq({ answers: {} }), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("403 when the learner has no enrollment (count 0)", async () => {
+    armStudent();
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 0 });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    const body = await res.json();
+    expect(res.status).toBe(403);
+    expect(body.error).toMatch(/Enroll/);
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("429 when the in-transaction re-check finds the limit already reached", async () => {
+    armStudent();
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    // Pre-check count (0) passes requireWithin; the tx re-check reads the limit.
+    prismaMock.quizAttempt.count.mockResolvedValueOnce(0).mockResolvedValue(5);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    expect(res.status).toBe(429);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps a VIDEO checkpoint COMPLETED and never re-gates retries", async () => {
+    armStudent();
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, lesson: { type: "VIDEO" } });
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({ status: "COMPLETED" });
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(makeReq({ answers: { que1: ["o2"] } }), params);
+    expect(res.status).toBe(200);
+    // VIDEO: not a QUIZ → no attempt row, no retry gate.
+    expect(mockedRequireWithin).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    const upsert = prismaMock.lessonProgress.upsert.mock.calls[0][0];
+    expect(upsert.update.status).toBe("COMPLETED");
+    expect(mockedCheckAndIssueCert).toHaveBeenCalled();
+  });
+});
+
+// ─── Exam (timed/pooled/shuffled) submission branches ─────────────────────────
+describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
+  const examQuiz = {
+    ...legacyQuiz,
+    timeLimitSeconds: 600,
+    lesson: { type: "QUIZ" },
+  };
+
+  beforeEach(() => {
+    mockedRequireWithin.mockResolvedValue(undefined);
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    mockedGetLimit.mockResolvedValue(5);
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+  });
+
+  it("400 when an exam submission omits attemptId", async () => {
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    expect(res.status).toBe(400);
+  });
+
+  it("409 when the pending attempt no longer exists", async () => {
+    prismaMock.quizAttempt.findFirst.mockResolvedValue(null);
+    const res = await POST(makeReq({ answers: { que1: ["o1"] }, attemptId: "a1" }), params);
+    expect(res.status).toBe(409);
+  });
+
+  it("finalizes the pending attempt against its served snapshot", async () => {
+    prismaMock.quizAttempt.findFirst.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01T00:00:00Z"),
+      servedQuestions: [{ questionId: "que1", optionIds: ["o1", "o2"] }],
+    });
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] }, attemptId: "a1" }), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.score).toBe(100);
+    // Exam path finalizes the existing attempt, never creates a new one.
+    expect(prismaMock.quizAttempt.updateMany).toHaveBeenCalledOnce();
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+  });
 });

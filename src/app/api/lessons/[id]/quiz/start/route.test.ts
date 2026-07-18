@@ -186,6 +186,10 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
         prompt: "Which picture?",
         points: 1,
         atSeconds: null,
+        // Media attached to the QUESTION PROMPT itself (not an option) — the
+        // teacher's screenshot/diagram that the question is about.
+        mediaUrl: "https://img/prompt.png",
+        mediaKind: "IMAGE",
         data: null,
         options: [
           { id: "o1", text: "A", mediaUrl: "https://img/a.png", mediaKind: "IMAGE" },
@@ -227,7 +231,13 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     });
     const res = await POST(makeReq({}), params);
     const body = await res.json();
-    return body.data.questions as Array<{ id: string; options: unknown[]; data: unknown }>;
+    return body.data.questions as Array<{
+      id: string;
+      options: unknown[];
+      data: unknown;
+      mediaUrl?: string | null;
+      mediaKind?: string | null;
+    }>;
   }
 
   it("flags a math FILL_BLANK with mathBlanks so the learner gets a math input", async () => {
@@ -245,6 +255,15 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
       mediaUrl: "https://img/a.png",
       mediaKind: "IMAGE",
     });
+  });
+
+  it("keeps quiz_media on the question PROMPT in the served exam payload", async () => {
+    const qs = await startRich();
+    const choice = qs.find((q) => q.id === "qchoice")!;
+    // The prompt's own image must survive the exam serve — a student attempt drew
+    // a blank where the teacher preview showed the picture (the reported bug).
+    expect(choice.mediaUrl).toBe("https://img/prompt.png");
+    expect(choice.mediaKind).toBe("IMAGE");
   });
 
   it("keeps quiz_media on matching pairs in the served exam payload", async () => {
@@ -311,5 +330,83 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     expect(qs.qchart.data.chart.partCount).toBe(1);
     expect(qs.qclass.data.classification.categories).toHaveLength(1);
     expect(qs.qgroup.data).toBeNull();
+  });
+});
+
+describe("POST /api/lessons/[id]/quiz/start — gate & sparse-data branches", () => {
+  beforeEach(() => {
+    mockedAssertLearner.mockImplementation(() => {});
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLimit.mockResolvedValue(3);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1", startedAt: new Date("2026-01-01") });
+  });
+
+  it("404 when the lesson gate is missing", async () => {
+    mockedGetLessonGate.mockResolvedValue(null);
+    const res = await POST(makeReq({}), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("404 when the lesson cannot be viewed", async () => {
+    mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
+    const res = await POST(makeReq({}), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("403 when the module is locked for a non-owner", async () => {
+    mockedGetLessonGate.mockResolvedValue({ ...gate, lock: { locked: true } } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+    const res = await POST(makeReq({}), params);
+    expect(res.status).toBe(403);
+  });
+
+  it("defaults empty payloads for data-less FILL_BLANK / MATCHING / CLASSIFICATION / CHART and strips a GROUP", async () => {
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...examQuiz,
+      questions: [
+        // No `data` → blanks default to [] (blankCount 0, mathBlanks []).
+        { id: "qfill", type: "FILL_BLANK", prompt: "x", points: 1, atSeconds: null, data: null, options: [] },
+        // No pairs → empty lefts/rights arrays.
+        { id: "qmatch", type: "MATCHING", prompt: "m", points: 1, atSeconds: null, data: null, options: [] },
+        // No chart / classification payload → data null.
+        { id: "qchart", type: "CHART", prompt: "c", points: 1, atSeconds: null, data: null, options: [] },
+        { id: "qclass", type: "CLASSIFICATION", prompt: "k", points: 1, atSeconds: null, data: null, options: [] },
+        // GROUP WITH a payload → stripGroup runs (the non-null ternary arm).
+        {
+          id: "qgroup",
+          type: "GROUP",
+          prompt: "g",
+          points: 1,
+          atSeconds: null,
+          data: { group: { intro: "read", children: [] } },
+          options: [],
+        },
+        // A plain choice question exercises the served-options mapping path.
+        {
+          id: "qchoice",
+          type: "SINGLE_CHOICE",
+          prompt: "pick",
+          points: 1,
+          atSeconds: null,
+          data: null,
+          options: [{ id: "o1", text: "A", mediaUrl: null, mediaKind: null }],
+        },
+      ],
+    });
+
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    const qs = Object.fromEntries(body.data.questions.map((x: { id: string }) => [x.id, x]));
+    expect(qs.qfill.data.blankCount).toBe(0);
+    expect(qs.qfill.data.mathBlanks).toEqual([]);
+    expect(qs.qmatch.data.lefts).toEqual([]);
+    expect(qs.qchart.data).toBeNull();
+    expect(qs.qclass.data).toBeNull();
+    expect(qs.qgroup.data.group).toBeTruthy();
+    expect(qs.qchoice.options).toHaveLength(1);
   });
 });

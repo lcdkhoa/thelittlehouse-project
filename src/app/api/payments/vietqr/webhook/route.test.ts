@@ -29,8 +29,10 @@ vi.mock("@/lib/email/templates", () => ({ adminOrderAutoActivatedEmail: vi.fn(()
 
 import { POST } from "./route";
 import { applySubscriptionForOrder } from "@/lib/subscription";
+import { sendEmail } from "@/lib/email";
 
 const mockedApply = vi.mocked(applySubscriptionForOrder);
+const mockedSendEmail = vi.mocked(sendEmail);
 
 const SECRET = "test-secret";
 const ACCOUNT = "1033229653";
@@ -179,5 +181,90 @@ describe("POST /api/payments/vietqr/webhook", () => {
     expect(res.status).toBe(200);
     expect(body.data.reason).toBe("ORDER_NOT_FOUND");
     expect(mockedApply).not.toHaveBeenCalled();
+  });
+
+  const order = (over: Record<string, unknown> = {}) => ({
+    id: "o1",
+    orderCode: ORDER_CODE,
+    provider: "VIETQR",
+    status: "PENDING",
+    appliedAt: null,
+    amount: 100000,
+    rawPayload: null,
+    userId: "u1",
+    user: { name: "Buyer", email: "b@x.com" },
+    ...over,
+  });
+
+  it("degrades to NO_CREDIT_ANCHOR when the credited account is not ours", async () => {
+    const text = `Số dư TK VCB 9999999999 +100.000 VND lúc 12:00 07/07/2026. Ref ${ORDER_CODE}`;
+    const res = await POST(makeReq({ package_name: "com.VCB", text, title: "VCB", timestamp: 1 }));
+    const body = await res.json();
+    expect(body.data.reason).toBe("NO_CREDIT_ANCHOR");
+    expect(prismaMock.order.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("degrades to NO_ORDER_CODE when the memo carries no order code", async () => {
+    const text = `Số dư TK VCB ${ACCOUNT} +100.000 VND lúc 12:00 07/07/2026. Ref none`;
+    const res = await POST(makeReq({ package_name: "com.VCB", text, title: "VCB", timestamp: 1 }));
+    const body = await res.json();
+    expect(body.data.reason).toBe("NO_ORDER_CODE");
+  });
+
+  it("returns ORDER_NOT_FOUND when the order is not a VietQR order", async () => {
+    prismaMock.order.findUnique.mockResolvedValue(order({ provider: "MOMO" }));
+    const res = await POST(makeReq(vcbPayload("100.000")));
+    expect((await res.json()).data.reason).toBe("ORDER_NOT_FOUND");
+  });
+
+  it("returns ALREADY_PAID for an order already applied", async () => {
+    prismaMock.order.findUnique.mockResolvedValue(order({ status: "PAID", appliedAt: new Date() }));
+    const res = await POST(makeReq(vcbPayload("100.000")));
+    expect((await res.json()).data.reason).toBe("ALREADY_PAID");
+    expect(mockedApply).not.toHaveBeenCalled();
+  });
+
+  it("returns ORDER_NOT_PENDING for a canceled order", async () => {
+    prismaMock.order.findUnique.mockResolvedValue(order({ status: "CANCELED" }));
+    const res = await POST(makeReq(vcbPayload("100.000")));
+    expect((await res.json()).data.reason).toBe("ORDER_NOT_PENDING");
+  });
+
+  it("returns matched:false (lost race) when the atomic PENDING→PAID claim updates nothing", async () => {
+    prismaMock.order.findUnique.mockResolvedValue(order());
+    prismaMock.order.updateMany.mockResolvedValue({ count: 0 });
+
+    const res = await POST(makeReq(vcbPayload("100.000")));
+    const body = await res.json();
+    expect(body.data).toEqual({ matched: false, reason: "ORDER_NOT_PENDING" });
+    expect(mockedApply).not.toHaveBeenCalled();
+  });
+
+  it("emails the admin on activation, merging into an existing rawPayload object", async () => {
+    process.env.ADMIN_EMAIL = "admin@x.com";
+    prismaMock.order.findUnique.mockResolvedValue(order({ rawPayload: { seen: true } }));
+    prismaMock.order.updateMany.mockResolvedValue({ count: 1 });
+
+    const res = await POST(makeReq(vcbPayload("100.000")));
+    expect(res.status).toBe(200);
+    expect(mockedApply).toHaveBeenCalledOnce();
+    expect(mockedSendEmail).toHaveBeenCalledOnce();
+    // The prior rawPayload is preserved and augmented, not replaced.
+    const updateArg = prismaMock.order.updateMany.mock.calls[0][0];
+    expect(updateArg.data.rawPayload).toMatchObject({
+      seen: true,
+      autoActivatedBy: "vietqr-webhook",
+    });
+  });
+
+  it("swallows an admin-email failure after a successful activation", async () => {
+    process.env.ADMIN_EMAIL = "admin@x.com";
+    prismaMock.order.findUnique.mockResolvedValue(order());
+    prismaMock.order.updateMany.mockResolvedValue({ count: 1 });
+    mockedSendEmail.mockRejectedValue(new Error("smtp down"));
+
+    const res = await POST(makeReq(vcbPayload("100.000")));
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.matched).toBe(true);
   });
 });

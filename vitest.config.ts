@@ -17,11 +17,11 @@ import { defineConfig } from "vitest/config";
  *     Next bundler; we alias them to an empty stub so server modules (e.g.
  *     `module-gating.ts`, `auth.ts`) import cleanly under test.
  *   - Coverage uses v8. The floor tracks what we have ALREADY achieved and is
- *     stepped up a rung at a time toward the 80% goal (D-202) — see
- *     `scripts/coverage-ratchet.ts` and `coverage-baseline.json`. Ladder:
- *     70 → 72 → 75 → 78 → 80, read off BRANCHES (the binding metric; the other
- *     three run ahead of it). Raise a rung only once branches genuinely clears
- *     it. NEVER lower this to make CI green — write the tests instead.
+ *     stepped up a rung at a time toward the 90% goal (D-202, raised from 80) —
+ *     see `scripts/coverage-ratchet.ts` and `coverage-baseline.json`. Ladder:
+ *     70 → 72 → 75 → 78 → 80 → 82 → 85 → 88 → 90, read off BRANCHES (the binding
+ *     metric; the other three run ahead of it). Raise a rung only once branches
+ *     genuinely clears it. NEVER lower this to make CI green — write the tests.
  *     See docs/testing-strategy.md.
  */
 
@@ -65,16 +65,18 @@ export default defineConfig({
         // (incl. every reusable primitive) from coverage. True barrels are
         // re-export only (≈0 executable lines) so counting them is harmless.
       ],
-      // Ladder (70 → 72 → 75 → 78 → 80) — GOAL REACHED (D-202/D-211). All four
-      // metrics now clear 80% (branches 80.07 is the binding one; functions
-      // 81.23, statements 88.06, lines 89.76), so the shared floor sits at the
-      // final rung, 80. Precise per-metric guard is the ratchet in
-      // coverage-baseline.json. Never lower — add tests instead.
+      // Ladder toward the 90% goal (D-202 goal raised 80 → 90; ladder now
+      // 70 → 72 → 75 → 78 → 80 → 82 → 85 → 88 → 90, read off branches). Rung 80
+      // met (D-211); this floor is stepped to 81 as partial progress toward rung
+      // 82 — branches 81.59 / functions 81.61 / statements 88.8 / lines 90.39
+      // (D-212). The shared floor tracks the lagging metric (branches ≈ functions
+      // here). Precise per-metric guard is the ratchet in coverage-baseline.json.
+      // Never lower — add tests instead.
       thresholds: {
-        lines: 80,
-        functions: 80,
-        branches: 80,
-        statements: 80,
+        lines: 81,
+        functions: 81,
+        branches: 81,
+        statements: 81,
       },
     },
     projects: [

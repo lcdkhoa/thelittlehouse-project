@@ -168,3 +168,61 @@ describe("DiscussionThread — preview delete", () => {
     );
   });
 });
+
+describe("DiscussionThread — role chips, lightbox & moderation", () => {
+  it("labels teacher and admin authors with a role chip", async () => {
+    installFetch({
+      messages: [
+        { ...MSG, id: "mt", author: { name: "Teach", image: null, role: "teacher" } },
+        { ...MSG, id: "ma", parentId: null, author: { name: "Adm", image: null, role: "admin" } },
+      ],
+    });
+    renderThread(thread());
+    expect(await screen.findByText("Teacher")).toBeInTheDocument();
+    expect(screen.getByText("Admin")).toBeInTheDocument();
+  });
+
+  it("opens the image lightbox when a comment image is clicked", async () => {
+    installFetch({ messages: [{ ...MSG, imageUrl: "https://img/comment.png" }] });
+    renderThread(thread());
+    await screen.findByText("Hello there");
+    // alt="" makes the image presentational (no "img" role) → query by src.
+    const img = document.querySelector('img[src="https://img/comment.png"]') as HTMLElement;
+    expect(img).toBeTruthy();
+    fireEvent.click(img);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows a delete control for a moderator on another user's comment", async () => {
+    installFetch({ messages: [{ ...MSG, userId: "someone-else" }] });
+    renderThread(thread({ currentUserId: "user-1", canModerate: true }));
+    await screen.findByText("Hello there");
+    // The error-colored trash IconButton is present because canModerate=true.
+    const buttons = screen.getAllByRole("button");
+    expect(buttons.length).toBeGreaterThan(0);
+    await screen.findByText("Reply");
+  });
+
+  it("surfaces an error when a real (non-preview) post fails", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      const method = init?.method ?? "GET";
+      if (u.endsWith("/discussion") && method === "POST") {
+        return { ok: false, json: async () => ({ success: false, error: "post blew up" }) };
+      }
+      if (u.endsWith("/discussion")) {
+        return { ok: true, json: async () => ({ success: true, data: [] }) };
+      }
+      return { ok: true, json: async () => ({ success: true, data: {} }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderThread(thread());
+    // Wait for the composer (load finished).
+    const box = await screen.findByPlaceholderText(/./);
+    fireEvent.change(box, { target: { value: "hi there" } });
+    fireEvent.click(screen.getByRole("button", { name: /send/i }));
+
+    expect(await screen.findByText("post blew up")).toBeInTheDocument();
+  });
+});

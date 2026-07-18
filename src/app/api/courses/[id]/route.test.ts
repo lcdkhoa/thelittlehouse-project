@@ -82,6 +82,15 @@ describe("GET /api/courses/[id]", () => {
     expect(res.status).toBe(404);
     expect(mockedGetCourseDetailById).not.toHaveBeenCalled();
   });
+
+  it("returns 404 when access is granted but the detail loader finds nothing", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetCourseViewAccess.mockResolvedValue({ canView: true } as never);
+    mockedGetCourseDetailById.mockResolvedValue(null as never);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
 });
 
 describe("PATCH /api/courses/[id]", () => {
@@ -175,6 +184,76 @@ describe("PATCH /api/courses/[id]", () => {
 
     expect(res.status).toBe(200);
     expect(mockedRequireFeature).toHaveBeenCalledOnce();
+  });
+
+  it("shelves the course into a series the actor owns", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      visibility: "PUBLIC",
+      accentKey: null,
+      seriesId: null,
+      seriesOrder: 0,
+    });
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.courseSeries.findUnique.mockResolvedValue({ ownerId: "u-teacher" });
+    prismaMock.course.update.mockResolvedValue({ id: "c1" });
+
+    const res = await PATCH(makeReq({ seriesId: "s1" }), params);
+    expect(res.status).toBe(200);
+    // owner-only re-check fired (changingSeries) then the ownership lookup.
+    expect(prismaMock.courseSeries.findUnique).toHaveBeenCalledWith({
+      where: { id: "s1" },
+      select: { ownerId: true },
+    });
+  });
+
+  it("404 when assigning a series that does not exist", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      visibility: "PUBLIC",
+      accentKey: null,
+      seriesId: null,
+      seriesOrder: 0,
+    });
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.courseSeries.findUnique.mockResolvedValue(null);
+
+    const res = await PATCH(makeReq({ seriesId: "ghost" }), params);
+    expect(res.status).toBe(404);
+    expect(prismaMock.course.update).not.toHaveBeenCalled();
+  });
+
+  it("403 when assigning a series owned by someone else", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      visibility: "PUBLIC",
+      accentKey: null,
+      seriesId: null,
+      seriesOrder: 0,
+    });
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.courseSeries.findUnique.mockResolvedValue({ ownerId: "someone-else" });
+
+    const res = await PATCH(makeReq({ seriesId: "s2" }), params);
+    const body = await res.json();
+    expect(res.status).toBe(403);
+    expect(body.error).toMatch(/your own series/);
+  });
+
+  it("allows an admin to assign any series", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      visibility: "PUBLIC",
+      accentKey: null,
+      seriesId: null,
+      seriesOrder: 0,
+    });
+    mockedRequirePermission.mockResolvedValue({ user: { id: "a1", role: "admin" } } as never);
+    prismaMock.courseSeries.findUnique.mockResolvedValue({ ownerId: "someone-else" });
+    prismaMock.course.update.mockResolvedValue({ id: "c1" });
+
+    const res = await PATCH(makeReq({ seriesId: "s3" }), params);
+    expect(res.status).toBe(200);
   });
 
   it("returns 400 on an invalid slug (zod validation)", async () => {

@@ -27,8 +27,10 @@ vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn() }));
 
 import { DELETE, PATCH } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
+import { requireFeature } from "@/lib/entitlements";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
+const mockedRequireFeature = vi.mocked(requireFeature);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -109,6 +111,47 @@ describe("PATCH /api/bank/questions/[id]", () => {
     const res = await PATCH(makeReq({ prompt: "x" }), params);
     expect(res.status).toBe(403);
   });
+
+  it("gates on QUIZ_MEDIA when the edit introduces media, and spreads every scalar field", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", prompt: "P" });
+    prismaMock.bankQuestionOption.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.bankQuestionOption.createMany.mockResolvedValue({ count: 2 });
+
+    const res = await PATCH(
+      makeReq({
+        prompt: "P",
+        type: "SINGLE_CHOICE",
+        explanation: "why",
+        points: 3,
+        tags: ["algebra"],
+        mediaUrl: "https://img/q.png",
+        mediaKind: "IMAGE",
+        options: [
+          { text: "A", isCorrect: true, mediaUrl: "https://img/a.png", mediaKind: "IMAGE" },
+          { text: "B", isCorrect: false },
+        ],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeature).toHaveBeenCalled();
+    // The scalar fields all flowed into the update payload.
+    const updateArg = prismaMock.bankQuestion.update.mock.calls[0][0];
+    expect(updateArg.data).toMatchObject({
+      prompt: "P",
+      explanation: "why",
+      points: 3,
+      tags: ["algebra"],
+      mediaUrl: "https://img/q.png",
+      mediaKind: "IMAGE",
+    });
+    // Options without media default to null.
+    const createArg = prismaMock.bankQuestionOption.createMany.mock.calls[0][0];
+    expect(createArg.data[1]).toMatchObject({ mediaUrl: null, mediaKind: null });
+  });
+
 });
 
 describe("DELETE /api/bank/questions/[id]", () => {

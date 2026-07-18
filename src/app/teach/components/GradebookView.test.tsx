@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import GradebookView from "./GradebookView";
@@ -78,5 +78,65 @@ describe("GradebookView status chip (Batch A)", () => {
     });
     const chip = screen.getByText("Submitted");
     expect(chip.closest("[data-tone]")).toHaveAttribute("data-tone", "warning");
+  });
+});
+
+describe("GradebookView scored cells + average + integrity", () => {
+  it("renders a scored cell, computes the average, and opens the integrity dialog on chip click", () => {
+    renderGradebook({
+      items: [{ lessonId: "l1", title: "Quiz 1", max: 10 }],
+      students: [
+        {
+          user: { id: "u1", name: "Alice", email: "a@b.com", image: null },
+          cells: {
+            l1: {
+              score: 8,
+              status: "GRADED",
+              integrity: { risk: "high", awayCount: 2, copyCount: 1, pasteCount: 0, awayEvents: [] },
+            },
+          },
+        },
+      ],
+      total: 1,
+    });
+
+    expect(screen.getByText("8")).toBeInTheDocument();
+    // 8/10 = 80% average column.
+    expect(screen.getByText("80%")).toBeInTheDocument();
+    // High-risk integrity chip → tone error, clickable → opens the detail dialog.
+    const chip = document.querySelector('[data-tone="error"]') as HTMLElement;
+    expect(chip).toBeTruthy();
+    fireEvent.click(chip);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows a dash for an ungraded cell and a dash average when nothing is scored", () => {
+    renderGradebook({
+      items: [{ lessonId: "l1", title: "Quiz 1", max: 10 }],
+      students: [
+        {
+          user: { id: "u1", name: "Bob", email: "b@b.com", image: null },
+          cells: {}, // no cell for l1 → dash, and no scores → dash average
+        },
+      ],
+      total: 1,
+    });
+    // Two dashes: the empty cell and the empty average.
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("colours a low score in the error range", () => {
+    renderGradebook({
+      items: [{ lessonId: "l1", title: "Quiz 1", max: 10 }],
+      students: [
+        {
+          user: { id: "u1", name: "Cara", email: "c@b.com", image: null },
+          cells: { l1: { score: 3, status: "GRADED" } }, // 30% → error color, avg 30%
+        },
+      ],
+      total: 1,
+    });
+    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("30%")).toBeInTheDocument();
   });
 });

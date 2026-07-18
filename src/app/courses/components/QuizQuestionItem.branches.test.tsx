@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
-import QuizQuestionItem, { type QResult, type Question } from "./QuizQuestionItem";
+import QuizQuestionItem, {
+  chartPartsFrom,
+  initialChartParts,
+  normalizeData,
+  publicChart,
+  unansweredKey,
+  type QResult,
+  type Question,
+} from "./QuizQuestionItem";
 
 const t = (key: string, values?: Record<string, string | number>) =>
   values ? `${key}:${JSON.stringify(values)}` : key;
@@ -283,5 +291,141 @@ describe("QuizQuestionItem — review (result) rendering per type", () => {
     };
     renderWithProviders(<QuizQuestionItem {...baseProps(q, { disabled: true })} />);
     expect(screen.getByText("A")).toBeInTheDocument();
+  });
+});
+
+
+describe("QuizQuestionItem — pure helper branch arms", () => {
+  it("normalizeData carries learner-shape media arrays through unchanged", () => {
+    const out = normalizeData({
+      lefts: ["L"],
+      rights: ["R"],
+      leftsMedia: [{ url: "l.png", kind: "IMAGE" }],
+      rightsMedia: [null],
+      blankCount: 2,
+      mathBlanks: [true, false],
+    });
+    expect(out.blankCount).toBe(2);
+    expect(out.mathBlanks).toEqual([true, false]);
+    expect(out.leftsMedia[0]).toEqual({ url: "l.png", kind: "IMAGE" });
+  });
+
+  it("publicChart returns null for an authoring chart with no series", () => {
+    expect(publicChart({ chart: { kind: "BAR", series: [] } as never })).toBeNull();
+  });
+
+  it("initialChartParts: BAR starts at 50, zero-initial starts at 0, AREA spans xLabels", () => {
+    const bar = initialChartParts({
+      kind: "BAR",
+      partCount: 2,
+      tasks: { values: true, labels: false },
+      initial: "even",
+    } as never);
+    expect(bar[0].values).toEqual([50]);
+
+    const zero = initialChartParts({
+      kind: "PIE",
+      partCount: 2,
+      tasks: { values: true, labels: false },
+      initial: "zero",
+    } as never);
+    expect(zero[0].values).toEqual([0]);
+
+    const area = initialChartParts({
+      kind: "AREA",
+      partCount: 1,
+      xLabels: ["x1", "x2", "x3"],
+      tasks: { values: true, labels: false },
+      initial: "even",
+    } as never);
+    expect(area[0].values).toHaveLength(3);
+  });
+
+  it("chartPartsFrom parses selected answer parts and falls back per-part", () => {
+    const pub = {
+      kind: "PIE",
+      partCount: 2,
+      tasks: { values: true, labels: true },
+      initial: "even",
+    } as never;
+    // First part parsed from the wire; second part left blank → initial fallback.
+    const parts = chartPartsFrom(pub, ["Slice::30", ""]);
+    expect(parts).toHaveLength(2);
+  });
+
+  it("unansweredKey CHART: incomplete labels task blocks; values-only never blocks", () => {
+    const labelChart: Question = {
+      id: "qc",
+      prompt: "chart",
+      type: "CHART",
+      points: 1,
+      options: [],
+      data: {
+        chart: {
+          kind: "PIE",
+          partCount: 1,
+          tasks: { values: true, labels: true },
+          initial: "even",
+        } as never,
+      },
+    };
+    expect(unansweredKey(labelChart, {})).toBe("courses.quiz.unansweredError");
+
+    const valuesChart: Question = {
+      ...labelChart,
+      id: "qv",
+      data: {
+        chart: {
+          kind: "BAR",
+          partCount: 1,
+          tasks: { values: true, labels: false },
+          initial: "even",
+        } as never,
+      },
+    };
+    expect(unansweredKey(valuesChart, {})).toBeNull();
+  });
+
+  it("unansweredKey CHART: a data-less chart never blocks", () => {
+    const q: Question = { id: "q", prompt: "c", type: "CHART", points: 1, options: [], data: null };
+    expect(unansweredKey(q, {})).toBeNull();
+  });
+
+  it("unansweredKey GROUP: each child type has its own completeness rule", () => {
+    const q = {
+      id: "qg",
+      prompt: "group",
+      type: "GROUP",
+      points: 4,
+      options: [],
+      data: {
+        group: {
+          children: [
+            { id: "cf", type: "FILL_BLANK", prompt: "f", points: 1, payload: { blankCount: 1 } },
+            { id: "cm", type: "MATCHING", prompt: "m", points: 1, payload: { lefts: ["L1"] } },
+            {
+              id: "cc",
+              type: "CLASSIFICATION",
+              prompt: "c",
+              points: 1,
+              payload: { classification: { cards: [{ id: "k1", text: "x" }] } },
+            },
+            { id: "cs", type: "SINGLE_CHOICE", prompt: "s", points: 1, payload: { options: [] } },
+          ],
+        },
+      },
+    } as unknown as Question;
+
+    // Nothing answered → blocked.
+    expect(unansweredKey(q, {})).toBe("courses.quiz.unansweredError");
+
+    // Fully answer every child (keys are `${groupId}::${childId}`).
+    const complete = {
+      "qg::cf": ["answer"],
+      "qg::cm": ["R1"],
+      "qg::cc": [JSON.stringify({ card: "k1", cat: "cat1" })],
+      "qg::cs": ["opt"],
+    };
+    expect(unansweredKey(q, complete)).toBeNull();
   });
 });

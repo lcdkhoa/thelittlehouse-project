@@ -82,7 +82,16 @@ export async function POST(req: NextRequest, { params }: Params) {
     const byId = new Map(quiz.questions.map((q) => [q.id, q]));
     const questions = served.map((s: ServedEntry) => {
       const q = byId.get(s.questionId)!;
-      const base = { id: q.id, prompt: q.prompt, type: q.type, points: q.points };
+      // Carry the prompt's own quiz_media (D-140) alongside id/prompt/type/points.
+      // Omitting it dropped the question image in a real (exam) attempt while the
+      // teacher preview — which spreads the full record via GET — still showed it.
+      const base = {
+        id: q.id,
+        prompt: q.prompt,
+        type: q.type,
+        points: q.points,
+        ...(q.mediaUrl ? { mediaUrl: q.mediaUrl, mediaKind: q.mediaKind ?? null } : {}),
+      };
       if (q.type === "FILL_BLANK") {
         const d = (q.data ?? {}) as { blanks?: { accept: string[] }[] };
         const blanks = d.blanks ?? [];

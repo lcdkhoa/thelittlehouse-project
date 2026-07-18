@@ -176,6 +176,25 @@ describe("UpgradeForm — best-for-buyer discount (auto vs code)", () => {
     expect(screen.getByText("Summer Sale")).toBeInTheDocument();
   });
 
+  it("renders a FIXED-amount auto discount label", () => {
+    renderWithProviders(
+      <UpgradeForm
+        {...baseProps}
+        autoDiscount={{
+          name: "Flat 30k",
+          type: "FIXED",
+          value: 30000,
+          originalAmount: 99000,
+          discountAmount: 30000,
+          finalAmount: 69000,
+          endsAt: null,
+        }}
+      />,
+    );
+    expect(screen.getByText("Flat 30k")).toBeInTheDocument();
+    expect(screen.getByText(/69.000/)).toBeInTheDocument();
+  });
+
   it("picks whichever of auto-discount or applied code yields the lower final price", async () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({
@@ -211,6 +230,24 @@ describe("UpgradeForm — downgrade flow", () => {
       newExpiresAt: "2026-08-01T00:00:00.000Z",
     },
   };
+
+  it("shows bonus-days info on an upgrade proration preview", () => {
+    renderWithProviders(
+      <UpgradeForm
+        {...baseProps}
+        prorationPreview={{
+          isDowngrade: false,
+          currentPlanName: "Premium",
+          targetPlanName: "Ultra",
+          bonusDays: 12,
+          newExpiresAt: "2026-09-01T00:00:00.000Z",
+        }}
+      />,
+    );
+    // The success alert with the new expiry + bonus-days line renders (not the downgrade path).
+    expect(screen.getByRole("button", { name: /proceed to payment/i })).toBeInTheDocument();
+    expect(screen.getByText(/12/)).toBeInTheDocument();
+  });
 
   it("shows the downgrade confirmation flow instead of the checkout form", async () => {
     const u = userEvent.setup();

@@ -1,9 +1,9 @@
 /**
- * Coverage ratchet toward the 80% goal (D-202).
+ * Coverage ratchet toward the 90% goal (D-202; goal raised from 80% → 90%).
  *
  * The floor in vitest.config.ts only ever reflects what we have ALREADY
  * achieved, so CI stays green and a PR is blocked only when it makes coverage
- * WORSE. Flipping straight to 80% would red-line CI for ~1,250 uncovered
+ * WORSE. Flipping straight to 90% would red-line CI for ~2,300 uncovered
  * branches and block every unrelated PR — hence the ladder.
  *
  * Branches is the binding metric (it trails the other three), so the ladder is
@@ -24,8 +24,9 @@ export interface Totals {
 
 const METRICS: Metric[] = ["lines", "statements", "functions", "branches"];
 
-/** Rungs we step the vitest.config.ts floor through, read off `branches`. */
-export const LADDER = [70, 72, 75, 78, 80];
+/** Rungs we step the vitest.config.ts floor through, read off `branches`.
+ *  80 reached (D-211); goal raised to 90, laddering 80 → 82 → 85 → 88 → 90. */
+export const LADDER = [70, 72, 75, 78, 80, 82, 85, 88, 90];
 
 /** v8 instrumentation jitters by hundredths; ignore drops smaller than this. */
 const TOLERANCE = 0.1;
@@ -81,7 +82,7 @@ function main() {
   const rung = nextRung(current.branches);
   console.log(
     rung === null
-      ? `✓ branches ${current.branches}% — the 80% goal is MET; drop the ladder.`
+      ? `✓ branches ${current.branches}% — the 90% goal is MET; drop the ladder.`
       : `  branches ${current.branches}% — next rung ${rung}% (${(rung - current.branches).toFixed(2)}% to go)`,
   );
 

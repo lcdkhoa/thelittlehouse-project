@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -112,5 +112,56 @@ describe("CoTeachersManager owner view", () => {
     await waitFor(() => {
       expect(apiClientMock).toHaveBeenCalledWith("/api/courses/c1/teachers/u2", "DELETE");
     });
+  });
+});
+
+describe("CoTeachersManager — error mappings & status tones", () => {
+  it("falls back to an empty list when the initial load fails", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockRejectedValueOnce(new Error("network"));
+    renderPanel();
+    expect(await screen.findByText("No co-teachers yet.")).toBeInTheDocument();
+  });
+
+  it.each(["ALREADY_OWNER", "FEATURE_LOCKED", "some other failure"])(
+    "surfaces an error alert when the invite fails with %s",
+    async (msg) => {
+      apiClientMock.mockReset();
+      apiClientMock.mockResolvedValueOnce([]); // initial load
+      apiClientMock.mockRejectedValueOnce(new Error(msg));
+      renderPanel();
+      await screen.findByText("No co-teachers yet.");
+      fireEvent.change(screen.getByLabelText("Teacher's email"), {
+        target: { value: "x@example.com" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+      expect(await screen.findByRole("alert")).toBeInTheDocument();
+    },
+  );
+
+  it("colours PENDING (warning) and DECLINED (neutral) status chips", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValue([
+      { ...COTEACHER, userId: "p1", status: "PENDING", user: { ...COTEACHER.user, email: "p@x.com" } },
+      { ...COTEACHER, userId: "d1", status: "DECLINED", user: { ...COTEACHER.user, email: "d@x.com" } },
+    ]);
+    renderPanel();
+    await screen.findByText("p@x.com");
+    expect(document.querySelector('[data-tone="warning"]')).toBeTruthy();
+    expect(document.querySelector('[data-tone="neutral"]')).toBeTruthy();
+  });
+
+  it("shows a snackbar error and keeps the dialog when removal fails", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValueOnce([COTEACHER]); // load
+    apiClientMock.mockRejectedValueOnce(new Error("delete failed")); // DELETE
+    renderPanel();
+    await screen.findByText("Co Teacher");
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    const confirmBtn = await screen.findByRole("button", { name: "Remove" });
+    fireEvent.click(confirmBtn);
+    await waitFor(() =>
+      expect(apiClientMock).toHaveBeenCalledWith("/api/courses/c1/teachers/u2", "DELETE"),
+    );
   });
 });

@@ -245,6 +245,55 @@ describe("GET /api/lessons/[id]/quiz", () => {
     // GROUP with absent data → null.
     expect(q.gr.data).toBeNull();
   });
+
+  it("strips a GROUP that HAS data down to its public shape for a learner", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      id: "q1",
+      lessonId: "l1",
+      passingScore: 70,
+      required: true,
+      questions: [
+        {
+          id: "gr",
+          type: "GROUP",
+          prompt: "grp",
+          explanation: "e",
+          points: 2,
+          options: [],
+          data: {
+            group: {
+              stimulus: "<p>Passage</p>",
+              children: [
+                {
+                  id: "child1",
+                  type: "SINGLE_CHOICE",
+                  prompt: "pick",
+                  points: 2,
+                  data: null,
+                  options: [
+                    { id: "x1", text: "A", isCorrect: true },
+                    { id: "x2", text: "B", isCorrect: false },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    const gr = body.data.questions[0];
+    // The public group shape is present (stripGroup ran) but no answer key leaks.
+    expect(gr.data.group).toBeTruthy();
+    expect(JSON.stringify(gr.data)).not.toContain("isCorrect");
+    expect(gr.explanation).toBeNull();
+  });
 });
 
 describe("PUT /api/lessons/[id]/quiz", () => {

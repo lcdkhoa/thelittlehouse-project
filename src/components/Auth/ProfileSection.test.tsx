@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ReactNode } from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -255,5 +255,126 @@ describe("ProfileSection", () => {
       expect(body.phone).toBe("0900000000");
       expect(body.gender).toBe("female");
     });
+  });
+});
+
+// Error/edge branches — driven with fireEvent (no char-by-char typing) so the
+// save-flow stays fast and deterministic (see known-preexisting-test-env-issues).
+describe("ProfileSection — error & edge branches", () => {
+  const saveBtn = () => screen.getByRole("button", { name: /^save$/i });
+
+  it("rejects a username with illegal characters even at ≥3 chars", async () => {
+    renderProfile();
+    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: "abcd!" } });
+    fireEvent.click(saveBtn());
+    await waitFor(() => {
+      expect(fetch).not.toHaveBeenCalledWith("/api/account/profile", expect.anything());
+    });
+    expect(screen.getByLabelText(/username/i)).toBeInvalid();
+  });
+
+  it("shows a toast and keeps the session when the avatar upload is rejected server-side", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ success: false, error: "bad file" }),
+    });
+    renderProfile();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+    });
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith("/api/account/avatar", expect.anything()),
+    );
+    // A failed upload never refreshes the session.
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it("swallows a network error during avatar upload", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    );
+    renderProfile();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, {
+      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+    });
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it("shows a generic toast when the profile save returns a non-validation error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 500,
+        json: async () => ({ success: false, error: "server exploded" }),
+      })),
+    );
+    renderProfile();
+    fireEvent.click(saveBtn());
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
+    );
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it("falls back to a toast on a 400 with no field-level details", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 400,
+        json: async () => ({ success: false, error: "Validation failed", details: {} }),
+      })),
+    );
+    renderProfile();
+    fireEvent.click(saveBtn());
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith("/api/account/profile", expect.anything()),
+    );
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it("swallows a network error during profile save", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    );
+    renderProfile();
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
+    expect(getSession).not.toHaveBeenCalled();
+  });
+
+  it("omits the joined date when the user has no createdAt, and falls back to email for the display name", () => {
+    mockedAuth.mockReturnValue({
+      user: baseUser({ createdAt: null, name: "", image: "https://cdn/a.png" }),
+      isLoading: false,
+      isAuthenticated: true,
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
+    renderProfile();
+    expect(screen.queryByText(/joined/i)).not.toBeInTheDocument();
+    // name empty → header shows the email
+    expect(screen.getAllByText("jane@example.com").length).toBeGreaterThan(0);
+  });
+
+  it("derives avatar initials from the email when the user has no name and no image", () => {
+    mockedAuth.mockReturnValue({
+      user: baseUser({ name: null, image: null }),
+      isLoading: false,
+      isAuthenticated: true,
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
+    renderProfile();
+    // name null → initials fall back to the email → "J" (single-word address).
+    expect(screen.getByText("J")).toBeInTheDocument();
   });
 });

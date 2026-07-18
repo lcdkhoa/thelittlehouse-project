@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -157,5 +157,93 @@ describe("SubmissionsManager", () => {
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByDisplayValue("5")).toBeInTheDocument();
     expect(within(dialog).getByText(/Grade \(100 max\): 5/)).toBeInTheDocument();
+  });
+});
+
+describe("SubmissionsManager — more branches", () => {
+  const gradedRow = {
+    id: "s2",
+    status: "GRADED" as const,
+    grade: 85,
+    submittedAt: "2026-02-02T09:00:00.000Z",
+    user: { id: "u2", name: "Max Score", email: "max@example.com", image: "https://cdn/x.png" },
+  };
+
+  it("renders a graded row with its score and a GRADED status chip", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ success: true, data: { submissions: [gradedRow] } }),
+      })),
+    );
+    renderManager();
+    expect(await screen.findByText("Max Score")).toBeInTheDocument();
+    expect(screen.getByText("85/100")).toBeInTheDocument();
+    expect(screen.getByText("Graded").closest("[data-tone]")).toHaveAttribute(
+      "data-tone",
+      "success",
+    );
+  });
+
+  it("shows the no-text placeholder and lists attachments (with and without a download URL)", async () => {
+    const detailWithFiles = {
+      ...detail,
+      content: null, // isEmptyDoc(null) → true → no-text placeholder, renderDoc not called
+      attachments: [
+        { key: "k1", name: "essay.pdf", size: 10, mime: "application/pdf", url: "https://r2/dl" },
+        { key: "k2", name: "pending.doc", size: 20, mime: "application/msword", url: null },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/submissions/")) {
+          return { ok: true, json: async () => ({ success: true, data: detailWithFiles }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: { submissions: [row] } }) };
+      }),
+    );
+    renderManager();
+    fireEvent.click(await screen.findByText("Jane Doe"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByText("rendered content")).not.toBeInTheDocument();
+    expect(within(dialog).getByText("essay.pdf")).toBeInTheDocument();
+    expect(within(dialog).getByText("pending.doc")).toBeInTheDocument();
+  });
+
+  it("surfaces an error when opening a submission detail fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (String(url).includes("/submissions/")) {
+          return { ok: false, json: async () => ({ success: false, error: "boom" }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: { submissions: [row] } }) };
+      }),
+    );
+    renderManager();
+    fireEvent.click(await screen.findByText("Jane Doe"));
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+  });
+
+  it("surfaces the server error when saving a grade fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, opts?: { method?: string }) => {
+        if (String(url).includes("/submissions/") && opts?.method === "PATCH") {
+          return { ok: false, json: async () => ({ success: false, error: "grade rejected" }) };
+        }
+        if (String(url).includes("/submissions/")) {
+          return { ok: true, json: async () => ({ success: true, data: detail }) };
+        }
+        return { ok: true, json: async () => ({ success: true, data: { submissions: [row] } }) };
+      }),
+    );
+    renderManager();
+    fireEvent.click(await screen.findByText("Jane Doe"));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save grade" }));
+    expect(await screen.findByText("grade rejected")).toBeInTheDocument();
   });
 });

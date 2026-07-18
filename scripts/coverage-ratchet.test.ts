@@ -38,14 +38,17 @@ describe("nextRung", () => {
     expect(nextRung(70.18)).toBe(72);
     expect(nextRung(72.0)).toBe(75);
     expect(nextRung(77.9)).toBe(78);
+    expect(nextRung(80.5)).toBe(82);
+    expect(nextRung(83.1)).toBe(85);
+    expect(nextRung(89.0)).toBe(90);
   });
 
-  it("returns null once the 80% goal is reached", () => {
-    expect(nextRung(80)).toBeNull();
-    expect(nextRung(81.2)).toBeNull();
+  it("returns null once the 90% goal is reached", () => {
+    expect(nextRung(90)).toBeNull();
+    expect(nextRung(91.2)).toBeNull();
   });
 
-  it("ladders 70 → 72 → 75 → 78 → 80", () => {
-    expect(LADDER).toEqual([70, 72, 75, 78, 80]);
+  it("ladders 70 → 72 → 75 → 78 → 80 → 82 → 85 → 88 → 90", () => {
+    expect(LADDER).toEqual([70, 72, 75, 78, 80, 82, 85, 88, 90]);
   });
 });

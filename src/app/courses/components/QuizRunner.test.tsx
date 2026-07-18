@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
-import { QuizTimerProvider } from "@/contexts/QuizTimerContext";
+import { QuizTimerProvider, useQuizTimer } from "@/contexts/QuizTimerContext";
 import QuizRunner from "./QuizRunner";
 
 vi.mock("nextjs-toploader/app", () => ({
@@ -62,6 +62,13 @@ function mockFetchSequence(handlers: Record<string, () => unknown>) {
       },
     } as unknown as Response;
   }) as unknown as typeof fetch;
+}
+
+/** Surfaces the shared quiz-timer state so tests can assert the player header
+ *  (PlayerShell) would show the countdown — without rendering the whole shell. */
+function TimerProbe() {
+  const { isActive, isStarted } = useQuizTimer();
+  return <div>{`timer:active=${isActive} started=${isStarted}`}</div>;
 }
 
 function renderRunner(props: Partial<Parameters<typeof QuizRunner>[0]> = {}) {
@@ -159,7 +166,7 @@ describe("QuizRunner", () => {
     expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
   });
 
-  it("exam mode shows a start gate, then serves questions and a countdown after starting", async () => {
+  it("exam mode shows a start gate, then serves questions after starting", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({
         success: true,
@@ -183,7 +190,38 @@ describe("QuizRunner", () => {
     await user.click(screen.getByRole("button", { name: "Start Quiz" }));
 
     expect(await screen.findByText("Option A")).toBeInTheDocument();
-    expect(screen.getByText(/Time remaining/)).toBeInTheDocument();
+  });
+
+  // Regression: the countdown must behave the SAME for a student (exam attempt)
+  // as for a teacher (preview) — driven by the shared QuizTimerContext (rendered
+  // in the player header), never a separate student-only in-body chip.
+  it("exam mode drives the shared player timer, with no student-only in-body clock", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: simpleQuiz({ timeLimitSeconds: 120 }),
+      }),
+      "POST /api/lessons/lesson1/quiz/start": () => ({
+        success: true,
+        data: { attemptId: "att1", questions: simpleQuiz().questions, timeLimitSeconds: 120 },
+      }),
+    });
+    const user = userEvent.setup();
+    renderWithProviders(
+      <QuizTimerProvider>
+        <QuizRunner lessonId="lesson1" isAuthenticated={true} preview={false} />
+        <TimerProbe />
+      </QuizTimerProvider>,
+    );
+
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    expect(await screen.findByText("Option A")).toBeInTheDocument();
+
+    // No student-only body countdown chip.
+    expect(screen.queryByText(/Time remaining/)).toBeNull();
+    // The shared timer context is now active + started (so PlayerShell renders the
+    // header countdown — identical to the teacher preview experience).
+    expect(await screen.findByText("timer:active=true started=true")).toBeInTheDocument();
   });
 
   it("shows the proctoring notice when the quiz is proctored", async () => {
