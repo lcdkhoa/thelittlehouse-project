@@ -18,7 +18,8 @@ vi.mock("./prisma", () => ({
   prisma: { course: { findUnique: vi.fn() }, courseProctorConfig: { findUnique: vi.fn() } },
 }));
 
-import { requireProctorOwner } from "./proctor-config";
+import { getProctorPolicy, requireProctorOwner } from "./proctor-config";
+import { AuthError } from "./auth";
 import { requireAuth } from "./auth";
 import { requireFeatureForTier } from "./entitlements";
 import { prisma } from "./prisma";
@@ -56,5 +57,71 @@ describe("requireProctorOwner", () => {
     await requireProctorOwner(req, "c1", { gate: false });
 
     expect(requireFeatureForTier).not.toHaveBeenCalled();
+  });
+
+  it("throws AuthError(403) when the course does not exist", async () => {
+    asMock(prisma.course.findUnique).mockResolvedValue(null);
+    await expect(requireProctorOwner(req, "missing", { gate: false })).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+
+  it("throws AuthError(403) when a non-owner non-admin tries to modify", async () => {
+    asMock(requireAuth).mockResolvedValue({ id: "someone-else", role: "teacher" });
+    asMock(prisma.course.findUnique).mockResolvedValue({
+      ownerId: "u-owner",
+      owner: { tier: "premium", tierExpiresAt: null },
+    });
+    await expect(requireProctorOwner(req, "c1", { gate: false })).rejects.toBeInstanceOf(AuthError);
+  });
+
+  it("lets an admin bypass ownership AND the tier gate", async () => {
+    asMock(requireAuth).mockResolvedValue({ id: "an-admin", role: "admin" });
+    asMock(prisma.course.findUnique).mockResolvedValue({
+      ownerId: "u-owner",
+      owner: { tier: "free", tierExpiresAt: null },
+    });
+    const out = await requireProctorOwner(req, "c1", { gate: true });
+    expect(out.ownerId).toBe("u-owner");
+    expect(requireFeatureForTier).not.toHaveBeenCalled();
+  });
+
+  it("gates on an active paid tier (not expired)", async () => {
+    const future = new Date(Date.now() + 30 * 24 * 3600 * 1000);
+    asMock(prisma.course.findUnique).mockResolvedValue({
+      ownerId: "u-owner",
+      owner: { tier: "premium", tierExpiresAt: future },
+    });
+    await requireProctorOwner(req, "c1", { gate: true });
+    expect(requireFeatureForTier).toHaveBeenCalledWith("premium", FEATURES.QUIZ_PROCTORING);
+  });
+});
+
+describe("getProctorPolicy", () => {
+  it("returns the policy when the course is proctored", async () => {
+    asMock(prisma.courseProctorConfig.findUnique).mockResolvedValue({
+      enabled: true,
+      awayGraceSeconds: 15,
+      pledgeText: "I will not cheat",
+    });
+    expect(await getProctorPolicy("c1")).toEqual({
+      enabled: true,
+      awayGraceSeconds: 15,
+      pledgeText: "I will not cheat",
+    });
+  });
+
+  it("collapses a disabled config to null", async () => {
+    asMock(prisma.courseProctorConfig.findUnique).mockResolvedValue({
+      enabled: false,
+      awayGraceSeconds: 15,
+      pledgeText: "x",
+    });
+    expect(await getProctorPolicy("c1")).toBeNull();
+  });
+
+  it("collapses a missing config to null", async () => {
+    asMock(prisma.courseProctorConfig.findUnique).mockResolvedValue(null);
+    expect(await getProctorPolicy("c1")).toBeNull();
   });
 });

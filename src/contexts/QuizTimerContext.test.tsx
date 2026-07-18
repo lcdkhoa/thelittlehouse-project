@@ -81,4 +81,65 @@ describe("QuizTimerContext", () => {
     // 2 minutes = 120 seconds on start.
     expect(result.current.seconds).toBe(120);
   });
+
+  it("initTimer with duration 0 is inactive and expired", () => {
+    const { result } = renderHook(() => useQuizTimer(), { wrapper });
+    act(() => result.current.initTimer("l0", 0, false));
+    expect(result.current.isActive).toBe(false);
+    expect(result.current.isExpired).toBe(true);
+  });
+
+  it("startTimer is a no-op before initTimer", () => {
+    const { result } = renderHook(() => useQuizTimer(), { wrapper });
+    act(() => result.current.startTimer());
+    expect(result.current.isStarted).toBe(false);
+  });
+
+  it("resumes with remaining time when the stored start is within the window", () => {
+    localStorage.setItem("quiz_start_l7", String(Date.now() - 60_000)); // 1 min ago
+    const { result } = renderHook(
+      () => ({ timer: useQuizTimer(), seconds: useQuizTimerSeconds() }),
+      { wrapper },
+    );
+    act(() => result.current.timer.initTimer("l7", 5, false)); // 300s − ~60 elapsed
+    expect(result.current.timer.isStarted).toBe(true);
+    expect(result.current.timer.isExpired).toBe(false);
+    expect(result.current.seconds).toBe(240);
+  });
+
+  it("counts down one tick after starting", () => {
+    const { result } = renderHook(
+      () => ({ timer: useQuizTimer(), seconds: useQuizTimerSeconds() }),
+      { wrapper },
+    );
+    act(() => result.current.timer.initTimer("l8", 1, false)); // 60s
+    act(() => result.current.timer.startTimer());
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result.current.seconds).toBe(59);
+  });
+
+  it("auto-submits saved answers when resuming already-expired then registering", () => {
+    const submit = vi.fn(async () => {});
+    localStorage.setItem("quiz_start_l9", String(Date.now() - 20 * 60_000));
+    localStorage.setItem("quiz_answers_l9", JSON.stringify({ q1: ["a"] }));
+    const { result } = renderHook(() => useQuizTimer(), { wrapper });
+    act(() => result.current.initTimer("l9", 5, false)); // resumes expired
+    act(() => {
+      result.current.registerSubmit(submit);
+      vi.runOnlyPendingTimers();
+    });
+    expect(submit).toHaveBeenCalledWith({ q1: ["a"] }, true);
+  });
+
+  it("auto-submits immediately when a submit is registered after expiry (register path)", () => {
+    const submit = vi.fn(async () => {});
+    localStorage.setItem("quiz_start_l10", String(Date.now() - 20 * 60_000)); // already up
+    const { result } = renderHook(() => useQuizTimer(), { wrapper });
+    act(() => result.current.initTimer("l10", 5, false));
+    act(() => {
+      result.current.registerSubmit(submit);
+      vi.runOnlyPendingTimers(); // the setTimeout(…, 0) inside registerSubmit
+    });
+    expect(submit).toHaveBeenCalledWith(undefined, true);
+  });
 });

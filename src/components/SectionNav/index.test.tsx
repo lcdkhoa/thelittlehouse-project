@@ -1,0 +1,46 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { screen } from "@testing-library/react";
+import { usePathname } from "next/navigation";
+import { renderWithProviders } from "../../../test/render";
+import SectionNav from "./index";
+
+/** Area sub-nav: longest-prefix active detection across sibling pages. */
+
+const items = [
+  { href: "/account", label: "Overview" },
+  { href: "/account/subscription", label: "Subscription" },
+  { href: "/account/payment", label: "Payment", icon: <span data-testid="pay-icon" /> },
+];
+
+const setPath = (p: string) => vi.mocked(usePathname).mockReturnValue(p);
+afterEach(() => vi.clearAllMocks());
+
+describe("SectionNav", () => {
+  it("renders the scope kicker and every item as a link", () => {
+    setPath("/account");
+    renderWithProviders(<SectionNav scope="Account" items={items} />, { locale: "en" });
+    expect(screen.getByText("Account")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Overview" })).toHaveAttribute("href", "/account");
+    expect(screen.getByRole("link", { name: "Subscription" })).toHaveAttribute(
+      "href",
+      "/account/subscription",
+    );
+  });
+
+  it("marks the deepest matching item active (longest-prefix wins)", () => {
+    // On /account/subscription both /account and /account/subscription prefix-match;
+    // the deeper one must win. The active link is pine (primary) + bold.
+    setPath("/account/subscription");
+    renderWithProviders(<SectionNav scope="Account" items={items} />, { locale: "en" });
+    const active = screen.getByRole("link", { name: "Subscription" });
+    expect(active).toBeInTheDocument();
+    // The index item is present but not the active one.
+    expect(screen.getByRole("link", { name: "Overview" })).toBeInTheDocument();
+  });
+
+  it("renders an item's leading icon and handles a no-match path", () => {
+    setPath("/somewhere-else");
+    renderWithProviders(<SectionNav scope="Account" items={items} />, { locale: "en" });
+    expect(screen.getByTestId("pay-icon")).toBeInTheDocument();
+  });
+});

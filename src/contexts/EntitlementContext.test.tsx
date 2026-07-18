@@ -1,6 +1,6 @@
-import { renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * EntitlementContext — client view of resolved feature values + the gate hooks
@@ -8,8 +8,12 @@ import { describe, expect, it, vi } from "vitest";
  * mocked so the provider renders without pulling the whole brand/theme tree.
  */
 
-vi.mock("@/brands/BrandContext", () => ({ useBrand: () => ({ flags: { billing: true } }) }));
-vi.mock("@/components/UpgradeModal", () => ({ default: () => null }));
+const brand = vi.hoisted(() => ({ billing: true }));
+vi.mock("@/brands/BrandContext", () => ({ useBrand: () => ({ flags: { billing: brand.billing } }) }));
+vi.mock("@/components/UpgradeModal", () => ({
+  default: ({ open, feature }: { open: boolean; feature: string | null }) =>
+    open ? <div data-testid="upgrade" data-feature={feature ?? ""} /> : null,
+}));
 
 import {
   EntitlementProvider,
@@ -18,6 +22,10 @@ import {
   useFeatureValue,
   useLimit,
 } from "./EntitlementContext";
+
+beforeEach(() => {
+  brand.billing = true;
+});
 
 const snapshot = {
   planKey: "premium",
@@ -68,5 +76,67 @@ describe("EntitlementContext", () => {
     const { result } = renderHook(() => useEntitlements(), { wrapper });
     expect(result.current.planKey).toBe("premium");
     expect(result.current.isAdmin).toBe(false);
+  });
+
+  it("requiredPlanFor is null for a feature that has no gating plan", () => {
+    const { result } = renderHook(() => useFeature("unknown_feature"), { wrapper });
+    expect(result.current.requiredPlan).toBeNull();
+  });
+
+  function OpenButton() {
+    const { openUpgrade } = useEntitlements();
+    return <button onClick={() => openUpgrade("quiz_media")}>open</button>;
+  }
+
+  it("openUpgrade shows the modal when billing is visible", () => {
+    render(
+      <EntitlementProvider snapshot={snapshot}>
+        <OpenButton />
+      </EntitlementProvider>,
+    );
+    fireEvent.click(screen.getByText("open"));
+    expect(screen.getByTestId("upgrade")).toHaveAttribute("data-feature", "quiz_media");
+  });
+
+  it("openUpgrade is a no-op for a billing-hidden (white-label) brand", () => {
+    brand.billing = false;
+    render(
+      <EntitlementProvider snapshot={snapshot}>
+        <OpenButton />
+      </EntitlementProvider>,
+    );
+    fireEvent.click(screen.getByText("open"));
+    expect(screen.queryByTestId("upgrade")).toBeNull();
+  });
+
+  it("opens the modal in response to a feature-locked event (server gate fallback)", () => {
+    render(
+      <EntitlementProvider snapshot={snapshot}>
+        <div />
+      </EntitlementProvider>,
+    );
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("feature-locked", {
+          detail: { feature: "device_limit", requiredPlan: null, limit: 2, current: 3 },
+        }),
+      );
+    });
+    expect(screen.getByTestId("upgrade")).toHaveAttribute("data-feature", "device_limit");
+  });
+
+  it("ignores a feature-locked event when billing is hidden", () => {
+    brand.billing = false;
+    render(
+      <EntitlementProvider snapshot={snapshot}>
+        <div />
+      </EntitlementProvider>,
+    );
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("feature-locked", { detail: { feature: "device_limit" } }),
+      );
+    });
+    expect(screen.queryByTestId("upgrade")).toBeNull();
   });
 });

@@ -65,12 +65,15 @@ export default defineConfig({
         // (incl. every reusable primitive) from coverage. True barrels are
         // re-export only (≈0 executable lines) so counting them is harmless.
       ],
-      // Rung 3 of the ladder (70 → 72 → 75 → 78 → 80). Goal: 80% — see D-202.
+      // Ladder (70 → 72 → 75 → 78 → 80). Goal: 80% — see D-202. Branches cleared
+      // rung 78 (78.01%); functions trails at 77.78%, so the shared floor sits at
+      // 77 (all four clear it) rather than 78. Precise per-metric guard is the
+      // ratchet in coverage-baseline.json. Never lower — add tests instead.
       thresholds: {
-        lines: 75,
-        functions: 75,
-        branches: 75,
-        statements: 75,
+        lines: 77,
+        functions: 77,
+        branches: 77,
+        statements: 77,
       },
     },
     projects: [
@@ -80,6 +83,8 @@ export default defineConfig({
           name: "unit",
           environment: "node",
           include: [
+            "src/*.test.ts", // root-level modules e.g. src/proxy.ts (edge middleware)
+            "src/brands/**/*.test.ts", // server-only brand resolution (node env)
             "src/lib/**/*.test.ts",
             "src/utils/**/*.test.ts",
             "src/app/api/**/*.test.ts",

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -149,5 +149,38 @@ describe("AssignmentConfigPanel", () => {
         expect.objectContaining({ method: "PUT" }),
       );
     });
+  });
+
+  it("blocks save with a sum error when rubric criteria don't total the max points", async () => {
+    renderPanel();
+    await screen.findByText("Assignment settings");
+    fireEvent.click(screen.getByRole("switch", { name: /use a rubric/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Add criterion" }));
+    // The seeded criterion is 100 (= maxPoints); the added one starts at 0. Bump
+    // it so the total (150) no longer matches the max points (100).
+    const pointFields = screen.getAllByPlaceholderText("Points");
+    fireEvent.change(pointFields[pointFields.length - 1], { target: { value: "50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    // The alert carries the concrete max (100); the static hint text does not.
+    expect(await screen.findByText(/must sum to the max points \(100\)/i)).toBeInTheDocument();
+  });
+
+  it("removes a rubric criterion", async () => {
+    renderPanel();
+    await screen.findByText("Assignment settings");
+    fireEvent.click(screen.getByRole("switch", { name: /use a rubric/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Add criterion" }));
+    expect(screen.getAllByPlaceholderText("Criterion title")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: "remove" })[1]);
+    expect(screen.getAllByPlaceholderText("Criterion title")).toHaveLength(1);
+  });
+
+  it("toggles the allow-late switch (marks the form dirty)", async () => {
+    renderPanel();
+    await screen.findByText("Assignment settings");
+    const save = screen.getByRole("button", { name: "Save settings" });
+    expect(save).toBeDisabled();
+    fireEvent.click(screen.getByRole("switch", { name: /allow late submissions/i }));
+    await waitFor(() => expect(save).toBeEnabled());
   });
 });

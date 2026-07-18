@@ -34,6 +34,24 @@ describe("countUsage", () => {
     const map = await countUsage([{ id: "i1", kind: "IMAGE", bunnyVideoId: null, url: "u" }]);
     expect(map.has("i1")).toBe(false);
   });
+
+  it("reports zero for an audio no reference matches, ignoring null-key rows", async () => {
+    // A groupBy can return a row whose grouped column is null — it must be
+    // skipped (the `if (key)` guard), not counted against the asset.
+    prismaMock.lesson.groupBy.mockResolvedValue([{ audioUrl: null, _count: { _all: 9 } }]);
+    prismaMock.question.groupBy.mockResolvedValue([]);
+    prismaMock.questionOption.groupBy.mockResolvedValue([]);
+    prismaMock.bankQuestion.groupBy.mockResolvedValue([]);
+    prismaMock.bankQuestionOption.groupBy.mockResolvedValue([]);
+    const map = await countUsage([{ id: "a1", kind: "AUDIO", bunnyVideoId: null, url: "u" }]);
+    expect(map.get("a1")).toBe(0);
+  });
+
+  it("does not query at all when no asset carries a countable ref", async () => {
+    const map = await countUsage([{ id: "v1", kind: "VIDEO", bunnyVideoId: null, url: null }]);
+    expect(map.size).toBe(0);
+    expect(prismaMock.lesson.groupBy).not.toHaveBeenCalled();
+  });
 });
 
 describe("findUsage", () => {
@@ -52,6 +70,23 @@ describe("findUsage", () => {
         label: "Lesson 1",
       },
     ]);
+  });
+
+  it("lists the lessons an audio is used in (by audioUrl)", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { id: "l2", title: "Audio lesson", module: { course: { id: "c2", slug: "s2" } } },
+    ]);
+    const refs = await findUsage({ id: "a1", kind: "AUDIO", bunnyVideoId: null, url: "u" });
+    expect(prismaMock.lesson.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { audioUrl: "u" } }),
+    );
+    expect(refs[0]).toMatchObject({ lessonId: "l2", courseSlug: "s2" });
+  });
+
+  it("tolerates a lesson with no module/course (partial data)", async () => {
+    prismaMock.lesson.findMany.mockResolvedValue([{ id: "l3", title: "Orphan", module: null }]);
+    const refs = await findUsage({ id: "v1", kind: "VIDEO", bunnyVideoId: "g", url: null });
+    expect(refs[0]).toMatchObject({ lessonId: "l3", courseId: undefined, courseSlug: undefined });
   });
 
   it("returns nothing for an image", async () => {
