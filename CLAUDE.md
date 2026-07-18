@@ -168,3 +168,17 @@ Mọi thay đổi phải kèm test. Không có ngoại lệ "để sau".
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style; run `npm run format` before committing. Keep `npm run lint` and `npm run build` green before finishing a change.
 - Additional feature docs live in `docs/` and `docs/superpowers/specs/` — some older ones describe removed features (URL safety, analytics, the Learning/MDX module); when in doubt, `docs/learning-platform-redesign.md` (Decision Log) is the current source of truth.
 - **Git commits.** Author every commit as `lcdkhoa <lcdkhoa@hotmail.com>` and do **NOT** add any `Co-Authored-By:` trailer (no Claude/agent co-author line). This overrides the default agent behaviour of appending a co-author.
+
+## Session close-out (bắt buộc mỗi phiên)
+
+Trước khi kết thúc một phiên có thay đổi đáng kể (code/quyết định/tiến độ), **luôn** cập nhật cả hai:
+
+1. **Decision Log** (`docs/learning-platform-redesign.md` §9) — thêm entry `D-<n>` mới cho **mọi
+   quyết định kiến trúc/hành vi/quy ước** hoặc mốc hoàn thành một mảng việc; đảo quyết định cũ bằng
+   một entry thay thế (không sửa lịch sử). Chỉ bug-fix/coverage/refactor thuần, không đổi quyết định
+   thì được bỏ qua Decision Log. Cập nhật doc thiết kế liên quan trong cùng thay đổi để docs không lệch code.
+2. **MEMORY.md** (auto-memory, `…/memory/`) — thêm/cập nhật một dòng chỉ mục cho những gì **không suy ra
+   được từ repo**: mốc tiến độ epic, quyết định của owner, hướng đi tiếp theo, gotcha mới. Theo nguyên tắc
+   "tiết kiệm": KHÔNG lưu thứ code/git/Decision Log đã ghi; gộp vào memory sẵn có thay vì tạo trùng.
+
+Nói ngắn: **quyết định → Decision Log; trạng thái/định hướng phiên → MEMORY.md.** Đừng đóng phiên mà bỏ trống cả hai.
