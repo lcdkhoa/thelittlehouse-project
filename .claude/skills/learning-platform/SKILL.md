@@ -12,12 +12,14 @@ module gating. Stay consistent with the design — do not improvise architecture
 ## Always do first
 
 1. **Read the north star:** `docs/learning-platform-redesign.md` (vision, hierarchy, storage split,
-   phasing, conventions, **Decision Log §9**).
+   phasing, conventions). The **Decision Log** is a separate page — `docs/changelogs.html` (open in a
+   browser; data in its `DECISIONS[]` array, one object per line). **Don't read the whole file**
+   (~100k tokens): `grep` a specific `D-###` or `Read` the last ~20 lines for recent context.
 2. **For auth/RBAC work** also read `docs/auth.md`.
 3. **For UI** apply `docs/design_philosophy.md` (Lumen tokens) — never hardcode colors/sizes.
 4. Check the current phase in §7 of the north star. Work the **current phase**; don't jump ahead.
 
-## Core decisions (do not silently contradict — see Decision Log for full list)
+## Core decisions (do not silently contradict — see `docs/changelogs.html` for full list)
 
 - Hierarchy: **Course → Module → Lesson item** (3 levels). "Module 1.1/1.2" = two lessons, not a 4th level.
 - Authoring: **block-based WYSIWYG = Tiptap v3** (`src/components/BlockEditor/`), content stored as
@@ -47,15 +49,17 @@ module gating. Stay consistent with the design — do not improvise architecture
 
 ## When you make or change a decision
 
-**Append to the Decision Log (§9 of the north star)** — newest at bottom, never edit history; to reverse
-a decision add a superseding entry. Update the relevant design doc (`auth.md` for auth, the north star
+**Append to the Decision Log (`docs/changelogs.html`)** — add a `D-<n>` object at the end of the
+`DECISIONS[]` array by `Edit`ing the `];` tail (no full read needed; the page sorts newest-first by ID);
+never edit history; to reverse a decision add a superseding entry (`"reverses": true`). Update the relevant design doc (`auth.md` for auth, the north star
 otherwise) in the same change so docs never drift from code. If you complete a phase, update §7's status.
 
 ## Map of truth
 
 | Topic                                    | Source                                                                      |
 | ---------------------------------------- | --------------------------------------------------------------------------- |
-| Vision, hierarchy, phasing, decision log | `docs/learning-platform-redesign.md`                                        |
+| Vision, hierarchy, phasing               | `docs/learning-platform-redesign.md`                                        |
+| Decision Log (D-01 → D-207)              | `docs/changelogs.html`                                                       |
 | Auth, RBAC, schema, email adapter, env   | `docs/auth.md`                                                              |
 | Design tokens (Lumen)                    | `docs/design_philosophy.md`                                                 |
 | Block editor (Tiptap)                    | `src/components/BlockEditor/` + renderer `render/renderDoc.tsx`             |

@@ -6,7 +6,8 @@
 >
 > **Canonical docs (authoritative, always current):**
 >
-> - `docs/learning-platform-redesign.md` — vision, roadmap, **Decision Log** (through **D-180**).
+> - `docs/learning-platform-redesign.md` — vision, roadmap.
+> - `docs/changelogs.html` — **Decision Log** (D-01 → **D-207**), searchable page; data in `DECISIONS[]`.
 > - `CLAUDE.md` — architecture summary + conventions.
 > - `docs/auth.md`, `docs/superpowers/specs/**`, `docs/superpowers/plans/**` — deep dives.
 > - `.claude/skills/learning-platform/` — the learning-platform skill.

@@ -3,7 +3,7 @@
 > Nền tảng học trực tuyến (EdTech) song ngữ **Việt / Anh** — kiểu Coursera: **Khoá học → Module → Bài học**, soạn bài bằng trình biên tập block WYSIWYG (Tiptap), có auth/RBAC, course player, và bảng quản trị.
 
 Giao diện theo hệ thiết kế **Lumen** (sáng, premium, tối ưu cho việc đọc/học) — chi tiết tại [`docs/design_philosophy.md`](docs/design_philosophy.md).  
-Tài liệu kiến trúc & quyết định kỹ thuật: [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md).
+Tài liệu kiến trúc: [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md); nhật ký quyết định (Decision Log): [`docs/changelogs.html`](docs/changelogs.html).
 
 ---
 
@@ -217,7 +217,8 @@ npm run db:migrate            # local dev
 
 | Tài liệu                                                                   | Nội dung                                       |
 | -------------------------------------------------------------------------- | ---------------------------------------------- |
-| [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md) | North star — vision, phasing, **Decision Log** |
+| [`docs/learning-platform-redesign.md`](docs/learning-platform-redesign.md) | North star — vision, phasing, roadmap          |
+| [`docs/changelogs.html`](docs/changelogs.html)                             | **Decision Log** (D-01 → D-207, searchable)    |
 | [`docs/auth.md`](docs/auth.md)                                             | Better Auth, RBAC, schema, email adapter       |
 | [`docs/design_philosophy.md`](docs/design_philosophy.md)                   | Hệ thiết kế Lumen (màu, type, layout, motion)  |
 | [`docs/ENV_SETUP.md`](docs/ENV_SETUP.md)                                   | Biến môi trường                                |

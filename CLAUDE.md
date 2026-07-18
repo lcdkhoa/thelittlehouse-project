@@ -8,7 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 > file no longer documents it. Summary last reconciled **2026-07-15**; always confirm against the
 > canonical docs, which are authoritative:
 >
-> - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap, and the **Decision Log** (runs through **D-186**, 2026-07-15).
+> - `docs/learning-platform-redesign.md` — vision, architecture, phased roadmap (the North Star; §9 now just points to the Decision Log).
+> - `docs/changelogs.html` — the **Decision Log** (D-01 → **D-207**), a self-contained searchable/filterable page; data lives in its `DECISIONS[]` array (one object per line). This is the always-update record for decisions. **Don't read the whole file** (~100k tokens, mostly decision text): `grep` a specific `D-###`, or `Read` the last ~20 lines for recent entries; **append** by `Edit`ing the `];` tail — no full read needed.
 > - `docs/auth.md` — Better Auth, RBAC, email adapter.
 > - the `learning-platform` skill (`.claude/skills/learning-platform/`).
 > - `docs/html/` + `docs/md/` — Vietnamese "blueprint" doc set (see **Blueprint documentation** below).
@@ -139,7 +140,7 @@ Write routes follow a consistent contract using shared helpers in `src/lib/`:
 
 The "blueprint" doc set is a Vietnamese-language explanation of the system for the non-technical project owner — how it works, why it was built this way, and what to watch out for, so it can also serve as a reference for building a similar system from scratch. It covers 8 topics (numbered `01`–`08`) plus an index (`00-tong-quan`): database/Prisma, authentication, RBAC, enrollment, the block editor, subscription/entitlements, manual (VietQR) payment, and gateway (MoMo/VNPay) payment. **Each topic has two parallel files with the same content**: `docs/html/NN-*.html` (styled, Mermaid diagrams, analogies, FAQ — for the human owner) and `docs/md/NN-*.md` (terse, exact `file:line` references — for future Claude Code sessions). Shared CSS lives at `docs/html/assets/style.css`.
 
-**Update policy (be sparing to save tokens).** Do **not** touch the blueprint docs for routine or small changes. Update them **only when a change is a large/structural technical shift** to a covered area — e.g. a new payment path, a new auth/RBAC model, a new schema for a covered model, or a whole new gated capability class — not for value tweaks, copy edits, a single new feature flag, refactors, or bug fixes. When you do update, change **both** the matching `docs/md/NN-*.md` **and** `docs/html/NN-*.html` in the same change (verify against real code first — grep/read, cite real `file:line`, match existing style; don't guess). The Decision Log in `docs/learning-platform-redesign.md` — not the blueprint — is the always-update record for decisions; `docs/*.md` and `docs/superpowers/` remain the deeper technical sources.
+**Update policy (be sparing to save tokens).** Do **not** touch the blueprint docs for routine or small changes. Update them **only when a change is a large/structural technical shift** to a covered area — e.g. a new payment path, a new auth/RBAC model, a new schema for a covered model, or a whole new gated capability class — not for value tweaks, copy edits, a single new feature flag, refactors, or bug fixes. When you do update, change **both** the matching `docs/md/NN-*.md` **and** `docs/html/NN-*.html` in the same change (verify against real code first — grep/read, cite real `file:line`, match existing style; don't guess). The Decision Log in `docs/changelogs.html` — not the blueprint — is the always-update record for decisions; `docs/*.md` and `docs/superpowers/` remain the deeper technical sources.
 
 ## Testing (bắt buộc)
 
@@ -166,17 +167,20 @@ Mọi thay đổi phải kèm test. Không có ngoại lệ "để sau".
 - Path alias `@/*` → `src/*`.
 - Server-only modules import `"server-only"` at the top (e.g. `src/lib/auth.ts`, `src/lib/course-access.ts`, the `cert-*`/`course-backup-*` libs) — don't import these into client components.
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style; run `npm run format` before committing. Keep `npm run lint` and `npm run build` green before finishing a change.
-- Additional feature docs live in `docs/` and `docs/superpowers/specs/` — some older ones describe removed features (URL safety, analytics, the Learning/MDX module); when in doubt, `docs/learning-platform-redesign.md` (Decision Log) is the current source of truth.
+- Additional feature docs live in `docs/` and `docs/superpowers/specs/` — some older ones describe removed features (URL safety, analytics, the Learning/MDX module); when in doubt, `docs/learning-platform-redesign.md` (North Star) + `docs/changelogs.html` (Decision Log) are the current source of truth.
 - **Git commits.** Author every commit as `lcdkhoa <lcdkhoa@hotmail.com>` and do **NOT** add any `Co-Authored-By:` trailer (no Claude/agent co-author line). This overrides the default agent behaviour of appending a co-author.
 
 ## Session close-out (bắt buộc mỗi phiên)
 
 Trước khi kết thúc một phiên có thay đổi đáng kể (code/quyết định/tiến độ), **luôn** cập nhật cả hai:
 
-1. **Decision Log** (`docs/learning-platform-redesign.md` §9) — thêm entry `D-<n>` mới cho **mọi
-   quyết định kiến trúc/hành vi/quy ước** hoặc mốc hoàn thành một mảng việc; đảo quyết định cũ bằng
-   một entry thay thế (không sửa lịch sử). Chỉ bug-fix/coverage/refactor thuần, không đổi quyết định
-   thì được bỏ qua Decision Log. Cập nhật doc thiết kế liên quan trong cùng thay đổi để docs không lệch code.
+1. **Decision Log** (`docs/changelogs.html`) — thêm một object `D-<n>` mới vào **cuối** mảng
+   `DECISIONS[]` bằng cách `Edit` phần đuôi `];` (không cần đọc cả file ~100k token; trang tự sort
+   newest-first theo ID) cho **mọi quyết định kiến trúc/hành vi/quy ước**
+   hoặc mốc hoàn thành một mảng việc; đảo quyết định cũ bằng một entry thay thế (đặt `"reverses": true`,
+   không sửa lịch sử). `decision`/`notes` nhận Markdown inline (`**bold**`, `` `code` ``, `$LaTeX$`).
+   Chỉ bug-fix/coverage/refactor thuần, không đổi quyết định thì được bỏ qua Decision Log. Cập nhật doc
+   thiết kế liên quan trong cùng thay đổi để docs không lệch code.
 2. **MEMORY.md** (auto-memory, `…/memory/`) — thêm/cập nhật một dòng chỉ mục cho những gì **không suy ra
    được từ repo**: mốc tiến độ epic, quyết định của owner, hướng đi tiếp theo, gotcha mới. Theo nguyên tắc
    "tiết kiệm": KHÔNG lưu thứ code/git/Decision Log đã ghi; gộp vào memory sẵn có thay vì tạo trùng.

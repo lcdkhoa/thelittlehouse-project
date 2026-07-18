@@ -8,7 +8,8 @@
 > regression. The 70% milestone was cleared 2026-07-17.
 > Coverage-config `index.tsx` exclude bug **fixed** (see §7 note) — `components` denominator now honest (2,120 lines, 9%).
 > Owning docs: this file is the always-current plan; see also `docs/auth.md`,
-> `docs/learning-platform-redesign.md` (Decision Log), and the `learning-platform` skill.
+> `docs/learning-platform-redesign.md` (North Star), `docs/changelogs.html` (Decision Log), and the
+> `learning-platform` skill.
 
 This document defines how we test the course platform: the frameworks, what
 lives at each layer of the pyramid, how coverage is measured, and the phased

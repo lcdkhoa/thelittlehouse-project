@@ -124,7 +124,7 @@ These are two orthogonal access-control axes — a request must satisfy **both**
 
 A request can pass RBAC (correct role/ownership) but fail entitlement (plan does not include the feature), and vice versa. For example: a `teacher` role can create lesson content (RBAC ✅), but uploading video is a premium feature — if the teacher's tier is `free`, `requireFeature("video_lessons", tier)` returns a `FeatureError` (403 `FEATURE_LOCKED`) even though the role check passed (entitlement ❌).
 
-Client-side equivalents: `requirePermission` → `useAuth()` / `AuthGuard`; `requireFeature` → `useFeature()` / `<FeatureGate>` (`src/components/FeatureGate/`). The `admin` role bypasses tier checks entirely. See **D-97** in `docs/learning-platform-redesign.md`.
+Client-side equivalents: `requirePermission` → `useAuth()` / `AuthGuard`; `requireFeature` → `useFeature()` / `<FeatureGate>` (`src/components/FeatureGate/`). The `admin` role bypasses tier checks entirely. See **D-97** in `docs/changelogs.html` (Decision Log).
 
 ### Session cache & direct-DB user mutations (D-122)
 

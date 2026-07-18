@@ -13,8 +13,9 @@ Phạm vi/chế độ tôi đưa (có thể rỗng): **$ARGUMENTS**
 ━━━ BƯỚC 0: NẠP NGỮ CẢNH (bắt buộc, làm trước tiên) ━━━
 
 1. Invoke skill: `superpowers:systematic-debugging` và `learning-platform`.
-2. Đọc: `CLAUDE.md`, `docs/learning-platform-redesign.md` (Decision Log — xem các D-\* gần nhất),
-   và `MEMORY.md`. Ở chế độ A: xác định phần code vừa đổi qua `git diff` / `git log` gần đây.
+2. Đọc: `CLAUDE.md`, `docs/learning-platform-redesign.md` (North Star), `docs/changelogs.html`
+   (Decision Log — xem các D-\* gần nhất), và `MEMORY.md`. Ở chế độ A: xác định phần code vừa đổi qua
+   `git diff` / `git log` gần đây.
 
 ━━━ CHỌN CHẾ ĐỘ ━━━
 • Chế độ A — QUÉT HỒI QUY: tôi vừa đổi code X. Hãy tìm mọi hành vi mà thay đổi này có thể
