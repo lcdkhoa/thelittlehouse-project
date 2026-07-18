@@ -183,6 +183,11 @@ describe("getLimit / getFeatureValue", () => {
     asUser("premium");
     expect(await getFeatureValue(req, "autosave")).toBe("true");
   });
+
+  it("getFeatureValue passes an enum value straight through (string arm)", async () => {
+    asUser("ultra");
+    expect(await getFeatureValue(req, "video_upload_max_resolution")).toBe("4k");
+  });
 });
 
 describe("requireWithin (quota gate)", () => {
@@ -199,6 +204,15 @@ describe("requireWithin (quota gate)", () => {
       current: 2,
     });
   });
+
+  it("treats a non-number feature as a zero limit (fallback arm)", async () => {
+    asUser("premium"); // autosave is boolean → limit resolves to 0
+    await expect(requireWithin(req, "autosave", 0)).rejects.toMatchObject({
+      name: "FeatureError",
+      limit: 0,
+      current: 0,
+    });
+  });
 });
 
 describe("tier-string variants (auth hooks, no request)", () => {
@@ -208,19 +222,39 @@ describe("tier-string variants (auth hooks, no request)", () => {
     expect(await getLimitForTier(null, "device_limit")).toBe(2);
   });
 
+  it("getLimitForTier returns 0 for a non-number feature (fallback arm)", async () => {
+    expect(await getLimitForTier("premium", "autosave")).toBe(0);
+  });
+
+  it("requireWithinForTier treats a non-number feature as a zero limit", async () => {
+    await expect(requireWithinForTier("premium", "autosave", 0)).rejects.toBeInstanceOf(
+      FeatureError,
+    );
+  });
+
+  it("getFeatureValueForTier stringifies a numeric feature (String(v) arm)", async () => {
+    expect(await getFeatureValueForTier("free", "device_limit")).toBe("2");
+    expect(await getFeatureValueForTier(null, "device_limit")).toBe("2"); // null → free
+  });
+
   it("hasFeatureForTier is a boolean gate on a tier string", async () => {
     expect(await hasFeatureForTier("premium", "autosave")).toBe(true);
     expect(await hasFeatureForTier("free", "autosave")).toBe(false);
+    expect(await hasFeatureForTier(null, "autosave")).toBe(false); // null → free baseline
   });
 
   it("requireFeatureForTier throws for a tier that lacks the feature", async () => {
     await expect(requireFeatureForTier("premium", "autosave")).resolves.toBeUndefined();
     await expect(requireFeatureForTier("free", "autosave")).rejects.toBeInstanceOf(FeatureError);
+    await expect(requireFeatureForTier(null, "autosave")).rejects.toBeInstanceOf(FeatureError);
   });
 
   it("requireWithinForTier gates on the given tier", async () => {
     await expect(requireWithinForTier("ultra", "device_limit", 9)).resolves.toBeUndefined();
     await expect(requireWithinForTier("free", "device_limit", 2)).rejects.toBeInstanceOf(
+      FeatureError,
+    );
+    await expect(requireWithinForTier(null, "device_limit", 2)).rejects.toBeInstanceOf(
       FeatureError,
     );
   });

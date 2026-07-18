@@ -292,6 +292,30 @@ describe("quizSchema — question type rules", () => {
       }),
     ).toBe(false);
   });
+  it("rejects a FILL_BLANK question with no blanks at all", () => {
+    expect(ok(quizSchema, { questions: [{ prompt: "The <1>.", type: "FILL_BLANK", data: {} }] })).toBe(
+      false,
+    );
+  });
+  it("rejects a GROUP whose FILL_BLANK child has no blanks", () => {
+    expect(
+      ok(quizSchema, {
+        questions: [
+          {
+            prompt: "Group",
+            type: "GROUP",
+            data: {
+              group: {
+                children: [
+                  { id: "ch1", prompt: "child <1>", type: "FILL_BLANK", data: { blanks: [] } },
+                ],
+              },
+            },
+          },
+        ],
+      }),
+    ).toBe(false);
+  });
   it("requires 2+ pairs for MATCHING and a chart for CHART", () => {
     expect(
       ok(quizSchema, {
@@ -363,6 +387,14 @@ describe("bankQuestion schemas", () => {
         data: { pairs: [{ left: "a", right: "1" }] },
       }),
     ).toBe(false);
+  });
+  it("create rejects each non-choice type whose type-specific data is missing", () => {
+    const base = { prompt: "Q", options: [] as unknown[] };
+    expect(ok(bankQuestionCreateSchema, { ...base, type: "FILL_BLANK", data: {} })).toBe(false);
+    expect(ok(bankQuestionCreateSchema, { ...base, type: "MATCHING", data: {} })).toBe(false);
+    expect(ok(bankQuestionCreateSchema, { ...base, type: "CHART", data: {} })).toBe(false);
+    expect(ok(bankQuestionCreateSchema, { ...base, type: "CLASSIFICATION", data: {} })).toBe(false);
+    expect(ok(bankQuestionCreateSchema, { ...base, type: "GROUP", data: {} })).toBe(false);
   });
 });
 
@@ -649,7 +681,21 @@ describe("questionsUseMedia / questionsUseChart", () => {
     expect(questionsUseMedia([{ mediaUrl: "https://x/i.png" }])).toBe(true);
     expect(questionsUseMedia([{ options: [{ mediaUrl: "https://x/i.png" }] }])).toBe(true);
     expect(questionsUseMedia([{ data: { pairs: [{ leftMedia: {} }] } }])).toBe(true);
+    expect(questionsUseMedia([{ data: { pairs: [{ rightMedia: {} }] } }])).toBe(true);
+    expect(
+      questionsUseMedia([{ data: { classification: { cards: [{ mediaUrl: "https://x/c.png" }] } } }]),
+    ).toBe(true);
     expect(questionsUseMedia([{ options: [{ text: "a" } as never] }])).toBe(false);
+  });
+  it("detects media inside a GROUP question's children", () => {
+    expect(
+      questionsUseMedia([
+        { type: "GROUP", data: { group: { children: [{ mediaUrl: "https://x/g.png" }] } } },
+      ]),
+    ).toBe(true);
+    expect(
+      questionsUseMedia([{ type: "GROUP", data: { group: { children: [{ options: [] }] } } }]),
+    ).toBe(false);
   });
   it("detects any CHART question", () => {
     expect(questionsUseChart([{ type: "CHART" }])).toBe(true);

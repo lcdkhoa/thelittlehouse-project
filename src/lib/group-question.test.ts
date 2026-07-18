@@ -4,11 +4,22 @@ import {
   gradeLeaf,
   groupAnswerKey,
   groupPoints,
+  isGroupChildType,
   stripGroup,
   type GroupChild,
   type GroupData,
 } from "./group-question";
 import { encodeClassificationPlacement } from "./classification-question";
+
+describe("isGroupChildType", () => {
+  it("accepts allowed leaf types and rejects others", () => {
+    expect(isGroupChildType("SINGLE_CHOICE")).toBe(true);
+    expect(isGroupChildType("FILL_BLANK")).toBe(true);
+    expect(isGroupChildType("CLASSIFICATION")).toBe(true);
+    expect(isGroupChildType("GROUP")).toBe(false); // groups can't nest
+    expect(isGroupChildType("nonsense")).toBe(false);
+  });
+});
 
 const choiceChild: GroupChild = {
   id: "ch1",

@@ -197,6 +197,18 @@ describe("getCourseViewAccess", () => {
     const res = await getCourseViewAccess("c1", stranger);
     expect(res?.canView).toBe(true);
   });
+
+  it("an anonymous viewer (null) can see a PUBLIC course, empty relation filters", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      visibility: "PUBLIC",
+      ownerId: "owner1",
+      invites: [],
+      enrollments: [],
+      teachers: [],
+    });
+    const res = await getCourseViewAccess("c1", null);
+    expect(res).toMatchObject({ isOwnerOrAdmin: false, canView: true });
+  });
 });
 
 describe("getLessonGate", () => {
@@ -249,6 +261,14 @@ describe("getLessonGate", () => {
     prismaMock.lesson.findUnique.mockResolvedValue(lessonRow({ passwordHash: "salt:hash" }));
     const gate = await getLessonGate("l1", owner);
     expect(gate?.isOwnerOrAdmin).toBe(true);
+    expect(gate?.lock.locked).toBe(false);
+  });
+
+  it("an anonymous viewer (null) gates on PUBLIC visibility with empty relation filters", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(lessonRow());
+    const gate = await getLessonGate("l1", null);
+    expect(gate?.isOwnerOrAdmin).toBe(false);
+    expect(gate?.canView).toBe(true); // PUBLIC
     expect(gate?.lock.locked).toBe(false);
   });
 });

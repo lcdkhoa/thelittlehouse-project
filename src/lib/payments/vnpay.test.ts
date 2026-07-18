@@ -82,6 +82,15 @@ describe("vnpayProvider.verifyIpn", () => {
     params.vnp_SecureHash = signVnpParams(params, SECRET);
     expect(vnpayProvider.verifyIpn(params).success).toBe(false);
   });
+
+  it("defaults missing txnRef/txnNo/amount on an unsigned payload", () => {
+    const r = vnpayProvider.verifyIpn({});
+    expect(r.valid).toBe(false);
+    expect(r.success).toBe(false);
+    expect(r.orderCode).toBe("");
+    expect(r.gatewayTxnRef).toBe("");
+    expect(r.amount).toBe(0);
+  });
 });
 
 describe("vnpayProvider.createPayment", () => {
@@ -124,5 +133,12 @@ describe("vnpayProvider.verifyReturn", () => {
     expect(r.valid).toBe(true);
     expect(r.success).toBe(true);
     expect(r.orderCode).toBe("ORDER9");
+  });
+
+  it("defaults a missing txnRef to empty on an unsigned payload", () => {
+    const r = vnpayProvider.verifyReturn({});
+    expect(r.valid).toBe(false);
+    expect(r.success).toBe(false);
+    expect(r.orderCode).toBe("");
   });
 });

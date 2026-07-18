@@ -46,6 +46,14 @@ describe("buildIpnSignatureBase", () => {
     expect(base).toContain("&orderId=ORDER123&");
     expect(base.endsWith("&transId=MT777")).toBe(true);
   });
+
+  it("falls each missing field back to an empty value", () => {
+    const base = buildIpnSignatureBase({}, ACCESS);
+    expect(base).toBe(
+      "accessKey=ACCESSKEY&amount=&extraData=&message=&orderId=&orderInfo=&orderType=" +
+        "&partnerCode=&payType=&requestId=&responseTime=&resultCode=&transId=",
+    );
+  });
 });
 
 describe("momoProvider.verifyIpn", () => {
@@ -75,6 +83,15 @@ describe("momoProvider.verifyIpn", () => {
     expect(r.valid).toBe(true);
     expect(r.success).toBe(false);
   });
+
+  it("defaults missing fields (empty order/txn, amount 0) on an unsigned payload", () => {
+    const r = momoProvider.verifyIpn({});
+    expect(r.valid).toBe(false);
+    expect(r.success).toBe(false);
+    expect(r.orderCode).toBe("");
+    expect(r.gatewayTxnRef).toBe("");
+    expect(r.amount).toBe(0);
+  });
 });
 
 describe("momoProvider.verifyReturn", () => {
@@ -96,6 +113,13 @@ describe("momoProvider.verifyReturn", () => {
     const r = momoProvider.verifyReturn(p);
     expect(r.valid).toBe(false);
     expect(r.success).toBe(false);
+  });
+
+  it("defaults missing orderId/signature on an unsigned payload", () => {
+    const r = momoProvider.verifyReturn({});
+    expect(r.valid).toBe(false);
+    expect(r.success).toBe(false);
+    expect(r.orderCode).toBe("");
   });
 });
 
