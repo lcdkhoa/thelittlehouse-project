@@ -254,4 +254,62 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     expect(d.leftsMedia).toEqual([{ url: "https://img/l1.png", kind: "IMAGE" }]);
     expect(d.rightsMedia).toEqual([{ url: "https://img/r1.png", kind: "IMAGE" }]);
   });
+
+  it("strips CHART/CLASSIFICATION to their public projection and yields null for a data-less GROUP", async () => {
+    const interactiveQuiz = {
+      ...examQuiz,
+      questions: [
+        {
+          id: "qchart",
+          type: "CHART",
+          prompt: "chart",
+          points: 1,
+          atSeconds: null,
+          data: {
+            chart: {
+              kind: "pie",
+              tasks: { labels: true, values: true },
+              series: [{ label: "A", values: [1] }],
+            },
+          },
+          options: [],
+        },
+        {
+          id: "qclass",
+          type: "CLASSIFICATION",
+          prompt: "classify",
+          points: 1,
+          atSeconds: null,
+          data: {
+            classification: {
+              categories: [{ id: "c1", label: "Cat" }],
+              cards: [{ id: "k1", text: "x" }],
+              partialCredit: true,
+            },
+          },
+          options: [],
+        },
+        // GROUP with no group payload → served data is null (false ternary branch).
+        { id: "qgroup", type: "GROUP", prompt: "grp", points: 1, atSeconds: null, data: null, options: [] },
+      ],
+    };
+    mockedAssertLearner.mockImplementation(() => {});
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(interactiveQuiz);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    mockedGetLimit.mockResolvedValue(3);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1", startedAt: new Date("2026-01-01") });
+
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+    const qs = Object.fromEntries(
+      body.data.questions.map((x: { id: string }) => [x.id, x]),
+    );
+
+    expect(qs.qchart.data.chart.partCount).toBe(1);
+    expect(qs.qclass.data.classification.categories).toHaveLength(1);
+    expect(qs.qgroup.data).toBeNull();
+  });
 });

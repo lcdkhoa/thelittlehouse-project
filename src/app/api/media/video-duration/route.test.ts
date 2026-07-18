@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Tests for GET /api/media/video-duration — resolve a video length for the editor.
@@ -64,5 +64,75 @@ describe("GET /api/media/video-duration", () => {
     mockedRequireAuth.mockRejectedValue(new AuthError(401, "Sign in required"));
     const res = await GET(makeReq("https://youtu.be/abc"));
     expect(res.status).toBe(401);
+  });
+});
+
+describe("GET /api/media/video-duration — resolving lengths (mocked fetch)", () => {
+  const fetchMock = vi.fn();
+  const fakeRes = (body: unknown, ok = true) =>
+    ({ ok, json: async () => body }) as unknown as Response;
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+    fetchMock.mockReset();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("reads a YouTube length via the Data API and parses the ISO-8601 duration", async () => {
+    vi.stubEnv("YTB_API_KEY", "key-123");
+    fetchMock.mockResolvedValue(
+      fakeRes({ items: [{ contentDetails: { duration: "PT1H2M3S" } }] }),
+    );
+    const res = await GET(makeReq("https://www.youtube.com/watch?v=abc123"));
+    const body = await res.json();
+    expect(body.data.seconds).toBe(3723); // 1h2m3s
+    // the API key + video id both reach the Data API URL
+    expect(String(fetchMock.mock.calls[0][0])).toContain("id=abc123");
+  });
+
+  it.each([
+    ["https://youtu.be/xy", "youtu.be short link"],
+    ["https://www.youtube.com/embed/xy", "embed link"],
+    ["https://www.youtube.com/shorts/xy", "shorts link"],
+  ])("recognises the %s form and parses a seconds-only duration", async (url) => {
+    vi.stubEnv("YTB_API_KEY", "key-123");
+    fetchMock.mockResolvedValue(fakeRes({ items: [{ contentDetails: { duration: "PT45S" } }] }));
+    const res = await GET(makeReq(url));
+    expect((await res.json()).data.seconds).toBe(45);
+  });
+
+  it("returns null for YouTube when no API key is configured (no network)", async () => {
+    vi.stubEnv("YTB_API_KEY", "");
+    const res = await GET(makeReq("https://youtu.be/abc"));
+    expect((await res.json()).data.seconds).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the YouTube API responds not-ok", async () => {
+    vi.stubEnv("YTB_API_KEY", "key-123");
+    fetchMock.mockResolvedValue(fakeRes({}, false));
+    const res = await GET(makeReq("https://youtu.be/abc"));
+    expect((await res.json()).data.seconds).toBeNull();
+  });
+
+  it("returns null when the YouTube item carries no duration", async () => {
+    vi.stubEnv("YTB_API_KEY", "key-123");
+    fetchMock.mockResolvedValue(fakeRes({ items: [{ contentDetails: {} }] }));
+    const res = await GET(makeReq("https://youtu.be/abc"));
+    expect((await res.json()).data.seconds).toBeNull();
+  });
+
+  it("reads a Vimeo length via keyless oEmbed", async () => {
+    fetchMock.mockResolvedValue(fakeRes({ duration: 128 }));
+    const res = await GET(makeReq("https://vimeo.com/123456"));
+    expect((await res.json()).data.seconds).toBe(128);
+  });
+
+  it("returns null when Vimeo oEmbed fails or omits a numeric duration", async () => {
+    fetchMock.mockResolvedValueOnce(fakeRes({}, false));
+    expect((await (await GET(makeReq("https://vimeo.com/1"))).json()).data.seconds).toBeNull();
+
+    fetchMock.mockResolvedValueOnce(fakeRes({ duration: "nope" }));
+    expect((await (await GET(makeReq("https://vimeo.com/2"))).json()).data.seconds).toBeNull();
   });
 });

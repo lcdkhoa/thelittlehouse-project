@@ -3,8 +3,9 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess } from "@/lib/course-access";
-import { requireFeature, requireWithin } from "@/lib/entitlements";
+import { requireFeature, requireWithinForTier } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
+import { effectiveTier } from "@/lib/subscription-core";
 import { courseUpdateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, getCourseDetailById } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
@@ -48,6 +49,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         accentKey: true,
         seriesId: true,
         seriesOrder: true,
+        owner: { select: { tier: true, tierExpiresAt: true } },
       },
     });
     if (!existing) return jsonError(404, "Course not found");
@@ -84,14 +86,23 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       }
     }
 
-    // Gate the transition INTO Private by the owner's plan (max_private_courses).
-    // Only when actually flipping to PRIVATE — editing an already-private course
-    // must not be blocked. Count the owner's OTHER private courses.
+    // Gate the transition INTO Private by the OWNER's plan (max_private_courses),
+    // resolved on the owner's effective tier — never the acting requester's, so
+    // the count (owner's private courses) and the limit come from the same person
+    // (the D-203 actor-vs-owner rule). Only when actually flipping to PRIVATE —
+    // editing an already-private course must not be blocked. Admin bypasses.
     if (data.visibility === "PRIVATE" && existing.visibility !== "PRIVATE") {
       const current = await prisma.course.count({
         where: { ownerId: existing.ownerId, visibility: "PRIVATE", id: { not: id } },
       });
-      await requireWithin(req, FEATURES.MAX_PRIVATE_COURSES, current);
+      if (ctx.user?.role !== "admin") {
+        const ownerTier = effectiveTier(
+          existing.owner?.tier,
+          existing.owner?.tierExpiresAt,
+          new Date(),
+        );
+        await requireWithinForTier(ownerTier, FEATURES.MAX_PRIVATE_COURSES, current);
+      }
     }
 
     // Gate SETTING a course accent by the owner's plan (customize_appearance,

@@ -127,6 +127,86 @@ describe("applySubscriptionForOrder", () => {
       "ORDER_ALREADY_APPLIED",
     );
   });
+
+  it("RENEW: re-buying the live tier preserves the original start date", async () => {
+    const started = new Date(Date.now() - 10 * 86_400_000);
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o5",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "premium",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "premium",
+      tierExpiresAt: future,
+      tierStartedAt: started,
+    });
+
+    await applySubscriptionForOrder("o5", prismaMock);
+
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ type: "RENEW", fromTier: "premium", toTier: "premium" }),
+      }),
+    );
+    // RENEW continues the period → the original start survives.
+    expect(prismaMock.user.update.mock.calls[0][0].data.tierStartedAt).toEqual(started);
+  });
+
+  it("RENEW with a missing start date falls back to now", async () => {
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o6",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "premium",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "premium",
+      tierExpiresAt: future,
+      tierStartedAt: null,
+    });
+
+    await applySubscriptionForOrder("o6", prismaMock);
+
+    expect(prismaMock.user.update.mock.calls[0][0].data.tierStartedAt).toBeInstanceOf(Date);
+  });
+
+  it("UPGRADE: buying a higher tier records the current tier as fromTier and opens a new period", async () => {
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o7",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "ultra",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "premium",
+      tierExpiresAt: future,
+      tierStartedAt: new Date(Date.now() - 5 * 86_400_000),
+    });
+
+    await applySubscriptionForOrder("o7", prismaMock);
+
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ fromTier: "premium", toTier: "ultra" }),
+      }),
+    );
+    // An upgrade starts a fresh period (not a RENEW) → start stamped ~now.
+    const startedAt = prismaMock.user.update.mock.calls[0][0].data.tierStartedAt as Date;
+    expect(Math.round((Date.now() - startedAt.getTime()) / 1000)).toBeLessThan(5);
+  });
 });
 
 describe("downgradeByCredit", () => {

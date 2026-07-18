@@ -24,7 +24,8 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, getAuthContext: vi.fn(), requirePermission: vi.fn() };
 });
 
-vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn(), requireWithin: vi.fn() }));
+vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn(), requireWithinForTier: vi.fn() }));
+vi.mock("@/lib/subscription-core", () => ({ effectiveTier: vi.fn(() => "premium") }));
 vi.mock("@/lib/course-access", () => ({ getCourseViewAccess: vi.fn() }));
 vi.mock("@/utils/get-course", () => ({
   COURSE_CARD_SELECT: {},
@@ -34,14 +35,16 @@ vi.mock("@/utils/lesson-content", () => ({ deleteLessonContent: vi.fn() }));
 
 import { DELETE, GET, PATCH } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
-import { requireFeature, requireWithin } from "@/lib/entitlements";
+import { requireFeature, requireWithinForTier } from "@/lib/entitlements";
+import { effectiveTier } from "@/lib/subscription-core";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getCourseDetailById } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
-const mockedRequireWithin = vi.mocked(requireWithin);
+const mockedRequireWithinForTier = vi.mocked(requireWithinForTier);
+const mockedEffectiveTier = vi.mocked(effectiveTier);
 const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedGetCourseViewAccess = vi.mocked(getCourseViewAccess);
 const mockedGetCourseDetailById = vi.mocked(getCourseDetailById);
@@ -99,28 +102,60 @@ describe("PATCH /api/courses/[id]", () => {
     expect(res.status).toBe(200);
     expect(body.success).toBe(true);
     expect(prismaMock.course.update).toHaveBeenCalledOnce();
-    expect(mockedRequireWithin).not.toHaveBeenCalled();
+    expect(mockedRequireWithinForTier).not.toHaveBeenCalled();
   });
 
-  it("gates the flip into PRIVATE through max_private_courses", async () => {
+  it("gates the flip into PRIVATE on the OWNER's tier, not the requester's", async () => {
     prismaMock.course.findUnique.mockResolvedValue({
       ownerId: "u-teacher",
       visibility: "PUBLIC",
       accentKey: null,
       seriesId: null,
       seriesOrder: 0,
+      owner: { tier: "premium", tierExpiresAt: new Date("2099-01-01") },
     });
     mockedRequirePermission.mockResolvedValue(teacherCtx as never);
-    prismaMock.course.count.mockResolvedValue(0);
+    mockedEffectiveTier.mockReturnValue("premium");
+    prismaMock.course.count.mockResolvedValue(3);
     prismaMock.course.update.mockResolvedValue({ id: "c1" });
 
     const res = await PATCH(makeReq({ visibility: "PRIVATE" }), params);
 
     expect(res.status).toBe(200);
+    // count is the OWNER's other private courses…
     expect(prismaMock.course.count).toHaveBeenCalledWith({
       where: { ownerId: "u-teacher", visibility: "PRIVATE", id: { not: "c1" } },
     });
-    expect(mockedRequireWithin).toHaveBeenCalledOnce();
+    // …and the limit is resolved on the OWNER's effective tier with that count.
+    expect(mockedEffectiveTier).toHaveBeenCalledWith(
+      "premium",
+      expect.any(Date),
+      expect.any(Date),
+    );
+    expect(mockedRequireWithinForTier).toHaveBeenCalledWith(
+      "premium",
+      expect.any(String),
+      3,
+    );
+  });
+
+  it("skips the private-course gate entirely for an admin requester", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-teacher",
+      visibility: "PUBLIC",
+      accentKey: null,
+      seriesId: null,
+      seriesOrder: 0,
+      owner: { tier: "free", tierExpiresAt: null },
+    });
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-admin", role: "admin" } } as never);
+    prismaMock.course.count.mockResolvedValue(99);
+    prismaMock.course.update.mockResolvedValue({ id: "c1" });
+
+    const res = await PATCH(makeReq({ visibility: "PRIVATE" }), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireWithinForTier).not.toHaveBeenCalled();
   });
 
   it("gates setting an accent through customize_appearance", async () => {

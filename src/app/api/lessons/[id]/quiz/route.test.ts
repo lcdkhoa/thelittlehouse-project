@@ -157,6 +157,94 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(res.status).toBe(403);
     expect(body.error).toBe("This module is locked");
   });
+
+  it("strips each question type correctly for a learner (per-type answer-key removal)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      id: "q1",
+      lessonId: "l1",
+      passingScore: 70,
+      required: true,
+      questions: [
+        {
+          id: "fb",
+          type: "FILL_BLANK",
+          prompt: "<1> and <2>",
+          explanation: "e",
+          points: 2,
+          options: [],
+          // one plain blank, one math blank → mathBlanks = [false, true]
+          data: { blanks: [{ accept: ["4"] }, { accept: ["$x^2$"] }] },
+        },
+        {
+          id: "mt",
+          type: "MATCHING",
+          prompt: "match",
+          explanation: "e",
+          points: 2,
+          options: [],
+          data: {
+            pairs: [
+              { left: "a", right: "1", leftMedia: { url: "u", kind: "IMAGE" }, rightMedia: null },
+              { left: "b", right: "2" },
+            ],
+          },
+        },
+        {
+          id: "ch",
+          type: "CHART",
+          prompt: "chart",
+          explanation: "e",
+          points: 1,
+          options: [],
+          data: { chart: { kind: "pie", tasks: { labels: true, values: true }, series: [{ label: "A", values: [1] }] } },
+        },
+        {
+          id: "cl",
+          type: "CLASSIFICATION",
+          prompt: "classify",
+          explanation: "e",
+          points: 1,
+          options: [],
+          data: {
+            classification: {
+              categories: [{ id: "c1", label: "Cat" }],
+              cards: [{ id: "k1", text: "x" }],
+              partialCredit: false,
+            },
+          },
+        },
+        // GROUP with no group data → the stripper returns data:null (false branch).
+        { id: "gr", type: "GROUP", prompt: "grp", explanation: "e", points: 1, options: [], data: null },
+      ],
+    });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    const q = Object.fromEntries(body.data.questions.map((x: { id: string }) => [x.id, x]));
+
+    // FILL_BLANK: count + which blanks want a formula, never the answers themselves.
+    expect(q.fb.data).toEqual({ blankCount: 2, mathBlanks: [false, true] });
+    expect(q.fb.explanation).toBeNull();
+
+    // MATCHING: lefts keep order + media; rights are shuffled but same multiset.
+    expect(q.mt.data.lefts).toEqual(["a", "b"]);
+    expect(q.mt.data.leftsMedia[0]).toEqual({ url: "u", kind: "IMAGE" });
+    expect(q.mt.data.leftsMedia[1]).toBeNull();
+    expect([...q.mt.data.rights].sort()).toEqual(["1", "2"]);
+
+    // CHART: public projection only (no answer values leaked as the key).
+    expect(q.ch.data.chart.partCount).toBe(1);
+
+    // CLASSIFICATION: categories + cards, no correct placement.
+    expect(q.cl.data.classification.categories).toHaveLength(1);
+
+    // GROUP with absent data → null.
+    expect(q.gr.data).toBeNull();
+  });
 });
 
 describe("PUT /api/lessons/[id]/quiz", () => {
@@ -246,6 +334,61 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     const body = await res.json();
     expect(res.status).toBe(403);
     expect(body).toEqual({ success: false, error: "Forbidden" });
+  });
+
+  it("gates randomized draws (pool/shuffle) on the owner tier and stores the exam fields", async () => {
+    mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+
+    const res = await PUT(
+      makeReq({
+        ...validBody,
+        poolSize: 5,
+        shuffleQuestions: true,
+        shuffleOptions: true,
+        timeLimitSeconds: 60,
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("premium", "quiz_random_pool");
+    // Positive exam fields flow into the upsert (the ">0" true branches).
+    const upsert = prismaMock.quiz.upsert.mock.calls[0][0];
+    expect(upsert.create.poolSize).toBe(5);
+    expect(upsert.create.timeLimitSeconds).toBe(60);
+    expect(upsert.create.shuffleQuestions).toBe(true);
+    // required:true also forces completionEnforced on the lesson.
+    expect(prismaMock.lesson.update).toHaveBeenCalledWith({
+      where: { id: "l1" },
+      data: { completionEnforced: true },
+    });
+  });
+
+  it("does not touch the lesson flag or the random gate for a non-required, plain quiz", async () => {
+    mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "free" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+
+    const res = await PUT(
+      makeReq({ ...validBody, required: false, poolSize: null, timeLimitSeconds: 0 }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeatureForTier).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.update).not.toHaveBeenCalled();
+    // null/0 exam fields normalize to null (the ">0" false branches).
+    const upsert = prismaMock.quiz.upsert.mock.calls[0][0];
+    expect(upsert.create.poolSize).toBeNull();
+    expect(upsert.create.timeLimitSeconds).toBeNull();
   });
 
   it("400 when the questions array is empty (zod)", async () => {
