@@ -65,12 +65,12 @@ export default defineConfig({
         // (incl. every reusable primitive) from coverage. True barrels are
         // re-export only (≈0 executable lines) so counting them is harmless.
       ],
-      // Rung 2 of the ladder (70 → 72 → 75 → 78 → 80). Goal: 80% — see D-202.
+      // Rung 3 of the ladder (70 → 72 → 75 → 78 → 80). Goal: 80% — see D-202.
       thresholds: {
-        lines: 72,
-        functions: 72,
-        branches: 72,
-        statements: 72,
+        lines: 75,
+        functions: 75,
+        branches: 75,
+        statements: 75,
       },
     },
     projects: [
