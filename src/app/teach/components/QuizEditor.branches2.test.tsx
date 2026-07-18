@@ -130,12 +130,16 @@ describe("QuizEditor — video media attach", () => {
     const insert = (await screen.findAllByRole("button", { name: /insert/i }))[0];
     await user.click(insert);
     await user.click(await screen.findByText("Video"));
-    // The real video-attach dialog opens.
+    // The real video-attach dialog opens. Its Insert button is disabled until the
+    // URL matches the http(s) regex — exercising that enable/disable branch.
     const urlField = await screen.findByRole("textbox", { name: /video url/i });
+    const insertVideo = screen.getByRole("button", { name: "Insert video" });
+    expect(insertVideo).toBeDisabled();
     await user.type(urlField, "https://youtube.com/watch?v=abc123");
-    await user.click(screen.getByRole("button", { name: "Insert video" }));
-    // The embed preview marks the media as attached.
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: /video url/i })).toBeNull());
+    await waitFor(() => expect(insertVideo).toBeEnabled());
+    await user.click(insertVideo);
+    // onPick attaches the media to the prompt → a Remove-media control appears.
+    expect(await screen.findByRole("button", { name: /remove media/i })).toBeInTheDocument();
   });
 });
 
