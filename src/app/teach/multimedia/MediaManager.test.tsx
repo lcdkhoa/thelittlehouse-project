@@ -159,3 +159,115 @@ describe("MediaManager detail drawer", () => {
     await waitFor(() => expect(replaceCalls()).toBe(1));
   });
 });
+
+// A media list containing a single not-in-use video, plus its detail endpoint.
+function mockFetchFree(over: Record<string, unknown> = {}) {
+  const asset = { ...VIDEO, usedCount: 0, ...over };
+  return vi.fn((input: string, init?: { method?: string }) => {
+    const url = String(input);
+    const method = init?.method ?? "GET";
+    if (url.match(/\/api\/media\/assets\/m1$/) && method === "GET") {
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ success: true, data: { asset, usage: [] } }),
+      });
+    }
+    if (url.match(/\/api\/media\/assets\/m1/) && (method === "PATCH" || method === "DELETE")) {
+      return Promise.resolve({ ok: true, json: async () => ({ success: true, data: {} }) });
+    }
+    return Promise.resolve({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { assets: [asset], total: 1, page: 1, pageSize: 24, usedBytes: 0 },
+      }),
+    });
+  });
+}
+
+describe("MediaManager metadata + delete", () => {
+  it("shows a not-used chip for an unreferenced asset", async () => {
+    vi.stubGlobal("fetch", mockFetchFree());
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Not used")).toBeInTheDocument());
+  });
+
+  it("PATCHes edited metadata when Save is clicked", async () => {
+    const fm = mockFetchFree();
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() => expect(screen.getByDisplayValue("Intro clip")).toBeInTheDocument());
+    fireEvent.change(screen.getByDisplayValue("Intro clip"), { target: { value: "Renamed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(
+        fm.mock.calls.some(
+          (c) => String(c[0]).match(/\/assets\/m1$/) && (c[1] as { method?: string })?.method === "PATCH",
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("lets a teacher delete a not-in-use file after confirming", async () => {
+    const fm = mockFetchFree();
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Delete file" })).not.toBeDisabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
+    // confirm dialog
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(
+        fm.mock.calls.some(
+          (c) => String(c[0]).match(/\/assets\/m1/) && (c[1] as { method?: string })?.method === "DELETE",
+        ),
+      ).toBe(true),
+    );
+  });
+
+  it("an admin force-deletes an in-use file with the ?force=1 flag", async () => {
+    const fm = mockFetchFree({ usedCount: 3 });
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.click(screen.getByText("Intro clip"));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Delete file" })).not.toBeDisabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(fm.mock.calls.some((c) => String(c[0]).includes("force=1"))).toBe(true),
+    );
+  });
+
+  it("shows an error alert when the list request fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve({ ok: false, json: async () => ({ success: false }) })),
+    );
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() =>
+      expect(screen.getByText("Something went wrong. Please try again.")).toBeInTheDocument(),
+    );
+  });
+
+  it("re-fetches with a kind filter param when the kind select changes", async () => {
+    const fm = mockFetchFree();
+    vi.stubGlobal("fetch", fm);
+    renderWithProviders(<MediaManager isAdmin={false} />, { locale: "en" });
+    await waitFor(() => expect(screen.getByText("Intro clip")).toBeInTheDocument());
+    fireEvent.mouseDown(screen.getByLabelText("Type"));
+    const audioOpt = document.body.querySelector('li[data-value="AUDIO"]') as HTMLElement;
+    fireEvent.click(audioOpt);
+    await waitFor(() =>
+      expect(fm.mock.calls.some((c) => String(c[0]).includes("kind=AUDIO"))).toBe(true),
+    );
+  });
+});

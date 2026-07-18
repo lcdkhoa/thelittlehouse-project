@@ -1,0 +1,89 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { ThemeProvider } from "@mui/material/styles";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { appTheme } from "@/styles/theme";
+import RevocationQueue from "./RevocationQueue";
+
+vi.mock("@/contexts/LocaleContext", () => ({
+  useTranslation: () => ({ t: (k: string) => k, locale: "en" }),
+}));
+const snackbar = { success: vi.fn(), error: vi.fn() };
+vi.mock("@/contexts/SnackbarContext", () => ({ useSnackbar: () => snackbar }));
+const refresh = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+
+const item = (over = {}) => ({
+  id: "r1",
+  reason: "Issued in error",
+  createdAt: new Date("2026-07-01T00:00:00Z").toISOString(),
+  code: "CERT-123",
+  studentName: "An Nguyen",
+  courseTitle: "Toán 10",
+  ...over,
+});
+
+const renderQ = (items: ReturnType<typeof item>[]) =>
+  render(
+    <ThemeProvider theme={appTheme}>
+      <RevocationQueue items={items} title="Revocations" subtitle="Pending" />
+    </ThemeProvider>,
+  );
+
+describe("RevocationQueue", () => {
+  beforeEach(() => {
+    snackbar.success.mockClear();
+    snackbar.error.mockClear();
+    refresh.mockClear();
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true }) }),
+    ) as unknown as typeof fetch;
+  });
+
+  it("shows the empty state when there are no requests", () => {
+    renderQ([]);
+    expect(screen.getByText("admin.certificates.empty")).toBeInTheDocument();
+  });
+
+  it("renders a card per revocation request", () => {
+    renderQ([item(), item({ id: "r2", studentName: "Binh", code: "CERT-999" })]);
+    expect(screen.getByText("An Nguyen")).toBeInTheDocument();
+    expect(screen.getByText("Binh")).toBeInTheDocument();
+    expect(screen.getByText(/CERT-123/)).toBeInTheDocument();
+    expect(screen.getByText(/CERT-999/)).toBeInTheDocument();
+  });
+
+  it("approves a request via PATCH and refreshes", async () => {
+    const fetchMock = global.fetch as unknown as ReturnType<typeof vi.fn>;
+    renderQ([item()]);
+    fireEvent.click(screen.getByRole("button", { name: "admin.certificates.approve" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/admin/certificates/CERT-123/revoke",
+        expect.objectContaining({ method: "PATCH", body: JSON.stringify({ action: "approve" }) }),
+      ),
+    );
+    await waitFor(() => expect(snackbar.success).toHaveBeenCalled());
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("rejects a request via PATCH", async () => {
+    const fetchMock = global.fetch as unknown as ReturnType<typeof vi.fn>;
+    renderQ([item()]);
+    fireEvent.click(screen.getByRole("button", { name: "admin.certificates.reject" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/admin/certificates/CERT-123/revoke",
+        expect.objectContaining({ body: JSON.stringify({ action: "reject" }) }),
+      ),
+    );
+  });
+
+  it("shows an error snackbar when the request fails", async () => {
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false }) }),
+    ) as unknown as typeof fetch;
+    renderQ([item()]);
+    fireEvent.click(screen.getByRole("button", { name: "admin.certificates.approve" }));
+    await waitFor(() => expect(snackbar.error).toHaveBeenCalledWith("admin.certificates.error"));
+  });
+});

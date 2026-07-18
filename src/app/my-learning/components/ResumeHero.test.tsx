@@ -1,0 +1,52 @@
+import { describe, it, expect, vi } from "vitest";
+import { ThemeProvider } from "@mui/material/styles";
+import { render, screen } from "@testing-library/react";
+import { appTheme } from "@/styles/theme";
+import ResumeHero from "./ResumeHero";
+import type { SerializedEnrollment } from "../data";
+
+vi.mock("@/contexts/LocaleContext", () => ({
+  useTranslation: () => ({
+    t: (k: string, vars?: Record<string, unknown>) =>
+      vars ? `${k}:${JSON.stringify(vars)}` : k,
+    locale: "en",
+  }),
+}));
+
+const enrollment = (over: Record<string, unknown> = {}): SerializedEnrollment =>
+  ({
+    lastLessonId: "l1",
+    course: {
+      slug: "toan-10",
+      title: "Toán 10",
+      modules: [{ id: "m1", lessons: [{ id: "l1" }, { id: "l2" }] }],
+    },
+    ...over,
+  }) as unknown as SerializedEnrollment;
+
+const renderT = (e: SerializedEnrollment | null, completed: string[] = []) =>
+  render(
+    <ThemeProvider theme={appTheme}>
+      <ResumeHero enrollment={e} completedLessonIds={completed} />
+    </ThemeProvider>,
+  );
+
+describe("ResumeHero", () => {
+  it("renders nothing when there is no enrollment to resume", () => {
+    const { container } = renderT(null);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders the course title and a resume link with the last lesson", () => {
+    renderT(enrollment(), ["l1"]);
+    expect(screen.getByText("Toán 10")).toBeInTheDocument();
+    const link = screen.getByRole("link");
+    expect(link.getAttribute("href")).toBe("/courses/toan-10/learn?lesson=l1");
+  });
+
+  it("omits the lesson query when there is no last lesson", () => {
+    renderT(enrollment({ lastLessonId: null }));
+    const link = screen.getByRole("link");
+    expect(link.getAttribute("href")).toBe("/courses/toan-10/learn");
+  });
+});

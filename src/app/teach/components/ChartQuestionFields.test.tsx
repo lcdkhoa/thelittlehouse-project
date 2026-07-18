@@ -315,4 +315,84 @@ describe("ChartQuestionFields interactions (real i18n)", () => {
     const { getByText } = renderWithProviders(<Wrapper chart={chart} onChange={vi.fn()} />);
     expect(getByText("X-axis points (area chart)")).toBeTruthy();
   });
+
+  it("edits the chart title", () => {
+    const onChange = vi.fn();
+    const { getByLabelText } = renderWithProviders(
+      <Wrapper chart={emptyChartData()} onChange={onChange} />,
+    );
+    fireEvent.change(getByLabelText("Chart name (optional)"), { target: { value: "Land use" } });
+    expect((onChange.mock.calls[0][0] as ChartData).title).toBe("Land use");
+  });
+
+  it("changes the initial-state selector to zero", () => {
+    const onChange = vi.fn();
+    const { getByLabelText } = renderWithProviders(
+      <Wrapper chart={emptyChartData()} onChange={onChange} />,
+    );
+    fireEvent.mouseDown(getByLabelText("Starting state"));
+    const opt = document.body.querySelector('li[data-value="zero"]') as HTMLElement;
+    fireEvent.click(opt);
+    expect((onChange.mock.calls[0][0] as ChartData).initial).toBe("zero");
+  });
+
+  it("changes the axis unit for BAR", () => {
+    const onChange = vi.fn();
+    const chart = normalizeChartData({ kind: "BAR", series: [{ label: "A", values: [50] }] });
+    const { getByLabelText } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    fireEvent.change(getByLabelText("Unit"), { target: { value: "kg" } });
+    expect((onChange.mock.calls[0][0] as ChartData).axis?.unit).toBe("kg");
+  });
+
+  it("edits an AREA x-label", () => {
+    const onChange = vi.fn();
+    const chart = normalizeChartData({
+      kind: "AREA",
+      xLabels: ["1", "2"],
+      series: [
+        { label: "A", values: [50, 50] },
+        { label: "B", values: [50, 50] },
+      ],
+    });
+    const { getByDisplayValue } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    fireEvent.change(getByDisplayValue("1"), { target: { value: "Year 1" } });
+    expect((onChange.mock.calls[0][0] as ChartData).xLabels?.[0]).toBe("Year 1");
+  });
+
+  it("removes an AREA x-label point when there are more than two", () => {
+    const onChange = vi.fn();
+    const chart = normalizeChartData({
+      kind: "AREA",
+      xLabels: ["1", "2", "3"],
+      series: [
+        { label: "A", values: [30, 30, 40] },
+        { label: "B", values: [70, 70, 60] },
+      ],
+    });
+    const { getByDisplayValue } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    const row = getByDisplayValue("3").closest(".MuiStack-root") as HTMLElement;
+    fireEvent.click(row.querySelector("button") as HTMLElement);
+    const next = onChange.mock.calls[0][0] as ChartData;
+    expect(next.xLabels).toHaveLength(2);
+    expect(next.series[0].values).toHaveLength(2);
+  });
+
+  it("deletes a distractor chip", () => {
+    const onChange = vi.fn();
+    const chart = emptyChartData();
+    chart.distractors = ["Tourism"];
+    const { container } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    const deleteIcon = container.querySelector(".MuiChip-deleteIcon") as HTMLElement;
+    fireEvent.click(deleteIcon);
+    expect((onChange.mock.calls[0][0] as ChartData).distractors).toEqual([]);
+  });
+
+  it("ignores an empty distractor submission", () => {
+    const onChange = vi.fn();
+    const { getByText } = renderWithProviders(
+      <Wrapper chart={emptyChartData()} onChange={onChange} />,
+    );
+    fireEvent.click(getByText("Add distractor")); // input is blank → no-op
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

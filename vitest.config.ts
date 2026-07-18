@@ -65,15 +65,16 @@ export default defineConfig({
         // (incl. every reusable primitive) from coverage. True barrels are
         // re-export only (≈0 executable lines) so counting them is harmless.
       ],
-      // Ladder (70 → 72 → 75 → 78 → 80). Goal: 80% — see D-202. Branches cleared
-      // rung 78 (78.01%); functions trails at 77.78%, so the shared floor sits at
-      // 77 (all four clear it) rather than 78. Precise per-metric guard is the
-      // ratchet in coverage-baseline.json. Never lower — add tests instead.
+      // Ladder (70 → 72 → 75 → 78 → 80) — GOAL REACHED (D-202/D-211). All four
+      // metrics now clear 80% (branches 80.07 is the binding one; functions
+      // 81.23, statements 88.06, lines 89.76), so the shared floor sits at the
+      // final rung, 80. Precise per-metric guard is the ratchet in
+      // coverage-baseline.json. Never lower — add tests instead.
       thresholds: {
-        lines: 77,
-        functions: 77,
-        branches: 77,
-        statements: 77,
+        lines: 80,
+        functions: 80,
+        branches: 80,
+        statements: 80,
       },
     },
     projects: [

@@ -1,6 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi, afterEach } from "vitest";
 import type { ReactNode } from "react";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -25,6 +25,10 @@ const base = {
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe("TeachCourseCard", () => {
   it("shows the public visibility chip", () => {
     renderWithProviders(
@@ -33,11 +37,65 @@ describe("TeachCourseCard", () => {
     expect(screen.getByText("Public")).toBeInTheDocument();
   });
 
+  it("shows the private visibility chip", () => {
+    renderWithProviders(
+      withSnackbar(<TeachCourseCard course={{ ...base, visibility: "PRIVATE" }} />),
+    );
+    expect(screen.getByText("Private")).toBeInTheDocument();
+  });
+
+  it("shows the draft chip and a delete action for the owner", () => {
+    renderWithProviders(
+      withSnackbar(<TeachCourseCard course={{ ...base, visibility: "DRAFT" }} />),
+    );
+    expect(screen.getByText("Draft")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete course" })).toBeInTheDocument();
+  });
+
+  it("shows the co-teacher badge and hides delete when the viewer is not the owner", () => {
+    // No AuthProvider in the test tree → user is undefined; a non-null ownerId
+    // makes isOwner false.
+    renderWithProviders(
+      withSnackbar(
+        <TeachCourseCard course={{ ...base, visibility: "PUBLIC", ownerId: "someone-else" }} />,
+      ),
+    );
+    expect(screen.getByText("Co-teacher")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete course" })).not.toBeInTheDocument();
+  });
+
   it("opens the delete confirm dialog from the trash action", async () => {
     renderWithProviders(
       withSnackbar(<TeachCourseCard course={{ ...base, visibility: "DRAFT" }} />),
     );
     await userEvent.click(screen.getByRole("button", { name: "Delete course" }));
     expect(screen.getByText(/and all its modules and lessons/i)).toBeInTheDocument();
+  });
+
+  it("DELETEs the course and closes the dialog on confirm", async () => {
+    const fetchMock = vi.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ success: true }) }),
+    );
+    global.fetch = fetchMock as unknown as typeof fetch;
+    renderWithProviders(
+      withSnackbar(<TeachCourseCard course={{ ...base, visibility: "DRAFT" }} />),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Delete course" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/courses/c1", { method: "DELETE" }),
+    );
+  });
+
+  it("surfaces a server error message on delete failure", async () => {
+    global.fetch = vi.fn(() =>
+      Promise.resolve({ ok: false, json: () => Promise.resolve({ success: false, error: "boom" }) }),
+    ) as unknown as typeof fetch;
+    renderWithProviders(
+      withSnackbar(<TeachCourseCard course={{ ...base, visibility: "DRAFT" }} />),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Delete course" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.getByText("boom")).toBeInTheDocument());
   });
 });

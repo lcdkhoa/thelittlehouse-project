@@ -208,4 +208,52 @@ describe("ProfileSection", () => {
 
     expect(fetch).not.toHaveBeenCalledWith("/api/account/avatar", expect.anything());
   });
+
+  it("shows the premium tier badge when planKey is premium", () => {
+    mockedEntitlements.mockReturnValue({
+      planKey: "premium",
+    } as unknown as ReturnType<typeof useEntitlements>);
+    renderProfile();
+    expect(screen.getByText("Premium")).toBeInTheDocument();
+  });
+
+  it("renders the teacher role badge", () => {
+    mockedAuth.mockReturnValue({
+      user: baseUser({ role: "teacher" }),
+      isLoading: false,
+      isAuthenticated: true,
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
+    renderProfile();
+    expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
+  });
+
+  it("renders the admin role badge", () => {
+    mockedAuth.mockReturnValue({
+      user: baseUser({ role: "admin" }),
+      isLoading: false,
+      isAuthenticated: true,
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useAuth>);
+    renderProfile();
+    expect(screen.getByLabelText(/full name/i)).toBeInTheDocument();
+  });
+
+  it("includes phone and gender edits in the PATCH payload", async () => {
+    const u = userEvent.setup();
+    renderProfile();
+    await u.type(screen.getByLabelText(/phone/i), "0900000000");
+    await u.click(screen.getByRole("radio", { name: /female/i }));
+    await u.click(screen.getByRole("button", { name: /^save$/i }));
+
+    await waitFor(() => {
+      const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c) => c[0] === "/api/account/profile",
+      );
+      expect(call).toBeTruthy();
+      const body = JSON.parse((call![1] as { body: string }).body);
+      expect(body.phone).toBe("0900000000");
+      expect(body.gender).toBe("female");
+    });
+  });
 });

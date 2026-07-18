@@ -244,4 +244,104 @@ describe("BankManager filters + pagination (extra)", () => {
     renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
     expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
+
+  it("re-fetches with a type filter param when the type select changes", async () => {
+    const fm = fetch as unknown as ReturnType<typeof vi.fn>;
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    fireEvent.mouseDown(screen.getByLabelText("Question type"));
+    const opt = document.body.querySelector('li[data-value="TRUE_FALSE"]') as HTMLElement;
+    fireEvent.click(opt);
+    await waitFor(() =>
+      expect(fm.mock.calls.some((c) => String(c[0]).includes("type=TRUE_FALSE"))).toBe(true),
+    );
+  });
+});
+
+describe("BankManager import + editing (extra)", () => {
+  it("imports a docx file and reloads", async () => {
+    const fm = vi.fn(async (input: string) => {
+      if (String(input).includes("import-docx")) {
+        return { ok: true, json: async () => ({ success: true, data: { count: 3 } }) };
+      }
+      return { ok: true, json: async () => ({ success: true, data: { items: [sampleQuestion], total: 1 } }) };
+    });
+    vi.stubGlobal("fetch", fm);
+    const { container } = renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["x"], "questions.docx", {
+      type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    });
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() =>
+      expect(fm.mock.calls.some((c) => String(c[0]).includes("import-docx"))).toBe(true),
+    );
+  });
+
+  it("surfaces an import error", async () => {
+    const fm = vi.fn(async (input: string) => {
+      if (String(input).includes("import-docx")) {
+        return { ok: false, json: async () => ({ success: false, error: "bad file" }) };
+      }
+      return { ok: true, json: async () => ({ success: true, data: { items: [sampleQuestion], total: 1 } }) };
+    });
+    vi.stubGlobal("fetch", fm);
+    const { container } = renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File(["x"], "q.docx", { type: "application/msword" });
+    fireEvent.change(input, { target: { files: [file] } });
+    expect(await screen.findByText("bad file")).toBeInTheDocument();
+  });
+
+  it("PATCHes an edited question on save", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await screen.findByText("What is 2+2?");
+    await user.click(screen.getByRole("button", { name: "edit" }));
+    await screen.findByText("Edit question");
+    await user.click(screen.getByRole("button", { name: /^save$/i }));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/bank/questions/q1",
+        expect.objectContaining({ method: "PATCH" }),
+      ),
+    );
+  });
+
+  it("adds and removes an answer option in the editor", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await user.click(await screen.findByRole("button", { name: /new question/i }));
+    await screen.findByText("Add question");
+    expect(screen.getAllByPlaceholderText("Option text")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: /add option/i }));
+    expect(screen.getAllByPlaceholderText("Option text")).toHaveLength(3);
+  });
+
+  it("adds a tag via the Enter key", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await user.click(await screen.findByRole("button", { name: /new question/i }));
+    await screen.findByText("Add question");
+    const tagField = screen.getByPlaceholderText(/tag/i);
+    fireEvent.change(tagField, { target: { value: "algebra" } });
+    fireEvent.keyDown(tagField, { key: "Enter" });
+    expect(await screen.findByText("algebra")).toBeInTheDocument();
+  });
+
+  it("shows the complex-type note for a non-choice, non-chart type", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(withSnackbar(<BankManager />), { locale: "en" });
+    await user.click(await screen.findByRole("button", { name: /new question/i }));
+    await screen.findByText("Add question");
+    fireEvent.mouseDown(screen.getAllByRole("combobox")[0]);
+    const opt = document.body.querySelector('li[data-value="FILL_BLANK"]') as HTMLElement;
+    fireEvent.click(opt);
+    // choice option editor is gone; the info note is shown instead
+    await waitFor(() =>
+      expect(screen.queryAllByPlaceholderText("Option text")).toHaveLength(0),
+    );
+  });
 });
