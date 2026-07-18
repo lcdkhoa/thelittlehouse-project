@@ -66,17 +66,16 @@ export default defineConfig({
         // re-export only (≈0 executable lines) so counting them is harmless.
       ],
       // Ladder toward the 90% goal (D-202 goal raised 80 → 90; ladder now
-      // 70 → 72 → 75 → 78 → 80 → 82 → 85 → 88 → 90, read off branches). Rung 80
-      // met (D-211); this floor is stepped to 81 as partial progress toward rung
-      // 82 — branches 81.59 / functions 81.61 / statements 88.8 / lines 90.39
-      // (D-212). The shared floor tracks the lagging metric (branches ≈ functions
-      // here). Precise per-metric guard is the ratchet in coverage-baseline.json.
-      // Never lower — add tests instead.
+      // 70 → 72 → 75 → 78 → 80 → 82 → 85 → 88 → 90, read off branches). Rung 82
+      // CLEARED by the Tier-1/Tier-2 bug-prone-area test push — branches 82.22 /
+      // functions 82.41 / statements 89.37 / lines 90.95. The shared floor tracks
+      // the lagging metric (branches). Precise per-metric guard is the ratchet in
+      // coverage-baseline.json. Never lower — add tests instead.
       thresholds: {
-        lines: 81,
-        functions: 81,
-        branches: 81,
-        statements: 81,
+        lines: 82,
+        functions: 82,
+        branches: 82,
+        statements: 82,
       },
     },
     projects: [

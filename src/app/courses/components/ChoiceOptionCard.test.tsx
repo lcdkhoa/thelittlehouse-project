@@ -1,0 +1,110 @@
+import { describe, expect, it, vi } from "vitest";
+import { screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../../../../test/render";
+import ChoiceOptionCard from "./ChoiceOptionCard";
+
+/**
+ * ChoiceOptionCard is the single answer card for SINGLE/MULTIPLE_CHOICE (D-187),
+ * shared by top-level questions and GROUP children. Tests assert observable
+ * behavior: the right input type, math rendering through MathText, the toggle
+ * callback, and the graded correct/wrong affordances (icon + only-own-picks).
+ */
+
+const CHECK_PATH = "m8.5 12 2.4 2.4L16 9";
+const X_PATH = "m6 6 12 12M18 6 6 18";
+
+function baseProps(overrides: Partial<Parameters<typeof ChoiceOptionCard>[0]> = {}) {
+  return {
+    text: "Option A",
+    checked: false,
+    multiple: false,
+    disabled: false,
+    onToggle: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe("ChoiceOptionCard — input type by question mode", () => {
+  it("renders a radio for single-answer questions", () => {
+    renderWithProviders(<ChoiceOptionCard {...baseProps({ multiple: false })} />);
+    expect(screen.getByRole("radio")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+
+  it("renders a checkbox for multiple-answer questions", () => {
+    renderWithProviders(<ChoiceOptionCard {...baseProps({ multiple: true })} />);
+    expect(screen.getByRole("checkbox")).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+
+  it("reflects the checked state on the input", () => {
+    renderWithProviders(<ChoiceOptionCard {...baseProps({ multiple: true, checked: true })} />);
+    expect(screen.getByRole("checkbox")).toBeChecked();
+  });
+});
+
+describe("ChoiceOptionCard — text rendering", () => {
+  it("renders plain option text", () => {
+    renderWithProviders(<ChoiceOptionCard {...baseProps({ text: "Just words" })} />);
+    expect(screen.getByText("Just words")).toBeInTheDocument();
+  });
+
+  it("renders math in the option through MathText (KaTeX), not raw $…$", () => {
+    const { container } = renderWithProviders(
+      <ChoiceOptionCard {...baseProps({ text: "$x^2 + 1$" })} />,
+    );
+    expect(container.querySelector(".rc-math")).toBeTruthy();
+    expect(container.querySelector(".katex")).toBeTruthy();
+    expect(container.textContent).not.toContain("$x^2 + 1$");
+  });
+});
+
+describe("ChoiceOptionCard — toggling", () => {
+  it("calls onToggle when an enabled option is clicked", async () => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn();
+    renderWithProviders(<ChoiceOptionCard {...baseProps({ onToggle })} />);
+    await user.click(screen.getByRole("radio"));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not fire onToggle when disabled", async () => {
+    // A disabled option sets pointer-events:none, so user-event refuses the click
+    // by default. Force past that guard to prove that even a synthetic click on the
+    // disabled input never reaches onToggle — the observable "locked" behavior.
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const onToggle = vi.fn();
+    renderWithProviders(<ChoiceOptionCard {...baseProps({ disabled: true, onToggle })} />);
+    await user.click(screen.getByRole("radio"));
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(screen.getByRole("radio")).toBeDisabled();
+  });
+});
+
+describe("ChoiceOptionCard — graded affordances", () => {
+  it("shows a check icon for a picked-correct option", () => {
+    const { container } = renderWithProviders(
+      <ChoiceOptionCard {...baseProps({ checked: true, disabled: true, state: "correct" })} />,
+    );
+    expect(container.querySelector(`path[d="${CHECK_PATH}"]`)).toBeTruthy();
+    expect(container.querySelector(`path[d="${X_PATH}"]`)).toBeNull();
+  });
+
+  it("shows an X icon for a picked-wrong option", () => {
+    const { container } = renderWithProviders(
+      <ChoiceOptionCard {...baseProps({ checked: true, disabled: true, state: "wrong" })} />,
+    );
+    expect(container.querySelector(`path[d="${X_PATH}"]`)).toBeTruthy();
+    expect(container.querySelector(`path[d="${CHECK_PATH}"]`)).toBeNull();
+  });
+
+  it("leaves an un-picked option neutral — no answer-key reveal icon", () => {
+    // state is only ever set for the learner's OWN picks; unpicked stays neutral.
+    const { container } = renderWithProviders(
+      <ChoiceOptionCard {...baseProps({ checked: false, disabled: true, state: undefined })} />,
+    );
+    expect(container.querySelector(`path[d="${CHECK_PATH}"]`)).toBeNull();
+    expect(container.querySelector(`path[d="${X_PATH}"]`)).toBeNull();
+  });
+});
