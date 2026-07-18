@@ -1053,7 +1053,6 @@ export const en: Messages = {
       submit: "Submit",
       maxAttempts: "Your plan allows up to {n} attempts",
       start: "Start Quiz",
-      timeRemaining: "Time remaining: {time}",
       timeExpiredSoon: "Ending soon!",
       timeExpired: "Time expired! Your quiz is being automatically submitted.",
       // Proctoring (D-182).

@@ -156,6 +156,18 @@ Mọi thay đổi phải kèm test. Không có ngoại lệ "để sau".
   **branches** — metric chặt nhất); `npm run test:coverage:ratchet` fail khi tụt dưới
   `coverage-baseline.json`. **Không được hạ threshold để làm xanh CI** — thêm code thì thêm test.
 - Thêm key `FEATURE_REGISTRY` ⇒ vẫn theo D-200: registry + seed + `features.names` ở **cả** vi & en.
+- **Test theo HÀNH VI, đủ mọi ROLE (bắt buộc, chuẩn ngành — D-213).** Bất kỳ đơn vị nào
+  (route/component/lib) mà hành vi **rẽ theo vai trò** — `student` / `teacher` (owner) /
+  **co-teacher** (ACCEPTED, D-139/203) / `admin` — hoặc theo **chế độ** (preview vs real attempt,
+  locked vs unlocked, owner-tier vs actor-tier) thì test **phải phủ TỪNG nhánh đó**, không chỉ nhánh
+  "happy" một role. Assert **hành vi quan sát được** (payload trả ra, cái người dùng thấy/không thấy,
+  副 effect), KHÔNG assert lời gọi mock hay chi tiết triển khai. Quy tắc ra đời sau bug quiz-render
+  (D-213): học sinh (exam-serve) và giáo viên (preview) đi **hai đường code khác nhau** → ảnh đề bài
+  bị rớt và đồng hồ hiển thị khác chỗ, mà test cũ chỉ phủ đường giáo viên nên không bắt được. Khi hai
+  role phải cho **cùng một hành vi**, viết một test **so cả hai đường tới cùng kết quả**; khi khác
+  nhau có chủ đích, có test riêng chốt đúng sự khác biệt đó. Điểm cần soi: server strip/serve theo
+  role, gate mở/khoá, gate resolve trên **tier của owner chứ không phải actor** (co-teacher!), chrome
+  hiển thị theo role.
 - `npm run test:new-files` (chạy tự động qua `Stop` hook) cảnh báo file source mới thiếu test.
 - Gotcha đã biết, đừng khám phá lại: `QuizEditor.test.tsx` / `CourseEditor.test.tsx` có test
   save-flow flaky sẵn; `format:check` báo ~873 file do CRLF; `.next/dev/types` cũ làm

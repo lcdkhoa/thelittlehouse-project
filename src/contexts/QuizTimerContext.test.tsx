@@ -142,4 +142,38 @@ describe("QuizTimerContext", () => {
     });
     expect(submit).toHaveBeenCalledWith(undefined, true);
   });
+
+  // startExamTimer (exam attempts): arm + start atomically with the server's exact
+  // second budget. This is the ONE path an exam attempt uses — the student must see
+  // the same header countdown a teacher preview does, never a separate in-body clock.
+  it("startExamTimer arms and starts the countdown in one commit", () => {
+    const { result } = renderHook(
+      () => ({ timer: useQuizTimer(), seconds: useQuizTimerSeconds() }),
+      { wrapper },
+    );
+    act(() => result.current.timer.startExamTimer("lex", 90)); // 90s exam
+    expect(result.current.timer.isActive).toBe(true);
+    expect(result.current.timer.isStarted).toBe(true);
+    expect(result.current.timer.isExpired).toBe(false);
+    // Exact seconds preserved (1.5 min → 90s), not rounded to whole minutes.
+    expect(result.current.seconds).toBe(90);
+    expect(result.current.timer.durationMinutes).toBe(1.5);
+    expect(localStorage.getItem("quiz_start_lex")).not.toBeNull();
+  });
+
+  it("startExamTimer countdown ticks and auto-submits on expiry", () => {
+    const submit = vi.fn(async () => {});
+    const { result } = renderHook(
+      () => ({ timer: useQuizTimer(), seconds: useQuizTimerSeconds() }),
+      { wrapper },
+    );
+    act(() => result.current.timer.startExamTimer("lex2", 2)); // 2s exam
+    act(() => result.current.timer.registerSubmit(submit));
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result.current.seconds).toBe(1);
+    // Drive to zero → the context's own expiry effect fires the registered submit.
+    act(() => vi.advanceTimersByTime(1000));
+    expect(result.current.timer.isExpired).toBe(true);
+    expect(submit).toHaveBeenCalledWith(undefined, true);
+  });
 });

@@ -103,8 +103,8 @@ export default function QuizRunner({
     studentName: user?.name ?? user?.email ?? "",
     studentEmail: user?.email ?? "",
   });
-  // `submit` is cached in submitRef and fired by the timer's auto-submit, so read
-  // the proctor through a ref rather than closing over it.
+  // `submit` is registered to the timer context and fired by its auto-submit, so
+  // read the proctor through a ref rather than closing over it.
   const proctorRef = useRef(proctor);
   useEffect(() => {
     proctorRef.current = proctor;
@@ -290,10 +290,6 @@ export default function QuizRunner({
     ],
   );
 
-  const submitRef = useRef(submit);
-  useEffect(() => {
-    submitRef.current = submit;
-  }, [submit]);
 
   const retake = () => {
     setResult(null);
@@ -381,7 +377,6 @@ export default function QuizRunner({
 
   const resultFor = (qid: string) => result?.results.find((r) => r.questionId === qid);
   const displayQuestions = examMode ? (examServed ?? []) : quiz.questions;
-  const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   // Exam gate: a learner must start the attempt before seeing the served set.
   const showExamGate = examMode && !examServed && !result;
 
@@ -397,15 +392,8 @@ export default function QuizRunner({
         <ModernAlert severity="info">{t("courses.quiz.proctor.notice")}</ModernAlert>
       ) : null}
 
-      {/* Exam countdown chip (server time wins at submit). */}
-      {examMode && examServed && !result && secondsLeft != null ? (
-        <ModernChip
-          tone={secondsLeft <= 30 ? "error" : "warning"}
-          icon={<ClockIcon size={15} />}
-          label={t("courses.quiz.timeRemaining", { time: fmtTime(secondsLeft) })}
-          sx={{ alignSelf: "flex-start" }}
-        />
-      ) : null}
+      {/* The exam countdown renders in the player header (PlayerShell) via the
+          shared QuizTimerContext — the same place a teacher preview shows it. */}
 
       {/* Exam start gate — draws the served question set on start. */}
       {showExamGate && isAuthenticated ? (

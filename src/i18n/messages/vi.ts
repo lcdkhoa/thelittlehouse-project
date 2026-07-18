@@ -1041,7 +1041,6 @@ export const vi = {
       submit: "Nộp bài",
       maxAttempts: "Gói hiện tại cho phép tối đa {n} lần làm",
       start: "Bắt đầu làm bài",
-      timeRemaining: "Thời gian còn lại: {time}",
       timeExpiredSoon: "Sắp hết giờ!",
       timeExpired: "Đã hết giờ! Bài của bạn đang tự động được nộp.",
       proctor: {
