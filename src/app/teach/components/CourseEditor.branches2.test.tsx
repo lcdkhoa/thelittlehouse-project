@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
@@ -120,18 +120,17 @@ describe("CourseEditor — metadata save (multi-field)", () => {
     const fetchMock = okFetch();
     const user = userEvent.setup();
     // excerpt/description fields carry no accessible label — seed initial values
-    // so getByDisplayValue can target them.
+    // so getByDisplayValue can target them. fireEvent.change (not userEvent.type)
+    // keeps this fast enough to never time out under full-suite load.
     renderEditor(courseFixture({ ownerId: null, excerpt: "old ex", description: "old desc" }));
     await user.click(screen.getByRole("button", { name: "Settings" }));
     await screen.findByRole("heading", { name: "Course details" });
 
-    const excerpt = screen.getByDisplayValue("old ex");
-    await user.clear(excerpt);
-    await user.type(excerpt, "A quick summary");
-    const description = screen.getByDisplayValue("old desc");
-    await user.clear(description);
-    await user.type(description, "The full overview");
-    await user.click(screen.getByRole("button", { name: "Save details" }));
+    fireEvent.change(screen.getByDisplayValue("old ex"), { target: { value: "A quick summary" } });
+    fireEvent.change(screen.getByDisplayValue("old desc"), {
+      target: { value: "The full overview" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -155,14 +154,14 @@ describe("CourseEditor — metadata save (multi-field)", () => {
     const drawer = await screen.findByRole("heading", { name: "Course details" });
     const panel = drawer.closest("[role='dialog']") as HTMLElement;
 
-    await user.click(within(panel).getByRole("button", { name: "Add outcome" }));
+    fireEvent.click(within(panel).getByRole("button", { name: "Add outcome" }));
     // The new outcome row carries a delete button labelled "Delete"; its sibling
-    // textbox is the outcome input.
+    // textbox is the outcome input. fireEvent.change keeps this fast.
     const del = within(panel).getByRole("button", { name: "Delete" });
     const row = del.closest(".MuiStack-root") as HTMLElement;
     const input = row.querySelector("input, textarea") as HTMLElement;
-    await user.type(input, "Understand vectors");
-    await user.click(within(panel).getByRole("button", { name: "Save details" }));
+    fireEvent.change(input, { target: { value: "Understand vectors" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Save details" }));
 
     await waitFor(() =>
       expect(
