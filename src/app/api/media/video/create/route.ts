@@ -4,6 +4,7 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { getFeatureValueForTier, getLimitForTier } from "@/lib/entitlements";
+import { effectiveTier } from "@/lib/subscription-core";
 import { createMediaAsset, resolveOwnerId } from "@/lib/media-assets";
 import { assertStorageWithin } from "@/lib/media-storage";
 import { bunnyHlsUrl, createBunnyVideo, signTusUpload } from "@/utils/bunny-stream";
@@ -39,10 +40,12 @@ export async function POST(req: NextRequest) {
       if (!courseId) return jsonError(400, "Missing courseId");
       const course = await prisma.course.findUnique({
         where: { id: courseId },
-        select: { owner: { select: { tier: true } } },
+        select: { owner: { select: { tier: true, tierExpiresAt: true } } },
       });
       if (!course) return jsonError(404, "Course not found");
-      ownerTier = course.owner?.tier ?? null;
+      // Effective tier: a paid tier that has expired (before the daily cron
+      // flips the column) reads as free, so it can't grant a larger cap / 4k.
+      ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
       capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
       allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
     }

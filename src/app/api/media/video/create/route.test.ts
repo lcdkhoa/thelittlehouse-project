@@ -24,6 +24,8 @@ vi.mock("@/lib/media-assets", () => ({
 vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 
 import { POST } from "./route";
+import { prisma } from "@/lib/prisma";
+import { getLimitForTier } from "@/lib/entitlements";
 
 function req(body: unknown) {
   return new NextRequest("http://test/api/media/video/create", {
@@ -57,5 +59,18 @@ describe("POST /api/media/video/create", () => {
       req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 2160, courseId: "c1" }),
     );
     expect(res.status).toBe(403);
+  });
+
+  it("resolves the cap on the owner's EFFECTIVE tier — an expired paid tier reads as free", async () => {
+    // Owner's `tier` column still says premium, but it expired before the daily
+    // cron flipped it. The cap must resolve on the effective tier (free), not the
+    // stale raw column.
+    vi.mocked(prisma.course.findUnique).mockResolvedValueOnce({
+      owner: { tier: "premium", tierExpiresAt: new Date("2020-01-01") },
+    } as never);
+
+    await POST(req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }));
+
+    expect(getLimitForTier).toHaveBeenCalledWith("free", "video_upload_max_mb");
   });
 });

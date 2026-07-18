@@ -23,24 +23,29 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requirePermission: vi.fn() };
 });
 
-vi.mock("@/lib/entitlements", () => ({ requireWithin: vi.fn() }));
+vi.mock("@/lib/entitlements", () => ({
+  requireWithin: vi.fn(),
+  requireWithinForTier: vi.fn(),
+}));
 
 vi.mock("@/lib/course-access", () => ({ getModuleContext: vi.fn() }));
 
 import { POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
-import { requireWithin } from "@/lib/entitlements";
+import { requireWithin, requireWithinForTier } from "@/lib/entitlements";
 import { getModuleContext } from "@/lib/course-access";
+import { FEATURES } from "@/configs/features";
 
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedRequireWithin = vi.mocked(requireWithin);
+const mockedRequireWithinForTier = vi.mocked(requireWithinForTier);
 const mockedGetModuleContext = vi.mocked(getModuleContext);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
 }
 const params = { params: Promise.resolve({ id: "m1" }) };
-const moduleCtx = { moduleId: "m1", courseId: "c1", ownerId: "u-owner" };
+const moduleCtx = { moduleId: "m1", courseId: "c1", ownerId: "u-owner", ownerTier: "ultra" };
 
 beforeEach(() => {
   resetPrismaMock();
@@ -77,7 +82,27 @@ describe("POST /api/modules/[id]/lessons", () => {
     expect(prismaMock.lesson.count).toHaveBeenCalledWith({
       where: { module: { courseId: "c1" }, type: "ASSIGNMENT" },
     });
-    expect(mockedRequireWithin).toHaveBeenCalledOnce();
+    expect(mockedRequireWithinForTier).toHaveBeenCalledOnce();
+  });
+
+  it("gates the ASSIGNMENT quota on the course OWNER's tier, not the acting co-teacher's (D-203)", async () => {
+    // An ACCEPTED co-teacher passes requirePermission (courseId, no requireOwner),
+    // so the assignment cap must resolve on the owner's plan — never the actor's.
+    // Otherwise a free co-teacher is blocked from adding assignments the Ultra
+    // owner paid for, and an Ultra co-teacher can exceed a Premium owner's cap.
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never); // ownerTier: "ultra"
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.count.mockResolvedValue(3);
+    prismaMock.lesson.create.mockResolvedValue({ id: "l2", title: "HW" });
+
+    await POST(makeReq({ title: "HW", type: "ASSIGNMENT" }), params);
+
+    expect(mockedRequireWithinForTier).toHaveBeenCalledWith(
+      "ultra",
+      FEATURES.MAX_ASSIGNMENTS_PER_COURSE,
+      3,
+    );
+    expect(mockedRequireWithin).not.toHaveBeenCalled();
   });
 
   it("returns 404 when the module context is missing", async () => {

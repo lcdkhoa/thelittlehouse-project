@@ -162,4 +162,96 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     const res = await POST(makeReq({}), params);
     expect(res.status).toBe(403);
   });
+
+  // The exam serve path hand-rolls per-type stripping that had drifted from the
+  // canonical non-exam GET, silently dropping learner-facing fields: a math
+  // FILL_BLANK lost its `mathBlanks` flag (→ plain text input instead of the math
+  // editor), and quiz_media images on choice options / matching pairs were
+  // dropped (→ media questions unanswerable inside a timed exam).
+  const richQuiz = {
+    ...examQuiz,
+    questions: [
+      {
+        id: "qfill",
+        type: "FILL_BLANK",
+        prompt: "x = <1>",
+        points: 1,
+        atSeconds: null,
+        data: { blanks: [{ accept: ["$\\frac12$"] }] },
+        options: [],
+      },
+      {
+        id: "qchoice",
+        type: "SINGLE_CHOICE",
+        prompt: "Which picture?",
+        points: 1,
+        atSeconds: null,
+        data: null,
+        options: [
+          { id: "o1", text: "A", mediaUrl: "https://img/a.png", mediaKind: "IMAGE" },
+          { id: "o2", text: "B", mediaUrl: null, mediaKind: null },
+        ],
+      },
+      {
+        id: "qmatch",
+        type: "MATCHING",
+        prompt: "Match",
+        points: 1,
+        atSeconds: null,
+        data: {
+          pairs: [
+            {
+              left: "L1",
+              right: "R1",
+              leftMedia: { url: "https://img/l1.png", kind: "IMAGE" },
+              rightMedia: { url: "https://img/r1.png", kind: "IMAGE" },
+            },
+          ],
+        },
+        options: [],
+      },
+    ],
+  };
+
+  async function startRich() {
+    mockedAssertLearner.mockImplementation(() => {});
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(richQuiz);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    mockedGetLimit.mockResolvedValue(3);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    });
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+    return body.data.questions as Array<{ id: string; options: unknown[]; data: unknown }>;
+  }
+
+  it("flags a math FILL_BLANK with mathBlanks so the learner gets a math input", async () => {
+    const qs = await startRich();
+    const fill = qs.find((q) => q.id === "qfill")!;
+    expect((fill.data as { mathBlanks?: boolean[] }).mathBlanks).toEqual([true]);
+  });
+
+  it("keeps quiz_media on choice options in the served exam payload", async () => {
+    const qs = await startRich();
+    const choice = qs.find((q) => q.id === "qchoice")!;
+    expect(choice.options[0]).toMatchObject({
+      id: "o1",
+      text: "A",
+      mediaUrl: "https://img/a.png",
+      mediaKind: "IMAGE",
+    });
+  });
+
+  it("keeps quiz_media on matching pairs in the served exam payload", async () => {
+    const qs = await startRich();
+    const match = qs.find((q) => q.id === "qmatch")!;
+    const d = match.data as { leftsMedia?: unknown[]; rightsMedia?: unknown[] };
+    expect(d.leftsMedia).toEqual([{ url: "https://img/l1.png", kind: "IMAGE" }]);
+    expect(d.rightsMedia).toEqual([{ url: "https://img/r1.png", kind: "IMAGE" }]);
+  });
 });

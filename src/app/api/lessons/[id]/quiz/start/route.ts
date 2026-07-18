@@ -11,6 +11,7 @@ import { RateLimitError } from "@/lib/rate-limit";
 import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { stripGroup, type GroupData } from "@/lib/group-question";
+import { containsMath } from "@/lib/math-answer";
 import { drawServed, isExamQuiz, type ServedEntry } from "@/lib/quiz-exam";
 
 export const runtime = "nodejs";
@@ -83,16 +84,38 @@ export async function POST(req: NextRequest, { params }: Params) {
       const q = byId.get(s.questionId)!;
       const base = { id: q.id, prompt: q.prompt, type: q.type, points: q.points };
       if (q.type === "FILL_BLANK") {
-        const d = (q.data ?? {}) as { blanks?: unknown[] };
-        return { ...base, options: [], data: { blankCount: d.blanks?.length ?? 0 } };
-      }
-      if (q.type === "MATCHING") {
-        const d = (q.data ?? {}) as { pairs?: { left: string; right: string }[] };
-        const pairs = d.pairs ?? [];
+        const d = (q.data ?? {}) as { blanks?: { accept: string[] }[] };
+        const blanks = d.blanks ?? [];
         return {
           ...base,
           options: [],
-          data: { lefts: pairs.map((p) => p.left), rights: pairs.map((p) => p.right) },
+          // Mirror the non-exam GET stripper: a blank whose answer key carries
+          // math must be flagged so the learner gets a math input, not a plain
+          // text field (D-183/186). Reveals the answer's *shape*, never content.
+          data: {
+            blankCount: blanks.length,
+            mathBlanks: blanks.map((b) => b.accept.some(containsMath)),
+          },
+        };
+      }
+      if (q.type === "MATCHING") {
+        type PairMedia = { url: string; kind: "IMAGE" | "VIDEO" } | null;
+        const d = (q.data ?? {}) as {
+          pairs?: { left: string; right: string; leftMedia?: PairMedia; rightMedia?: PairMedia }[];
+        };
+        const pairs = d.pairs ?? [];
+        // Carry the quiz_media attachments (D-140) — the client re-shuffles the
+        // right column, so serving in authored order is fine, but dropping the
+        // media made image/video matching questions unanswerable in an exam.
+        return {
+          ...base,
+          options: [],
+          data: {
+            lefts: pairs.map((p) => p.left),
+            leftsMedia: pairs.map((p) => p.leftMedia ?? null),
+            rights: pairs.map((p) => p.right),
+            rightsMedia: pairs.map((p) => p.rightMedia ?? null),
+          },
         };
       }
       if (q.type === "CHART") {
@@ -111,11 +134,17 @@ export async function POST(req: NextRequest, { params }: Params) {
         const d = (q.data ?? {}) as { group?: GroupData };
         return { ...base, options: [], data: d.group ? { group: stripGroup(d.group) } : null };
       }
-      // Choice types: options in served order, answer key stripped.
+      // Choice types: options in served order, answer key stripped. Keep any
+      // quiz_media attachment (D-140) — dropping it made image/video answer
+      // options invisible (unanswerable) inside a timed exam.
       const opts = s.optionIds
         .map((oid) => q.options.find((o) => o.id === oid))
         .filter((o): o is (typeof q.options)[number] => !!o)
-        .map((o) => ({ id: o.id, text: o.text }));
+        .map((o) => ({
+          id: o.id,
+          text: o.text,
+          ...(o.mediaUrl ? { mediaUrl: o.mediaUrl, mediaKind: o.mediaKind ?? null } : {}),
+        }));
       return { ...base, options: opts, data: null };
     });
 
