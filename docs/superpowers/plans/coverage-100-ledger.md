@@ -35,6 +35,11 @@ Legend: **Status** = TODO | WIP:agentN | DONE | NEEDS-DECISION(owner) · **Br** 
 - **QuizEditor.tsx `handleConfirmMath` else-branch** (getEl() returns null at click time): a1 found no
   reachable UI path but the `if` side is real+reachable+tested, so blanket-ignoring the whole if/else
   would discard earned coverage to fake the ratio. Left as honest residual → QuizEditor sits at 94.49%.
+- **CourseEditor.tsx ModuleDialog date `onChange` nullish-fallbacks** (lines ~2619/2627, setFrom/setUntil
+  `?? null`): the real open→pick→Clear round-trip test passes WITHOUT instrumentation but reproducibly
+  20s-times-out UNDER `--coverage` — a v8-instrumentation × `ModernDateTimePicker` interaction, not a
+  CourseEditor bug. a2 refused to ship a test that hangs CI under coverage. Left uncovered → 99.06%.
+  (Reachable-under-tooling-limit residual; revisit if ModernDateTimePicker's timers get test-friendlier.)
 
 ## Bugs found (append here; NEEDS-DECISION ones wait for owner)
 - **BUG-FIXED** (a1, QuizEditor, committed sub-wave 1b): per-option "Option text is required." errors
@@ -59,7 +64,7 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | A5 | src/app/courses/components/QuizRunner.tsx + QuizQuestionItem.tsx | 177/226 + 212/241 | **DONE → 100%** (committed sub-wave 1a; behavior-preserving source refactor + v8-ignores only) |
 | A3 | src/app/courses/components/VideoLessonPlayer.tsx | 227/356 (63.8%) | **DONE → 100%** (305/305; committed sub-wave 1a; behavior-preserving source refactor + v8-ignores) |
 | A1 | src/app/teach/components/QuizEditor.tsx | 426/688 (61.9%) | **DONE → 94.49%, COMMITTED b073e40** — 132 tests green, eslint clean; 1 honest residual (handleConfirmMath else); BUG-FIXED options-patch error sweep (red-first). |
-| A2 | src/app/teach/components/CourseEditor.tsx | 309/448 (69.0%) | WIP:a2 (dispatched 07-19, parallel with a4) |
+| A2 | src/app/teach/components/CourseEditor.tsx | 309/448 (69.0%) | **DONE → 99.06% (424/428)** — branches4.test.tsx 48 tests green, eslint clean; source = v8-ignores + behavior-preserving block-arrow refactors (const p hoist; else-if→else{if}); 78 sibling tests still pass; no bugs. 2 honest residuals (see below). Pending commit. |
 | A4 | src/app/teach/components/LessonEditor.tsx | 288/399 (72.2%) | **DONE → 100% (381/381)** — branches4.test.tsx 73 tests green, eslint clean; source = 3 v8-ignore comments only (no behavior change); no bugs. Pending commit. |
 
 ## Full target table (all files < 100% branches, ascending — pick next TODO from here)

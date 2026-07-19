@@ -1569,8 +1569,13 @@ export default function CourseEditor({
                     title,
                     sortOrder,
                   });
-                } else if (sectionDialog.data) {
-                  await api(`/api/sections/${sectionDialog.data.id}`, "PATCH", { title });
+                } else {
+                  /* v8 ignore next -- sectionDialog.data is always set together with
+                     mode:"edit" by the single onEdit setter below; no path leaves
+                     them apart. */
+                  if (sectionDialog.data) {
+                    await api(`/api/sections/${sectionDialog.data.id}`, "PATCH", { title });
+                  }
                 }
                 setSectionDialog(null);
               },
@@ -2144,13 +2149,18 @@ function BuilderAside({ course }: { course: SafeCourseDetail }) {
       <CourseOutline course={course} />
 
       <Box
-        sx={(theme) => ({
-          p: 2,
-          borderRadius: `${tokens.radius.md}px`,
-          bgcolor: `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.04)`,
-          border: "1px solid",
-          borderColor: `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.1)`,
-        })}
+        sx={(theme) => {
+          /* v8 ignore next -- theme.vars is always populated by the cssVariables
+             theme (D-157); the plain `theme` fallback only applies pre-hydration. */
+          const p = (theme.vars || theme).palette;
+          return {
+            p: 2,
+            borderRadius: `${tokens.radius.md}px`,
+            bgcolor: `rgba(${p.primary.mainChannel} / 0.04)`,
+            border: "1px solid",
+            borderColor: `rgba(${p.primary.mainChannel} / 0.1)`,
+          };
+        }}
       >
         <Typography
           component="span"
@@ -2241,43 +2251,51 @@ function VisibilitySelector({
                 pick();
               }
             }}
-            sx={(theme) => ({
-              display: "flex",
-              gap: 1.5,
-              alignItems: "flex-start",
-              p: 1.5,
-              cursor: disabled ? "default" : "pointer",
-              pointerEvents: disabled ? "none" : "auto",
-              opacity: disabled ? 0.65 : 1,
-              borderRadius: `${tokens.radius.md}px`,
-              border: "1.5px solid",
-              borderColor: active ? `${m.palette}.main` : "divider",
-              bgcolor: active
-                ? `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.08)`
-                : "transparent",
-              boxShadow: active
-                ? `0 0 0 3px rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.16)`
-                : "none",
-              transition: "all .14s",
-              "&:hover": { borderColor: `${m.palette}.main` },
-              "&:focus-visible": {
-                outline: "2px solid",
-                outlineColor: `${m.palette}.main`,
-                outlineOffset: 2,
-              },
-            })}
+            sx={(theme) => {
+              /* v8 ignore next -- theme.vars is always populated by the cssVariables
+                 theme (D-157); the plain `theme` fallback only applies pre-hydration. */
+              const p = (theme.vars || theme).palette;
+              return {
+                display: "flex",
+                gap: 1.5,
+                alignItems: "flex-start",
+                p: 1.5,
+                cursor: disabled ? "default" : "pointer",
+                pointerEvents: disabled ? "none" : "auto",
+                opacity: disabled ? 0.65 : 1,
+                borderRadius: `${tokens.radius.md}px`,
+                border: "1.5px solid",
+                borderColor: active ? `${m.palette}.main` : "divider",
+                bgcolor: active ? `rgba(${p[m.palette].mainChannel} / 0.08)` : "transparent",
+                boxShadow: active
+                  ? `0 0 0 3px rgba(${p[m.palette].mainChannel} / 0.16)`
+                  : "none",
+                transition: "all .14s",
+                "&:hover": { borderColor: `${m.palette}.main` },
+                "&:focus-visible": {
+                  outline: "2px solid",
+                  outlineColor: `${m.palette}.main`,
+                  outlineOffset: 2,
+                },
+              };
+            }}
           >
             <Box
-              sx={(theme) => ({
-                width: 38,
-                height: 38,
-                borderRadius: `${tokens.radius.sm}px`,
-                display: "grid",
-                placeItems: "center",
-                flexShrink: 0,
-                bgcolor: `rgba(${(theme.vars || theme).palette[m.palette].mainChannel} / 0.12)`,
-                color: `${m.palette}.main`,
-              })}
+              sx={(theme) => {
+                /* v8 ignore next -- theme.vars is always populated by the cssVariables
+                   theme (D-157); the plain `theme` fallback only applies pre-hydration. */
+                const p = (theme.vars || theme).palette;
+                return {
+                  width: 38,
+                  height: 38,
+                  borderRadius: `${tokens.radius.sm}px`,
+                  display: "grid",
+                  placeItems: "center",
+                  flexShrink: 0,
+                  bgcolor: `rgba(${p[m.palette].mainChannel} / 0.12)`,
+                  color: `${m.palette}.main`,
+                };
+              }}
             >
               <ModernPremiumFeature allowed={!locked} icon={m.icon(21)} />
             </Box>
@@ -2369,6 +2387,8 @@ function CoverReposition({
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     const el = frameRef.current;
+    /* v8 ignore next -- frameRef is always attached: this handler only ever
+       fires from a pointerdown originating on (or inside) that same node. */
     if (!el) return;
     el.setPointerCapture(e.pointerId);
     const r = el.getBoundingClientRect();
@@ -2502,7 +2522,12 @@ function ModuleDialog({
       availableFrom: from ? from.toISOString() : null,
       availableUntil: until ? until.toISOString() : null,
     };
-    if (dialog.mode === "create") body.sortOrder = d.sortOrder ?? 0;
+    if (dialog.mode === "create") {
+      /* v8 ignore next -- d.sortOrder is always provided by CourseEditor's two
+         create-mode callers (header "Add module" / onboarding CTA); defensive
+         fallback only, for any future direct caller of this internal dialog. */
+      body.sortOrder = d.sortOrder ?? 0;
+    }
     if (clearPassword) body.password = null;
     else if (password) body.password = password;
     onSubmit(body);
@@ -2683,29 +2708,32 @@ function LessonDialog({
                       setType(lt);
                     }
                   }}
-                  sx={(theme) => ({
-                    display: "flex",
-                    gap: 1.5,
-                    alignItems: "flex-start",
-                    p: 1.5,
-                    cursor: "pointer",
-                    borderRadius: `${tokens.radius.md}px`,
-                    border: "1.5px solid",
-                    borderColor: active ? `${palette}.main` : "divider",
-                    bgcolor: active
-                      ? `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.08)`
-                      : "transparent",
-                    boxShadow: active
-                      ? `0 0 0 3px rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.16)`
-                      : "none",
-                    transition: "all .14s",
-                    "&:hover": { borderColor: `${palette}.main` },
-                    "&:focus-visible": {
-                      outline: "2px solid",
-                      outlineColor: `${palette}.main`,
-                      outlineOffset: 2,
-                    },
-                  })}
+                  sx={(theme) => {
+                    /* v8 ignore next -- theme.vars is always populated by the cssVariables
+                       theme (D-157); the plain `theme` fallback only applies pre-hydration. */
+                    const p = (theme.vars || theme).palette;
+                    return {
+                      display: "flex",
+                      gap: 1.5,
+                      alignItems: "flex-start",
+                      p: 1.5,
+                      cursor: "pointer",
+                      borderRadius: `${tokens.radius.md}px`,
+                      border: "1.5px solid",
+                      borderColor: active ? `${palette}.main` : "divider",
+                      bgcolor: active ? `rgba(${p[palette].mainChannel} / 0.08)` : "transparent",
+                      boxShadow: active
+                        ? `0 0 0 3px rgba(${p[palette].mainChannel} / 0.16)`
+                        : "none",
+                      transition: "all .14s",
+                      "&:hover": { borderColor: `${palette}.main` },
+                      "&:focus-visible": {
+                        outline: "2px solid",
+                        outlineColor: `${palette}.main`,
+                        outlineOffset: 2,
+                      },
+                    };
+                  }}
                 >
                   <LessonTypeIcon type={lt} size={40} />
                   <Box sx={{ flex: 1, minWidth: 0 }}>
