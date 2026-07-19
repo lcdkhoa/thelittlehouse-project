@@ -4,9 +4,16 @@
 then descending by uncovered-branch count. **Do not lower the ratchet** — orchestrator bumps
 `vitest.config.ts` + `coverage-baseline.json` only at wave boundaries.
 
-## Baseline (measured 2026-07-19, full `npm run test:coverage`)
-- Statements 89.37% (14029/15696) · **Branches 82.21% (10344/12581)** · Functions 82.41% (3272/3970) · Lines 90.95% (12754/14022)
-- Files < 100% branches: **248** · Total uncovered branches: **2237**
+## Baseline history
+- **Start (2026-07-19):** Statements 89.37% · **Branches 82.21%** · Functions 82.41% · Lines 90.95%. Files <100% branches: 248 · uncovered branches: 2237.
+- **After Wave 1 (2026-07-20):** Statements 93.06% (14545/15629) · **Branches 87.25% (10871/12459)** · Functions 87.9% (3482/3961) · Lines 94.30% (13173/13969). **Ratchet bumped: floor 82 → 85 (rung cleared); coverage-baseline.json updated. Next rung 88 (0.75% to go).**
+
+## Infra fix (2026-07-20, committed with the ratchet bump)
+- `vitest.config.ts` **unit** project got `testTimeout`/`hookTimeout` = 20_000 (was default 5000), matching
+  the **dom** project. Under the full 4099-test parallel run + v8 instrumentation, async unit tests
+  (esp. `auth-server.test.ts`) that pass in ~1s alone were starving and flaky-timing-out at 5s. Still
+  occasionally 1 heavy test starves even at 20s (non-deterministic CPU starvation) — but `test:coverage:summary`
+  uses `--coverage.reportOnFailure`, so the number is emitted regardless; just re-run if the ratchet script flaps.
 
 ## How to resume cheaply (READ FIRST on any resume)
 1. Read THIS file only. The `Status` column is truth: `TODO` / `WIP:<agent>` / `DONE` / `NEEDS-DECISION`.
@@ -22,8 +29,8 @@ then descending by uncovered-branch count. **Do not lower the ratchet** — orch
 Legend: **Status** = TODO | WIP:agentN | DONE | NEEDS-DECISION(owner) · **Br** = branches hit/found at baseline.
 
 ## Waves
-- **Wave 1 (giants, in flight):** QuizEditor, CourseEditor, VideoLessonPlayer, LessonEditor, QuizRunner+QuizQuestionItem.
-- Wave 2+: filled from the TODO table below, descending by uncovered-branch count, 5 disjoint clusters per wave.
+- **Wave 1 (giants): ✅ DONE + committed** (e92128a, b073e40, a852c7d, 823f4f0). QuizRunner+QuizQuestionItem 100%, VideoLessonPlayer 100%, LessonEditor 100%, CourseEditor 99.06%, QuizEditor 94.49% (+1 real bug fixed). Ratchet 82→85.
+- **Wave 2+ (NEXT):** filled from the TODO table below, descending by uncovered-branch count, ~5 disjoint clusters per wave (small/medium files → can run 5/wave; only go ≤2-3 if a cluster contains a heavy component). Giants are done, so remaining files are lighter → less starvation risk.
 
 ## Orchestration notes / lessons
 - **Concurrency limit:** 5 giant-component vitest+coverage runs in parallel overload the machine
@@ -47,10 +54,13 @@ Legend: **Status** = TODO | WIP:agentN | DONE | NEEDS-DECISION(owner) · **Br** 
   `updateQuestion` options-patch only cleared `_correct`/`_options`, not the per-option keys, so a
   fixed field stayed red until full save. Now sweeps them (mirrors blanks/pairs). Red test:
   `QuizEditor.branches6.test.tsx > "clears an option's required-text error once it's filled in"`.
-- **NEEDS-OWNER-DECISION** (a5, QuizRunner): on TOTAL quiz load failure, `if (!quiz) return <noQuestions alert>`
-  (`src/app/courses/components/QuizRunner.tsx:398`) fires BEFORE the `{error ? …}` block, so the real
-  server error reason is captured in state but never shown — the learner always sees the generic
-  "This quiz has no questions yet." Surface the real error on total load failure? Owner decides.
+- **TODO (owner-decided 2026-07-20, deferred — NOT in this coverage epic)** (a5, QuizRunner): on TOTAL
+  quiz load failure, `if (!quiz) return <noQuestions alert>` (`src/app/courses/components/QuizRunner.tsx:398`)
+  fires BEFORE the `{error ? …}` block, so the real server error is captured in state but never shown —
+  the learner always sees the generic "This quiz has no questions yet."
+  **Owner's plan:** implement a **toast/error for 5xx load failures** so the user isn't confused
+  ("đỡ bỡ ngỡ"); detailed plan to come later. Do NOT change behavior as part of coverage work — this is
+  a separate feature task. Current tests assert the existing (generic-message) behavior.
 
 ## Wave 1 assignment
 Prior run (5 concurrent) all died at the session limit, leaving BROKEN uncommitted WIP (4 failing

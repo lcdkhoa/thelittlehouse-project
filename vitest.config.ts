@@ -66,16 +66,20 @@ export default defineConfig({
         // re-export only (≈0 executable lines) so counting them is harmless.
       ],
       // Ladder toward the 90% goal (D-202 goal raised 80 → 90; ladder now
-      // 70 → 72 → 75 → 78 → 80 → 82 → 85 → 88 → 90, read off branches). Rung 82
-      // CLEARED by the Tier-1/Tier-2 bug-prone-area test push — branches 82.22 /
-      // functions 82.41 / statements 89.37 / lines 90.95. The shared floor tracks
-      // the lagging metric (branches). Precise per-metric guard is the ratchet in
-      // coverage-baseline.json. Never lower — add tests instead.
+      // 70 → 72 → 75 → 78 → 80 → 82 → 85 → 88 → 90, read off branches). Rung 85
+      // CLEARED by the coverage-100 epic Wave 1 (the five giant editors/players
+      // QuizEditor/CourseEditor/LessonEditor/QuizRunner+QuizQuestionItem/
+      // VideoLessonPlayer taken to 94–100%) — branches 87.25 / functions 87.9 /
+      // statements 93.06 / lines 94.30. The shared floor tracks the lagging metric
+      // (branches) and sits at the cleared rung (85), a deliberate ~2pt cushion
+      // below measured so an occasional flaky-timeout run can't red-line the gate.
+      // Precise per-metric guard is the ratchet in coverage-baseline.json. Never
+      // lower — add tests instead.
       thresholds: {
-        lines: 82,
-        functions: 82,
-        branches: 82,
-        statements: 82,
+        lines: 85,
+        functions: 85,
+        branches: 85,
+        statements: 85,
       },
     },
     projects: [
@@ -84,6 +88,13 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
+          // Some async unit tests (e.g. auth-server's Better Auth databaseHooks,
+          // which await option loading + DB-mock round-trips) run in ~1s alone but
+          // blow the 5s default under the full parallel suite + v8 instrumentation
+          // and fail as flaky timeouts — the work is real, not hung. Same rationale
+          // and value as the "dom" project below.
+          testTimeout: 20_000,
+          hookTimeout: 20_000,
           include: [
             "src/*.test.ts", // root-level modules e.g. src/proxy.ts (edge middleware)
             "src/brands/**/*.test.ts", // server-only brand resolution (node env)
