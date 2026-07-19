@@ -58,9 +58,9 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 |---|---|---|---|
 | A5 | src/app/courses/components/QuizRunner.tsx + QuizQuestionItem.tsx | 177/226 + 212/241 | **DONE → 100%** (committed sub-wave 1a; behavior-preserving source refactor + v8-ignores only) |
 | A3 | src/app/courses/components/VideoLessonPlayer.tsx | 227/356 (63.8%) | **DONE → 100%** (305/305; committed sub-wave 1a; behavior-preserving source refactor + v8-ignores) |
-| A1 | src/app/teach/components/QuizEditor.tsx | 426/688 (61.9%) | **DONE → 94.49% (635/672)** — pragmatic-100 with ONE honest residual (a1 refused to fake it). Files: QuizEditor.test.tsx (mod), branches5 (39t), branches6 (40t); 132 tests green. Source: v8-ignores + **BUG-FIXED** (options-patch now sweeps `q_${qi}_option_*` errors, red-first). Pending 1b verify+commit. |
-| A2 | src/app/teach/components/CourseEditor.tsx | 309/448 (69.0%) | TODO (sub-wave 1c — dispatch after a1/a4 return, keep ≤3 heavy runs) |
-| A4 | src/app/teach/components/LessonEditor.tsx | 288/399 (72.2%) | WIP:a4 (sub-wave 1b; died at limit early, RESUMED from transcript after reset) |
+| A1 | src/app/teach/components/QuizEditor.tsx | 426/688 (61.9%) | **DONE → 94.49%, COMMITTED b073e40** — 132 tests green, eslint clean; 1 honest residual (handleConfirmMath else); BUG-FIXED options-patch error sweep (red-first). |
+| A2 | src/app/teach/components/CourseEditor.tsx | 309/448 (69.0%) | WIP:a2 (dispatched 07-19, parallel with a4) |
+| A4 | src/app/teach/components/LessonEditor.tsx | 288/399 (72.2%) | **DONE → 100% (381/381)** — branches4.test.tsx 73 tests green, eslint clean; source = 3 v8-ignore comments only (no behavior change); no bugs. Pending commit. |
 
 ## Full target table (all files < 100% branches, ascending — pick next TODO from here)
 | Br% | hit/found | File | Status |

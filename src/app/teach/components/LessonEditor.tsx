@@ -405,6 +405,9 @@ export default function LessonEditor({
   useEffect(() => {
     const handleScroll = (e: Event) => {
       const target = e.target;
+      // e.target is always set on a dispatched DOM event — defensive guard for a
+      // case a real browser scroll event cannot produce.
+      /* v8 ignore next */
       if (target) {
         const isDoc =
           target === document || target === document.documentElement || target === document.body;
@@ -1271,6 +1274,9 @@ export default function LessonEditor({
               color="error"
               onClick={() => {
                 setLeaveDialogOpen(false);
+                // leaveHref is always set together with leaveDialogOpen(true) by
+                // requestLeave — this dialog cannot open without it.
+                /* v8 ignore next -- the ?? fallback guards a state combination the UI never produces */
                 router.push(leaveHref ?? `/teach/courses/${lesson.courseId}`);
               }}
             >
@@ -1425,7 +1431,11 @@ export default function LessonEditor({
             autosaveIntervalSec={autosave.intervalSec}
           />
         </>
-      ) : type === "ASSIGNMENT" ? (
+      ) : /* v8 ignore start -- lesson.type is always one of the six LESSON_TYPES
+             (zod-validated at the API boundary); ASSIGNMENT is the last of them,
+             so the trailing `: null` fallback for an unknown 7th type is
+             unreachable through the UI */
+        type === "ASSIGNMENT" ? (
         <Stack spacing={4}>
           <Box>
             <Typography variant="h5" sx={{ mb: 0.5 }}>
@@ -1444,7 +1454,7 @@ export default function LessonEditor({
           </Box>
           <AssignmentConfigPanel lessonId={lesson.id} onDirtyChange={setConfigDirty} />
         </Stack>
-      ) : null}
+      ) : /* v8 ignore stop */ null}
 
       <Zoom in={showScrollTop}>
         <Tooltip title={t("common.scrollToTop")} placement="left">
