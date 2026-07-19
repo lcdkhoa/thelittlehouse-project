@@ -38,9 +38,9 @@ at the limit mid-work on first dispatch; resumed from transcript in batches of �
 | Agent | Files (uncovered br) | Status |
 |---|---|---|
 | b2 | courses/components/MatchingField.tsx (31) + GroupField.tsx (20) + ClassificationField.tsx (21) | **DONE — MatchingField 100%, ClassificationField 100%, GroupField 98.48% (1 residual branch)**; 6 files/59 tests green, eslint clean; source = v8-ignores + themeVars dedup + one PROVEN-dead ternary-arm deletion (ClassificationField hover borderColor — interactive⇒!graded⇒state undefined; verified). Pending commit. |
-| b4 | teach/components/BankManager.tsx (36) | WIP:b4 (batch A, RESUMED — had branches2 WIP) |
+| b4 | teach/components/BankManager.tsx (36) | **DONE → 100% (120/120)**; 3 files/57 tests green, eslint clean; source = 1 v8-ignore comment (remove() deleteId guard, block-statement form). No bugs. Pending commit. |
 | b5 | courses/components/AssignmentSubmit.tsx (27) + teach/components/AssignmentConfigPanel.tsx (24) | WIP:b5 (batch A, RESUMED — had AssignmentSubmit branches WIP) |
-| b1 | ChartQuestionFields.tsx (53) + components/quiz/ChartInteractive/index.tsx (42) | HELD (batch B; had ChartQuestionFields.test WIP) — resume when a batch-A slot frees |
+| b1 | ChartQuestionFields.tsx (53) + components/quiz/ChartInteractive/index.tsx (42) | WIP:b1 (RESUMED into b2's freed slot; had ChartQuestionFields.test WIP) |
 | b3 | teach/multimedia/MediaManager.tsx (39) + components/Media/MediaSourceDialog.tsx (16) | HELD (batch B; nothing on disk yet) — resume when a batch-A slot frees |
 Deferred to Wave 3: LessonPane (34), CertificateSettings (26), LiveSessionsPanel (24), ReadingAnnotator (21), + the long tail.
 

@@ -153,6 +153,9 @@ export default function BankManager() {
   };
 
   const remove = async () => {
+    /* v8 ignore next -- remove() is only reachable from the confirm-delete
+       Button, which only exists in the DOM while the ModernDialog it lives in
+       is open (open={!!deleteId}); deleteId is therefore always truthy here. */
     if (!deleteId) return;
     setBusy(true);
     try {
