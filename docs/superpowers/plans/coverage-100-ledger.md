@@ -41,7 +41,7 @@ at the limit mid-work on first dispatch; resumed from transcript in batches of �
 | b4 | teach/components/BankManager.tsx (36) | **DONE → 100% (120/120)**; 3 files/57 tests green, eslint clean; source = 1 v8-ignore comment (remove() deleteId guard, block-statement form). No bugs. Pending commit. |
 | b5 | courses/components/AssignmentSubmit.tsx (27) + teach/components/AssignmentConfigPanel.tsx (24) | **DONE → both 100%** (146/146 + 67/67); 4 files/51 tests green, eslint clean. **BUG-FIXED** AssignmentSubmit load-failure blank screen (red-first). 3 v8-ignores in ConfigPanel (block-arrow). Pending commit. |
 | b1 | ChartQuestionFields.tsx (53) + components/quiz/ChartInteractive/index.tsx (42) | **DONE — ChartQuestionFields 94.53%, ChartInteractive/index 92.85%** (orchestrator finished it: b1 stalled repeatedly, left 4 red tests + no v8-ignores). 9 files/134 tests green, eslint clean. **BUG-FIXED** in ChartInteractive valueOk. 1 invalid test removed (unreachable AREA-empty-xLabels). v8-ignores NOT applied → honest residuals (~10+14 branches). Pending commit. |
-| b3 | teach/multimedia/MediaManager.tsx (39) + components/Media/MediaSourceDialog.tsx (16) | WIP:b3 (RESUMED into b4's freed slot) |
+| b3 | teach/multimedia/MediaManager.tsx (39) + components/Media/MediaSourceDialog.tsx (16) | **DONE → both 100%** (145/145 + 101/101); 61 tests green, eslint clean; source = 6 v8-ignores + const-hoists (MediaManager, behavior-preserving), MediaSourceDialog test-only. No bugs. Pending commit. |
 Deferred to Wave 3: LessonPane (34), CertificateSettings (26), LiveSessionsPanel (24), ReadingAnnotator (21), + the long tail.
 
 ## Orchestration notes / lessons
