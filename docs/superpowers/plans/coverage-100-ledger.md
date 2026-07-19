@@ -7,6 +7,7 @@ then descending by uncovered-branch count. **Do not lower the ratchet** — orch
 ## Baseline history
 - **Start (2026-07-19):** Statements 89.37% · **Branches 82.21%** · Functions 82.41% · Lines 90.95%. Files <100% branches: 248 · uncovered branches: 2237.
 - **After Wave 1 (2026-07-20):** Statements 93.06% (14545/15629) · **Branches 87.25% (10871/12459)** · Functions 87.9% (3482/3961) · Lines 94.30% (13173/13969). **Ratchet bumped: floor 82 → 85 (rung cleared); coverage-baseline.json updated. Next rung 88 (0.75% to go).**
+- **After Wave 2 (2026-07-20):** Statements 93.97% (14669/15610) · **Branches 89.5% (11107/12409)** · Functions 89.06% (3528/3961) · Lines 95.00% (13262/13960). **Ratchet bumped: floor 85 → 88 (rung cleared). Next rung 90 (0.50% to go) — the 90% GOAL is one wave away.** 3 real bugs fixed across Waves 1–2 (all red-first).
 
 ## Infra fix (2026-07-20, committed with the ratchet bump)
 - `vitest.config.ts` **unit** project got `testTimeout`/`hookTimeout` = 20_000 (was default 5000), matching
