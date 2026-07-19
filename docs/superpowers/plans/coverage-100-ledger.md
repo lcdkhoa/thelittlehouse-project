@@ -31,7 +31,17 @@ Legend: **Status** = TODO | WIP:agentN | DONE | NEEDS-DECISION(owner) · **Br** 
   files run **≤3 agents/wave**; tell agents to run scoped tests **without** `--coverage` for quick
   green checks and use scoped `--coverage` sparingly (single file). Small files can go 5/wave.
 
+## Residual gaps (honest, NOT force-closed with v8-ignore)
+- **QuizEditor.tsx `handleConfirmMath` else-branch** (getEl() returns null at click time): a1 found no
+  reachable UI path but the `if` side is real+reachable+tested, so blanket-ignoring the whole if/else
+  would discard earned coverage to fake the ratio. Left as honest residual → QuizEditor sits at 94.49%.
+
 ## Bugs found (append here; NEEDS-DECISION ones wait for owner)
+- **BUG-FIXED** (a1, QuizEditor, committed sub-wave 1b): per-option "Option text is required." errors
+  (`q_${qi}_option_${oi}`) never cleared when a teacher fixed the text for SINGLE/MULTIPLE_CHOICE —
+  `updateQuestion` options-patch only cleared `_correct`/`_options`, not the per-option keys, so a
+  fixed field stayed red until full save. Now sweeps them (mirrors blanks/pairs). Red test:
+  `QuizEditor.branches6.test.tsx > "clears an option's required-text error once it's filled in"`.
 - **NEEDS-OWNER-DECISION** (a5, QuizRunner): on TOTAL quiz load failure, `if (!quiz) return <noQuestions alert>`
   (`src/app/courses/components/QuizRunner.tsx:398`) fires BEFORE the `{error ? …}` block, so the real
   server error reason is captured in state but never shown — the learner always sees the generic
@@ -48,9 +58,9 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 |---|---|---|---|
 | A5 | src/app/courses/components/QuizRunner.tsx + QuizQuestionItem.tsx | 177/226 + 212/241 | **DONE → 100%** (committed sub-wave 1a; behavior-preserving source refactor + v8-ignores only) |
 | A3 | src/app/courses/components/VideoLessonPlayer.tsx | 227/356 (63.8%) | **DONE → 100%** (305/305; committed sub-wave 1a; behavior-preserving source refactor + v8-ignores) |
-| A1 | src/app/teach/components/QuizEditor.tsx | 426/688 (61.9%) | WIP:a1 (sub-wave 1b, completing interrupted QuizEditor.test.tsx WIP) |
+| A1 | src/app/teach/components/QuizEditor.tsx | 426/688 (61.9%) | **DONE → 94.49% (635/672)** — pragmatic-100 with ONE honest residual (a1 refused to fake it). Files: QuizEditor.test.tsx (mod), branches5 (39t), branches6 (40t); 132 tests green. Source: v8-ignores + **BUG-FIXED** (options-patch now sweeps `q_${qi}_option_*` errors, red-first). Pending 1b verify+commit. |
 | A2 | src/app/teach/components/CourseEditor.tsx | 309/448 (69.0%) | TODO (sub-wave 1c — dispatch after a1/a4 return, keep ≤3 heavy runs) |
-| A4 | src/app/teach/components/LessonEditor.tsx | 288/399 (72.2%) | WIP:a4 (sub-wave 1b, fresh) |
+| A4 | src/app/teach/components/LessonEditor.tsx | 288/399 (72.2%) | WIP:a4 (sub-wave 1b; died at limit early, RESUMED from transcript after reset) |
 
 ## Full target table (all files < 100% branches, ascending — pick next TODO from here)
 | Br% | hit/found | File | Status |

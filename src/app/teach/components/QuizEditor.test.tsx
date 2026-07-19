@@ -45,21 +45,113 @@ vi.mock("@/contexts/EntitlementContext", () => ({
 // jsdom lacks DOMMatrix; a transitive import can touch pdfjs-dist.
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, version: "test" }));
 
-// Stub heavy children — this batch restyles the shell chrome, not these panels.
+// Chart panel is heavy (canvas-ish drag UI) — stub with a control surface so
+// tests can (a) trigger onChange to exercise the chart-dirty/diff branches and
+// (b) toggle `chartDraftIssues` to exercise the errors.chart / chartInvalid
+// branches without reimplementing the real chart validator.
+const chartFlags = vi.hoisted(() => ({ issues: [] as string[] }));
 vi.mock("./ChartQuestionFields", () => ({
-  default: () => <div data-testid="chart-fields" />,
-  chartDraftIssues: () => [],
+  default: ({ chart, onChange }: { chart: unknown; onChange: (c: unknown) => void }) => (
+    <div data-testid="chart-fields">
+      <button
+        onClick={() =>
+          onChange({ ...(chart as Record<string, unknown>), kind: "BAR", _edited: true })
+        }
+      >
+        MOCK_EDIT_CHART
+      </button>
+    </div>
+  ),
+  chartDraftIssues: () => chartFlags.issues,
   emptyChartData: () => ({}),
   normalizeChartData: (d: unknown) => d,
   toWireChart: (d: unknown) => d,
 }));
-vi.mock("./BankPickerDialog", () => ({ default: () => null }));
-vi.mock("@/components/Media/ImagePickerDialog", () => ({ default: () => null }));
-vi.mock("@/components/quiz/MathInputDialog", () => ({ default: () => null }));
-vi.mock("@/components/content/VideoEmbed", () => ({ default: () => null }));
+// Bank picker: a control surface exposing onAdd/onClose so add-from-bank
+// (replace-starter vs append) and the dialog close handler are reachable.
+vi.mock("./BankPickerDialog", () => ({
+  default: ({
+    open,
+    onClose,
+    onAdd,
+  }: {
+    open: boolean;
+    onClose: () => void;
+    onAdd: (qs: unknown[]) => void;
+  }) =>
+    open ? (
+      <div data-testid="bank-dialog-mock">
+        <button
+          onClick={() =>
+            onAdd([
+              {
+                prompt: "Bank Q1",
+                type: "SINGLE_CHOICE",
+                points: 2,
+                explanation: null,
+                options: [
+                  { text: "BankA", isCorrect: true },
+                  { text: "BankB", isCorrect: false },
+                ],
+              },
+            ])
+          }
+        >
+          MOCK_ADD_FROM_BANK
+        </button>
+        <button onClick={onClose}>MOCK_CLOSE_BANK</button>
+      </div>
+    ) : null,
+}));
+// Image picker: a control surface so the Image insert action can be driven
+// end-to-end (media-thumb render + remove branches).
+vi.mock("@/components/Media/ImagePickerDialog", () => ({
+  default: ({
+    open,
+    onSelect,
+  }: {
+    open: boolean;
+    onSelect: (img: { url: string }) => void;
+  }) =>
+    open ? (
+      <button onClick={() => onSelect({ url: "https://img.example/pic.png" })}>
+        MOCK_PICK_IMAGE
+      </button>
+    ) : null,
+}));
+// Audio source dialog: same control-surface pattern.
+vi.mock("@/components/Media/AudioSourceDialog", () => ({
+  default: ({ open, onSelect }: { open: boolean; onSelect: (url: string) => void }) =>
+    open ? (
+      <button onClick={() => onSelect("https://cdn.example/audio.mp3")}>MOCK_PICK_AUDIO</button>
+    ) : null,
+}));
+// Math input dialog: exposes inline vs block confirm so handleConfirmMath's
+// `$…$` / `$$…$$` branches (and the cursor-insert vs append fallback) are
+// reachable.
+vi.mock("@/components/quiz/MathInputDialog", () => ({
+  default: ({
+    open,
+    onConfirm,
+  }: {
+    open: boolean;
+    onConfirm: (latex: string, isBlock: boolean) => void;
+  }) =>
+    open ? (
+      <div data-testid="math-dialog-mock">
+        <button onClick={() => onConfirm("x^2", false)}>MOCK_CONFIRM_INLINE</button>
+        <button onClick={() => onConfirm("x^2", true)}>MOCK_CONFIRM_BLOCK</button>
+      </div>
+    ) : null,
+}));
+vi.mock("@/components/content/VideoEmbed", () => ({
+  default: ({ url }: { url: string }) => <div data-testid="video-embed-mock">{url}</div>,
+}));
+// Real `hasMath` logic (just the "$" sniff) so MathPreview / math-hint branches
+// are reachable; MathText renders the raw text (no KaTeX) so it stays cheap.
 vi.mock("@/components/BlockEditor/render/MathText", () => ({
-  default: () => null,
-  hasMath: () => false,
+  default: ({ text }: { text: string }) => <span data-testid="mathtext-render">{text}</span>,
+  hasMath: (s?: string | null) => !!s && s.includes("$"),
 }));
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
@@ -77,6 +169,7 @@ beforeEach(() => {
   flags.chart = true;
   flags.classify = true;
   flags.group = true;
+  chartFlags.issues = [];
   openUpgradeMock.mockClear();
   // The load effect fetches the quiz; return an empty quiz so it renders enabled.
   vi.stubGlobal(

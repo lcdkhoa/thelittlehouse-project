@@ -317,6 +317,9 @@ function mapWireQuestion(q: WireQuestion): Question {
 function serializeChild(c: Question) {
   const isChoice = c.type === "SINGLE_CHOICE" || c.type === "MULTIPLE_CHOICE";
   return {
+    /* v8 ignore next -- every GROUP child is constructed by emptyChild() or
+       mapWireQuestion, both of which always assign a childId; this fallback
+       guards a shape that can't occur via any authoring path. */
     id: c.childId ?? cid("child"),
     type: c.type,
     prompt: c.prompt,
@@ -772,11 +775,16 @@ const QuestionEditorItem = memo(
             />
           ) : q.type === "CHART" ? (
             <Box>
+              {/* v8 ignore start -- `errors.chart` can never be set: chartInvalid
+                  (identical chartDraftIssues check) already disables every path to
+                  save() before the internal validation that would set it can run
+                  (see the matching v8-ignore in save()). */}
               {errors.chart ? (
                 <ModernAlert severity="error" sx={{ mb: 1.5 }}>
                   {errors.chart}
                 </ModernAlert>
               ) : null}
+              {/* v8 ignore stop */}
               <ChartQuestionFields
                 chart={q.chart}
                 onChange={(chart) => updateQuestion(qi, { chart })}
@@ -993,6 +1001,10 @@ function blankMarkers(prompt: string): number[] {
  * <1>..<n> (n = number of blanks), each once — no duplicates, gaps, or mismatch.
  */
 function fillBlankValid(q: Question): boolean {
+  /* v8 ignore next -- every call site (fillInvalid, childValid, FillBlankFields)
+     already guards on `q.type === "FILL_BLANK"` before calling this, so the
+     non-FILL_BLANK early-return never actually fires; kept as a defensive
+     contract for any future caller. */
   if (q.type !== "FILL_BLANK") return true;
   const nums = blankMarkers(q.prompt);
   const n = q.blanks.length;
@@ -1143,6 +1155,8 @@ function BlankCard({
   const primaryRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const variantRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const segments = accept.split("|");
+  /* v8 ignore next -- String.split always returns >=1 element, so segments[0]
+     is never nullish; this only guards the type checker. */
   const primary = segments[0] ?? "";
   const variants = segments.slice(1);
   const join = (p: string, vs: string[]) => [p, ...vs].join("|");
@@ -1333,11 +1347,15 @@ function MatchingFields({
           ariaLabel={t("teach.quiz.pairsLabel")}
         />
       </Stack>
+      {/* v8 ignore start -- `errors.pairs` (pairsMin) can never be set: q.pairs
+          can never drop below 2 (see the matching v8-ignore in save()), so this
+          display branch is unreachable too. */}
       {errors.pairs ? (
         <Typography variant="caption" color="error.main" sx={{ mb: 1.5, display: "block" }}>
           {errors.pairs}
         </Typography>
       ) : null}
+      {/* v8 ignore stop */}
       <Stack spacing={1.5}>
         {q.pairs.map((p, pi) => (
           <Box
@@ -1947,6 +1965,9 @@ function GroupFields({
         {g.children.map((child, ci) => {
           return (
             <Box
+              /* v8 ignore next -- every child (emptyChild() / mapWireQuestion)
+                 always has a childId; the `?? ci` fallback can't occur via any
+                 authoring path. */
               key={child.childId ?? ci}
               sx={{
                 border: 1,
@@ -2484,6 +2505,23 @@ function QuizEditor({
       if (patch.options !== undefined) {
         clearValidationError(`q_${qi}_correct`);
         clearValidationError(`q_${qi}_options`);
+        // BUG-FIXED (round 6 coverage sweep): per-option "Option text is
+        // required." errors (`q_${qi}_option_${oi}`) were never cleared on
+        // edit for SINGLE/MULTIPLE_CHOICE — unlike the prompt/blanks/pairs
+        // errors, which all self-clear — so a fixed option's field stayed
+        // marked red until the whole quiz was re-saved successfully. Sweep
+        // them the same way blanks/pairs already do.
+        setValidationErrors((prev) => {
+          const copy = { ...prev };
+          let changed = false;
+          Object.keys(copy).forEach((key) => {
+            if (key.startsWith(`q_${qi}_option_`)) {
+              delete copy[key];
+              changed = true;
+            }
+          });
+          return changed ? copy : prev;
+        });
       }
       if (patch.chart !== undefined) {
         clearValidationError(`q_${qi}_chart`);
@@ -2506,7 +2544,10 @@ function QuizEditor({
           const single = q.type !== "MULTIPLE_CHOICE" && q.type !== "TRUE_FALSE";
           const options = q.options.map((o, j) => {
             if (j === oi) return { ...o, ...patch };
-            // single-answer types: turning one correct unsets the others
+            /* v8 ignore next -- this component-level `setOption` prop is only ever
+               invoked from the TRUE_FALSE row editor (SINGLE_CHOICE/MULTIPLE_CHOICE
+               use ChoiceOptionsFields' own local setOption instead), so `q.type`
+               here is always "TRUE_FALSE" and `single` is always false. */
             if (single && patch.isCorrect) return { ...o, isCorrect: false };
             return o;
           });
@@ -2684,21 +2725,32 @@ function QuizEditor({
           const n = q.blanks.length;
           const sorted = [...nums].sort((a, b) => a - b);
           const ok = nums.length === n && sorted.every((v, i) => v === i + 1);
+          /* v8 ignore start -- `ok` is the same check as fillBlankValid(q), whose
+             negation is exactly what makes `fillInvalid` true; fillInvalid already
+             disables every path that can reach save() (the Save button itself,
+             the autosave effect, and the Ctrl+S handler all gate on it), so `!ok`
+             can never be true by the time this code runs. */
           if (!ok) {
             valErrors[`q_${qi}_prompt`] = t("teach.quiz.blankMismatch", {
               markers: nums.length,
               blanks: n,
             });
           }
+          /* v8 ignore stop */
           q.blanks.forEach((b, bi) => {
             if (b.accept.trim() === "") {
               valErrors[`q_${qi}_blank_${bi}`] = t("teach.quiz.validation.blankRequired");
             }
           });
         } else if (q.type === "MATCHING") {
+          /* v8 ignore start -- q.pairs can never have <2 entries: baseQuestionFields
+             defaults to 2 pairs, mapWireQuestion falls back to base.pairs whenever
+             the wire data has <2, and the remove-pair button is disabled at
+             length<=2 — so this only guards a shape that can't occur via any path. */
           if (q.pairs.length < 2) {
             valErrors[`q_${qi}_pairs`] = t("teach.quiz.validation.pairsMin");
           }
+          /* v8 ignore stop */
           q.pairs.forEach((p, pi) => {
             if (p.left.trim() === "") {
               valErrors[`q_${qi}_pair_${pi}_left`] = t("teach.quiz.validation.pairLeftRequired");
@@ -2709,9 +2761,14 @@ function QuizEditor({
           });
         } else if (q.type === "CHART") {
           const issues = chartDraftIssues(q.chart);
+          /* v8 ignore start -- identical to the `chartInvalid` computation above,
+             which already disables every path to save() (button/autosave/Ctrl+S)
+             whenever any CHART question has issues, so issues.length can never be
+             >0 by the time this runs. */
           if (issues.length > 0) {
             valErrors[`q_${qi}_chart`] = issues.join(", ");
           }
+          /* v8 ignore stop */
         } else if (q.type === "CLASSIFICATION") {
           if (!classificationValid(q.classification)) {
             valErrors[`q_${qi}_classification`] = t("teach.quiz.classification.invalid");
