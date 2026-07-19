@@ -51,6 +51,11 @@ export default function ClassificationField({
   t: Tr;
 }) {
   const theme = useTheme();
+  // MUI's cssVariables theme (D-157) always resolves `theme.vars`; the `|| theme`
+  // fallback only matters for a plain (non-cssVariables) theme, which this app
+  // never constructs (createBrandTheme always builds with cssVariables: true).
+  /* v8 ignore next */
+  const themeVars = theme.vars || theme;
   const reduce = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [selected, setSelected] = useState<string | null>(null);
   const [overZone, setOverZone] = useState<string | null>(null);
@@ -159,9 +164,9 @@ export default function ClassificationField({
             : theme.palette.divider;
     const tint =
       state === "correct"
-        ? `rgba(${(theme.vars || theme).palette.success.mainChannel} / 0.1)`
+        ? `rgba(${themeVars.palette.success.mainChannel} / 0.1)`
         : state === "wrong"
-          ? `rgba(${(theme.vars || theme).palette.error.mainChannel} / 0.1)`
+          ? `rgba(${themeVars.palette.error.mainChannel} / 0.1)`
           : "background.paper";
     return (
       <Box
@@ -198,7 +203,10 @@ export default function ClassificationField({
           transition: `transform ${motion.fast} ${motion.ease}, box-shadow ${motion.fast} ${motion.ease}, border-color ${motion.fast} ${motion.ease}, background-color ${motion.fast} ${motion.ease}`,
           ...(interactive && {
             "&:hover": {
-              borderColor: state ? edge : theme.palette.primary.light,
+              // This whole block only applies when interactive, and interactive
+              // implies !graded (see cardState) — so `state` is always undefined
+              // here; hover always falls back to the plain primary highlight.
+              borderColor: theme.palette.primary.light,
               boxShadow: theme.shadows[3],
               transform: reduce ? "none" : "translateY(-1px)",
             },
@@ -314,9 +322,9 @@ export default function ClassificationField({
                 : theme.palette.divider;
           const tint = stats
             ? stats.wrong > 0
-              ? `rgba(${(theme.vars || theme).palette.error.mainChannel} / 0.06)`
+              ? `rgba(${themeVars.palette.error.mainChannel} / 0.06)`
               : stats.total > 0
-                ? `rgba(${(theme.vars || theme).palette.success.mainChannel} / 0.06)`
+                ? `rgba(${themeVars.palette.success.mainChannel} / 0.06)`
                 : "background.paper"
             : active
               ? "action.hover"

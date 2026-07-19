@@ -95,8 +95,13 @@ export default function MatchingField({
   // to tell apart. After grading, correct = green / wrong = red overrides this.
   const colorFor = (i: number) => `hsl(${Math.round((i * 137.508) % 360)}, 68%, 52%)`;
   // Same matcher the server grades with (shared, math-aware — D-187).
-  const pairCorrect = (i: number) =>
-    pairMatches(correctPairs?.find((p) => p.left === lefts[i])?.right, value[i] ?? "");
+  const pairCorrect = (i: number) => {
+    const right = correctPairs?.find((p) => p.left === lefts[i])?.right;
+    // leftColor's `!value[i]` guard always runs before this is called, so value[i] is
+    // guaranteed a non-empty string here — the `?? ""` fallback is unreachable.
+    /* v8 ignore next */
+    return pairMatches(right, value[i] ?? "");
+  };
   // Colour for left dot i (and its line): null when unconnected.
   const leftColor = (i: number): string | null => {
     if (!value[i]) return null;
@@ -108,6 +113,9 @@ export default function MatchingField({
 
   // Recompute committed connection lines (left dot i → right dot for value[i]).
   const recompute = useCallback(() => {
+    // The outer Box that owns this ref always renders unconditionally, so by the
+    // time useLayoutEffect/ResizeObserver can call recompute(), the ref is set.
+    /* v8 ignore next */
     if (!containerRef.current) return;
     const next: typeof lines = [];
     value.forEach((rv, i) => {
@@ -135,6 +143,8 @@ export default function MatchingField({
 
   useEffect(() => {
     const ro = new ResizeObserver(() => recompute());
+    // Same always-set ref as above.
+    /* v8 ignore next */
     if (containerRef.current) ro.observe(containerRef.current);
     window.addEventListener("resize", recompute);
     return () => {
@@ -160,6 +170,9 @@ export default function MatchingField({
     if (d.col === "L") onSet(d.index, "");
     else {
       const k = rightUsedBy(rights[d.index]);
+      // The only call site guards with isConnected(d), which computes this same
+      // rightUsedBy(...) >= 0 predicate immediately before — k < 0 is unreachable here.
+      /* v8 ignore next */
       if (k >= 0) onSet(k, "");
     }
   };
@@ -170,6 +183,9 @@ export default function MatchingField({
     dragging.current = true;
     dragStart.current = { col, index };
     downPos.current = { x: e.clientX, y: e.clientY };
+    // The dot must already be mounted to have received this pointerdown, so its
+    // ref entry is always set — the `?? null` fallback is unreachable.
+    /* v8 ignore next */
     const el = (col === "L" ? leftDots.current[index] : rightDots.current[index]) ?? null;
     if (el) {
       const c = center(el);
@@ -191,6 +207,10 @@ export default function MatchingField({
     setDragFrom(null);
     const start = dragStart.current;
     dragStart.current = null;
+    // dragStart.current is only ever set together with dragging.current (in
+    // onDotDown) and only ever cleared here, right after the `!dragging.current`
+    // guard above already returned — start is always non-null at this point.
+    /* v8 ignore next */
     if (!start) return;
 
     const moved =
@@ -235,6 +255,11 @@ export default function MatchingField({
     const active = pending?.col === d.col && pending.index === d.index;
     // Pending dot = primary highlight; otherwise the connection's colour.
     const c = active ? theme.palette.primary.main : dotColor(d);
+    // MUI's cssVariables theme (D-157) always resolves `theme.vars`; the `|| theme`
+    // fallback only matters for a plain (non-cssVariables) theme, which this app
+    // never constructs (createBrandTheme always builds with cssVariables: true).
+    /* v8 ignore next */
+    const themeVars = theme.vars || theme;
     return {
       position: "absolute" as const,
       top: "50%",
@@ -244,13 +269,13 @@ export default function MatchingField({
       height: 16,
       borderRadius: "50%",
       border: "2px solid",
-      borderColor: c ?? (theme.vars || theme).palette.divider,
-      bgcolor: active ? c : c ? alpha(c, 0.35) : (theme.vars || theme).palette.background.paper,
+      borderColor: c ?? themeVars.palette.divider,
+      bgcolor: active ? c : c ? alpha(c, 0.35) : themeVars.palette.background.paper,
       cursor: disabled ? "default" : "pointer",
       touchAction: "none",
       zIndex: 4,
       boxShadow: active
-        ? `0 0 0 4px rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`
+        ? `0 0 0 4px rgba(${themeVars.palette.primary.mainChannel} / 0.18)`
         : "none",
       transition: "all .12s",
       "&:hover": disabled ? {} : { borderColor: "primary.main" },

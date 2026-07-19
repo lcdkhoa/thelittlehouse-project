@@ -32,6 +32,18 @@ Legend: **Status** = TODO | WIP:agentN | DONE | NEEDS-DECISION(owner) · **Br** 
 - **Wave 1 (giants): ✅ DONE + committed** (e92128a, b073e40, a852c7d, 823f4f0). QuizRunner+QuizQuestionItem 100%, VideoLessonPlayer 100%, LessonEditor 100%, CourseEditor 99.06%, QuizEditor 94.49% (+1 real bug fixed). Ratchet 82→85.
 - **Wave 2+ (NEXT):** filled from the TODO table below, descending by uncovered-branch count, ~5 disjoint clusters per wave (small/medium files → can run 5/wave; only go ≤2-3 if a cluster contains a heavy component). Giants are done, so remaining files are lighter → less starvation risk.
 
+## Wave 2 assignment (dispatched 2026-07-20, ids b1..b5; all targets have existing test files to extend)
+**CONCURRENCY CAP = 3 (owner directive 2026-07-20, after 5-at-once tripped the session limit).** All 5 died
+at the limit mid-work on first dispatch; resumed from transcript in batches of ≤3.
+| Agent | Files (uncovered br) | Status |
+|---|---|---|
+| b2 | courses/components/MatchingField.tsx (31) + GroupField.tsx (20) + ClassificationField.tsx (21) | **DONE — MatchingField 100%, ClassificationField 100%, GroupField 98.48% (1 residual branch)**; 6 files/59 tests green, eslint clean; source = v8-ignores + themeVars dedup + one PROVEN-dead ternary-arm deletion (ClassificationField hover borderColor — interactive⇒!graded⇒state undefined; verified). Pending commit. |
+| b4 | teach/components/BankManager.tsx (36) | WIP:b4 (batch A, RESUMED — had branches2 WIP) |
+| b5 | courses/components/AssignmentSubmit.tsx (27) + teach/components/AssignmentConfigPanel.tsx (24) | WIP:b5 (batch A, RESUMED — had AssignmentSubmit branches WIP) |
+| b1 | ChartQuestionFields.tsx (53) + components/quiz/ChartInteractive/index.tsx (42) | HELD (batch B; had ChartQuestionFields.test WIP) — resume when a batch-A slot frees |
+| b3 | teach/multimedia/MediaManager.tsx (39) + components/Media/MediaSourceDialog.tsx (16) | HELD (batch B; nothing on disk yet) — resume when a batch-A slot frees |
+Deferred to Wave 3: LessonPane (34), CertificateSettings (26), LiveSessionsPanel (24), ReadingAnnotator (21), + the long tail.
+
 ## Orchestration notes / lessons
 - **Concurrency limit:** 5 giant-component vitest+coverage runs in parallel overload the machine
   → long silent runs → agents park (background) or die on API "stream idle timeout". For giant
