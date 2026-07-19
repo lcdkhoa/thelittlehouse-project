@@ -112,6 +112,93 @@ describe("chart data helpers", () => {
     });
     expect(chartDraftIssues(d)).toContain("xLabelRequired");
   });
+
+  it("normalizeChartData falls back to {} for nullish raw payloads", () => {
+    expect(normalizeChartData(null).kind).toBe("PIE");
+    expect(normalizeChartData(undefined).series).toHaveLength(2);
+  });
+
+  it("normalizeChartData defaults a series item's missing label and falls back to base.series", () => {
+    const withMissingLabel = normalizeChartData({ series: [{ values: [50] }, { values: [50] }] });
+    expect(withMissingLabel.series[0].label).toBe("");
+    // No `series` key at all → base.series (the default 50/50 pair) is used.
+    const noSeriesKey = normalizeChartData({ kind: "PIE" });
+    expect(noSeriesKey.series).toHaveLength(2);
+  });
+
+  it("normalizeChartData preserves a string title and an explicit distractors list", () => {
+    const d = normalizeChartData({
+      title: "Land use",
+      distractors: ["Tourism"],
+      series: [{ label: "A" }, { label: "B" }],
+    });
+    expect(d.title).toBe("Land use");
+    expect(d.distractors).toEqual(["Tourism"]);
+  });
+
+  it("toWireChart drops AREA xLabels/BAR axis fallbacks and includes a trimmed title", () => {
+    const area = {
+      kind: "AREA",
+      tasks: { values: true, labels: true },
+      tolerance: 2,
+      partialCredit: true,
+      step: 1,
+      series: [
+        { label: "A", values: [50] },
+        { label: "B", values: [50] },
+      ],
+      title: "  Hi  ",
+      distractors: undefined,
+      initial: undefined,
+      xLabels: undefined,
+    } as unknown as ChartData;
+    const wire = toWireChart(area);
+    expect(wire.xLabels).toEqual([]);
+    expect(wire.distractors).toEqual([]);
+    expect(wire.initial).toBe("equal");
+    expect(wire.title).toBe("Hi");
+
+    const bar = {
+      kind: "BAR",
+      tasks: { values: true, labels: true },
+      tolerance: 2,
+      partialCredit: true,
+      step: 1,
+      series: [{ label: "A", values: [50] }],
+      axis: undefined,
+    } as unknown as ChartData;
+    expect(toWireChart(bar).axis).toEqual({ max: 100, unit: "%" });
+  });
+
+  it("chartDraftIssues: tasksAtLeastOne, seriesMin, AREA-without-xLabels nx and a short values array", () => {
+    const bothTasksOff = {
+      kind: "AREA",
+      tasks: { values: false, labels: false },
+      tolerance: 2,
+      partialCredit: true,
+      step: 1,
+      series: [{ label: "A", values: [] }],
+      xLabels: undefined,
+    } as unknown as ChartData;
+    const issues = chartDraftIssues(bothTasksOff);
+    expect(issues).toContain("tasksAtLeastOne");
+    expect(issues).toContain("seriesMin");
+
+    // A short values array (missing index 0) falls back to 0 in the sum check.
+    const shortValues = {
+      kind: "PIE",
+      tasks: { values: true, labels: true },
+      tolerance: 2,
+      partialCredit: true,
+      step: 1,
+      series: [
+        { label: "A", values: [] },
+        { label: "B", values: [90] },
+      ],
+      distractors: undefined,
+    } as unknown as ChartData;
+    expect(chartDraftIssues(shortValues)).toContain("sumInvalid");
+  });
 });
 
 /** Wrapper that resolves real i18n text via the app's LocaleProvider. */
@@ -394,5 +481,186 @@ describe("ChartQuestionFields interactions (real i18n)", () => {
     );
     fireEvent.click(getByText("Add distractor")); // input is blank → no-op
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("switching kind to AREA re-seeds x-labels even when the current draft has none", () => {
+    // A malformed/raw draft (xLabels omitted entirely) — the component's own
+    // `?? []` / `?? 2` fallbacks inside setKind must cover for it.
+    const onChange = vi.fn();
+    const chart = { ...emptyChartData(), kind: "PIE", xLabels: undefined } as unknown as ChartData;
+    const { getByLabelText } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    fireEvent.mouseDown(getByLabelText("Chart type"));
+    const opt = document.body.querySelector('li[data-value="AREA"]') as HTMLElement;
+    fireEvent.click(opt);
+    const next = onChange.mock.calls[0][0] as ChartData;
+    expect(next.xLabels).toEqual(["1", "2"]);
+  });
+
+  it("switching kind to BAR re-seeds a part whose values array is empty", () => {
+    const onChange = vi.fn();
+    const chart = {
+      ...emptyChartData(),
+      series: [
+        { label: "A", values: [] },
+        { label: "B", values: [50] },
+      ],
+    } as unknown as ChartData;
+    const { getByLabelText } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    fireEvent.mouseDown(getByLabelText("Chart type"));
+    const opt = document.body.querySelector('li[data-value="BAR"]') as HTMLElement;
+    fireEvent.click(opt);
+    const next = onChange.mock.calls[0][0] as ChartData;
+    expect(next.series[0].values).toEqual([50]); // fell back to 50, not undefined
+  });
+
+  it("adds a series part while kind is BAR (independent single value per part)", () => {
+    const onChange = vi.fn();
+    const chart = normalizeChartData({
+      kind: "BAR",
+      series: [
+        { label: "A", values: [30] },
+        { label: "B", values: [40] },
+      ],
+    });
+    const { getByText } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    fireEvent.click(getByText("Add part"));
+    const next = onChange.mock.calls[0][0] as ChartData;
+    expect(next.series).toHaveLength(3);
+    expect(next.series[2].values).toEqual([50]); // new BAR part seeded independently
+    expect(next.series[0].values).toEqual([30]); // untouched
+  });
+
+  it("removes an AREA series part, folding a shorter removed values array (missing cell defaults to 0)", () => {
+    const onChange = vi.fn();
+    const chart = normalizeChartData({
+      kind: "AREA",
+      xLabels: ["1", "2"],
+      series: [
+        { label: "A", values: [30, 30] },
+        { label: "B", values: [30, 30] },
+        { label: "C", values: [40] }, // missing column 1 → folds as 0
+      ],
+    });
+    const { getByDisplayValue } = renderWithProviders(
+      <Wrapper chart={chart} onChange={onChange} />,
+    );
+    const rowC = getByDisplayValue("C").closest(".MuiStack-root") as HTMLElement;
+    fireEvent.click(rowC.querySelector("button") as HTMLElement);
+    const next = onChange.mock.calls[0][0] as ChartData;
+    expect(next.series).toHaveLength(2);
+    // Column 0: 30 + 40 = 70; column 1: 30 + 0 (missing) = 30.
+    expect(next.series[0].values).toEqual([70, 30]);
+  });
+
+  it("does not fire onClick when removing the last allowed series/x-label (UI disables the button)", () => {
+    // Floor-state guard: the remove IconButton carries a native `disabled`
+    // attribute at the minimum, which blocks click dispatch at the DOM level
+    // (not just a CSS pointer-events trick) — confirms removeSeries'/removeXLabel's
+    // internal floor checks are unreachable through the rendered UI.
+    const onChange = vi.fn();
+    const chart = normalizeChartData({
+      kind: "AREA",
+      xLabels: ["1", "2"],
+      series: [
+        { label: "A", values: [50, 50] },
+        { label: "B", values: [50, 50] },
+      ],
+    });
+    const { getByDisplayValue } = renderWithProviders(
+      <Wrapper chart={chart} onChange={onChange} />,
+    );
+    const seriesRow = getByDisplayValue("A").closest(".MuiStack-root") as HTMLElement;
+    const seriesDeleteBtn = seriesRow.querySelector("button") as HTMLButtonElement;
+    expect(seriesDeleteBtn.disabled).toBe(true);
+    fireEvent.click(seriesDeleteBtn);
+    const xRow = getByDisplayValue("1").closest(".MuiStack-root") as HTMLElement;
+    const xDeleteBtn = xRow.querySelector("button") as HTMLButtonElement;
+    expect(xDeleteBtn.disabled).toBe(true);
+    fireEvent.click(xDeleteBtn);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("adds an x-label point and a series value when both are currently undefined/empty", () => {
+    const onChange = vi.fn();
+    const chart = {
+      kind: "AREA",
+      tasks: { values: true, labels: true },
+      tolerance: 2,
+      partialCredit: true,
+      step: 1,
+      series: [
+        { label: "A", values: [] },
+        { label: "B", values: [] },
+      ],
+      xLabels: undefined,
+      axis: { max: 100, unit: "%" },
+      distractors: [],
+      initial: "equal",
+    } as unknown as ChartData;
+    const { getByText } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    fireEvent.click(getByText("Add point"));
+    const next = onChange.mock.calls[0][0] as ChartData;
+    expect(next.xLabels).toEqual(["1"]);
+    expect(next.series[0].values).toEqual([0]); // no previous value to copy → fell back to 0
+  });
+
+  it("adds a distractor when chart.distractors is undefined (not just empty)", () => {
+    const onChange = vi.fn();
+    const chart = { ...emptyChartData(), distractors: undefined } as unknown as ChartData;
+    const { getByPlaceholderText, getByText, queryAllByText } = renderWithProviders(
+      <Wrapper chart={chart} onChange={onChange} />,
+    );
+    expect(queryAllByText("Tourism")).toHaveLength(0);
+    fireEvent.change(getByPlaceholderText("e.g. Tourism"), { target: { value: "Tourism" } });
+    fireEvent.click(getByText("Add distractor"));
+    expect((onChange.mock.calls[0][0] as ChartData).distractors).toEqual(["Tourism"]);
+  });
+
+  it("ignores a non-Enter key in the distractor input", () => {
+    const onChange = vi.fn();
+    const { getByPlaceholderText } = renderWithProviders(
+      <Wrapper chart={emptyChartData()} onChange={onChange} />,
+    );
+    const input = getByPlaceholderText("e.g. Tourism");
+    fireEvent.change(input, { target: { value: "Wrong" } });
+    fireEvent.keyDown(input, { key: "a" });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("shows BAR axis defaults when chart.axis is undefined, and each field's onChange fills the other's fallback", () => {
+    const onChange = vi.fn();
+    const chart = { ...normalizeChartData({ kind: "BAR" }), axis: undefined } as unknown as ChartData;
+    const { getByLabelText } = renderWithProviders(<Wrapper chart={chart} onChange={onChange} />);
+    expect((getByLabelText("Y-axis maximum") as HTMLInputElement).value).toBe("100");
+    expect((getByLabelText("Unit") as HTMLInputElement).value).toBe("%");
+
+    fireEvent.change(getByLabelText("Y-axis maximum"), { target: { value: "" } });
+    const afterMax = onChange.mock.calls[0][0] as ChartData;
+    // Number("") is 0 (falsy) → the `|| 100` fallback fires → Math.max(1, 100).
+    expect(afterMax.axis).toEqual({ max: 100, unit: "%" });
+
+    onChange.mockClear();
+    fireEvent.change(getByLabelText("Unit"), { target: { value: "kg" } });
+    const afterUnit = onChange.mock.calls[0][0] as ChartData;
+    expect(afterUnit.axis).toEqual({ max: 100, unit: "kg" });
+  });
+
+  it("shows the equal/zero initial-state default when chart.initial is undefined", () => {
+    const chart = { ...emptyChartData(), initial: undefined } as unknown as ChartData;
+    const { getByLabelText } = renderWithProviders(<Wrapper chart={chart} onChange={vi.fn()} />);
+    expect(getByLabelText("Starting state")).toHaveTextContent("Equal split");
+  });
+
+  it("clears the tolerance field to 0 via the numeric fallback", () => {
+    const onChange = vi.fn();
+    const { getAllByLabelText } = renderWithProviders(
+      <Wrapper chart={emptyChartData()} onChange={onChange} />,
+    );
+    const tol = getAllByLabelText("Tolerance (± % points)").find(
+      (el) => el.tagName === "INPUT",
+    ) as HTMLElement;
+    fireEvent.change(tol, { target: { value: "" } });
+    const next = onChange.mock.calls[0][0] as ChartData;
+    expect(next.tolerance).toBe(0);
   });
 });

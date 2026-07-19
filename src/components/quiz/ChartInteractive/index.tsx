@@ -105,7 +105,11 @@ export default function ChartInteractive({
     return { exp: expected[i] ?? null };
   };
   const valueOk = (i: number, j: number): boolean | null => {
-    if (mode !== "review" || !tasks.values) return null;
+    // Empty expected ⇒ ungraded, matching reviewOf()/labelOk() above. Without
+    // this guard a missing expected value (ev === undefined) would grade as a
+    // failed comparison (false) rather than "ungraded" (null), so every part
+    // would render "wrong" when there is no answer key at all.
+    if (mode !== "review" || !tasks.values || !expected?.length) return null;
     const { exp } = reviewOf(i);
     const gv = parts[i]?.values[j];
     const ev = exp?.values[j];

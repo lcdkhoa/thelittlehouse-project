@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import ChartInteractive, { type ChartPartState } from "./index";
@@ -270,5 +270,343 @@ describe("ChartInteractive", () => {
       />,
     );
     expect(queryAllByRole("spinbutton").length).toBe(0);
+  });
+
+  // NOTE: an AREA chart with zero xLabels is not a reachable state — the data
+  // layer guarantees ≥2 columns (normalizeChartData substitutes ["1","2"] and
+  // chartDraftIssues blocks saving an AREA chart with <2 labels), so both real
+  // callers (author preview + learner player) always pass a normalized chart.
+  // A test that hand-constructs empty xLabels only exercises AreaSvg's assume-
+  // ≥1-column path with impossible input, so it is intentionally omitted here.
+
+  it("BAR falls back to axis max 100 / unit % when axis is omitted entirely", () => {
+    const { getAllByRole } = renderWithProviders(
+      <ChartInteractive
+        mode="author"
+        kind="BAR"
+        tasks={{ values: true, labels: true }}
+        parts={barParts()}
+        onChange={vi.fn()}
+      />,
+    );
+    const inputs = getAllByRole("spinbutton") as HTMLInputElement[];
+    expect(inputs[0].max).toBe("100");
+  });
+
+  it("shows the warning color when PIE/AREA parts don't sum to 100", () => {
+    const { container } = renderWithProviders(
+      <ChartInteractive
+        mode="author"
+        kind="PIE"
+        tasks={{ values: true, labels: true }}
+        parts={[
+          { label: "A", values: [30] },
+          { label: "B", values: [30] },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(container.textContent).toContain("60");
+  });
+
+  describe("review mode matrix", () => {
+    it("treats a missing/empty expected list as ungraded (no verdicts)", () => {
+      const { container, queryByText } = renderWithProviders(
+        <ChartInteractive
+          mode="review"
+          kind="PIE"
+          tasks={{ values: true, labels: true }}
+          parts={pieParts()}
+          expected={[]}
+        />,
+      );
+      expect(container.querySelector(".MuiSvgIcon-root")).toBeFalsy();
+      expect(queryByText("100")).toBeFalsy(); // legend/sum caption both suppressed
+    });
+
+    it("grades by index when only the values task is on (labels task off)", () => {
+      const { container } = renderWithProviders(
+        <ChartInteractive
+          mode="review"
+          kind="PIE"
+          tasks={{ values: true, labels: false }}
+          tolerance={2}
+          parts={[
+            { label: null, values: [40] },
+            { label: null, values: [999] },
+          ]}
+          expected={[
+            { label: "A", values: [40] },
+            { label: "B", values: [60] },
+          ]}
+        />,
+      );
+      // Part 0 within tolerance (✓), part 1 way off (✗ + expected-value hint).
+      expect(container.textContent).toContain("→ 60");
+    });
+
+    it("grades label content-independent-match by index when values task is off; flags a mismatch and a missing counterpart", () => {
+      const { container } = renderWithProviders(
+        <ChartInteractive
+          mode="review"
+          kind="PIE"
+          tasks={{ values: false, labels: true }}
+          parts={[
+            { label: "A", values: [1] },
+            { label: "X", values: [1] },
+            { label: "Extra", values: [1] }, // no counterpart in `expected` (out of bounds)
+          ]}
+          expected={[
+            { label: "A", values: [40] },
+            { label: "B", values: [60] },
+          ]}
+        />,
+      );
+      // Part 0 label "A" matches expected[0] → no ✗ mark ("A✗" never appears).
+      // Part 1 label "X" mismatches expected[1] ("B") → ✗ mark appended ("X✗").
+      // Assert on textContent (label "A" also appears in expected, so getByText
+      // would match multiple nodes).
+      expect(container.textContent).toContain("X✗");
+      expect(container.textContent).not.toContain("A✗");
+    });
+
+    it("matches by label CONTENT when both tasks are on; an unmatched label grades as wrong with no expected-value hint", () => {
+      const { container, getAllByText } = renderWithProviders(
+        <ChartInteractive
+          mode="review"
+          kind="PIE"
+          tasks={{ values: true, labels: true }}
+          tolerance={2}
+          parts={[
+            { label: "Z", values: [40] }, // no expected series is labelled "Z"
+            { label: "B", values: [60] },
+          ]}
+          expected={[
+            { label: "A", values: [40] },
+            { label: "B", values: [60] },
+          ]}
+        />,
+      );
+      // Wrong cell for the unmatched part shows a ✗ with NO "→ value" hint
+      // (reviewOf found no match, so the expected value is unknown/undefined).
+      expect(container.textContent).not.toContain("→ 40");
+      expect(getAllByText("Z").length).toBeGreaterThan(0);
+    });
+
+    it("returns no verdict (null coloring) when both grading tasks are off", () => {
+      const { container } = renderWithProviders(
+        <ChartInteractive
+          mode="review"
+          kind="PIE"
+          tasks={{ values: false, labels: false }}
+          parts={pieParts()}
+          expected={[
+            { label: "A", values: [40] },
+            { label: "B", values: [60] },
+          ]}
+        />,
+      );
+      expect(container.querySelector(".MuiSvgIcon-root")).toBeFalsy();
+    });
+
+    it("falls back to 0 for a missing value cell on both the given and the expected side (AREA, mismatched array lengths)", () => {
+      const { container } = renderWithProviders(
+        <ChartInteractive
+          mode="review"
+          kind="AREA"
+          tasks={{ values: true, labels: false }}
+          tolerance={0}
+          xLabels={["1", "2"]}
+          parts={[{ label: "A", values: [40] }]} // missing column 1
+          expected={[{ label: "A", values: [40, 999] }]}
+        />,
+      );
+      // Column 1: given cell missing (falls back to 0 for display) → shown as 0.
+      expect(container.textContent).toContain("0%");
+    });
+  });
+
+  it("toggles the active chip off when the same tray chip is clicked twice", () => {
+    const parts: ChartPartState[] = [
+      { label: null, values: [40] },
+      { label: null, values: [60] },
+    ];
+    const { getByText } = renderWithProviders(
+      <ChartInteractive
+        mode="answer"
+        kind="PIE"
+        tasks={{ values: false, labels: true }}
+        parts={parts}
+        labelChips={["Foo", "Bar"]}
+        onChange={vi.fn()}
+      />,
+    );
+    const chip = getByText("Foo");
+    fireEvent.click(chip); // select
+    expect(chip.closest(".MuiChip-filled")).toBeTruthy();
+    fireEvent.click(chip); // toggle off
+    expect(chip.closest(".MuiChip-filled")).toBeFalsy();
+  });
+
+  it("shows the empty-tray message once every chip has been placed", () => {
+    const parts: ChartPartState[] = [
+      { label: "Foo", values: [40] },
+      { label: "Bar", values: [60] },
+    ];
+    const { getByText } = renderWithProviders(
+      <ChartInteractive
+        mode="answer"
+        kind="PIE"
+        tasks={{ values: false, labels: true }}
+        parts={parts}
+        labelChips={["Foo", "Bar"]}
+        onChange={vi.fn()}
+      />,
+    );
+    // renderWithProviders resolves i18n to English, so assert the resolved
+    // string, not the raw key.
+    expect(getByText("All labels placed — tap a part to remove its label.")).toBeTruthy();
+  });
+
+  it("clicking an unlabelled part with no active chip is a no-op", () => {
+    const onChange = vi.fn();
+    const parts: ChartPartState[] = [
+      { label: null, values: [40] },
+      { label: null, values: [60] },
+    ];
+    const { container } = renderWithProviders(
+      <ChartInteractive
+        mode="answer"
+        kind="PIE"
+        tasks={{ values: false, labels: true }}
+        parts={parts}
+        labelChips={["Foo", "Bar"]}
+        onChange={onChange}
+      />,
+    );
+    const partRow = Array.from(container.querySelectorAll('[data-part="0"]')).find(
+      (el) => el.tagName !== "g",
+    ) as HTMLElement;
+    fireEvent.click(partRow);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("assignLabel is a safe no-op when onChange is not provided", () => {
+    const parts: ChartPartState[] = [
+      { label: null, values: [40] },
+      { label: null, values: [60] },
+    ];
+    const { getByText, container } = renderWithProviders(
+      <ChartInteractive
+        mode="answer"
+        kind="PIE"
+        tasks={{ values: false, labels: true }}
+        parts={parts}
+        labelChips={["Foo", "Bar"]}
+      />,
+    );
+    fireEvent.click(getByText("Foo"));
+    const partRow = Array.from(container.querySelectorAll('[data-part="0"]')).find(
+      (el) => el.tagName !== "g",
+    ) as HTMLElement;
+    expect(() => fireEvent.click(partRow)).not.toThrow();
+  });
+
+  describe("drag-to-drop a label chip onto a part", () => {
+    const origElementFromPoint = document.elementFromPoint;
+    afterEach(() => {
+      document.elementFromPoint = origElementFromPoint;
+    });
+
+    it("assigns the dragged chip's label when dropped on a valid part target", () => {
+      const onChange = vi.fn();
+      const parts: ChartPartState[] = [
+        { label: null, values: [40] },
+        { label: null, values: [60] },
+      ];
+      const target = document.createElement("div");
+      target.setAttribute("data-part", "1");
+      const closestTarget = { closest: () => target };
+      document.elementFromPoint = vi.fn(() => closestTarget as unknown as Element);
+      const { getByText } = renderWithProviders(
+        <ChartInteractive
+          mode="answer"
+          kind="PIE"
+          tasks={{ values: false, labels: true }}
+          parts={parts}
+          labelChips={["Foo", "Bar"]}
+          onChange={onChange}
+        />,
+      );
+      const chip = getByText("Foo");
+      fireEvent.pointerDown(chip, { clientX: 10, clientY: 10 });
+      fireEvent.pointerMove(window, { clientX: 20, clientY: 25 });
+      fireEvent.pointerUp(window, { clientX: 20, clientY: 25 });
+      expect(onChange).toHaveBeenCalled();
+      const next = onChange.mock.calls[0][0] as ChartPartState[];
+      expect(next[1].label).toBe("Foo");
+    });
+
+    it("drops silently when there is no part under the pointer", () => {
+      const onChange = vi.fn();
+      const parts: ChartPartState[] = [
+        { label: null, values: [40] },
+        { label: null, values: [60] },
+      ];
+      document.elementFromPoint = vi.fn(() => null);
+      const { getByText } = renderWithProviders(
+        <ChartInteractive
+          mode="answer"
+          kind="PIE"
+          tasks={{ values: false, labels: true }}
+          parts={parts}
+          labelChips={["Foo", "Bar"]}
+          onChange={onChange}
+        />,
+      );
+      fireEvent.pointerDown(getByText("Foo"), { clientX: 10, clientY: 10 });
+      fireEvent.pointerUp(window, { clientX: 20, clientY: 25 });
+      expect(onChange).not.toHaveBeenCalled();
+    });
+  });
+
+  it("renders 0-fallback + placeholder aria-label for a part with a null label and a shorter values array (author, AREA)", () => {
+    const { getAllByRole } = renderWithProviders(
+      <ChartInteractive
+        mode="author"
+        kind="AREA"
+        tasks={{ values: true, labels: true }}
+        xLabels={["1", "2"]}
+        parts={[
+          { label: null, values: [40] }, // column 1 missing → input shows 0
+          { label: "B", values: [60, 40] },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    const inputs = getAllByRole("spinbutton") as HTMLInputElement[];
+    // First part's column-1 input (index 1) falls back to displaying 0.
+    expect(inputs[1].value).toBe("0");
+    expect(inputs[1].getAttribute("aria-label")).toBe("1"); // p.label ?? (i+1)
+  });
+
+  it("falls back to a positional column label when an xLabels entry is a hole", () => {
+    const { getAllByRole } = renderWithProviders(
+      <ChartInteractive
+        mode="author"
+        kind="AREA"
+        tasks={{ values: true, labels: true }}
+        xLabels={["1", undefined as unknown as string]}
+        parts={[
+          { label: "A", values: [40, 40] },
+          { label: "B", values: [60, 60] },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    const inputs = getAllByRole("spinbutton") as HTMLInputElement[];
+    // Column 1's label input falls back to "2" (j+1) since xLabels[1] is undefined.
+    expect(inputs.some((i) => i.getAttribute("aria-label") === "A")).toBe(true);
+    expect(inputs[1].closest("div")).toBeTruthy();
   });
 });

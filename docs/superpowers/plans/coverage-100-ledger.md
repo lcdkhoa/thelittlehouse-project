@@ -40,8 +40,8 @@ at the limit mid-work on first dispatch; resumed from transcript in batches of �
 | b2 | courses/components/MatchingField.tsx (31) + GroupField.tsx (20) + ClassificationField.tsx (21) | **DONE — MatchingField 100%, ClassificationField 100%, GroupField 98.48% (1 residual branch)**; 6 files/59 tests green, eslint clean; source = v8-ignores + themeVars dedup + one PROVEN-dead ternary-arm deletion (ClassificationField hover borderColor — interactive⇒!graded⇒state undefined; verified). Pending commit. |
 | b4 | teach/components/BankManager.tsx (36) | **DONE → 100% (120/120)**; 3 files/57 tests green, eslint clean; source = 1 v8-ignore comment (remove() deleteId guard, block-statement form). No bugs. Pending commit. |
 | b5 | courses/components/AssignmentSubmit.tsx (27) + teach/components/AssignmentConfigPanel.tsx (24) | WIP:b5 (batch A, RESUMED — had AssignmentSubmit branches WIP) |
-| b1 | ChartQuestionFields.tsx (53) + components/quiz/ChartInteractive/index.tsx (42) | WIP:b1 (RESUMED into b2's freed slot; had ChartQuestionFields.test WIP) |
-| b3 | teach/multimedia/MediaManager.tsx (39) + components/Media/MediaSourceDialog.tsx (16) | HELD (batch B; nothing on disk yet) — resume when a batch-A slot frees |
+| b1 | ChartQuestionFields.tsx (53) + components/quiz/ChartInteractive/index.tsx (42) | **DONE — ChartQuestionFields 94.53%, ChartInteractive/index 92.85%** (orchestrator finished it: b1 stalled repeatedly, left 4 red tests + no v8-ignores). 9 files/134 tests green, eslint clean. **BUG-FIXED** in ChartInteractive valueOk. 1 invalid test removed (unreachable AREA-empty-xLabels). v8-ignores NOT applied → honest residuals (~10+14 branches). Pending commit. |
+| b3 | teach/multimedia/MediaManager.tsx (39) + components/Media/MediaSourceDialog.tsx (16) | WIP:b3 (RESUMED into b4's freed slot) |
 Deferred to Wave 3: LessonPane (34), CertificateSettings (26), LiveSessionsPanel (24), ReadingAnnotator (21), + the long tail.
 
 ## Orchestration notes / lessons
@@ -61,6 +61,12 @@ Deferred to Wave 3: LessonPane (34), CertificateSettings (26), LiveSessionsPanel
   (Reachable-under-tooling-limit residual; revisit if ModernDateTimePicker's timers get test-friendlier.)
 
 ## Bugs found (append here; NEEDS-DECISION ones wait for owner)
+- **BUG-FIXED** (b1/orchestrator, ChartInteractive/index.tsx `valueOk`, committed Wave 2): in review mode with
+  an EMPTY `expected` answer key, `reviewOf()` and `labelOk()` both guard `!expected?.length` → ungraded (null),
+  but `valueOk()` omitted that guard → a missing expected value graded as a failed comparison (false), so every
+  part rendered "wrong" (✗ icons) instead of ungraded. Added the matching `!expected?.length` guard. Only affects
+  the empty-expected degenerate state (real served CHART reviews always have expected), so no reachable behavior
+  changed. Red test came free: b1's "treats a missing/empty expected list as ungraded (no verdicts)".
 - **BUG-FIXED** (a1, QuizEditor, committed sub-wave 1b): per-option "Option text is required." errors
   (`q_${qi}_option_${oi}`) never cleared when a teacher fixed the text for SINGLE/MULTIPLE_CHOICE —
   `updateQuestion` options-patch only cleared `_correct`/`_options`, not the per-option keys, so a
