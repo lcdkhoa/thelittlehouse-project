@@ -135,7 +135,16 @@ export default function AssignmentSubmit({
       </Box>
     );
   }
-  if (!assignment) return null;
+  if (!assignment) {
+    // A load failure never populates `assignment` — surface the error instead
+    // of silently rendering nothing (bug: the error alert below is otherwise
+    // unreachable because this guard returns first).
+    return error ? (
+      <ModernAlert severity="error" sx={{ mt: 2 }}>
+        {error}
+      </ModernAlert>
+    ) : null;
+  }
   // Owner/admin viewing their own course player — no submission form.
   if (role === "teacher") {
     return (

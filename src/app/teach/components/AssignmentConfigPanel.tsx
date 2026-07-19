@@ -163,6 +163,9 @@ export default function AssignmentConfigPanel({
 
   const updateCriterion = (i: number, p: Partial<Criterion>) => {
     setCfg((c) => {
+      /* v8 ignore next -- defensive: the criterion fields that call this only render
+         when cfg.rubric is already set (canRubric && cfg.rubric block below), so
+         c.rubric is always truthy by the time this functional updater runs. */
       if (!c.rubric) return c;
       const criteria = c.rubric.criteria.map((cr, idx) => (idx === i ? { ...cr, ...p } : cr));
       return { ...c, rubric: { criteria } };
@@ -337,14 +340,15 @@ export default function AssignmentConfigPanel({
                   <IconButton
                     aria-label="remove"
                     onClick={() =>
-                      setCfg((c) =>
-                        c.rubric
-                          ? {
-                              ...c,
-                              rubric: { criteria: c.rubric.criteria.filter((_, idx) => idx !== i) },
-                            }
-                          : c,
-                      )
+                      setCfg((c) => {
+                        /* v8 ignore next -- defensive: this button only renders inside the
+                           cfg.rubric-truthy block, so c.rubric is always set here. */
+                        if (!c.rubric) return c;
+                        return {
+                          ...c,
+                          rubric: { criteria: c.rubric.criteria.filter((_, idx) => idx !== i) },
+                        };
+                      })
                     }
                   >
                     <TrashIcon size={20} />
@@ -357,16 +361,17 @@ export default function AssignmentConfigPanel({
                   buttonVariant="ghost"
                   startIcon={<PlusIcon size={18} />}
                   onClick={() =>
-                    setCfg((c) =>
-                      c.rubric
-                        ? {
-                            ...c,
-                            rubric: {
-                              criteria: [...c.rubric.criteria, { title: "", maxPoints: 0 }],
-                            },
-                          }
-                        : c,
-                    )
+                    setCfg((c) => {
+                      /* v8 ignore next -- defensive: this button only renders inside the
+                         cfg.rubric-truthy block, so c.rubric is always set here. */
+                      if (!c.rubric) return c;
+                      return {
+                        ...c,
+                        rubric: {
+                          criteria: [...c.rubric.criteria, { title: "", maxPoints: 0 }],
+                        },
+                      };
+                    })
                   }
                 >
                   {t("teach.assignment.addCriterion")}

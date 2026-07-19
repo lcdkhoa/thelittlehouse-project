@@ -39,7 +39,7 @@ at the limit mid-work on first dispatch; resumed from transcript in batches of �
 |---|---|---|
 | b2 | courses/components/MatchingField.tsx (31) + GroupField.tsx (20) + ClassificationField.tsx (21) | **DONE — MatchingField 100%, ClassificationField 100%, GroupField 98.48% (1 residual branch)**; 6 files/59 tests green, eslint clean; source = v8-ignores + themeVars dedup + one PROVEN-dead ternary-arm deletion (ClassificationField hover borderColor — interactive⇒!graded⇒state undefined; verified). Pending commit. |
 | b4 | teach/components/BankManager.tsx (36) | **DONE → 100% (120/120)**; 3 files/57 tests green, eslint clean; source = 1 v8-ignore comment (remove() deleteId guard, block-statement form). No bugs. Pending commit. |
-| b5 | courses/components/AssignmentSubmit.tsx (27) + teach/components/AssignmentConfigPanel.tsx (24) | WIP:b5 (batch A, RESUMED — had AssignmentSubmit branches WIP) |
+| b5 | courses/components/AssignmentSubmit.tsx (27) + teach/components/AssignmentConfigPanel.tsx (24) | **DONE → both 100%** (146/146 + 67/67); 4 files/51 tests green, eslint clean. **BUG-FIXED** AssignmentSubmit load-failure blank screen (red-first). 3 v8-ignores in ConfigPanel (block-arrow). Pending commit. |
 | b1 | ChartQuestionFields.tsx (53) + components/quiz/ChartInteractive/index.tsx (42) | **DONE — ChartQuestionFields 94.53%, ChartInteractive/index 92.85%** (orchestrator finished it: b1 stalled repeatedly, left 4 red tests + no v8-ignores). 9 files/134 tests green, eslint clean. **BUG-FIXED** in ChartInteractive valueOk. 1 invalid test removed (unreachable AREA-empty-xLabels). v8-ignores NOT applied → honest residuals (~10+14 branches). Pending commit. |
 | b3 | teach/multimedia/MediaManager.tsx (39) + components/Media/MediaSourceDialog.tsx (16) | WIP:b3 (RESUMED into b4's freed slot) |
 Deferred to Wave 3: LessonPane (34), CertificateSettings (26), LiveSessionsPanel (24), ReadingAnnotator (21), + the long tail.
@@ -61,6 +61,14 @@ Deferred to Wave 3: LessonPane (34), CertificateSettings (26), LiveSessionsPanel
   (Reachable-under-tooling-limit residual; revisit if ModernDateTimePicker's timers get test-friendlier.)
 
 ## Bugs found (append here; NEEDS-DECISION ones wait for owner)
+- **BUG-FIXED** (b5, AssignmentSubmit.tsx:138, committed Wave 2): a FAILED initial `load()` set `error` state
+  but the `if (!assignment) return null` guard fired first, so the error alert (further down the tree) was
+  unreachable — a student saw a silent BLANK screen on a failed initial fetch. Now the guard returns the
+  error alert when `error` is set, else null. Red-first (3 tests were red pre-fix). Success path unchanged.
+- **NOTE (not a bug, matches documented precedent — b5, AssignmentConfigPanel):** `grading_rubric` gating in
+  the teacher panel uses `useFeature` (actor's own tier) client-side, while the server route resolves it on
+  `ownerTier` (D-203). Mirrors the intentional "accent-picker gates on actor" precedent in CLAUDE.md, so NOT
+  flagged as a decision — recorded only in case the owner wants co-teacher-authoring gates revisited.
 - **BUG-FIXED** (b1/orchestrator, ChartInteractive/index.tsx `valueOk`, committed Wave 2): in review mode with
   an EMPTY `expected` answer key, `reviewOf()` and `labelOk()` both guard `!expected?.length` → ungraded (null),
   but `valueOk()` omitted that guard → a missing expected value graded as a failed comparison (false), so every
