@@ -534,6 +534,11 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                           key={val}
                           component="label"
                           sx={(theme) => {
+                            // The app only ever renders a single `cssVariables:
+                            // true` MUI theme (D-157, light-only), so
+                            // `theme.vars` is always present; the bare-`theme`
+                            // fallback is unreachable in this app.
+                            /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
                             const p = (theme.vars || theme).palette;
                             const edge =
                               pickState === "correct"

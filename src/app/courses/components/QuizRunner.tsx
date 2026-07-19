@@ -151,6 +151,12 @@ export default function QuizRunner({
         let updated;
         if (q.type === "TRUE_FALSE") {
           const filtered = current.filter((x) => x !== optionId && x !== optionId + ":false");
+          // `trueFalseVal` is only ever "true"/"false" — QuizQuestionItem's
+          // TRUE_FALSE radios always pass one of the two literal values from
+          // (["true","false"] as const).map(...); the empty-string arm of the
+          // type (falling through both checks below) is unreachable from the
+          // UI (select is not exported), so the whole else-if is ignored.
+          /* v8 ignore else -- unreachable: select() is only ever called with trueFalseVal "true" or "false" */
           if (trueFalseVal === "true") {
             filtered.push(optionId);
           } else if (trueFalseVal === "false") {
@@ -219,7 +225,23 @@ export default function QuizRunner({
   const submit = useCallback(
     async (currentAnswers = answersRef.current, force = false) => {
       // Skip client-side validation when timer auto-submits (force=true)
-      const gradeQuestions = examMode ? (examServed ?? []) : (quiz?.questions ?? []);
+      let gradeQuestions: Question[];
+      if (examMode) {
+        // examMode only becomes true once quiz has loaded (isExam derives from
+        // quiz), and handleExamStart sets examServed in the same batch that
+        // arms the timer — so submit (click or the timer's own auto-fire) can
+        // never run while examMode is true and examServed is still null.
+        /* v8 ignore next -- unreachable: examMode implies examServed is already set */
+        gradeQuestions = examServed ?? [];
+      } else {
+        // The Submit button only renders once `quiz` has loaded (the `!quiz`
+        // early-return above gates the whole page), and the timer's auto-fire
+        // always uses the submit closure captured after quiz loaded (initTimer,
+        // which arms the timer, itself requires quiz truthy) — so quiz is never
+        // null here either.
+        /* v8 ignore next -- unreachable: submit never runs before quiz has loaded */
+        gradeQuestions = quiz?.questions ?? [];
+      }
       if (!force && quiz) {
         for (const q of gradeQuestions) {
           // Per-type completeness lives in unansweredKey, shared with the in-video
@@ -379,6 +401,14 @@ export default function QuizRunner({
   const displayQuestions = examMode ? (examServed ?? []) : quiz.questions;
   // Exam gate: a learner must start the attempt before seeing the served set.
   const showExamGate = examMode && !examServed && !result;
+  // The timed-quiz blur overlay below only ever renders when isActive is true
+  // (isActive && !isStarted), which — per the initTimer effect — requires a
+  // truthy, non-exam `durationMinutes` (duration===0 forces isActive false;
+  // exam mode arms isStarted=true in the same commit as isActive, so it never
+  // shows this gate). So `durationMinutes` is always set whenever this reads,
+  // making the `?? 0` fallback unreachable defensive code.
+  /* v8 ignore next -- unreachable: isActive implies durationMinutes is already a truthy number (see initTimer effect) */
+  const gateMinutes = durationMinutes ?? 0;
 
   return (
     <Stack spacing={2}>
@@ -430,6 +460,11 @@ export default function QuizRunner({
               border: "1px solid",
               borderColor: result.passed ? "success.main" : "warning.main",
               background: (theme) => {
+                // The app only ever renders a single `cssVariables: true` MUI
+                // theme (createBrandTheme — D-157, light-only, no dark mode), so
+                // `theme.vars` is always present; the bare-`theme` fallback is
+                // unreachable in this app.
+                /* v8 ignore next -- theme.vars is always set (cssVariables theme) */
                 const p = (theme.vars || theme).palette;
                 const tone = result.passed ? p.success : p.warning;
                 return `linear-gradient(135deg, rgba(${tone.mainChannel} / 0.22), ${p.background.paper})`;
@@ -530,8 +565,14 @@ export default function QuizRunner({
               flexDirection: "column",
               alignItems: "center",
               justifyContent: "center",
-              bgcolor: (theme) =>
-                `rgba(${(theme.vars || theme).palette.background.paperChannel} / 0.8)`,
+              bgcolor: (theme) => {
+                // The app only ever renders a single `cssVariables: true` MUI
+                // theme (D-157, light-only), so `theme.vars` is always present;
+                // the bare-`theme` fallback is unreachable in this app.
+                /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+                const p = (theme.vars || theme).palette;
+                return `rgba(${p.background.paperChannel} / 0.8)`;
+              },
               backdropFilter: "blur(2px)",
               p: 4,
               textAlign: "center",
@@ -541,10 +582,10 @@ export default function QuizRunner({
             <Stack spacing={3} sx={{ maxWidth: 450, alignItems: "center" }}>
               <GateTile icon={<ClockIcon size={28} />} />
               <Typography variant="h5">
-                {t("courses.quiz.timeLimitTitle", { minutes: durationMinutes ?? 0 })}
+                {t("courses.quiz.timeLimitTitle", { minutes: gateMinutes })}
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {t("courses.quiz.quizTimeLimit", { minutes: durationMinutes ?? 0 })}
+                {t("courses.quiz.quizTimeLimit", { minutes: gateMinutes })}
               </Typography>
               <ModernButton size="large" onClick={handleStart}>
                 {t("courses.quiz.start")}

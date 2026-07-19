@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import QuizQuestionItem, {
   chartPartsFrom,
   initialChartParts,
   normalizeData,
+  normalizeGroupChildren,
   publicChart,
   unansweredKey,
   type QResult,
@@ -427,5 +428,232 @@ describe("QuizQuestionItem — pure helper branch arms", () => {
       "qg::cs": ["opt"],
     };
     expect(unansweredKey(q, complete)).toBeNull();
+  });
+
+  it("normalizeGroupChildren returns [] for undefined children (no GROUP data yet)", () => {
+    expect(normalizeGroupChildren(undefined)).toEqual([]);
+  });
+
+  it("initialChartParts: AREA without xLabels falls back to a single point", () => {
+    const area = initialChartParts({
+      kind: "AREA",
+      partCount: 1,
+      tasks: { values: true, labels: false },
+      initial: "even",
+    } as never);
+    expect(area[0].values).toHaveLength(1);
+  });
+
+  it("chartPartsFrom: covers missing/malformed/well-formed selected entries per part", () => {
+    const pub = {
+      kind: "BAR",
+      partCount: 3,
+      tasks: { values: true, labels: false },
+      initial: "even",
+    } as never;
+    const parts = chartPartsFrom(pub, [
+      JSON.stringify({ label: "A", values: [10] }), // parsed truthy, label truthy, values truthy
+      JSON.stringify({ label: null, values: [] }), // parsed truthy, label null, values empty → falls back
+      // index 2 omitted entirely → selected[2] is undefined → parsed stays null
+    ]);
+    const init = initialChartParts(pub);
+    expect(parts[0]).toEqual({ label: "A", values: [10] });
+    expect(parts[1].label).toBeNull();
+    // Empty `values` on the parsed part falls back to the initial part's values.
+    expect(parts[1].values).toEqual(init[1].values);
+    expect(parts[2]).toEqual(init[2]);
+  });
+
+  it("unansweredKey CLASSIFICATION: a data-less classification never blocks; a fully-placed one doesn't either", () => {
+    const noData: Question = {
+      id: "qc",
+      prompt: "sort",
+      type: "CLASSIFICATION",
+      points: 1,
+      options: [],
+      data: null,
+    };
+    expect(unansweredKey(noData, {})).toBeNull();
+
+    const q: Question = {
+      id: "qc2",
+      prompt: "sort",
+      type: "CLASSIFICATION",
+      points: 1,
+      options: [],
+      data: {
+        classification: {
+          categories: [{ id: "cat1", label: "Category 1" }],
+          cards: [{ id: "card1", text: "Card A" }],
+        },
+      },
+    };
+    expect(
+      unansweredKey(q, { qc2: [JSON.stringify({ card: "card1", cat: "cat1" })] }),
+    ).toBeNull();
+  });
+
+  it("unansweredKey GROUP: a MATCHING child with fewer sub-answers than lefts hits the per-index fallback", () => {
+    const q = {
+      id: "qg3",
+      prompt: "group",
+      type: "GROUP",
+      points: 1,
+      options: [],
+      data: {
+        group: {
+          children: [
+            { id: "cm", type: "MATCHING", prompt: "m", points: 1, payload: { lefts: ["L1", "L2"] } },
+          ],
+        },
+      },
+    } as unknown as Question;
+    // Only one of two lefts has a sub-answer → index 1 is undefined (fallback
+    // "" branch) while index 0 is defined (non-fallback branch) — one call
+    // exercises both arms of `sub[i] ?? ""`.
+    expect(unansweredKey(q, { "qg3::cm": ["R1"] })).toBe("courses.quiz.unansweredError");
+    expect(unansweredKey(q, { "qg3::cm": ["R1", "R2"] })).toBeNull();
+  });
+
+  it("unansweredKey GROUP: children missing their payload sub-fields fall back to empty/zero", () => {
+    const q = {
+      id: "qg2",
+      prompt: "group",
+      type: "GROUP",
+      points: 3,
+      options: [],
+      data: {
+        group: {
+          children: [
+            // No blankCount → falls back to 0 blanks → trivially "done".
+            { id: "cf", type: "FILL_BLANK", prompt: "f", points: 1, payload: {} },
+            // No lefts → falls back to [] → trivially "done".
+            { id: "cm", type: "MATCHING", prompt: "m", points: 1, payload: {} },
+            // No classification → total falls back to 0 → trivially "done".
+            { id: "cc", type: "CLASSIFICATION", prompt: "c", points: 1, payload: {} },
+          ],
+        },
+      },
+    } as unknown as Question;
+    // Every child is vacuously complete (0-length requirements) → no error.
+    expect(unansweredKey(q, {})).toBeNull();
+  });
+});
+
+describe("QuizQuestionItem — CHART edge renders (PIE builder branch arms + missing data)", () => {
+  it("PIE builder: no labelChips falls back to [] and a non-empty selected maps through parseChartAnswerPart", () => {
+    const q: Question = {
+      id: "q1",
+      prompt: "Pie",
+      type: "CHART",
+      points: 2,
+      options: [],
+      data: {
+        chart: {
+          kind: "PIE",
+          tasks: { values: true, labels: true },
+          step: 1,
+          partCount: 2,
+          // no labelChips
+        } as never,
+      },
+    };
+    const selected = [
+      JSON.stringify({ label: "Slice A", values: [10] }), // parsed truthy, label + values truthy
+      "", // malformed → parseChartAnswerPart returns null → p?.label/p?.values both undefined
+    ];
+    const setWhole = vi.fn();
+    const { container, getAllByRole } = renderWithProviders(
+      <QuizQuestionItem {...baseProps(q, { selected, setWhole })} />,
+    );
+    expect(container.querySelector("svg")).toBeTruthy();
+    // Drive the PieBuilder's slider to exercise its onChange → setWhole wiring.
+    const sliders = getAllByRole("slider");
+    fireEvent.change(sliders[0], { target: { value: 55 } });
+    expect(setWhole).toHaveBeenCalled();
+  });
+
+  it("MATCHING: tap-to-connect a pair calls setIndexed via the shared onSet wiring", () => {
+    // jsdom has no layout engine (elementFromPoint returns null by default),
+    // which lands every tap on the "tap on the start dot" path — see
+    // MatchingField.test.tsx for the documented pattern this mirrors.
+    document.elementFromPoint = vi.fn(() => null);
+    const setIndexed = vi.fn();
+    const q: Question = {
+      id: "q1",
+      prompt: "Match",
+      type: "MATCHING",
+      points: 2,
+      options: [],
+      data: { lefts: ["Left A"], rights: ["Right A"], leftsMedia: [null], rightsMedia: [null] },
+    };
+    const { container } = renderWithProviders(
+      <QuizQuestionItem {...baseProps(q, { setIndexed })} />,
+    );
+    const leftDot = container.querySelector('[data-dot="L-0"]')!;
+    const rightDot = container.querySelector('[data-dot="R-0"]')!;
+    fireEvent.pointerDown(leftDot, { clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(leftDot, { clientX: 10, clientY: 10 });
+    fireEvent.pointerDown(rightDot, { clientX: 10, clientY: 10 });
+    fireEvent.pointerUp(rightDot, { clientX: 10, clientY: 10 });
+    expect(setIndexed).toHaveBeenCalledWith(q, 0, "Right A");
+  });
+
+  it("CLASSIFICATION with no data.classification renders nothing (no crash)", () => {
+    const q: Question = {
+      id: "q1",
+      prompt: "Sort",
+      type: "CLASSIFICATION",
+      points: 1,
+      options: [],
+      data: null,
+    };
+    const { container } = renderWithProviders(<QuizQuestionItem {...baseProps(q)} />);
+    expect(container.querySelector(".MuiPaper-root")).toBeTruthy(); // renders without throwing
+  });
+
+  it("GROUP with no data.group renders nothing (no crash)", () => {
+    const q: Question = {
+      id: "q1",
+      prompt: "Group",
+      type: "GROUP",
+      points: 1,
+      options: [],
+      data: null,
+    };
+    const { container } = renderWithProviders(<QuizQuestionItem {...baseProps(q)} />);
+    expect(container.querySelector(".MuiPaper-root")).toBeTruthy(); // the question card itself still renders
+  });
+});
+
+describe("QuizQuestionItem — TRUE_FALSE review: statements marked FALSE (accurate + inaccurate)", () => {
+  it("marks a false-pick accurate when the key says false, and inaccurate when the key says true", () => {
+    const q: Question = {
+      id: "q1",
+      prompt: "T/F statements",
+      type: "TRUE_FALSE",
+      points: 2,
+      options: [
+        { id: "o1", text: "Statement one" }, // key: TRUE — learner said false → inaccurate
+        { id: "o2", text: "Statement two" }, // key: FALSE — learner said false → accurate
+      ],
+    };
+    const r: QResult = {
+      questionId: "q1",
+      correct: false,
+      correctOptionIds: ["o1"], // o1 is the only TRUE statement per the key
+      explanation: null,
+    };
+    renderWithProviders(
+      <QuizQuestionItem
+        {...baseProps(q, {
+          r,
+          selected: ["o1:false", "o2:false"],
+          result: { score: 50, passed: false, passingScore: 70, results: [] },
+        })}
+      />,
+    );
+    expect(screen.getByText("courses.quiz.accurate")).toBeInTheDocument();
+    expect(screen.getByText("courses.quiz.inaccurate")).toBeInTheDocument();
   });
 });

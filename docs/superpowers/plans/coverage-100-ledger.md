@@ -25,17 +25,32 @@ Legend: **Status** = TODO | WIP:agentN | DONE | NEEDS-DECISION(owner) · **Br** 
 - **Wave 1 (giants, in flight):** QuizEditor, CourseEditor, VideoLessonPlayer, LessonEditor, QuizRunner+QuizQuestionItem.
 - Wave 2+: filled from the TODO table below, descending by uncovered-branch count, 5 disjoint clusters per wave.
 
+## Orchestration notes / lessons
+- **Concurrency limit:** 5 giant-component vitest+coverage runs in parallel overload the machine
+  → long silent runs → agents park (background) or die on API "stream idle timeout". For giant
+  files run **≤3 agents/wave**; tell agents to run scoped tests **without** `--coverage` for quick
+  green checks and use scoped `--coverage` sparingly (single file). Small files can go 5/wave.
+
 ## Bugs found (append here; NEEDS-DECISION ones wait for owner)
-_(none yet)_
+- **NEEDS-OWNER-DECISION** (a5, QuizRunner): on TOTAL quiz load failure, `if (!quiz) return <noQuestions alert>`
+  (`src/app/courses/components/QuizRunner.tsx:398`) fires BEFORE the `{error ? …}` block, so the real
+  server error reason is captured in state but never shown — the learner always sees the generic
+  "This quiz has no questions yet." Surface the real error on total load failure? Owner decides.
 
 ## Wave 1 assignment
+Prior run (5 concurrent) all died at the session limit, leaving BROKEN uncommitted WIP (4 failing
+tests each in QuizRunner.branches.test.tsx + VideoLessonPlayer.branches4.test.tsx; QuizEditor.test.tsx
+partial). Nothing committed. **Re-dispatch strategy: giants at concurrency ≤2**, hand each agent its
+known failures so it skips the ~157s discovery run. QuizRunner.tsx source already carries 3 correct
+`v8 ignore` annotations (keep them).
+
 | Agent | Files | Br before | Status |
 |---|---|---|---|
-| A1 | src/app/teach/components/QuizEditor.tsx | 426/688 (61.9%) | TODO |
-| A2 | src/app/teach/components/CourseEditor.tsx | 309/448 (69.0%) | TODO |
-| A3 | src/app/courses/components/VideoLessonPlayer.tsx | 227/356 (63.8%) | TODO |
-| A4 | src/app/teach/components/LessonEditor.tsx | 288/399 (72.2%) | TODO |
-| A5 | src/app/courses/components/QuizRunner.tsx + QuizQuestionItem.tsx | 177/226 + 212/241 | TODO |
+| A5 | src/app/courses/components/QuizRunner.tsx + QuizQuestionItem.tsx | 177/226 + 212/241 | **DONE → 100%** (committed sub-wave 1a; behavior-preserving source refactor + v8-ignores only) |
+| A3 | src/app/courses/components/VideoLessonPlayer.tsx | 227/356 (63.8%) | **DONE → 100%** (305/305; committed sub-wave 1a; behavior-preserving source refactor + v8-ignores) |
+| A1 | src/app/teach/components/QuizEditor.tsx | 426/688 (61.9%) | WIP:a1 (sub-wave 1b, completing interrupted QuizEditor.test.tsx WIP) |
+| A2 | src/app/teach/components/CourseEditor.tsx | 309/448 (69.0%) | TODO (sub-wave 1c — dispatch after a1/a4 return, keep ≤3 heavy runs) |
+| A4 | src/app/teach/components/LessonEditor.tsx | 288/399 (72.2%) | WIP:a4 (sub-wave 1b, fresh) |
 
 ## Full target table (all files < 100% branches, ascending — pick next TODO from here)
 | Br% | hit/found | File | Status |

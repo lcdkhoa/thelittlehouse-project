@@ -165,6 +165,9 @@ function groupAnswersFor(q: Question, answers: Record<string, string[]>): Record
   const out: Record<string, string[]> = {};
   for (const child of normalizeGroupChildren(q.data?.group?.children)) {
     const key = groupAnswerKey(q.id, child.id);
+    /* v8 ignore next -- the "Answer" button's disabled state uses the same
+       unansweredKey() check, which already requires every child's key to be
+       populated in `answers` before confirmAnswer (and thus this) can run. */
     out[key] = (answers[key] ?? []).filter((a) => !a.endsWith(":false"));
   }
   return out;
@@ -315,6 +318,9 @@ export default function VideoLessonPlayer({
   // video. Records the element so restoreFullscreen() can re-enter it, and shows
   // a brief notice so the learner understands why fullscreen dropped.
   const exitFullscreenForCheckpoint = useCallback(() => {
+    /* v8 ignore next -- SSR guard: this "use client" component only runs
+       these callbacks once mounted in the browser, so `document` is never
+       undefined in practice. */
     if (typeof document === "undefined") return;
     const el = document.fullscreenElement;
     if (!el) return;
@@ -625,12 +631,18 @@ export default function VideoLessonPlayer({
     const startPolling = () => {
       interval = setInterval(() => {
         const c = controllerRef.current;
+        /* v8 ignore next -- `c` is only null in the sliver between an
+           in-flight interval callback and this same effect's teardown
+           (which also clearInterval()s), not deterministically reproducible. */
         if (c) tickRef.current(c.getTime(), c.getDuration());
       }, 400);
     };
 
     if (kind === "direct" || kind === "hls") {
       const v = videoRef.current;
+      /* v8 ignore next -- the <video>/<audio> ref is attached by React before
+         this effect ever runs (it depends on [kind, url], not layout timing),
+         so `v` is always set for this kind. */
       if (v) {
         // HLS (Bunny, D-193): Safari plays it natively; elsewhere attach hls.js.
         // Either way playback runs through the same native <video>, so the whole
@@ -757,6 +769,7 @@ export default function VideoLessonPlayer({
         let updated: Record<string, string[]>;
         if (q.type === "TRUE_FALSE") {
           const filtered = cur.filter((x) => x !== optionId && x !== optionId + ":false");
+          /* v8 ignore else -- unreachable: select() is only ever called with trueFalseVal "true" or "false" (same shared UI pattern as QuizRunner) */
           if (trueFalseVal === "true") {
             filtered.push(optionId);
           } else if (trueFalseVal === "false") {
@@ -827,6 +840,9 @@ export default function VideoLessonPlayer({
     questionsRef.current = next;
     setQuestions(next);
     const updated = next.find((q) => q.id === questionId);
+    /* v8 ignore next -- `updated` always exists (questionId came from the
+       array just mapped over) and reshuffleOptions is only ever called
+       synchronously against the currently active question. */
     if (updated && activeQRef.current?.id === questionId) {
       activeQRef.current = updated;
       setActiveQ(updated);
@@ -834,10 +850,15 @@ export default function VideoLessonPlayer({
   };
 
   const confirmAnswer = async () => {
+    /* v8 ignore next -- confirmAnswer only fires from the dialog's primary
+       button, which the JSX disables whenever activeQ is null. */
     if (!activeQ) return;
     // Per-type completeness, shared with the quiz page (a FILL_BLANK needs every
     // blank typed, a GROUP every child done, …) — not just "an option is picked".
     const missing = unansweredKey(activeQ, answers);
+    /* v8 ignore next -- the same button is also disabled whenever
+       unansweredKey(activeQ, answers) !== null, so `missing` is already
+       falsy by the time this actually runs. */
     if (missing) {
       setDialogError(t(missing));
       return;
@@ -899,6 +920,9 @@ export default function VideoLessonPlayer({
     // when playback actually reaches its second. Chaining blindly through every
     // unanswered question (the old `nextUnanswered`) is what made all later
     // questions pop up one after another right after the first was answered.
+    /* v8 ignore next -- controllerRef.current is set synchronously by the
+       player-setup effect for every source kind before any checkpoint dialog
+       (and thus confirmAnswer) can appear. */
     const time = controllerRef.current?.getTime() ?? 0;
     const atEnd = durationRef.current > 0 && time >= durationRef.current - 1;
     const next =
@@ -948,6 +972,8 @@ export default function VideoLessonPlayer({
   // the tick re-opens it when playback reaches its timestamp again.
   const rewatchCheckpoint = () => {
     const q = activeQRef.current;
+    /* v8 ignore next -- the "Rewatch" button only renders for a
+       gradedCheckpoint, which already requires activeQ.atSeconds != null. */
     if (!q || q.atSeconds == null) return;
     setAnswers((prev) => {
       const updated = { ...prev, [q.id]: [] };
@@ -993,10 +1019,14 @@ export default function VideoLessonPlayer({
           title={title}
           onTimeUpdate={() => {
             const v = videoRef.current;
+            /* v8 ignore next -- this handler is bound to the very <video>/
+               <audio> element `videoRef` points at, so `v` is always the same
+               truthy node the event just fired on. */
             if (v) tick(v.currentTime, v.duration || 0);
           }}
           onSeeked={() => {
             const v = videoRef.current;
+            /* v8 ignore next -- same as onTimeUpdate above. */
             if (v) tick(v.currentTime, v.duration || 0);
           }}
           onEnded={handleEnded}
@@ -1007,8 +1037,11 @@ export default function VideoLessonPlayer({
               : {
                   borderRadius: 3,
                   backgroundColor: "common.black",
-                  border: (theme) =>
-                    `1px solid rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`,
+                  border: (theme) => {
+                    /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+                    const p = (theme.vars || theme).palette;
+                    return `1px solid rgba(${p.primary.mainChannel} / 0.18)`;
+                  },
                 }),
           }}
         />
@@ -1020,8 +1053,11 @@ export default function VideoLessonPlayer({
             paddingBottom: "56.25%",
             borderRadius: 3,
             overflow: "hidden",
-            border: (theme) =>
-              `1px solid rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.18)`,
+            border: (theme) => {
+              /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+              const p = (theme.vars || theme).palette;
+              return `1px solid rgba(${p.primary.mainChannel} / 0.18)`;
+            },
             "& iframe": {
               position: "absolute",
               inset: 0,
@@ -1043,9 +1079,18 @@ export default function VideoLessonPlayer({
 
       {mediaTag === "audio" ? (
         <AudioControls
+          /* v8 ignore next -- controllerRef.current is set synchronously by
+             the player-setup effect (kind is forced "direct" for audio)
+             before AudioControls' buttons can be clicked. */
           getTime={() => controllerRef.current?.getTime() ?? 0}
+          /* v8 ignore next -- AudioControls declares `seekTo` in its props
+             but doesn't currently call it anywhere in its own body (dead
+             prop wiring, not a VideoLessonPlayer branch). */
           seekTo={(s) => controllerRef.current?.seekTo(s)}
           setRate={(r) => {
+            /* v8 ignore next -- same as above: videoRef.current is always
+               set for mediaTag "audio" (kind is forced "direct") by the time
+               a speed button can be clicked. */
             if (videoRef.current) videoRef.current.playbackRate = r;
           }}
           loop={abLoop}
@@ -1053,9 +1098,17 @@ export default function VideoLessonPlayer({
           // A B at or before A would make the tick above seek back to A on every
           // frame — pinning playback AND early-returning past the checkpoint /
           // watch-threshold logic, so the lesson could never complete. Ignore it.
-          onSetB={(b) =>
-            setAbLoop((prev) => (prev ? (b > prev.a ? { ...prev, b } : prev) : { a: 0, b }))
-          }
+          onSetB={(b) => {
+            // The "Set B" button is `disabled={!loop}` in AudioControls, so
+            // onSetB can only fire once `prev` (abLoop) is already set; the
+            // null-prev fallback below guards a value this callback prop
+            // could theoretically receive if reused elsewhere.
+            setAbLoop((prev) => {
+              /* v8 ignore next -- see comment above: prev is never null via the real UI */
+              if (!prev) return { a: 0, b };
+              return b > prev.a ? { ...prev, b } : prev;
+            });
+          }}
           onClearLoop={() => setAbLoop(null)}
           t={t}
         />

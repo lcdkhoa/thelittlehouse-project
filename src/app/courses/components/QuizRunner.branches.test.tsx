@@ -1,12 +1,18 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
-import { QuizTimerProvider } from "@/contexts/QuizTimerContext";
+import { QuizTimerProvider, useQuizTimer } from "@/contexts/QuizTimerContext";
 import QuizRunner from "./QuizRunner";
 
+const routerMock = vi.hoisted(() => ({
+  push: vi.fn(),
+  replace: vi.fn(),
+  refresh: vi.fn(),
+  back: vi.fn(),
+}));
 vi.mock("nextjs-toploader/app", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+  useRouter: () => routerMock,
 }));
 
 const authState = vi.hoisted(() => ({
@@ -80,6 +86,10 @@ beforeEach(() => {
   localStorage.clear();
   authState.user = { id: "u1", email: "student@example.com", name: "Student", role: "student" };
   limitMock.value = 3;
+  routerMock.push.mockClear();
+  routerMock.replace.mockClear();
+  routerMock.refresh.mockClear();
+  routerMock.back.mockClear();
 });
 
 afterEach(() => {
@@ -168,6 +178,37 @@ describe("QuizRunner — multiple choice + result feedback", () => {
     await user.click(await screen.findByText("Option A"));
     await user.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Submit blew up")).toBeInTheDocument();
+  });
+});
+
+describe("QuizRunner — per-question result lookup", () => {
+  it("resultFor locates this question's grading detail in a non-empty results array", async () => {
+    // Every other test's submit mock uses `results: []`, which never exercises
+    // resultFor's `.find()` predicate. A real per-question result here does.
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: {
+          score: 100,
+          passed: true,
+          passingScore: 70,
+          results: [
+            {
+              questionId: "q1",
+              correct: true,
+              correctOptionIds: ["o1"],
+              explanation: null,
+            },
+          ],
+        },
+      }),
+    });
+    renderRunner();
+    fireEvent.click(await screen.findByText("Option A"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+    expect(screen.getByText("Correct")).toBeInTheDocument();
   });
 });
 
@@ -292,5 +333,605 @@ describe("QuizRunner — exam retake + start error", () => {
     renderRunner();
     await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
     expect(await screen.findByText("Cannot start")).toBeInTheDocument();
+  });
+});
+
+/** Surfaces the shared quiz-timer state (no student-only in-body clock exists). */
+function TimerProbe() {
+  const { isActive, isStarted } = useQuizTimer();
+  return <div>{`timer:active=${isActive} started=${isStarted}`}</div>;
+}
+
+function trueFalseQuiz(overrides: Record<string, unknown> = {}) {
+  return {
+    passingScore: 70,
+    questions: [
+      {
+        id: "qtf",
+        prompt: "True or false",
+        type: "TRUE_FALSE",
+        points: 1,
+        options: [{ id: "o1", text: "Statement 1" }],
+      },
+    ],
+    userProgress: null,
+    ...overrides,
+  };
+}
+
+function fillBlankAndClassificationQuiz(overrides: Record<string, unknown> = {}) {
+  return {
+    passingScore: 70,
+    questions: [
+      {
+        id: "qfb",
+        prompt: "Có <1> học sinh",
+        type: "FILL_BLANK",
+        points: 1,
+        options: [],
+        data: { blankCount: 1, mathBlanks: [false] },
+      },
+      {
+        id: "qcl",
+        prompt: "Sort the card",
+        type: "CLASSIFICATION",
+        points: 1,
+        options: [],
+        data: {
+          classification: {
+            categories: [{ id: "cat1", label: "Category 1" }],
+            cards: [{ id: "card1", text: "Card A" }],
+          },
+        },
+      },
+    ],
+    userProgress: null,
+    ...overrides,
+  };
+}
+
+function chartQuiz(overrides: Record<string, unknown> = {}) {
+  return {
+    passingScore: 70,
+    questions: [
+      {
+        id: "qc",
+        prompt: "Build the bar",
+        type: "CHART",
+        points: 1,
+        options: [],
+        data: {
+          chart: {
+            kind: "BAR",
+            tasks: { values: true, labels: false },
+            step: 1,
+            initial: "equal",
+            partCount: 1,
+            fixedLabels: ["Part A"],
+          },
+        },
+      },
+    ],
+    userProgress: null,
+    ...overrides,
+  };
+}
+
+describe("QuizRunner — proctoring studentName/studentEmail fallbacks + preview forces no proctor", () => {
+  const proctoredQuiz = () =>
+    choiceQuiz("SINGLE_CHOICE", {
+      proctor: { enabled: true, awayGraceSeconds: 60, pledgeText: "I pledge" },
+    });
+
+  function fireCopyWithSelection(el: Element, setData: (k: string, v: string) => void) {
+    const originalGetSelection = window.getSelection;
+    window.getSelection = () => ({ toString: () => "copied text" }) as unknown as Selection;
+    const event = new Event("copy", { bubbles: true, cancelable: true }) as unknown as ClipboardEvent;
+    Object.defineProperty(event, "clipboardData", { value: { setData, getData: vi.fn() } });
+    fireEvent(el, event);
+    window.getSelection = originalGetSelection;
+  }
+
+  it("falls back studentName to email when the user has no name", async () => {
+    authState.user = { id: "u1", email: "student@example.com", name: undefined as never, role: "student" };
+    mockFetchSequence({ "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }) });
+    renderRunner();
+    await screen.findByText("Option A");
+    const setData = vi.fn();
+    fireCopyWithSelection(screen.getByText("Option A"), setData);
+    expect(setData).toHaveBeenCalled();
+    const poisoned = setData.mock.calls[0][1] as string;
+    // studentName fell back to email (no name on the user object).
+    expect(poisoned).toContain("student@example.com");
+  });
+
+  it("falls back both studentName and studentEmail to empty when the user has neither", async () => {
+    authState.user = { id: "u1", email: undefined as never, name: undefined as never, role: "student" };
+    mockFetchSequence({ "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }) });
+    renderRunner();
+    await screen.findByText("Option A");
+    const setData = vi.fn();
+    fireCopyWithSelection(screen.getByText("Option A"), setData);
+    expect(setData).toHaveBeenCalled();
+    const poisoned = setData.mock.calls[0][1] as string;
+    // Header format is "⚠️ [... — <name> · <email> · <stamp>]" — both empty, no crash.
+    expect(poisoned).toContain(" ·  · ");
+  });
+
+  it("preview mode forces proctoring off even when the quiz has a proctor policy", async () => {
+    mockFetchSequence({ "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }) });
+    renderRunner({ preview: true });
+    await screen.findByText("Option A");
+    expect(
+      screen.queryByText(
+        "This quiz is proctored: time away from the screen and copy actions are recorded.",
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("QuizRunner — TRUE_FALSE real select flow (filter true/false)", () => {
+  it("switching a statement from true to false updates the submitted answer", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: trueFalseQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner();
+    await screen.findByText("Statement 1");
+    const radios = screen.getAllByRole("radio");
+    fireEvent.click(radios[0]); // "true"
+    fireEvent.click(radios[1]); // "false" — should replace, not add to, the true pick
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+    const submitCall = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => String(url).includes("/quiz/submit"));
+    const body = JSON.parse((submitCall![1] as RequestInit).body as string);
+    // Grading treats TRUE_FALSE as a choice type (presence = "true"); the
+    // ":false" tag is client-side-only bookkeeping and is stripped before the
+    // submit payload is built, so a "false" pick submits as an empty array.
+    expect(body.answers.qtf).toEqual([]);
+  });
+
+  it("filters an unrelated statement's answer out untouched when toggling a different statement (2-statement question)", async () => {
+    const twoStatementQuiz = {
+      passingScore: 70,
+      questions: [
+        {
+          id: "qtf",
+          prompt: "True or false",
+          type: "TRUE_FALSE",
+          points: 1,
+          options: [
+            { id: "o1", text: "Statement 1" },
+            { id: "o2", text: "Statement 2" },
+          ],
+        },
+      ],
+      userProgress: null,
+    };
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: twoStatementQuiz }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner();
+    await screen.findByText("Statement 1");
+    const radios = screen.getAllByRole("radio"); // [s1-true, s1-false, s2-true, s2-false]
+    fireEvent.click(radios[0]); // statement 1 → true
+    fireEvent.click(radios[1]); // statement 1 → false (self-transition, filter removes its own prior entry)
+    fireEvent.click(radios[2]); // statement 2 → true (filter must pass over statement 1's unrelated entry untouched)
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+    const submitCall = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => String(url).includes("/quiz/submit"));
+    const body = JSON.parse((submitCall![1] as RequestInit).body as string);
+    // Statement 1 marked false → stripped; statement 2 marked true → kept.
+    expect(body.answers.qtf).toEqual(["o2"]);
+  });
+});
+
+describe("QuizRunner — real setIndexed/setByKey flow (FILL_BLANK + CLASSIFICATION)", () => {
+  it("non-timed quiz: typing/classifying doesn't persist to localStorage (isActive=false)", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: fillBlankAndClassificationQuiz(),
+      }),
+    });
+    renderRunner();
+    await screen.findByLabelText("blank 1");
+    fireEvent.change(screen.getByLabelText("blank 1"), { target: { value: "30" } });
+    fireEvent.click(screen.getByText("Card A"));
+    fireEvent.click(screen.getByText("Category 1"));
+    expect(localStorage.getItem("quiz_answers_lesson1")).toBeNull();
+  });
+
+  it("timed + started quiz: typing/classifying persists to localStorage (isActive=true)", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: fillBlankAndClassificationQuiz(),
+      }),
+    });
+    renderRunner({ durationMinutes: 5 });
+    fireEvent.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    await screen.findByLabelText("blank 1");
+    fireEvent.change(screen.getByLabelText("blank 1"), { target: { value: "30" } });
+    fireEvent.click(screen.getByText("Card A"));
+    fireEvent.click(screen.getByText("Category 1"));
+    await waitFor(() =>
+      expect(localStorage.getItem("quiz_answers_lesson1")).toContain("30"),
+    );
+    expect(localStorage.getItem("quiz_answers_lesson1")).toContain("card1");
+  });
+});
+
+describe("QuizRunner — CHART submit serialization", () => {
+  it("serializes the untouched chart's initial parts when the learner never touched it", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: chartQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner();
+    await screen.findByText("Build the bar");
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+    const submitCall = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => String(url).includes("/quiz/submit"));
+    const body = JSON.parse((submitCall![1] as RequestInit).body as string);
+    expect(body.answers.qc).toHaveLength(1);
+    const part = JSON.parse(body.answers.qc[0]);
+    expect(part.label).toBe("Part A");
+  });
+
+  it("keeps the learner's own entered value instead of re-serializing", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: chartQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner();
+    // "Part A" labels both the SVG slider handle and the numeric spinbutton —
+    // scope to the input specifically.
+    const input = await screen.findByRole("spinbutton", { name: "Part A" });
+    fireEvent.change(input, { target: { value: "70" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+    const submitCall = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => String(url).includes("/quiz/submit"));
+    const body = JSON.parse((submitCall![1] as RequestInit).body as string);
+    const part = JSON.parse(body.answers.qc[0]);
+    expect(part.values).toEqual([70]);
+  });
+
+  it("skips serialization for a CHART question missing its chart payload (no crash)", async () => {
+    const quiz = chartQuiz();
+    (quiz.questions[0].data as { chart: unknown }).chart = null as never;
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: quiz }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner();
+    await screen.findByText("Build the bar");
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(await screen.findByText("100%")).toBeInTheDocument();
+  });
+});
+
+describe("QuizRunner — proctored submit collects signals", () => {
+  it("includes proctoring signals in the submitted payload", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: choiceQuiz("SINGLE_CHOICE", {
+          proctor: { enabled: true, awayGraceSeconds: 60, pledgeText: "I pledge" },
+        }),
+      }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    const user = userEvent.setup();
+    renderRunner();
+    await user.click(await screen.findByText("Option A"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+    const submitCall = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => String(url).includes("/quiz/submit"));
+    const body = JSON.parse((submitCall![1] as RequestInit).body as string);
+    expect(body.integrity).toBeDefined();
+    expect(body.questionTimes).toBeDefined();
+  });
+
+  it("tracks per-question time via the proctored focus/pointerdown handlers", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: choiceQuiz("SINGLE_CHOICE", {
+          proctor: { enabled: true, awayGraceSeconds: 60, pledgeText: "I pledge" },
+        }),
+      }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner();
+    await screen.findByText("Option A");
+    fireEvent.focus(screen.getByText("Option A"));
+    fireEvent.pointerDown(screen.getByText("Option A"));
+    fireEvent.click(screen.getByText("Option A"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+    const submitCall = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => String(url).includes("/quiz/submit"));
+    const body = JSON.parse((submitCall![1] as RequestInit).body as string);
+    expect(Object.keys(body.questionTimes)).toContain("q1");
+  });
+});
+
+describe("QuizRunner — preview submit (teacher preview)", () => {
+  it("posts ?preview=1 and does not refresh the router", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 100, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner({ preview: true });
+    fireEvent.click(await screen.findByText("Option A"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    await screen.findByText("100%");
+    const submitCall = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => String(url).includes("/quiz/submit"));
+    expect(String(submitCall![0])).toContain("?preview=1");
+    expect(routerMock.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe("QuizRunner — submit error edge cases", () => {
+  it("falls back to the generic submit-error message when the server sends none", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({ __notOk: true, success: false }),
+    });
+    renderRunner();
+    fireEvent.click(await screen.findByText("Option A"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(await screen.findByText("Submission failed.")).toBeInTheDocument();
+  });
+
+  it("falls back to the generic short message when submit rejects with a non-Error", async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+      if (method === "POST" && url.includes("/quiz/submit")) {
+        throw "boom";
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+        clone() {
+          return this;
+        },
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+    renderRunner();
+    fireEvent.click(await screen.findByText("Option A"));
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(await screen.findByText("Submission error.")).toBeInTheDocument();
+  });
+});
+
+describe("QuizRunner — force auto-submit on timer expiry", () => {
+  it("auto-submits with an incomplete answer set when time already expired on mount", async () => {
+    // Simulate: the student started 10 minutes ago on a 5-minute quiz and comes
+    // back after time ran out. initTimer detects elapsed >= total → isExpired
+    // immediately, and registerSubmit auto-fires submit(saved, force=true),
+    // which must skip the "answer every question" validation.
+    const startedAt = Date.now() - 10 * 60 * 1000;
+    localStorage.setItem("quiz_start_lesson1", String(startedAt));
+    localStorage.setItem("quiz_answers_lesson1", JSON.stringify({})); // incomplete
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 0, passed: false, passingScore: 70, results: [] },
+      }),
+    });
+    renderRunner({ durationMinutes: 5 });
+    // No "please answer all questions" block — force bypassed validation.
+    expect(await screen.findByText("0%")).toBeInTheDocument();
+  });
+});
+
+describe("QuizRunner — load failure edge cases", () => {
+  it("shows the no-questions state when the quiz fails to load", async () => {
+    // NEEDS-OWNER-DECISION: the `if (!quiz) return <noQuestions alert>` early
+    // return (QuizRunner.tsx ~line 389) fires before the `{error ? ... }` block
+    // ever renders, so the actual server error message ("Not found" here) is
+    // captured in state but never shown to the learner — only the generic
+    // "no questions" copy is visible. Asserting the real rendered state.
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ __notOk: true, success: false, error: "Not found" }),
+    });
+    renderRunner();
+    expect(await screen.findByText("This quiz has no questions yet.")).toBeInTheDocument();
+    expect(screen.queryByText("Not found")).toBeNull();
+  });
+
+  it("falls back to the generic load-error message when load rejects with a non-Error", async () => {
+    // Same early-return gap as above: the derived error string ("Load error.")
+    // never reaches the DOM because `!quiz` short-circuits before the error
+    // Alert. Assert the actually-rendered no-questions fallback instead.
+    global.fetch = vi.fn(async () => {
+      throw "network down";
+    }) as unknown as typeof fetch;
+    renderRunner();
+    expect(await screen.findByText("This quiz has no questions yet.")).toBeInTheDocument();
+    expect(screen.queryByText("Load error.")).toBeNull();
+  });
+
+  it("falls back to the generic load-error message (still swallowed by the noQuestions gate) when the server sends a not-ok response with no error field", async () => {
+    // Covers the `json.error ?? t("courses.quiz.loadError")` fallback branch on
+    // the initial GET (distinct from submit's own fallback, already covered).
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ __notOk: true, success: false }),
+    });
+    renderRunner();
+    expect(await screen.findByText("This quiz has no questions yet.")).toBeInTheDocument();
+  });
+
+  it("falls back the completed score to 0 when userProgress.score is null", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: choiceQuiz("SINGLE_CHOICE", {
+          userProgress: { status: "COMPLETED", score: null, completedAt: "2026-01-01" },
+        }),
+      }),
+    });
+    renderRunner();
+    expect(await screen.findByText("0%")).toBeInTheDocument();
+  });
+
+  it("recovers from malformed localStorage answers instead of crashing", async () => {
+    localStorage.setItem("quiz_answers_lesson1", "{not valid json");
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+    });
+    renderRunner();
+    expect(await screen.findByText("Option A")).toBeInTheDocument();
+    expect(errSpy).toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+});
+
+describe("QuizRunner — client-side validation blocks an incomplete submit", () => {
+  it("shows the unanswered-question error and does not submit when nothing is selected", async () => {
+    const fetchMock = vi.fn(async () => {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+        clone() {
+          return this;
+        },
+      } as unknown as Response;
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    renderRunner();
+    await screen.findByText("Option A");
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(await screen.findByText("Please answer all questions.")).toBeInTheDocument();
+    // No submit call fired — only the GET load call happened.
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/quiz/submit"))).toBe(false);
+  });
+});
+
+describe("QuizRunner — unauthenticated visitor", () => {
+  it("clears any stale answers and shows the sign-in prompt instead of restoring localStorage", async () => {
+    localStorage.setItem("quiz_answers_lesson1", JSON.stringify({ q1: ["o1"] }));
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+    });
+    renderRunner({ isAuthenticated: false });
+    expect(await screen.findByText("Sign in to take the quiz and save your results.")).toBeInTheDocument();
+    await screen.findByText("Option A");
+    // Submit is disabled while unauthenticated (answers were cleared, not restored).
+    expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
+  });
+});
+
+describe("QuizRunner — exam start edge cases", () => {
+  it("falls back to the generic start-error message when the server sends none", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: choiceQuiz("SINGLE_CHOICE", { timeLimitSeconds: 120 }),
+      }),
+      "POST /api/lessons/lesson1/quiz/start": () => ({ __notOk: true, success: false }),
+    });
+    renderRunner();
+    fireEvent.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    expect(await screen.findByText("Submission failed.")).toBeInTheDocument();
+  });
+
+  it("falls back to the generic short message when start rejects with a non-Error", async () => {
+    global.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      const method = init?.method ?? "GET";
+      if (method === "POST" && url.includes("/quiz/start")) {
+        throw "boom";
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          success: true,
+          data: choiceQuiz("SINGLE_CHOICE", { timeLimitSeconds: 120 }),
+        }),
+        clone() {
+          return this;
+        },
+      } as unknown as Response;
+    }) as unknown as typeof fetch;
+    renderRunner();
+    fireEvent.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    expect(await screen.findByText("Submission error.")).toBeInTheDocument();
+  });
+
+  it("pool-only exam (no time limit): shows the generic exam-start copy and drives no timer", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: choiceQuiz("SINGLE_CHOICE", { poolSize: 5 }),
+      }),
+      "POST /api/lessons/lesson1/quiz/start": () => ({
+        success: true,
+        data: { attemptId: "att1", questions: choiceQuiz("SINGLE_CHOICE").questions },
+      }),
+    });
+    renderWithProviders(
+      <QuizTimerProvider>
+        <QuizRunner lessonId="lesson1" isAuthenticated={true} preview={false} />
+        <TimerProbe />
+      </QuizTimerProvider>,
+    );
+    expect(await screen.findByText("Ready to begin?")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Starting counts as one attempt. Your question set is drawn and ordered just for this attempt.",
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start Quiz" }));
+    expect(await screen.findByText("Option A")).toBeInTheDocument();
+    // No time limit was returned → startExamTimer never armed an active countdown
+    // (isActive stays false — the duration-less initTimer path, D-183's exam path).
+    expect(screen.getByText("timer:active=false started=true")).toBeInTheDocument();
   });
 });
