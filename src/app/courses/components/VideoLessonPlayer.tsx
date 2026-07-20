@@ -18,6 +18,7 @@ import QuizQuestionItem, {
   publicChart,
   unansweredKey,
   type Question,
+  type QResult,
 } from "./QuizQuestionItem";
 
 // Grace applied to the watch threshold so a "100%" target is actually reachable:
@@ -137,6 +138,14 @@ interface SubmitResult {
   score: number;
   passed: boolean;
   passingScore: number;
+  /**
+   * Per-question grading detail (owner directive, opt 3): `/quiz/submit`
+   * already returns this for VIDEO lessons — see the review section rendered
+   * below the score alert once the quiz is finalized. Empty for the
+   * already-passed-before branch (hydrated from GET /quiz's `userProgress`,
+   * which carries no per-question detail).
+   */
+  results: QResult[];
 }
 
 /** Stable empty array so the memoized item doesn't see a new `selected` each render. */
@@ -399,6 +408,7 @@ export default function VideoLessonPlayer({
               score: userProgress.score,
               passed: true,
               passingScore,
+              results: [],
             });
           }
         }
@@ -1140,6 +1150,35 @@ export default function VideoLessonPlayer({
             </Box>
           ) : null}
         </ModernAlert>
+      ) : null}
+
+      {/* Per-question review, revealed only once the quiz is finalized (owner
+          directive, opt 3) — the in-video checkpoint above deliberately never
+          shows the answer key mid-video. Reuses the SAME shared renderer as
+          the full-page QuizRunner's post-submit review (`r` + `result` set,
+          `disabled`), so every question type's answer key (fill-blank accepted
+          answers, matching pairs, chart/classification key, group children)
+          renders identically here. */}
+      {result && result.results.length > 0 ? (
+        <Stack spacing={2} sx={{ mt: 2 }}>
+          {questions.map((q, qi) => (
+            <QuizQuestionItem
+              key={q.id}
+              q={q}
+              qi={qi}
+              selected={answers[q.id] ?? EMPTY_ANSWERS}
+              r={result.results.find((x) => x.questionId === q.id)}
+              disabled
+              select={select}
+              setIndexed={setIndexed}
+              setWhole={setWhole}
+              setByKey={setByKey}
+              answers={answers}
+              t={t}
+              result={result}
+            />
+          ))}
+        </Stack>
       ) : null}
 
       {/* Checkpoint question — blocks until answered. */}
