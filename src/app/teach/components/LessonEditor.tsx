@@ -650,11 +650,44 @@ export default function LessonEditor({
     }
   };
 
+  /**
+   * The uploaded audio's real length in seconds, probed natively via a
+   * detached <audio> element (a plain progressive file — same technique as
+   * the live length-detection effect above, but a one-shot promise so it can
+   * gate the same upload PATCH as handleVideoChange's resolveVideoSeconds
+   * (BUG #7 fix: audio didn't persist its auto-duration on upload the way
+   * video does)).
+   */
+  const resolveAudioSeconds = (url: string): Promise<number | null> => {
+    return new Promise((resolve) => {
+      if (!url) {
+        resolve(null);
+        return;
+      }
+      const a = document.createElement("audio");
+      a.preload = "metadata";
+      a.onloadedmetadata = () => {
+        resolve(Number.isFinite(a.duration) ? a.duration : null);
+      };
+      a.onerror = () => {
+        resolve(null);
+      };
+      a.src = url;
+    });
+  };
+
   const handleAudioChange = async (newUrl: string) => {
     setAudioUrl(newUrl);
     setBusy(true);
     setError(null);
     try {
+      // Only probe when auto-duration is on — the manual path keeps using
+      // whatever the teacher already typed into `minutes`.
+      const durationSec = autoDuration && newUrl ? await resolveAudioSeconds(newUrl) : null;
+      // If auto-duration is on, persist the freshly computed minutes with this same PATCH.
+      const autoMin =
+        autoDuration && durationSec != null ? Math.max(1, Math.round(durationSec / 60)) : null;
+      if (autoMin != null) setMinutes(String(autoMin));
       const res = await fetch(`/api/lessons/${lesson.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -662,7 +695,7 @@ export default function LessonEditor({
           title,
           type,
           optional,
-          estimatedMinutes: minutes ? Number(minutes) : null,
+          estimatedMinutes: autoMin ?? (minutes ? Number(minutes) : null),
           audioUrl: newUrl || null,
           sectionId: sectionId || null,
           completionRule: rule,

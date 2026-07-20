@@ -475,6 +475,36 @@ describe("LessonEditor — direct audio native probing", () => {
     expect(() => probe.onerror?.(new Event("error"))).not.toThrow();
     spy.mockRestore();
   });
+
+  // BUG #7: unlike handleVideoChange (which resolves the real duration and
+  // persists it in the SAME upload PATCH), handleAudioChange used to PATCH
+  // estimatedMinutes straight from the (still-empty) `minutes` field, silently
+  // saving null for a brand-new auto-duration audio lesson.
+  it("BUG #7: probes the uploaded audio's duration and persists the auto minutes in the upload PATCH", async () => {
+    const fetchMock = okFetch();
+    const { created, spy } = spyCreateAudio();
+    renderEditor(lessonFixture({ type: "AUDIO", audioUrl: null, estimatedMinutes: null }));
+
+    await act(async () => {
+      mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/new.mp3", bunnyVideoId: null });
+    });
+
+    const probe = await waitFor(() => {
+      const p = created.find((e) => !document.body.contains(e));
+      if (!p) throw new Error("probe not created yet");
+      return p;
+    });
+    Object.defineProperty(probe, "duration", { value: 90, configurable: true });
+    act(() => probe.onloadedmetadata?.(new Event("loadedmetadata")));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
+    const body = JSON.parse((patch![1] as RequestInit).body as string);
+    expect(body.estimatedMinutes).toBe(2);
+    spy.mockRestore();
+  });
 });
 
 describe("LessonEditor — async cleanup races (unmount before fetch settles)", () => {
@@ -790,8 +820,16 @@ describe("LessonEditor — completion threshold persisted through media-change s
     expect(body.completionThreshold).toBe(75);
   });
 
-  it("handleAudioChange: carries a threshold-rule's completionThreshold into the PATCH, and omits estimatedMinutes when unset", async () => {
+  it("handleAudioChange: carries a threshold-rule's completionThreshold into the PATCH, and persists the probed auto-duration instead of omitting it (BUG #7)", async () => {
     const fetchMock = okFetch();
+    const created: HTMLAudioElement[] = [];
+    const orig = document.createElement.bind(document);
+    const spy = vi.spyOn(document, "createElement").mockImplementation(((tag: string) => {
+      const el = orig(tag);
+      if (tag === "audio") created.push(el as unknown as HTMLAudioElement);
+      return el;
+    }) as typeof document.createElement);
+
     renderEditor(lessonFixture({ type: "AUDIO", audioUrl: null, estimatedMinutes: null }));
     openDetails();
     const combos = screen.getAllByRole("combobox");
@@ -805,10 +843,22 @@ describe("LessonEditor — completion threshold persisted through media-change s
     await act(async () => {
       mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/new.mp3", bunnyVideoId: null });
     });
+    const probe = await waitFor(() => {
+      const p = created.find((e) => !document.body.contains(e));
+      if (!p) throw new Error("probe not created yet");
+      return p;
+    });
+    Object.defineProperty(probe, "duration", { value: 120, configurable: true });
+    act(() => probe.onloadedmetadata?.(new Event("loadedmetadata")));
+
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    const patch = fetchMock.mock.calls.find(
+      (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
+    );
+    const body = JSON.parse((patch![1] as RequestInit).body as string);
     expect(body.completionThreshold).toBe(60);
-    expect(body.estimatedMinutes).toBeNull();
+    expect(body.estimatedMinutes).toBe(2);
+    spy.mockRestore();
   });
 });
 
@@ -939,7 +989,10 @@ describe("LessonEditor — audio replace/remove", () => {
 
   it("selects a new audio file via the dialog's onSelect", async () => {
     const fetchMock = okFetch();
-    renderEditor(lessonFixture({ type: "AUDIO", audioUrl: null }));
+    // Auto-duration off (a non-null estimatedMinutes) so this test stays
+    // focused on `audioUrl` and doesn't need to mock the duration probe —
+    // that probing path has its own dedicated coverage (BUG #7 above).
+    renderEditor(lessonFixture({ type: "AUDIO", audioUrl: null, estimatedMinutes: 5 }));
     await act(async () => {
       mediaDialogProps.current!.onSelect({ url: "https://cdn.example.com/new.mp3", bunnyVideoId: null });
     });
