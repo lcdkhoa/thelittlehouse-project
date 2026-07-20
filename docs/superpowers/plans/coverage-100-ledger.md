@@ -45,6 +45,17 @@ at the limit mid-work on first dispatch; resumed from transcript in batches of �
 | b3 | teach/multimedia/MediaManager.tsx (39) + components/Media/MediaSourceDialog.tsx (16) | **DONE → both 100%** (145/145 + 101/101); 61 tests green, eslint clean; source = 6 v8-ignores + const-hoists (MediaManager, behavior-preserving), MediaSourceDialog test-only. No bugs. Pending commit. |
 Deferred to Wave 3: LessonPane (34), CertificateSettings (26), LiveSessionsPanel (24), ReadingAnnotator (21), + the long tail.
 
+## Wave 3 assignment (2026-07-20, ids c1..c5; cap 3 → batch c1/c2/c3 first, hold c4/c5). All have existing test files.
+Note: QuizEditor.tsx shows 88.98%/74-unc in the FULL run — that's the flaky-partial-execution under-count; it's committed at 94.49% (scoped) — SKIP, not a Wave-3 target.
+| Agent | Cluster (uncovered br) | Status |
+|---|---|---|
+| c1 | courses/components/LessonPane.tsx (34) + PlayerShell.tsx (16) | **DONE — green + eslint clean, committed.** Source = behavior-preserving v8-ignores only (theme.vars-always-set, scrollRef-always-attached). Orchestrator fixed 2 red PlayerShell tests the dying session left: (a) drawer-close asserted `queryByRole("presentation")` which survives the MUI close transition → now `waitForElementToBeRemoved(link)`; (b) quiz-countdown used `findByText` under fake timers (deadlock) + single big `advanceTimersByTime` (effect-rescheduled setTimeout only ticks once) → now sync `getByText` + one-second `tick()` loop, asserting 1/4→2/4→3/4 milestones + success/yellow/red colors. |
+| c2 | teach/components/CertificateSettings.tsx (26) + CertAnchorEditor.tsx (12) | **DONE — green + eslint clean, committed.** Source = 1 v8-ignore (submitRevoke `!revokeTarget` unreachable via UI). |
+| c3 | teach/components/classroom/LiveSessionsPanel.tsx (24) + teach/components/SubmissionsManager.tsx (13) | **DONE — green + eslint clean, committed.** No source change. Orchestrator lint-fixed the SubmissionsManager test (dropped unused `beforeEach` import + a stale eslint-disable directive; kept the intentional non-Error string throw). |
+| c4 | components/Auth/ProfileSection.tsx (22) + QrLogin.tsx (12) | HELD (batch2) |
+| c5 | components/BlockEditor/BlockEditor.tsx (22) + extensions/ImageNode.tsx (19) + extensions/MathNode.tsx (15) | HELD (batch2) |
+Wave 4+ tail: ReadingAnnotator, HeaderNotificationBell, HeaderAuth, DiscussionThread, DiscountFormDialog, UserActionsPanel, UpgradeForm, subscription.ts, validation.ts, anchoring.ts, + ~200 smaller files.
+
 ## Orchestration notes / lessons
 - **Concurrency limit:** 5 giant-component vitest+coverage runs in parallel overload the machine
   → long silent runs → agents park (background) or die on API "stream idle timeout". For giant

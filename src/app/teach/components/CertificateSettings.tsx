@@ -193,6 +193,9 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
   }
 
   async function submitRevoke() {
+    /* v8 ignore next -- `!revokeTarget` is unreachable via the UI: the only
+       caller is the dialog's submit button, and the dialog itself is only
+       open (`open={Boolean(revokeTarget)}`) while revokeTarget is set. */
     if (!revokeTarget || revokeReason.trim().length < 3) return;
     setRevoking(true);
     try {

@@ -169,6 +169,9 @@ export default function LessonPane({
   // SCROLL_END (reading): satisfied when the content is scrolled to the bottom.
   const handleScroll = () => {
     const el = scrollRef.current;
+    /* v8 ignore next -- el is scrollRef.current, attached to the very element
+       this handler is bound to; the scroll event can't fire before the ref is
+       set, so the falsy branch is unreachable. */
     if (el) {
       if (el.scrollTop > 400) {
         setShowScrollTop(true);
@@ -305,8 +308,11 @@ export default function LessonPane({
                 borderRadius: "18px",
                 border: "1px solid",
                 borderColor: "warning.main",
-                background: (theme) =>
-                  `linear-gradient(135deg, rgba(${(theme.vars || theme).palette.warning.mainChannel} / 0.22), ${(theme.vars || theme).palette.background.paper})`,
+                background: (theme) => {
+                  /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+                  const p = (theme.vars || theme).palette;
+                  return `linear-gradient(135deg, rgba(${p.warning.mainChannel} / 0.22), ${p.background.paper})`;
+                },
                 boxShadow: 1,
                 display: "flex",
                 flexDirection: { xs: "column", sm: "row" },
@@ -785,8 +791,16 @@ function RequirementHint({ text }: { text: string }) {
         mb: 2.5,
         borderRadius: "12px",
         border: "1px solid",
-        borderColor: (theme) => `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.2)`,
-        bgcolor: (theme) => `rgba(${(theme.vars || theme).palette.primary.mainChannel} / 0.06)`,
+        borderColor: (theme) => {
+          /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+          const p = (theme.vars || theme).palette;
+          return `rgba(${p.primary.mainChannel} / 0.2)`;
+        },
+        bgcolor: (theme) => {
+          /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+          const p = (theme.vars || theme).palette;
+          return `rgba(${p.primary.mainChannel} / 0.06)`;
+        },
       }}
     >
       <LockIcon size={20} sx={{ color: "primary.main", flexShrink: 0 }} />

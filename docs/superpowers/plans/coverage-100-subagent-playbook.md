@@ -51,6 +51,16 @@ To see coverage gaps without clashing with parallel agents, write coverage to YO
 10. **Stay in your lane**: don't edit other people's test files or source; don't run the full
     `npm run test:coverage` (slow) — scope to your files with your own `coverage-<agentid>` dir.
 
+## ⚠️ Do NOT get stuck waiting on background runs (READ THIS)
+Heavy vitest runs (esp. with `--coverage`) routinely exceed your 120s foreground cap and the harness
+auto-moves them to the **background**. If you then end your turn "waiting for the completion
+notification", you STALL and waste an orchestrator round-trip. **Never end your turn waiting on a
+background run.** Kick a scoped run; if it doesn't return in your foreground window, proceed anyway —
+prefer running ONE single test file at a time (fast) over the multi-file `--coverage` run. You do NOT
+need a perfect final coverage number: the **orchestrator does the authoritative coverage + green
+verification** after you report. Your job is to WRITE the tests and best-effort-check them, then report
+the exact files. When in doubt, report early with what you've written rather than blocking on a run.
+
 ## Per-file workflow
 1. Read this playbook + your source file(s) + the existing `*.test.tsx?` beside them (if any).
 2. See current gaps for ONE file (fast, scoped, your own dir):

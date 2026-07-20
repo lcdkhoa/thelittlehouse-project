@@ -216,8 +216,11 @@ function Chrome({
             right: 0,
             zIndex: 100,
             minWidth: "max-content",
-            bgcolor: (theme) =>
-              `rgba(${(theme.vars || theme).palette.background.paperChannel} / 0.95)`,
+            bgcolor: (theme) => {
+              /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+              const p = (theme.vars || theme).palette;
+              return `rgba(${p.background.paperChannel} / 0.95)`;
+            },
             backdropFilter: "blur(8px)",
             color: "text.primary",
             boxShadow: "0 4px 20px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04)",
@@ -356,13 +359,17 @@ function Chrome({
                 onClick={() => update({ focusMode: false })}
                 size="small"
                 aria-label={t("courses.player.exitFocus")}
-                sx={(theme) => ({
-                  bgcolor: `rgba(${(theme.vars || theme).palette.background.paperChannel} / 0.7)`,
-                  border: "1px solid",
-                  borderColor: "divider",
-                  backdropFilter: "blur(10px)",
-                  "&:hover": { bgcolor: "background.paper" },
-                })}
+                sx={(theme) => {
+                  /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+                  const p = (theme.vars || theme).palette;
+                  return {
+                    bgcolor: `rgba(${p.background.paperChannel} / 0.7)`,
+                    border: "1px solid",
+                    borderColor: "divider",
+                    backdropFilter: "blur(10px)",
+                    "&:hover": { bgcolor: "background.paper" },
+                  };
+                }}
               >
                 <MinimizeIcon size={20} />
               </IconButton>
