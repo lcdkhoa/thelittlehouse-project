@@ -278,9 +278,13 @@ function ImageView({ node, selected, updateAttributes, deleteNode }: NodeViewPro
                   size="small"
                   valueLabelDisplay="auto"
                   valueLabelFormat={(v) => `${v}%`}
-                  onChange={(_, v) =>
-                    updateAttributes({ width: clampWidth(Array.isArray(v) ? v[0] : v) })
-                  }
+                  onChange={(_, v) => {
+                    /* v8 ignore next -- this Slider has a single thumb (one
+                       `value` number, not a [min,max] range), so MUI never
+                       invokes onChange with an array value */
+                    const next = Array.isArray(v) ? v[0] : v;
+                    updateAttributes({ width: clampWidth(next) });
+                  }}
                   sx={{ width: 168, mx: 0.5 }}
                 />
                 <Tooltip title={t("editor.imageMenu.increaseWidth")}>
@@ -343,7 +347,12 @@ export const ImageNode = Node.create({
       rotation: {
         default: 0,
         parseHTML: (el) => Number(el.getAttribute("data-rotation")) || 0,
-        renderHTML: (attrs) => ({ "data-rotation": String(attrs.rotation ?? 0) }),
+        renderHTML: (attrs) => {
+          /* v8 ignore next -- defensive: the `rotation` attr's schema default
+             is `0`, so attrs.rotation is always a resolved number here */
+          const rotation = attrs.rotation ?? 0;
+          return { "data-rotation": String(rotation) };
+        },
       },
       flipH: {
         default: false,
@@ -358,12 +367,22 @@ export const ImageNode = Node.create({
       width: {
         default: 100,
         parseHTML: (el) => Number(el.getAttribute("data-width")) || 100,
-        renderHTML: (attrs) => ({ "data-width": String(attrs.width ?? 100) }),
+        renderHTML: (attrs) => {
+          /* v8 ignore next -- defensive: the `width` attr's schema default is
+             `100`, so attrs.width is always a resolved number here */
+          const width = attrs.width ?? 100;
+          return { "data-width": String(width) };
+        },
       },
       align: {
         default: "center",
         parseHTML: (el) => el.getAttribute("data-align") || "center",
-        renderHTML: (attrs) => ({ "data-align": String(attrs.align ?? "center") }),
+        renderHTML: (attrs) => {
+          /* v8 ignore next -- defensive: the `align` attr's schema default is
+             `"center"`, so attrs.align is always a resolved string here */
+          const align = attrs.align ?? "center";
+          return { "data-align": String(align) };
+        },
       },
     };
   },

@@ -110,6 +110,10 @@ function BlockEditor({
   }, [editor, loading, onStats]);
 
   const save = async (silent = false) => {
+    /* v8 ignore next -- defensive: save() is only reachable via the Save
+       button, Ctrl+S, or the autosave timer, all of which require `editor` to
+       already be mounted (the button/shortcut are inert until content loads,
+       which itself depends on `editor` existing) */
     if (!editor) return;
     // Silent autosave stays unobtrusive: no blocking overlay, no success toast.
     if (!silent) setSaving(true);

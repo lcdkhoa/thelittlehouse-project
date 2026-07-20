@@ -38,6 +38,10 @@ function MathView({ node, updateAttributes, selected, extension }: NodeViewProps
       }
       if (cancelled || !hostRef.current || fieldRef.current) return;
       const mf = new MathfieldElement();
+      /* v8 ignore next -- defensive: the schema default for `latex` is `""`,
+         so Tiptap always resolves node.attrs.latex to a string before this
+         runs; the `?? ""` fallback has no reachable input that leaves it
+         undefined */
       mf.value = (node.attrs.latex as string) ?? "";
       mf.style.fontSize = "1rem";
       mf.style.minWidth = "24px";
@@ -46,6 +50,11 @@ function MathView({ node, updateAttributes, selected, extension }: NodeViewProps
       // See docs/editor-rich-content.md (D B1). (`menuItems` is set after mount.)
       mf.mathVirtualKeyboardPolicy = "manual";
       mf.addEventListener("input", () => {
+        /* v8 ignore next -- defensive: this listener is only ever attached to
+           the same `mf` that's assigned to fieldRef.current a few lines below,
+           and the cleanup removes the listener along with the field, so
+           fieldRef.current cannot be null while an 'input' event from this
+           field is being handled */
         if (fieldRef.current) updateAttributes({ latex: fieldRef.current.value });
       });
       // Show/hide the structure toolbar with the field's focus. A short grace
@@ -84,6 +93,9 @@ function MathView({ node, updateAttributes, selected, extension }: NodeViewProps
 
   const insertStructure = useCallback((latex: string) => {
     const mf = fieldRef.current;
+    /* v8 ignore next -- defensive: MathStructureToolbar (which calls this) only
+       renders while `focused` is true, which is only reachable after the mount
+       effect has created and assigned fieldRef.current */
     if (!mf) return;
     mf.focus();
     // `#?` tokens become editable placeholders; selectionMode jumps to the first.
@@ -93,10 +105,14 @@ function MathView({ node, updateAttributes, selected, extension }: NodeViewProps
   // Reflect external latex changes (e.g. undo) back into the field.
   useEffect(() => {
     const mf = fieldRef.current;
+    /* v8 ignore next -- defensive: same schema-default reasoning as above,
+       node.attrs.latex is always a resolved string, never undefined */
     const latex = (node.attrs.latex as string) ?? "";
     if (mf && mf.value !== latex) mf.value = latex;
   }, [node.attrs.latex]);
 
+  /* v8 ignore next -- defensive: same schema-default reasoning as above,
+     node.attrs.latex is always a resolved string, never undefined */
   const empty = !((node.attrs.latex as string) ?? "").trim();
 
   return (
@@ -171,10 +187,10 @@ export const MathInline = Node.create({
     return [{ tag: "span[data-math-inline]" }];
   },
   renderHTML({ HTMLAttributes }) {
-    return [
-      "span",
-      mergeAttributes(HTMLAttributes, { "data-math-inline": HTMLAttributes.latex ?? "" }),
-    ];
+    /* v8 ignore next -- defensive: the `latex` attr's schema default is `""`,
+       so HTMLAttributes.latex is always a resolved string here */
+    const latex = HTMLAttributes.latex ?? "";
+    return ["span", mergeAttributes(HTMLAttributes, { "data-math-inline": latex })];
   },
   addNodeView() {
     return ReactNodeViewRenderer(MathView);
@@ -195,10 +211,10 @@ export const MathBlock = Node.create({
     return [{ tag: "div[data-math-block]" }];
   },
   renderHTML({ HTMLAttributes }) {
-    return [
-      "div",
-      mergeAttributes(HTMLAttributes, { "data-math-block": HTMLAttributes.latex ?? "" }),
-    ];
+    /* v8 ignore next -- defensive: the `latex` attr's schema default is `""`,
+       so HTMLAttributes.latex is always a resolved string here */
+    const latex = HTMLAttributes.latex ?? "";
+    return ["div", mergeAttributes(HTMLAttributes, { "data-math-block": latex })];
   },
   addNodeView() {
     return ReactNodeViewRenderer(MathView);
