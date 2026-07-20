@@ -36,6 +36,10 @@ function positionAt(index: TextIndex, offset: number): { node: Text; offset: num
   for (const e of index.nodes) {
     if (offset >= e.start && offset <= e.end) return { node: e.node, offset: offset - e.start };
   }
+  /* v8 ignore next -- unreachable: both call sites in resolveAnchor pass an
+     offset produced by String.indexOf against this same index's flattened
+     text, and index.nodes covers [0, text.length] contiguously, so some
+     node's [start,end] always contains it. */
   return null;
 }
 
@@ -45,6 +49,10 @@ function offsetOf(index: TextIndex, node: Node, nodeOffset: number): number | nu
   // walking to the child boundary.
   if (node.nodeType === Node.TEXT_NODE) {
     const e = index.nodes.find((x) => x.node === node);
+    /* v8 ignore next -- unreachable: describeRange's container.contains()
+       guard means any text-node startContainer/endContainer reaching here is
+       always a descendant of `container`, so buildTextIndex's walk over the
+       same container always indexed it. */
     return e ? e.start + nodeOffset : null;
   }
   // Element position: resolve to the start of the nodeOffset-th child's first
@@ -55,6 +63,9 @@ function offsetOf(index: TextIndex, node: Node, nodeOffset: number): number | nu
     const first = w.nextNode() as Text | null;
     if (first) {
       const e = index.nodes.find((x) => x.node === first);
+      /* v8 ignore next -- unreachable: `first` is a text descendant of
+         `container` (found via a walker rooted at one of container's own
+         childNodes), so it is always present in buildTextIndex's index. */
       if (e) return e.start;
     }
   }
@@ -64,6 +75,9 @@ function offsetOf(index: TextIndex, node: Node, nodeOffset: number): number | nu
   for (let t = w.nextNode(); t; t = w.nextNode()) last = t as Text;
   if (last) {
     const e = index.nodes.find((x) => x.node === last);
+    /* v8 ignore next -- unreachable: `last` is a text descendant of `el`
+       (itself a descendant of `container`), so it is always present in
+       buildTextIndex's index built over the same container. */
     if (e) return e.end;
   }
   return null;
@@ -75,6 +89,9 @@ function blockIndexOf(container: HTMLElement, node: Node): number | undefined {
   while (cur && cur.parentNode !== container) cur = cur.parentNode;
   if (!cur) return undefined;
   const idx = Array.prototype.indexOf.call(container.childNodes, cur);
+  /* v8 ignore next -- unreachable: the while loop above only exits with a
+     non-null `cur` when `cur.parentNode === container`, which guarantees
+     `cur` is one of container.childNodes, so idx is always >= 0. */
   return idx >= 0 ? idx : undefined;
 }
 
@@ -143,6 +160,9 @@ export function resolveAnchor(container: HTMLElement, anchor: NoteAnchor): Range
 
   const startPos = positionAt(index, best);
   const endPos = positionAt(index, best + anchor.exact.length);
+  /* v8 ignore next -- unreachable: positionAt cannot return null for `best`
+     (found via indexOf) or `best + anchor.exact.length` (indexOf guarantees
+     the match fits in the text) — see positionAt's own ignore comment. */
   if (!startPos || !endPos) return null;
 
   const range = document.createRange();
@@ -164,5 +184,8 @@ function hintOffset(
   const first = w.nextNode() as Text | null;
   if (!first) return null;
   const e = index.nodes.find((x) => x.node === first);
+  /* v8 ignore next -- unreachable: `first` is a text descendant of `block`,
+     which is one of container's own childNodes, so buildTextIndex's walk over
+     the same container always indexed it. */
   return e ? e.start : null;
 }

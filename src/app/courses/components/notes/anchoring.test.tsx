@@ -88,6 +88,53 @@ describe("describeRange", () => {
     expect(anchor).not.toBeNull();
     expect(anchor!.exact).toBe("Second");
   });
+
+  it("resolves an element-boundary offset past the last child to the end of its text (offsetOf trailing branch)", () => {
+    const container = makeContainer("<p>Hello world</p>");
+    const p = container.querySelector("p")!;
+    const range = document.createRange();
+    range.setStart(p.firstChild!, 6); // "world"
+    // End at the container element itself, past its only child — no more
+    // children to walk in the loop, falls through to the "last text node in
+    // this element" fallback.
+    range.setEnd(container, container.childNodes.length);
+    const anchor = describeRange(container, range);
+    expect(anchor).not.toBeNull();
+    expect(anchor!.exact).toBe("world");
+  });
+
+  it("returns null when an element-boundary position has no text content at all", () => {
+    const container = makeContainer("<p>Hello</p><div></div>");
+    const emptyDiv = container.querySelector("div")!;
+    const range = document.createRange();
+    range.setStart(container.querySelector("p")!.firstChild!, 0);
+    // End resolves against a completely empty element — the trailing
+    // tree-walker finds no text node at all, so offsetOf returns null.
+    range.setEnd(emptyDiv, 0);
+    expect(describeRange(container, range)).toBeNull();
+  });
+
+  it("skips an empty leading element child before finding one with text (offsetOf loop continues)", () => {
+    const container = makeContainer("<div></div><p>Hello world</p>");
+    const p = container.querySelector("p")!;
+    const range = document.createRange();
+    // Element-boundary start at child index 0 (the empty <div>) — the loop
+    // must skip it and keep walking to find the <p>'s text.
+    range.setStart(container, 0);
+    range.setEnd(p.firstChild!, 5); // "Hello"
+    const anchor = describeRange(container, range);
+    expect(anchor).not.toBeNull();
+    expect(anchor!.exact).toBe("Hello");
+  });
+
+  it("returns undefined prefix when the selection starts at the very beginning of the text", () => {
+    const container = makeContainer("<p>Hello world</p>");
+    const range = rangeOverText(container, "p", 0, 5); // "Hello", no text before it
+    const anchor = describeRange(container, range);
+    expect(anchor).not.toBeNull();
+    expect(anchor!.exact).toBe("Hello");
+    expect(anchor!.prefix).toBeUndefined();
+  });
 });
 
 describe("resolveAnchor", () => {
@@ -161,5 +208,31 @@ describe("resolveAnchor", () => {
     const container = makeContainer(`<p>${text}</p>`);
     const range = resolveAnchor(container, { exact: "x" } as never);
     expect(range).not.toBeNull();
+  });
+
+  it("falls back to the first candidate when the hinted blockIndex is out of range (hintOffset !block)", () => {
+    const container = makeContainer("<p>apple one</p><p>apple two</p>");
+    // blockIndex 99 doesn't exist — hintOffset must bail out (no hint) rather
+    // than throw, and disambiguation falls back to the first match.
+    const anchor = { exact: "apple", blockIndex: 99 } as never;
+    const range = resolveAnchor(container, anchor);
+    expect(range).not.toBeNull();
+    const extended = document.createRange();
+    extended.setStart(range!.startContainer, range!.startOffset);
+    extended.setEnd(container, container.childNodes.length);
+    expect(extended.toString().startsWith("apple one")).toBe(true);
+  });
+
+  it("falls back to the first candidate when the hinted block has no text (hintOffset !first)", () => {
+    const container = makeContainer("<div></div><p>apple one</p><p>apple two</p>");
+    // blockIndex 0 points at a real but text-less block (the empty <div>) —
+    // hintOffset finds the block but no text node inside it.
+    const anchor = { exact: "apple", blockIndex: 0 } as never;
+    const range = resolveAnchor(container, anchor);
+    expect(range).not.toBeNull();
+    const extended = document.createRange();
+    extended.setStart(range!.startContainer, range!.startOffset);
+    extended.setEnd(container, container.childNodes.length);
+    expect(extended.toString().startsWith("apple one")).toBe(true);
   });
 });
