@@ -416,6 +416,35 @@ describe("CourseEditor — dirty-field detection & save body", () => {
     expect(body.seriesOrder).toBe(3);
   });
 
+  it("resyncs meta from a fresh course prop after a save round-trip, clearing false-positive dirty (BUG #6)", async () => {
+    const fetchMock = okFetch();
+    const { rerender } = renderEditor(courseFixture({ ownerId: null, tags: ["a", "b"] }));
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+
+    // Type an un-normalized tags string (extra space + trailing comma).
+    fireEvent.change(screen.getByDisplayValue("a, b"), { target: { value: "a,  b," } });
+    const save = screen.getByRole("button", { name: "Save details" });
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some((c) => c[0] === "/api/courses/c1")).toBe(true),
+    );
+
+    // Simulate router.refresh() handing back a fresh `course` prop (the
+    // server-normalized value) — without the BUG #6 fix, `meta.tags` never
+    // resyncs to it and "Save details" stays dirty/enabled forever.
+    rerender(
+      withSnackbar(
+        <CourseEditor
+          course={courseFixture({ ownerId: null, tags: ["a", "b"] })}
+          readiness={null}
+          categories={[]}
+        />,
+      ),
+    );
+    expect(screen.getByRole("button", { name: "Save details" })).toBeDisabled();
+  });
+
   it("falls back seriesOrder to 0 when the typed value doesn't parse", async () => {
     okFetch([{ id: "s1", title: "Series A" }]);
     renderEditor(courseFixture({ ownerId: null, seriesId: "s1", seriesOrder: 5 }));
@@ -718,6 +747,56 @@ describe("CourseEditor — module access-lock gating", () => {
   // overhead interacting with ModernDateTimePicker's real timers/effects, not
   // a CourseEditor.tsx bug — out of scope to chase inside another component.
   // Left uncovered rather than shipping a test that hangs CI under coverage.
+
+  it("keeps the clear-password switch and schedule pickers enabled for a downgraded owner (BUG #1)", async () => {
+    entState.moduleLockAllowed = false;
+    renderEditor(
+      courseFixture({
+        modules: [
+          moduleObj({
+            hasPassword: true,
+            availableFrom: "2026-01-01T00:00:00.000Z",
+            availableUntil: "2026-02-01T00:00:00.000Z",
+          }),
+        ],
+      }),
+      { l1: true },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit module" }));
+    await screen.findByRole("heading", { name: "Edit module" });
+
+    // Setting a brand-new password still requires the feature...
+    expect(screen.getByLabelText("Set new password")).toBeDisabled();
+    // ...but a downgraded owner must always be able to clear an existing lock.
+    expect(screen.getByRole("switch", { name: "Remove password" })).not.toBeDisabled();
+    const fromPicker = screen.getByRole("button", { name: /Available from/i });
+    const untilPicker = screen.getByRole("button", { name: /Available until/i });
+    expect(fromPicker).toHaveAttribute("tabIndex", "0");
+    expect(untilPicker).toHaveAttribute("tabIndex", "0");
+  });
+
+  it("disables Save and shows an inline error when the schedule window is inverted (BUG #2)", async () => {
+    renderEditor(
+      courseFixture({
+        modules: [
+          moduleObj({
+            // Already-inverted window (e.g. legacy/race data) — the dialog
+            // must surface this instead of letting Save through silently.
+            availableFrom: "2026-02-01T00:00:00.000Z",
+            availableUntil: "2026-01-01T00:00:00.000Z",
+          }),
+        ],
+      }),
+      { l1: true },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit module" }));
+    await screen.findByRole("heading", { name: "Edit module" });
+
+    expect(
+      screen.getByText("“Available from” must be on or before “Available until”."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  });
 });
 
 // ── LessonDialog: keyboard type selection ───────────────────────────────────

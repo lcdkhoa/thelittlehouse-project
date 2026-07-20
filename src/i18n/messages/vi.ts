@@ -1635,6 +1635,7 @@ export const vi = {
       clearPassword: "Gỡ mật khẩu",
       availableFrom: "Bắt đầu mở từ",
       availableUntil: "Tự động đóng vào",
+      scheduleWindowInvalid: "“Bắt đầu mở từ” phải trước hoặc bằng “Tự động đóng vào”.",
     },
     lesson: {
       add: "Thêm bài học",

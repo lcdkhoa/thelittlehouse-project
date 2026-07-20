@@ -43,6 +43,7 @@ import {
   liveSessionUpdateSchema,
   moduleCreateSchema,
   moduleUnlockSchema,
+  moduleUpdateSchema,
   notificationBroadcastSchema,
   notificationPreferenceSchema,
   notificationQuerySchema,
@@ -143,6 +144,30 @@ describe("moduleCreateSchema / sectionCreateSchema", () => {
   it("section requires a title", () => {
     expect(ok(sectionCreateSchema, { title: "S" })).toBe(true);
     expect(ok(sectionCreateSchema, {})).toBe(false);
+  });
+  it("rejects an inverted availableFrom/availableUntil window (create)", () => {
+    expect(
+      ok(moduleCreateSchema, {
+        title: "M",
+        availableFrom: "2026-07-10",
+        availableUntil: "2026-07-01",
+      }),
+    ).toBe(false);
+  });
+  it("rejects an inverted availableFrom/availableUntil window (update)", () => {
+    expect(
+      ok(moduleUpdateSchema, {
+        availableFrom: "2026-07-10",
+        availableUntil: "2026-07-01",
+      }),
+    ).toBe(false);
+  });
+  it("allows availableFrom/availableUntil when only one is set, or from <= until", () => {
+    expect(ok(moduleUpdateSchema, { availableFrom: "2026-07-01" })).toBe(true);
+    expect(ok(moduleUpdateSchema, { availableUntil: "2026-07-01" })).toBe(true);
+    expect(
+      ok(moduleUpdateSchema, { availableFrom: "2026-07-01", availableUntil: "2026-07-01" }),
+    ).toBe(true);
   });
 });
 

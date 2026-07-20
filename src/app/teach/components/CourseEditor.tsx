@@ -243,6 +243,37 @@ export default function CourseEditor({
     return groups;
   }, [categories]);
 
+  // BUG #6: `meta` is seeded once from `course` and never resynced. After a
+  // successful saveMeta() round-trip, `router.refresh()` (inside `run()`)
+  // eventually hands CourseEditor a fresh `course` prop — but if the server
+  // normalizes a field (e.g. trims/dedupes), it can differ textually from
+  // what the user typed, leaving getChangedFields() permanently dirty even
+  // though the save succeeded. `pendingMetaSyncRef` is set only by saveMeta,
+  // so this only rebases after a save this component itself triggered — never
+  // on a `course` prop refresh caused by an unrelated mutation (creating a
+  // lesson, reordering, …), which would otherwise clobber in-progress edits.
+  const pendingMetaSyncRef = useRef(false);
+  useEffect(() => {
+    if (!pendingMetaSyncRef.current) return;
+    pendingMetaSyncRef.current = false;
+    setMeta({
+      title: course.title,
+      slug: course.slug,
+      excerpt: course.excerpt,
+      description: course.description ?? "",
+      coverImage: course.coverImage ?? "",
+      coverPosition: course.coverPosition ?? "50% 50%",
+      categoryId: course.categoryId ?? "",
+      level: course.level,
+      tags: course.tags.join(", "),
+      visibility: course.visibility,
+      accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
+      outcomes: (course.outcomes ?? []) as string[],
+      seriesId: course.seriesId ?? "",
+      seriesOrder: course.seriesOrder ?? 0,
+    });
+  }, [course]);
+
   const getChangedFields = () => {
     const changes: string[] = [];
     if (meta.title !== course.title) changes.push("title");
@@ -314,6 +345,7 @@ export default function CourseEditor({
         // send these fields at all or the whole save 403s.
         ...(isOwner ? { seriesId: meta.seriesId || null, seriesOrder: meta.seriesOrder } : {}),
       });
+      pendingMetaSyncRef.current = true;
     }, t("teach.course.metaSaved"));
 
   // ── UI state ──
@@ -2514,6 +2546,11 @@ function ModuleDialog({
   const [until, setUntil] = useState<Date | null>(
     d.availableUntil ? new Date(d.availableUntil) : null,
   );
+  // BUG #2: an inverted window (from > until) locks the module for every
+  // student forever, invisibly to the owner (the owner bypasses gating).
+  // Block Save client-side; the server mirrors this in moduleCreateSchema /
+  // moduleUpdateSchema (src/lib/validation.ts).
+  const scheduleWindowInvalid = !!from && !!until && from > until;
 
   const submit = () => {
     const body: Record<string, unknown> = {
@@ -2543,7 +2580,11 @@ function ModuleDialog({
           <Button onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </Button>
-          <Button variant="contained" onClick={submit} disabled={busy || !title.trim()}>
+          <Button
+            variant="contained"
+            onClick={submit}
+            disabled={busy || !title.trim() || scheduleWindowInvalid}
+          >
             {t("common.save")}
           </Button>
         </Stack>
@@ -2605,7 +2646,7 @@ function ModuleDialog({
               <Switch
                 checked={clearPassword}
                 onChange={(e) => setClearPassword(e.target.checked)}
-                disabled={!canLock}
+                disabled={busy}
               />
             }
             label={t("teach.module.clearPassword")}
@@ -2618,7 +2659,7 @@ function ModuleDialog({
             value={from}
             onChange={(v) => setFrom((v as Date | null) ?? null)}
             fullWidth
-            disabled={!canLock}
+            disabled={busy}
           />
           <ModernDateTimePicker
             mode="datetime"
@@ -2627,9 +2668,15 @@ function ModuleDialog({
             onChange={(v) => setUntil((v as Date | null) ?? null)}
             minDateTime={from ?? undefined}
             fullWidth
-            disabled={!canLock}
+            disabled={busy}
+            error={scheduleWindowInvalid}
           />
         </Stack>
+        {scheduleWindowInvalid ? (
+          <Typography variant="caption" color="error.main">
+            {t("teach.module.scheduleWindowInvalid")}
+          </Typography>
+        ) : null}
       </DrawerSection>
     </ModernFormDrawer>
   );

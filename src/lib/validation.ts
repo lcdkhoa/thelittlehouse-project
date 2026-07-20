@@ -152,8 +152,24 @@ const moduleCreateShape = {
   availableFrom: z.coerce.date().nullable().optional(),
   availableUntil: z.coerce.date().nullable().optional(),
 };
-export const moduleCreateSchema = z.object(moduleCreateShape);
-export const moduleUpdateSchema = z.object(moduleCreateShape).partial();
+// Reject an inverted schedule window (from > until): an owner bypasses module
+// gating, so an inverted window silently locks the module for every student
+// forever, invisible to the owner (BUG #2). Only checked when BOTH bounds are
+// present (non-null) — a single-sided window is fine.
+const moduleWindowRefine = (data: { availableFrom?: Date | null; availableUntil?: Date | null }) =>
+  !(data.availableFrom != null && data.availableUntil != null) ||
+  data.availableFrom <= data.availableUntil;
+const moduleWindowRefineOpts = {
+  message: "availableFrom must be on or before availableUntil",
+  path: ["availableUntil"],
+};
+export const moduleCreateSchema = z
+  .object(moduleCreateShape)
+  .refine(moduleWindowRefine, moduleWindowRefineOpts);
+export const moduleUpdateSchema = z
+  .object(moduleCreateShape)
+  .partial()
+  .refine(moduleWindowRefine, moduleWindowRefineOpts);
 
 // Section (sub-module). `moduleId` comes from the route.
 const sectionCreateShape = {

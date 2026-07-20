@@ -74,11 +74,30 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     // Setting (not clearing) a password or a scheduled-release window is gated by
     // module_access_lock. `password === null` clears the lock → not gated.
-    if (
-      (typeof password === "string" && password.length > 0) ||
-      rest.availableFrom != null ||
-      rest.availableUntil != null
-    ) {
+    //
+    // For the schedule, gating on "any non-null value present in the request"
+    // over-gates: the dialog resends the whole form on save, so clearing just
+    // one bound (e.g. availableUntil: null) while the OTHER bound is unchanged
+    // still carries its existing non-null value in the body. That is not a new
+    // lock being set, so we only gate a bound that is transitioning from
+    // null/unset to non-null (checked against the current row, fetched lazily
+    // — only when a date field in the request is non-null).
+    const settingPassword = typeof password === "string" && password.length > 0;
+    const touchesFrom = rest.availableFrom !== undefined;
+    const touchesUntil = rest.availableUntil !== undefined;
+    let settingSchedule = false;
+    if ((touchesFrom && rest.availableFrom != null) || (touchesUntil && rest.availableUntil != null)) {
+      const current = await prisma.module.findUnique({
+        where: { id },
+        select: { availableFrom: true, availableUntil: true },
+      });
+      const wasFromSet = (current?.availableFrom ?? null) != null;
+      const wasUntilSet = (current?.availableUntil ?? null) != null;
+      settingSchedule =
+        (touchesFrom && rest.availableFrom != null && !wasFromSet) ||
+        (touchesUntil && rest.availableUntil != null && !wasUntilSet);
+    }
+    if (settingPassword || settingSchedule) {
       await requireFeatureForTier(ctx.ownerTier, FEATURES.MODULE_ACCESS_LOCK);
     }
 

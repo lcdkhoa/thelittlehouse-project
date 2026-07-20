@@ -1650,6 +1650,7 @@ export const en: Messages = {
       clearPassword: "Remove password",
       availableFrom: "Available from",
       availableUntil: "Available until",
+      scheduleWindowInvalid: "“Available from” must be on or before “Available until”.",
     },
     lesson: {
       add: "Add lesson",

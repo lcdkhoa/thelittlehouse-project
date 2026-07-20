@@ -216,6 +216,42 @@ describe("PATCH /api/modules/[id]", () => {
     expect(call.data.passwordHash).toBeNull();
   });
 
+  it("clearing only one bound while resending the other's unchanged value is never gated", async () => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.module.findUnique.mockResolvedValue({
+      availableFrom: new Date("2026-01-01T00:00:00.000Z"),
+      availableUntil: new Date("2026-02-01T00:00:00.000Z"),
+    });
+    prismaMock.module.update.mockResolvedValue({ id: "m1", passwordHash: null });
+
+    // The dialog resends the whole form: availableFrom is unchanged (same
+    // value it already had) while availableUntil is being cleared to null.
+    // Only the clear is happening — nothing NEW is being set — so this must
+    // not trip the module_access_lock gate (partial-clear variant of BUG #1).
+    await PATCH(
+      makeReq({ availableFrom: "2026-01-01T00:00:00.000Z", availableUntil: null }),
+      params,
+    );
+
+    expect(mockedRequireFeature).not.toHaveBeenCalled();
+  });
+
+  it("still gates a fresh schedule bound even when the other bound was already set", async () => {
+    mockedGetModuleContext.mockResolvedValue(moduleCtx as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.module.findUnique.mockResolvedValue({
+      availableFrom: null,
+      availableUntil: new Date("2026-02-01T00:00:00.000Z"),
+    });
+    prismaMock.module.update.mockResolvedValue({ id: "m1", passwordHash: null });
+
+    // availableFrom is newly being set to non-null (previously null) → gated.
+    await PATCH(makeReq({ availableFrom: "2026-01-01T00:00:00.000Z" }), params);
+
+    expect(mockedRequireFeature).toHaveBeenCalledOnce();
+  });
+
   it("returns 404 when the module context is missing", async () => {
     mockedGetModuleContext.mockResolvedValue(null);
 
