@@ -1044,6 +1044,38 @@ function childValid(c: Question): boolean {
 }
 
 /**
+ * True when a Question draft holds any real, teacher-entered content, in any
+ * of its type-specific slots — not just `prompt`/`options` (BUG-FIXED: those
+ * were the only two `hasContent` used to check, so e.g. a MATCHING question
+ * with real pairs but an empty prompt was reported as "empty"). Every draft
+ * carries every field regardless of its current `type` (see
+ * `baseQuestionFields`), so it's safe to check all of them unconditionally.
+ * GROUP recurses into its children (each a Question draft in its own right).
+ */
+function hasQuestionContent(q: Question): boolean {
+  if (q.prompt.trim() !== "") return true;
+  if (q.options.some((o) => o.text.trim() !== "")) return true;
+  if (q.blanks.some((b) => b.accept.trim() !== "")) return true;
+  if (q.pairs.some((p) => p.left.trim() !== "" || p.right.trim() !== "")) return true;
+  if (
+    q.classification.cards.length > 0 ||
+    q.classification.categories.some((c) => c.label.trim() !== "")
+  ) {
+    return true;
+  }
+  if (
+    (q.chart?.series ?? []).some((s) => (s.label ?? "").trim() !== "") ||
+    (q.chart?.distractors ?? []).some((d) => d.trim() !== "") ||
+    (q.chart?.title ?? "").trim() !== ""
+  ) {
+    return true;
+  }
+  if (q.group.stimulus.trim() !== "") return true;
+  if (q.group.children.some((c) => hasQuestionContent(c))) return true;
+  return false;
+}
+
+/**
  * Fill-in-the-blank editor (D-167 recompose): one numbered card per blank, each
  * holding the correct answer plus accepted variants as chips. The wire model is
  * still a single "|"-joined `accept` string per blank (split on save); `BlankCard`
@@ -2526,6 +2558,16 @@ function QuizEditor({
       if (patch.chart !== undefined) {
         clearValidationError(`q_${qi}_chart`);
       }
+      // BUG-FIXED (reedit sweep): CLASSIFICATION/GROUP save-errors had no
+      // clearing branch at all — unlike every other type — so editing the
+      // category labels/cards or a GROUP child left the stale red error on
+      // screen until the whole quiz saved successfully again.
+      if (patch.classification !== undefined) {
+        clearValidationError(`q_${qi}_classification`);
+      }
+      if (patch.group !== undefined) {
+        clearValidationError(`q_${qi}_group`);
+      }
     },
     [clearValidationError],
   );
@@ -2566,9 +2608,11 @@ function QuizEditor({
 
   // True when the builder holds real content (not just the blank default), so we
   // only confirm before clobbering work the teacher has actually entered.
-  const hasContent = questions.some(
-    (q) => q.prompt.trim() !== "" || q.options.some((o) => o.text.trim() !== ""),
-  );
+  // BUG-FIXED: this used to check only `prompt`/`options`, so a question whose
+  // only real content lived in `blanks`/`pairs`/`classification`/`group`/
+  // `chart` (e.g. MATCHING pairs with an empty top-level prompt) reported
+  // false, silently skipping the "Replace questions?" confirm on import.
+  const hasContent = questions.some(hasQuestionContent);
 
   const doImport = useCallback(
     async (file: File) => {
