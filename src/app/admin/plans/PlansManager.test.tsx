@@ -207,6 +207,128 @@ describe("PlansManager", () => {
     expect(body).toEqual({ planId: "p1", featureId: "f1", enabled: true, value: "5" });
   });
 
+  it("cancels the delete-confirm dialog without deleting anything", async () => {
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(fetch).not.toHaveBeenCalledWith(
+      "/api/admin/plans/p1",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+  });
+
+  it("shows an error snackbar and does not close the dialog when delete fails", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      json: async () => ({ success: false }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getAllByLabelText("Delete")[0]);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(screen.getByText("Delete failed")).toBeInTheDocument());
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it("renders the plan's real monthly price (not the free label) when monthlyAmount is set", () => {
+    renderPanel({ plans: [plan({ monthlyAmount: 99000 })] });
+    const rows = screen.getAllByRole("row");
+    const priceCell = within(rows[1]).getAllByRole("cell")[2];
+    expect(priceCell).toHaveTextContent(/99[.,]?000/);
+  });
+
+  it("shows an Inactive chip for a plan that is not active", () => {
+    renderPanel({ plans: [plan({ isActive: false })] });
+    expect(screen.getByText("Inactive")).toBeInTheDocument();
+    expect(screen.queryByText("Active")).not.toBeInTheDocument();
+  });
+
+  it("toggles a boolean feature cell OFF for a plan that already has it enabled", async () => {
+    const u = userEvent.setup();
+    const features: FeatureRow[] = [
+      { id: "f1", key: "rich_editor_math", valueType: "boolean", enumOptions: [], unit: null },
+    ];
+    renderPanel({ features, enabledCells: ["p1:f1"] });
+    const toggle = screen.getAllByRole("switch")[0];
+    expect(toggle).toBeChecked();
+    await u.click(toggle);
+
+    await waitFor(() => {
+      const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c) => c[0] === "/api/admin/plan-features",
+      );
+      expect(call).toBeTruthy();
+      expect(JSON.parse(call![1].body)).toEqual({ planId: "p1", featureId: "f1", enabled: false });
+    });
+    expect(toggle).not.toBeChecked();
+  });
+
+  it("rolls back an OFF toggle to checked again on save failure", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      json: async () => ({ success: false }),
+    });
+    const u = userEvent.setup();
+    const features: FeatureRow[] = [
+      { id: "f1", key: "rich_editor_math", valueType: "boolean", enumOptions: [], unit: null },
+    ];
+    renderPanel({ features, enabledCells: ["p1:f1"] });
+    const toggle = screen.getAllByRole("switch")[0];
+    expect(toggle).toBeChecked();
+    await u.click(toggle);
+
+    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+    expect(toggle).toBeChecked();
+  });
+
+  it("clears a number feature cell's value (blur to empty) to fall back to inherit", async () => {
+    const u = userEvent.setup();
+    const features: FeatureRow[] = [
+      { id: "f1", key: "device_limit", valueType: "number", enumOptions: [], unit: "device" },
+    ];
+    renderPanel({ features, cellValues: { "p1:f1": "2" } });
+    const input = screen.getAllByDisplayValue("2")[0];
+    await u.clear(input);
+    await u.tab();
+
+    await waitFor(() => {
+      const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c) => c[0] === "/api/admin/plan-features",
+      );
+      expect(call).toBeTruthy();
+      expect(JSON.parse(call![1].body)).toEqual({
+        planId: "p1",
+        featureId: "f1",
+        enabled: false,
+        value: null,
+      });
+    });
+  });
+
+  it("shows an error snackbar when saving a number/enum feature cell fails", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ok: false,
+      json: async () => ({ success: false }),
+    });
+    const u = userEvent.setup();
+    const features: FeatureRow[] = [
+      { id: "f1", key: "device_limit", valueType: "number", enumOptions: [], unit: "device" },
+    ];
+    renderPanel({ features, cellValues: { "p1:f1": "2" } });
+    const input = screen.getAllByDisplayValue("2")[0];
+    await u.clear(input);
+    await u.type(input, "5");
+    await u.tab();
+
+    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+  });
+
   it("edits an enum feature cell via select", async () => {
     // Render decisions are driven purely by the passed-in FeatureRow.valueType
     // (not the registry's own type for that key) — matrixData only needs the

@@ -10,7 +10,8 @@ then descending by uncovered-branch count. **Do not lower the ratchet** — orch
 - **After Wave 2 (2026-07-20):** Statements 93.97% (14669/15610) · **Branches 89.5% (11107/12409)** · Functions 89.06% (3528/3961) · Lines 95.00% (13262/13960). **Ratchet bumped: floor 85 → 88 (rung cleared). Next rung 90 (0.50% to go) — the 90% GOAL is one wave away.** 3 real bugs fixed across Waves 1–2 (all red-first).
 - **After Wave 3 (2026-07-20):** Statements 94.81% (14781/15590) · **Branches 91.13% (11262/12357)** · Functions 90.33% (3578/3961) · Lines 95.72% (13350/13946). **Ratchet bumped: floor 88 → 90 (FINAL rung cleared) — the 90% GOAL is MET on all four metrics; ladder tops out.** `coverage-baseline.json` banked to these. 0 source bugs in Wave 3 (only justified v8-ignores). The epic continues toward pragmatic 100% by descending the target table below, but there are no more ratchet rungs.
 - **After Wave 4 (2026-07-20):** Statements 95.61% · **Branches 92.73% (11426/12321)** · Functions 91.21% · Lines 96.31%. `coverage-baseline.json` re-banked to these (f6ed623); ladder already topped out (no threshold change). 14 files landed (10 → 100%, 4 with honest verified-unreachable residuals: HeaderNotificationBell 87.2%, UpgradeForm 98.7%, validation 96.85%, HeaderAuth 98.4%). **0 source bugs** across the whole wave (only justified v8-ignores + orchestrator flake/lint fixes). All committed on master, NOT pushed (awaiting owner OK). Commits: d2f28c3, 76d3606, 418ca52, ec42d4e, 8c906a8, 0d1045a, d112506, dd75985 (+ ledger/baseline docs).
-- **After Wave 6 (2026-07-20):** Statements 96.08% (14938/15547) · **Branches 94.10% (11571/12296)** · Functions 91.49% (3624/3961) · Lines 96.62% (13450/13920). `coverage-baseline.json` re-banked to these; ladder topped out (no threshold change). **6 files → 100% br** across 2 subagents (cap 2/batch): f1 libs (docx-quiz-parser/group-question/auth.ts), f2 BE routes (lessons/[id]/quiz + sessions/[id] + lessons/[id]/discussion). **0 source bugs.** +42 tests, 3 v8-ignores (all verified-unreachable: docx `am[2] ?? ""` + fill/tf `else`; sessions `durationMinutes` `.default(60)`). Full run exit 0 (clean). Committed on master (see wave commit below).
+- **After Wave 6 batch 2 (2026-07-20):** Statements 96.26% (14959/15539) · **Branches 94.53% (11605/12276)** · Functions 91.64% (3629/3960) · Lines 96.75% (13463/13914). `coverage-baseline.json` re-banked. **6 more files → 100% br** across 2 subagents (f3/f4): f3 notes-route/cloudflare-bucket/bank-questions-[id]; f4 CoursesIndexClient/NotificationInbox/PlansManager. **0 source bugs.** +34 tests, 8 v8-ignores (5 bank-route schema-default-unreachable + f4 2 render-guard + f3 test-only mock-leak fix). Full run flagged the 2 pre-existing flaky save-flow tests (CourseEditor.branches4 / QuizEditor.branches5) that starve under full-parallel+v8 — both verified GREEN in isolation (87 tests), so the 94.53 number is real. batch-1+2 committed on master (see below).
+- **After Wave 6 batch 1 (2026-07-20):** Statements 96.08% (14938/15547) · **Branches 94.10% (11571/12296)** · Functions 91.49% (3624/3961) · Lines 96.62% (13450/13920). `coverage-baseline.json` re-banked to these; ladder topped out (no threshold change). **6 files → 100% br** across 2 subagents (cap 2/batch): f1 libs (docx-quiz-parser/group-question/auth.ts), f2 BE routes (lessons/[id]/quiz + sessions/[id] + lessons/[id]/discussion). **0 source bugs.** +42 tests, 3 v8-ignores (all verified-unreachable: docx `am[2] ?? ""` + fill/tf `else`; sessions `durationMinutes` `.default(60)`). Full run exit 0 (clean). Committed `4ab656d`.
 - **After Wave 5 (2026-07-20):** Statements 95.92% · **Branches 93.61% (11517/12303)** · Functions 91.44% · Lines 96.52%. `coverage-baseline.json` re-banked to these; ladder topped out (no threshold change). **12 files → 100%** across 4 subagent-pairs (cap 2/batch): e1 ChartInteractive AreaSvg/PieSvg/BarSvg (9 v8-ignores, no logic change), e2 admin discounts[id]/orders/audit-logs routes, e3 media assets/replace/video-create routes, e4 EntitlementContext/useQuizProctor/ModernChip. **1 source bug fixed** (red-first, e4): EntitlementContext `visibilitychange` was on `window` (never fires; dispatched at `document`) → entitlements never refreshed on tab regain-focus. +136 tests. Commits: ab3465c (e1/e2), 40a4984 (e3/e4). All on master, NOT pushed (awaiting owner OK).
 
 ## Infra fix (2026-07-20, committed with the ratchet bump)
@@ -95,7 +96,13 @@ Highest untouched uncovered-branch TODO files, biased to deterministic node-env 
 |---|---|---|
 | f1 | lib/docx-quiz-parser.ts (12) + lib/group-question.ts (10) + lib/auth.ts (9) | **DONE → all 3 = 100% br.** docx-quiz-parser 90→100 (+11 tests, 2 v8-ignores: `am[2] ?? ""` trailing `(.*)$` always matches; `else` of fill/tf chain unreachable since "mc" continues above); group-question 81.48→100 (+8 tests, `?? fallback` defensive arms for incompletely-authored leaves, no ignores); auth.ts 83.01→100 (+5 tests, added `next/headers` mock + `getCurrentUser` block + `can()` out-of-matrix `?? false`; existing suite already covered all RBAC role branches). **0 bugs.** Verified green (91 tests) + eslint clean. |
 | f2 | api/lessons/[id]/quiz/route.ts (12) + api/sessions/[id]/route.ts (10) + api/lessons/[id]/discussion/route.ts (9) | **DONE → all 3 = 100% br.** quiz/route 86.36→100 (+8: GET catch/guest/canView-false, per-Q absent-`data` default fallbacks, PUT owner-tier gates for CHART/CLASSIFICATION/GROUP + GROUP points-total, DELETE catch); sessions/[id] 64.28→100 (+3: full-field PATCH publishAt-past→now, note:null fallbacks, DELETE catch; 1 v8-ignore `durationMinutes` `.default(60)` always set post-parse); discussion 68.96→100 (+10: shape() null author, GET/POST 404 gate/canView, POST 403 locked non-owner, 400 missing-parent/reply-to-reply, one-level reply w/ imageUrl). **0 bugs.** Verified green (49 tests) + eslint clean. |
-Hold for batch 2: f3 api/lessons/[id]/notes/route.ts (9)+utils/cloudflare-bucket.ts (9)+api/bank/questions/[id]/route.ts (8); f4 CoursesIndexClient (12)+NotificationInbox (8)+PlansManager (8); f5 quiz/ChartInteractive/PieBuilder.tsx (10)+lib/help-content.ts (8)+admin/courses/[id]/CourseProgressPanel.tsx (8). (ModernDateTimePicker 17-unc DEFERRED — v8×picker-timer 20s-timeout residual, see below.)
+### Batch 2 (dispatched 2026-07-20, ids f3/f4; cap 2; f5 held)
+| Agent | Cluster (uncovered br @ baseline) | Status |
+|---|---|---|
+| f3 | api/lessons/[id]/notes/route.ts (9) + utils/cloudflare-bucket.ts (9) + api/bank/questions/[id]/route.ts (8) | **DONE → all 3 = 100% br.** notes/route 75.67→100 (+10: GET/POST 404 gate/canView, GET 500, POST locked 403 + owner-bypass 201, VIDEO/non-VIDEO timestamp, plain-note + highlight-default-color; fixed a test-only mock-leak `mockImplementation`→`mockImplementationOnce`); cloudflare-bucket 76.92→100 (+6: presignAudioPut, listObjects empty/mapped/skip-missing-Key/pagination, objectExists non-Error rethrow); bank/questions/[id] 76.47→100 (+2: PATCH CHART gate, DELETE 403 catch; 5 v8-ignores for schema-`.default()`-makes-unreachable omitted-key ternary arms + Prisma.JsonNull fallback). **0 bugs.** Re-flagged the `bankQuestionUpdateSchema` partial-PATCH "rejects prompt-only" behavior — already ruled NOT-A-BUG in Wave 4 (d5), intentional + test-pinned; f3 correctly left validation.ts untouched. Verified green (59 tests) + eslint clean. |
+| f4 | courses/components/CoursesIndexClient.tsx (12) + Notifications/NotificationInbox.tsx (8) + admin/plans/PlansManager.tsx (8) | **DONE → all 3 = 100% br** (orchestrator verified; f4 ended turn mid-background-run). 68 tests green, eslint clean. Source = 2 v8-ignores only (NotificationInbox `loadMore` `!cursor||loadingMore` guard — button only renders w/ cursor set & disabled while loading; PlansManager `doDelete` `!confirm` guard — Confirm button unrenderable while `confirm` null). **0 bugs.** |
+| f5 | quiz/ChartInteractive/PieBuilder.tsx (10) + lib/help-content.ts (8) + admin/courses/[id]/CourseProgressPanel.tsx (8) | HELD (batch 3). |
+(ModernDateTimePicker 17-unc DEFERRED — v8×picker-timer 20s-timeout residual, see below.)
 
 ## Orchestration notes / lessons
 - **Concurrency limit:** 5 giant-component vitest+coverage runs in parallel overload the machine
@@ -185,7 +192,7 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 50.0 | 1/2 | src/contexts/LocaleContext.tsx | TODO |
 | 50.0 | 2/4 | src/hooks/usePageTitle.ts | TODO |
 | 50.0 | 4/8 | src/components/UpgradeModal/index.tsx | TODO |
-| 57.1 | 8/14 | src/app/api/admin/orders/route.ts | TODO |
+| 57.1 | 8/14 | src/app/api/admin/orders/route.ts | DONE (W5 →100%) |
 | 58.3 | 14/24 | src/app/api/admin/discounts/[id]/route.ts | TODO |
 | 58.3 | 7/12 | src/app/api/admin/audit-logs/route.ts | TODO |
 | 59.6 | 28/47 | src/components/Header/components/HeaderNotificationBell.tsx | DONE (W4 →87.2%, residual) |
@@ -222,7 +229,7 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 71.4 | 10/14 | src/app/api/media/video/[id]/status/route.ts | TODO |
 | 71.4 | 10/14 | src/components/Auth/NotificationPreferencesSection.tsx | TODO |
 | 71.4 | 10/14 | src/components/LessonTypeIcon/index.tsx | TODO |
-| 71.4 | 20/28 | src/app/admin/plans/PlansManager.tsx | TODO |
+| 71.4 | 20/28 | src/app/admin/plans/PlansManager.tsx | DONE (W6b2 →100%) |
 | 72.2 | 13/18 | src/components/ModernButton/index.tsx | TODO |
 | 72.2 | 288/399 | src/app/teach/components/LessonEditor.tsx | TODO |
 | 72.3 | 47/65 | src/app/admin/discounts/DiscountFormDialog.tsx | DONE (W4 →100%) |
@@ -235,7 +242,7 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 73.7 | 14/19 | src/components/Auth/CourseCommunicationsSection.tsx | TODO |
 | 73.8 | 31/42 | src/components/quiz/ChartInteractive/BarSvg.tsx | TODO |
 | 74.1 | 20/27 | src/components/ModernDropzone/index.tsx | TODO |
-| 75.0 | 24/32 | src/components/Notifications/NotificationInbox.tsx | TODO |
+| 75.0 | 24/32 | src/components/Notifications/NotificationInbox.tsx | DONE (W6b2 →100%) |
 | 75.0 | 3/4 | src/app/api/admin/discounts/route.ts | TODO |
 | 75.0 | 3/4 | src/app/api/admin/plans/[id]/route.ts | TODO |
 | 75.0 | 3/4 | src/components/BlockEditor/richText/SymbolPicker.tsx | TODO |
@@ -255,15 +262,15 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 75.4 | 49/65 | src/app/admin/users/[id]/UserActionsPanel.tsx | DONE (W4 →100%) |
 | 75.5 | 40/53 | src/components/quiz/ChartInteractive/PieSvg.tsx | TODO |
 | 75.6 | 121/160 | src/app/teach/multimedia/MediaManager.tsx | TODO |
-| 75.7 | 28/37 | src/app/api/lessons/[id]/notes/route.ts | TODO |
+| 75.7 | 28/37 | src/app/api/lessons/[id]/notes/route.ts | DONE (W6b2 →100%) |
 | 76.1 | 35/46 | src/components/Auth/DevicesSection.tsx | DONE (W4 →100%) |
 | 76.2 | 16/21 | src/app/teach/components/CreateCourseButton.tsx | TODO |
 | 76.2 | 32/42 | src/hooks/useQuizProctor.ts | TODO |
-| 76.5 | 26/34 | src/app/api/bank/questions/[id]/route.ts | TODO |
+| 76.5 | 26/34 | src/app/api/bank/questions/[id]/route.ts | DONE (W6b2 →100%) |
 | 76.7 | 102/133 | src/app/courses/components/MatchingField.tsx | TODO |
 | 76.7 | 23/30 | src/app/api/submissions/[id]/route.ts | TODO |
 | 76.9 | 20/26 | src/app/courses/components/notes/VideoNoteComposer.tsx | TODO |
-| 76.9 | 30/39 | src/utils/cloudflare-bucket.ts | TODO |
+| 76.9 | 30/39 | src/utils/cloudflare-bucket.ts | DONE (W6b2 →100%) |
 | 77.3 | 34/44 | src/components/Auth/LoginForm.tsx | DONE (W4 →100%) |
 | 77.8 | 14/18 | src/app/api/admin/plan-features/route.ts | TODO |
 | 77.8 | 14/18 | src/app/teach/components/CourseAccentPicker.tsx | TODO |
@@ -366,7 +373,7 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 91.1 | 174/191 | src/lib/validation.ts | DONE (W4 →96.85%, residual) |
 | 91.2 | 31/34 | src/app/api/lessons/[id]/route.ts | TODO |
 | 91.2 | 31/34 | src/components/HelpGuide/HelpImage.tsx | TODO |
-| 91.4 | 127/139 | src/app/courses/components/CoursesIndexClient.tsx | TODO |
+| 91.4 | 127/139 | src/app/courses/components/CoursesIndexClient.tsx | DONE (W6b2 →100%) |
 | 91.4 | 32/35 | src/app/admin/plans/PlanFormDialog.tsx | TODO |
 | 91.4 | 64/70 | src/lib/chart-question.ts | TODO |
 | 91.7 | 11/12 | src/app/api/admin/users/[id]/ban/route.ts | TODO |

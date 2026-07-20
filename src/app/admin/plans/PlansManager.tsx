@@ -83,6 +83,9 @@ export default function PlansManager({
   const featureName = (key: string) => t(`features.names.${key}`);
 
   async function doDelete() {
+    /* v8 ignore next -- defensive guard: doDelete is only wired to the confirm
+       dialog's own Confirm button, which is unrenderable/unclickable while
+       `confirm` is null (the dialog's `open` is `confirm !== null`). */
     if (!confirm) return;
     setDeleting(true);
     try {

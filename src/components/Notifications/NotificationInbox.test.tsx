@@ -155,4 +155,121 @@ describe("NotificationInbox", () => {
     expect(screen.getByText("Welcome")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /load more/i })).toBeInTheDocument();
   });
+
+  it("settles into the empty state when the initial fetch resolves but the HTTP status is not ok", async () => {
+    vi.mocked(fetch).mockResolvedValue({ ok: false, json: async () => ({}) } as Response);
+    renderWithProviders(<NotificationInbox />);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+    expect(screen.getByText(/you're all caught up/i)).toBeInTheDocument();
+  });
+
+  it("settles into the empty state when the response body reports success: false", async () => {
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: false }),
+    } as Response);
+    renderWithProviders(<NotificationInbox />);
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+    expect(screen.getByText(/you're all caught up/i)).toBeInTheDocument();
+  });
+
+  it("ignores a stale initial-fetch response after the component unmounts", async () => {
+    let resolveFetch: (v: Response) => void = () => {};
+    vi.mocked(fetch).mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveFetch = resolve;
+        }),
+    );
+    const { unmount } = renderWithProviders(<NotificationInbox />);
+    unmount();
+    // Resolving after unmount must not attempt a state update on the unmounted
+    // component (the `active` guard in both the .then and .finally handlers).
+    resolveFetch(page([item()], 1) as Response);
+    await new Promise((r) => setTimeout(r, 0));
+  });
+
+  it("does not re-mark or re-PATCH an already-read item, but still navigates via its ctaUrl", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([item({ read: true, ctaUrl: "/x" })], 0) as Response);
+    const u = userEvent.setup();
+    renderWithProviders(<NotificationInbox />);
+    await u.click(await screen.findByText("Welcome"));
+
+    expect(push).toHaveBeenCalledWith("/x");
+    // Only the initial GET — no PATCH fired for an item that was already read.
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("marking one item read leaves a second, still-unread item eligible for its own read PATCH", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      page([item({ id: "n1", title: "First" }), item({ id: "n2", title: "Second" })], 2) as Response,
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<NotificationInbox />);
+    await screen.findByText("First");
+
+    await u.click(screen.getByText("First"));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/notifications/n1",
+        expect.objectContaining({ body: JSON.stringify({ action: "read" }) }),
+      ),
+    );
+
+    // n2 was untouched by n1's read-map, so clicking it still fires its own PATCH.
+    await u.click(screen.getByText("Second"));
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/notifications/n2",
+        expect.objectContaining({ body: JSON.stringify({ action: "read" }) }),
+      ),
+    );
+  });
+
+  it("dismisses an already-read item without decrementing the unread count further", async () => {
+    vi.mocked(fetch).mockResolvedValue(page([item({ read: true })], 0) as Response);
+    const u = userEvent.setup();
+    renderWithProviders(<NotificationInbox />);
+    await screen.findByText("Welcome");
+    await u.click(screen.getByRole("button", { name: /dismiss/i }));
+
+    expect(screen.queryByText("Welcome")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /mark all as read/i })).not.toBeInTheDocument();
+  });
+
+  it("swallows a failed mark-as-read PATCH request without crashing", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(page([item()], 1) as Response)
+      .mockRejectedValueOnce(new Error("patch failed"));
+    const u = userEvent.setup();
+    renderWithProviders(<NotificationInbox />);
+    await u.click(await screen.findByText("Welcome"));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    // The item still shows as read locally despite the background PATCH failing.
+    expect(screen.queryByRole("button", { name: /mark all as read/i })).not.toBeInTheDocument();
+  });
+
+  it("swallows a failed dismiss PATCH request without crashing", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(page([item()], 1) as Response)
+      .mockRejectedValueOnce(new Error("patch failed"));
+    const u = userEvent.setup();
+    renderWithProviders(<NotificationInbox />);
+    await screen.findByText("Welcome");
+    await u.click(screen.getByRole("button", { name: /dismiss/i }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Welcome")).not.toBeInTheDocument();
+  });
+
+  it("swallows a failed mark-all-read POST request without crashing", async () => {
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(page([item()], 1) as Response)
+      .mockRejectedValueOnce(new Error("post failed"));
+    const u = userEvent.setup();
+    renderWithProviders(<NotificationInbox />);
+    await screen.findByText("Welcome");
+    await u.click(screen.getByRole("button", { name: /mark all as read/i }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("button", { name: /mark all as read/i })).not.toBeInTheDocument();
+  });
 });

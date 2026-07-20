@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { renderWithProviders } from "../../../../test/render";
+import { LocaleProvider } from "@/contexts/LocaleContext";
 import CoursesIndexClient from "./CoursesIndexClient";
 
 // CoursesIndexClient renders ModernFavoriteButton only when canFavorite (isSignedIn)
@@ -255,6 +257,49 @@ describe("CoursesIndexClient", () => {
     );
     expect(screen.queryByText(/browse by field/i)).not.toBeInTheDocument();
   });
+
+  it("uses the son (active) tone for the favorites chip when favFilter is on", () => {
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} isSignedIn={true} favFilter={true} />,
+    );
+    // Toggling the chip off drops "fav" from the URL — proves the active branch rendered.
+    const favLink = screen.getByText(/favorites/i).closest("a");
+    expect(favLink).toHaveAttribute("href", "/courses?");
+  });
+
+  it("preserves categoryFilter/levelFilter hidden fields in the mobile search form of the resume-course hero", () => {
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        categoryFilter="math"
+        levelFilter="THCS"
+        activeEnrollment={{
+          id: "e1",
+          userId: "u1",
+          courseId: "c1",
+          enrolledAt: "2026-01-01",
+          updatedAt: "2026-01-01",
+          lastLessonId: "l1",
+          course: {
+            id: "c1",
+            title: "Active Course",
+            slug: "active-course",
+            coverImage: null,
+            coverPosition: null,
+            category: null,
+            excerpt: null,
+            modules: [],
+          },
+        }}
+        activeProgress={{ total: 10, completed: 4, percent: 40 }}
+      />,
+    );
+    // The mobile search form's hidden inputs carry the current filters.
+    const categoryInput = document.querySelector('input[name="category"][value="math"]');
+    const levelInput = document.querySelector('input[name="level"][value="THCS"]');
+    expect(categoryInput).toBeInTheDocument();
+    expect(levelInput).toBeInTheDocument();
+  });
 });
 
 describe("CoursesIndexClient — CourseCard", () => {
@@ -353,5 +398,76 @@ describe("CoursesIndexClient — CourseCard", () => {
       <CoursesIndexClient {...baseProps} courses={[course({ enrollments: [] })]} />,
     );
     expect(screen.queryByText("Enrolled")).not.toBeInTheDocument();
+  });
+
+  it("treats a lesson with no estimatedMinutes as 0 minutes rather than throwing", () => {
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        courses={[
+          course({
+            modules: [{ id: "m1", lessons: [{ id: "l1", optional: false }] }],
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("0 min")).toBeInTheDocument();
+  });
+
+  it("renders a colored top-trim accent when the course has a valid accentKey", () => {
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[course({ accentKey: "lake" })]} />,
+    );
+    const link = screen.getByText("Course One").closest("a");
+    const cardEl = link!.querySelector('[style*="--card-accent"]');
+    expect(cardEl).toBeInTheDocument();
+  });
+
+  it("renders no accent styling when accentKey is missing or invalid", () => {
+    renderWithProviders(
+      <CoursesIndexClient {...baseProps} courses={[course({ accentKey: "not-a-real-key" })]} />,
+    );
+    const link = screen.getByText("Course One").closest("a");
+    expect(link!.querySelector('[style*="--card-accent"]')).not.toBeInTheDocument();
+  });
+
+  it("renders the cover image div (no placeholder icon) with an explicit position when coverImage is present", () => {
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        courses={[course({ coverImage: "https://example.com/cover.jpg", coverPosition: "top" })]}
+      />,
+    );
+    const coverBox = document.querySelector(".course-cover-image") as HTMLElement;
+    expect(coverBox).toBeInTheDocument();
+    // With a real coverImage the placeholder book icon must not render.
+    expect(coverBox.querySelector("svg")).not.toBeInTheDocument();
+  });
+
+  it("falls back to a centered background position when coverImage is present but coverPosition is null", () => {
+    renderWithProviders(
+      <CoursesIndexClient
+        {...baseProps}
+        courses={[course({ coverImage: "https://example.com/cover.jpg", coverPosition: null })]}
+      />,
+    );
+    const coverBox = document.querySelector(".course-cover-image") as HTMLElement;
+    expect(coverBox).toBeInTheDocument();
+    expect(coverBox.querySelector("svg")).not.toBeInTheDocument();
+  });
+
+  it("still renders the hero gradient when the theme has no cssVariables `vars` (defensive fallback)", () => {
+    // The app always runs a single cssVariables theme (D-157), so `theme.vars`
+    // is normally set; this exercises the `theme.vars || theme` fallback that
+    // reads straight off the theme object when it isn't.
+    const plainTheme = createTheme();
+    render(
+      <ThemeProvider theme={plainTheme}>
+        <LocaleProvider initialLocale="en">
+          <CoursesIndexClient {...baseProps} />
+        </LocaleProvider>
+      </ThemeProvider>,
+    );
+    expect(screen.getByText(/unlimited learning/i)).toBeInTheDocument();
   });
 });

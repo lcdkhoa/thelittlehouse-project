@@ -152,6 +152,27 @@ describe("PATCH /api/bank/questions/[id]", () => {
     expect(createArg.data[1]).toMatchObject({ mediaUrl: null, mediaKind: null });
   });
 
+  it("gates on INTERACTIVE_CHART when the edit sets type CHART", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u1" });
+    prismaMock.bankQuestion.update.mockResolvedValue({ id: "q1", type: "CHART" });
+
+    const res = await PATCH(
+      makeReq({
+        type: "CHART",
+        data: {
+          chart: {
+            kind: "BAR",
+            tasks: { values: true, labels: false },
+            series: [{ label: "A", values: [10] }],
+          },
+        },
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeature).toHaveBeenCalledWith(expect.anything(), "interactive_chart");
+  });
 });
 
 describe("DELETE /api/bank/questions/[id]", () => {
@@ -170,5 +191,14 @@ describe("DELETE /api/bank/questions/[id]", () => {
     prismaMock.bankQuestion.findUnique.mockResolvedValue(null);
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(404);
+  });
+
+  it("maps a 403 from requirePermission for a non-owner (catch path)", async () => {
+    prismaMock.bankQuestion.findUnique.mockResolvedValue({ ownerId: "u-other" });
+    mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(403);
+    expect(prismaMock.bankQuestion.delete).not.toHaveBeenCalled();
   });
 });

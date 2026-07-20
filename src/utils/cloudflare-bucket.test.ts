@@ -15,13 +15,24 @@ vi.mock("@aws-sdk/client-s3", () => {
   class HeadObjectCommand {
     constructor(public input: unknown) {}
   }
+  class PutObjectCommand {
+    constructor(public input: unknown) {}
+  }
+  class ListObjectsV2Command {
+    constructor(public input: unknown) {}
+  }
   return {
     S3Client: S3ClientCtor,
     DeleteObjectCommand,
     GetObjectCommand,
     HeadObjectCommand,
+    PutObjectCommand,
+    ListObjectsV2Command,
   };
 });
+
+const getSignedUrl = vi.fn();
+vi.mock("@aws-sdk/s3-request-presigner", () => ({ getSignedUrl }));
 
 const ORIGINAL_ENV = { ...process.env };
 
@@ -192,6 +203,13 @@ describe("objectExists", () => {
     const { objectExists } = await import("./cloudflare-bucket");
     await expect(objectExists("k")).rejects.toThrow("boom");
   });
+
+  it("rethrows a non-Error rejection as-is (not instanceof Error)", async () => {
+    setValidEnv();
+    send.mockRejectedValue("not-an-error-object");
+    const { objectExists } = await import("./cloudflare-bucket");
+    await expect(objectExists("k")).rejects.toBe("not-an-error-object");
+  });
 });
 
 describe("getObjectText", () => {
@@ -257,5 +275,77 @@ describe("audio helpers (D-192)", () => {
     const { buildAudioKey } = await import("./cloudflare-bucket");
     const key = buildAudioKey({ userId: "u1", ext: "m4a" });
     expect(key).toMatch(/^audio\/u1\/[a-z0-9]+\.m4a$/);
+  });
+});
+
+describe("presignAudioPut", () => {
+  it("returns a presigned PUT URL for the given key/content type", async () => {
+    setValidEnv();
+    getSignedUrl.mockResolvedValue("https://signed.example.com/put-url");
+    const { presignAudioPut } = await import("./cloudflare-bucket");
+    const url = await presignAudioPut("audio/u1/x.mp3", "audio/mpeg");
+    expect(url).toBe("https://signed.example.com/put-url");
+    expect(getSignedUrl).toHaveBeenCalledOnce();
+    const [, command, options] = getSignedUrl.mock.calls[0];
+    expect(command.input).toEqual({
+      Bucket: "bucket",
+      Key: "audio/u1/x.mp3",
+      ContentType: "audio/mpeg",
+    });
+    expect(options).toEqual({ expiresIn: 600 });
+  });
+});
+
+describe("listObjects", () => {
+  it("returns an empty list when there are no contents", async () => {
+    setValidEnv();
+    send.mockResolvedValue({});
+    const { listObjects } = await import("./cloudflare-bucket");
+    expect(await listObjects("prefix/")).toEqual([]);
+  });
+
+  it("maps Contents to key/size, defaulting a missing Size to 0", async () => {
+    setValidEnv();
+    send.mockResolvedValue({
+      Contents: [
+        { Key: "a.mp3", Size: 100 },
+        { Key: "b.mp3" },
+      ],
+    });
+    const { listObjects } = await import("./cloudflare-bucket");
+    expect(await listObjects("prefix/")).toEqual([
+      { key: "a.mp3", size: 100 },
+      { key: "b.mp3", size: 0 },
+    ]);
+  });
+
+  it("skips entries with no Key", async () => {
+    setValidEnv();
+    send.mockResolvedValue({ Contents: [{ Size: 5 }] });
+    const { listObjects } = await import("./cloudflare-bucket");
+    expect(await listObjects("prefix/")).toEqual([]);
+  });
+
+  it("follows continuation tokens until IsTruncated is false", async () => {
+    setValidEnv();
+    send
+      .mockResolvedValueOnce({
+        Contents: [{ Key: "a.mp3", Size: 1 }],
+        IsTruncated: true,
+        NextContinuationToken: "tok-1",
+      })
+      .mockResolvedValueOnce({
+        Contents: [{ Key: "b.mp3", Size: 2 }],
+        IsTruncated: false,
+      });
+    const { listObjects } = await import("./cloudflare-bucket");
+    const result = await listObjects("prefix/");
+    expect(result).toEqual([
+      { key: "a.mp3", size: 1 },
+      { key: "b.mp3", size: 2 },
+    ]);
+    expect(send).toHaveBeenCalledTimes(2);
+    const secondCallCommand = send.mock.calls[1][0];
+    expect(secondCallCommand.input).toMatchObject({ ContinuationToken: "tok-1" });
   });
 });

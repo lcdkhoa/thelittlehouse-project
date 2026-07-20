@@ -58,6 +58,9 @@ export default function NotificationInbox() {
   }, [fetchPage]);
 
   const loadMore = async () => {
+    /* v8 ignore next -- defensive guard: the "Load more" button only renders when
+       cursor is set and is disabled while loadingMore, so neither branch is
+       reachable through the rendered UI. */
     if (!cursor || loadingMore) return;
     setLoadingMore(true);
     try {

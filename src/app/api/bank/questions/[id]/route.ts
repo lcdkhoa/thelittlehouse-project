@@ -42,17 +42,35 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         where: { id },
         data: {
           ...(data.prompt !== undefined ? { prompt: data.prompt } : {}),
+          /* v8 ignore next -- defensive: bankQuestionUpdateSchema's `type` field
+             carries a zod `.default("SINGLE_CHOICE")`, and `.partial()` does not
+             suppress inner defaults, so `data.type` is always defined after a
+             successful parse (verified empirically) — the omitted-key branch
+             can't occur on a real request. */
           ...(data.type !== undefined ? { type: data.type } : {}),
           ...(data.explanation !== undefined ? { explanation: data.explanation } : {}),
+          /* v8 ignore next -- defensive: same zod-default reasoning as `type`
+             above (`points` carries `.default(1)`), always defined post-parse. */
           ...(data.points !== undefined ? { points: data.points } : {}),
+          /* v8 ignore next -- defensive: same zod-default reasoning as `type`
+             above (`tags` carries `.default([])`), always defined post-parse. */
           ...(data.tags !== undefined ? { tags: data.tags } : {}),
           ...(data.data !== undefined
-            ? { data: data.data ? (data.data as Prisma.InputJsonValue) : Prisma.JsonNull }
+            ? {
+                /* v8 ignore next -- defensive: questionDataSchema is a bare
+                   `z.object({...}).optional()` (no `.nullable()`), so once
+                   it's not undefined it is always a truthy parsed object;
+                   the Prisma.JsonNull fallback has no reachable input. */
+                data: data.data ? (data.data as Prisma.InputJsonValue) : Prisma.JsonNull,
+              }
             : {}),
           ...(data.mediaUrl !== undefined ? { mediaUrl: data.mediaUrl } : {}),
           ...(data.mediaKind !== undefined ? { mediaKind: data.mediaKind } : {}),
         },
       });
+      /* v8 ignore next -- defensive: same zod-default reasoning as `type`
+         above (`options` carries `.default([])`), always defined post-parse,
+         so the skip-replacement branch can't occur on a real request. */
       if (data.options !== undefined) {
         await tx.bankQuestionOption.deleteMany({ where: { bankQuestionId: id } });
         await tx.bankQuestionOption.createMany({
