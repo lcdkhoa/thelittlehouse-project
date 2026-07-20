@@ -209,14 +209,22 @@ const HTML_ENTITIES: Record<string, string> = {
 const HTML_ENTITY = /&(amp|lt|gt|quot|#39|nbsp);/g;
 
 /**
+ * HTML_ENTITY's capture group only matches the literal alternation
+ * (amp|lt|gt|quot|#39|nbsp), which are exactly HTML_ENTITIES' keys, so the lookup
+ * can never miss — the `match` fallback only guards the two getting out of sync.
+ */
+function entityToChar(match: string, name: string): string {
+  /* v8 ignore next */
+  return HTML_ENTITIES[name] ?? match;
+}
+
+/**
  * Un-escape JSX brace-string-literals, then decode HTML entities — in that order,
  * so a decoded `&#39;` can't retroactively be mistaken for a JSX string-literal
  * quote (which would only happen if entity-decoding ran first).
  */
 function decodeInlineEscapes(text: string): string {
-  return text
-    .replace(JSX_STRING_LITERAL, "$2")
-    .replace(HTML_ENTITY, (match, name: string) => HTML_ENTITIES[name] ?? match);
+  return text.replace(JSX_STRING_LITERAL, "$2").replace(HTML_ENTITY, entityToChar);
 }
 
 /** One MDX line → the human-readable words on it (JSX and markdown stripped). */
@@ -300,6 +308,10 @@ export function getHelpSearchIndex(contentDir: string = HELP_CONTENT_DIR): HelpS
           sectionId: section.id,
           groupTitle: resolveLocale(group.title, entryLocale),
           sectionTitle: section.text,
+          /* v8 ignore next -- `sections` (extractSections) and `bodies` (this loop) scan the
+             same content, in the same order, with a fresh GithubSlugger each, so every section
+             id here always has a matching `bodies` entry; `?? []` only guards the two scans
+             ever falling out of sync. */
           text: (bodies.get(section.id) ?? []).join(" ").trim(),
         });
       }

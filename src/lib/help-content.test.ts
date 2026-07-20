@@ -37,6 +37,21 @@ describe("getAllGroups", () => {
     expect(HELP_GROUP_ORDER.indexOf("getStarted")).toBeLessThan(HELP_GROUP_ORDER.indexOf("quiz"));
   });
 
+  it("sorts a slug outside HELP_GROUP_ORDER to the end", () => {
+    writeFixture(
+      "quiz",
+      'title:\n  en: "Quiz"\n  vi: "Quiz VI"\ndescription:\n  en: "d"\n  vi: "d"',
+    );
+    writeFixture(
+      "unknownTopic",
+      'title:\n  en: "Unknown"\n  vi: "Unknown VI"\ndescription:\n  en: "d"\n  vi: "d"',
+    );
+
+    const groups = getAllGroups(dir);
+
+    expect(groups.map((g) => g.slug)).toEqual(["quiz", "unknownTopic"]);
+  });
+
   it('defaults status to "ready" and does not leak the raw content field', () => {
     writeFixture(
       "quiz",
@@ -300,6 +315,59 @@ describe("getHelpSearchIndex", () => {
     expect(entry.text).toBe("Same view your students use, at /courses/{slug}/learn.");
     expect(entry.text).not.toContain("{'");
     expect(entry.text).not.toContain("'}");
+  });
+
+  it("skips content inside a fenced code block, including a fake heading", () => {
+    writeFixture(
+      "backup",
+      'title:\n  en: "Backup"\n  vi: "Sao luu"\ndescription:\n  en: "d"\n  vi: "d"',
+      [
+        '<LocaleContent locale="en">',
+        "## Real section",
+        "Body before the fence.",
+        "```md",
+        "## Not a real heading",
+        "fenced text should not appear",
+        "```",
+        "Body after the fence.",
+        "</LocaleContent>",
+      ].join("\n"),
+    );
+
+    const [entry] = getHelpSearchIndex(dir);
+
+    expect(entry.sectionTitle).toBe("Real section");
+    expect(entry.text).toBe("Body before the fence. Body after the fence.");
+    expect(entry.text).not.toContain("fenced text");
+    expect(entry.text).not.toContain("Not a real heading");
+  });
+
+  it("ignores a heading (and an orphan sub-heading) that appears outside any locale block", () => {
+    writeFixture(
+      "backup",
+      'title:\n  en: "Backup"\n  vi: "Sao luu"\ndescription:\n  en: "d"\n  vi: "d"',
+      [
+        "## Stray heading before any locale block",
+        "### Stray sub-heading, no open section",
+        '<LocaleContent locale="en">',
+        "## Real heading",
+        "Body text.",
+        "</LocaleContent>",
+      ].join("\n"),
+    );
+
+    const index = getHelpSearchIndex(dir);
+
+    expect(index).toEqual([
+      {
+        locale: "en",
+        slug: "backup",
+        sectionId: "real-heading",
+        groupTitle: "Backup",
+        sectionTitle: "Real heading",
+        text: "Body text.",
+      },
+    ]);
   });
 
   it("decodes HTML entities and JSX brace escapes in h3 heading text folded into the body", () => {

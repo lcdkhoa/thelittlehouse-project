@@ -15,9 +15,47 @@ import type { ChartPartState } from "./index";
 
 const norm = (s: string) => s.trim().toLowerCase();
 
+/** `label` is already used (case/whitespace-insensitively) by a different slice. */
+function usedByAnother(label: string | null, other: ChartPartState): boolean {
+  return label != null && other.label != null && norm(other.label) === norm(label);
+}
+
+/**
+ * The next label for slice `pi` when slice `i` is assigned `label`: itself gets
+ * `label` directly; any other slice loses its label if it collides. In
+ * practice the dropdown always disables an option already used elsewhere
+ * (`usedElsewhere` below), so `setLabel` is never actually called with a
+ * colliding label through the rendered UI — the clear-on-collision branch only
+ * defends against externally-supplied duplicate state.
+ */
+function nextLabelFor(
+  pi: number,
+  i: number,
+  label: string | null,
+  p: ChartPartState,
+): string | null {
+  if (pi === i) return label;
+  /* v8 ignore next -- see above: unreachable through the rendered dropdown. */
+  if (usedByAnother(label, p)) return null;
+  return p.label;
+}
+
+/**
+ * MUI's `Slider` onChange delivers `number[]` only in range mode (an array
+ * `value` prop); every `<Slider>` in this file is single-value (`value={number}`),
+ * so MUI never actually calls back with an array here.
+ */
+function sliderRawValue(v: number | number[]): number {
+  /* v8 ignore next -- see above: this Slider is never range-mode. */
+  return Array.isArray(v) ? v[0] : v;
+}
+
 /** Perceived luminance → readable text color on a series fill (mirrors index.tsx). */
 function contrastText(bg: string, darkInk: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(bg.trim());
+  /* v8 ignore next -- bg is always a series color from `seriesColor` (a fixed table
+     of valid 6-digit hex from the brand ramp), never arbitrary/user input; the
+     regex-miss guard only protects against a malformed brand-ramp value. */
   if (!m) return "#FFFFFF";
   const n = parseInt(m[1], 16);
   const r = (n >> 16) & 255;
@@ -100,17 +138,7 @@ export default function PieBuilder({
   // Labels are unique: choosing a label clears it from any other slice.
   const setLabel = useCallback(
     (i: number, label: string | null) => {
-      onChange(
-        parts.map((p, pi) => ({
-          ...p,
-          label:
-            pi === i
-              ? label
-              : label != null && p.label != null && norm(p.label) === norm(label)
-                ? null
-                : p.label,
-        })),
-      );
+      onChange(parts.map((p, pi) => ({ ...p, label: nextLabelFor(pi, i, label, p) })));
     },
     [parts, onChange],
   );
@@ -217,7 +245,7 @@ export default function PieBuilder({
                 max={100}
                 step={step}
                 disabled={!interactive}
-                onChange={(_, v) => setValue(i, Array.isArray(v) ? v[0] : v)}
+                onChange={(_, v) => setValue(i, sliderRawValue(v))}
                 aria-label={p.label ?? t("quizChart.builder.partLabel", { n: i + 1 })}
                 sx={{ mx: 0.5, width: "calc(100% - 8px)", color }}
               />

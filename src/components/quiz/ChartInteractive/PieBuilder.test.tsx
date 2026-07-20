@@ -12,6 +12,35 @@ function parts(): ChartPartState[] {
 }
 
 describe("PieBuilder", () => {
+  it("never calls onChange when a disabled (already-used) label option is clicked", () => {
+    const onChange = vi.fn();
+    const p: ChartPartState[] = [
+      { label: "Foo", values: [40] },
+      { label: null, values: [60] },
+    ];
+    const { getAllByRole, getAllByText } = renderWithProviders(
+      <PieBuilder
+        parts={p}
+        labelChips={["Foo", "Bar"]}
+        step={1}
+        minParts={2}
+        maxParts={6}
+        review={false}
+        tolerance={2}
+        onChange={onChange}
+      />,
+    );
+    const selects = getAllByRole("combobox");
+    // selects[1] is slice 0's own picker (already "Foo"); open slice 1's picker
+    // instead, where "Foo" shows up disabled because slice 0 already uses it.
+    fireEvent.mouseDown(selects[2]);
+    const options = getAllByText("Foo");
+    const menuOption = options[options.length - 1];
+    expect(menuOption).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(menuOption);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("renders the pie preview and part rows", () => {
     const { container, getAllByRole } = renderWithProviders(
       <PieBuilder
@@ -229,5 +258,165 @@ describe("PieBuilder", () => {
     );
     const sliders = getAllByRole("slider");
     sliders.forEach((s) => expect(s).toBeDisabled());
+  });
+
+  it("defaults a slice's displayed value to 0 when its values array is empty", () => {
+    const { getByText } = renderWithProviders(
+      <PieBuilder
+        parts={[
+          { label: "A", values: [] },
+          { label: "B", values: [100] },
+        ]}
+        labelChips={["A", "B"]}
+        step={1}
+        minParts={2}
+        maxParts={6}
+        review={false}
+        tolerance={2}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(getByText("0%")).toBeTruthy();
+  });
+
+  it("clears a slice's label by selecting the empty option", () => {
+    const onChange = vi.fn();
+    const p: ChartPartState[] = [
+      { label: "Foo", values: [40] },
+      { label: null, values: [60] },
+    ];
+    const { getAllByRole, getByText } = renderWithProviders(
+      <PieBuilder
+        parts={p}
+        labelChips={["Foo", "Bar"]}
+        step={1}
+        minParts={2}
+        maxParts={6}
+        review={false}
+        tolerance={2}
+        onChange={onChange}
+      />,
+    );
+    const selects = getAllByRole("combobox");
+    fireEvent.mouseDown(selects[1]); // first label picker
+    fireEvent.click(getByText("Choose a label…"));
+    expect(onChange).toHaveBeenCalled();
+    const next = onChange.mock.calls[0][0] as ChartPartState[];
+    expect(next[0].label).toBeNull();
+  });
+
+  it("keeps other slices' distinct labels untouched when a slice picks a fresh label", () => {
+    const onChange = vi.fn();
+    const p: ChartPartState[] = [
+      { label: "Foo", values: [30] },
+      { label: "Bar", values: [30] },
+      { label: null, values: [40] },
+    ];
+    const { getAllByRole, getAllByText } = renderWithProviders(
+      <PieBuilder
+        parts={p}
+        labelChips={["Foo", "Bar", "Baz"]}
+        step={1}
+        minParts={2}
+        maxParts={6}
+        review={false}
+        tolerance={2}
+        onChange={onChange}
+      />,
+    );
+    const selects = getAllByRole("combobox");
+    // Third combobox is the label picker for slice index 2.
+    fireEvent.mouseDown(selects[3]);
+    fireEvent.click(getAllByText("Baz")[0]);
+    expect(onChange).toHaveBeenCalled();
+    const next = onChange.mock.calls[0][0] as ChartPartState[];
+    expect(next[0].label).toBe("Foo");
+    expect(next[1].label).toBe("Bar");
+    expect(next[2].label).toBe("Baz");
+  });
+
+  it("renders the caption title when provided", () => {
+    const { getByText } = renderWithProviders(
+      <PieBuilder
+        parts={parts()}
+        title="Household budget"
+        labelChips={["A", "B"]}
+        step={1}
+        minParts={2}
+        maxParts={6}
+        review={false}
+        tolerance={2}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(getByText("Household budget")).toBeTruthy();
+  });
+
+  it("grades every part as wrong in review mode when no expected data is supplied", () => {
+    const { container, queryByText } = renderWithProviders(
+      <PieBuilder
+        parts={parts()}
+        labelChips={["A", "B"]}
+        step={1}
+        minParts={2}
+        maxParts={6}
+        review
+        tolerance={2}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(container.querySelectorAll("svg[data-testid='CheckCircleIcon']").length).toBe(0);
+    expect(container.querySelectorAll("svg[data-testid='CancelIcon']").length).toBe(2);
+    // No expected data → no review-legend caption.
+    expect(queryByText("quizChart.reviewLegend")).toBeNull();
+  });
+
+  it("treats an unlabeled slice as wrong in review even when expected data exists", () => {
+    const p: ChartPartState[] = [
+      { label: null, values: [40] },
+      { label: "B", values: [60] },
+    ];
+    const { container } = renderWithProviders(
+      <PieBuilder
+        parts={p}
+        labelChips={["A", "B"]}
+        step={1}
+        minParts={2}
+        maxParts={6}
+        review
+        tolerance={2}
+        expected={[
+          { label: "A", values: [40] },
+          { label: "B", values: [60] },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(container.querySelectorAll("svg[data-testid='CheckCircleIcon']").length).toBe(1);
+    expect(container.querySelectorAll("svg[data-testid='CancelIcon']").length).toBe(1);
+  });
+
+  it("falls back to 0 in the correct-answer hint when the expected value is missing", () => {
+    const p: ChartPartState[] = [
+      { label: "A", values: [40] },
+      { label: "B", values: [55] },
+    ];
+    const { getByText } = renderWithProviders(
+      <PieBuilder
+        parts={p}
+        labelChips={["A", "B"]}
+        step={1}
+        minParts={2}
+        maxParts={6}
+        review
+        tolerance={2}
+        expected={[
+          { label: "A", values: [40] },
+          { label: "B", values: [] },
+        ]}
+        onChange={vi.fn()}
+      />,
+    );
+    expect(getByText("Correct answer: B — 0%")).toBeTruthy();
   });
 });
