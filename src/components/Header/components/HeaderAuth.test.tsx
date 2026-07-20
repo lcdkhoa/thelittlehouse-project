@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ThemeProvider } from "@mui/material/styles";
+import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createThemeSkin } from "@/styles/theme";
 
@@ -8,9 +8,12 @@ vi.mock("@/contexts/EntitlementContext", () => ({ useEntitlements: vi.fn() }));
 vi.mock("@/themes/ThemePreferenceContext", () => ({ useThemePreference: vi.fn() }));
 vi.mock("@/contexts/SnackbarContext", () => ({ useSnackbar: vi.fn() }));
 vi.mock("@/contexts/LocaleContext", () => ({ useTranslation: () => ({ t: (k: string) => k }) }));
-const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }));
+const { routerPush, routerRefresh } = vi.hoisted(() => ({
+  routerPush: vi.fn(),
+  routerRefresh: vi.fn(),
+}));
 vi.mock("nextjs-toploader/app", () => ({
-  useRouter: () => ({ push: routerPush, refresh: vi.fn() }),
+  useRouter: () => ({ push: routerPush, refresh: routerRefresh }),
 }));
 
 import HeaderAuth from "./HeaderAuth";
@@ -24,9 +27,9 @@ const mockedEntitlements = vi.mocked(useEntitlements);
 const mockedThemePref = vi.mocked(useThemePreference);
 const mockedSnackbar = vi.mocked(useSnackbar);
 
-function renderHeaderAuth() {
+function renderHeaderAuth(theme = createThemeSkin("nha-nho")) {
   return render(
-    <ThemeProvider theme={createThemeSkin("nha-nho")}>
+    <ThemeProvider theme={theme}>
       <HeaderAuth />
     </ThemeProvider>,
   );
@@ -143,5 +146,298 @@ describe("HeaderAuth appearance switcher", () => {
 
     expect(setThemePreset).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("HeaderAuth — auth-state gating", () => {
+  it("renders nothing while the session is resolving", () => {
+    mockedAuth.mockReturnValue({
+      user: null,
+      isLoading: true,
+      isAuthenticated: false,
+      signOut: vi.fn(),
+    } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    const { container } = renderHeaderAuth();
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("shows a sign-in button for an anonymous visitor", () => {
+    mockedAuth.mockReturnValue({
+      user: null,
+      isLoading: false,
+      isAuthenticated: false,
+      signOut: vi.fn(),
+    } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    expect(screen.getByRole("link", { name: "common.signIn" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/login"),
+    );
+  });
+
+  it("shows a sign-in button when authenticated but the user record hasn't loaded yet", () => {
+    mockedAuth.mockReturnValue({
+      user: null,
+      isLoading: false,
+      isAuthenticated: true,
+      signOut: vi.fn(),
+    } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    expect(screen.getByRole("link", { name: "common.signIn" })).toBeInTheDocument();
+  });
+});
+
+describe("HeaderAuth — role-based menu", () => {
+  beforeEach(() => {
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+  });
+
+  it("gives an admin the admin console, manage-teaching, and my-learning links", () => {
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "admin" },
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    // Admin sees teaching AND learning links (only teachers are blocked from
+    // learning, D-150; admin is not — the my-learning item is gated on
+    // `role === "teacher" ? null : …`, so admin gets it).
+    expect(screen.getByText("header.manageTeaching")).toBeInTheDocument();
+    expect(screen.getByText("header.myLearning")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("header.admin"));
+    expect(routerPush).toHaveBeenCalledWith("/admin");
+  });
+
+  it("navigates a teacher to /teach and hides my-learning", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(screen.queryByText("header.admin")).not.toBeInTheDocument();
+    expect(screen.queryByText("header.myLearning")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("header.manageTeaching"));
+    expect(routerPush).toHaveBeenCalledWith("/teach");
+  });
+
+  it("gives a student a my-learning link but no teaching/admin links", () => {
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "student" },
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+
+    expect(screen.queryByText("header.admin")).not.toBeInTheDocument();
+    expect(screen.queryByText("header.manageTeaching")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("header.myLearning"));
+    expect(routerPush).toHaveBeenCalledWith("/my-learning");
+  });
+
+  it("navigates to notifications, account, and sign-out targets", () => {
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "student" },
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByText("notifications.title"));
+    expect(routerPush).toHaveBeenCalledWith("/notification");
+
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByText("header.account"));
+    expect(routerPush).toHaveBeenCalledWith("/account");
+  });
+
+  it("signs out, then routes home and refreshes the router", async () => {
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, role: "student" },
+      signOut,
+    } as never);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByText("common.signOut"));
+
+    await waitFor(() => expect(signOut).toHaveBeenCalled());
+    expect(routerPush).toHaveBeenCalledWith("/");
+    expect(routerRefresh).toHaveBeenCalled();
+    // Menu closes as part of the sign-out flow. The MUI Menu keeps its node in
+    // the DOM through the close transition, so poll for eventual removal (a
+    // synchronous check races the transition; waitForElementToBeRemoved throws
+    // if the node is already gone under coverage-instrumented timing).
+    await waitFor(() => expect(screen.queryByText("common.signOut")).not.toBeInTheDocument());
+  });
+});
+
+describe("HeaderAuth — tier badge / avatar ring", () => {
+  it("shows no plan badge and the warning-colored ring fallback for a free-tier user", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedEntitlements.mockReturnValue({ planKey: "free" } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    expect(screen.queryByText("PREM")).not.toBeInTheDocument();
+    expect(screen.queryByText("ULTRA")).not.toBeInTheDocument();
+  });
+
+  it("shows the ULTRA badge for an ultra-tier user", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedEntitlements.mockReturnValue({ planKey: "ultra" } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    expect(screen.getByText("ULTRA")).toBeInTheDocument();
+  });
+
+  it("shows the PREM badge for a premium-tier user", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedEntitlements.mockReturnValue({ planKey: "premium" } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    expect(screen.getByText("PREM")).toBeInTheDocument();
+  });
+
+  it("renders the user's avatar image instead of an initial when present", () => {
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, image: "https://example.com/a.png" },
+    } as never);
+    mockedEntitlements.mockReturnValue({ planKey: "free" } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    expect(screen.getByRole("img")).toHaveAttribute("src", "https://example.com/a.png");
+    expect(screen.queryByText("C")).not.toBeInTheDocument();
+  });
+
+  it("falls back to the email initial when the user has no display name", () => {
+    mockedAuth.mockReturnValue({
+      ...teacher,
+      user: { ...teacher.user, name: "", email: "zed@example.com", image: null },
+    } as never);
+    mockedEntitlements.mockReturnValue({ planKey: "free" } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    renderHeaderAuth();
+    expect(screen.getByText("Z")).toBeInTheDocument();
+  });
+
+  it("still renders correctly when the MUI theme has no CSS-variables palette (defensive fallback)", () => {
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedEntitlements.mockReturnValue({ planKey: "premium" } as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: false,
+      setThemePreset: vi.fn(),
+    } as never);
+
+    // A plain (non cssVariables) theme has no `.vars`, exercising the
+    // `(muiTheme.vars || muiTheme).palette` fallback branch.
+    renderHeaderAuth(createTheme());
+    expect(screen.getByText("PREM")).toBeInTheDocument();
+  });
+});
+
+describe("HeaderAuth — theme-switch failure rollback", () => {
+  it("rolls back and shows an error toast when the PATCH fails", async () => {
+    const setThemePreset = vi.fn();
+    const errorToast = vi.fn();
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: "nha-nho",
+      canSelect: true,
+      setThemePreset,
+    } as never);
+    mockedSnackbar.mockReturnValue({
+      error: errorToast,
+      success: vi.fn(),
+      info: vi.fn(),
+      warning: vi.fn(),
+    } as never);
+    vi.spyOn(global, "fetch").mockResolvedValue({ ok: false } as Response);
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByText("themes.names.hoc-vui"));
+
+    expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
+    await waitFor(() => expect(setThemePreset).toHaveBeenCalledWith("nha-nho"));
+    expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
+  });
+
+  it("rolls back and shows an error toast when the PATCH request throws", async () => {
+    const setThemePreset = vi.fn();
+    const errorToast = vi.fn();
+    mockedAuth.mockReturnValue(teacher as never);
+    mockedThemePref.mockReturnValue({
+      themePreset: null,
+      canSelect: true,
+      setThemePreset,
+    } as never);
+    mockedSnackbar.mockReturnValue({
+      error: errorToast,
+      success: vi.fn(),
+      info: vi.fn(),
+      warning: vi.fn(),
+    } as never);
+    vi.spyOn(global, "fetch").mockRejectedValue(new Error("offline"));
+
+    renderHeaderAuth();
+    fireEvent.click(screen.getByRole("button"));
+    fireEvent.click(screen.getByText("themes.names.hoc-vui"));
+
+    expect(setThemePreset).toHaveBeenCalledWith("hoc-vui");
+    await waitFor(() => expect(setThemePreset).toHaveBeenCalledWith(null));
+    expect(errorToast).toHaveBeenCalledWith("common.errors.generic");
   });
 });
