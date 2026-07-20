@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { renderWithProviders, screen, within, userEvent } from "../../../test/render";
+import { renderWithProviders, screen, userEvent } from "../../../test/render";
 import ModernTable, { parsePageSize } from "./index";
 import type { ModernTableColumn } from "./types";
 
