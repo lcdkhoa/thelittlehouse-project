@@ -247,4 +247,128 @@ describe("UserActionsPanel", () => {
     await u.click(screen.getByRole("button", { name: "Send password reset" }));
     expect(await screen.findByText("Boom")).toBeInTheDocument();
   });
+
+  it("falls back to a generic message when the API omits an error string", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ success: false }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Send password reset" }));
+    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+  });
+
+  it("falls back to a generic message when the request rejects with a non-Error value", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce("network down");
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Send password reset" }));
+    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+  });
+
+  it("shows the admin role chip and label", () => {
+    renderPanel({ user: user({ role: "admin" }) });
+    expect(screen.getAllByText("Admin").length).toBeGreaterThan(0);
+  });
+
+  it("shows the teacher role chip and label, and disables Make teacher", () => {
+    renderPanel({ user: user({ role: "teacher" }) });
+    expect(screen.getAllByText("Teacher").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Make teacher" })).toBeDisabled();
+  });
+
+  it("saves the free tier without a months field in the payload", async () => {
+    const u = userEvent.setup();
+    renderPanel(); // default tier is "free"
+    await u.click(screen.getByRole("button", { name: "Update subscription" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/users/u1/tier",
+        expect.objectContaining({ method: "PATCH" }),
+      );
+    });
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+      (c) => c[0] === "/api/admin/users/u1/tier",
+    );
+    const body = JSON.parse(call![1].body);
+    expect(body).toEqual({ tier: "free" });
+  });
+
+  it("bans a user without typing a reason", async () => {
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Ban" }));
+    expect(await screen.findByText("Ban this user?")).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Ban" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/users/u1/ban",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+      (c) => c[0] === "/api/admin/users/u1/ban",
+    );
+    expect(JSON.parse(call![1].body)).toEqual({});
+  });
+
+  it("shows an error alert when impersonation fails with a message", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
+      ok: false,
+      json: async () => ({ success: false, error: "Audit failed" }),
+    });
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Impersonate" }));
+    expect(await screen.findByText("Impersonate this user?")).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText("Audit failed")).toBeInTheDocument();
+    expect(impersonateUser).not.toHaveBeenCalled();
+  });
+
+  it("shows a generic error when impersonation rejects with a non-Error value", async () => {
+    impersonateUser.mockRejectedValueOnce("boom");
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: "Impersonate" }));
+    expect(await screen.findByText("Impersonate this user?")).toBeInTheDocument();
+    await u.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+  });
+
+  it("renders the current subscription period when the tier has an expiry and start", () => {
+    renderPanel({
+      user: user({
+        tier: "premium",
+        tierStartedAt: "2026-07-01T00:00:00.000Z",
+        tierExpiresAt: "2026-08-01T00:00:00.000Z",
+      }),
+    });
+    const periodText = screen.getByText((_, el) => !!el?.textContent?.startsWith("Current period"));
+    expect(periodText.textContent).not.toContain("—");
+  });
+
+  it("renders a placeholder start date when only the expiry is set", () => {
+    renderPanel({
+      user: user({
+        tier: "premium",
+        tierStartedAt: null,
+        tierExpiresAt: "2026-08-01T00:00:00.000Z",
+      }),
+    });
+    const periodText = screen.getByText((_, el) => !!el?.textContent?.startsWith("Current period"));
+    expect(periodText.textContent).toContain("—");
+  });
+
+  it("shows a placeholder when a session has no user agent", () => {
+    renderPanel({
+      sessions: [{ token: "tok-1", userAgent: null, createdAt: "2026-01-01T00:00:00.000Z" }],
+    });
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
 });

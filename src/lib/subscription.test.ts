@@ -20,6 +20,7 @@ import {
   applySubscriptionForOrder,
   downgradeByCredit,
   expireDueSubscriptions,
+  getPlanContext,
   grantTierByAdmin,
 } from "./subscription";
 import { invalidateEntitlements } from "@/lib/entitlements";
@@ -207,6 +208,72 @@ describe("applySubscriptionForOrder", () => {
     const startedAt = prismaMock.user.update.mock.calls[0][0].data.tierStartedAt as Date;
     expect(Math.round((Date.now() - startedAt.getTime()) / 1000)).toBeLessThan(5);
   });
+
+  it("treats a current or purchased plan missing from the plan table as free (monthly 0)", async () => {
+    // Only "free" comes back from the plan table — the user's current paid tier
+    // and the order's purchased tier are both absent (e.g. a plan deleted after
+    // purchase). Neither ?? fallback should throw; monthly defaults to 0.
+    prismaMock.plan.findMany.mockResolvedValue([{ key: "free", rank: 0, prices: [{ amount: 0 }] }]);
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o8",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "ultra",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "premium",
+      tierExpiresAt: future,
+      tierStartedAt: new Date(),
+    });
+
+    await applySubscriptionForOrder("o8", prismaMock);
+
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ tier: "ultra" }) }),
+    );
+  });
+
+  it("records the from-tier as 'free' when the user row's tier is null", async () => {
+    prismaMock.order.findUniqueOrThrow.mockResolvedValue({
+      id: "o9",
+      status: "PAID",
+      appliedAt: null,
+      userId: "u1",
+      planKey: "premium",
+      interval: "MONTH",
+      discountId: null,
+    });
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: null,
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+
+    await applySubscriptionForOrder("o9", prismaMock);
+
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ fromTier: "free" }) }),
+    );
+  });
+});
+
+describe("getPlanContext", () => {
+  it("defaults a plan's monthly price to 0 when it has no MONTH price row", async () => {
+    prismaMock.plan.findMany.mockResolvedValue([
+      { key: "free", rank: 0, prices: [] },
+      { key: "premium", rank: 1, prices: [{ amount: 99000 }] },
+    ]);
+
+    const { monthly } = await getPlanContext(prismaMock);
+
+    expect(monthly.free).toBe(0);
+    expect(monthly.premium).toBe(99000);
+  });
 });
 
 describe("downgradeByCredit", () => {
@@ -243,6 +310,21 @@ describe("downgradeByCredit", () => {
     });
     await expect(downgradeByCredit("u1", "ultra")).rejects.toThrow("DOWNGRADE_NOT_LOWER");
   });
+
+  it("does not crash when the current tier and target plan are both absent from the plan table", async () => {
+    // Same rank/price ?? fallback concern as grantTierByAdmin: an unrecognized
+    // current tier defaults to rank 0 / monthly 0, and an unrecognized target
+    // defaults to rank -1 (always treated as lower) / monthly 0.
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "legacy-gold",
+      tierExpiresAt: future,
+    });
+
+    const result = await downgradeByCredit("u1", "unknown-plan");
+
+    expect(result.tier).toBe("unknown-plan");
+  });
 });
 
 describe("expireDueSubscriptions", () => {
@@ -277,6 +359,19 @@ describe("expireDueSubscriptions", () => {
   it("returns 0 when nothing is due", async () => {
     prismaMock.user.findMany.mockResolvedValue([]);
     expect(await expireDueSubscriptions(new Date())).toBe(0);
+  });
+
+  it("records the from-tier as 'free' when the due row's tier is null", async () => {
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "u1", tier: null, tierExpiresAt: new Date("2020-01-01") },
+    ]);
+    prismaMock.user.updateMany.mockResolvedValue({ count: 1 });
+
+    await expireDueSubscriptions(new Date("2026-07-06"));
+
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ fromTier: "free" }) }),
+    );
   });
 
   it("logs and skips a user whose transaction throws, but still expires the rest", async () => {
@@ -383,6 +478,36 @@ describe("grantTierByAdmin", () => {
     await expect(grantTierByAdmin("u1", "premium")).rejects.toThrow("ADMIN_GRANT_MONTHS_REQUIRED");
     expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
+
+  it("falls back to now when re-granting the same live tier (RENEW) with no prior start date", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "premium",
+      tierExpiresAt: future,
+      tierStartedAt: null,
+    });
+
+    await grantTierByAdmin("u1", "premium", 1);
+
+    const { tierStartedAt } = prismaMock.user.update.mock.calls[0][0].data;
+    expect(tierStartedAt).toBeInstanceOf(Date);
+    expect(Math.round((Date.now() - tierStartedAt.getTime()) / 1000)).toBeLessThan(5);
+  });
+
+  it("records the from-tier as 'free' when the user row's tier is null", async () => {
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: null,
+      tierExpiresAt: null,
+      tierStartedAt: null,
+    });
+
+    await grantTierByAdmin("u1", "premium", 1);
+
+    expect(prismaMock.subscriptionEvent.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ fromTier: "free" }) }),
+    );
+  });
 });
 
 describe("tierStartedAt bookkeeping", () => {
@@ -443,6 +568,26 @@ describe("grantTierByAdmin — downgrading to a lower paid tier", () => {
     // A downgrade opens a new period: it starts now, not when ultra started.
     expect(Math.round((Date.now() - tierStartedAt.getTime()) / 1000)).toBeLessThan(5);
     expect(Math.round((tierExpiresAt - tierStartedAt) / 86_400_000)).toBe(30);
+  });
+
+  it("does not crash when the current tier and target plan are both absent from the plan table", async () => {
+    // Covers grantTierByAdmin's rank/price ?? fallbacks: a current tier + target
+    // plan key that aren't in the plan table at all (e.g. a retired plan key
+    // still stamped on a legacy user row) must not crash — ranks/monthly default
+    // to 0 rather than throwing, so the comparison falls through to the grant path.
+    prismaMock.user.findUniqueOrThrow.mockResolvedValue({
+      id: "u1",
+      tier: "legacy-gold",
+      tierExpiresAt: new Date(Date.now() + 10 * 86_400_000),
+      tierStartedAt: new Date(),
+    });
+
+    const res = await grantTierByAdmin("u1", "unknown-plan", 1);
+
+    expect(res.tier).toBe("unknown-plan");
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ tier: "unknown-plan" }) }),
+    );
   });
 
   it("still stacks leftover value when granting a HIGHER tier (an upgrade is a gift, not a demotion)", async () => {

@@ -143,6 +143,9 @@ export async function downgradeByCredit(
       data: {
         userId: user.id,
         type: "DOWNGRADE",
+        /* v8 ignore next -- unreachable: effectiveTier() forces a nullish user.tier
+           to "free", which throws DOWNGRADE_NO_ACTIVE_PLAN above before this line
+           can run, so user.tier is always a real (truthy) value here. */
         fromTier: user.tier ?? "free",
         toTier: result.tier,
         fromExpiresAt: user.tierExpiresAt,
