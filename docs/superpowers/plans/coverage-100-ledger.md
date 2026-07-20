@@ -59,6 +59,20 @@ Note: QuizEditor.tsx shows 88.98%/74-unc in the FULL run — that's the flaky-pa
 **Wave 3 status: ALL DONE + committed** (batch1 87f0178, c5 92fcd83, c4 c775365). Cap held at 2 subagents/batch (owner directive 2026-07-20). Running the post-wave full coverage next to decide the ratchet bump toward rung 90.
 Wave 4+ tail: ReadingAnnotator, HeaderNotificationBell, HeaderAuth, DiscussionThread, DiscountFormDialog, UserActionsPanel, UpgradeForm, subscription.ts, validation.ts, anchoring.ts, + ~200 smaller files.
 
+## Wave 4 assignment (2026-07-20, ids d1..d6; CAP 2/batch. No ratchet rung left — bank baseline.json only.). All targets have existing test files to extend.
+Top uncovered-branch TODO files not yet touched. Batch1 = d1/d2; hold d3..d6.
+| Agent | Cluster (uncovered br @ baseline) | Status |
+|---|---|---|
+| d1 | notes/anchoring.ts (14) | **DONE → 100%, committed d2f28c3.** 6 v8-ignores (unreachable defensive) + 1 stmt; no behavior change; 73 tests. anchoring.test.tsx. d1 died on session limit BEFORE ReadingAnnotator (see d1b). |
+| d1b | courses/components/notes/ReadingAnnotator.tsx (21) | TODO (d1's leftover — never touched) |
+| d2 | Header/components/HeaderNotificationBell.tsx (19) + HeaderAuth.tsx (18) | **DONE, committed 76d3606.** HeaderAuth 71→98.38% br; HeaderNotificationBell 59.6→87.23% br (honest residual: realtime `notification_receipts` sub callback @116). No source change. Orchestrator fixed 2 wrong assertions d2's dying WIP left (admin-my-learning expectation; sign-out MUI-close-transition race → waitFor removal). |
+| d3 | courses/components/DiscussionThread.tsx (17) + admin/discounts/DiscountFormDialog.tsx (18) | TODO |
+| d4 | admin/users/[id]/UserActionsPanel.tsx (16) + lib/subscription.ts (16) | TODO |
+| d5 | upgrade/UpgradeForm.tsx (16) + lib/validation.ts (17) | TODO |
+| d6 | teach/components/CourseBackupSettings.tsx (14) + tail TBD | TODO |
+
+**Wave 4 batch 1 landed 2026-07-20** (d2f28c3 anchoring, 76d3606 Header). Both batch-1 agents died on the account session limit mid-work; orchestrator finished + committed. ReadingAnnotator falls to batch 2 as d1b.
+
 ## Orchestration notes / lessons
 - **Concurrency limit:** 5 giant-component vitest+coverage runs in parallel overload the machine
   → long silent runs → agents park (background) or die on API "stream idle timeout". For giant
