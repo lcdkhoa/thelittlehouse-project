@@ -40,6 +40,24 @@ vi.mock("@/contexts/EntitlementContext", () => ({
     requiredPlan: null,
   }),
 }));
+// QuizEditor's media/chart/classification/group/random-pool gates resolve on
+// the course OWNER's tier via useOwnerFeature (D-203/BUG#5), not useFeature —
+// mirror the same `flags` so existing tests keep exercising the
+// locked/unlocked branches the way they did before the switch.
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: (key: string) =>
+    key === "quiz_random_pool"
+      ? flags.randomPool
+      : key === "quiz_media"
+        ? flags.media
+        : key === "interactive_chart"
+          ? flags.chart
+          : key === "interactive_classification"
+            ? flags.classify
+            : key === "question_groups"
+              ? flags.group
+              : true,
+}));
 
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, version: "test" }));
 

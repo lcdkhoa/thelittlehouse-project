@@ -52,6 +52,7 @@ import NumberBadge from "@/components/NumberBadge";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
 import { QUESTION_TYPES } from "@/lib/validation";
@@ -2202,11 +2203,18 @@ function QuizEditor({
   const snackbar = useSnackbar();
   const { t } = useTranslation();
   const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
-  const { allowed: canRandomPool } = useFeature(FEATURES.QUIZ_RANDOM_POOL);
-  const { allowed: canMedia } = useFeature(FEATURES.QUIZ_MEDIA);
-  const { allowed: canChart } = useFeature(FEATURES.INTERACTIVE_CHART);
-  const { allowed: canClassify } = useFeature(FEATURES.INTERACTIVE_CLASSIFICATION);
-  const { allowed: canGroup } = useFeature(FEATURES.QUESTION_GROUPS);
+  // These five gate on the course OWNER's tier, never the acting author's
+  // (D-203/BUG#5): the server (PUT /api/lessons/[id]/quiz) resolves them via
+  // requireFeatureForTier(ctx.ownerTier, ...) with no actor/admin bypass, so an
+  // ACCEPTED co-teacher must see padlocks that mirror the owner's plan, not
+  // their own — otherwise a free co-teacher on an Ultra owner's course sees
+  // features locked the server would accept, and an Ultra co-teacher on a
+  // lower-tier owner's course authors content that 403s on save.
+  const canRandomPool = useOwnerFeature(FEATURES.QUIZ_RANDOM_POOL);
+  const canMedia = useOwnerFeature(FEATURES.QUIZ_MEDIA);
+  const canChart = useOwnerFeature(FEATURES.INTERACTIVE_CHART);
+  const canClassify = useOwnerFeature(FEATURES.INTERACTIVE_CLASSIFICATION);
+  const canGroup = useOwnerFeature(FEATURES.QUESTION_GROUPS);
   const { openUpgrade } = useEntitlements();
   const onLockedMedia = useCallback(() => openUpgrade(FEATURES.QUIZ_MEDIA), [openUpgrade]);
   const onLockedChart = useCallback(() => openUpgrade(FEATURES.INTERACTIVE_CHART), [openUpgrade]);

@@ -70,6 +70,15 @@ vi.mock("@/contexts/EntitlementContext", () => ({
   useFeatureValue: () => "",
   EntitlementProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
+// canLock (module_access_lock) resolves on the course OWNER's tier via
+// useOwnerFeature (D-203/BUG#5), not useFeature — mirror the same
+// `entState.moduleLockAllowed` flag so this describe block's gating tests
+// keep exercising the locked/unlocked branches the way they did before the
+// switch.
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: (key: string) =>
+    key === FEATURES.MODULE_ACCESS_LOCK ? entState.moduleLockAllowed : true,
+}));
 
 // ── Classroom / cert / proctor / backup drawers are separate files with
 // their own tests; stub them here so CourseEditor's own tab/section-render

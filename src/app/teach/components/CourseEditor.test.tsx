@@ -35,6 +35,12 @@ vi.mock("@/contexts/EntitlementContext", () => ({
   useFeatureValue: () => "",
   EntitlementProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
+// The module access-lock gate (canLock) resolves on the course OWNER's tier
+// via useOwnerFeature (D-203/BUG#5) — keep it unlocked here too, matching this
+// file's blanket-allowed useFeature stub.
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: () => true,
+}));
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
 

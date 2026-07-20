@@ -13,6 +13,12 @@ vi.mock("@/contexts/EntitlementContext", () => ({
   useEntitlements: () => ({ openUpgrade: vi.fn() }),
   useFeature: () => ({ allowed: true, requiredPlan: null }),
 }));
+// The media/chart/classification/group/random-pool gates resolve on the
+// course OWNER's tier via useOwnerFeature (D-203/BUG#5) — keep them unlocked
+// here too, matching this file's blanket-allowed useFeature stub.
+vi.mock("@/contexts/OwnerEntitlementContext", () => ({
+  useOwnerFeature: () => true,
+}));
 
 vi.mock("pdfjs-dist", () => ({ getDocument: vi.fn(), GlobalWorkerOptions: {}, version: "test" }));
 

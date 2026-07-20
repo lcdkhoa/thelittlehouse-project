@@ -94,7 +94,8 @@ import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 import LessonTypeIcon, { LESSON_TYPE_META } from "@/components/LessonTypeIcon";
 import type { CourseAccentKey } from "@/configs/course-accents";
 import { FEATURES } from "@/configs/features";
-import { useEntitlements, useFeature, useLimit } from "@/contexts/EntitlementContext";
+import { useEntitlements, useLimit } from "@/contexts/EntitlementContext";
+import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
@@ -2534,8 +2535,12 @@ function ModuleDialog({
   const { t } = useTranslation();
   // Password + scheduled-release gating (module_access_lock). When the plan lacks
   // it, the access-lock inputs are disabled and clicking the section prompts an
-  // upgrade. Mirrors the server gate in the module create/update routes.
-  const { allowed: canLock } = useFeature(FEATURES.MODULE_ACCESS_LOCK);
+  // upgrade. Mirrors the server gate in the module create/update routes, which
+  // resolves on the course OWNER's tier, never the acting author's (D-203/
+  // BUG#5) — requirePermission admits an ACCEPTED co-teacher, so gating on the
+  // actor would show the wrong padlock to a co-teacher whose own tier differs
+  // from the owner's.
+  const canLock = useOwnerFeature(FEATURES.MODULE_ACCESS_LOCK);
   const { openUpgrade } = useEntitlements();
   const d = dialog.data;
   const [title, setTitle] = useState(d.title ?? "");

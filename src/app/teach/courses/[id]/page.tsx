@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
+import { getCourseOwner } from "@/lib/course-access";
+import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
+import { getCatalog } from "@/lib/entitlements";
+import { buildSnapshot } from "@/lib/entitlements-core";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { getCourseDetailById } from "@/utils/get-course";
@@ -73,5 +77,20 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
   // expects (the seed guarantees the { en, vi } form).
   const categories = JSON.parse(JSON.stringify(categoryRows));
 
-  return <CourseEditor course={course} readiness={readiness} categories={categories} />;
+  // Module access-lock gating resolves on the course OWNER's tier, never the
+  // acting author's (D-203/BUG#5): an ACCEPTED co-teacher authors under the
+  // owner's plan, so the client padlock must mirror the server's
+  // requireFeatureForTier(ownerTier, ...) in the module create/update routes.
+  const owner = await getCourseOwner(course.id);
+  const { catalog } = await getCatalog();
+  const ownerSnapshot = buildSnapshot(catalog, {
+    planKey: owner?.ownerTier ?? "free",
+    isAdmin: false,
+  });
+
+  return (
+    <OwnerEntitlementProvider snapshot={ownerSnapshot}>
+      <CourseEditor course={course} readiness={readiness} categories={categories} />
+    </OwnerEntitlementProvider>
+  );
 }
