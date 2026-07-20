@@ -58,6 +58,7 @@ export default function AreaSvg({
 
   const pointerCum = (e: React.PointerEvent): number | null => {
     const svg = svgRef.current;
+    /* v8 ignore next -- svgRef is only read from a pointer handler on the mounted <svg> itself, so the ref is always attached; defensive null-check for the RefObject's type only. */
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     const py = ((e.clientY - rect.top) / rect.height) * H;
@@ -89,6 +90,7 @@ export default function AreaSvg({
       onPointerMove={(e) => {
         if (!drag.current) return;
         const c = pointerCum(e);
+        /* v8 ignore next -- c is only null when pointerCum's own unreachable ref-null guard fires. */
         if (c != null) emit(drag.current.i, drag.current.j, c);
       }}
       onPointerUp={() => (drag.current = null)}
@@ -193,6 +195,7 @@ export default function AreaSvg({
                   style={{ cursor: "ns-resize", outline: "none" }}
                   onPointerDown={(e) => {
                     drag.current = { i, j };
+                    /* v8 ignore next -- currentTarget is always this <g>, nested inside the root <svg>, so ownerSVGElement is never null here; the ?? fallback only guards environments without SVG DOM support. */
                     (e.currentTarget.ownerSVGElement ?? e.currentTarget).setPointerCapture?.(
                       e.pointerId,
                     );

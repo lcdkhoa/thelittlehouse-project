@@ -54,6 +54,7 @@ export default function BarSvg({
 
   const pointerValue = (e: React.PointerEvent): number | null => {
     const svg = svgRef.current;
+    /* v8 ignore next -- svgRef is only read from a pointer handler on the mounted <svg> itself, so the ref is always attached; defensive null-check for the RefObject's type only. */
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     const py = ((e.clientY - rect.top) / rect.height) * H;
@@ -72,6 +73,7 @@ export default function BarSvg({
       onPointerMove={(e) => {
         if (dragI.current == null) return;
         const v = pointerValue(e);
+        /* v8 ignore next -- v is only null when pointerValue's own unreachable ref-null guard fires. */
         if (v != null) emit(dragI.current, v);
       }}
       onPointerUp={() => (dragI.current = null)}
@@ -161,6 +163,7 @@ export default function BarSvg({
                 style={{ cursor: "ns-resize", outline: "none" }}
                 onPointerDown={(e) => {
                   dragI.current = i;
+                  /* v8 ignore next -- currentTarget is always this <g>, nested inside the root <svg>, so ownerSVGElement is never null here; the ?? fallback only guards environments without SVG DOM support. */
                   (e.currentTarget.ownerSVGElement ?? e.currentTarget).setPointerCapture?.(
                     e.pointerId,
                   );

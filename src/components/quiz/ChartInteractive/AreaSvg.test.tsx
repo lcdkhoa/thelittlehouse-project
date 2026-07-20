@@ -203,4 +203,196 @@ describe("AreaSvg", () => {
     );
     expect(container.textContent).not.toContain("Tiny");
   });
+
+  it("centers the single column when there is only one xLabel", () => {
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={parts()}
+        editable={false}
+        onMatrix={vi.fn()}
+        expected={null}
+        xLabels={["Only"]}
+      />,
+    );
+    expect(container.textContent).toContain("Only");
+    expect(container.querySelectorAll("g[data-part] > path").length).toBe(2);
+  });
+
+  it("treats a missing per-column value as 0 when a part's values array is shorter than xLabels", () => {
+    const short: SvgPart[] = [
+      { label: "A", values: [40], color: "#123456", state: null },
+      { label: "B", values: [60], color: "#654321", state: null },
+    ];
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={short}
+        editable={false}
+        onMatrix={vi.fn()}
+        expected={null}
+        xLabels={["Jan", "Feb"]}
+      />,
+    );
+    // Second column falls back to 0 for both parts — should still render without crashing.
+    expect(container.querySelectorAll("g[data-part] > path").length).toBe(2);
+  });
+
+  it("falls back to the rounded percentage label when a part has no label but is wide enough", () => {
+    const noLabel: SvgPart[] = [
+      { label: null, values: [40, 40], color: "#123456", state: null },
+      { label: "B", values: [60, 60], color: "#654321", state: null },
+    ];
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={noLabel}
+        editable={false}
+        onMatrix={vi.fn()}
+        expected={null}
+        xLabels={["Jan", "Feb"]}
+      />,
+    );
+    expect(container.textContent).toContain("40%");
+  });
+
+  it("truncates a long region label with an ellipsis", () => {
+    const long: SvgPart[] = [
+      { label: "A Very Long Series Label", values: [40, 40], color: "#123456", state: null },
+      { label: "B", values: [60, 60], color: "#654321", state: null },
+    ];
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={long}
+        editable={false}
+        onMatrix={vi.fn()}
+        expected={null}
+        xLabels={["Jan", "Feb"]}
+      />,
+    );
+    expect(container.textContent).toContain("…");
+    expect(container.textContent).not.toContain("A Very Long Series Label");
+  });
+
+  it("falls back to numeric aria-label positions when part labels are null", () => {
+    const noLabels: SvgPart[] = [
+      { label: null, values: [40, 40], color: "#123456", state: null },
+      { label: null, values: [60, 60], color: "#654321", state: null },
+    ];
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={noLabels}
+        editable
+        onMatrix={vi.fn()}
+        expected={null}
+        xLabels={["Jan", "Feb"]}
+      />,
+    );
+    const handle = container.querySelector('[role="slider"]') as SVGGElement;
+    expect(handle.getAttribute("aria-label")).toBe("1 / 2 — Jan");
+  });
+
+  it("treats a missing expected value at a column as 0 in the review overlay", () => {
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={parts()}
+        editable={false}
+        onMatrix={vi.fn()}
+        expected={[{ values: [50] }, { values: [50] }] as never}
+        xLabels={["Jan", "Feb"]}
+      />,
+    );
+    const dashed = Array.from(container.querySelectorAll("path")).filter(
+      (p) => p.getAttribute("stroke-dasharray") === "4 3",
+    );
+    expect(dashed.length).toBeGreaterThan(0);
+  });
+
+  it("does not emit while pointer-moving without a prior pointerdown", () => {
+    const onMatrix = vi.fn();
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={parts()}
+        editable
+        onMatrix={onMatrix}
+        expected={null}
+        xLabels={["Jan", "Feb"]}
+      />,
+    );
+    const svg = container.querySelector("svg") as SVGSVGElement;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 496, height: 240 }) as DOMRect;
+    svg.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 38, clientY: 30 }));
+    expect(onMatrix).not.toHaveBeenCalled();
+  });
+
+  it("stops dragging on pointer leave, so a later pointer move is a no-op", () => {
+    const onMatrix = vi.fn();
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={parts()}
+        editable
+        onMatrix={onMatrix}
+        expected={null}
+        xLabels={["Jan", "Feb"]}
+      />,
+    );
+    const svg = container.querySelector("svg") as SVGSVGElement;
+    svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 496, height: 240 }) as DOMRect;
+    const handle = container.querySelectorAll('[role="slider"]')[0] as SVGGElement;
+    (handle as unknown as { setPointerCapture?: () => void }).setPointerCapture = vi.fn();
+    handle.dispatchEvent(
+      new PointerEvent("pointerdown", { bubbles: true, clientX: 38, clientY: 100 }),
+    );
+    // React derives onPointerLeave from native pointerout + relatedTarget, not a raw
+    // "pointerleave" dispatch — see the Area/Bar/Pie drag-reset gotcha noted in the report.
+    svg.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: null }));
+    onMatrix.mockClear();
+    svg.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 38, clientY: 30 }));
+    expect(onMatrix).not.toHaveBeenCalled();
+  });
+
+  it("trades value on ArrowLeft the same as ArrowDown", () => {
+    const onMatrix = vi.fn();
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={parts()}
+        editable
+        onMatrix={onMatrix}
+        expected={null}
+        xLabels={["Jan", "Feb"]}
+      />,
+    );
+    const handle = container.querySelectorAll('[role="slider"]')[0] as SVGGElement;
+    handle.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }),
+    );
+    const result = onMatrix.mock.calls[0][0] as number[][];
+    expect(result[0][0]).toBeCloseTo(39);
+    expect(result[1][0]).toBeCloseTo(61);
+  });
+
+  it("ignores other keys on the boundary handle", () => {
+    const onMatrix = vi.fn();
+    const { container } = render(
+      <AreaSvg
+        {...common}
+        parts={parts()}
+        editable
+        onMatrix={onMatrix}
+        expected={null}
+        xLabels={["Jan", "Feb"]}
+      />,
+    );
+    const handle = container.querySelectorAll('[role="slider"]')[0] as SVGGElement;
+    handle.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }),
+    );
+    expect(onMatrix).not.toHaveBeenCalled();
+  });
 });

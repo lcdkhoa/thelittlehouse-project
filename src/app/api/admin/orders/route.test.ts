@@ -69,4 +69,39 @@ describe("GET /api/admin/orders", () => {
     const res = await GET(makeReq());
     expect(res.status).toBe(403);
   });
+
+  it("builds a plan filter from the query", async () => {
+    mockedRequireAdmin.mockResolvedValue({ id: "admin1" } as never);
+    prismaMock.order.findMany.mockResolvedValue([]);
+    prismaMock.order.count.mockResolvedValue(0);
+
+    await GET(makeReq("?plan=premium"));
+
+    const call = prismaMock.order.findMany.mock.calls[0][0];
+    expect(call.where.planKey).toEqual({ equals: "premium", mode: "insensitive" });
+  });
+
+  it("builds a createdAt lower bound from `from` alone", async () => {
+    mockedRequireAdmin.mockResolvedValue({ id: "admin1" } as never);
+    prismaMock.order.findMany.mockResolvedValue([]);
+    prismaMock.order.count.mockResolvedValue(0);
+
+    await GET(makeReq("?from=2026-01-01T00:00:00.000Z"));
+
+    const call = prismaMock.order.findMany.mock.calls[0][0];
+    expect(call.where.createdAt.gte).toEqual(new Date("2026-01-01T00:00:00.000Z"));
+    expect(call.where.createdAt.lte).toBeUndefined();
+  });
+
+  it("builds a createdAt upper bound from `to` alone", async () => {
+    mockedRequireAdmin.mockResolvedValue({ id: "admin1" } as never);
+    prismaMock.order.findMany.mockResolvedValue([]);
+    prismaMock.order.count.mockResolvedValue(0);
+
+    await GET(makeReq("?to=2026-02-01T00:00:00.000Z"));
+
+    const call = prismaMock.order.findMany.mock.calls[0][0];
+    expect(call.where.createdAt.lte).toEqual(new Date("2026-02-01T00:00:00.000Z"));
+    expect(call.where.createdAt.gte).toBeUndefined();
+  });
 });

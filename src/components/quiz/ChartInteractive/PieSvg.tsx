@@ -62,6 +62,7 @@ export default function PieSvg({
   /** Cumulative position (0..total) under the pointer, measured from 12 o'clock. */
   const pointerCum = (e: React.PointerEvent): number | null => {
     const svg = svgRef.current;
+    /* v8 ignore next -- svgRef is only read from a pointer handler on the mounted <svg> itself, so the ref is always attached; defensive null-check for the RefObject's type only. */
     if (!svg) return null;
     const rect = svg.getBoundingClientRect();
     const x = ((e.clientX - rect.left) / rect.width) * 260 - CX;
@@ -79,6 +80,7 @@ export default function PieSvg({
       onPointerMove={(e) => {
         if (dragK.current == null) return;
         const c = pointerCum(e);
+        /* v8 ignore next -- c is only null when pointerCum's own unreachable ref-null guard fires. */
         if (c != null) emit(dragK.current, c);
       }}
       onPointerUp={() => (dragK.current = null)}
@@ -166,6 +168,7 @@ export default function PieSvg({
                 style={{ cursor: "grab", outline: "none" }}
                 onPointerDown={(e) => {
                   dragK.current = k;
+                  /* v8 ignore next -- currentTarget is always this <g>, nested inside the root <svg>, so ownerSVGElement is never null here; the ?? fallback only guards environments without SVG DOM support. */
                   (e.currentTarget.ownerSVGElement ?? e.currentTarget).setPointerCapture?.(
                     e.pointerId,
                   );

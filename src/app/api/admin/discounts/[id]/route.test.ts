@@ -63,6 +63,14 @@ describe("GET /api/admin/discounts/[id]", () => {
     expect(res.status).toBe(200);
     expect(body.data.code).toBe("SALE10");
   });
+
+  it("maps a 401 from requireAdmin (unauthenticated)", async () => {
+    mockedRequireAdmin.mockRejectedValue(new AuthError(401, "Unauthorized"));
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(401);
+    expect(body.success).toBe(false);
+  });
 });
 
 describe("PATCH /api/admin/discounts/[id]", () => {
@@ -89,6 +97,60 @@ describe("PATCH /api/admin/discounts/[id]", () => {
     mockedRequireAdmin.mockRejectedValue(new AuthError(403, "Forbidden"));
     const res = await PATCH(makeReq({ value: 20 }), params);
     expect(res.status).toBe(403);
+  });
+
+  it("switches CODE→AUTO, clearing the code (kind provided, code blanked)", async () => {
+    prismaMock.discount.findUniqueOrThrow.mockResolvedValue(existing());
+    prismaMock.discount.update.mockResolvedValue({ id: "d1", kind: "AUTO", code: null });
+
+    const res = await PATCH(makeReq({ kind: "AUTO", code: "" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.kind).toBe("AUTO");
+    const call = prismaMock.discount.update.mock.calls[0][0];
+    expect(call.data.kind).toBe("AUTO");
+    expect(call.data.code).toBeNull();
+  });
+
+  it("rewrites the code on a CODE discount (kind + code both provided)", async () => {
+    prismaMock.discount.findUniqueOrThrow.mockResolvedValue(existing());
+    prismaMock.discount.update.mockResolvedValue({ id: "d1", kind: "CODE", code: "NEWCODE1" });
+
+    const res = await PATCH(makeReq({ kind: "CODE", code: "newcode1" }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.code).toBe("NEWCODE1");
+    const call = prismaMock.discount.update.mock.calls[0][0];
+    expect(call.data.kind).toBe("CODE");
+    expect(call.data.code).toBe("NEWCODE1");
+  });
+
+  it("falls back to the existing row's value/window fields when only an unrelated field changes", async () => {
+    prismaMock.discount.findUniqueOrThrow.mockResolvedValue(existing());
+    prismaMock.discount.update.mockResolvedValue({ id: "d1", name: "Renamed" });
+
+    const res = await PATCH(makeReq({ name: "Renamed" }), params);
+    expect(res.status).toBe(200);
+  });
+
+  it("accepts explicit maxDiscountAmount/startsAt/endsAt overrides", async () => {
+    prismaMock.discount.findUniqueOrThrow.mockResolvedValue(existing());
+    prismaMock.discount.update.mockResolvedValue({ id: "d1", maxDiscountAmount: 50 });
+
+    const res = await PATCH(
+      makeReq({
+        maxDiscountAmount: 50,
+        startsAt: "2026-01-01T00:00:00.000Z",
+        endsAt: "2026-02-01T00:00:00.000Z",
+      }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.maxDiscountAmount).toBe(50);
   });
 });
 

@@ -69,4 +69,28 @@ describe("GET /api/admin/audit-logs", () => {
     const res = await GET(makeReq());
     expect(res.status).toBe(403);
   });
+
+  it("builds a createdAt lower bound from `from` alone", async () => {
+    mockedRequireAdmin.mockResolvedValue({ id: "admin1" } as never);
+    prismaMock.adminAuditLog.findMany.mockResolvedValue([]);
+    prismaMock.adminAuditLog.count.mockResolvedValue(0);
+
+    await GET(makeReq("?from=2026-01-01T00:00:00.000Z"));
+
+    const where = prismaMock.adminAuditLog.findMany.mock.calls[0][0].where;
+    expect(where.createdAt.gte).toEqual(new Date("2026-01-01T00:00:00.000Z"));
+    expect(where.createdAt.lte).toBeUndefined();
+  });
+
+  it("builds a createdAt upper bound from `to` alone", async () => {
+    mockedRequireAdmin.mockResolvedValue({ id: "admin1" } as never);
+    prismaMock.adminAuditLog.findMany.mockResolvedValue([]);
+    prismaMock.adminAuditLog.count.mockResolvedValue(0);
+
+    await GET(makeReq("?to=2026-02-01T00:00:00.000Z"));
+
+    const where = prismaMock.adminAuditLog.findMany.mock.calls[0][0].where;
+    expect(where.createdAt.lte).toEqual(new Date("2026-02-01T00:00:00.000Z"));
+    expect(where.createdAt.gte).toBeUndefined();
+  });
 });
