@@ -119,8 +119,10 @@ export function EntitlementProvider({
       lastRefreshRef.current = now;
       router.refresh();
     }
-    window.addEventListener("visibilitychange", onVisibility);
-    return () => window.removeEventListener("visibilitychange", onVisibility);
+    // The visibilitychange event is dispatched at `document`, not `window`
+    // (it never bubbles there) — matches the sibling useQuizProctor hook.
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [router]);
 
   // Cross-tab sync: when any tab finishes a successful payment (or downgrade)

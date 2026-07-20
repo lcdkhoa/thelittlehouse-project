@@ -1,9 +1,21 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/auth", () => ({
-  requireAuth: vi.fn(async () => ({ id: "u1", role: "teacher" })),
-}));
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return {
+    AuthError,
+    requireAuth: vi.fn(async () => ({ id: "u1", role: "teacher" })),
+  };
+});
 vi.mock("@/lib/prisma", () => ({
   prisma: { course: { findUnique: vi.fn(async () => ({ owner: { tier: "premium" } })) } },
 }));
@@ -25,7 +37,11 @@ vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 
 import { POST } from "./route";
 import { prisma } from "@/lib/prisma";
-import { getLimitForTier } from "@/lib/entitlements";
+import { requireAuth } from "@/lib/auth";
+import { getFeatureValueForTier, getLimitForTier } from "@/lib/entitlements";
+import { assertStorageWithin } from "@/lib/media-storage";
+
+const mockedAuth = vi.mocked(requireAuth);
 
 function req(body: unknown) {
   return new NextRequest("http://test/api/media/video/create", {
@@ -72,5 +88,68 @@ describe("POST /api/media/video/create", () => {
     await POST(req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }));
 
     expect(getLimitForTier).toHaveBeenCalledWith("free", "video_upload_max_mb");
+  });
+
+  it("refuses a student", async () => {
+    mockedAuth.mockResolvedValueOnce({ id: "s1", role: "student" } as never);
+    const res = await POST(
+      req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }),
+    );
+    expect(res.status).toBe(403);
+  });
+
+  it("bypasses the courseId/owner-tier lookup entirely for an admin (uncapped, 4k allowed)", async () => {
+    mockedAuth.mockResolvedValueOnce({ id: "admin1", role: "admin" } as never);
+    const res = await POST(
+      req({ title: "L1", size: 900 * 1024 * 1024, sourceHeight: 2160, courseId: null }),
+    );
+    expect(res.status).toBe(200);
+    expect(prisma.course.findUnique).not.toHaveBeenCalled();
+    expect(assertStorageWithin).not.toHaveBeenCalled();
+  });
+
+  it("requires courseId for a non-admin", async () => {
+    const res = await POST(
+      req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: null }),
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("404s when the course doesn't exist", async () => {
+    vi.mocked(prisma.course.findUnique).mockResolvedValueOnce(null as never);
+    const res = await POST(
+      req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: "missing" }),
+    );
+    expect(res.status).toBe(404);
+  });
+
+  it("refuses when the owner tier has no video-upload allowance (cap 0)", async () => {
+    vi.mocked(getLimitForTier).mockResolvedValueOnce(0);
+    const res = await POST(
+      req({ title: "L1", size: 1 * 1024 * 1024, sourceHeight: 720, courseId: "c1" }),
+    );
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.error).toMatch(/not available/i);
+  });
+
+  it("allows a >1080p source when the owner tier's resolution feature is 4k", async () => {
+    vi.mocked(getFeatureValueForTier).mockResolvedValueOnce("4k");
+    const res = await POST(
+      req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 2160, courseId: "c1" }),
+    );
+    expect(res.status).toBe(200);
+  });
+
+  it("enforces the total-storage quota for a non-admin, on the owner tier", async () => {
+    await POST(req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }));
+    expect(assertStorageWithin).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: "u1", ownerTier: "premium", addBytes: 10 * 1024 * 1024 }),
+    );
+  });
+
+  it("maps a validation failure (missing title) to 400 via handleApiError", async () => {
+    const res = await POST(req({ size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: "c1" }));
+    expect(res.status).toBe(400);
   });
 });

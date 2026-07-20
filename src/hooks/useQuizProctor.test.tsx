@@ -1,6 +1,6 @@
-import { act, renderHook } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useQuizProctor } from "./useQuizProctor";
+import { useQuizProctor, type UseQuizProctor } from "./useQuizProctor";
 
 const policy = {
   enabled: true as const,
@@ -129,5 +129,167 @@ describe("useQuizProctor", () => {
     const { questionTimes } = result.current.collect();
     expect(questionTimes.q1).toBeGreaterThanOrEqual(9_000);
     expect(questionTimes.q2).toBeGreaterThanOrEqual(3_000);
+  });
+
+  it("ignores a visibility event with no preceding hidden phase (startedAt null)", () => {
+    const { result } = renderHook(() => useQuizProctor(args));
+    // Already visible from beforeEach; firing another "became visible" event
+    // without ever having gone hidden must not record a bogus absence.
+    act(() => setHidden(false));
+    expect(result.current.collect().integrity.awayCount).toBe(0);
+  });
+
+  it("submitPledge is a no-op success when the course isn't proctored", () => {
+    const { result } = renderHook(() => useQuizProctor({ ...args, policy: null }));
+    expect(result.current.submitPledge("whatever")).toBe(true);
+  });
+
+  it("resumes the question clock after a successful pledge on an active question", () => {
+    const { result } = renderHook(() => useQuizProctor(args));
+    act(() => result.current.setActiveQuestion("q1"));
+    act(() => setHidden(true));
+    act(() => {
+      vi.advanceTimersByTime(95_000);
+    });
+    act(() => setHidden(false));
+    expect(result.current.pledgeRequired).toBe(true);
+
+    act(() => {
+      expect(result.current.submitPledge(policy.pledgeText)).toBe(true);
+    });
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    act(() => result.current.setActiveQuestion(null));
+
+    expect(result.current.collect().questionTimes.q1).toBeGreaterThanOrEqual(5_000);
+  });
+
+  it("keeps the per-question clock running across repeated collect() calls while visible", () => {
+    const { result } = renderHook(() => useQuizProctor(args));
+    act(() => result.current.setActiveQuestion("q1"));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    const first = result.current.collect().questionTimes.q1;
+    expect(first).toBeGreaterThanOrEqual(5_000);
+
+    act(() => {
+      vi.advanceTimersByTime(3_000);
+    });
+    const second = result.current.collect().questionTimes.q1;
+    expect(second).toBeGreaterThanOrEqual((first ?? 0) + 3_000);
+  });
+
+  it("does not re-arm the clock via collect() while the tab is hidden", () => {
+    const { result } = renderHook(() => useQuizProctor(args));
+    act(() => result.current.setActiveQuestion("q1"));
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    act(() => setHidden(true));
+
+    const before = result.current.collect().questionTimes.q1;
+    act(() => {
+      vi.advanceTimersByTime(50_000);
+    });
+    const after = result.current.collect().questionTimes.q1;
+    expect(after).toBe(before);
+  });
+
+  it("does not re-arm the clock via collect() while the pledge overlay is blocking", () => {
+    const { result } = renderHook(() => useQuizProctor(args));
+    act(() => result.current.setActiveQuestion("q1"));
+    act(() => setHidden(true));
+    act(() => {
+      vi.advanceTimersByTime(95_000);
+    });
+    act(() => setHidden(false));
+    expect(result.current.pledgeRequired).toBe(true);
+
+    const before = result.current.collect().questionTimes.q1;
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    const after = result.current.collect().questionTimes.q1;
+    expect(after).toBe(before);
+  });
+
+  describe("clipboard guard (copy/cut poisoning + paste count)", () => {
+    /** Mounts the hook against a real container element so the copy/cut/paste
+     * listeners (attached to containerRef.current) actually get wired up. */
+    function ProctorHarness({
+      apiRef,
+      policyArg,
+    }: {
+      apiRef: { current: UseQuizProctor | null };
+      policyArg: typeof policy | null;
+    }) {
+      const proctor = useQuizProctor({ ...args, policy: policyArg });
+      apiRef.current = proctor;
+      return <div data-testid="container" ref={proctor.containerRef} />;
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("does not poison the clipboard when there is no text selection", () => {
+      vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "" } as Selection);
+      const apiRef: { current: UseQuizProctor | null } = { current: null };
+      render(<ProctorHarness apiRef={apiRef} policyArg={policy} />);
+      fireEvent.copy(screen.getByTestId("container"));
+      expect(apiRef.current?.collect().integrity.copyCount).toBe(0);
+    });
+
+    it("does not poison the clipboard when window.getSelection() itself returns null", () => {
+      vi.spyOn(window, "getSelection").mockReturnValue(null);
+      const apiRef: { current: UseQuizProctor | null } = { current: null };
+      render(<ProctorHarness apiRef={apiRef} policyArg={policy} />);
+      fireEvent.copy(screen.getByTestId("container"));
+      expect(apiRef.current?.collect().integrity.copyCount).toBe(0);
+    });
+
+    it("poisons the clipboard and counts a copy when text is selected", () => {
+      vi.spyOn(window, "getSelection").mockReturnValue({
+        toString: () => "some cheat text",
+      } as Selection);
+      const apiRef: { current: UseQuizProctor | null } = { current: null };
+      render(<ProctorHarness apiRef={apiRef} policyArg={policy} />);
+      const setData = vi.fn();
+      fireEvent.copy(screen.getByTestId("container"), { clipboardData: { setData } });
+      expect(apiRef.current?.collect().integrity.copyCount).toBe(1);
+      expect(setData).toHaveBeenCalledWith("text/plain", expect.any(String));
+      const poisoned = setData.mock.calls[0][1] as string;
+      expect(poisoned).not.toBe("some cheat text");
+    });
+
+    it("counts a cut the same way it counts a copy", () => {
+      vi.spyOn(window, "getSelection").mockReturnValue({
+        toString: () => "some cheat text",
+      } as Selection);
+      const apiRef: { current: UseQuizProctor | null } = { current: null };
+      render(<ProctorHarness apiRef={apiRef} policyArg={policy} />);
+      fireEvent.cut(screen.getByTestId("container"), { clipboardData: { setData: vi.fn() } });
+      expect(apiRef.current?.collect().integrity.copyCount).toBe(1);
+    });
+
+    it("counts paste events without reading the pasted content", () => {
+      const apiRef: { current: UseQuizProctor | null } = { current: null };
+      render(<ProctorHarness apiRef={apiRef} policyArg={policy} />);
+      fireEvent.paste(screen.getByTestId("container"));
+      fireEvent.paste(screen.getByTestId("container"));
+      expect(apiRef.current?.collect().integrity.pasteCount).toBe(2);
+    });
+
+    it("does not attach clipboard listeners when the course isn't proctored", () => {
+      const apiRef: { current: UseQuizProctor | null } = { current: null };
+      render(<ProctorHarness apiRef={apiRef} policyArg={null} />);
+      fireEvent.copy(screen.getByTestId("container"), { clipboardData: { setData: vi.fn() } });
+      fireEvent.paste(screen.getByTestId("container"));
+      expect(apiRef.current?.collect().integrity.copyCount).toBe(0);
+      expect(apiRef.current?.collect().integrity.pasteCount).toBe(0);
+    });
   });
 });
