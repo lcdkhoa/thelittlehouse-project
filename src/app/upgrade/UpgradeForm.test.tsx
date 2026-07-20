@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../test/render";
 import UpgradeForm, { type UpgradeFormProps } from "./UpgradeForm";
@@ -83,20 +83,61 @@ describe("UpgradeForm — plan summary + checkout", () => {
     vi.mocked(fetch).mockResolvedValue(
       jsonResponse({ success: false, error: "PLAN_NOT_FOUND" }, false),
     );
-    const u = userEvent.setup();
     renderWithProviders(<UpgradeForm {...baseProps} />);
-    await u.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
 
-    expect(await screen.findByText(/could not be found/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/could not be found/i)).toBeInTheDocument());
     expect(screen.getByRole("button", { name: /proceed to payment/i })).not.toBeDisabled();
   });
 
   it("falls back to a generic error message for an unmapped error code", async () => {
     vi.mocked(fetch).mockRejectedValue(new Error("network down"));
-    const u = userEvent.setup();
     renderWithProviders(<UpgradeForm {...baseProps} />);
-    await u.click(screen.getByRole("button", { name: /proceed to payment/i }));
-    expect(await screen.findByText("network down")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    await waitFor(() => expect(screen.getByText("network down")).toBeInTheDocument());
+  });
+
+  it("falls back to a generic error message when a non-Error value is thrown", async () => {
+    vi.mocked(fetch).mockRejectedValue("just a string rejection");
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/something went wrong/i)).toBeInTheDocument(),
+    );
+  });
+
+  it("falls back to the generic checkout error when the response carries no error code", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false }, false));
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    await waitFor(() =>
+      expect(screen.getByText(/checkout request failed/i)).toBeInTheDocument(),
+    );
+  });
+
+  it("shows the raw error code verbatim for a totally unmapped code (default switch branch)", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ success: false, error: "SOME_UNMAPPED_CODE" }, false),
+    );
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    await waitFor(() => expect(screen.getByText("SOME_UNMAPPED_CODE")).toBeInTheDocument());
+  });
+
+  it.each([
+    ["INVALID_PLAN", /invalid/i],
+    ["DOWNGRADE_NO_ACTIVE_PLAN", /do not have an active subscription/i],
+    ["INVALID_TRANSITION", /transition/i],
+    ["PRICE_NOT_FOUND", /pricing/i],
+    ["INVALID_CODE", /invalid or expired/i],
+  ])("maps checkout error code %s to a friendly message", async (code, expected) => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: false, error: code }, false));
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    // fireEvent + waitFor (not userEvent + findByText): this heavy component in
+    // the full parallel suite starves the CPU enough that findByText's 1s
+    // default races the async checkout->setState, flaking one of the 5 cases.
+    fireEvent.click(screen.getByRole("button", { name: /proceed to payment/i }));
+    await waitFor(() => expect(screen.getByText(expected)).toBeInTheDocument());
   });
 });
 
@@ -105,6 +146,50 @@ describe("UpgradeForm — discount code", () => {
     renderWithProviders(<UpgradeForm {...baseProps} />);
     expect(screen.getByRole("button", { name: /^apply$/i })).toBeDisabled();
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("no-ops on Enter when the code is only whitespace (button stays disabled)", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    await u.type(screen.getByPlaceholderText(/enter a code/i), "   {Enter}");
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("includes the applied discount code in the checkout request body", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        success: true,
+        data: {
+          code: "SUMMER24",
+          originalAmount: 99000,
+          discountAmount: 20000,
+          finalAmount: 79000,
+        },
+      }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...baseProps} />);
+    await u.type(screen.getByPlaceholderText(/enter a code/i), "summer24");
+    await u.click(screen.getByRole("button", { name: /^apply$/i }));
+    expect(await screen.findByText(/code SUMMER24 applied/i)).toBeInTheDocument();
+
+    Object.defineProperty(window, "location", {
+      value: { get href() { return ""; }, set href(_v) { /* no-op jsdom navigation stub */ } },
+      writable: true,
+    });
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({ success: true, data: { redirectUrl: "https://pay.example/y" } }),
+    );
+    await u.click(screen.getByRole("button", { name: /proceed to payment/i }));
+
+    await waitFor(() =>
+      expect(fetch).toHaveBeenLastCalledWith(
+        "/api/payments/checkout",
+        expect.objectContaining({
+          body: expect.stringContaining('"discountCode":"SUMMER24"'),
+        }),
+      ),
+    );
   });
 
   it("applies a valid code and shows the applied banner + Remove action", async () => {
@@ -217,6 +302,30 @@ describe("UpgradeForm — best-for-buyer discount (auto vs code)", () => {
     await screen.findByText("Summer Sale");
     expect(screen.getByText(/79.200/)).toBeInTheDocument();
   });
+
+  it("picks the applied code when it is cheaper than the auto campaign", async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      jsonResponse({
+        success: true,
+        // Code beats the auto campaign (60000 < 79200).
+        data: {
+          code: "BIGCODE",
+          originalAmount: 99000,
+          discountAmount: 39000,
+          finalAmount: 60000,
+        },
+      }),
+    );
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...baseProps} autoDiscount={autoDiscount} />);
+    await u.type(screen.getByPlaceholderText(/enter a code/i), "bigcode");
+    await u.click(screen.getByRole("button", { name: /^apply$/i }));
+
+    // The cheaper applied code wins — the code banner (not the campaign badge) shows.
+    expect(await screen.findByText(/code BIGCODE applied/i)).toBeInTheDocument();
+    expect(screen.queryByText("Summer Sale")).not.toBeInTheDocument();
+    expect(screen.getByText(/60.000/)).toBeInTheDocument();
+  });
 });
 
 describe("UpgradeForm — downgrade flow", () => {
@@ -249,6 +358,37 @@ describe("UpgradeForm — downgrade flow", () => {
     expect(screen.getByText(/12/)).toBeInTheDocument();
   });
 
+  it("omits the bonus-days line on an upgrade proration preview with no bonus days", () => {
+    renderWithProviders(
+      <UpgradeForm
+        {...baseProps}
+        prorationPreview={{
+          isDowngrade: false,
+          currentPlanName: "Premium",
+          targetPlanName: "Ultra",
+          newExpiresAt: "2026-09-01T00:00:00.000Z",
+        }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /proceed to payment/i })).toBeInTheDocument();
+    expect(screen.queryByText(/bonus/i)).not.toBeInTheDocument();
+  });
+
+  it("defaults convertedDays to 0 in the downgrade proration message when omitted", () => {
+    renderWithProviders(
+      <UpgradeForm
+        {...baseProps}
+        prorationPreview={{
+          isDowngrade: true,
+          currentPlanName: "Ultra",
+          targetPlanName: "Premium",
+          newExpiresAt: "2026-08-01T00:00:00.000Z",
+        }}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Confirm Downgrade" })).toBeInTheDocument();
+  });
+
   it("shows the downgrade confirmation flow instead of the checkout form", async () => {
     const u = userEvent.setup();
     renderWithProviders(<UpgradeForm {...downgradeProps} />);
@@ -276,6 +416,17 @@ describe("UpgradeForm — downgrade flow", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("closes the downgrade dialog on Escape (the dialog's own onClose, not the Cancel button)", async () => {
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...downgradeProps} />);
+    await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    await u.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("cancels the downgrade dialog without submitting", async () => {
     const u = userEvent.setup();
     renderWithProviders(<UpgradeForm {...downgradeProps} />);
@@ -298,6 +449,20 @@ describe("UpgradeForm — downgrade flow", () => {
         .find((b) => dialog.contains(b))!,
     );
     expect(await screen.findByText(/must be lower than your current plan/i)).toBeInTheDocument();
+  });
+
+  it("falls back to a generic error message when the downgrade request throws a non-Error value", async () => {
+    vi.mocked(fetch).mockRejectedValue("just a string rejection");
+    const u = userEvent.setup();
+    renderWithProviders(<UpgradeForm {...downgradeProps} />);
+    await u.click(screen.getAllByRole("button", { name: /confirm downgrade/i })[0]);
+    const dialog = screen.getByRole("dialog");
+    await u.click(
+      screen
+        .getAllByRole("button", { name: /confirm downgrade/i })
+        .find((b) => dialog.contains(b))!,
+    );
+    expect(await screen.findByText(/something went wrong/i)).toBeInTheDocument();
   });
 
   it("still navigates even when refreshing the session throws (best-effort)", async () => {

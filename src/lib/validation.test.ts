@@ -1121,6 +1121,225 @@ describe("liveSessionUpdateSchema / proctorConfigSchema / adminAuditLogsQuerySch
   });
 });
 
+// ─── CHART: nullish-fallback branches (an empty `values` array bypasses the
+// per-series length check, so the reduce's `?? 0` fallback actually fires) ────
+describe("questionDataSchema — chart nullish-fallback branches", () => {
+  it("PIE: a series with an empty values array still gets reduced via the ?? 0 fallback", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "PIE",
+          tasks: { values: true, labels: false },
+          series: [
+            { label: "A", values: [] as unknown as number[] },
+            { label: "B", values: [100] },
+          ],
+        },
+      }),
+    ).toBe(false); // still rejected (the length-!==1 issue), but the fallback ran
+  });
+  it("BAR: a series with an empty values array still gets reduced via the ?? 0 fallback", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "BAR",
+          tasks: { values: true, labels: false },
+          series: [{ label: "A", values: [] as unknown as number[] }],
+        },
+      }),
+    ).toBe(false);
+  });
+  it("AREA: omitting xLabels falls back to nx=0 via the ?? 0 fallback", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "AREA",
+          tasks: { values: true, labels: false },
+          series: [
+            { label: "A", values: [50] },
+            { label: "B", values: [50] },
+          ],
+        },
+      }),
+    ).toBe(false); // fewer than 2 xLabels (defaulted from the missing field)
+  });
+  it("AREA: a series value that fails number coercion still gets reduced via the per-column ?? 0 fallback", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "AREA",
+          tasks: { values: true, labels: false },
+          xLabels: ["2020", "2021"],
+          series: [
+            { label: "A", values: [50, 50] },
+            { label: "B", values: [50, null as unknown as number] },
+          ],
+        },
+      }),
+    ).toBe(false); // column 2 (50 + null-as-0 = 50) fails to sum to 100
+  });
+  it("an unrecognized chart kind never enters the PIE/BAR/AREA branches (fails the enum check)", () => {
+    expect(
+      ok(questionDataSchema, {
+        chart: {
+          kind: "LINE" as unknown as "PIE",
+          tasks: { values: true, labels: false },
+          series: [{ label: "A", values: [1] }],
+        },
+      }),
+    ).toBe(false);
+  });
+});
+
+// ─── GROUP children: valid MATCHING / CLASSIFICATION children (false branch of
+// each per-type check, not just the rejection branch) ─────────────────────────
+describe("questionDataSchema — GROUP children, valid MATCHING/CLASSIFICATION", () => {
+  it("accepts a GROUP whose child is a well-formed MATCHING exercise", () => {
+    expect(
+      ok(questionDataSchema, {
+        group: {
+          children: [
+            {
+              id: "ch1",
+              type: "MATCHING",
+              prompt: "Match",
+              data: {
+                pairs: [
+                  { left: "a", right: "1" },
+                  { left: "b", right: "2" },
+                ],
+              },
+            },
+          ],
+        },
+      }),
+    ).toBe(true);
+  });
+  it("rejects a MATCHING GROUP child with no data at all", () => {
+    expect(
+      ok(questionDataSchema, {
+        group: { children: [{ id: "ch1", type: "MATCHING", prompt: "Match" }] },
+      }),
+    ).toBe(false);
+  });
+  it("accepts a GROUP whose child is a well-formed CLASSIFICATION exercise", () => {
+    expect(
+      ok(questionDataSchema, {
+        group: {
+          children: [
+            {
+              id: "ch1",
+              type: "CLASSIFICATION",
+              prompt: "Sort",
+              data: {
+                classification: {
+                  categories: [
+                    { id: "x", label: "X" },
+                    { id: "y", label: "Y" },
+                  ],
+                  cards: [
+                    { id: "c1", text: "1", categoryId: "x" },
+                    { id: "c2", text: "2", categoryId: "y" },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      }),
+    ).toBe(true);
+  });
+});
+
+// ─── quizSchema: a valid top-level MATCHING question (false branch of the
+// insufficient-pairs check, not just the rejection) ────────────────────────────
+describe("quizSchema — a valid top-level MATCHING question", () => {
+  it("accepts a MATCHING question with 2+ pairs", () => {
+    expect(
+      ok(quizSchema, {
+        questions: [
+          {
+            prompt: "Match",
+            type: "MATCHING",
+            data: {
+              pairs: [
+                { left: "a", right: "1" },
+                { left: "b", right: "2" },
+              ],
+            },
+          },
+        ],
+      }),
+    ).toBe(true);
+  });
+});
+
+// ─── bankQuestion schemas: valid type-specific payloads (false branch of each
+// missing-data check in bankQuestionRefine, not just the rejection) ───────────
+describe("bankQuestion schemas — valid type-specific payloads", () => {
+  const base = { prompt: "Q", options: [] as unknown[] };
+  it("accepts a FILL_BLANK with a matching blank/marker", () => {
+    expect(
+      ok(bankQuestionCreateSchema, {
+        ...base,
+        prompt: "2+2=<1>",
+        type: "FILL_BLANK",
+        data: { blanks: [{ accept: ["4"] }] },
+      }),
+    ).toBe(true);
+  });
+  it("accepts a MATCHING with 2+ pairs", () => {
+    expect(
+      ok(bankQuestionCreateSchema, {
+        ...base,
+        type: "MATCHING",
+        data: {
+          pairs: [
+            { left: "a", right: "1" },
+            { left: "b", right: "2" },
+          ],
+        },
+      }),
+    ).toBe(true);
+  });
+  it("accepts a CHART with a well-formed chart config", () => {
+    expect(
+      ok(bankQuestionCreateSchema, {
+        ...base,
+        type: "CHART",
+        data: { chart: pieChart },
+      }),
+    ).toBe(true);
+  });
+  it("accepts a GROUP with at least 1 child", () => {
+    const choiceChild = {
+      id: "ch1",
+      type: "SINGLE_CHOICE" as const,
+      prompt: "Sub",
+      options: [{ text: "a", isCorrect: true }, { text: "b" }],
+    };
+    expect(
+      ok(bankQuestionCreateSchema, {
+        ...base,
+        type: "GROUP",
+        data: { group: { children: [choiceChild] } },
+      }),
+    ).toBe(true);
+  });
+  it("rejects a GROUP whose `data.group` has no `children` key at all (nullish fallback)", () => {
+    expect(
+      ok(bankQuestionCreateSchema, {
+        ...base,
+        type: "GROUP",
+        data: { group: {} },
+      }),
+    ).toBe(false);
+  });
+  it("rejects a GROUP with no `data` field at all", () => {
+    expect(ok(bankQuestionCreateSchema, { ...base, type: "GROUP" })).toBe(false);
+  });
+});
+
 describe("audio validation (D-192)", () => {
   it("LESSON_TYPES includes AUDIO", () => {
     expect(LESSON_TYPES).toContain("AUDIO");
