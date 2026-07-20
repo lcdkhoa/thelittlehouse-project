@@ -83,6 +83,21 @@ Top uncovered-branch TODO files not yet touched. Batch1 = d1/d2; hold d3..d6.
   green checks and use scoped `--coverage` sparingly (single file). Small files can go 5/wave.
 
 ## Residual gaps (honest, NOT force-closed with v8-ignore)
+- **UpgradeForm.tsx line 399** (`prorationPreview.bonusDays ?? 0`): d5 empirically confirmed unreachable
+  — only reached inside the `bonusDays && bonusDays > 0` guard (line 396), so `bonusDays` is already
+  truthy. Committed at 98.7% (76/77). Left honest (single trivial branch; not worth a source edit).
+- **validation.ts lines 302/310/669/685-686** (6 branch-outcomes): d5 empirically confirmed all
+  unreachable by direct experiment (not just reasoning) — an invalid CHART `kind` / a null series
+  element / a missing required `group.children` each fail zod's shape check HARD, which blocks the
+  whole `superRefine`/refine from running; and zod v4 `.default()` fires on `type`/`options` even
+  under `.partial()`, so `bankQuestionUpdateSchema`'s `type && (options||data)` guard is always true.
+  Committed at 96.85% (185/191). Left honest — force-fitting v8-ignores into the mid-chain else-if
+  branches of the critical input-validation module risks mis-anchoring onto a reachable branch.
+- **NOT-A-BUG (d5 investigated, ruled out):** `bankQuestionUpdateSchema` rejecting a prompt-only
+  partial patch (`{prompt:"x"}`) is **intentional and already-pinned** — the PATCH route test
+  (`api/bank/questions/[id]/route.test.ts:72`) asserts it, and `BankManager.tsx` always sends the
+  full question shape. d5 wrote a red test, traced the caller, confirmed intended, reverted. No change.
+
 - **QuizEditor.tsx `handleConfirmMath` else-branch** (getEl() returns null at click time): a1 found no
   reachable UI path but the `if` side is real+reachable+tested, so blanket-ignoring the whole if/else
   would discard earned coverage to fake the ratio. Left as honest residual → QuizEditor sits at 94.49%.
