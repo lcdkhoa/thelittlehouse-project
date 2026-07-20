@@ -329,7 +329,13 @@ export async function parseDocxQuiz(buffer: Buffer): Promise<ParsedQuiz> {
       const am = line.text.match(ANSWER_LINE_RE);
       if (!am) continue;
       const number = Number(am[1]);
+      /* v8 ignore next -- unreachable: ANSWER_LINE_RE's trailing `(.*)$` group
+         always participates in a successful match (possibly as ""), so am[2]
+         is never undefined and the ?? "" fallback can't actually trigger. */
       const rest = am[2] ?? "";
+      /* v8 ignore else -- unreachable: section is "mc" | "fill" | "tf" and the
+         "mc" case already `continue`d above (line 328), so once we're here and
+         section !== "fill", it can only be "tf" — this check can't be false. */
       if (section === "fill") fillAnswers.set(number, parseFillAnswer(rest));
       else if (section === "tf") tfAnswers.set(number, parseTfAnswer(rest));
       continue;

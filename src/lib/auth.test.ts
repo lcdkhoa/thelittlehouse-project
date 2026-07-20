@@ -18,16 +18,22 @@ vi.mock("./auth-server", () => ({
   auth: { api: { getSession: mockGetSession } },
 }));
 
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+}));
+
 import {
   assertLearner,
   AuthError,
   can,
   getAuthContext,
+  getCurrentUser,
   isCourseTeacher,
   requireAdmin,
   requireAuth,
   requirePermission,
   type AuthUser,
+  type Role,
 } from "./auth";
 
 function makeReq(): NextRequest {
@@ -61,6 +67,12 @@ describe("can (capability matrix)", () => {
     expect(can("student", "create")).toBe(false);
     expect(can("student", "update")).toBe(false);
     expect(can("student", "delete")).toBe(false);
+  });
+
+  it("defensively returns false for a role outside the known matrix", () => {
+    // ROLE_CAPABILITIES is keyed by the closed Role union; a value smuggled past
+    // the type system (e.g. from an unvalidated external source) must fail closed.
+    expect(can("bogus" as Role, "read")).toBe(false);
   });
 });
 
@@ -275,5 +287,40 @@ describe("requireAuth / requireAdmin", () => {
   it("requireAdmin returns the user for an admin", async () => {
     mockGetSession.mockResolvedValue({ user: sessionUser({ role: "admin" }) });
     expect((await requireAdmin(makeReq())).role).toBe("admin");
+  });
+});
+
+describe("getCurrentUser (Server Component / server action, no NextRequest)", () => {
+  it("returns null when there is no session", async () => {
+    mockGetSession.mockResolvedValue(null);
+    expect(await getCurrentUser()).toBeNull();
+  });
+
+  it("returns null when the session carries no user", async () => {
+    mockGetSession.mockResolvedValue({ user: null });
+    expect(await getCurrentUser()).toBeNull();
+  });
+
+  it("maps a full session, parsing tierExpiresAt and passing themePreset through", async () => {
+    mockGetSession.mockResolvedValue({ user: sessionUser() });
+    const user = await getCurrentUser();
+    expect(user).toMatchObject({
+      id: "u1",
+      email: "u1@test.dev",
+      role: "teacher",
+      tier: "premium",
+      themePreset: "sunrise",
+    });
+    expect(user?.tierExpiresAt).toEqual(new Date("2026-08-01T00:00:00.000Z"));
+  });
+
+  it("defaults tier to free, tierExpiresAt to null, and themePreset to null when absent", async () => {
+    mockGetSession.mockResolvedValue({
+      user: sessionUser({ tier: undefined, tierExpiresAt: null, themePreset: undefined }),
+    });
+    const user = await getCurrentUser();
+    expect(user?.tier).toBe("free");
+    expect(user?.tierExpiresAt).toBeNull();
+    expect(user?.themePreset).toBeNull();
   });
 });

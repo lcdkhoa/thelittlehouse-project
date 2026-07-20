@@ -41,7 +41,7 @@ function makeReq(body?: unknown): NextRequest {
 const params = { params: Promise.resolve({ id: "sess1" }) };
 
 /** The session context row the handler selects for authz + reminder rebuild. */
-function sessionRow() {
+function sessionRow(courseOverrides: Record<string, unknown> = {}) {
   return {
     id: "sess1",
     courseId: "c1",
@@ -50,7 +50,13 @@ function sessionRow() {
     note: null,
     startsAt: new Date("2999-01-01T10:00:00Z"),
     durationMinutes: 60,
-    course: { title: "Khóa A", slug: "khoa-a", ownerId: "u-teacher", owner: { tier: "free" } },
+    course: {
+      title: "Khóa A",
+      slug: "khoa-a",
+      ownerId: "u-teacher",
+      owner: { tier: "free" },
+      ...courseOverrides,
+    },
   };
 }
 const ctx = { user: { id: "u-teacher", role: "teacher" } };
@@ -97,6 +103,73 @@ describe("PATCH /api/sessions/[id]", () => {
     expect(prismaMock.liveSession.update).not.toHaveBeenCalled();
   });
 
+  it("applies every provided field and derives ctaUrl/publishAt=now when the new time is imminent", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue(sessionRow());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    // startsAt only 5 min out (still passes the ">now" guard) → reminderAt
+    // (startsAt - 30min) lands in the past, so publishAt must fall back to "now".
+    const soon = new Date(Date.now() + 5 * 60_000);
+    const res = await PATCH(
+      makeReq({
+        title: "Buổi 1 (mới)",
+        url: "https://new.example.com/room",
+        note: "ghi chú",
+        startsAt: soon.toISOString(),
+        durationMinutes: 90,
+      }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "sess1" } });
+    expect(prismaMock.liveSession.update).toHaveBeenCalledWith({
+      where: { id: "sess1" },
+      data: expect.objectContaining({
+        title: "Buổi 1 (mới)",
+        url: "https://new.example.com/room",
+        note: "ghi chú",
+        durationMinutes: 90,
+      }),
+    });
+    // The course keeps its slug → ctaUrl resolves by slug, not id.
+    expect(mockedUpsertReminder).toHaveBeenCalledWith(
+      expect.objectContaining({ ctaUrl: "/courses/khoa-a" }),
+    );
+    const call = mockedUpsertReminder.mock.calls[0][0];
+    // publishAt fell back to "now" (not the past reminderAt) — within a small tolerance.
+    expect(Math.abs(call.publishAt.getTime() - Date.now())).toBeLessThan(5000);
+  });
+
+  it("falls back to the session's own title/id-based URL when unchanged, and honours an explicit null note", async () => {
+    // No slug on the course → ctaUrl must fall back to the course id.
+    prismaMock.liveSession.findUnique.mockResolvedValue(sessionRow({ slug: null }));
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.update.mockResolvedValue({ id: "sess1" });
+
+    // title/startsAt/url/durationMinutes all omitted; note explicitly cleared.
+    const res = await PATCH(makeReq({ note: null }), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body).toEqual({ success: true, data: { id: "sess1" } });
+    expect(prismaMock.liveSession.update).toHaveBeenCalledWith({
+      where: { id: "sess1" },
+      // durationMinutes always resolves via the schema's `.default(60)`, even
+      // when omitted from the request body — it can never stay undefined.
+      data: { note: null, durationMinutes: 60 },
+    });
+    // Reminder body/ctaUrl fall back to the session's own title + course id.
+    expect(mockedUpsertReminder).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ctaUrl: "/courses/c1",
+        body: expect.stringContaining("Buổi 1"),
+      }),
+    );
+  });
+
   it("maps a 403 from requirePermission", async () => {
     prismaMock.liveSession.findUnique.mockResolvedValue(sessionRow());
     mockedRequirePermission.mockRejectedValue(new AuthError(403, "Forbidden"));
@@ -128,5 +201,16 @@ describe("DELETE /api/sessions/[id]", () => {
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(404);
     expect(prismaMock.liveSession.delete).not.toHaveBeenCalled();
+  });
+
+  it("500s when the delete fails", async () => {
+    prismaMock.liveSession.findUnique.mockResolvedValue(sessionRow());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.liveSession.delete.mockRejectedValue(new Error("db down"));
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(500);
+    expect(body.success).toBe(false);
   });
 });

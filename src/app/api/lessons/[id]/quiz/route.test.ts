@@ -246,6 +246,68 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(q.gr.data).toBeNull();
   });
 
+  it("defaults FILL_BLANK/MATCHING data to empty when the stored payload has no blanks/pairs", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      id: "q1",
+      lessonId: "l1",
+      passingScore: 70,
+      required: true,
+      questions: [
+        // No `data` at all → `d.blanks ?? []` / `d.pairs ?? []` defaults kick in.
+        { id: "fb2", type: "FILL_BLANK", prompt: "<1>", explanation: "e", points: 1, options: [], data: null },
+        { id: "mt2", type: "MATCHING", prompt: "match", explanation: "e", points: 1, options: [], data: null },
+        // CHART/CLASSIFICATION with no answer-key payload → strip to null.
+        { id: "ch2", type: "CHART", prompt: "chart", explanation: "e", points: 1, options: [], data: null },
+        { id: "cl2", type: "CLASSIFICATION", prompt: "classify", explanation: "e", points: 1, options: [], data: null },
+      ],
+    });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    const q = Object.fromEntries(body.data.questions.map((x: { id: string }) => [x.id, x]));
+
+    expect(q.fb2.data).toEqual({ blankCount: 0, mathBlanks: [] });
+    expect(q.mt2.data).toEqual({ lefts: [], leftsMedia: [], rights: [], rightsMedia: [] });
+    expect(q.ch2.data).toBeNull();
+    expect(q.cl2.data).toBeNull();
+  });
+
+  it("skips the progress lookup for an unauthenticated (guest) viewer", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.userProgress).toBeNull();
+    expect(prismaMock.lessonProgress.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("404 when the gate exists but the viewer cannot view (canView: false)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("500s when the DB read fails", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockRejectedValue(new Error("db down"));
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(500);
+    expect(body.success).toBe(false);
+  });
+
   it("strips a GROUP that HAS data down to its public shape for a learner", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
@@ -440,6 +502,123 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     expect(upsert.create.timeLimitSeconds).toBeNull();
   });
 
+  it("gates CHART questions on the course OWNER's tier (interactive_chart)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "ultra" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+
+    const chartBody = {
+      ...validBody,
+      questions: [
+        {
+          prompt: "chart q",
+          type: "CHART",
+          points: 1,
+          options: [],
+          data: {
+            chart: {
+              kind: "PIE",
+              tasks: { values: true, labels: true },
+              series: [
+                { label: "A", values: [50] },
+                { label: "B", values: [50] },
+              ],
+            },
+          },
+        },
+      ],
+    };
+
+    const res = await PUT(makeReq(chartBody), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("ultra", "interactive_chart");
+  });
+
+  it("gates CLASSIFICATION questions on the course OWNER's tier (interactive_classification)", async () => {
+    mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+
+    const classificationBody = {
+      ...validBody,
+      questions: [
+        {
+          prompt: "classify q",
+          type: "CLASSIFICATION",
+          points: 1,
+          options: [],
+          data: {
+            classification: {
+              categories: [
+                { id: "c1", label: "Cat 1" },
+                { id: "c2", label: "Cat 2" },
+              ],
+              cards: [{ id: "k1", text: "card", categoryId: "c1" }],
+            },
+          },
+        },
+      ],
+    };
+
+    const res = await PUT(makeReq(classificationBody), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("premium", "interactive_classification");
+  });
+
+  it("gates GROUP questions on the course OWNER's tier (question_groups) and stores the computed points total", async () => {
+    mockedGetLessonContext.mockResolvedValue({ ...lessonCtx, ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.upsert.mockResolvedValue({ id: "q1" });
+    prismaMock.lesson.update.mockResolvedValue({});
+    prismaMock.question.deleteMany.mockResolvedValue({ count: 0 });
+    prismaMock.question.create.mockResolvedValue({ id: "que1" });
+
+    const groupBody = {
+      ...validBody,
+      questions: [
+        {
+          prompt: "group q",
+          type: "GROUP",
+          points: 999, // meaningless for GROUP — the stored value must be the computed sum instead.
+          options: [],
+          data: {
+            group: {
+              children: [
+                {
+                  id: "child1",
+                  type: "SINGLE_CHOICE",
+                  prompt: "pick one",
+                  points: 3,
+                  options: [
+                    { text: "A", isCorrect: true },
+                    { text: "B", isCorrect: false },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    };
+
+    const res = await PUT(makeReq(groupBody), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("premium", "question_groups");
+    const created = prismaMock.question.create.mock.calls[0][0];
+    // groupPoints() sum of children (3), not the meaningless top-level `points: 999`.
+    expect(created.data.points).toBe(3);
+    expect(created.data.data).not.toBe(null);
+  });
+
   it("400 when the questions array is empty (zod)", async () => {
     mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
     mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
@@ -471,5 +650,16 @@ describe("DELETE /api/lessons/[id]/quiz", () => {
 
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(404);
+  });
+
+  it("500s when the delete fails", async () => {
+    mockedGetLessonContext.mockResolvedValue(lessonCtx as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.quiz.deleteMany.mockRejectedValue(new Error("db down"));
+
+    const res = await DELETE(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(500);
+    expect(body.success).toBe(false);
   });
 });

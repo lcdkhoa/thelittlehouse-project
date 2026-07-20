@@ -6,6 +6,7 @@ import {
   groupPoints,
   isGroupChildType,
   stripGroup,
+  stripLeaf,
   type GroupChild,
   type GroupData,
 } from "./group-question";
@@ -88,6 +89,45 @@ const emptyClassifyChild: GroupChild = {
   data: {},
 };
 
+// Defensive-branch fixtures: authoring can leave a leaf's own data incomplete
+// (e.g. a half-saved draft); these must degrade to empty/incorrect, not throw.
+const noDataFillChild: GroupChild = {
+  id: "ch7",
+  type: "FILL_BLANK",
+  prompt: "No blanks configured <1>",
+  points: 1,
+};
+const noDataMatchingChild: GroupChild = {
+  id: "ch8",
+  type: "MATCHING",
+  prompt: "No pairs configured",
+  points: 2,
+};
+const noOptionsChoiceChild: GroupChild = {
+  id: "ch9",
+  type: "SINGLE_CHOICE",
+  prompt: "No options configured",
+  points: 1,
+};
+const mediaChoiceChild: GroupChild = {
+  id: "ch10",
+  type: "SINGLE_CHOICE",
+  prompt: "Pick the image",
+  points: 1,
+  options: [
+    { text: "A", isCorrect: false, mediaUrl: "https://x/a.png", mediaKind: "IMAGE" },
+    { text: "B", isCorrect: true, mediaUrl: "https://x/b.png" },
+  ],
+};
+// A points value missing at runtime despite the type (imperfect authored JSON).
+const noPointsChild: GroupChild = {
+  id: "ch11",
+  type: "SINGLE_CHOICE",
+  prompt: "No explicit points",
+  points: undefined as unknown as number,
+  options: [{ text: "A", isCorrect: true }],
+};
+
 describe("gradeLeaf", () => {
   it("grades a choice child by option index key", () => {
     expect(gradeLeaf(choiceChild, ["1"]).correct).toBe(true);
@@ -142,6 +182,29 @@ describe("gradeLeaf", () => {
     const g = gradeLeaf(matchingChild, []);
     expect(g.correct).toBe(false);
     expect(g.earned).toBe(0);
+  });
+
+  it("grades a FILL_BLANK child with no configured blanks as incorrect, not a throw", () => {
+    const g = gradeLeaf(noDataFillChild, ["anything"]);
+    expect(g.correct).toBe(false);
+    expect(g.earned).toBe(0);
+    expect(g.correctBlanks).toEqual([]);
+  });
+
+  it("grades a MATCHING child with no configured pairs as incorrect, not a throw", () => {
+    const g = gradeLeaf(noDataMatchingChild, []);
+    expect(g.correct).toBe(false);
+    expect(g.earned).toBe(0);
+    expect(g.correctPairs).toEqual([]);
+  });
+
+  it("grades a choice child with no options field against a vacuously-matching empty answer", () => {
+    // Defensive branch: `child.options ?? []`. With no options and no given
+    // answers, the correct-key set and the selection are both empty and equal.
+    const g = gradeLeaf(noOptionsChoiceChild, []);
+    expect(g.correct).toBe(true);
+    expect(g.earned).toBe(noOptionsChoiceChild.points);
+    expect(g.correctOptionKeys).toEqual([]);
   });
 });
 
@@ -227,5 +290,38 @@ describe("stripGroup", () => {
   it("strips a CLASSIFICATION child with no config to an empty payload, not a throw", () => {
     const pub = stripGroup({ children: [emptyClassifyChild] });
     expect(pub.children[0].payload).toEqual({});
+  });
+
+  it("treats a FILL_BLANK child with no configured blanks as zero blanks", () => {
+    const pub = stripLeaf(noDataFillChild);
+    expect(pub.blankCount).toBe(0);
+    expect(pub.mathBlanks).toEqual([]);
+  });
+
+  it("treats a MATCHING child with no configured pairs as empty lefts/rights", () => {
+    const pub = stripLeaf(noDataMatchingChild);
+    expect(pub.lefts).toEqual([]);
+    expect(pub.leftsMedia).toEqual([]);
+    expect(pub.rights).toEqual([]);
+    expect(pub.rightsMedia).toEqual([]);
+  });
+
+  it("treats a choice child with no options field as an empty option list", () => {
+    const pub = stripLeaf(noOptionsChoiceChild);
+    expect(pub.options).toEqual([]);
+  });
+
+  it("carries an option's media through, defaulting mediaKind to null when the option omits it", () => {
+    const pub = stripLeaf(mediaChoiceChild);
+    expect(pub.options).toEqual([
+      { key: "0", text: "A", mediaUrl: "https://x/a.png", mediaKind: "IMAGE" },
+      { key: "1", text: "B", mediaUrl: "https://x/b.png", mediaKind: null },
+    ]);
+  });
+});
+
+describe("groupPoints defensive fallback", () => {
+  it("treats a child with a missing points value as 0 rather than NaN", () => {
+    expect(groupPoints({ children: [choiceChild, noPointsChild] })).toBe(choiceChild.points);
   });
 });

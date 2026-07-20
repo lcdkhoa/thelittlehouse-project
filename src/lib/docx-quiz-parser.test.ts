@@ -312,4 +312,153 @@ describe("parseDocxQuiz", () => {
     const r = await parseDocxQuiz(buf);
     expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([false, true]);
   });
+
+  it("ignores empty/whitespace-only lines", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p></p>
+      <p>   </p>
+      <p>Câu 1: Q1</p>
+      <p>A. a</p>
+      <p>B. b</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr><td>Câu 1</td><td>A</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions).toHaveLength(1);
+    expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([true, false]);
+  });
+
+  it("falls back to a real <strong>-tag bold option (not just prefix markers) when there is no answer-key entry", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Pick the bold one</p>
+      <p>A. wrong</p>
+      <p>B. <strong>right</strong></p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([false, true]);
+  });
+
+  it("reads question lines out of an <ol> list, not just <p> paragraphs", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <ol>
+        <li>Câu 1: Q1</li>
+        <li>A. a</li>
+        <li>B. b</li>
+      </ol>
+      <p>ĐÁP ÁN:</p>
+      <table><tr><td>Câu 1</td><td>B</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([false, true]);
+  });
+
+  it("accepts a Đúng/Sai style value in the MC answer table (shared cell parser) without crashing", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Q1</p>
+      <p>A. a</p>
+      <p>B. b</p>
+      <p>Câu 2: Q2</p>
+      <p>A. a</p>
+      <p>B. b</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr>
+        <td>Câu 1</td><td>Đúng</td>
+        <td>Câu 2</td><td>Sai</td>
+      </tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    // Neither "Đúng" nor "Sai" designates an option letter, so no option is
+    // marked correct and the importer surfaces it for teacher review.
+    expect(r.questions[0].options.every((o) => !o.isCorrect)).toBe(true);
+    expect(r.questions[1].options.every((o) => !o.isCorrect)).toBe(true);
+    expect(r.warnings).toContainEqual({ code: "noAnswer", params: { number: 1 } });
+    expect(r.warnings).toContainEqual({ code: "noAnswer", params: { number: 2 } });
+  });
+
+  it("treats an answer-key cell with no recognizable letter as an empty answer", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Q1</p>
+      <p>A. a</p>
+      <p>B. b</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr><td>Câu 1</td><td>99</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options.every((o) => !o.isCorrect)).toBe(true);
+    expect(r.warnings).toContainEqual({ code: "noAnswer", params: { number: 1 } });
+  });
+
+  it("parses a single-cell inline 'Câu N: <answer>' table format", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Q1</p>
+      <p>A. a</p>
+      <p>B. b</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr><td>Câu 1: B</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([false, true]);
+  });
+
+  it("skips a stray non-header, non-'Câu N' cell that precedes the question-number cell in a row", async () => {
+    html(`
+      <p>TRẮC NGHIỆM KHÁCH QUAN:</p>
+      <p>Câu 1: Q1</p>
+      <p>A. a</p>
+      <p>B. b</p>
+      <p>ĐÁP ÁN:</p>
+      <table><tr><td>foo</td><td>Câu 1</td><td>B</td></tr></table>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options.map((o) => o.isCorrect)).toEqual([false, true]);
+  });
+
+  it("treats an unrecognized token in a true/false answer as matching neither statement", async () => {
+    html(`
+      <p>CÂU HỎI ĐÚNG SAI:</p>
+      <p>Câu 3: Two statements</p>
+      <p>A. one</p>
+      <p>B. two</p>
+      <p>ĐÁP ÁN:</p>
+      <p>CÂU HỎI ĐÚNG SAI:</p>
+      <p>Câu 3: Đúng, maybe</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].options).toEqual([
+      { text: "one", isCorrect: true },
+      { text: "two", isCorrect: false },
+    ]);
+  });
+
+  it("ignores a stray answer-region line that isn't a 'Câu N' prose line", async () => {
+    html(`
+      <p>CÂU HỎI ĐIỀN KHUYẾT:</p>
+      <p>Câu 2: The sky is &lt;1&gt;.</p>
+      <p>ĐÁP ÁN:</p>
+      <p>CÂU HỎI ĐIỀN KHUYẾT:</p>
+      <p>not an answer line at all</p>
+      <p>Câu 2: blue</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].data?.blanks).toEqual([{ accept: ["blue"] }]);
+  });
+
+  it("extends a fill-blank prompt across a wrapped continuation line without treating it as an option", async () => {
+    html(`
+      <p>CÂU HỎI ĐIỀN KHUYẾT:</p>
+      <p>Câu 2: The sky is &lt;1&gt;</p>
+      <p>and the grass is &lt;2&gt;.</p>
+      <p>ĐÁP ÁN:</p>
+      <p>CÂU HỎI ĐIỀN KHUYẾT:</p>
+      <p>Câu 2: blue, green</p>
+    `);
+    const r = await parseDocxQuiz(buf);
+    expect(r.questions[0].prompt).toBe("The sky is <1> and the grass is <2>.");
+  });
 });

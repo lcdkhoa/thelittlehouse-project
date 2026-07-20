@@ -92,6 +92,48 @@ describe("GET /api/lessons/[id]/discussion", () => {
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(403);
   });
+
+  it("returns 404 when the lesson gate is missing", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: student } as never);
+    mockedGetLessonGate.mockResolvedValue(null);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 404 when the viewer cannot view the lesson", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: student } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("500s when the DB read fails", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: student } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.discussionMessage.findMany.mockRejectedValue(new Error("db down"));
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(500);
+    expect(body.success).toBe(false);
+  });
+
+  it("shapes a message from a deleted/anonymous author with author: null", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: student } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.discussionMessage.findMany.mockResolvedValue([
+      { ...dbMessage, userId: null, user: null },
+    ]);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data[0].author).toBeNull();
+    expect(body.data[0].userId).toBeNull();
+  });
 });
 
 describe("POST /api/lessons/[id]/discussion", () => {
@@ -118,6 +160,86 @@ describe("POST /api/lessons/[id]/discussion", () => {
 
     const res = await POST(makeReq({ body: "reply", parentId: "p1" }), params);
     expect(res.status).toBe(400);
+    expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a reply whose parentId does not exist (400)", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.discussionMessage.findUnique.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ body: "reply", parentId: "missing" }), params);
+    expect(res.status).toBe(400);
+    expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a reply-to-a-reply (nested thread stays one level deep, 400)", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.discussionMessage.findUnique.mockResolvedValue({
+      lessonId: "l1",
+      parentId: "p0", // the target is itself a reply
+    });
+
+    const res = await POST(makeReq({ body: "reply", parentId: "p1" }), params);
+    expect(res.status).toBe(400);
+    expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
+  });
+
+  it("creates a valid one-level reply and includes an imageUrl when provided", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.discussionMessage.findUnique.mockResolvedValue({
+      lessonId: "l1",
+      parentId: null,
+    });
+    prismaMock.discussionMessage.create.mockResolvedValue({
+      ...dbMessage,
+      id: "m2",
+      parentId: "p1",
+      imageUrl: "https://cdn.example.com/x.png",
+    });
+
+    const res = await POST(
+      makeReq({ body: "reply", parentId: "p1", imageUrl: "https://cdn.example.com/x.png" }),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(201);
+    expect(body.data.parentId).toBe("p1");
+    expect(prismaMock.discussionMessage.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          parentId: "p1",
+          imageUrl: "https://cdn.example.com/x.png",
+        }),
+      }),
+    );
+  });
+
+  it("returns 404 when the lesson gate is missing", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(null);
+
+    const res = await POST(makeReq({ body: "hi" }), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 404 when the poster cannot view the lesson", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+
+    const res = await POST(makeReq({ body: "hi" }), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("returns 403 when the module is locked for a non-owner", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ lock: { locked: true } }));
+
+    const res = await POST(makeReq({ body: "hi" }), params);
+    expect(res.status).toBe(403);
     expect(prismaMock.discussionMessage.create).not.toHaveBeenCalled();
   });
 
