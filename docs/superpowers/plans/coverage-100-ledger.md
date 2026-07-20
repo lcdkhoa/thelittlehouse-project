@@ -9,6 +9,7 @@ then descending by uncovered-branch count. **Do not lower the ratchet** — orch
 - **After Wave 1 (2026-07-20):** Statements 93.06% (14545/15629) · **Branches 87.25% (10871/12459)** · Functions 87.9% (3482/3961) · Lines 94.30% (13173/13969). **Ratchet bumped: floor 82 → 85 (rung cleared); coverage-baseline.json updated. Next rung 88 (0.75% to go).**
 - **After Wave 2 (2026-07-20):** Statements 93.97% (14669/15610) · **Branches 89.5% (11107/12409)** · Functions 89.06% (3528/3961) · Lines 95.00% (13262/13960). **Ratchet bumped: floor 85 → 88 (rung cleared). Next rung 90 (0.50% to go) — the 90% GOAL is one wave away.** 3 real bugs fixed across Waves 1–2 (all red-first).
 - **After Wave 3 (2026-07-20):** Statements 94.81% (14781/15590) · **Branches 91.13% (11262/12357)** · Functions 90.33% (3578/3961) · Lines 95.72% (13350/13946). **Ratchet bumped: floor 88 → 90 (FINAL rung cleared) — the 90% GOAL is MET on all four metrics; ladder tops out.** `coverage-baseline.json` banked to these. 0 source bugs in Wave 3 (only justified v8-ignores). The epic continues toward pragmatic 100% by descending the target table below, but there are no more ratchet rungs.
+- **After Wave 4 (2026-07-20):** Statements 95.61% · **Branches 92.73% (11426/12321)** · Functions 91.21% · Lines 96.31%. `coverage-baseline.json` re-banked to these (f6ed623); ladder already topped out (no threshold change). 14 files landed (10 → 100%, 4 with honest verified-unreachable residuals: HeaderNotificationBell 87.2%, UpgradeForm 98.7%, validation 96.85%, HeaderAuth 98.4%). **0 source bugs** across the whole wave (only justified v8-ignores + orchestrator flake/lint fixes). All committed on master, NOT pushed (awaiting owner OK). Commits: d2f28c3, 76d3606, 418ca52, ec42d4e, 8c906a8, 0d1045a, d112506, dd75985 (+ ledger/baseline docs).
 
 ## Infra fix (2026-07-20, committed with the ratchet bump)
 - `vitest.config.ts` **unit** project got `testTimeout`/`hookTimeout` = 20_000 (was default 5000), matching
@@ -167,7 +168,7 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 57.1 | 8/14 | src/app/api/admin/orders/route.ts | TODO |
 | 58.3 | 14/24 | src/app/api/admin/discounts/[id]/route.ts | TODO |
 | 58.3 | 7/12 | src/app/api/admin/audit-logs/route.ts | TODO |
-| 59.6 | 28/47 | src/components/Header/components/HeaderNotificationBell.tsx | TODO |
+| 59.6 | 28/47 | src/components/Header/components/HeaderNotificationBell.tsx | DONE (W4 →87.2%, residual) |
 | 60.4 | 29/48 | src/components/BlockEditor/extensions/ImageNode.tsx | TODO |
 | 61.9 | 426/688 | src/app/teach/components/QuizEditor.tsx | TODO |
 | 62.5 | 5/8 | src/app/api/courses/[id]/invites/route.ts | TODO |
@@ -185,26 +186,26 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 66.7 | 4/6 | src/components/BlockEditor/extensions/CalloutNode.tsx | TODO |
 | 66.7 | 4/6 | src/components/BlockEditor/extensions/VideoNode.tsx | TODO |
 | 67.1 | 49/73 | src/app/teach/components/AssignmentConfigPanel.tsx | TODO |
-| 67.2 | 43/64 | src/app/courses/components/notes/ReadingAnnotator.tsx | TODO |
+| 67.2 | 43/64 | src/app/courses/components/notes/ReadingAnnotator.tsx | DONE (W4 →100%) |
 | 67.6 | 23/34 | src/app/api/media/assets/route.ts | TODO |
 | 69.0 | 20/29 | src/app/api/lessons/[id]/discussion/route.ts | TODO |
 | 69.0 | 309/448 | src/app/teach/components/CourseEditor.tsx | TODO |
 | 69.4 | 50/72 | src/components/BlockEditor/BlockEditor.tsx | TODO |
-| 69.6 | 32/46 | src/app/teach/components/CourseBackupSettings.tsx | TODO |
+| 69.6 | 32/46 | src/app/teach/components/CourseBackupSettings.tsx | DONE (W4 →100%) |
 | 69.7 | 23/33 | src/app/api/media/assets/[id]/replace/route.ts | TODO |
 | 69.7 | 46/66 | src/app/courses/components/GroupField.tsx | TODO |
 | 70.0 | 14/20 | src/app/api/bank/questions/route.ts | TODO |
 | 70.0 | 7/10 | src/app/api/cron/subscriptions/route.ts | TODO |
 | 70.5 | 86/122 | src/app/teach/components/BankManager.tsx | TODO |
 | 71.0 | 130/183 | src/app/teach/components/ChartQuestionFields.tsx | TODO |
-| 71.0 | 44/62 | src/components/Header/components/HeaderAuth.tsx | TODO |
+| 71.0 | 44/62 | src/components/Header/components/HeaderAuth.tsx | DONE (W4 →98.4%) |
 | 71.4 | 10/14 | src/app/api/media/video/[id]/status/route.ts | TODO |
 | 71.4 | 10/14 | src/components/Auth/NotificationPreferencesSection.tsx | TODO |
 | 71.4 | 10/14 | src/components/LessonTypeIcon/index.tsx | TODO |
 | 71.4 | 20/28 | src/app/admin/plans/PlansManager.tsx | TODO |
 | 72.2 | 13/18 | src/components/ModernButton/index.tsx | TODO |
 | 72.2 | 288/399 | src/app/teach/components/LessonEditor.tsx | TODO |
-| 72.3 | 47/65 | src/app/admin/discounts/DiscountFormDialog.tsx | TODO |
+| 72.3 | 47/65 | src/app/admin/discounts/DiscountFormDialog.tsx | DONE (W4 →100%) |
 | 72.6 | 69/95 | src/app/teach/components/CertificateSettings.tsx | TODO |
 | 72.7 | 16/22 | src/app/my-learning/notes/MyNotesList.tsx | TODO |
 | 72.7 | 16/22 | src/components/HelpGuide/HelpSearch.tsx | TODO |
@@ -231,11 +232,11 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 75.0 | 6/8 | src/components/Header/components/HeaderClockWidget.tsx | TODO |
 | 75.0 | 6/8 | src/components/ModernEmptyState/index.tsx | TODO |
 | 75.0 | 9/12 | src/components/Auth/PlanBenefits.tsx | TODO |
-| 75.4 | 49/65 | src/app/admin/users/[id]/UserActionsPanel.tsx | TODO |
+| 75.4 | 49/65 | src/app/admin/users/[id]/UserActionsPanel.tsx | DONE (W4 →100%) |
 | 75.5 | 40/53 | src/components/quiz/ChartInteractive/PieSvg.tsx | TODO |
 | 75.6 | 121/160 | src/app/teach/multimedia/MediaManager.tsx | TODO |
 | 75.7 | 28/37 | src/app/api/lessons/[id]/notes/route.ts | TODO |
-| 76.1 | 35/46 | src/components/Auth/DevicesSection.tsx | TODO |
+| 76.1 | 35/46 | src/components/Auth/DevicesSection.tsx | DONE (W4 →100%) |
 | 76.2 | 16/21 | src/app/teach/components/CreateCourseButton.tsx | TODO |
 | 76.2 | 32/42 | src/hooks/useQuizProctor.ts | TODO |
 | 76.5 | 26/34 | src/app/api/bank/questions/[id]/route.ts | TODO |
@@ -243,10 +244,10 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 76.7 | 23/30 | src/app/api/submissions/[id]/route.ts | TODO |
 | 76.9 | 20/26 | src/app/courses/components/notes/VideoNoteComposer.tsx | TODO |
 | 76.9 | 30/39 | src/utils/cloudflare-bucket.ts | TODO |
-| 77.3 | 34/44 | src/components/Auth/LoginForm.tsx | TODO |
+| 77.3 | 34/44 | src/components/Auth/LoginForm.tsx | DONE (W4 →100%) |
 | 77.8 | 14/18 | src/app/api/admin/plan-features/route.ts | TODO |
 | 77.8 | 14/18 | src/app/teach/components/CourseAccentPicker.tsx | TODO |
-| 77.8 | 56/72 | src/lib/subscription.ts | TODO |
+| 77.8 | 56/72 | src/lib/subscription.ts | DONE (W4 →100%) |
 | 77.8 | 7/9 | src/components/content/Callout.tsx | TODO |
 | 78.3 | 177/226 | src/app/courses/components/QuizRunner.tsx | TODO |
 | 78.5 | 153/195 | src/components/quiz/ChartInteractive/index.tsx | TODO |
@@ -255,7 +256,7 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 78.8 | 26/33 | src/app/api/courses/[id]/enroll/route.ts | TODO |
 | 78.8 | 26/33 | src/app/teach/components/classroom/AnnouncementsManager.tsx | TODO |
 | 78.9 | 15/19 | src/app/api/admin/orders/[orderCode]/status/route.ts | TODO |
-| 79.2 | 61/77 | src/app/upgrade/UpgradeForm.tsx | TODO |
+| 79.2 | 61/77 | src/app/upgrade/UpgradeForm.tsx | DONE (W4 →98.7%, residual) |
 | 79.9 | 135/169 | src/app/courses/components/LessonPane.tsx | TODO |
 | 80.0 | 12/15 | src/i18n/index.ts | TODO |
 | 80.0 | 16/20 | src/app/api/lessons/[id]/progress/route.ts | TODO |
@@ -266,13 +267,13 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 80.0 | 8/10 | src/components/PageHeader/index.tsx | TODO |
 | 80.0 | 8/10 | src/hooks/useFavorites.ts | TODO |
 | 80.3 | 53/66 | src/app/teach/components/SubmissionsManager.tsx | TODO |
-| 80.3 | 57/71 | src/app/courses/components/notes/anchoring.ts | TODO |
+| 80.3 | 57/71 | src/app/courses/components/notes/anchoring.ts | DONE (W4 →100%) |
 | 81.2 | 117/144 | src/app/courses/components/AssignmentSubmit.tsx | TODO |
 | 81.2 | 13/16 | src/app/api/lessons/[id]/quiz/check/route.ts | TODO |
 | 81.5 | 44/54 | src/lib/group-question.ts | TODO |
 | 81.8 | 27/33 | src/lib/api-helpers.ts | TODO |
 | 81.8 | 9/11 | src/app/api/series/route.ts | TODO |
-| 82.2 | 37/45 | src/app/teach/components/classroom/CoTeachersManager.tsx | TODO |
+| 82.2 | 37/45 | src/app/teach/components/classroom/CoTeachersManager.tsx | DONE (W4 →100%) |
 | 82.4 | 28/34 | src/components/content/ContentImage.tsx | TODO |
 | 82.6 | 19/23 | src/app/api/payments/checkout/route.ts | TODO |
 | 82.6 | 19/23 | src/app/teach/components/TeachCourseCard.tsx | TODO |
@@ -287,7 +288,7 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 83.3 | 5/6 | src/app/api/courses/[id]/gradebook/route.ts | TODO |
 | 83.3 | 5/6 | src/components/FeatureGate/index.tsx | TODO |
 | 83.3 | 5/6 | src/components/ModernSnackbar/index.tsx | TODO |
-| 83.3 | 85/102 | src/app/courses/components/DiscussionThread.tsx | TODO |
+| 83.3 | 85/102 | src/app/courses/components/DiscussionThread.tsx | DONE (W4 →100%) |
 | 83.5 | 111/133 | src/components/Auth/ProfileSection.tsx | TODO |
 | 83.7 | 41/49 | src/app/admin/courses/[id]/CourseProgressPanel.tsx | TODO |
 | 83.9 | 26/31 | src/components/quiz/MathAnswerField.tsx | TODO |
@@ -342,7 +343,7 @@ known failures so it skips the ~157s discovery run. QuizRunner.tsx source alread
 | 90.1 | 82/91 | src/app/courses/components/PlayerRail.tsx | TODO |
 | 90.5 | 67/74 | src/app/pricing/PricingTable.tsx | TODO |
 | 90.9 | 20/22 | src/components/Header/index.tsx | TODO |
-| 91.1 | 174/191 | src/lib/validation.ts | TODO |
+| 91.1 | 174/191 | src/lib/validation.ts | DONE (W4 →96.85%, residual) |
 | 91.2 | 31/34 | src/app/api/lessons/[id]/route.ts | TODO |
 | 91.2 | 31/34 | src/components/HelpGuide/HelpImage.tsx | TODO |
 | 91.4 | 127/139 | src/app/courses/components/CoursesIndexClient.tsx | TODO |
