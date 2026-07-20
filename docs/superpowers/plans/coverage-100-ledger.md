@@ -69,8 +69,8 @@ Top uncovered-branch TODO files not yet touched. Batch1 = d1/d2; hold d3..d6.
 | d3 | courses/components/DiscussionThread.tsx (17) + admin/discounts/DiscountFormDialog.tsx (18) | **DONE → both 100%, committed ec42d4e.** DiscussionThread +25 tests, 3 v8-ignores (no behavior change); DiscountFormDialog 9→17 tests, test-only. No bugs. Orchestrator dropped 3 unused eslint-disable directives. |
 | d4 | admin/users/[id]/UserActionsPanel.tsx (16) + lib/subscription.ts (16) | **DONE → both 100%, committed 8c906a8.** UserActionsPanel 14→25 tests (test-only); subscription.ts +11 tests, 1 v8-ignore (unreachable downgradeByCredit fromTier fallback). No bugs. |
 | d5 | upgrade/UpgradeForm.tsx (16) + lib/validation.ts (17) | **DONE, committed 0d1045a.** UpgradeForm 79.2→88.31% br; validation 91.1→96.85% br (+~137 schema tests). Test-only, no source change. Honest residuals: UpgradeForm 391-399/206/247, validation 310/669/685-686. Orchestrator converted 4 flake-prone error-path tests userEvent+findByText → fireEvent+waitFor (it.each raced findByText 1s under load). No bugs. |
-| d6 | teach/components/CourseBackupSettings.tsx (14) + classroom/CoTeachersManager.tsx (8) | WIP:d6 |
-| d7 | components/Auth/LoginForm.tsx (10) + components/Auth/DevicesSection.tsx (11) | WIP:d7 |
+| d6 | teach/components/CourseBackupSettings.tsx (14) + classroom/CoTeachersManager.tsx (8) | **DONE → both 100%, committed d112506.** CourseBackupSettings 69.6→100% (8→21 tests, 1 v8-ignore); CoTeachersManager 82.2→100% (13→19 tests, 2 v8-ignores). No bugs. Orchestrator cleaned 4 stale lint issues (nonexistent `no-throw-literal` disable ×3, unused `u`, unused disable). |
+| d7 | components/Auth/LoginForm.tsx (10) + components/Auth/DevicesSection.tsx (11) | **DONE → both 100%, committed dd75985.** LoginForm 77.3→100% (6→16 tests, 1 v8-ignore SSR guard); DevicesSection 76.1→100% (12→21 tests). No bugs. |
 
 **Wave 4 batch 3 landed 2026-07-20** (8c906a8 d4, 0d1045a d5). Full-repo coverage re-bank deferred to end of Wave 4 (one full run after d6/d7).
 
