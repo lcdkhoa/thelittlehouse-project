@@ -1159,7 +1159,7 @@ export default function VideoLessonPlayer({
           `disabled`), so every question type's answer key (fill-blank accepted
           answers, matching pairs, chart/classification key, group children)
           renders identically here. */}
-      {result && result.results.length > 0 ? (
+      {result && (result.results?.length ?? 0) > 0 ? (
         <Stack spacing={2} sx={{ mt: 2 }}>
           {questions.map((q, qi) => (
             <QuizQuestionItem
