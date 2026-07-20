@@ -42,6 +42,32 @@ describe("stripChart", () => {
     const pub = stripChart(pieChart({ tasks: { values: false, labels: true } }));
     expect(pub.fixedValues).toEqual([[30], [70]]);
   });
+
+  it("defaults step to 1 when the chart doesn't carry one", () => {
+    const pub = stripChart(pieChart({ step: undefined as unknown as number }));
+    expect(pub.step).toBe(1);
+  });
+
+  it("omits title when blank/whitespace-only, and includes it trimmed when present", () => {
+    expect(stripChart(pieChart({ title: "   " })).title).toBeUndefined();
+    expect(stripChart(pieChart()).title).toBeUndefined();
+    const pub = stripChart(pieChart({ title: "  Revenue by region  " }));
+    expect(pub.title).toBe("Revenue by region");
+  });
+
+  it("passes through xLabels and axis when the chart carries them", () => {
+    const pub = stripChart(
+      pieChart({ xLabels: ["2020", "2021"], axis: { max: 200, unit: "kg" } }),
+    );
+    expect(pub.xLabels).toEqual(["2020", "2021"]);
+    expect(pub.axis).toEqual({ max: 200, unit: "kg" });
+  });
+
+  it("omits xLabels/axis when the chart doesn't carry them", () => {
+    const pub = stripChart(pieChart());
+    expect(pub.xLabels).toBeUndefined();
+    expect(pub.axis).toBeUndefined();
+  });
 });
 
 describe("encode / parseChartAnswerPart", () => {
@@ -64,6 +90,14 @@ describe("encode / parseChartAnswerPart", () => {
     expect(parseChartAnswerPart('{"label":"A","values":[1,"x",null]}')).toEqual({
       label: "A",
       values: [1],
+    });
+  });
+
+  it("defaults values to [] when the field is missing or not an array", () => {
+    expect(parseChartAnswerPart('{"label":"A"}')).toEqual({ label: "A", values: [] });
+    expect(parseChartAnswerPart('{"label":"A","values":"nope"}')).toEqual({
+      label: "A",
+      values: [],
     });
   });
 });
@@ -188,5 +222,43 @@ describe("gradeChart", () => {
     const r = gradeChart(area, [encodeChartAnswerPart({ values: [10, 20] })]);
     expect(r.totalCells).toBe(2);
     expect(r.correct).toBe(true);
+  });
+
+  it("defaults an AREA chart with no xLabels to a single grading point", () => {
+    const area: ChartData = {
+      kind: "AREA",
+      tasks: { values: true, labels: false },
+      tolerance: 0,
+      partialCredit: true,
+      step: 1,
+      series: [{ label: "S", values: [10] }],
+    };
+    const r = gradeChart(area, [encodeChartAnswerPart({ values: [10] })]);
+    expect(r.totalCells).toBe(1);
+    expect(r.correct).toBe(true);
+  });
+
+  it("defaults tolerance to 2 when the chart doesn't carry one", () => {
+    const chart = pieChart({ tolerance: undefined as unknown as number });
+    const given = [
+      encodeChartAnswerPart({ label: "A", values: [32] }), // within default ±2
+      encodeChartAnswerPart({ label: "B", values: [70] }),
+    ];
+    expect(gradeChart(chart, given).correct).toBe(true);
+    const givenOut = [
+      encodeChartAnswerPart({ label: "A", values: [33] }), // outside default ±2
+      encodeChartAnswerPart({ label: "B", values: [70] }),
+    ];
+    expect(gradeChart(chart, givenOut).correct).toBe(false);
+  });
+
+  it("awards fraction 1 for a fully-correct answer when partialCredit is off", () => {
+    const given = [
+      encodeChartAnswerPart({ label: "A", values: [30] }),
+      encodeChartAnswerPart({ label: "B", values: [70] }),
+    ];
+    const r = gradeChart(pieChart({ partialCredit: false }), given);
+    expect(r.correct).toBe(true);
+    expect(r.fraction).toBe(1);
   });
 });

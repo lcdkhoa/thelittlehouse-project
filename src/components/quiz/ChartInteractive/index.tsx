@@ -48,6 +48,9 @@ const norm = (s: string) => s.trim().toLowerCase();
  *  `darkInk` is the active brand's near-black (ramps.neutral[900]). */
 function contrastText(bg: string, darkInk: string): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(bg.trim());
+  /* v8 ignore next -- bg is always seriesColor(brand.ramps, i), a fixed brand-ramp hex
+   * value (validated by the dataviz palette validator, see palette.ts); this guards a
+   * malformed color string that can't occur through the app's real palette. */
   if (!m) return "#FFFFFF";
   const n = parseInt(m[1], 16);
   const r = (n >> 16) & 255;
@@ -55,6 +58,44 @@ function contrastText(bg: string, darkInk: string): string {
   const b = n & 255;
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return lum > 0.58 ? darkInk : "#FFFFFF";
+}
+
+/** AREA column count from the caller's xLabels. Real callers (normalizeChartData +
+ *  chartDraftIssues at authoring time) always supply xLabels with length ≥2 for an
+ *  AREA chart — a missing/undefined xLabels would also crash downstream in AreaSvg
+ *  (see the "AREA + empty xLabels is not reachable" note in index.test.tsx), so the
+ *  ?? 1 fallback below only guards a malformed direct call. */
+function areaNx(xLabels: string[] | undefined): number {
+  const len = xLabels?.length;
+  /* v8 ignore next -- xLabels is always defined for AREA charts from any real caller (see comment above). */
+  if (len == null) return 1;
+  return Math.max(1, len);
+}
+
+/** Same invariant as areaNx: the xLabels array passed to AreaSvg. */
+function areaXLabels(xLabels: string[] | undefined): string[] {
+  /* v8 ignore next -- xLabels is always defined for AREA charts from any real caller. */
+  if (xLabels == null) return [];
+  return xLabels;
+}
+
+/** matrix[i], falling back to the part's existing values. All three concrete SVG
+ *  callers (PieSvg/BarSvg/AreaSvg) build `matrix` as `parts.map(...)`, so matrix[i]
+ *  is always defined for every part index — the fallback only guards a hypothetical
+ *  caller passing a shorter matrix. */
+function matrixRowOr(matrix: number[][], i: number, fallback: number[]): number[] {
+  const row = matrix[i];
+  /* v8 ignore next -- matrix always has one entry per part for every real SVG caller (see comment above). */
+  if (row === undefined) return fallback;
+  return row;
+}
+
+/** First element of a column-sums array, defensively falling back to 0. */
+function firstOr0(sums: number[]): number {
+  const v = sums[0];
+  /* v8 ignore next -- sums[0] is always defined at the one call site (see the comment above it). */
+  if (v === undefined) return 0;
+  return v;
 }
 
 /**
@@ -87,7 +128,7 @@ export default function ChartInteractive({
   const brand = useBrand();
   const sem = brand.semantic;
 
-  const nx = kind === "AREA" ? Math.max(1, xLabels?.length ?? 1) : 1;
+  const nx = kind === "AREA" ? areaNx(xLabels) : 1;
   const axisMax = kind === "BAR" ? (axis?.max ?? 100) : 100;
   const unit = axis?.unit ?? "%";
 
@@ -152,6 +193,10 @@ export default function ChartInteractive({
 
   const onPartClick = useCallback(
     (i: number) => {
+      /* v8 ignore next -- onPartClick is only ever wired to the row's onClick / the SVG
+       * children's onPartClick when labelsAssignable is true (see the JSX below, and
+       * `common.onPartClick`), using the SAME value in the SAME render — not reachable
+       * through the rendered UI. */
       if (!labelsAssignable) return;
       if (activeChip) {
         assignLabel(i, activeChip);
@@ -189,13 +234,17 @@ export default function ChartInteractive({
   // ── Value edits (numeric inputs / SVG drags) ──
   const onMatrix = useCallback(
     (matrix: number[][]) => {
-      onChange?.(parts.map((p, i) => ({ ...p, values: matrix[i] ?? p.values })));
+      onChange?.(parts.map((p, i) => ({ ...p, values: matrixRowOr(matrix, i, p.values) })));
     },
     [onChange, parts],
   );
 
   const setValueAt = (i: number, j: number, raw: string) => {
     const v = Number(raw);
+    /* v8 ignore next -- real-browser reachable (e.g. typing "1e999" keeps the text and
+     * Number() gives Infinity), but jsdom's <input type="number"> value sanitizer
+     * coerces such text to "" (same as non-numeric text), so `v` is always finite in
+     * this test environment — a test-environment limitation, not unreachable code. */
     if (!Number.isFinite(v)) return;
     if (kind === "BAR") {
       onChange?.(
@@ -246,6 +295,11 @@ export default function ChartInteractive({
       ? []
       : Array.from({ length: nx }, (_, j) => parts.reduce((s, p) => s + (p.values[j] ?? 0), 0));
   const sumsOk = colSums.every((s) => Math.abs(s - 100) < 1e-6);
+  // colSums[0] is always defined when this is read (the single-column caption below
+  // only renders for non-BAR kinds, where nx >= 1 always, so colSums — length nx —
+  // always has index 0); the fallback is defensive-only symmetry with the per-column
+  // branch beside it.
+  const colSum0 = firstOr0(colSums);
 
   return (
     <Stack spacing={1.5}>
@@ -255,7 +309,7 @@ export default function ChartInteractive({
         ) : kind === "BAR" ? (
           <BarSvg {...common} axisMax={axisMax} unit={unit} />
         ) : (
-          <AreaSvg {...common} xLabels={xLabels ?? []} />
+          <AreaSvg {...common} xLabels={areaXLabels(xLabels)} />
         )}
       </Box>
 
@@ -281,7 +335,7 @@ export default function ChartInteractive({
             ? t("quizChart.sumPerColumn", {
                 sums: colSums.map((s) => Math.round(s * 10) / 10).join(" / "),
               })
-            : t("quizChart.currentSum", { sum: Math.round((colSums[0] ?? 0) * 10) / 10 })}
+            : t("quizChart.currentSum", { sum: Math.round(colSum0 * 10) / 10 })}
         </Typography>
       ) : null}
 

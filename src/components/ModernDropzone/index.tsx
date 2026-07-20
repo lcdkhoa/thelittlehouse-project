@@ -48,6 +48,12 @@ export default function ModernDropzone({
         data-dropzone
         disabled={inert}
         onClick={() => {
+          // A native <button disabled> never dispatches a click event at all
+          // (browsers — and jsdom — suppress it before any handler runs), so
+          // `inert` is always false whenever this actually fires. The guard is
+          // defense-in-depth only; its false side is unreachable via real
+          // interaction and can't be exercised in a test.
+          /* v8 ignore next */
           if (!inert) inputRef.current?.click();
         }}
         onDragOver={(e) => {

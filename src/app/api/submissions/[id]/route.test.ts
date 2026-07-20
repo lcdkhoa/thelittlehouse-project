@@ -102,6 +102,60 @@ describe("GET /api/submissions/[id]", () => {
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(404);
   });
+
+  it("lets an admin view any submission without checking isCourseTeacher", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-admin", role: "admin" } as never);
+    prismaMock.submission.findUnique.mockResolvedValue(submission());
+
+    const res = await GET(makeReq(), params);
+
+    expect(res.status).toBe(200);
+    expect(mockedIsCourseTeacher).not.toHaveBeenCalled();
+  });
+
+  it("lets a course teacher/co-teacher view another student's submission", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-coteacher", role: "teacher" } as never);
+    prismaMock.submission.findUnique.mockResolvedValue(submission());
+    mockedIsCourseTeacher.mockResolvedValue(true);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(200);
+  });
+
+  it("resolves presigned URLs for each attachment", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-student", role: "student" } as never);
+    prismaMock.submission.findUnique.mockResolvedValue(
+      submission({ attachments: [{ key: "k1", name: "a.pdf", size: 1, mime: "application/pdf" }] }),
+    );
+    mockedFileUrl.mockResolvedValue("https://r2/signed" as never);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.attachments[0].url).toBe("https://r2/signed");
+  });
+
+  it("maps an AuthError from requireAuth to its HTTP status", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(401);
+    expect(body).toEqual({ success: false, error: "Authentication required" });
+  });
+
+  it("treats a non-array attachments value as no attachments", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-student", role: "student" } as never);
+    prismaMock.submission.findUnique.mockResolvedValue(submission({ attachments: null }));
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.attachments).toEqual([]);
+  });
 });
 
 describe("PATCH /api/submissions/[id]", () => {
@@ -153,5 +207,59 @@ describe("PATCH /api/submissions/[id]", () => {
     const res = await PATCH(makeReq({ grade: 10, status: "GRADED" }), params);
     expect(res.status).toBe(403);
     expect(prismaMock.submission.update).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the submission is missing", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+
+    const res = await PATCH(makeReq({ grade: 10, status: "GRADED" }), params);
+    expect(res.status).toBe(404);
+    expect(mockedRequirePermission).not.toHaveBeenCalled();
+  });
+
+  it("accepts rubric scores that sum to the grade", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(
+      submission({ assignment: { ...submission().assignment, rubric: [{ title: "A" }] } }),
+    );
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: 80 });
+
+    const res = await PATCH(
+      makeReq({ grade: 80, status: "GRADED", rubricScores: [{ title: "A", score: 80 }] }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.submission.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ rubricScores: [{ title: "A", score: 80 }] }),
+      }),
+    );
+  });
+
+  it("notifies with the 'needs revision' copy when status is RETURNED", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(submission());
+    mockedRequirePermission.mockResolvedValue(ctx as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: 40, status: "RETURNED" });
+
+    const res = await PATCH(makeReq({ grade: 40, status: "RETURNED" }), params);
+    expect(res.status).toBe(200);
+    expect(mockedNotify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Bài của bạn cần chỉnh sửa" }),
+    );
+  });
+
+  it("falls back gradedById/createdBy to null when the permission context has no user", async () => {
+    prismaMock.submission.findUnique.mockResolvedValue(submission());
+    mockedRequirePermission.mockResolvedValue({ user: undefined } as never);
+    prismaMock.submission.update.mockResolvedValue({ id: "sub1", grade: 80 });
+
+    const res = await PATCH(makeReq({ grade: 80, status: "GRADED" }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.submission.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ gradedById: null }) }),
+    );
+    expect(mockedNotify).toHaveBeenCalledWith(expect.objectContaining({ createdBy: null }));
   });
 });

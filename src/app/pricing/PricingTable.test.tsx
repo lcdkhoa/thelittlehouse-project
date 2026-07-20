@@ -127,6 +127,29 @@ describe("PricingTable — plan cards", () => {
     expect(screen.getByText("Popular")).toBeInTheDocument();
   });
 
+  it("colors a badge as default (not primary) when its plan isn't the highlighted one", () => {
+    const plansWithBadgeOnFree = [
+      { ...plans[0], badge: "Popular" },
+      { ...plans[1], badge: null },
+      plans[2],
+    ];
+    renderWithProviders(
+      <PricingTable {...baseProps} plans={plansWithBadgeOnFree} highlightKey="premium" />,
+    );
+    const badge = screen.getByText("Popular");
+    // MUI Chip color="default" renders MuiChip-colorDefault; color="primary" would
+    // render MuiChip-colorPrimary instead — free isn't highlightKey so it must be default.
+    expect(badge.closest(".MuiChip-root")).toHaveClass("MuiChip-colorDefault");
+  });
+
+  it("falls back to an empty description when the plan has none", () => {
+    const plansNoDesc = [{ ...plans[0], description: null }, plans[1], plans[2]];
+    renderWithProviders(<PricingTable {...baseProps} plans={plansNoDesc} />);
+    // With description: null, the "|| \"\"" fallback means the free plan's
+    // original description text must not appear anywhere.
+    expect(screen.queryByText("Get started")).not.toBeInTheDocument();
+  });
+
   it("shows a struck original price + campaign badge when a promo applies", () => {
     renderWithProviders(
       <PricingTable
@@ -146,6 +169,41 @@ describe("PricingTable — plan cards", () => {
     expect(screen.getByText("79,200")).toBeInTheDocument();
     expect(screen.getByText("99,000")).toBeInTheDocument(); // struck original
     expect(screen.getByText("Summer Sale")).toBeInTheDocument();
+  });
+
+  it("labels a FIXED-amount promo with a formatted VND discount, not a percent", () => {
+    renderWithProviders(
+      <PricingTable
+        {...baseProps}
+        promos={{
+          ultra: {
+            name: "Flash Deal",
+            type: "FIXED",
+            value: 30000,
+            discountAmount: 30000,
+            finalAmount: 169000,
+            endsAt: null,
+          },
+        }}
+      />,
+    );
+    // FIXED promos render "-<formatted VND>" instead of "-<percent>%".
+    expect(screen.getByText(/30,000\s*₫/)).toBeInTheDocument();
+  });
+
+  it("falls back to rank 0 when the current plan key matches none of the listed plans", () => {
+    // An unknown/legacy currentPlanKey (e.g. a plan since removed) must not
+    // crash the upgrade/downgrade rank comparison — it degrades to rank 0.
+    renderWithProviders(<PricingTable {...baseProps} currentPlanKey="legacy-tier" />);
+    // Every plan then reads as an upgrade relative to rank 0 (except free,
+    // which is is not the current plan and not rank>0... premium/ultra both upgrade).
+    expect(screen.getAllByRole("button", { name: /^upgrade$/i }).length).toBeGreaterThan(0);
+  });
+
+  it("renders prices using the vi-VN grouping separator when locale is vi", () => {
+    renderWithProviders(<PricingTable {...baseProps} />, { locale: "vi" });
+    // vi-VN groups thousands with "." rather than ",".
+    expect(screen.getByText("99.000")).toBeInTheDocument();
   });
 });
 
@@ -172,5 +230,29 @@ describe("PricingTable — comparison table", () => {
     );
     // 3 features x 3 plans = 9 cells, all boolean-off or unset numeric → dashes present.
     expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+  });
+
+  it("renders a numeric value with no unit suffix when the feature has none", () => {
+    const featuresNoUnit = [
+      ...features,
+      {
+        id: "f-nounit",
+        key: "co_teachers",
+        name: "Co-teachers",
+        category: "class",
+        valueType: "number" as const,
+        unit: null,
+      },
+    ];
+    renderWithProviders(
+      <PricingTable
+        {...baseProps}
+        features={featuresNoUnit}
+        cellValues={{ ...baseProps.cellValues, "p-ultra:f-nounit": "5" }}
+      />,
+    );
+    // Below the 999999 "unlimited" threshold and with no unit key, the cell
+    // renders the bare number with no trailing unit text.
+    expect(screen.getByText("5")).toBeInTheDocument();
   });
 });

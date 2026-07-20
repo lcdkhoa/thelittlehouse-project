@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { Prisma } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
@@ -112,6 +113,44 @@ describe("GET /api/lessons/[id]/submissions", () => {
     expect(res.status).toBe(404);
   });
 
+  it("returns 404 when the gate itself is null", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student" } as never);
+    mockedGate.mockResolvedValue(null as never);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("lets the owner/admin view a locked module (not 403)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    mockedGate.mockResolvedValue(gate({ lock: { locked: true }, isOwnerOrAdmin: true }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findMany.mockResolvedValue([]);
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(200);
+  });
+
+  it("returns a null assignment (student role) when the lesson has no assignment", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-student", role: "student" } as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(null);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data).toEqual({ role: "student", assignment: null });
+  });
+
+  it("maps an AuthError from requireAuth to its HTTP status", async () => {
+    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(401);
+    expect(body).toEqual({ success: false, error: "Authentication required" });
+  });
+
   it("403 when the module is locked for a learner", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student" } as never);
     mockedGate.mockResolvedValue(gate({ lock: { locked: true } }) as never);
@@ -149,6 +188,22 @@ describe("GET /api/lessons/[id]/submissions", () => {
     expect(body.data.role).toBe("student");
     expect(body.data.submission.content).toEqual(textDoc);
     expect(body.data.submission.attachments[0].url).toBe("https://r2/signed");
+  });
+
+  it("treats a non-array attachments value as no attachments", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-student", role: "student" } as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findUnique.mockResolvedValue({
+      id: "s1",
+      status: "SUBMITTED",
+      attachments: null,
+    });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.submission.attachments).toEqual([]);
   });
 
   it("returns submission:null when the student has not submitted", async () => {
@@ -301,5 +356,176 @@ describe("POST /api/lessons/[id]/submissions", () => {
     expect(res.status).toBe(403);
     expect(body.error).toMatch(/Enroll/);
     expect(mockedCert).not.toHaveBeenCalled();
+  });
+
+  it("returns 404 when the lesson is not viewable", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate({ canView: false }) as never);
+
+    const res = await POST(makeReq({ content: textDoc }), params);
+    expect(res.status).toBe(404);
+    expect(prismaMock.assignment.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("allows the owner/admin to submit while the module is locked", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    mockedGate.mockResolvedValue(gate({ lock: { locked: true }, isOwnerOrAdmin: true }) as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(201);
+  });
+
+  it("allows a submission past the due date when late submissions are permitted", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ dueAt: new Date("2000-01-01"), allowLate: true }),
+    );
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(201);
+  });
+
+  it("allows a submission before a future due date even when late is disallowed", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ dueAt: new Date("2999-01-01"), allowLate: false }),
+    );
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(201);
+  });
+
+  it("allows resubmitting when the prior submission was RETURNED, not GRADED", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findUnique.mockResolvedValue({ status: "RETURNED" });
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(makeReq({ content: textDoc, attachments: [] }), params);
+    expect(res.status).toBe(201);
+  });
+
+  it("treats a content doc with no content array as empty", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+
+    const res = await POST(makeReq({ content: { type: "doc" }, attachments: [] }), params);
+    expect(res.status).toBe(400);
+    expect(mockedWrite).not.toHaveBeenCalled();
+  });
+
+  it("treats a content doc with an empty content array as empty", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+
+    const res = await POST(
+      makeReq({ content: { type: "doc", content: [] }, attachments: [] }),
+      params,
+    );
+    expect(res.status).toBe(400);
+    expect(mockedWrite).not.toHaveBeenCalled();
+  });
+
+  it("treats an empty paragraph node (no nested content, no text) as empty", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+
+    const res = await POST(
+      makeReq({ content: { type: "doc", content: [{ type: "paragraph" }] }, attachments: [] }),
+      params,
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("treats a node with an empty nested content array as empty", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+
+    const res = await POST(
+      makeReq({
+        content: { type: "doc", content: [{ type: "paragraph", content: [] }] },
+        attachments: [],
+      }),
+      params,
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("treats whitespace-only text as empty", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+
+    const res = await POST(
+      makeReq({ content: { type: "doc", content: [{ type: "text", text: "   " }] }, attachments: [] }),
+      params,
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("ignores submitted attachments when the assignment doesn't allow files", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment({ submissionTypes: ["TEXT"] }));
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(
+      makeReq({
+        content: textDoc,
+        attachments: [{ key: "k1", name: "a.pdf", size: 1, mime: "application/pdf" }],
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.submission.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ attachments: Prisma.JsonNull }),
+      }),
+    );
+  });
+
+  it("accepts a top-level text node with real content", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGate.mockResolvedValue(gate() as never);
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.submission.upsert.mockResolvedValue({ id: "s1" });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+
+    const res = await POST(
+      makeReq({
+        content: { type: "doc", content: [{ type: "text", text: "hello" }] },
+        attachments: [],
+      }),
+      params,
+    );
+    expect(res.status).toBe(201);
   });
 });

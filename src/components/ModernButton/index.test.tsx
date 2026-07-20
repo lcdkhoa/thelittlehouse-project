@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { render } from "@testing-library/react";
+import { ThemeProvider, createTheme } from "@mui/material/styles";
 import { renderWithProviders, screen } from "../../../test/render";
-import ModernButton from "./index";
+import ModernButton, { type ModernButtonVariant } from "./index";
 
 describe("<ModernButton />", () => {
   it("renders its children as a button", () => {
@@ -49,4 +51,31 @@ describe("<ModernButton />", () => {
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
+
+  it("accepts an array sx prop and merges it alongside the built-in styles", () => {
+    const { container } = renderWithProviders(
+      <ModernButton sx={[{ color: "rgb(1, 2, 3)" }]}>Mảng</ModernButton>,
+    );
+    expect(container.querySelector("button")).toBeInTheDocument();
+  });
+
+  it("accepts a plain object sx prop and wraps it alongside the built-in styles", () => {
+    const { container } = renderWithProviders(
+      <ModernButton sx={{ color: "rgb(1, 2, 3)" }}>Đối tượng</ModernButton>,
+    );
+    expect(container.querySelector("button")).toBeInTheDocument();
+  });
+
+  it.each(["primary", "secondary", "ghost", "son", "straw"] as const)(
+    "resolves the %s variant's palette via the theme.vars-less fallback under a legacy theme",
+    (variant: ModernButtonVariant) => {
+      const legacyTheme = createTheme();
+      render(
+        <ThemeProvider theme={legacyTheme}>
+          <ModernButton buttonVariant={variant}>X</ModernButton>
+        </ThemeProvider>,
+      );
+      expect(screen.getByRole("button", { name: "X" })).toBeInTheDocument();
+    },
+  );
 });

@@ -69,6 +69,16 @@ describe("GET /api/courses", () => {
     expect(body).toEqual({ success: true, data: [{ id: "c1", slug: "intro" }] });
     expect(prismaMock.course.findMany).toHaveBeenCalledOnce();
   });
+
+  it("maps an error from getAuthContext through handleApiError", async () => {
+    mockedGetAuthContext.mockRejectedValue(new AuthError(401, "Authentication required"));
+
+    const res = await GET(makeReq());
+    const body = await res.json();
+
+    expect(res.status).toBe(401);
+    expect(body).toEqual({ success: false, error: "Authentication required" });
+  });
 });
 
 describe("POST /api/courses", () => {
@@ -110,6 +120,85 @@ describe("POST /api/courses", () => {
       where: { ownerId: "u-teacher", visibility: "PRIVATE" },
     });
     expect(mockedRequireWithin).toHaveBeenCalledOnce();
+  });
+
+  it("returns 404 when the target series does not exist", async () => {
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.courseSeries.findUnique.mockResolvedValue(null);
+
+    const res = await POST(
+      makeReq({
+        slug: "in-series",
+        title: "T",
+        excerpt: "e",
+        visibility: "PUBLIC",
+        seriesId: "s-missing",
+      }),
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(404);
+    expect(body).toEqual({ success: false, error: "Series not found" });
+    expect(prismaMock.course.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses to attach a course to another teacher's series (403)", async () => {
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.courseSeries.findUnique.mockResolvedValue({ ownerId: "u-other-teacher" });
+
+    const res = await POST(
+      makeReq({
+        slug: "in-series",
+        title: "T",
+        excerpt: "e",
+        visibility: "PUBLIC",
+        seriesId: "s1",
+      }),
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body).toEqual({ success: false, error: "You can only assign your own series" });
+    expect(prismaMock.course.create).not.toHaveBeenCalled();
+  });
+
+  it("allows attaching to a series the teacher owns", async () => {
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.courseSeries.findUnique.mockResolvedValue({ ownerId: "u-teacher" });
+    prismaMock.course.create.mockResolvedValue({ id: "c11", slug: "in-series" });
+
+    const res = await POST(
+      makeReq({
+        slug: "in-series",
+        title: "T",
+        excerpt: "e",
+        visibility: "PUBLIC",
+        seriesId: "s1",
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.course.create).toHaveBeenCalledOnce();
+  });
+
+  it("lets an admin attach a course to a series they don't own", async () => {
+    const adminCtx = { user: { id: "u-admin", role: "admin" } };
+    mockedRequirePermission.mockResolvedValue(adminCtx as never);
+    prismaMock.courseSeries.findUnique.mockResolvedValue({ ownerId: "u-other-teacher" });
+    prismaMock.course.create.mockResolvedValue({ id: "c12", slug: "admin-series" });
+
+    const res = await POST(
+      makeReq({
+        slug: "admin-series",
+        title: "T",
+        excerpt: "e",
+        visibility: "PUBLIC",
+        seriesId: "s1",
+      }),
+    );
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.course.create).toHaveBeenCalledOnce();
   });
 
   it("returns 400 on an invalid slug (zod validation)", async () => {

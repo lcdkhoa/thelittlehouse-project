@@ -287,6 +287,63 @@ describe("ChartQuestionFields interactions (real i18n)", () => {
     expect(next.series).toHaveLength(2);
   });
 
+  it("removes a series part while kind is BAR, skipping the 100-total fold (each part's value stays independent)", () => {
+    const onChange = vi.fn();
+    const chart = normalizeChartData({
+      kind: "BAR",
+      series: [
+        { label: "A", values: [30] },
+        { label: "B", values: [40] },
+        { label: "C", values: [50] },
+      ],
+    });
+    const { getByDisplayValue } = renderWithProviders(
+      <Wrapper chart={chart} onChange={onChange} />,
+    );
+    const rowC = getByDisplayValue("C").closest(".MuiStack-root") as HTMLElement;
+    fireEvent.click(rowC.querySelector("button") as HTMLElement);
+    const next = onChange.mock.calls[0][0] as ChartData;
+    expect(next.series).toHaveLength(2);
+    // BAR skips the "fold the removed value into series[0]" step entirely.
+    expect(next.series[0].values).toEqual([30]);
+    expect(next.series[1].values).toEqual([40]);
+  });
+
+  it("removes an AREA series part whose RAW (non-normalized) values array is genuinely shorter than the column count, defaulting the missing cell to 0", () => {
+    // Unlike the normalizeChartData-backed removal test above (which pads every
+    // series to full width, so the removed part's cell is never actually
+    // undefined), this constructs the chart object directly — mirroring the
+    // "switching kind to AREA re-seeds x-labels... with none" test's pattern of
+    // hand-rolling a malformed draft to exercise the component's OWN `?? 0`
+    // fallback for a column the removed part never had.
+    const onChange = vi.fn();
+    const chart = {
+      kind: "AREA",
+      tasks: { values: true, labels: true },
+      tolerance: 2,
+      partialCredit: true,
+      step: 1,
+      series: [
+        { label: "A", values: [30, 30] },
+        { label: "B", values: [30, 30] },
+        { label: "C", values: [40] }, // genuinely short — column 1 is undefined
+      ],
+      xLabels: ["1", "2"],
+      axis: { max: 100, unit: "%" },
+      distractors: [],
+      initial: "equal",
+    } as unknown as ChartData;
+    const { getByDisplayValue } = renderWithProviders(
+      <Wrapper chart={chart} onChange={onChange} />,
+    );
+    const rowC = getByDisplayValue("C").closest(".MuiStack-root") as HTMLElement;
+    fireEvent.click(rowC.querySelector("button") as HTMLElement);
+    const next = onChange.mock.calls[0][0] as ChartData;
+    expect(next.series).toHaveLength(2);
+    // Column 0: 30 + 40 = 70. Column 1: 30 + (C's missing cell → 0) = 30.
+    expect(next.series[0].values).toEqual([70, 30]);
+  });
+
   it("adds and matches a distractor label", () => {
     const onChange = vi.fn();
     const { getByPlaceholderText, getByText } = renderWithProviders(

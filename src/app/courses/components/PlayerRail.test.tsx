@@ -210,4 +210,46 @@ describe("PlayerRail", () => {
     expect(screen.getByText("Module A")).toBeInTheDocument();
     expect(screen.getByText("Module B")).toBeInTheDocument();
   });
+
+  it("bolds and highlights the My grades / My notes entries when they are the active view", () => {
+    renderWithProviders(
+      <PlayerRail {...baseProps} showGrades gradesActive showNotes notesActive />,
+    );
+    const gradesText = screen.getByText("My grades");
+    const notesText = screen.getByText("My notes");
+    // Active entries render with fontWeight 700 vs the 500 default — assert the
+    // observable style distinction rather than internal state.
+    expect(gradesText).toHaveStyle({ fontWeight: "700" });
+    expect(notesText).toHaveStyle({ fontWeight: "700" });
+  });
+
+  it("shows no lock detail line when a module is locked for a reason with no matching copy", () => {
+    // A locked module whose `reasons` don't match any of the three known cases
+    // (password / schedule_before / schedule_after) — the lock-detail Stack
+    // renders but its ternary chain falls through to null.
+    const locked = unlockedModule({
+      lock: { locked: true, reasons: [], availableFrom: null, availableUntil: null },
+    });
+    renderWithProviders(<PlayerRail {...baseProps} modules={[locked]} />);
+    expect(screen.queryByText("Password required")).not.toBeInTheDocument();
+    expect(screen.queryByText(/opens|closed/i)).not.toBeInTheDocument();
+  });
+
+  it("labels DISCUSSION and ASSIGNMENT lesson types", () => {
+    const mod = unlockedModule({
+      groups: [
+        {
+          id: null,
+          title: null,
+          lessons: [
+            lesson({ id: "l1", type: "DISCUSSION" }),
+            lesson({ id: "l2", title: "Lesson Two", type: "ASSIGNMENT" }),
+          ],
+        },
+      ],
+    });
+    renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} />);
+    expect(screen.getByText("Discussion")).toBeInTheDocument();
+    expect(screen.getByText("Assignment")).toBeInTheDocument();
+  });
 });

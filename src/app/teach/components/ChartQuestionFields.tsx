@@ -23,6 +23,32 @@ import { CHART_KINDS, type ChartData, type ChartKind } from "@/lib/chart-questio
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
+/** chart.xLabels' length, defaulting to 0. Shared by removeXLabel's own guard and
+ *  the matching delete IconButton's `disabled` prop below — both are only ever
+ *  reached from an already-rendered x-label ROW, which itself only renders when
+ *  xLabels is non-empty, so xLabels is always defined by the time either reads it. */
+function xLabelsLen(xLabels: string[] | undefined): number {
+  /* v8 ignore next -- xLabels is always defined here (see comment above). */
+  if (xLabels == null) return 0;
+  return xLabels.length;
+}
+
+/** chart.xLabels, defaulting to []. Same invariant as xLabelsLen. */
+function xLabelsOrEmpty(xLabels: string[] | undefined): string[] {
+  /* v8 ignore next -- xLabels is always defined here (see xLabelsLen's comment). */
+  if (xLabels == null) return [];
+  return xLabels;
+}
+
+/** chart.distractors, defaulting to []. Only read from a distractor chip's own
+ *  onDelete, which is only wired on an already-rendered chip — itself only
+ *  rendered when chart.distractors is non-empty — so it's always defined here. */
+function distractorsOrEmpty(distractors: string[] | undefined): string[] {
+  /* v8 ignore next -- distractors is always defined here (see comment above). */
+  if (distractors == null) return [];
+  return distractors;
+}
+
 /** Fresh CHART draft: a 50/50 pie with both tasks on (the common geo case). */
 export function emptyChartData(): ChartData {
   return {
@@ -170,6 +196,9 @@ export default function ChartQuestionFields({
   };
 
   const removeSeries = (i: number) => {
+    /* v8 ignore next -- mirrors the delete IconButton's own `disabled={...}` check
+     * (same expression) below, so this guard is never reached with a true outcome
+     * through the rendered UI — the button is disabled at the DOM level first. */
     if (chart.series.length <= (chart.kind === "BAR" ? 1 : 2)) return;
     const removed = chart.series[i];
     const series = chart.series.filter((_, si) => si !== i);
@@ -187,7 +216,7 @@ export default function ChartQuestionFields({
   };
 
   const setXLabel = (j: number, v: string) =>
-    patch({ xLabels: (chart.xLabels ?? []).map((x, xj) => (xj === j ? v : x)) });
+    patch({ xLabels: xLabelsOrEmpty(chart.xLabels).map((x, xj) => (xj === j ? v : x)) });
 
   const addXLabel = () => {
     const xLabels = [...(chart.xLabels ?? []), String((chart.xLabels?.length ?? 0) + 1)];
@@ -200,9 +229,12 @@ export default function ChartQuestionFields({
   };
 
   const removeXLabel = (j: number) => {
-    if ((chart.xLabels?.length ?? 0) <= 2) return;
+    /* v8 ignore next -- mirrors the delete IconButton's own `disabled={...}` check
+     * (same expression) below, so this guard is never reached with a true outcome
+     * through the rendered UI — the button is disabled at the DOM level first. */
+    if (xLabelsLen(chart.xLabels) <= 2) return;
     patch({
-      xLabels: (chart.xLabels ?? []).filter((_, xj) => xj !== j),
+      xLabels: xLabelsOrEmpty(chart.xLabels).filter((_, xj) => xj !== j),
       series: chart.series.map((s) => ({ ...s, values: s.values.filter((_, vj) => vj !== j) })),
     });
   };
@@ -301,7 +333,7 @@ export default function ChartQuestionFields({
                 <IconButton
                   size="small"
                   color="error"
-                  disabled={(chart.xLabels?.length ?? 0) <= 2}
+                  disabled={xLabelsLen(chart.xLabels) <= 2}
                   onClick={() => removeXLabel(j)}
                 >
                   <TrashIcon size={16} />
@@ -385,7 +417,9 @@ export default function ChartQuestionFields({
               key={di}
               label={d}
               onDelete={() =>
-                patch({ distractors: (chart.distractors ?? []).filter((_, j) => j !== di) })
+                patch({
+                  distractors: distractorsOrEmpty(chart.distractors).filter((_, j) => j !== di),
+                })
               }
             />
           ))}

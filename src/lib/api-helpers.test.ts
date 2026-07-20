@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { APIError } from "better-auth/api";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
@@ -111,6 +112,19 @@ describe("handleApiError", () => {
     });
   });
 
+  it("maps FeatureError to 403 without limit/current keys when the error carries neither", async () => {
+    const err = new FeatureError(
+      "autosave",
+      { key: "premium", name: "Premium" },
+      { message: "Upgrade needed" },
+    );
+    const res = handleApiError(err, "t");
+    expect(res.status).toBe(403);
+    const json = await body(res);
+    expect(json).not.toHaveProperty("limit");
+    expect(json).not.toHaveProperty("current");
+  });
+
   it("maps RateLimitError to 429", async () => {
     const res = handleApiError(new RateLimitError(), "t");
     expect(res.status).toBe(429);
@@ -121,6 +135,36 @@ describe("handleApiError", () => {
     const res = handleApiError(new DomainError("DOWNGRADE_NOT_LOWER", 409), "t");
     expect(res.status).toBe(409);
     expect(await body(res)).toEqual({ success: false, error: "DOWNGRADE_NOT_LOWER" });
+  });
+
+  it("maps a Better Auth APIError to its numeric statusCode + body message", async () => {
+    const err = new APIError(401, { message: "Session expired" });
+    const res = handleApiError(err, "t");
+    expect(res.status).toBe(401);
+    expect(await body(res)).toEqual({ success: false, error: "Session expired" });
+  });
+
+  it("defaults a Better Auth APIError to 400 when statusCode isn't a number, falling back to error.message", async () => {
+    // A status key not present in better-call's statusCodes map resolves
+    // `statusCode` to `undefined` (not a number) — the code should default to
+    // 400 rather than pass through a non-numeric status.
+    const err = new APIError("NOT_A_REAL_STATUS" as never, undefined);
+    const res = handleApiError(err, "t");
+    expect(res.status).toBe(400);
+    // No body.message was given, so it falls through to the Error's own
+    // message (an empty string here, since no message was passed to super()).
+    expect((await body(res)).error).toBe("");
+  });
+
+  it("falls back to a fixed message when neither the body nor the error itself carry one", async () => {
+    const err = new APIError(400, undefined);
+    // A real Error-derived APIError always has `.message` as a string (empty
+    // when unset, never null/undefined), so this defensive final fallback is
+    // otherwise unreachable — force it to simulate the worst case.
+    Object.defineProperty(err, "message", { value: undefined, configurable: true });
+    const res = handleApiError(err, "t");
+    expect(res.status).toBe(400);
+    expect((await body(res)).error).toBe("Request failed");
   });
 
   it("maps a ZodError to 400 with a treeified issues payload", async () => {
