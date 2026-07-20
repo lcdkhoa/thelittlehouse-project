@@ -4,6 +4,7 @@ import { cleanup } from "@testing-library/react";
 import { fireEvent } from "@testing-library/dom";
 import { renderWithProviders, screen, userEvent, waitFor } from "../../../../../test/render";
 import ReadingAnnotator from "./ReadingAnnotator";
+import { highlightName } from "./noteColors";
 import type { LessonNoteDto } from "./useLessonNotes";
 
 function noteFixture(overrides: Partial<LessonNoteDto> = {}): LessonNoteDto {
@@ -176,6 +177,159 @@ describe("ReadingAnnotator", () => {
     document.body.removeChild(outside);
   });
 
+  it("ignores a plain click that leaves the selection collapsed", async () => {
+    const p = container.querySelector("p")!;
+    const textNode = p.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(textNode, 6);
+    range.setEnd(textNode, 6);
+    const sel = document.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+
+    renderWithProviders(
+      <ReadingAnnotator
+        containerRef={containerRef}
+        notes={[]}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    fireEvent.pointerUp(container);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText("Add note")).not.toBeInTheDocument();
+  });
+
+  it("ignores a pointerup with no active selection at all", async () => {
+    document.getSelection()!.removeAllRanges();
+    renderWithProviders(
+      <ReadingAnnotator
+        containerRef={containerRef}
+        notes={[]}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    fireEvent.pointerUp(container);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText("Add note")).not.toBeInTheDocument();
+  });
+
+  it("ignores a whitespace-only selection (nothing meaningful to quote)", async () => {
+    container.innerHTML = "<p>Hello   world</p>";
+    const textNode = container.querySelector("p")!.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(textNode, 5);
+    range.setEnd(textNode, 8);
+    const sel = document.getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+
+    renderWithProviders(
+      <ReadingAnnotator
+        containerRef={containerRef}
+        notes={[]}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    fireEvent.pointerUp(container);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByText("Add note")).not.toBeInTheDocument();
+  });
+
+  it("keeps the selection toolbar open when a click ends a drag selection", async () => {
+    renderWithProviders(
+      <ReadingAnnotator
+        containerRef={containerRef}
+        notes={[]}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    selectWorld(container);
+    await screen.findByText("Add note");
+    // The selection is still live (non-collapsed) when the drag-ending click
+    // fires — it must not be mistaken for a highlight-edit click.
+    fireEvent.click(container);
+    expect(screen.getByText("Add note")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Remove highlight")).not.toBeInTheDocument();
+  });
+
+  it("does nothing on a click when neither caret-position API is available", () => {
+    renderWithProviders(
+      <ReadingAnnotator
+        containerRef={containerRef}
+        notes={[]}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(() => fireEvent.click(container)).not.toThrow();
+    expect(screen.queryByLabelText("Remove highlight")).not.toBeInTheDocument();
+  });
+
+  it("does nothing on a click when caretRangeFromPoint reports no position", () => {
+    (document as unknown as Record<string, unknown>).caretRangeFromPoint = () => null;
+    renderWithProviders(
+      <ReadingAnnotator
+        containerRef={containerRef}
+        notes={[]}
+        onCreate={vi.fn()}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    expect(() => fireEvent.click(container)).not.toThrow();
+    expect(screen.queryByLabelText("Remove highlight")).not.toBeInTheDocument();
+    delete (document as unknown as Record<string, unknown>).caretRangeFromPoint;
+  });
+
+  it("drops a stale highlight action when the container ref detaches before the swatch click", async () => {
+    const onCreate = vi.fn().mockResolvedValue(null);
+    renderWithProviders(
+      <ReadingAnnotator
+        containerRef={containerRef}
+        notes={[]}
+        onCreate={onCreate}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    selectWorld(container);
+    const swatch = await screen.findByLabelText("Yellow");
+    // Simulate the reading pane detaching between opening the toolbar and
+    // tapping a swatch.
+    containerRef.current = null;
+    fireEvent.click(swatch);
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
+  it("drops a highlight action when the underlying content changed after selecting", async () => {
+    const onCreate = vi.fn().mockResolvedValue(null);
+    renderWithProviders(
+      <ReadingAnnotator
+        containerRef={containerRef}
+        notes={[]}
+        onCreate={onCreate}
+        onUpdate={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+    selectWorld(container);
+    const swatch = await screen.findByLabelText("Yellow");
+    // The lesson body re-rendered with different content; the cloned range
+    // from the old selection is now detached from the container.
+    container.innerHTML = "<p>Different content</p>";
+    fireEvent.click(swatch);
+    expect(onCreate).not.toHaveBeenCalled();
+  });
+
   // Highlight painting + click-to-edit needs the CSS Custom Highlight API,
   // which jsdom doesn't implement — polyfill just enough of it here.
   describe("with the CSS Custom Highlight API available", () => {
@@ -260,6 +414,256 @@ describe("ReadingAnnotator", () => {
       // Delete.
       await user.click(screen.getByLabelText("Remove highlight"));
       expect(onDelete).toHaveBeenCalledWith("n1");
+    });
+
+    it("skips a note with no anchor when painting", () => {
+      const CSSMock = (globalThis as unknown as { CSS: { highlights: Map<string, { ranges: Range[] }> } })
+        .CSS;
+      const notes = [noteFixture({ id: "n1", anchor: null })];
+      renderWithProviders(
+        <ReadingAnnotator
+          containerRef={containerRef}
+          notes={notes}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      expect(CSSMock.highlights.get(highlightName("yellow"))?.ranges.length ?? 0).toBe(0);
+    });
+
+    it("buckets a note with no explicit color under yellow", () => {
+      const CSSMock = (globalThis as unknown as { CSS: { highlights: Map<string, { ranges: Range[] }> } })
+        .CSS;
+      const notes = [noteFixture({ id: "n1", anchor: { exact: "world" } as never, color: null })];
+      renderWithProviders(
+        <ReadingAnnotator
+          containerRef={containerRef}
+          notes={notes}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      expect(CSSMock.highlights.get(highlightName("yellow"))?.ranges.length).toBe(1);
+      expect(CSSMock.highlights.get(highlightName("green"))?.ranges.length).toBe(0);
+    });
+
+    it("skips painting and listener setup when the container ref is not yet attached", () => {
+      containerRef.current = null;
+      expect(() =>
+        renderWithProviders(
+          <ReadingAnnotator
+            containerRef={containerRef}
+            notes={[noteFixture()]}
+            onCreate={vi.fn()}
+            onUpdate={vi.fn()}
+            onDelete={vi.fn()}
+          />,
+        ),
+      ).not.toThrow();
+      // No listeners were attached (the ref never resolved) — interacting
+      // with the detached DOM container does nothing.
+      expect(() => fireEvent.pointerUp(container)).not.toThrow();
+      expect(() => fireEvent.click(container)).not.toThrow();
+      expect(screen.queryByText("Add note")).not.toBeInTheDocument();
+    });
+
+    it("closes without opening an editor when a click misses every stored highlight", () => {
+      const p = container.querySelector("p")!;
+      const textNode = p.firstChild as Text;
+      (document as unknown as Record<string, unknown>).caretRangeFromPoint = () => {
+        const r = document.createRange();
+        r.setStart(textNode, 0);
+        r.setEnd(textNode, 0);
+        return r;
+      };
+      const note = noteFixture({ id: "n1", anchor: { exact: "world" } as never });
+      renderWithProviders(
+        <ReadingAnnotator
+          containerRef={containerRef}
+          notes={[note]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      fireEvent.click(container);
+      expect(screen.queryByLabelText("Remove highlight")).not.toBeInTheDocument();
+    });
+
+    it("resolves the click position via caretPositionFromPoint when available", async () => {
+      const p = container.querySelector("p")!;
+      const textNode = p.firstChild as Text;
+      (document as unknown as Record<string, unknown>).caretPositionFromPoint = () => ({
+        offsetNode: textNode,
+        offset: 6,
+      });
+      const note = noteFixture({ id: "n1", anchor: { exact: "world" } as never });
+      renderWithProviders(
+        <ReadingAnnotator
+          containerRef={containerRef}
+          notes={[note]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      fireEvent.click(container);
+      expect(await screen.findByLabelText("Remove highlight")).toBeInTheDocument();
+      delete (document as unknown as Record<string, unknown>).caretPositionFromPoint;
+    });
+
+    it("treats a null caretPositionFromPoint result as no caret position", () => {
+      (document as unknown as Record<string, unknown>).caretPositionFromPoint = () => null;
+      const note = noteFixture({ id: "n1", anchor: { exact: "world" } as never });
+      renderWithProviders(
+        <ReadingAnnotator
+          containerRef={containerRef}
+          notes={[note]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      fireEvent.click(container);
+      expect(screen.queryByLabelText("Remove highlight")).not.toBeInTheDocument();
+      delete (document as unknown as Record<string, unknown>).caretPositionFromPoint;
+    });
+
+    it("treats a click at the exact end boundary as inside the highlight", () => {
+      const p = container.querySelector("p")!;
+      const textNode = p.firstChild as Text;
+      (document as unknown as Record<string, unknown>).caretRangeFromPoint = () => {
+        const r = document.createRange();
+        r.setStart(textNode, 11);
+        r.setEnd(textNode, 11);
+        return r;
+      };
+      const originalComparePoint = Range.prototype.comparePoint;
+      // comparePoint is exclusive of the end boundary in some engines;
+      // rangeContains has an explicit inclusive fallback for exactly this.
+      Range.prototype.comparePoint = function () {
+        return 1;
+      };
+      try {
+        const note = noteFixture({ id: "n1", anchor: { exact: "world" } as never });
+        renderWithProviders(
+          <ReadingAnnotator
+            containerRef={containerRef}
+            notes={[note]}
+            onCreate={vi.fn()}
+            onUpdate={vi.fn()}
+            onDelete={vi.fn()}
+          />,
+        );
+        fireEvent.click(container);
+        expect(screen.getByLabelText("Remove highlight")).toBeInTheDocument();
+      } finally {
+        Range.prototype.comparePoint = originalComparePoint;
+      }
+    });
+
+    it("treats a throwing comparePoint as a non-match instead of crashing", () => {
+      const p = container.querySelector("p")!;
+      const textNode = p.firstChild as Text;
+      (document as unknown as Record<string, unknown>).caretRangeFromPoint = () => {
+        const r = document.createRange();
+        r.setStart(textNode, 6);
+        r.setEnd(textNode, 6);
+        return r;
+      };
+      const originalComparePoint = Range.prototype.comparePoint;
+      Range.prototype.comparePoint = () => {
+        throw new Error("boom");
+      };
+      try {
+        const note = noteFixture({ id: "n1", anchor: { exact: "world" } as never });
+        expect(() =>
+          renderWithProviders(
+            <ReadingAnnotator
+              containerRef={containerRef}
+              notes={[note]}
+              onCreate={vi.fn()}
+              onUpdate={vi.fn()}
+              onDelete={vi.fn()}
+            />,
+          ),
+        ).not.toThrow();
+        expect(() => fireEvent.click(container)).not.toThrow();
+        expect(screen.queryByLabelText("Remove highlight")).not.toBeInTheDocument();
+      } finally {
+        Range.prototype.comparePoint = originalComparePoint;
+      }
+    });
+
+    it("closes an editor no longer backed by a note in the list", async () => {
+      const p = container.querySelector("p")!;
+      const textNode = p.firstChild as Text;
+      (document as unknown as Record<string, unknown>).caretRangeFromPoint = () => {
+        const r = document.createRange();
+        r.setStart(textNode, 6);
+        r.setEnd(textNode, 6);
+        return r;
+      };
+      const note = noteFixture({ id: "n1", anchor: { exact: "world" } as never });
+      const { rerender } = renderWithProviders(
+        <ReadingAnnotator
+          containerRef={containerRef}
+          notes={[note]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      fireEvent.click(container);
+      expect(await screen.findByLabelText("Remove highlight")).toBeInTheDocument();
+
+      // The note backing the open editor disappeared from the list (e.g. a
+      // concurrent delete) — the editor must not keep rendering stale data.
+      rerender(
+        <ReadingAnnotator
+          containerRef={containerRef}
+          notes={[]}
+          onCreate={vi.fn()}
+          onUpdate={vi.fn()}
+          onDelete={vi.fn()}
+        />,
+      );
+      expect(screen.queryByLabelText("Remove highlight")).not.toBeInTheDocument();
+    });
+
+    it("edits and saves a highlight's note body, closing the popover", async () => {
+      const p = container.querySelector("p")!;
+      const textNode = p.firstChild as Text;
+      (document as unknown as Record<string, unknown>).caretRangeFromPoint = () => {
+        const r = document.createRange();
+        r.setStart(textNode, 6);
+        r.setEnd(textNode, 6);
+        return r;
+      };
+      const onUpdate = vi.fn();
+      const note = noteFixture({ id: "n1", anchor: { exact: "world" } as never, body: "A note" });
+      renderWithProviders(
+        <ReadingAnnotator
+          containerRef={containerRef}
+          notes={[note]}
+          onCreate={vi.fn()}
+          onUpdate={onUpdate}
+          onDelete={vi.fn()}
+        />,
+      );
+      fireEvent.click(container);
+      expect(await screen.findByLabelText("Remove highlight")).toBeInTheDocument();
+
+      const textbox = screen.getByDisplayValue("A note");
+      fireEvent.change(textbox, { target: { value: "Updated note" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      expect(onUpdate).toHaveBeenCalledWith("n1", { body: "Updated note" });
+      await waitFor(() =>
+        expect(screen.queryByLabelText("Remove highlight")).not.toBeInTheDocument(),
+      );
     });
   });
 });

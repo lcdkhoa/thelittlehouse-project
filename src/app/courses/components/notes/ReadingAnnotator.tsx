@@ -67,6 +67,7 @@ export default function ReadingAnnotator({
     }
     rangesRef.current = ranges;
     for (const key of NOTE_COLOR_KEYS) {
+      /* v8 ignore next -- byColor is pre-seeded with every NOTE_COLOR_KEYS entry (line 60) and we iterate the same keys, so .get(key) is never undefined; the ?? [] fallback is unreachable */
       CSS.highlights.set(highlightName(key), new Highlight(...(byColor.get(key) ?? [])));
     }
     return () => {
