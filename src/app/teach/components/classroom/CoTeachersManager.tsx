@@ -60,6 +60,10 @@ export default function CoTeachersManager({
   }, [courseId, isOwner]);
 
   const invite = async () => {
+    /* v8 ignore next -- defensive guard: invite() is only reachable via the
+     * Invite button's onClick, and that button is disabled whenever
+     * `!email.trim()` (see the `disabled` expr below), so this branch is
+     * unreachable through the UI. */
     if (!email.trim()) return;
     setBusy(true);
     setErr(null);
@@ -87,6 +91,10 @@ export default function CoTeachersManager({
   };
 
   const remove = async () => {
+    /* v8 ignore next -- defensive guard: remove() is only wired to the
+     * confirm-dialog's Remove button, which only exists in the DOM while the
+     * dialog is open (`open={confirmTarget !== null}`, unmounted otherwise),
+     * so this branch is unreachable through the UI. */
     if (!confirmTarget) return;
     setRemoving(true);
     try {

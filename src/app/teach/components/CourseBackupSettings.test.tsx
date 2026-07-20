@@ -182,4 +182,217 @@ describe("CourseBackupSettings", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(fetchMock).not.toHaveBeenCalledWith("/api/courses/c1/backup/restore", expect.anything());
   });
+
+  it("shows +N more when a diff bucket exceeds the 8-item preview cap", async () => {
+    const bigDiff = {
+      success: true,
+      data: {
+        diff: {
+          modules: {
+            added: Array.from({ length: 10 }, (_, i) => ({ id: `m${i}`, title: `Module ${i}` })),
+            updated: [],
+            removed: [],
+          },
+          lessons: { added: [], updated: [], removed: [] },
+        },
+      },
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => bigDiff })));
+    const u = userEvent.setup();
+    renderPanel();
+    const file = new File(["{}"], "backup.json", { type: "application/json" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await u.upload(input, file);
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("+2")).toBeInTheDocument();
+  });
+
+  it("falls back to the generic download-failed message when the error response body isn't valid JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, json: () => Promise.reject(new Error("bad json")) })),
+    );
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: /download backup/i }));
+    expect(await screen.findByText("Download failed.")).toBeInTheDocument();
+  });
+
+  it("falls back to the generic download-failed message when the error body has no error field", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, json: async () => ({}) })),
+    );
+    const u = userEvent.setup();
+    renderPanel();
+    await u.click(screen.getByRole("button", { name: /download backup/i }));
+    expect(await screen.findByText("Download failed.")).toBeInTheDocument();
+  });
+
+  it("shows the generic download-failed message when fetch rejects with a non-Error value", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw "boom";
+      }),
+    );
+    renderPanel();
+    await screen.getByRole("button", { name: /download backup/i }).click();
+    expect(await screen.findByText("Download failed.")).toBeInTheDocument();
+  });
+
+  it("clicking the restore trigger button opens the hidden file picker without side effects", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const u = userEvent.setup();
+    renderPanel();
+    // Exercises the button's onClick (fileInputRef.current?.click()); jsdom
+    // doesn't open a real OS picker, so no dialog/fetch should follow.
+    await u.click(screen.getByRole("button", { name: /restore from file/i }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("ignores a file-input change with no selected file (picker cancelled)", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    renderPanel();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    // Simulate the user opening then cancelling the native file picker: a
+    // change event fires with an empty FileList.
+    Object.defineProperty(input, "files", { value: [], configurable: true });
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.change(input);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows the preview-failed message when the preview request is not ok", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, json: async () => ({}) })),
+    );
+    const u = userEvent.setup();
+    renderPanel();
+    const file = new File(["{}"], "backup.json", { type: "application/json" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await u.upload(input, file);
+    expect(await screen.findByText("Could not read the backup file.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("surfaces a thrown error when the preview response is ok but its body isn't valid JSON", async () => {
+    // res.json().catch(() => null) swallows the parse failure, leaving json
+    // null; the subsequent `json.data.diff` read throws, which the outer
+    // catch reports as a real Error (not the generic previewFailed fallback).
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: () => Promise.reject(new Error("bad json")) })),
+    );
+    const u = userEvent.setup();
+    renderPanel();
+    const file = new File(["{}"], "backup.json", { type: "application/json" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await u.upload(input, file);
+    expect(
+      await screen.findByText(/cannot read properties of null/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows the preview-failed message when the preview fetch rejects with a non-Error value", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw "boom";
+      }),
+    );
+    const u = userEvent.setup();
+    renderPanel();
+    const file = new File(["{}"], "backup.json", { type: "application/json" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await u.upload(input, file);
+    expect(await screen.findByText("Could not read the backup file.")).toBeInTheDocument();
+  });
+
+  it("shows the restore-failed message and keeps the dialog open when restore is not ok", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/preview")) {
+        return { ok: true, json: async () => diffPayload };
+      }
+      return { ok: false, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const u = userEvent.setup();
+    renderPanel();
+    const file = new File(["{}"], "backup.json", { type: "application/json" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await u.upload(input, file);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: /confirm restore/i }));
+    expect(await screen.findByText("Restore failed.")).toBeInTheDocument();
+    // Failure doesn't clear the diff/pendingFile state, so the dialog stays open.
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("shows the restore-failed message when the restore fetch rejects with a non-Error value", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/preview")) {
+        return { ok: true, json: async () => diffPayload };
+      }
+      throw "boom";
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const u = userEvent.setup();
+    renderPanel();
+    const file = new File(["{}"], "backup.json", { type: "application/json" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await u.upload(input, file);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: /confirm restore/i }));
+    expect(await screen.findByText("Restore failed.")).toBeInTheDocument();
+  });
+
+  it("closes the diff dialog on escape when not restoring", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => diffPayload }));
+    vi.stubGlobal("fetch", fetchMock);
+    const u = userEvent.setup();
+    renderPanel();
+    const file = new File(["{}"], "backup.json", { type: "application/json" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await u.upload(input, file);
+    await screen.findByRole("dialog");
+    await u.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("keeps the diff dialog open on escape while a restore is in flight", async () => {
+    let resolveRestore!: (v: { ok: boolean; json: () => Promise<unknown> }) => void;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/preview")) {
+        return { ok: true, json: async () => diffPayload };
+      }
+      return new Promise((resolve) => {
+        resolveRestore = resolve;
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const u = userEvent.setup();
+    renderPanel();
+    const file = new File(["{}"], "backup.json", { type: "application/json" });
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    await u.upload(input, file);
+    const dialog = await screen.findByRole("dialog");
+    await u.click(within(dialog).getByRole("button", { name: /confirm restore/i }));
+
+    // Restore is still pending (restoring === true); a backdrop click invokes
+    // Dialog's onClose, which must no-op while restoring.
+    const backdrop = document.querySelector(".MuiBackdrop-root") as HTMLElement;
+    const { fireEvent } = await import("@testing-library/react");
+    fireEvent.click(backdrop);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    resolveRestore({ ok: true, json: async () => ({ success: true, data: {} }) });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
 });

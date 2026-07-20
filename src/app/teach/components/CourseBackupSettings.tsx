@@ -152,6 +152,10 @@ export default function CourseBackupSettings({ courseId }: { courseId: string })
   }
 
   async function handleConfirmRestore() {
+    /* v8 ignore next -- defensive guard: the confirm button only renders inside
+     * the Dialog, which is gated on `diff`, and `diff`/`pendingFile` are always
+     * set and cleared together in handlePreview/handleConfirmRestore — this
+     * branch is unreachable through the UI. */
     if (!pendingFile) return;
     setRestoring(true);
     try {

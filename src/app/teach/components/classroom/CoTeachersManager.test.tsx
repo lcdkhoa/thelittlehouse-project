@@ -164,4 +164,101 @@ describe("CoTeachersManager — error mappings & status tones", () => {
       expect(apiClientMock).toHaveBeenCalledWith("/api/courses/c1/teachers/u2", "DELETE"),
     );
   });
+
+  it("falls back to the generic request-failed message when invite rejects with a non-Error value", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValueOnce([]); // initial load
+    apiClientMock.mockRejectedValueOnce("plain string failure");
+    renderPanel();
+    await screen.findByText("No co-teachers yet.");
+    fireEvent.change(screen.getByLabelText("Teacher's email"), {
+      target: { value: "x@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    expect(await screen.findByText("Request failed.")).toBeInTheDocument();
+  });
+
+  it("falls back to the email initial/name when a co-teacher has no display name", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValue([
+      { ...COTEACHER, userId: "n1", user: { email: "noname@example.com", name: null, image: null } },
+    ]);
+    renderPanel();
+    // The name column falls back to the email (rendered twice: once as the
+    // "name" line, once as the secondary email line), and the Avatar's
+    // initial is derived from the email's first character too.
+    expect(await screen.findAllByText("noname@example.com")).toHaveLength(2);
+    expect(screen.getByText("N")).toBeInTheDocument();
+  });
+
+  it("dismisses the invite-error alert via its close button", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValueOnce([]); // initial load
+    apiClientMock.mockRejectedValueOnce(new Error("NOT_TEACHER"));
+    renderPanel();
+    await screen.findByText("No co-teachers yet.");
+    fireEvent.change(screen.getByLabelText("Teacher's email"), {
+      target: { value: "student@example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+    const alertText = await screen.findByText("That email doesn't belong to a teacher account.");
+    expect(alertText).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "close" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByText("That email doesn't belong to a teacher account."),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("cancels the remove-confirm dialog via its Cancel button without calling DELETE", async () => {
+    renderPanel();
+    await screen.findByText("Co Teacher");
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await screen.findByRole("dialog");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(apiClientMock).not.toHaveBeenCalledWith(
+      "/api/courses/c1/teachers/u2",
+      "DELETE",
+    );
+  });
+
+  it("closes the remove-confirm dialog on backdrop click when not removing", async () => {
+    renderPanel();
+    await screen.findByText("Co Teacher");
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await screen.findByRole("dialog");
+
+    const backdrop = document.querySelector(".MuiBackdrop-root") as HTMLElement;
+    fireEvent.click(backdrop);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("keeps the remove-confirm dialog open on backdrop click while removal is in flight", async () => {
+    apiClientMock.mockReset();
+    apiClientMock.mockResolvedValueOnce([COTEACHER]); // load
+    let resolveDelete!: (v: unknown) => void;
+    apiClientMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveDelete = resolve;
+      }),
+    );
+    renderPanel();
+    await screen.findByText("Co Teacher");
+    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    const confirmBtn = await screen.findByRole("button", { name: "Remove" });
+    fireEvent.click(confirmBtn);
+
+    // DELETE is now pending (removing === true); a backdrop click must no-op.
+    const backdrop = document.querySelector(".MuiBackdrop-root") as HTMLElement;
+    fireEvent.click(backdrop);
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+
+    resolveDelete(undefined);
+    apiClientMock.mockResolvedValueOnce([]); // subsequent load() after removal
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
 });
