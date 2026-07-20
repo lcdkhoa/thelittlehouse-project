@@ -20,6 +20,10 @@ import { authClient } from "@/lib/auth-client";
  * safe in-app paths (avoid open redirects). Falls back to the course list.
  */
 function nextTarget(): string {
+  /* v8 ignore next -- nextTarget is only called from the client-only submit
+   * handler (after a user interaction in the browser), so `window` is always
+   * defined at call time; this SSR guard is defensive and unreachable in
+   * practice without deleting the jsdom global, which would break RTL itself. */
   if (typeof window === "undefined") return DEFAULT_ROUTE;
   const next = new URLSearchParams(window.location.search).get("next");
   // Same-origin path only: must start with a single "/" and contain no

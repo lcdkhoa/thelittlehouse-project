@@ -72,6 +72,12 @@ describe("DevicesSection — loading + errors", () => {
     renderWithProviders(<DevicesSection />);
     expect(await screen.findByText(/no active sessions/i)).toBeInTheDocument();
   });
+
+  it("treats a null data payload (no error) as an empty session list", async () => {
+    listSessions.mockResolvedValue({ data: null, error: null });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText(/no active sessions/i)).toBeInTheDocument();
+  });
 });
 
 describe("DevicesSection — session list", () => {
@@ -122,6 +128,68 @@ describe("DevicesSection — session list", () => {
     // rather than a hardcoded UTC-derived hour/date.
     expect(screen.getByText(/active \d{2}:\d{2} \d{2}\/\d{2}\/\d{4}/)).toBeInTheDocument();
   });
+
+  it("omits the IP/time line when ipAddress and updatedAt are both absent", async () => {
+    listSessions.mockResolvedValue({
+      data: [session({ ipAddress: null, updatedAt: undefined as unknown as string })],
+      error: null,
+    });
+    renderWithProviders(<DevicesSection />);
+    await screen.findByText("This device");
+    expect(screen.queryByText(/1\.2\.3\.4/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/active/i)).not.toBeInTheDocument();
+  });
+
+  it("detects Edge from the user agent string", async () => {
+    listSessions.mockResolvedValue({
+      data: [session({ userAgent: "Mozilla/5.0 (Windows NT 10.0) Edg/120" })],
+      error: null,
+    });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Edge · Windows")).toBeInTheDocument();
+  });
+
+  it("detects Firefox from the user agent string", async () => {
+    listSessions.mockResolvedValue({
+      data: [session({ userAgent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/120" })],
+      error: null,
+    });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Firefox · Linux")).toBeInTheDocument();
+  });
+
+  it("detects Android from the user agent string", async () => {
+    listSessions.mockResolvedValue({
+      data: [session({ userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/120" })],
+      error: null,
+    });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Chrome · Android")).toBeInTheDocument();
+  });
+
+  it("detects macOS from the user agent string", async () => {
+    listSessions.mockResolvedValue({
+      data: [session({ userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X) Chrome/120" })],
+      error: null,
+    });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Chrome · macOS")).toBeInTheDocument();
+  });
+
+  it("falls back to a translated 'Browser' label when no known browser matches", async () => {
+    listSessions.mockResolvedValue({
+      data: [session({ userAgent: "SomeWeirdBot/1.0 (Windows NT 10.0)" })],
+      error: null,
+    });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Browser · Windows")).toBeInTheDocument();
+  });
+
+  it("shows a generic load-failed message when the server error carries no message", async () => {
+    listSessions.mockResolvedValue({ data: null, error: {} });
+    renderWithProviders(<DevicesSection />);
+    expect(await screen.findByText("Could not load the device list.")).toBeInTheDocument();
+  });
 });
 
 describe("DevicesSection — revoke flow", () => {
@@ -152,5 +220,16 @@ describe("DevicesSection — revoke flow", () => {
 
     expect(await screen.findByText("Revoke boom")).toBeInTheDocument();
     expect(btn).not.toBeDisabled();
+  });
+
+  it("shows a generic revoke-failed message when the rejection carries no Error", async () => {
+    listSessions.mockResolvedValue({ data: [session({ token: "tok-other" })], error: null });
+    revokeSession.mockRejectedValue("not an Error instance");
+    const u = userEvent.setup();
+    renderWithProviders(<DevicesSection />);
+    const btn = await screen.findByRole("button", { name: /sign out/i });
+    await u.click(btn);
+
+    expect(await screen.findByText("Could not revoke.")).toBeInTheDocument();
   });
 });

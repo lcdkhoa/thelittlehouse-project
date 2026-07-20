@@ -10,10 +10,17 @@ vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push, replace: vi.fn(), refresh, back: vi.fn() }),
 }));
 
-vi.mock("@/brands/BrandContext", () => ({ useBrand: () => ({ flags: { socialLogin: false } }) }));
+const useBrand = vi.fn();
+vi.mock("@/brands/BrandContext", () => ({ useBrand: () => useBrand() }));
 
 vi.mock("@/components/Auth/QrLogin", () => ({
   default: () => <div data-testid="qr-login">qr-login</div>,
+}));
+
+vi.mock("@/components/Auth/SocialButtons", () => ({
+  default: ({ disabled }: { disabled?: boolean }) => (
+    <div data-testid="social-buttons">social-disabled:{String(disabled)}</div>
+  ),
 }));
 
 const signInEmail = vi.fn();
@@ -34,10 +41,12 @@ function renderForm() {
 beforeEach(() => {
   signInEmail.mockResolvedValue({ error: null });
   signInMagicLink.mockResolvedValue({ error: null });
+  useBrand.mockReturnValue({ flags: { socialLogin: false } });
 });
 
 afterEach(() => {
   vi.clearAllMocks();
+  window.history.pushState(null, "", "/");
 });
 
 describe("LoginForm", () => {
@@ -122,5 +131,99 @@ describe("LoginForm", () => {
 
     await u.click(screen.getByText(/back to sign in/i));
     expect(screen.getByLabelText(/^password/i)).toBeInTheDocument();
+  });
+
+  it("switches to magic-link mode and back to password mode", async () => {
+    const u = userEvent.setup();
+    renderForm();
+    await u.click(screen.getByText(/sign in with email link/i));
+    expect(screen.queryByLabelText(/^password/i)).not.toBeInTheDocument();
+
+    await u.click(screen.getByText(/sign in with password/i));
+    expect(screen.getByLabelText(/^password/i)).toBeInTheDocument();
+    expect(screen.getByText(/sign in with email link/i)).toBeInTheDocument();
+  });
+
+  it("renders social buttons when the brand enables social login", () => {
+    useBrand.mockReturnValue({ flags: { socialLogin: true } });
+    renderForm();
+    expect(screen.getByTestId("social-buttons")).toBeInTheDocument();
+  });
+
+  it("shows a generic sign-in-failed message when the server error carries no message", async () => {
+    signInEmail.mockResolvedValueOnce({ error: { code: "SOME_OTHER_ERROR" } });
+    const u = userEvent.setup();
+    renderForm();
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.type(screen.getByLabelText(/^password/i), "secret123");
+    await u.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByText("Sign-in failed.")).toBeInTheDocument();
+  });
+
+  it("shows a generic magic-link-failed message when the server error carries no message", async () => {
+    signInMagicLink.mockResolvedValueOnce({ error: {} });
+    const u = userEvent.setup();
+    renderForm();
+    await u.click(screen.getByText(/sign in with email link/i));
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.click(screen.getByRole("button", { name: /send sign-in link/i }));
+
+    expect(await screen.findByText("Could not send the sign-in link.")).toBeInTheDocument();
+  });
+
+  it("shows a generic error when the sign-in call rejects with a non-Error value", async () => {
+    signInEmail.mockRejectedValueOnce("network dropped");
+    const u = userEvent.setup();
+    renderForm();
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.type(screen.getByLabelText(/^password/i), "secret123");
+    await u.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
+  });
+
+  it("redirects to a valid same-origin ?next= path on successful sign-in", async () => {
+    window.history.pushState(null, "", "/login?next=%2Fdashboard");
+    const u = userEvent.setup();
+    renderForm();
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.type(screen.getByLabelText(/^password/i), "secret123");
+    await u.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+  });
+
+  it("falls back to the default route when ?next= is not a same-origin path", async () => {
+    window.history.pushState(null, "", "/login?next=evilhost.com");
+    const u = userEvent.setup();
+    renderForm();
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.type(screen.getByLabelText(/^password/i), "secret123");
+    await u.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+  });
+
+  it("falls back to the default route when ?next= is protocol-relative (//)", async () => {
+    window.history.pushState(null, "", "/login?next=%2F%2Fevil.com");
+    const u = userEvent.setup();
+    renderForm();
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.type(screen.getByLabelText(/^password/i), "secret123");
+    await u.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
+  });
+
+  it("falls back to the default route when ?next= contains a backslash", async () => {
+    window.history.pushState(null, "", "/login?next=%2F%5Cevil.com");
+    const u = userEvent.setup();
+    renderForm();
+    await u.type(screen.getByLabelText(/email/i), "jane@example.com");
+    await u.type(screen.getByLabelText(/^password/i), "secret123");
+    await u.click(screen.getByRole("button", { name: /^sign in$/i }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses"));
   });
 });
