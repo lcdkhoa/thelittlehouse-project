@@ -65,21 +65,23 @@ export default defineConfig({
         // (incl. every reusable primitive) from coverage. True barrels are
         // re-export only (≈0 executable lines) so counting them is harmless.
       ],
-      // Ladder toward the 90% goal (D-202 goal raised 80 → 90; ladder now
-      // 70 → 72 → 75 → 78 → 80 → 82 → 85 → 88 → 90, read off branches). Rung 88
-      // CLEARED by the coverage-100 epic Wave 2 (quiz answer-fields, question bank,
-      // chart authoring, assignments, media library taken to 92–100% on top of
-      // Wave 1's five giants) — branches 89.5 / functions 89.06 / statements 93.97
-      // / lines 95.00. The shared floor tracks the lagging metric (branches) and
-      // sits at the cleared rung (88), a deliberate ~1.5pt cushion below measured
-      // so an occasional flaky-timeout run can't red-line the gate. Only 0.5pt of
-      // branches now separates us from the 90% goal. Precise per-metric guard is
-      // the ratchet in coverage-baseline.json. Never lower — add tests instead.
+      // Ladder toward the 90% goal (D-202 goal raised 80 → 90; ladder
+      // 70 → 72 → 75 → 78 → 80 → 82 → 85 → 88 → 90, read off branches). The FINAL
+      // rung 90 is CLEARED by the coverage-100 epic Wave 3 (player shell + lesson
+      // pane, certificate settings/anchor, live sessions, submissions, the block
+      // editor + Tiptap image/math nodes, Auth profile/QR login taken to ~98–100%)
+      // — measured branches 91.13 / functions 90.33 / statements 94.81 / lines
+      // 95.72. All four metrics now clear 90; the 90% goal is MET. The shared floor
+      // tracks the lagging metric (branches) and sits at the cleared rung (90), a
+      // ~1pt cushion below measured so an occasional flaky-timeout run can't
+      // red-line the gate. The epic continues toward pragmatic 100% by file, but
+      // the ladder tops out here. Precise per-metric guard is the ratchet in
+      // coverage-baseline.json. Never lower — add tests instead.
       thresholds: {
-        lines: 88,
-        functions: 88,
-        branches: 88,
-        statements: 88,
+        lines: 90,
+        functions: 90,
+        branches: 90,
+        statements: 90,
       },
     },
     projects: [
