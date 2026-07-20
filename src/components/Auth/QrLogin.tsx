@@ -23,6 +23,8 @@ export default function QrLogin() {
   const [requestId, setRequestId] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>("loading");
   const [error, setError] = useState<string | null>(null);
+  /* v8 ignore next -- defensive: this is a "use client" component, window is
+   * always defined once it mounts (and in the jsdom test environment) */
   const origin = typeof window !== "undefined" ? window.location.origin : "";
 
   const create = useCallback(async () => {

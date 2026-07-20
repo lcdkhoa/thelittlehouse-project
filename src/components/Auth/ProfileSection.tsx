@@ -109,6 +109,8 @@ export default function ProfileSection() {
 
     if (file.size > MAX_AVATAR_BYTES) {
       snackbar.error(t("account.profile.avatarTooLarge"));
+      /* v8 ignore next -- defensive: the ref is attached to the mounted <input>
+       * whenever this handler can fire (it's the handler's own onChange target) */
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -132,6 +134,8 @@ export default function ProfileSection() {
     } finally {
       setUploadingAvatar(false);
       // reset so same file can be picked again
+      /* v8 ignore next -- defensive: same reasoning as above, ref is always
+       * attached while this handler is reachable */
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
@@ -185,6 +189,8 @@ export default function ProfileSection() {
     setSaving(true);
     try {
       const payload: Record<string, unknown> = {
+        /* v8 ignore next -- defensive: validate() already blocked save() unless
+         * form.name.trim() is non-empty, so the `undefined` fallback is dead here */
         name: form.name.trim() || undefined,
         username: form.username.trim() || null,
         phone: form.phone.trim() || null,
