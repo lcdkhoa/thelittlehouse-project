@@ -13,8 +13,10 @@ import { radius } from "@/styles/brand.config";
  * question looked different depending on whether it sat inside a group.
  *
  * The whole card is the click target (a `<label>`), so the native Radio/Checkbox
- * still drives keyboard + AT selection. After grading, only the learner's OWN picks
- * are marked right/wrong — un-picked options stay neutral (no answer-key reveal).
+ * still drives keyboard + AT selection. After grading, the caller (`QuizQuestionItem`)
+ * reveals the full answer key: the correct option(s) always render `state="correct"`
+ * — even when the learner didn't pick them — and a picked wrong option renders
+ * `state="wrong"` (D-213 follow-up; previously un-picked options stayed neutral).
  */
 export default function ChoiceOptionCard({
   text,

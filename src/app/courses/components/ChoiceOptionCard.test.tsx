@@ -99,8 +99,11 @@ describe("ChoiceOptionCard — graded affordances", () => {
     expect(container.querySelector(`path[d="${CHECK_PATH}"]`)).toBeNull();
   });
 
-  it("leaves an un-picked option neutral — no answer-key reveal icon", () => {
-    // state is only ever set for the learner's OWN picks; unpicked stays neutral.
+  it("renders neutral (no icon) when the caller passes no state", () => {
+    // ChoiceOptionCard itself is a dumb renderer of whatever `state` it's given —
+    // the caller (QuizQuestionItem) decides when that's "correct"/"wrong"/undefined
+    // (D-213 follow-up: it now reveals the answer key, marking unpicked-correct
+    // options "correct" too — but that's the caller's logic, not this component's).
     const { container } = renderWithProviders(
       <ChoiceOptionCard {...baseProps({ checked: false, disabled: true, state: undefined })} />,
     );

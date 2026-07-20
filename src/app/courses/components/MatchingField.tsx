@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Typography, alpha, useTheme } from "@mui/material";
+import { Box, Stack, Typography, alpha, useTheme } from "@mui/material";
 import {
   Fragment,
   type PointerEvent as ReactPointerEvent,
@@ -24,6 +24,11 @@ type Media = { url: string; kind: "IMAGE" | "VIDEO" };
  * Connections are drawn as SVG lines and stay aligned on resize. Touch-friendly.
  *
  * Answer model: `value[i]` = the right TEXT linked to left item i ("" = none).
+ *
+ * Review reveal (D-213 follow-up): once `correctPairs` is set, every left the
+ * learner got wrong (including one left unconnected) shows its accepted right
+ * side in a caption below the board — the canvas connectors themselves stay
+ * learner-drawn-only (correct/wrong colouring), not rebuilt into an answer key.
  */
 type Side = "L" | "R";
 type DotId = { col: Side; index: number };
@@ -84,6 +89,18 @@ export default function MatchingField({
   const [dragFrom, setDragFrom] = useState<{ x: number; y: number } | null>(null);
 
   const rightUsedBy = (rv: string) => value.findIndex((v) => v === rv);
+
+  // Review reveal (owner directive, D-213 follow-up): the correct right-side for
+  // every left the learner got wrong (including one left unconnected) — null when
+  // there's no answer-key entry for that left (a malformed/legacy key) or the
+  // learner's connection is already correct. Deliberately independent of
+  // `pairCorrect` below (which assumes a non-empty `value[i]`, guarded by its own
+  // callers) so an unconnected left doesn't disturb that invariant.
+  const wrongLeftReveal = (i: number): string | null => {
+    const expect = correctPairs?.find((p) => p.left === lefts[i])?.right;
+    if (!expect) return null;
+    return pairMatches(expect, value[i] ?? "") ? null : expect;
+  };
 
   const center = (el: HTMLElement) => {
     const c = containerRef.current!.getBoundingClientRect();
@@ -382,6 +399,28 @@ export default function MatchingField({
           />
         ) : null}
       </Box>
+
+      {/* Review reveal: the accepted right side for every left the learner got
+          wrong — mirrors FillBlankAnswerKey's "missed answers" caption. */}
+      {correctPairs ? (
+        <Stack spacing={0.25} sx={{ mt: 1.5 }}>
+          {lefts.map((left, i) => {
+            const expect = wrongLeftReveal(i);
+            if (!expect) return null;
+            return (
+              <Typography
+                key={i}
+                data-testid={`matching-reveal-${i}`}
+                variant="caption"
+                component="div"
+                sx={{ color: "success.main" }}
+              >
+                <MathText text={left} /> → <MathText text={expect} />
+              </Typography>
+            );
+          })}
+        </Stack>
+      ) : null}
     </Box>
   );
 }

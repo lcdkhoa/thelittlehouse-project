@@ -34,7 +34,7 @@ import {
 import MatchingField from "./MatchingField";
 import ClassificationField from "./ClassificationField";
 import ChoiceOptionCard from "./ChoiceOptionCard";
-import { FillBlankPrompt, FillBlankStack, hasBlankMarkers } from "./FillBlankField";
+import { FillBlankAnswerKey, FillBlankPrompt, FillBlankStack, hasBlankMarkers } from "./FillBlankField";
 import GroupField from "./GroupField";
 
 /**
@@ -368,10 +368,13 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
           branch renders a single (already-spaced) child, so it's unaffected. */}
       <Stack spacing={1.25}>
         {q.type === "FILL_BLANK" ? (
-          // Fallback (no <n> markers): stacked, numbered inputs below the prompt.
-          !hasInlineBlanks ? (
-            <FillBlankStack blankCount={blankCount} {...fillBlankProps} />
-          ) : null
+          <>
+            {/* Fallback (no <n> markers): stacked, numbered inputs below the prompt. */}
+            {!hasInlineBlanks ? <FillBlankStack blankCount={blankCount} {...fillBlankProps} /> : null}
+            {/* Review: reveal the accepted answers for the blanks the learner missed
+                — the same key a fill-blank shows when nested in a GROUP (D-187 parity). */}
+            {r ? <FillBlankAnswerKey values={selected} correctBlanks={r.correctBlanks} /> : null}
+          </>
         ) : q.type === "MATCHING" ? (
           <Stack spacing={1.5} sx={{ mt: 1 }}>
             <MatchingField
@@ -527,12 +530,26 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
                   <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
                     {(["true", "false"] as const).map((val) => {
                       const isSelected = currentValue === val;
-                      const pickState =
-                        r && isSelected ? (isSubCorrect ? "correct" : "wrong") : undefined;
+                      // Review reveal: the correct truth value always shows
+                      // "correct" (even if the learner didn't pick it); a picked
+                      // wrong value still shows "wrong" (D-213 follow-up).
+                      const correctVal = isAnswerKeyTrue ? "true" : "false";
+                      const pickState = r
+                        ? val === correctVal
+                          ? "correct"
+                          : isSelected
+                            ? "wrong"
+                            : undefined
+                        : undefined;
                       return (
                         <Box
                           key={val}
                           component="label"
+                          // Observable reveal hook for tests: the CheckCircle/XIcon
+                          // pair used elsewhere has no accessible name, and this
+                          // row only paints border/text colour (no icon) — assert
+                          // against this attribute rather than computed styles.
+                          data-review-state={pickState ?? undefined}
                           sx={(theme) => {
                             // The app only ever renders a single `cssVariables:
                             // true` MUI theme (D-157, light-only), so
@@ -606,10 +623,19 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
         ) : (
           q.options.map((o) => {
             const checked = selected.includes(o.id);
-            // After grading, mark the learner's OWN picks right/wrong — without
-            // revealing the answer key (un-picked options stay neutral).
-            const pickState =
-              r && checked ? (r.correctOptionIds.includes(o.id) ? "correct" : "wrong") : undefined;
+            // Review reveal (owner directive, D-213 follow-up): once graded, the
+            // correct option(s) always show "correct" — even when the learner did
+            // NOT pick them — so the answer key is visible; a picked wrong option
+            // still shows "wrong". This reverses the old "un-picked stays neutral"
+            // design (no answer-key reveal), which is the bug this fixes.
+            const isCorrectOption = !!r?.correctOptionIds.includes(o.id);
+            const pickState = r
+              ? isCorrectOption
+                ? "correct"
+                : checked
+                  ? "wrong"
+                  : undefined
+              : undefined;
             return (
               <ChoiceOptionCard
                 key={o.id}

@@ -17,7 +17,9 @@ import {
  * "baskets" (category bins). The learner drags a card into a basket — or taps a
  * card then taps a basket (touch friendly). A basket holds many cards and shows a
  * live count; the interaction is the signature — cards lift when picked up and the
- * drop-target basket highlights. After grading, each placed card self-marks.
+ * drop-target basket highlights. After grading, each placed card self-marks, and
+ * every card the learner got wrong (or left unplaced) reveals its correct
+ * category (D-213 follow-up).
  *
  * Answer model: `value` is the wire array — one JSON placement {"card","cat"} per
  * placed card (unplaced cards omitted).
@@ -69,6 +71,22 @@ export default function ClassificationField({
   }, [correctCards]);
   const graded = !!correctCards;
   const interactive = !disabled && !graded;
+
+  // Review reveal (owner directive, D-213 follow-up): every card the learner did
+  // NOT place in its correct category — including a card left unplaced — paired
+  // with the category it actually belongs to. Mirrors FillBlankAnswerKey's
+  // "missed answers" caption (also inclusive of an empty/missing answer).
+  const wrongCardReveals = useMemo(() => {
+    if (!graded) return [];
+    return cards
+      .map((card) => {
+        const correct = correctFor.get(card.id);
+        if (!correct || placement.get(card.id) === correct) return null;
+        const cat = categories.find((c) => c.id === correct);
+        return cat ? { card, cat } : null;
+      })
+      .filter((x): x is { card: PublicCard; cat: Category } => x !== null);
+  }, [graded, cards, correctFor, placement, categories]);
 
   const emit = (next: Map<string, string>) => {
     const out: string[] = [];
@@ -419,6 +437,24 @@ export default function ClassificationField({
           );
         })}
       </Box>
+
+      {/* Review reveal: every card's correct category, for cards the learner
+          placed wrong (or never placed) — mirrors FillBlankAnswerKey. */}
+      {wrongCardReveals.length ? (
+        <Stack spacing={0.25} sx={{ mt: 1.5 }}>
+          {wrongCardReveals.map(({ card, cat }) => (
+            <Typography
+              key={card.id}
+              data-testid={`classification-reveal-${card.id}`}
+              variant="caption"
+              component="div"
+              sx={{ color: "success.main" }}
+            >
+              {card.text ? <MathText text={card.text} /> : null} → <MathText text={cat.label} />
+            </Typography>
+          ))}
+        </Stack>
+      ) : null}
     </Box>
   );
 }
