@@ -1,10 +1,34 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ReactNode } from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import DiscountFormDialog, { type DiscountData, type PlanOption } from "./DiscountFormDialog";
+
+// The real ModernDateTimePicker is a full popover calendar/time-wheel widget;
+// swap it for a plain input (same pattern as LiveSessionsPanel.branches.test.tsx)
+// so date branches (startsAt/endsAt set + onChange) are exercised deterministically.
+vi.mock("@/components/ModernDateTimePicker", () => ({
+  default: ({
+    label,
+    value,
+    onChange,
+  }: {
+    label?: string;
+    value?: Date | null;
+    onChange?: (v: Date | null) => void;
+  }) => (
+    <input
+      aria-label={typeof label === "string" ? label : "date"}
+      value={value && !isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : ""}
+      onChange={(e) => {
+        const v = e.target.value;
+        onChange?.(v ? new Date(v) : null);
+      }}
+    />
+  ),
+}));
 
 const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
 
@@ -175,5 +199,168 @@ describe("DiscountFormDialog", () => {
     renderDialog({ initial: discount() });
     await u.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Save failed")).toBeInTheDocument();
+  });
+
+  it("pre-fills every optional field (and hides the code field) when editing an AUTO campaign", () => {
+    renderDialog({
+      initial: discount({
+        kind: "AUTO",
+        code: null,
+        maxDiscountAmount: 5000,
+        minOrderAmount: 10000,
+        startsAt: "2026-08-01T00:00:00.000Z",
+        endsAt: "2026-09-01T00:00:00.000Z",
+        maxRedemptions: 100,
+        maxRedemptionsPerUser: 2,
+      }),
+    });
+    expect(screen.queryByLabelText(/code \(typed by the buyer/i)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/maximum discount/i)).toHaveValue(5000);
+    expect(screen.getByLabelText(/minimum order/i)).toHaveValue(10000);
+    expect(screen.getByLabelText(/max total uses/i)).toHaveValue(100);
+    expect(screen.getByLabelText(/max uses per user/i)).toHaveValue(2);
+    expect(screen.getByLabelText("Starts")).toHaveValue("2026-08-01T00:00:00.000Z");
+    expect(screen.getByLabelText("Ends")).toHaveValue("2026-09-01T00:00:00.000Z");
+  });
+
+  it("does not populate the form while the dialog is closed (open=false)", () => {
+    renderDialog({ open: false, initial: discount() });
+    // ModernDialog still mounts its content in the DOM even while closed
+    // (MUI Dialog keeps it hidden), but the effect's early return is what we're
+    // proving executes without throwing.
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("saves a newly-created AUTO campaign without a code field in the payload", async () => {
+    const u = userEvent.setup();
+    renderDialog();
+    await u.click(screen.getByLabelText("Mechanism"));
+    await u.click(await screen.findByRole("option", { name: "Auto campaign" }));
+    await u.type(screen.getByLabelText(/internal name/i), "Flash sale");
+    const valueField = screen.getByLabelText(/^value$/i);
+    await u.clear(valueField);
+    await u.type(valueField, "15");
+    await u.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/discounts",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const body = JSON.parse(call[1].body);
+    expect(body.kind).toBe("AUTO");
+    expect(body).not.toHaveProperty("code");
+  });
+
+  it("saves a FIXED-type discount carrying null maxDiscountAmount plus every optional numeric/date/interval field", async () => {
+    const u = userEvent.setup();
+    renderDialog();
+    await u.type(screen.getByLabelText(/code \(typed by the buyer/i), "bigsale");
+    await u.type(screen.getByLabelText(/internal name/i), "Big Sale");
+    const valueField = screen.getByLabelText(/^value$/i);
+    await u.clear(valueField);
+    await u.type(valueField, "150");
+
+    // Switch to FIXED — this also hides/forces maxDiscountAmount to null.
+    await u.click(screen.getByLabelText("Discount type"));
+    await u.click(await screen.findByRole("option", { name: "Fixed amount (đ)" }));
+
+    fireEvent.change(screen.getByLabelText(/minimum order/i), { target: { value: "20000" } });
+    fireEvent.change(screen.getByLabelText(/max total uses/i), { target: { value: "500" } });
+    fireEvent.change(screen.getByLabelText(/max uses per user/i), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText("Starts"), {
+      target: { value: "2026-08-01T00:00:00.000Z" },
+    });
+    fireEvent.change(screen.getByLabelText("Ends"), {
+      target: { value: "2026-09-01T00:00:00.000Z" },
+    });
+
+    // Toggle the Monthly interval chip on.
+    await u.click(screen.getByText("Monthly"));
+    // Toggle isActive off.
+    await u.click(screen.getByRole("switch"));
+
+    await u.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/discounts",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const body = JSON.parse(call[1].body);
+    expect(body).toMatchObject({
+      type: "FIXED",
+      value: 150,
+      maxDiscountAmount: null,
+      minOrderAmount: 20000,
+      maxRedemptions: 500,
+      maxRedemptionsPerUser: 3,
+      intervals: ["MONTH"],
+      isActive: false,
+    });
+    expect(body.startsAt).toBe("2026-08-01T00:00:00.000Z");
+    expect(body.endsAt).toBe("2026-09-01T00:00:00.000Z");
+  });
+
+  it("allows a FIXED-type value over 99 (the <=99 cap only applies to PERCENT)", async () => {
+    const u = userEvent.setup();
+    renderDialog();
+    await u.type(screen.getByLabelText(/code \(typed by the buyer/i), "welcome10");
+    await u.type(screen.getByLabelText(/internal name/i), "Welcome");
+    await u.click(screen.getByLabelText("Discount type"));
+    await u.click(await screen.findByRole("option", { name: "Fixed amount (đ)" }));
+    const valueField = screen.getByLabelText(/^value$/i);
+    await u.clear(valueField);
+    await u.type(valueField, "150");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("saves a PERCENT discount with a typed maxDiscountAmount cap", async () => {
+    const u = userEvent.setup();
+    renderDialog();
+    await u.type(screen.getByLabelText(/code \(typed by the buyer/i), "capped10");
+    await u.type(screen.getByLabelText(/internal name/i), "Capped 10");
+    const valueField = screen.getByLabelText(/^value$/i);
+    await u.clear(valueField);
+    await u.type(valueField, "10");
+    fireEvent.change(screen.getByLabelText(/maximum discount/i), { target: { value: "50000" } });
+    await u.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/admin/discounts",
+        expect.objectContaining({ method: "POST" }),
+      );
+    });
+    const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const body = JSON.parse(call[1].body);
+    expect(body.maxDiscountAmount).toBe(50000);
+  });
+
+  it("clears startsAt/endsAt back to null when the date picker reports an empty value", () => {
+    renderDialog({
+      initial: discount({
+        startsAt: "2026-08-01T00:00:00.000Z",
+        endsAt: "2026-09-01T00:00:00.000Z",
+      }),
+    });
+    fireEvent.change(screen.getByLabelText("Starts"), { target: { value: "" } });
+    fireEvent.change(screen.getByLabelText("Ends"), { target: { value: "" } });
+    expect(screen.getByLabelText("Starts")).toHaveValue("");
+    expect(screen.getByLabelText("Ends")).toHaveValue("");
+  });
+
+  it("disables Save for a non-integer value", async () => {
+    const u = userEvent.setup();
+    renderDialog();
+    await u.type(screen.getByLabelText(/code \(typed by the buyer/i), "welcome10");
+    await u.type(screen.getByLabelText(/internal name/i), "Welcome");
+    const valueField = screen.getByLabelText(/^value$/i);
+    await u.clear(valueField);
+    await u.type(valueField, "10.5");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 });

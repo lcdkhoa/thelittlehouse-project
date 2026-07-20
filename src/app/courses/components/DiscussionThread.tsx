@@ -80,6 +80,9 @@ const Composer = memo(function Composer({
   };
 
   const submit = async () => {
+    /* v8 ignore next -- Send is disabled whenever both text and image are
+       empty (see the ModernButton disabled prop below), so this guard can
+       never actually short-circuit via the UI; kept as defensive belt/braces. */
     if (!value.trim() && !imageUrl) return;
     const ok = await onSubmit(value, imageUrl);
     if (ok) {
@@ -328,6 +331,9 @@ export default function DiscussionThread({
   // Returns true on success so the Composer can clear itself.
   const post = useCallback(
     async (text: string, parentId: string | null, imageUrl: string | null): Promise<boolean> => {
+      /* v8 ignore next -- every caller (Composer's submit) already blocks
+         empty-text-and-no-image via its disabled Send button, so this can't
+         be reached from the UI; kept as defensive belt/braces. */
       if (!text.trim() && !imageUrl) return false;
       // Preview: append the message to local state only — never persisted.
       if (preview) {
@@ -494,6 +500,9 @@ export default function DiscussionThread({
               color="error"
               disabled={busy}
               onClick={() => {
+                // The confirm dialog only opens when pendingDelete is set, so
+                // this button is never rendered/clickable with it null.
+                /* v8 ignore next */
                 if (pendingDelete) doRemove(pendingDelete);
                 setPendingDelete(null);
               }}
