@@ -67,9 +67,12 @@ Top uncovered-branch TODO files not yet touched. Batch1 = d1/d2; hold d3..d6.
 | d1b | courses/components/notes/ReadingAnnotator.tsx (21) | **DONE → 100%, committed 418ca52.** 67.2→100% br; 18 tests (8→26); 1 v8-ignore (unreachable `byColor.get(key) ?? []`, orchestrator-added). No bugs. |
 | d2 | Header/components/HeaderNotificationBell.tsx (19) + HeaderAuth.tsx (18) | **DONE, committed 76d3606.** HeaderAuth 71→98.38% br; HeaderNotificationBell 59.6→87.23% br (honest residual: realtime `notification_receipts` sub callback @116). No source change. Orchestrator fixed 2 wrong assertions d2's dying WIP left (admin-my-learning expectation; sign-out MUI-close-transition race → waitFor removal). |
 | d3 | courses/components/DiscussionThread.tsx (17) + admin/discounts/DiscountFormDialog.tsx (18) | **DONE → both 100%, committed ec42d4e.** DiscussionThread +25 tests, 3 v8-ignores (no behavior change); DiscountFormDialog 9→17 tests, test-only. No bugs. Orchestrator dropped 3 unused eslint-disable directives. |
-| d4 | admin/users/[id]/UserActionsPanel.tsx (16) + lib/subscription.ts (16) | WIP:d4 |
-| d5 | upgrade/UpgradeForm.tsx (16) + lib/validation.ts (17) | WIP:d5 |
-| d6 | teach/components/CourseBackupSettings.tsx (14) + tail TBD | TODO |
+| d4 | admin/users/[id]/UserActionsPanel.tsx (16) + lib/subscription.ts (16) | **DONE → both 100%, committed 8c906a8.** UserActionsPanel 14→25 tests (test-only); subscription.ts +11 tests, 1 v8-ignore (unreachable downgradeByCredit fromTier fallback). No bugs. |
+| d5 | upgrade/UpgradeForm.tsx (16) + lib/validation.ts (17) | **DONE, committed 0d1045a.** UpgradeForm 79.2→88.31% br; validation 91.1→96.85% br (+~137 schema tests). Test-only, no source change. Honest residuals: UpgradeForm 391-399/206/247, validation 310/669/685-686. Orchestrator converted 4 flake-prone error-path tests userEvent+findByText → fireEvent+waitFor (it.each raced findByText 1s under load). No bugs. |
+| d6 | teach/components/CourseBackupSettings.tsx (14) + classroom/CoTeachersManager.tsx (8) | WIP:d6 |
+| d7 | components/Auth/LoginForm.tsx (10) + components/Auth/DevicesSection.tsx (11) | WIP:d7 |
+
+**Wave 4 batch 3 landed 2026-07-20** (8c906a8 d4, 0d1045a d5). Full-repo coverage re-bank deferred to end of Wave 4 (one full run after d6/d7).
 
 **Wave 4 batch 1 landed 2026-07-20** (d2f28c3 anchoring, 76d3606 Header). Both batch-1 agents died on the account session limit mid-work; orchestrator finished + committed. ReadingAnnotator falls to batch 2 as d1b.
 
