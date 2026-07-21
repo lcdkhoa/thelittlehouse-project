@@ -82,6 +82,11 @@ function renderRunner(props: Partial<Parameters<typeof QuizRunner>[0]> = {}) {
   );
 }
 
+/** Every quiz now opens on a start gate (D-225); click through it to the questions. */
+async function startGate() {
+  fireEvent.click(await screen.findByRole("button", { name: "Start Quiz" }));
+}
+
 beforeEach(() => {
   localStorage.clear();
   authState.user = { id: "u1", email: "student@example.com", name: "Student", role: "student" };
@@ -134,6 +139,7 @@ describe("QuizRunner — multiple choice + result feedback", () => {
     });
     const user = userEvent.setup();
     renderRunner();
+    await startGate();
     await screen.findByText("Option A");
 
     await user.click(screen.getByText("Option A"));
@@ -159,6 +165,7 @@ describe("QuizRunner — multiple choice + result feedback", () => {
     });
     const user = userEvent.setup();
     renderRunner();
+    await startGate();
     await user.click(await screen.findByText("Option A"));
     await user.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("40%")).toBeInTheDocument();
@@ -175,6 +182,7 @@ describe("QuizRunner — multiple choice + result feedback", () => {
     });
     const user = userEvent.setup();
     renderRunner();
+    await startGate();
     await user.click(await screen.findByText("Option A"));
     await user.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Submit blew up")).toBeInTheDocument();
@@ -205,6 +213,7 @@ describe("QuizRunner — per-question result lookup", () => {
       }),
     });
     renderRunner();
+    await startGate();
     fireEvent.click(await screen.findByText("Option A"));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     await screen.findByText("100%");
@@ -219,6 +228,7 @@ describe("QuizRunner — attempts cap caption", () => {
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
     });
     renderRunner();
+    await startGate();
     await screen.findByText("Option A");
     // 0 < 3 < 999 → caption is shown.
     expect(screen.getByText(/3/)).toBeInTheDocument();
@@ -230,6 +240,7 @@ describe("QuizRunner — attempts cap caption", () => {
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
     });
     renderRunner();
+    await startGate();
     await screen.findByText("Option A");
     expect(screen.queryByText(/attempts left|attempts remaining/i)).toBeNull();
   });
@@ -247,6 +258,7 @@ describe("QuizRunner — restore + retake", () => {
     });
     const user = userEvent.setup();
     renderRunner();
+    await startGate();
     await screen.findByText("Option A");
     // No fresh click — the restored answer should satisfy validation.
     await user.click(screen.getByRole("button", { name: "Submit" }));
@@ -263,12 +275,14 @@ describe("QuizRunner — restore + retake", () => {
     });
     const user = userEvent.setup();
     renderRunner();
+    await startGate();
     await user.click(await screen.findByText("Option A"));
     await user.click(screen.getByRole("button", { name: "Submit" }));
     await screen.findByText("100%");
     await user.click(screen.getByRole("button", { name: "Retake" }));
     expect(screen.queryByText("100%")).toBeNull();
-    expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
+    // Retake returns to the start gate.
+    expect(screen.getByRole("button", { name: "Start Quiz" })).toBeInTheDocument();
   });
 });
 
@@ -436,6 +450,7 @@ describe("QuizRunner — proctoring studentName/studentEmail fallbacks + preview
     authState.user = { id: "u1", email: "student@example.com", name: undefined as never, role: "student" };
     mockFetchSequence({ "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }) });
     renderRunner();
+    await startGate();
     await screen.findByText("Option A");
     const setData = vi.fn();
     fireCopyWithSelection(screen.getByText("Option A"), setData);
@@ -449,6 +464,7 @@ describe("QuizRunner — proctoring studentName/studentEmail fallbacks + preview
     authState.user = { id: "u1", email: undefined as never, name: undefined as never, role: "student" };
     mockFetchSequence({ "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }) });
     renderRunner();
+    await startGate();
     await screen.findByText("Option A");
     const setData = vi.fn();
     fireCopyWithSelection(screen.getByText("Option A"), setData);
@@ -480,6 +496,7 @@ describe("QuizRunner — TRUE_FALSE real select flow (filter true/false)", () =>
       }),
     });
     renderRunner();
+    await startGate();
     await screen.findByText("Statement 1");
     const radios = screen.getAllByRole("radio");
     fireEvent.click(radios[0]); // "true"
@@ -521,6 +538,7 @@ describe("QuizRunner — TRUE_FALSE real select flow (filter true/false)", () =>
       }),
     });
     renderRunner();
+    await startGate();
     await screen.findByText("Statement 1");
     const radios = screen.getAllByRole("radio"); // [s1-true, s1-false, s2-true, s2-false]
     fireEvent.click(radios[0]); // statement 1 → true
@@ -546,6 +564,7 @@ describe("QuizRunner — real setIndexed/setByKey flow (FILL_BLANK + CLASSIFICAT
       }),
     });
     renderRunner();
+    await startGate();
     await screen.findByLabelText("blank 1");
     fireEvent.change(screen.getByLabelText("blank 1"), { target: { value: "30" } });
     fireEvent.click(screen.getByText("Card A"));
@@ -583,6 +602,7 @@ describe("QuizRunner — CHART submit serialization", () => {
       }),
     });
     renderRunner();
+    await startGate();
     await screen.findByText("Build the bar");
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     await screen.findByText("100%");
@@ -604,6 +624,7 @@ describe("QuizRunner — CHART submit serialization", () => {
       }),
     });
     renderRunner();
+    await startGate();
     // "Part A" labels both the SVG slider handle and the numeric spinbutton —
     // scope to the input specifically.
     const input = await screen.findByRole("spinbutton", { name: "Part A" });
@@ -629,6 +650,7 @@ describe("QuizRunner — CHART submit serialization", () => {
       }),
     });
     renderRunner();
+    await startGate();
     await screen.findByText("Build the bar");
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("100%")).toBeInTheDocument();
@@ -651,6 +673,7 @@ describe("QuizRunner — proctored submit collects signals", () => {
     });
     const user = userEvent.setup();
     renderRunner();
+    await startGate();
     await user.click(await screen.findByText("Option A"));
     await user.click(screen.getByRole("button", { name: "Submit" }));
     await screen.findByText("100%");
@@ -676,6 +699,7 @@ describe("QuizRunner — proctored submit collects signals", () => {
       }),
     });
     renderRunner();
+    await startGate();
     await screen.findByText("Option A");
     fireEvent.focus(screen.getByText("Option A"));
     fireEvent.pointerDown(screen.getByText("Option A"));
@@ -718,6 +742,7 @@ describe("QuizRunner — submit error edge cases", () => {
       "POST /api/lessons/lesson1/quiz/submit": () => ({ __notOk: true, success: false }),
     });
     renderRunner();
+    await startGate();
     fireEvent.click(await screen.findByText("Option A"));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Submission failed.")).toBeInTheDocument();
@@ -740,6 +765,7 @@ describe("QuizRunner — submit error edge cases", () => {
       } as unknown as Response;
     }) as unknown as typeof fetch;
     renderRunner();
+    await startGate();
     fireEvent.click(await screen.findByText("Option A"));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Submission error.")).toBeInTheDocument();
@@ -825,6 +851,7 @@ describe("QuizRunner — load failure edge cases", () => {
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
     });
     renderRunner();
+    await startGate();
     expect(await screen.findByText("Option A")).toBeInTheDocument();
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();
@@ -845,6 +872,7 @@ describe("QuizRunner — client-side validation blocks an incomplete submit", ()
     });
     global.fetch = fetchMock as unknown as typeof fetch;
     renderRunner();
+    await startGate();
     await screen.findByText("Option A");
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Please answer all questions.")).toBeInTheDocument();
@@ -861,6 +889,7 @@ describe("QuizRunner — unauthenticated visitor", () => {
     });
     renderRunner({ isAuthenticated: false });
     expect(await screen.findByText("Sign in to take the quiz and save your results.")).toBeInTheDocument();
+    await startGate();
     await screen.findByText("Option A");
     // Submit is disabled while unauthenticated (answers were cleared, not restored).
     expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();

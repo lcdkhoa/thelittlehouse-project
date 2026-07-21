@@ -117,6 +117,8 @@ export interface SubmitResult {
   passed: boolean;
   passingScore: number;
   results: QResult[];
+  /** Wall-clock seconds spent on the graded attempt, shown on the completed card (D-225). */
+  durationSeconds?: number | null;
 }
 
 /** Trim a points value to at most 2 decimals (matching partial credit). */

@@ -1112,6 +1112,11 @@ model QuizAttempt {
   // with `risk` ALWAYS recomputed server-side. `questionTimes` is { questionId: ms }.
   integrity       Json?
   questionTimes   Json?
+  // Wall-clock seconds the learner spent on this attempt (start → submit). For
+  // exam attempts the server computes it from `startedAt`; for legacy single-shot
+  // attempts the client measures and sends it. Shown on the completed-quiz card
+  // (D-225). Additive + nullable — legacy rows read null and the card hides it.
+  durationSeconds Int?
   createdAt       DateTime  @default(now())
 
   @@index([userId, lessonId])

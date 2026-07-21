@@ -33,9 +33,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const { answers, attemptId, integrity, questionTimes } = quizSubmitSchema.parse(
-      await req.json(),
-    );
+    const { answers, attemptId, integrity, questionTimes, durationSeconds } =
+      quizSubmitSchema.parse(await req.json());
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
@@ -147,6 +146,15 @@ export async function POST(req: NextRequest, { params }: Params) {
         }
       : {};
 
+    // Time-taken shown on the completed card (D-225). For exam attempts the server
+    // is the source of truth (start → now, computed from the trusted `startedAt`);
+    // legacy single-shot attempts have no server start row, so the client measures
+    // and sends it. null when neither is available (e.g. a VIDEO checkpoint).
+    const attemptDurationSeconds: number | null =
+      exam && pendingAttempt?.startedAt
+        ? Math.round((Date.now() - pendingAttempt.startedAt.getTime()) / 1000)
+        : (durationSeconds ?? null);
+
     await prisma.$transaction(
       async (tx) => {
         // Re-check the attempt cap inside the tx so two parallel submissions
@@ -177,11 +185,25 @@ export async function POST(req: NextRequest, { params }: Params) {
           // still null so a double-submit can't overwrite a graded attempt.
           await tx.quizAttempt.updateMany({
             where: { id: pendingAttempt.id, score: null },
-            data: { score, passed, answers: answersData, ...proctorData },
+            data: {
+              score,
+              passed,
+              answers: answersData,
+              durationSeconds: attemptDurationSeconds,
+              ...proctorData,
+            },
           });
         } else if (isQuiz) {
           await tx.quizAttempt.create({
-            data: { userId: user.id, lessonId: id, score, passed, answers: answersData, ...proctorData },
+            data: {
+              userId: user.id,
+              lessonId: id,
+              score,
+              passed,
+              answers: answersData,
+              durationSeconds: attemptDurationSeconds,
+              ...proctorData,
+            },
           });
         }
       },
@@ -211,7 +233,15 @@ export async function POST(req: NextRequest, { params }: Params) {
       }
     }
 
-    return jsonOk({ score, passed, passingScore: quiz.passingScore, earned, totalPoints, results });
+    return jsonOk({
+      score,
+      passed,
+      passingScore: quiz.passingScore,
+      earned,
+      totalPoints,
+      results,
+      durationSeconds: attemptDurationSeconds,
+    });
   } catch (error) {
     return handleApiError(error, "POST /api/lessons/[id]/quiz/submit");
   }

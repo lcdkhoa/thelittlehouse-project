@@ -618,6 +618,10 @@ export const quizSubmitSchema = z.object({
   // any client-sent risk level).
   integrity: proctorReportSchema.optional(),
   questionTimes: questionTimesSchema.optional(),
+  // Wall-clock seconds the learner spent (client-measured for legacy attempts;
+  // the server overrides it from `startedAt` for exam attempts). Bounded so a
+  // hostile client can't store garbage: 0 → 24h. D-225.
+  durationSeconds: z.number().int().min(0).max(86_400).optional(),
 });
 
 // Single in-video checkpoint check (D-143): grade one question mid-video so a

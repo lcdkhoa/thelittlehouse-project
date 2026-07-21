@@ -72,16 +72,27 @@ export async function GET(req: NextRequest, { params }: Params) {
     } | null = null;
     let attemptsCount = 0;
     let bestScore: number | null = null;
+    // Time-taken for the most recent attempt, shown on the reopened completed card
+    // (D-225). null when never attempted or the attempt predates duration tracking.
+    let lastDurationSeconds: number | null = null;
     if (ctx.user) {
       const attempts =
         (await prisma.quizAttempt.findMany({
           where: { userId: ctx.user.id, lessonId: id, score: { not: null } },
           orderBy: { createdAt: "desc" },
-          select: { id: true, score: true, passed: true, createdAt: true, answers: true },
+          select: {
+            id: true,
+            score: true,
+            passed: true,
+            createdAt: true,
+            answers: true,
+            durationSeconds: true,
+          },
         })) ?? [];
       attemptsCount = attempts.length;
       bestScore = attempts.length ? Math.max(...attempts.map((a) => a.score ?? 0)) : null;
       const last = attempts[0];
+      lastDurationSeconds = last?.durationSeconds ?? null;
       // Review only a completed, non-exam quiz: a pooled/shuffled attempt reviews
       // against its per-attempt served snapshot, deferred for now.
       if (userProgress?.status === "COMPLETED" && last?.answers && !isExamQuiz(quiz)) {
@@ -102,6 +113,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       userProgress,
       attemptsCount,
       bestScore,
+      lastDurationSeconds,
       lastAttempt,
       // Proctoring policy (D-182). null = this course is not proctored, so the
       // player leaves the proctor hook inert.

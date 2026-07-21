@@ -131,6 +131,41 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
     expect(data.answers).toEqual({ que1: ["o1"] });
   });
 
+  it("records the client-supplied durationSeconds on a legacy attempt and returns it (D-225)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    mockedGetLimit.mockResolvedValue(5);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] }, durationSeconds: 42 }), params);
+    const body = await res.json();
+
+    // Legacy attempts have no server start row → the client value is trusted.
+    expect(prismaMock.quizAttempt.create.mock.calls[0][0].data.durationSeconds).toBe(42);
+    expect(body.data.durationSeconds).toBe(42);
+  });
+
+  it("stores null durationSeconds when the client sends none (legacy attempt)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    mockedGetLimit.mockResolvedValue(5);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    const body = await res.json();
+
+    expect(prismaMock.quizAttempt.create.mock.calls[0][0].data.durationSeconds).toBeNull();
+    expect(body.data.durationSeconds).toBeNull();
+  });
+
   it("grades a wrong answer as 0 and does not complete", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
@@ -469,5 +504,29 @@ describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
     // Exam path finalizes the existing attempt, never creates a new one.
     expect(prismaMock.quizAttempt.updateMany).toHaveBeenCalledOnce();
     expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+  });
+
+  it("computes durationSeconds server-side from startedAt, ignoring the client value (D-225)", async () => {
+    const startedAt = new Date(Date.now() - 90_000); // 90s ago
+    prismaMock.quizAttempt.findFirst.mockResolvedValue({
+      id: "a1",
+      startedAt,
+      servedQuestions: [{ questionId: "que1", optionIds: ["o1", "o2"] }],
+    });
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.updateMany.mockResolvedValue({ count: 1 });
+
+    // Client sends a bogus 5s; the trusted startedAt must win (~90s).
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, attemptId: "a1", durationSeconds: 5 }),
+      params,
+    );
+    const body = await res.json();
+
+    const persisted = prismaMock.quizAttempt.updateMany.mock.calls[0][0].data.durationSeconds;
+    expect(persisted).toBeGreaterThanOrEqual(89);
+    expect(persisted).toBeLessThanOrEqual(95);
+    expect(body.data.durationSeconds).toBe(persisted);
   });
 });

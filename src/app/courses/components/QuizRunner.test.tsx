@@ -89,13 +89,46 @@ afterEach(() => {
 });
 
 describe("QuizRunner", () => {
-  it("loads the quiz and renders questions", async () => {
+  // Every quiz now opens on a Coursera-style start gate (D-225): the questions
+  // stay hidden until the learner clicks "Start Quiz".
+  it("opens on a start gate, then reveals the questions after starting", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
     });
+    const user = userEvent.setup();
     renderRunner();
+    // Gate first: the ready heading + the "about this quiz" facts, no questions.
+    expect(await screen.findByText("Ready to start?")).toBeInTheDocument();
+    expect(screen.getByText("Passing score")).toBeInTheDocument();
+    expect(screen.getByText("70% or higher")).toBeInTheDocument();
+    expect(screen.queryByText("Option A")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Start Quiz" }));
     expect(await screen.findByText("Option A")).toBeInTheDocument();
     expect(screen.getByText("Option B")).toBeInTheDocument();
+  });
+
+  // Role coverage (D-213): an author previewing sees questions directly — the gate
+  // is a learner affordance, not an authoring one.
+  it("teacher preview skips the start gate and shows questions immediately", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+    });
+    renderRunner({ preview: true });
+    expect(await screen.findByText("Option A")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Start Quiz" })).toBeNull();
+  });
+
+  // Mode coverage (D-213): a timed quiz's gate leads with the time limit + a
+  // per-attempt time fact (a plain quiz shows "Unlimited").
+  it("a timed quiz gate surfaces the per-attempt time limit", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+    });
+    renderRunner({ durationMinutes: 15 });
+    expect(await screen.findByText("Time Limit: 15 minutes")).toBeInTheDocument();
+    expect(screen.getByText("15 min / attempt")).toBeInTheDocument();
+    expect(screen.queryByText("Option A")).toBeNull();
   });
 
   it("blocks submit and shows an error when a question is unanswered", async () => {
@@ -104,22 +137,24 @@ describe("QuizRunner", () => {
     });
     const user = userEvent.setup();
     renderRunner();
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
     await screen.findByText("Option A");
 
     await user.click(screen.getByRole("button", { name: "Submit" }));
     expect(await screen.findByText("Please answer all questions.")).toBeInTheDocument();
   });
 
-  it("selects an option, submits, and shows the score", async () => {
+  it("selects an option, submits, and shows the score + time taken sent", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
       "POST /api/lessons/lesson1/quiz/submit": () => ({
         success: true,
-        data: { score: 100, passed: true, passingScore: 70, results: [] },
+        data: { score: 100, passed: true, passingScore: 70, results: [], durationSeconds: 4 },
       }),
     });
     const user = userEvent.setup();
     renderRunner();
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
     await screen.findByText("Option A");
 
     await user.click(screen.getByText("Option A"));
@@ -134,19 +169,28 @@ describe("QuizRunner", () => {
     expect(submitCall).toBeTruthy();
     const body = JSON.parse((submitCall![1] as RequestInit).body as string);
     expect(body.answers.q1).toEqual(["o1"]);
+    // Time-taken is measured client-side and sent for legacy attempts (D-225).
+    expect(typeof body.durationSeconds).toBe("number");
+    expect(body.durationSeconds).toBeGreaterThanOrEqual(0);
   });
 
   it("shows the sign-in notice and disables submit for anonymous learners", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
     });
+    const user = userEvent.setup();
     renderRunner({ isAuthenticated: false });
+    // Anonymous still sees the gate + a sign-in nudge; starting reveals the
+    // questions but submit stays disabled.
+    expect(
+      await screen.findByText("Sign in to take the quiz and save your results."),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
     await screen.findByText("Option A");
-    expect(screen.getByText("Sign in to take the quiz and save your results.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
   });
 
-  it("retake resets the result and shows the quiz again", async () => {
+  it("retake resets the result and returns to the start gate", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
       "POST /api/lessons/lesson1/quiz/submit": () => ({
@@ -156,6 +200,7 @@ describe("QuizRunner", () => {
     });
     const user = userEvent.setup();
     renderRunner();
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
     await screen.findByText("Option A");
     await user.click(screen.getByText("Option A"));
     await user.click(screen.getByRole("button", { name: "Submit" }));
@@ -163,7 +208,8 @@ describe("QuizRunner", () => {
 
     await user.click(screen.getByRole("button", { name: "Retake" }));
     expect(screen.queryByText("50%")).toBeNull();
-    expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
+    // Retake returns to the start gate.
+    expect(screen.getByRole("button", { name: "Start Quiz" })).toBeInTheDocument();
   });
 
   it("exam mode shows a start gate, then serves questions after starting", async () => {
@@ -313,5 +359,28 @@ describe("QuizRunner", () => {
     expect(await screen.findByText("You've completed this quiz!")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Review your answers" })).toBeNull();
     expect(screen.getByRole("button", { name: "Retake" })).toBeInTheDocument();
+  });
+
+  // D-225: the completed card surfaces the time taken when the attempt tracked it.
+  it("shows the time taken on a reopened completed quiz when it was tracked", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: completedQuiz({ lastDurationSeconds: 192 }),
+      }),
+    });
+    renderRunner();
+    expect(await screen.findByText("You've completed this quiz!")).toBeInTheDocument();
+    expect(screen.getByText("Time taken")).toBeInTheDocument();
+    expect(screen.getByText("3 min 12 sec")).toBeInTheDocument();
+  });
+
+  it("omits the time-taken row when the attempt has no tracked duration", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: completedQuiz() }),
+    });
+    renderRunner();
+    expect(await screen.findByText("You've completed this quiz!")).toBeInTheDocument();
+    expect(screen.queryByText("Time taken")).toBeNull();
   });
 });

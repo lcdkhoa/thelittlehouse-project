@@ -374,6 +374,13 @@ describe("quizSubmitSchema / quizCheckSchema", () => {
     expect(ok(quizSubmitSchema, { answers: { q1: ["o1"] } })).toBe(true);
     expect(ok(quizSubmitSchema, { answers: { q1: "o1" } })).toBe(false);
   });
+  it("submit accepts an in-range durationSeconds and rejects garbage (D-225)", () => {
+    expect(ok(quizSubmitSchema, { answers: { q1: ["o1"] }, durationSeconds: 0 })).toBe(true);
+    expect(ok(quizSubmitSchema, { answers: { q1: ["o1"] }, durationSeconds: 3600 })).toBe(true);
+    expect(ok(quizSubmitSchema, { answers: { q1: ["o1"] }, durationSeconds: -1 })).toBe(false);
+    expect(ok(quizSubmitSchema, { answers: { q1: ["o1"] }, durationSeconds: 100_000 })).toBe(false);
+    expect(ok(quizSubmitSchema, { answers: { q1: ["o1"] }, durationSeconds: 1.5 })).toBe(false);
+  });
   it("check requires questionId and caps answers at 50", () => {
     expect(ok(quizCheckSchema, { questionId: "q1", answers: ["a"] })).toBe(true);
     expect(ok(quizCheckSchema, { questionId: "", answers: [] })).toBe(false);

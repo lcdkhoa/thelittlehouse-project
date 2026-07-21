@@ -1,10 +1,18 @@
 "use client";
 
-import { Box, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import { Box, CircularProgress, Divider, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
-import { ClockIcon, MedalIcon, InfoIcon } from "@/components/icons";
+import {
+  ClockIcon,
+  MedalIcon,
+  InfoIcon,
+  StackIcon,
+  HourglassIcon,
+  TargetIcon,
+  CheckCircleIcon,
+} from "@/components/icons";
 import { encodeChartAnswerPart } from "@/lib/chart-question";
 import QuizConfetti from "./QuizConfetti";
 import QuizQuestionItem, {
@@ -46,6 +54,9 @@ interface Quiz {
   // Attempt history for the completed-quiz review card (D-220).
   attemptsCount?: number;
   bestScore?: number | null;
+  // Time-taken (seconds) of the most recent attempt, shown on a reopened
+  // completed card (D-225). null when never attempted / pre-tracking.
+  lastDurationSeconds?: number | null;
   lastAttempt?: {
     id: string;
     score: number | null;
@@ -89,6 +100,13 @@ export default function QuizRunner({
   // `celebrate` fires the confetti once, only on a fresh pass (never on reopen).
   const [reviewing, setReviewing] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
+  // Every quiz now opens on a start gate (D-225): questions stay hidden until the
+  // learner opts in. `started` gates plain (untimed, non-exam) quizzes — timed
+  // quizzes use the timer's `isStarted`, exams use `examServed`.
+  const [started, setStarted] = useState(false);
+  // Wall-clock start of the current attempt, used to report time-taken on submit
+  // for legacy (non-exam) quizzes — exams are timed server-side from `startedAt`.
+  const startTimeRef = useRef<number | null>(null);
 
   // ── Exam mode (Phase 12): timed/pooled/shuffled quizzes ──
   // The learner must `start` an attempt to draw the served question set; owner
@@ -295,6 +313,14 @@ export default function QuizRunner({
         // them unless the course really is proctored, and recomputes `risk` itself.
         const collected = proctorPolicy ? proctorRef.current.collect() : null;
 
+        // Time-taken for the completed card (D-225). Only sent for legacy attempts —
+        // the server computes it authoritatively from `startedAt` for exams. Guard
+        // against a never-armed ref (shouldn't happen behind the start gate).
+        const elapsedSeconds =
+          !examMode && startTimeRef.current != null
+            ? Math.round((Date.now() - startTimeRef.current) / 1000)
+            : null;
+
         // Preview: grade on the server but don't persist (no progress recorded).
         // apiFetch so a 403 FEATURE_LOCKED (retry limit reached) opens the modal.
         const res = await apiFetch(
@@ -305,6 +331,7 @@ export default function QuizRunner({
             body: JSON.stringify({
               answers: cleanedAnswers,
               ...(examMode && examAttemptId ? { attemptId: examAttemptId } : {}),
+              ...(elapsedSeconds != null ? { durationSeconds: elapsedSeconds } : {}),
               ...(collected ?? {}),
             }),
           },
@@ -364,6 +391,8 @@ export default function QuizRunner({
     setAnswers({});
     setReviewing(false);
     setCelebrate(false);
+    setStarted(false);
+    startTimeRef.current = null;
     if (examMode) {
       // Reset the exam so the learner re-starts (draws a fresh served set + attempt).
       // Clear the shared timer too so the header countdown resets.
@@ -432,8 +461,16 @@ export default function QuizRunner({
     }
   }, [lessonId, isAuthenticated]);
 
+  // Timed (legacy) quiz: arm the countdown and the time-taken clock together.
   const handleStart = () => {
+    startTimeRef.current = Date.now();
     startTimer();
+  };
+
+  // Plain (untimed, non-exam) quiz: reveal the questions and start the clock.
+  const beginPlain = () => {
+    startTimeRef.current = Date.now();
+    setStarted(true);
   };
 
   if (loading) {
@@ -447,22 +484,75 @@ export default function QuizRunner({
 
   const resultFor = (qid: string) => result?.results.find((r) => r.questionId === qid);
   const displayQuestions = examMode ? (examServed ?? []) : quiz.questions;
-  // Exam gate: a learner must start the attempt before seeing the served set.
-  const showExamGate = examMode && !examServed && !result;
-  // Completed-quiz review card (D-220). With a result, the questions stay hidden
-  // behind the summary card until the learner opts into review; taking mode always
-  // shows them. Review is offered whenever per-question detail is available now (a
-  // fresh submit) or can be hydrated from the persisted last attempt.
-  const showQuestions = !result || reviewing;
+
+  // A quiz is "timed" when it carries a non-exam duration (prop-derived, so it's
+  // stable across the initTimer effect — unlike the timer's own `isActive`).
+  const isTimed = !examMode && !!durationMinutes && durationMinutes > 0;
+
+  // Every quiz opens on a start gate (D-225). What "started" means depends on kind:
+  //  · exam  → the served set has been drawn (`examServed`)
+  //  · timed → the shared countdown is running (`isStarted`)
+  //  · plain → the learner clicked start (`started`)
+  // Teacher preview skips the gate entirely — authors inspect questions directly.
+  const hasStarted = preview
+    ? true
+    : examMode
+      ? !!examServed
+      : isTimed
+        ? isStarted
+        : started;
+  // The gate shows before starting (never once a result exists). Questions show
+  // while taking, or when reviewing a completed attempt (D-220).
+  const showGate = !result && !hasStarted;
+  const showQuestions = reviewing || (!result && hasStarted);
   const canReview = reviewing || (!!result && result.results.length > 0) || !!quiz.lastAttempt;
-  // The timed-quiz blur overlay below only ever renders when isActive is true
-  // (isActive && !isStarted), which — per the initTimer effect — requires a
-  // truthy, non-exam `durationMinutes` (duration===0 forces isActive false;
-  // exam mode arms isStarted=true in the same commit as isActive, so it never
-  // shows this gate). So `durationMinutes` is always set whenever this reads,
-  // making the `?? 0` fallback unreachable defensive code.
-  /* v8 ignore next -- unreachable: isActive implies durationMinutes is already a truthy number (see initTimer effect) */
-  const gateMinutes = durationMinutes ?? 0;
+
+  // ── Start-gate content (D-225). One frame, three flavours. ──
+  const timeLimitMinutes = quiz.timeLimitSeconds
+    ? Math.round(quiz.timeLimitSeconds / 60)
+    : isTimed
+      ? (durationMinutes ?? 0)
+      : null;
+  const attemptsFactValue =
+    !preview && maxAttempts > 0 && maxAttempts < 999
+      ? t("courses.quiz.facts.upTo", { n: maxAttempts })
+      : t("courses.quiz.facts.unlimited");
+  const gateFacts: FactItem[] = [
+    {
+      icon: <ClockIcon size={17} />,
+      label: t("courses.quiz.facts.time"),
+      value: timeLimitMinutes
+        ? t("courses.quiz.facts.minutesPerAttempt", { minutes: timeLimitMinutes })
+        : t("courses.quiz.facts.unlimited"),
+      tone: timeLimitMinutes ? "warning" : "info",
+    },
+    {
+      icon: <StackIcon size={17} />,
+      label: t("courses.quiz.facts.attempts"),
+      value: attemptsFactValue,
+      tone: "primary",
+    },
+    {
+      icon: <TargetIcon size={17} />,
+      label: t("courses.quiz.facts.passScore"),
+      value: t("courses.quiz.facts.passFrom", { score: quiz.passingScore }),
+      tone: "success",
+    },
+  ];
+  const gateHeading =
+    examMode && !quiz.timeLimitSeconds
+      ? t("courses.quiz.examStartTitle")
+      : timeLimitMinutes
+        ? t("courses.quiz.timeLimitTitle", { minutes: timeLimitMinutes })
+        : t("courses.quiz.readyTitle");
+  const gateBody =
+    examMode && !quiz.timeLimitSeconds
+      ? t("courses.quiz.examStartBody")
+      : timeLimitMinutes
+        ? t("courses.quiz.quizTimeLimit", { minutes: timeLimitMinutes })
+        : t("courses.quiz.readyBody");
+  const gateOnStart = examMode ? handleExamStart : isTimed ? handleStart : beginPlain;
+  const gateBusy = examMode && examStarting;
 
   return (
     <Stack spacing={2}>
@@ -479,30 +569,19 @@ export default function QuizRunner({
       {/* The exam countdown renders in the player header (PlayerShell) via the
           shared QuizTimerContext — the same place a teacher preview shows it. */}
 
-      {/* Exam start gate — draws the served question set on start. */}
-      {showExamGate && isAuthenticated ? (
-        <Paper variant="outlined" sx={{ p: 4, textAlign: "center", borderRadius: "14px" }}>
-          <Stack spacing={3} sx={{ maxWidth: 460, mx: "auto", alignItems: "center" }}>
-            <GateTile icon={<ClockIcon size={28} />} />
-            <Typography variant="h5">
-              {quiz.timeLimitSeconds
-                ? t("courses.quiz.timeLimitTitle", {
-                    minutes: Math.round(quiz.timeLimitSeconds / 60),
-                  })
-                : t("courses.quiz.examStartTitle")}
-            </Typography>
-            <Typography variant="body2" color="text.secondary">
-              {quiz.timeLimitSeconds
-                ? t("courses.quiz.quizTimeLimit", {
-                    minutes: Math.round(quiz.timeLimitSeconds / 60),
-                  })
-                : t("courses.quiz.examStartBody")}
-            </Typography>
-            <ModernButton size="large" onClick={handleExamStart} disabled={examStarting}>
-              {examStarting ? t("courses.quiz.submitting") : t("courses.quiz.start")}
-            </ModernButton>
-          </Stack>
-        </Paper>
+      {/* Start gate — one bright hero for every quiz kind (plain / timed / exam),
+          D-225. Exams draw the served set on start; plain/timed just reveal the
+          questions. Hidden in preview (authors inspect questions directly). */}
+      {showGate ? (
+        <QuizGateHero
+          heading={gateHeading}
+          body={gateBody}
+          ctaLabel={gateBusy ? t("courses.quiz.submitting") : t("courses.quiz.start")}
+          onStart={gateOnStart}
+          busy={gateBusy}
+          facts={gateFacts}
+          factsTitle={t("courses.quiz.facts.title")}
+        />
       ) : null}
 
       {result ? (
@@ -512,6 +591,7 @@ export default function QuizRunner({
             result={result}
             bestScore={quiz.bestScore ?? null}
             attemptsCount={quiz.attemptsCount ?? 0}
+            durationSeconds={result.durationSeconds ?? quiz.lastDurationSeconds ?? null}
             canReview={canReview}
             reviewing={reviewing}
             onToggleReview={toggleReview}
@@ -526,111 +606,51 @@ export default function QuizRunner({
         <ModernAlert severity="warning">{t("courses.quiz.timeExpired")}</ModernAlert>
       )}
 
+      {/* The container is ALWAYS mounted so the proctor's copy/cut/paste listener
+          (attached to this ref on mount, D-182) is live before the learner starts.
+          The questions themselves render only while taking (or reviewing), so the
+          set never sits in the DOM behind the start gate (D-225). */}
       <Box
-        // Proctoring listens for copy/cut/paste inside the question area only
-        // (D-182) — copying the page chrome isn't interesting.
         ref={proctor.containerRef}
-        sx={{
-          position: "relative",
-          display: showExamGate || !showQuestions ? "none" : "block",
-          ...(isActive && !isStarted
-            ? {
-                // Fixed height so the "start" overlay (title + text + button)
-                // always fits, even when the quiz behind it is short.
-                minHeight: { xs: "440px", sm: "470px", md: "500px" },
-                maxHeight: { xs: "440px", sm: "470px", md: "500px" },
-                overflow: "hidden",
-                borderRadius: "14px",
-              }
-            : {}),
-        }}
+        sx={{ display: showQuestions ? "block" : "none" }}
       >
-        {isActive && !isStarted && (
-          <Paper
-            elevation={0}
-            sx={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              zIndex: 10,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              bgcolor: (theme) => {
-                // The app only ever renders a single `cssVariables: true` MUI
-                // theme (D-157, light-only), so `theme.vars` is always present;
-                // the bare-`theme` fallback is unreachable in this app.
-                /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
-                const p = (theme.vars || theme).palette;
-                return `rgba(${p.background.paperChannel} / 0.8)`;
-              },
-              backdropFilter: "blur(2px)",
-              p: 4,
-              textAlign: "center",
-              borderRadius: "14px",
-            }}
-          >
-            <Stack spacing={3} sx={{ maxWidth: 450, alignItems: "center" }}>
-              <GateTile icon={<ClockIcon size={28} />} />
-              <Typography variant="h5">
-                {t("courses.quiz.timeLimitTitle", { minutes: gateMinutes })}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {t("courses.quiz.quizTimeLimit", { minutes: gateMinutes })}
-              </Typography>
-              <ModernButton size="large" onClick={handleStart}>
-                {t("courses.quiz.start")}
-              </ModernButton>
-            </Stack>
-          </Paper>
-        )}
-
-        <Stack
-          spacing={2}
-          sx={{
-            filter: isActive && !isStarted ? "blur(8px)" : "none",
-            pointerEvents: isActive && !isStarted ? "none" : "auto",
-            userSelect: isActive && !isStarted ? "none" : "auto",
-            transition: "filter 0.3s ease",
-          }}
-        >
-          {displayQuestions.map((q, qi) => {
-            const r = resultFor(q.id);
-            const selected = answers[q.id] ?? EMPTY_ANSWERS;
-            const item = (
-              <QuizQuestionItem
-                q={q}
-                qi={qi}
-                selected={selected}
-                r={r}
-                disabled={!!result || !isAuthenticated || submitting}
-                select={select}
-                setIndexed={setIndexed}
-                setWhole={setWhole}
-                setByKey={setByKey}
-                answers={answers}
-                t={t}
-                result={result}
-              />
-            );
-            // All questions render on one page, so "which question am I on" is
-            // whichever the learner last engaged with — by click or by keyboard.
-            return proctorPolicy ? (
-              <Box
-                key={q.id}
-                onFocusCapture={() => proctor.setActiveQuestion(q.id)}
-                onPointerDownCapture={() => proctor.setActiveQuestion(q.id)}
-              >
-                {item}
-              </Box>
-            ) : (
-              <React.Fragment key={q.id}>{item}</React.Fragment>
-            );
-          })}
-        </Stack>
+        {showQuestions ? (
+          <Stack spacing={2}>
+            {displayQuestions.map((q, qi) => {
+              const r = resultFor(q.id);
+              const selected = answers[q.id] ?? EMPTY_ANSWERS;
+              const item = (
+                <QuizQuestionItem
+                  q={q}
+                  qi={qi}
+                  selected={selected}
+                  r={r}
+                  disabled={!!result || !isAuthenticated || submitting}
+                  select={select}
+                  setIndexed={setIndexed}
+                  setWhole={setWhole}
+                  setByKey={setByKey}
+                  answers={answers}
+                  t={t}
+                  result={result}
+                />
+              );
+              // All questions render on one page, so "which question am I on" is
+              // whichever the learner last engaged with — by click or by keyboard.
+              return proctorPolicy ? (
+                <Box
+                  key={q.id}
+                  onFocusCapture={() => proctor.setActiveQuestion(q.id)}
+                  onPointerDownCapture={() => proctor.setActiveQuestion(q.id)}
+                >
+                  {item}
+                </Box>
+              ) : (
+                <React.Fragment key={q.id}>{item}</React.Fragment>
+              );
+            })}
+          </Stack>
+        ) : null}
       </Box>
 
       {proctorPolicy ? (
@@ -641,14 +661,15 @@ export default function QuizRunner({
         />
       ) : null}
 
-      {/* Taking mode: Submit lives at the bottom. Once there's a result, all
-          actions (review / retake / next) move into the summary card above. */}
-      {!showExamGate && !result ? (
+      {/* Taking mode: Submit lives at the bottom, only while questions are shown
+          (never on the start gate or once a result exists). Post-result actions
+          (review / retake / next) live in the summary card above. */}
+      {showQuestions && !result ? (
         <Box>
           <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
             <ModernButton
               onClick={() => submit()}
-              disabled={submitting || !isAuthenticated || (isActive && !isStarted)}
+              disabled={submitting || !isAuthenticated}
               sx={{ width: { xs: "100%", sm: "auto" } }}
             >
               {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
@@ -669,16 +690,324 @@ const EMPTY_ANSWERS: string[] = [];
 
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
+// ─── Bright quiz hero (Coursera-inspired, D-225) ──────────────────────────────
+// One two-band frame — a tinted top band (heading · CTA/score · illustration) over
+// a white band (short description + an "about this quiz" facts box) — reused by the
+// start gate and the completed card. Every colour resolves through the theme
+// palette (no hardcoded hues), so it re-skins with the course owner's theme.
+
+type HeroTone = "primary" | "success" | "warning" | "info";
+
+type FactItem = {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  tone?: HeroTone;
+  /** Colour the value in the tone (used to make the best score pop). */
+  highlight?: boolean;
+};
+
+/** "3 min 12 sec" / "12 sec" — drops the minutes segment under a minute. */
+function formatDuration(totalSeconds: number, t: TFn): string {
+  const s = Math.max(0, Math.round(totalSeconds));
+  const m = Math.floor(s / 60);
+  const sec = s % 60;
+  return m > 0
+    ? t("courses.quiz.facts.durationMin", { m, s: sec })
+    : t("courses.quiz.facts.durationSec", { s: sec });
+}
+
+/** The bordered "about this quiz" / "your results" panel of icon rows. */
+function FactsBox({ title, facts }: { title: string; facts: FactItem[] }) {
+  return (
+    <Box
+      sx={{
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: "16px",
+        p: { xs: 1.75, sm: 2 },
+        bgcolor: "background.default",
+      }}
+    >
+      <Typography
+        variant="overline"
+        sx={{ display: "block", color: "text.disabled", fontWeight: 700, letterSpacing: "0.1em", mb: 0.5 }}
+      >
+        {title}
+      </Typography>
+      <Stack divider={<Divider sx={{ borderStyle: "dashed" }} />}>
+        {facts.map((f, i) => (
+          <Stack key={i} direction="row" sx={{ alignItems: "center", gap: 1.25, py: 0.9 }}>
+            <Box
+              aria-hidden
+              sx={{
+                flexShrink: 0,
+                width: 34,
+                height: 34,
+                display: "grid",
+                placeItems: "center",
+                borderRadius: "10px",
+                bgcolor: "background.paper",
+                border: "1px solid",
+                borderColor: "divider",
+                color: `${f.tone ?? "info"}.main`,
+              }}
+            >
+              {f.icon}
+            </Box>
+            <Box sx={{ minWidth: 0 }}>
+              <Typography
+                variant="caption"
+                sx={{ display: "block", color: "text.disabled", fontWeight: 600, lineHeight: 1.25 }}
+              >
+                {f.label}
+              </Typography>
+              <Typography
+                variant="body2"
+                sx={{
+                  fontWeight: 600,
+                  fontVariantNumeric: "tabular-nums",
+                  color: f.highlight ? `${f.tone ?? "primary"}.dark` : "text.primary",
+                }}
+              >
+                {f.value}
+              </Typography>
+            </Box>
+          </Stack>
+        ))}
+      </Stack>
+    </Box>
+  );
+}
+
+/** The shared two-band hero frame. `main`/`actions` sit in the tinted band; the
+ *  white band carries the description and (optionally) the facts box. */
+function HeroFrame({
+  tone,
+  eyebrow,
+  main,
+  actions,
+  art,
+  description,
+  facts,
+  factsTitle,
+}: {
+  tone: HeroTone;
+  eyebrow?: React.ReactNode;
+  main: React.ReactNode;
+  actions: React.ReactNode;
+  art: React.ReactNode;
+  description: string;
+  facts: FactItem[];
+  factsTitle: string;
+}) {
+  return (
+    <Box
+      sx={{
+        borderRadius: "22px",
+        border: "1px solid",
+        borderColor: "divider",
+        overflow: "hidden",
+        bgcolor: "background.paper",
+        boxShadow: 1,
+      }}
+    >
+      {/* Tinted top band. */}
+      <Box
+        sx={{
+          p: { xs: 3, sm: 4 },
+          background: (theme) => {
+            /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+            const p = (theme.vars || theme).palette;
+            return `linear-gradient(180deg, rgba(${p[tone].mainChannel} / 0.14), ${p.background.paper})`;
+          },
+        }}
+      >
+        <Stack
+          direction={{ xs: "column-reverse", sm: "row" }}
+          sx={{ alignItems: "center", gap: 2 }}
+        >
+          <Box sx={{ flex: 1, minWidth: 0, width: "100%" }}>
+            {eyebrow}
+            {main}
+            <Box sx={{ mt: 2.25 }}>{actions}</Box>
+          </Box>
+          <Box aria-hidden sx={{ flexShrink: 0, color: `${tone}.main`, width: { xs: 96, sm: 132 } }}>
+            {art}
+          </Box>
+        </Stack>
+      </Box>
+
+      {/* White band: description + facts. */}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: facts.length ? "1fr 264px" : "1fr" },
+          gap: { xs: 2, sm: 3 },
+          p: { xs: 2.5, sm: 3 },
+          borderTop: "1px solid",
+          borderColor: "divider",
+        }}
+      >
+        <Typography variant="body2" sx={{ color: "text.secondary", maxWidth: "46ch" }}>
+          {description}
+        </Typography>
+        {facts.length ? <FactsBox title={factsTitle} facts={facts} /> : null}
+      </Box>
+    </Box>
+  );
+}
+
+/** Line-art motif for the start gate — a house-shaped quiz card (Nhà Nhỏ) with a
+ *  check badge. Single-tone via `currentColor`, set by the frame's art slot. */
+function GateArt() {
+  return (
+    <svg viewBox="0 0 140 132" width="100%" height="auto" fill="none" stroke="currentColor" role="presentation">
+      <path
+        d="M30 48 70 22 110 48"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.9"
+      />
+      <rect x="36" y="48" width="68" height="66" rx="11" strokeWidth="2.5" opacity="0.9" />
+      <circle cx="70" cy="13" r="3.2" fill="currentColor" stroke="none" opacity="0.75" />
+      <line x1="50" y1="68" x2="82" y2="68" strokeWidth="4" strokeLinecap="round" opacity="0.3" />
+      <line x1="50" y1="82" x2="90" y2="82" strokeWidth="4" strokeLinecap="round" opacity="0.3" />
+      <line x1="50" y1="96" x2="70" y2="96" strokeWidth="4" strokeLinecap="round" opacity="0.3" />
+      <g transform="translate(86 76)">
+        <circle cx="20" cy="20" r="19" strokeWidth="2.5" fill="currentColor" fillOpacity="0.08" />
+        <path
+          d="M12 20 18 26 29 14"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
+    </svg>
+  );
+}
+
+/** Line-art medal for the completed card — a check for a pass, an "aim higher"
+ *  chevron for a miss. */
+function ResultArt({ passed }: { passed: boolean }) {
+  return (
+    <svg viewBox="0 0 140 132" width="100%" height="auto" fill="none" stroke="currentColor" role="presentation">
+      <path
+        d="M58 80 46 118 62 110"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.9"
+      />
+      <path
+        d="M82 80 94 118 78 110"
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        opacity="0.9"
+      />
+      <circle cx="70" cy="54" r="34" strokeWidth="2.5" fill="currentColor" fillOpacity="0.08" />
+      <circle cx="70" cy="54" r="23" strokeWidth="2" opacity="0.55" />
+      {passed ? (
+        <path
+          d="M59 54 67 62 82 46"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ) : (
+        <path
+          d="M70 66 V44 M61 53 70 44 79 53"
+          strokeWidth="3.4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  );
+}
+
+/** Small status pill above the heading (eyebrow). */
+function HeroEyebrow({ icon, label, tone }: { icon: React.ReactNode; label: string; tone: HeroTone }) {
+  return (
+    <Stack
+      direction="row"
+      component="span"
+      sx={{
+        alignItems: "center",
+        gap: 0.75,
+        mb: 0.75,
+        color: `${tone}.dark`,
+        fontWeight: 700,
+        fontSize: "0.75rem",
+        letterSpacing: "0.09em",
+        textTransform: "uppercase",
+      }}
+    >
+      {icon}
+      {label}
+    </Stack>
+  );
+}
+
 /**
- * The completed-quiz summary card (D-220). Shown once a quiz has a result — a
- * fresh submission or a reopened, already-completed lesson. Celebrates the score,
- * surfaces best-score / attempts, and carries every post-result action (review,
- * retake, next lesson) so the questions below can stay hidden until asked for.
+ * The start gate (D-225). One bright hero for plain / timed / exam quizzes — the
+ * heading + CTA vary by kind, the frame does not. Questions stay hidden until the
+ * learner starts (exams draw their served set on the CTA).
+ */
+function QuizGateHero({
+  heading,
+  body,
+  ctaLabel,
+  onStart,
+  busy,
+  facts,
+  factsTitle,
+}: {
+  heading: string;
+  body: string;
+  ctaLabel: string;
+  onStart: () => void;
+  busy: boolean;
+  facts: FactItem[];
+  factsTitle: string;
+}) {
+  return (
+    <HeroFrame
+      tone="primary"
+      art={<GateArt />}
+      main={
+        <Typography
+          variant="h5"
+          sx={{ fontFamily: "var(--font-display)", fontWeight: 700, lineHeight: 1.15 }}
+        >
+          {heading}
+        </Typography>
+      }
+      actions={
+        <ModernButton size="large" onClick={onStart} disabled={busy}>
+          {ctaLabel}
+        </ModernButton>
+      }
+      description={body}
+      facts={facts}
+      factsTitle={factsTitle}
+    />
+  );
+}
+
+/**
+ * The completed-quiz summary card (D-220, revamped D-225). Shown once a quiz has a
+ * result — a fresh submission or a reopened, already-completed lesson. Celebrates
+ * the score, surfaces best-score / time-taken / attempts, and carries every
+ * post-result action (review, retake, next) so the questions stay hidden until asked.
  */
 function CompletedCard({
   result,
   bestScore,
   attemptsCount,
+  durationSeconds,
   canReview,
   reviewing,
   onToggleReview,
@@ -689,6 +1018,7 @@ function CompletedCard({
   result: SubmitResult;
   bestScore: number | null;
   attemptsCount: number;
+  durationSeconds: number | null;
   canReview: boolean;
   reviewing: boolean;
   onToggleReview: () => void;
@@ -697,67 +1027,51 @@ function CompletedCard({
   t: TFn;
 }) {
   const passed = result.passed;
+  const tone: HeroTone = passed ? "success" : "warning";
+
+  const facts: FactItem[] = [];
+  if (bestScore != null) {
+    facts.push({
+      icon: <MedalIcon size={17} />,
+      label: t("courses.quiz.bestScore"),
+      value: `${bestScore}%`,
+      tone,
+      highlight: true,
+    });
+  }
+  if (durationSeconds != null) {
+    facts.push({
+      icon: <HourglassIcon size={17} />,
+      label: t("courses.quiz.facts.timeTaken"),
+      value: formatDuration(durationSeconds, t),
+      tone: "info",
+    });
+  }
+  if (attemptsCount > 0) {
+    facts.push({
+      icon: <StackIcon size={17} />,
+      label: t("courses.quiz.facts.attempts"),
+      value: t("courses.quiz.attemptsMade", { n: attemptsCount }),
+      tone: "primary",
+    });
+  }
+
   return (
-    <Box
-      sx={{
-        position: "relative",
-        overflow: "hidden",
-        p: { xs: 2.5, sm: 3 },
-        borderRadius: "20px",
-        border: "1px solid",
-        borderColor: passed ? "success.main" : "warning.main",
-        background: (theme) => {
-          /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
-          const p = (theme.vars || theme).palette;
-          const tone = passed ? p.success : p.warning;
-          return `linear-gradient(135deg, rgba(${tone.mainChannel} / 0.20), ${p.background.paper} 70%)`;
-        },
-      }}
-    >
-      {/* Signature: a soft ring "burst" behind the medal — the one lively flourish,
-          decorative only. */}
-      <Box
-        aria-hidden
-        sx={{
-          position: "absolute",
-          top: -46,
-          right: -46,
-          width: 150,
-          height: 150,
-          borderRadius: "50%",
-          background: (theme) => {
-            /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
-            const p = (theme.vars || theme).palette;
-            const tone = passed ? p.success : p.warning;
-            return `radial-gradient(circle, rgba(${tone.mainChannel} / 0.18), transparent 70%)`;
-          },
-          pointerEvents: "none",
-        }}
-      />
-
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        sx={{ alignItems: { xs: "stretch", sm: "center" }, gap: 2.5, position: "relative" }}
-      >
-        <Box
-          sx={{
-            display: "grid",
-            placeItems: "center",
-            width: 60,
-            height: 60,
-            borderRadius: "18px",
-            flexShrink: 0,
-            bgcolor: passed ? "success.main" : "warning.main",
-            color: passed ? "success.contrastText" : "warning.contrastText",
-          }}
-        >
-          {passed ? <MedalIcon size={32} /> : <InfoIcon size={32} />}
-        </Box>
-
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+    <HeroFrame
+      tone={tone}
+      art={<ResultArt passed={passed} />}
+      eyebrow={
+        <HeroEyebrow
+          tone={tone}
+          icon={passed ? <CheckCircleIcon size={15} /> : <InfoIcon size={15} />}
+          label={passed ? t("courses.quiz.statusDone") : t("courses.quiz.statusNotPassed")}
+        />
+      }
+      main={
+        <>
           <Typography
             variant="h5"
-            sx={{ fontFamily: "var(--font-display)", mb: 0.25, lineHeight: 1.15 }}
+            sx={{ fontFamily: "var(--font-display)", fontWeight: 700, lineHeight: 1.15, mb: 0.5 }}
           >
             {passed ? t("courses.quiz.completedTitle") : t("courses.quiz.completedNotPassed")}
           </Typography>
@@ -766,87 +1080,63 @@ function CompletedCard({
               component="span"
               sx={{
                 fontFamily: "var(--font-display)",
-                fontWeight: 700,
-                fontSize: "2.25rem",
+                fontWeight: 800,
+                fontSize: "2.75rem",
                 lineHeight: 1,
                 fontVariantNumeric: "tabular-nums",
-                color: passed ? "success.dark" : "warning.dark",
+                color: `${tone}.dark`,
               }}
             >
               {result.score}%
             </Typography>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+            <Box
+              component="span"
+              sx={{
+                display: "inline-flex",
+                alignItems: "center",
+                fontSize: "0.8125rem",
+                fontWeight: 700,
+                px: 1.25,
+                py: 0.5,
+                borderRadius: "999px",
+                bgcolor: passed ? "success.main" : "warning.100",
+                color: passed ? "success.contrastText" : "warning.dark",
+              }}
+            >
               {passed
                 ? t("courses.quiz.passed")
                 : t("courses.quiz.failed", { score: result.passingScore })}
-            </Typography>
+            </Box>
           </Stack>
-
-          {/* Best score + attempts — the "lively" stats the owner asked for. */}
-          {attemptsCount > 0 ? (
-            <Stack
-              direction="row"
-              sx={{ mt: 1, gap: 2, flexWrap: "wrap", alignItems: "center" }}
-              divider={
-                <Box
-                  aria-hidden
-                  sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: "text.disabled" }}
-                />
-              }
+        </>
+      }
+      actions={
+        <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, flexWrap: "wrap" }}>
+          {canReview ? (
+            <ModernButton
+              buttonVariant={reviewing ? "ghost" : "secondary"}
+              onClick={onToggleReview}
             >
-              {bestScore != null ? (
-                <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                  {t("courses.quiz.bestScore")}:{" "}
-                  <Box component="span" sx={{ color: "text.primary", fontVariantNumeric: "tabular-nums" }}>
-                    {bestScore}%
-                  </Box>
-                </Typography>
-              ) : null}
-              <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>
-                {t("courses.quiz.attemptsMade", { n: attemptsCount })}
-              </Typography>
-            </Stack>
+              {reviewing ? t("courses.quiz.hideReview") : t("courses.quiz.reviewAnswers")}
+            </ModernButton>
           ) : null}
-        </Box>
-      </Stack>
-
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        sx={{ mt: 2.5, gap: 1, flexWrap: "wrap", position: "relative" }}
-      >
-        {canReview ? (
-          <ModernButton buttonVariant={reviewing ? "ghost" : "secondary"} onClick={onToggleReview}>
-            {reviewing ? t("courses.quiz.hideReview") : t("courses.quiz.reviewAnswers")}
+          <ModernButton buttonVariant="ghost" onClick={onRetake}>
+            {t("courses.quiz.retake")}
           </ModernButton>
-        ) : null}
-        <ModernButton buttonVariant="secondary" onClick={onRetake}>
-          {t("courses.quiz.retake")}
-        </ModernButton>
-        {passed && nextHref ? (
-          <ModernButton component={Link} href={nextHref} withArrow sx={{ ml: { sm: "auto" } }}>
-            {t("courses.quiz.nextLesson")}
-          </ModernButton>
-        ) : null}
-      </Stack>
-    </Box>
-  );
-}
-
-/** The soft-tinted lake tile fronting a quiz start / exam-start gate. */
-function GateTile({ icon }: { icon: React.ReactNode }) {
-  return (
-    <Box
-      sx={{
-        display: "grid",
-        placeItems: "center",
-        width: 56,
-        height: 56,
-        borderRadius: "16px",
-        bgcolor: "info.50",
-        color: "info.main",
-      }}
-    >
-      {icon}
-    </Box>
+          {passed && nextHref ? (
+            <ModernButton component={Link} href={nextHref} withArrow sx={{ ml: { sm: "auto" } }}>
+              {t("courses.quiz.nextLesson")}
+            </ModernButton>
+          ) : null}
+        </Stack>
+      }
+      description={
+        passed
+          ? t("courses.quiz.passedBody")
+          : t("courses.quiz.failedBody", { score: result.passingScore })
+      }
+      facts={facts}
+      factsTitle={t("courses.quiz.facts.resultTitle")}
+    />
   );
 }

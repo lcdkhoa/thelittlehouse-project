@@ -389,6 +389,40 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(body.data.lastAttempt.results[0].correctOptionIds).toEqual(["o1"]);
   });
 
+  it("exposes the most-recent attempt's durationSeconds as lastDurationSeconds (D-225)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "COMPLETED",
+      score: 100,
+      completedAt: new Date(),
+    } as never);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      { id: "a2", score: 100, passed: true, createdAt: new Date(), answers: { que1: ["o1"] }, durationSeconds: 192 },
+      { id: "a1", score: 50, passed: false, createdAt: new Date(), answers: { que1: ["o2"] }, durationSeconds: 40 },
+    ] as never);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    // The LAST attempt's time-taken (createdAt desc → a2), not the best-scoring one.
+    expect(body.data.lastDurationSeconds).toBe(192);
+  });
+
+  it("lastDurationSeconds is null when the learner has no attempts (D-225)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+    // findMany defaults to [] (beforeEach) → no attempts.
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(body.data.lastDurationSeconds).toBeNull();
+  });
+
   it("never reveals the answer key before the lesson is completed", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
