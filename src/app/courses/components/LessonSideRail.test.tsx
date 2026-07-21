@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { usePathname } from "next/navigation";
 import { renderWithProviders } from "../../../../test/render";
@@ -37,21 +37,48 @@ function setup(over: Partial<Parameters<typeof LessonSideRail>[0]> = {}) {
   return props;
 }
 
+/** The rail is closed by default (D-224); open it via its Notes strip icon. */
+async function openNotes(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole("button", { name: "Notes" }));
+}
+
 describe("LessonSideRail", () => {
-  it("shows the empty state when there are no notes", () => {
+  it("is closed by default — the panel content is hidden until a strip icon is clicked", () => {
+    setup({ notes: [note({ body: "Remember Bayes' theorem" })] });
+    // The panel (note body + View all link) is not rendered while collapsed.
+    expect(screen.queryByText("Remember Bayes' theorem")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /View all notes/ })).not.toBeInTheDocument();
+    // The icon strip is still present so it can be reopened.
+    expect(screen.getByRole("button", { name: "Notes" })).toBeInTheDocument();
+  });
+
+  it("opens the panel when the Notes strip icon is clicked", async () => {
+    const user = userEvent.setup();
+    setup({ notes: [note({ body: "Remember Bayes' theorem" })] });
+    await openNotes(user);
+    expect(screen.getByText("Remember Bayes' theorem")).toBeInTheDocument();
+  });
+
+  it("shows the empty state when there are no notes", async () => {
+    const user = userEvent.setup();
     setup();
+    await openNotes(user);
     expect(
       screen.getByText("Tap “Save note” to add — your notes appear here."),
     ).toBeInTheDocument();
   });
 
-  it("lists existing notes", () => {
+  it("lists existing notes", async () => {
+    const user = userEvent.setup();
     setup({ notes: [note({ body: "Remember Bayes' theorem" })] });
+    await openNotes(user);
     expect(screen.getByText("Remember Bayes' theorem")).toBeInTheDocument();
   });
 
-  it("links through to the full notes view for this course", () => {
+  it("links through to the full notes view for this course", async () => {
+    const user = userEvent.setup();
     setup();
+    await openNotes(user);
     expect(screen.getByRole("link", { name: /View all notes/ })).toHaveAttribute(
       "href",
       "/courses/demo/learn?view=notes",
@@ -62,6 +89,7 @@ describe("LessonSideRail", () => {
     const user = userEvent.setup();
     const controls = { pause: vi.fn(), getTime: () => 0, seekTo: vi.fn(), play: vi.fn() };
     setup({ notes: [note({ timestampSec: 90, body: "midpoint" })], controls: controls as never });
+    await openNotes(user);
 
     await user.click(screen.getByText("1:30"));
     expect(controls.seekTo).toHaveBeenCalledWith(90);
@@ -70,6 +98,7 @@ describe("LessonSideRail", () => {
   it("does not open Transcript/Files (not ready yet)", async () => {
     const user = userEvent.setup();
     setup({ notes: [note({ body: "Remember Bayes' theorem" })] });
+    await openNotes(user);
     // The tab buttons exist but are disabled placeholders.
     expect(screen.getByRole("button", { name: "Transcript" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Files" })).toBeDisabled();
@@ -78,18 +107,39 @@ describe("LessonSideRail", () => {
     expect(screen.getByText("Remember Bayes' theorem")).toBeInTheDocument();
   });
 
-  it("collapses the panel down to just the icon strip on close, and reopens it from the strip", async () => {
+  it("collapses the panel down to just the icon strip on close (X), and reopens it from the strip", async () => {
     const user = userEvent.setup();
     setup({ notes: [note({ body: "Remember Bayes' theorem" })] });
+    await openNotes(user);
     expect(screen.getByText("Remember Bayes' theorem")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Close" }));
-    expect(screen.queryByText("Remember Bayes' theorem")).not.toBeInTheDocument();
+    // The slide-out transition unmounts the panel once it finishes.
+    await waitFor(() =>
+      expect(screen.queryByText("Remember Bayes' theorem")).not.toBeInTheDocument(),
+    );
     expect(screen.queryByRole("link", { name: /View all notes/ })).not.toBeInTheDocument();
     // The strip's own tab buttons still exist and can reopen the panel.
     const notesTabButton = screen.getByRole("button", { name: "Notes" });
     expect(notesTabButton).toBeInTheDocument();
 
+    await user.click(notesTabButton);
+    expect(screen.getByText("Remember Bayes' theorem")).toBeInTheDocument();
+  });
+
+  it("toggles the panel closed when the already-open tab's strip icon is clicked again", async () => {
+    const user = userEvent.setup();
+    setup({ notes: [note({ body: "Remember Bayes' theorem" })] });
+    const notesTabButton = screen.getByRole("button", { name: "Notes" });
+
+    // Open, then click the same icon again to collapse.
+    await user.click(notesTabButton);
+    expect(screen.getByText("Remember Bayes' theorem")).toBeInTheDocument();
+    await user.click(notesTabButton);
+    await waitFor(() =>
+      expect(screen.queryByText("Remember Bayes' theorem")).not.toBeInTheDocument(),
+    );
+    // ...and once more to reopen.
     await user.click(notesTabButton);
     expect(screen.getByText("Remember Bayes' theorem")).toBeInTheDocument();
   });

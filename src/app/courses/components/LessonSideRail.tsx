@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, IconButton, Stack, Typography } from "@mui/material";
+import { Box, Collapse, IconButton, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -37,7 +37,9 @@ export default function LessonSideRail({
   const { t } = useTranslation();
   const pathname = usePathname();
   const [tab, setTab] = useState<TabKey>("notes");
-  const [open, setOpen] = useState(true);
+  // Closed by default (D-224): the rail starts as just the icon strip; clicking
+  // a strip icon opens it, clicking the active icon (or the X) closes it again.
+  const [open, setOpen] = useState(false);
 
   // Newest first; a note on this lesson keeps its timestamp chip (seek in place).
   const sorted = useMemo(
@@ -55,9 +57,7 @@ export default function LessonSideRail({
     <Box
       component="aside"
       sx={{
-        display: { xs: "none", md: "grid" },
-        gridTemplateColumns: open ? "1fr 64px" : "64px",
-        width: open ? 356 : 64,
+        display: { xs: "none", md: "flex" },
         flexShrink: 0,
         borderLeft: "1px solid",
         borderColor: "divider",
@@ -65,33 +65,26 @@ export default function LessonSideRail({
         minHeight: 0,
       }}
     >
-      {/* Panel */}
-      {open ? (
-        <Box sx={{ overflowY: "auto", p: 2 }}>
+      {/* Panel — horizontal Collapse gives a smooth slide when opening/closing
+          (D-224); the fixed icon strip on the right stays put. */}
+      <Collapse
+        orientation="horizontal"
+        in={open}
+        unmountOnExit
+        timeout={220}
+        sx={{ height: "100%" }}
+      >
+        <Box sx={{ width: 292, height: "100%", overflowY: "auto", p: 2 }}>
           {tab === "notes" ? (
             <>
-              <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 0.5 }}>
-                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
-                  {t("courses.notes.fabLabel")}
-                </Typography>
-                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                  <Box
-                    component={Link}
-                    href={`${pathname}?view=notes`}
-                    sx={{
-                      fontSize: 12.5,
-                      fontWeight: 600,
-                      color: "primary.main",
-                      textDecoration: "none",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 0.5,
-                      "&:hover": { textDecoration: "underline" },
-                    }}
-                  >
-                    {t("courses.notes.viewAllNotes")}
-                    <ExternalLinkIcon size={13} />
-                  </Box>
+              <Box sx={{ mb: 1 }}>
+                <Stack
+                  direction="row"
+                  sx={{ alignItems: "center", justifyContent: "space-between" }}
+                >
+                  <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                    {t("courses.notes.fabLabel")}
+                  </Typography>
                   <IconButton
                     size="small"
                     aria-label={t("common.close")}
@@ -100,7 +93,26 @@ export default function LessonSideRail({
                     <XIcon size={16} />
                   </IconButton>
                 </Stack>
-              </Stack>
+                {/* "View all notes" sits below the title (D-224). */}
+                <Box
+                  component={Link}
+                  href={`${pathname}?view=notes`}
+                  sx={{
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    color: "primary.main",
+                    textDecoration: "none",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 0.5,
+                    mt: 0.25,
+                    "&:hover": { textDecoration: "underline" },
+                  }}
+                >
+                  {t("courses.notes.viewAllNotes")}
+                  <ExternalLinkIcon size={13} />
+                </Box>
+              </Box>
 
               {sorted.length > 0 ? (
                 <Stack sx={{ gap: 1 }}>
@@ -141,7 +153,7 @@ export default function LessonSideRail({
             </Box>
           )}
         </Box>
-      ) : null}
+      </Collapse>
 
       {/* Icon strip — also reopens the panel when it's collapsed. */}
       <Stack
@@ -165,8 +177,14 @@ export default function LessonSideRail({
               aria-label={it.label}
               onClick={() => {
                 if (!it.ready) return;
-                setTab(it.key);
-                setOpen(true);
+                // Toggle: clicking the icon of the already-open tab collapses
+                // the rail; otherwise open (and switch to) that tab (D-224).
+                if (open && tab === it.key) {
+                  setOpen(false);
+                } else {
+                  setTab(it.key);
+                  setOpen(true);
+                }
               }}
               sx={{
                 width: 52,
