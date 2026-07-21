@@ -239,18 +239,16 @@ describe("getCourseOverviewData", () => {
     prismaMock.course.findUnique.mockResolvedValue(baseCourse());
     const result = await getCourseOverviewData("course-1", null);
     expect(result!.resumeLessonId).toBe("l1");
-    expect(result!.resumeModuleId).toBe("m1");
   });
 
-  it("returns null resumeLessonId/resumeModuleId when there are no lessons and no enrollment", async () => {
+  it("returns null resumeLessonId when there are no lessons and no enrollment", async () => {
     prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [] }));
     const result = await getCourseOverviewData("course-1", null);
     expect(result!.resumeLessonId).toBeNull();
-    expect(result!.resumeModuleId).toBeNull();
     expect(result!.stats).toEqual({ moduleCount: 0, lessonCount: 0, totalMinutes: 0 });
   });
 
-  it("resolves resumeModuleId to the module holding the enrollment's last lesson, not always the first", async () => {
+  it("resolves resumeLessonId to the enrollment's last lesson, not always the first", async () => {
     prismaMock.course.findUnique.mockResolvedValue(
       baseCourse({
         modules: [
@@ -277,7 +275,6 @@ describe("getCourseOverviewData", () => {
 
     const result = await getCourseOverviewData("course-1", student);
     expect(result!.resumeLessonId).toBe("l2");
-    expect(result!.resumeModuleId).toBe("m2");
   });
 
   it("returns null instructor when owner is missing", async () => {

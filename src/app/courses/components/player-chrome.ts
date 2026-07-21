@@ -14,11 +14,9 @@ import { effectiveTier } from "@/lib/subscription-core";
 import { resolveSkinId } from "@/themes/registry";
 
 /**
- * The chrome props `PlayerShell` + `SkinThemeProvider` need, resolved once and
- * shared by both course-player surfaces: `/learn` (lesson player) and `/home`
- * (Coursera-style material browser, D-222). Both must render identical chrome —
- * same viewing settings, same owner-tier skin, same background-customization
- * gate — so the resolution lives here rather than duplicated per page.
+ * The chrome props `PlayerShell` + `SkinThemeProvider` need for the course
+ * player (`/learn`), resolved once: viewing settings, owner-tier skin, and the
+ * background-customization gate. Kept here rather than inline in the page.
  */
 export type PlayerChrome = {
   skinId: string;

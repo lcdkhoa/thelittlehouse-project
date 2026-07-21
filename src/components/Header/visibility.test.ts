@@ -20,15 +20,6 @@ describe("isHeaderHidden", () => {
     expect(isHeaderHidden("/courses/algebra-101/learn/module-3")).toBe(true);
   });
 
-  it("hides on the material browser (…/home)", () => {
-    expect(isHeaderHidden("/courses/algebra-101/home")).toBe(true);
-  });
-
-  it("SHOWS on a slug ending with a segment that merely starts with 'home'", () => {
-    // "homework" must not be mistaken for the "/home" browser segment.
-    expect(isHeaderHidden("/courses/algebra-101/homework")).toBe(false);
-  });
-
   it("SHOWS on the course list", () => {
     expect(isHeaderHidden("/courses")).toBe(false);
   });

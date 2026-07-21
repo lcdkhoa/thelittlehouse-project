@@ -23,7 +23,6 @@ function render(props: Partial<Parameters<typeof EnrollCta>[0]> = {}) {
         isTeacher={false}
         enrolled={false}
         isOwnerOrAdmin={false}
-        resumeModuleId={null}
         progressPercent={null}
         canUnenroll={false}
         {...props}
@@ -37,11 +36,11 @@ beforeEach(() => push.mockClear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe("EnrollCta states", () => {
-  it("owner/admin sees preview + manage links pointing at /home", () => {
+  it("owner/admin sees preview (→ /learn) + manage links", () => {
     render({ isOwnerOrAdmin: true });
     expect(screen.getByRole("link", { name: /preview course/i })).toHaveAttribute(
       "href",
-      "/courses/algebra/home?preview=1",
+      "/courses/algebra/learn?preview=1",
     );
     expect(screen.getByRole("link", { name: /manage course/i })).toHaveAttribute(
       "href",
@@ -49,29 +48,21 @@ describe("EnrollCta states", () => {
     );
   });
 
-  it("owner/admin preview carries the resume module through as &preview=1", () => {
-    render({ isOwnerOrAdmin: true, resumeModuleId: "m9" });
-    expect(screen.getByRole("link", { name: /preview course/i })).toHaveAttribute(
-      "href",
-      "/courses/algebra/home?module=m9&preview=1",
-    );
-  });
-
-  it("an enrolled learner sees continue (→ /home at the in-progress module) + progress + unenroll", () => {
-    render({ enrolled: true, resumeModuleId: "m9", progressPercent: 40, canUnenroll: true });
+  it("an enrolled learner sees continue (→ /learn, which auto-resumes) + progress + unenroll", () => {
+    render({ enrolled: true, progressPercent: 40, canUnenroll: true });
     expect(screen.getByRole("link", { name: /continue learning/i })).toHaveAttribute(
       "href",
-      "/courses/algebra/home?module=m9",
+      "/courses/algebra/learn",
     );
     expect(screen.getByText("40%")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Unenroll" })).toBeInTheDocument();
   });
 
-  it("an enrolled learner with no resume module links to the plain /home", () => {
-    render({ enrolled: true, resumeModuleId: null, progressPercent: null });
+  it("an enrolled learner without an unenroll option sees continue but no unenroll button", () => {
+    render({ enrolled: true, progressPercent: null, canUnenroll: false });
     expect(screen.getByRole("link", { name: /continue learning/i })).toHaveAttribute(
       "href",
-      "/courses/algebra/home",
+      "/courses/algebra/learn",
     );
     expect(screen.queryByRole("button", { name: "Unenroll" })).toBeNull();
   });
@@ -91,11 +82,11 @@ describe("EnrollCta states", () => {
 });
 
 describe("EnrollCta enroll flow", () => {
-  it("enrolls and navigates to the course home on success", async () => {
+  it("enrolls and navigates into the player on success", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200 })));
     render();
     fireEvent.click(screen.getByRole("button", { name: "Enroll" }));
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses/algebra/home"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/courses/algebra/learn"));
   });
 
   it("shows a capacity message on a 403", async () => {

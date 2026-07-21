@@ -10,10 +10,9 @@ export const HEADER_HEIGHT = 64;
  * The global header is a transparent overlay shown on every route EXCEPT:
  *  - "/"                            → the signed-out Landing carries its own top bar.
  *  - "/courses/<slug>/learn"        → the course player (PlayerShell) carries its own chrome.
- *  - "/courses/<slug>/home"         → the material browser (PlayerShell) carries its own chrome (D-223).
  * The course list ("/courses") and the public course overview
  * ("/courses/<slug>") both show the global header (+ breadcrumb).
  */
 export function isHeaderHidden(pathname: string): boolean {
-  return pathname === "/" || /^\/courses\/[^/]+\/(learn|home)(\/|$)/.test(pathname);
+  return pathname === "/" || /^\/courses\/[^/]+\/learn(\/|$)/.test(pathname);
 }

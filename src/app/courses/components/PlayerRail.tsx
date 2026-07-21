@@ -26,10 +26,7 @@ import type { PlayerModule } from "@/utils/get-course-player";
  * Left rail: collapsible module tree with per-module progress, per-lesson
  * status and an explicit lock state (password / schedule window). Fully
  * completed modules start collapsed; the module holding the current lesson
- * (or `activeModuleId`) always starts open. Shared by `/learn` (lesson player)
- * and `/home` (Coursera-style material browser, D-221/D-222/D-223) — the two
- * contexts differ only via `backHref`/`backLabel`, `activeModuleId` and the
- * `browse` flag (see below).
+ * always starts open. The course-player (`/learn`) rail.
  */
 export default function PlayerRail({
   modules,
@@ -43,8 +40,6 @@ export default function PlayerRail({
   notesActive = false,
   backHref = "/courses",
   backLabel,
-  activeModuleId = null,
-  browse = false,
 }: {
   modules: PlayerModule[];
   currentLessonId: string | null;
@@ -61,21 +56,6 @@ export default function PlayerRail({
   backHref?: string;
   /** Label for the back arrow. Defaults to `courses.player.backToCourses`. */
   backLabel?: string;
-  /**
-   * Module to highlight even without a current lesson (D-222, /home's browse
-   * mode). Ignored on /learn (no module is "active" there outside of holding
-   * the current lesson).
-   */
-  activeModuleId?: string | null;
-  /**
-   * Browse mode (D-222/D-223, /home): the rail is a pure module navigator — a
-   * "Course Material" section header, module TITLES only (no per-module
-   * count/progress/lock detail, no expandable lesson children, no chevron;
-   * titles rendered in the brand color), and the grades/notes nav entries
-   * move BELOW the module list. `/learn` never sets this, so its rail (an
-   * expandable lesson tree) is unchanged.
-   */
-  browse?: boolean;
 }) {
   const { t } = useTranslation();
   // Preserve preview mode when navigating between lessons so the visit isn't
@@ -83,29 +63,27 @@ export default function PlayerRail({
   const previewSuffix = preview ? "&preview=1" : "";
 
   // Collapse state, keyed by module id. Initial: completed modules collapsed,
-  // except the one holding the current lesson or matching activeModuleId.
+  // except the one holding the current lesson.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
     for (const mod of modules) {
       const total = mod.lessons.length;
       const done = mod.lessons.filter((l) => l.status === "COMPLETED").length;
       const holdsCurrent = mod.lessons.some((l) => l.id === currentLessonId);
-      init[mod.id] = total > 0 && done === total && !holdsCurrent && mod.id !== activeModuleId;
+      init[mod.id] = total > 0 && done === total && !holdsCurrent;
     }
     return init;
   });
   const toggle = (id: string) => setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
-  // /learn's rail points back to the course's /home (Ghi chú/Điểm live there
-  // now, D-222); /home's own rail (default backHref) still points to the full
-  // course catalog.
+  // The rail's back arrow points to the course overview (its "home"); the
+  // catalog default applies only when no course-scoped backHref is given.
   const resolvedBackLabel =
     backLabel ??
     (backHref === "/courses"
       ? t("courses.player.backToCourses")
       : t("courses.player.backToCourseHome"));
 
-  // Grades / notes nav entries, extracted so browse mode (/home) can render
-  // them BELOW the module list while /learn keeps them above.
+  // Grades / notes nav entries, rendered above the module tree.
   const gradesEntry = showGrades ? (
     <Box
       component={Link}
@@ -195,61 +173,31 @@ export default function PlayerRail({
         {courseTitle}
       </Typography>
 
-      {/* /learn: grades/notes above the tree. /home (browse): a "Course
-          Material" section header instead; the nav entries move below. */}
-      {!browse ? gradesEntry : null}
-      {!browse ? notesEntry : null}
-      {browse ? (
-        <Typography
-          variant="caption"
-          sx={{
-            display: "block",
-            px: 2.5,
-            pt: 1,
-            pb: 0.5,
-            fontWeight: 800,
-            letterSpacing: "0.09em",
-            textTransform: "uppercase",
-            color: "text.secondary",
-          }}
-        >
-          {t("courses.home.courseMaterial")}
-        </Typography>
-      ) : null}
+      {gradesEntry}
+      {notesEntry}
 
       {modules.map((mod, i) => {
         const total = mod.lessons.length;
         const done = mod.lessons.filter((l) => l.status === "COMPLETED").length;
         const percent = total > 0 ? Math.round((done / total) * 100) : 0;
         const isCollapsed = !!collapsed[mod.id];
-        const isActiveModule = mod.id === activeModuleId;
-        // Browse mode turns the header into a link to ?module= (built here so
-        // no function prop has to cross the server→client boundary, D-223).
-        const moduleHref = browse ? `/courses/${courseSlug}/home?module=${mod.id}` : undefined;
 
         return (
           <Box key={mod.id} sx={{ mb: 1 }}>
-            {/* Module header: a collapse toggle on /learn; a navigable link to
-                the module (D-222, /home) when `getModuleHref` is provided. */}
+            {/* Module header: a collapse toggle over the lesson children. */}
             <Box
-              component={moduleHref ? Link : "button"}
-              {...(moduleHref
-                ? { href: moduleHref }
-                : { type: "button", onClick: () => toggle(mod.id) })}
+              component="button"
+              type="button"
+              onClick={() => toggle(mod.id)}
               aria-expanded={!isCollapsed}
-              aria-current={moduleHref && isActiveModule ? "page" : undefined}
               sx={{
                 display: "block",
                 width: "100%",
                 textAlign: "left",
                 textDecoration: "none",
                 border: 0,
-                // Browse mode marks the active module with a left accent bar
-                // (reserved on every row so active/inactive don't shift).
-                borderLeft: browse ? "3px solid" : 0,
-                borderColor: browse && isActiveModule ? "primary.main" : "transparent",
                 background: "transparent",
-                bgcolor: isActiveModule ? "action.selected" : "transparent",
+                bgcolor: "transparent",
                 cursor: "pointer",
                 px: 2.5,
                 py: 1,
@@ -265,30 +213,22 @@ export default function PlayerRail({
                 <Typography
                   variant="caption"
                   sx={{
-                    // Browse mode (/home): titles carry the brand color; /learn
-                    // keeps the neutral tree treatment.
-                    color: browse
-                      ? isActiveModule
-                        ? "primary.dark"
-                        : "primary.main"
-                      : isActiveModule
-                        ? "primary.main"
-                        : "text.primary",
-                    fontWeight: browse && isActiveModule ? 800 : 700,
+                    color: "text.primary",
+                    fontWeight: 700,
                     flex: 1,
                     lineHeight: 1.3,
                   }}
                 >
                   {mod.title}
                 </Typography>
-                {!browse && mod.lock.locked ? (
+                {mod.lock.locked ? (
                   mod.lock.reasons.includes("password") ? (
                     <KeyIcon size={15} sx={{ color: "warning.dark" }} />
                   ) : (
                     <LockIcon size={15} sx={{ color: "text.secondary" }} />
                   )
                 ) : null}
-                {!browse && total > 0 ? (
+                {total > 0 ? (
                   <Typography
                     variant="caption"
                     sx={{
@@ -300,19 +240,17 @@ export default function PlayerRail({
                     {done}/{total}
                   </Typography>
                 ) : null}
-                {!browse ? (
-                  <ChevronIcon
-                    size={18}
-                    sx={{
-                      color: "text.secondary",
-                      transition: "transform 160ms",
-                      transform: isCollapsed ? "rotate(-90deg)" : "none",
-                      "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-                    }}
-                  />
-                ) : null}
+                <ChevronIcon
+                  size={18}
+                  sx={{
+                    color: "text.secondary",
+                    transition: "transform 160ms",
+                    transform: isCollapsed ? "rotate(-90deg)" : "none",
+                    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+                  }}
+                />
               </Stack>
-              {!browse && total > 0 && !mod.lock.locked ? (
+              {total > 0 && !mod.lock.locked ? (
                 <LinearProgress
                   variant="determinate"
                   value={percent}
@@ -327,7 +265,7 @@ export default function PlayerRail({
                 />
               ) : null}
               {/* Lock detail: why + when. */}
-              {!browse && mod.lock.locked ? (
+              {mod.lock.locked ? (
                 <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mt: 0.5, ml: "32px" }}>
                   {mod.lock.reasons.includes("schedule_before") && mod.lock.availableFrom ? (
                     <>
@@ -356,7 +294,7 @@ export default function PlayerRail({
               ) : null}
             </Box>
 
-            {!browse && !isCollapsed ? (
+            {!isCollapsed ? (
               <Stack>
                 {mod.groups.map((group, gi) => (
                   <Box key={group.id ?? `ungrouped-${gi}`}>
@@ -458,18 +396,6 @@ export default function PlayerRail({
 
       {modules.length === 0 ? (
         <ModernChip tone="neutral" label={t("courses.player.noContent")} sx={{ mx: 2.5 }} />
-      ) : null}
-
-      {/* Browse mode (/home): grades/notes live below the module list. A
-          divider only when there's a module list above them to separate from. */}
-      {browse && (gradesEntry || notesEntry) ? (
-        <>
-          {modules.length > 0 ? (
-            <Box sx={{ borderTop: "1px solid", borderColor: "divider", mx: 1.5, mt: 1, mb: 1.5 }} />
-          ) : null}
-          {gradesEntry}
-          {notesEntry}
-        </>
       ) : null}
     </Box>
   );

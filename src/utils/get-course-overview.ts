@@ -69,10 +69,6 @@ export interface CourseOverviewData {
   enrolled: boolean;
   favorited: boolean;
   resumeLessonId: string | null;
-  /** The module holding `resumeLessonId` — lets "Continue learning"/"Preview"
-   * (D-222) land `/home` on the in-progress module instead of always the
-   * first one. */
-  resumeModuleId: string | null;
   /** Present only when the viewer is enrolled. */
   progress: CourseProgress | null;
   /**
@@ -294,8 +290,6 @@ async function _getCourseOverviewData(
     enrolled,
     favorited: course.favorites.length > 0,
     resumeLessonId,
-    resumeModuleId:
-      course.modules.find((m) => m.lessons.some((l) => l.id === resumeLessonId))?.id ?? null,
     progress,
     canUnenroll,
     modules: course.modules,

@@ -97,8 +97,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     content = await readLessonContent(data.course.id, current.lesson.id);
   }
 
-  // Viewing settings + owner-tier skin + background-customization gate, shared
-  // with /home so both surfaces render identical chrome (see player-chrome.ts).
+  // Viewing settings + owner-tier skin + background-customization gate
+  // (see player-chrome.ts).
   const { skinId, initialSettings, resetDefaults, canCustomizeBg } = await resolvePlayerChrome(
     data.course.id,
     data.course.ownerId,
@@ -131,7 +131,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
             courseSlug={slug}
             courseTitle={data.course.title}
             preview={preview}
-            backHref={`/courses/${slug}/home`}
+            backHref={`/courses/${slug}`}
           />
         }
         pane={

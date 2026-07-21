@@ -130,7 +130,6 @@ export default function CourseOverview({
                 isTeacher={viewerRole === "teacher"}
                 enrolled={data.enrolled}
                 isOwnerOrAdmin={data.isOwnerOrAdmin}
-                resumeModuleId={data.resumeModuleId}
                 progressPercent={data.progress?.percent ?? null}
                 canUnenroll={data.canUnenroll}
               />
