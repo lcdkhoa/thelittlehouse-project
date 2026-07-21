@@ -1,0 +1,198 @@
+"use client";
+
+import { Box, IconButton, Stack, Typography } from "@mui/material";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useMemo, useState } from "react";
+import { ExternalLinkIcon, FileIcon, StickyNoteIcon, TextIcon, XIcon } from "@/components/icons";
+import { useTranslation } from "@/contexts/LocaleContext";
+import type { PlayerControls } from "./VideoLessonPlayer";
+import NoteCard from "./notes/NoteCard";
+import type { LessonNoteDto } from "./notes/useLessonNotes";
+
+type TabKey = "notes" | "transcript" | "files";
+
+/**
+ * The course player's right side rail (D-221/D-222). A vertical icon strip + a
+ * panel that can collapse down to just the strip (Coursera-style close/reopen,
+ * D-222) — the strip's own tab buttons reopen it. Notes are available for
+ * EVERY lesson type; the "Save note" trigger + dialog live in `LessonPane`
+ * next to the content title (D-222), not here — this panel only lists/edits/
+ * deletes. Transcript/Files are placeholders that will render per lesson type
+ * later. Desktop-only; on mobile the rail's "My notes" link still opens the
+ * full-page notes view.
+ */
+export default function LessonSideRail({
+  notes,
+  onUpdate,
+  onDelete,
+  controls,
+}: {
+  notes: LessonNoteDto[];
+  onUpdate: (id: string, patch: { body?: string }) => void;
+  onDelete: (id: string) => void;
+  /** Playback controls (video/audio) — enables seeking to a note's timestamp. */
+  controls: PlayerControls | null;
+}) {
+  const { t } = useTranslation();
+  const pathname = usePathname();
+  const [tab, setTab] = useState<TabKey>("notes");
+  const [open, setOpen] = useState(true);
+
+  // Newest first; a note on this lesson keeps its timestamp chip (seek in place).
+  const sorted = useMemo(
+    () => [...notes].sort((a, b) => (b.createdAt < a.createdAt ? -1 : 1)),
+    [notes],
+  );
+
+  const TABS: { key: TabKey; label: string; icon: React.ReactNode; ready: boolean }[] = [
+    { key: "transcript", label: t("courses.notes.transcript"), icon: <TextIcon size={20} />, ready: false },
+    { key: "notes", label: t("courses.notes.fabLabel"), icon: <StickyNoteIcon size={20} />, ready: true },
+    { key: "files", label: t("courses.notes.files"), icon: <FileIcon size={20} />, ready: false },
+  ];
+
+  return (
+    <Box
+      component="aside"
+      sx={{
+        display: { xs: "none", md: "grid" },
+        gridTemplateColumns: open ? "1fr 64px" : "64px",
+        width: open ? 356 : 64,
+        flexShrink: 0,
+        borderLeft: "1px solid",
+        borderColor: "divider",
+        bgcolor: "background.paper",
+        minHeight: 0,
+      }}
+    >
+      {/* Panel */}
+      {open ? (
+        <Box sx={{ overflowY: "auto", p: 2 }}>
+          {tab === "notes" ? (
+            <>
+              <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", mb: 0.5 }}>
+                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                  {t("courses.notes.fabLabel")}
+                </Typography>
+                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                  <Box
+                    component={Link}
+                    href={`${pathname}?view=notes`}
+                    sx={{
+                      fontSize: 12.5,
+                      fontWeight: 600,
+                      color: "primary.main",
+                      textDecoration: "none",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 0.5,
+                      "&:hover": { textDecoration: "underline" },
+                    }}
+                  >
+                    {t("courses.notes.viewAllNotes")}
+                    <ExternalLinkIcon size={13} />
+                  </Box>
+                  <IconButton
+                    size="small"
+                    aria-label={t("common.close")}
+                    onClick={() => setOpen(false)}
+                  >
+                    <XIcon size={16} />
+                  </IconButton>
+                </Stack>
+              </Stack>
+
+              {sorted.length > 0 ? (
+                <Stack sx={{ gap: 1 }}>
+                  {sorted.map((note) => (
+                    <NoteCard
+                      key={note.id}
+                      note={note}
+                      onSeek={controls ? (sec) => controls.seekTo(sec) : undefined}
+                      onSave={(id, b) => onUpdate(id, { body: b })}
+                      onDelete={onDelete}
+                    />
+                  ))}
+                </Stack>
+              ) : (
+                <Box sx={{ textAlign: "center", color: "text.secondary", py: 4, px: 1 }}>
+                  <StickyNoteIcon size={40} sx={{ color: "text.disabled", mb: 1 }} />
+                  <Typography variant="body2" sx={{ maxWidth: "24ch", mx: "auto" }}>
+                    {t("courses.notes.sidebarEmpty")}
+                  </Typography>
+                </Box>
+              )}
+            </>
+          ) : (
+            <Box sx={{ textAlign: "center", color: "text.secondary", py: 5, px: 1 }}>
+              <Stack direction="row" sx={{ justifyContent: "flex-end", mb: 1 }}>
+                <IconButton
+                  size="small"
+                  aria-label={t("common.close")}
+                  onClick={() => setOpen(false)}
+                >
+                  <XIcon size={16} />
+                </IconButton>
+              </Stack>
+              <Typography variant="h6" sx={{ fontSize: "1rem", color: "text.primary", mb: 1 }}>
+                {tab === "transcript" ? t("courses.notes.transcript") : t("courses.notes.files")}
+              </Typography>
+              <Typography variant="body2">{t("courses.notes.perLessonType")}</Typography>
+            </Box>
+          )}
+        </Box>
+      ) : null}
+
+      {/* Icon strip — also reopens the panel when it's collapsed. */}
+      <Stack
+        sx={{
+          borderLeft: "1px solid",
+          borderColor: "divider",
+          alignItems: "center",
+          gap: 0.5,
+          py: 1.5,
+        }}
+      >
+        {TABS.map((it) => {
+          const selected = open && tab === it.key;
+          return (
+            <Box
+              key={it.key}
+              component="button"
+              type="button"
+              disabled={!it.ready}
+              aria-pressed={selected}
+              aria-label={it.label}
+              onClick={() => {
+                if (!it.ready) return;
+                setTab(it.key);
+                setOpen(true);
+              }}
+              sx={{
+                width: 52,
+                border: 0,
+                background: selected ? "action.selected" : "transparent",
+                bgcolor: selected ? "primary.50" : "transparent",
+                color: selected ? "primary.main" : "text.secondary",
+                borderRadius: "12px",
+                py: 1,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 0.5,
+                cursor: it.ready ? "pointer" : "not-allowed",
+                opacity: it.ready ? 1 : 0.45,
+                "&:hover": it.ready ? { bgcolor: "action.hover" } : undefined,
+              }}
+            >
+              {it.icon}
+              <Typography component="span" sx={{ fontSize: 10.5, fontWeight: 600, lineHeight: 1.1 }}>
+                {it.label}
+              </Typography>
+            </Box>
+          );
+        })}
+      </Stack>
+    </Box>
+  );
+}

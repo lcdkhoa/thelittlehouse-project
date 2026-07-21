@@ -44,6 +44,7 @@ function overview(overrides: Partial<OverviewData> = {}): OverviewData {
     enrolled: false,
     favorited: false,
     resumeLessonId: null,
+    resumeModuleId: null,
     progress: null,
     canUnenroll: false,
     modules: [],

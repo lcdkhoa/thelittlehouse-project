@@ -977,13 +977,21 @@ export default function VideoLessonPlayer({
   // null) and guests keep the plain "continue" flow.
   const gradedCheckpoint = !!activeQ && required && isAuthenticated && activeQ.atSeconds != null;
 
+  // "Xem lại video" is safe on ANY timestamped checkpoint — it only rewinds and
+  // re-opens the question. Tying it to `gradedCheckpoint` hid it on ungraded
+  // checkpoints (non-required / teacher preview / guest), stranding a learner who
+  // forgot the segment (the fill-blank-in-preview bug). Show it whenever there's
+  // a mid-video moment to rewind to; end-of-video questions (atSeconds null) have
+  // none, so they keep the plain continue flow.
+  const canRewatch = !!activeQ && activeQ.atSeconds != null;
+
   // "Xem lại video": close the dialog and rewind a bit before the checkpoint
   // so the learner can re-watch the segment. The question stays unanswered, so
   // the tick re-opens it when playback reaches its timestamp again.
   const rewatchCheckpoint = () => {
     const q = activeQRef.current;
-    /* v8 ignore next -- the "Rewatch" button only renders for a
-       gradedCheckpoint, which already requires activeQ.atSeconds != null. */
+    /* v8 ignore next -- the "Rewatch" button only renders when canRewatch is
+       true, which already requires activeQ.atSeconds != null. */
     if (!q || q.atSeconds == null) return;
     setAnswers((prev) => {
       const updated = { ...prev, [q.id]: [] };
@@ -1190,7 +1198,7 @@ export default function VideoLessonPlayer({
         showClose={false}
         footer={
           <>
-            {gradedCheckpoint ? (
+            {canRewatch ? (
               <ModernButton
                 buttonVariant="secondary"
                 disabled={submitting}

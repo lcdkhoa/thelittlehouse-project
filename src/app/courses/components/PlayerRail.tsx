@@ -19,13 +19,17 @@ import {
 import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
+import { tokens } from "@/styles/color";
 import type { PlayerModule } from "@/utils/get-course-player";
 
 /**
  * Left rail: collapsible module tree with per-module progress, per-lesson
  * status and an explicit lock state (password / schedule window). Fully
  * completed modules start collapsed; the module holding the current lesson
- * always starts open.
+ * (or `activeModuleId`) always starts open. Shared by `/learn` (lesson player)
+ * and `/home` (Coursera-style material browser, D-221/D-222/D-223) — the two
+ * contexts differ only via `backHref`/`backLabel`, `activeModuleId` and the
+ * `browse` flag (see below).
  */
 export default function PlayerRail({
   modules,
@@ -37,6 +41,10 @@ export default function PlayerRail({
   gradesActive = false,
   showNotes = false,
   notesActive = false,
+  backHref = "/courses",
+  backLabel,
+  activeModuleId = null,
+  browse = false,
 }: {
   modules: PlayerModule[];
   currentLessonId: string | null;
@@ -49,6 +57,25 @@ export default function PlayerRail({
   /** Show the "My notes" entry (D-145 — same audience as grades). */
   showNotes?: boolean;
   notesActive?: boolean;
+  /** Where the top "back" arrow goes. Defaults to the course catalog. */
+  backHref?: string;
+  /** Label for the back arrow. Defaults to `courses.player.backToCourses`. */
+  backLabel?: string;
+  /**
+   * Module to highlight even without a current lesson (D-222, /home's browse
+   * mode). Ignored on /learn (no module is "active" there outside of holding
+   * the current lesson).
+   */
+  activeModuleId?: string | null;
+  /**
+   * Browse mode (D-222/D-223, /home): the rail is a pure module navigator — a
+   * "Course Material" section header, module TITLES only (no per-module
+   * count/progress/lock detail, no expandable lesson children, no chevron;
+   * titles rendered in the brand color), and the grades/notes nav entries
+   * move BELOW the module list. `/learn` never sets this, so its rail (an
+   * expandable lesson tree) is unchanged.
+   */
+  browse?: boolean;
 }) {
   const { t } = useTranslation();
   // Preserve preview mode when navigating between lessons so the visit isn't
@@ -56,18 +83,80 @@ export default function PlayerRail({
   const previewSuffix = preview ? "&preview=1" : "";
 
   // Collapse state, keyed by module id. Initial: completed modules collapsed,
-  // except the one holding the current lesson.
+  // except the one holding the current lesson or matching activeModuleId.
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
     for (const mod of modules) {
       const total = mod.lessons.length;
       const done = mod.lessons.filter((l) => l.status === "COMPLETED").length;
       const holdsCurrent = mod.lessons.some((l) => l.id === currentLessonId);
-      init[mod.id] = total > 0 && done === total && !holdsCurrent;
+      init[mod.id] = total > 0 && done === total && !holdsCurrent && mod.id !== activeModuleId;
     }
     return init;
   });
   const toggle = (id: string) => setCollapsed((prev) => ({ ...prev, [id]: !prev[id] }));
+  // /learn's rail points back to the course's /home (Ghi chú/Điểm live there
+  // now, D-222); /home's own rail (default backHref) still points to the full
+  // course catalog.
+  const resolvedBackLabel =
+    backLabel ??
+    (backHref === "/courses"
+      ? t("courses.player.backToCourses")
+      : t("courses.player.backToCourseHome"));
+
+  // Grades / notes nav entries, extracted so browse mode (/home) can render
+  // them BELOW the module list while /learn keeps them above.
+  const gradesEntry = showGrades ? (
+    <Box
+      component={Link}
+      href={`/courses/${courseSlug}/learn?view=grades`}
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1.25,
+        mx: 1.5,
+        mb: 1,
+        px: 1,
+        py: 1,
+        borderRadius: 1.5,
+        textDecoration: "none",
+        color: gradesActive ? "primary.main" : "text.primary",
+        bgcolor: gradesActive ? "action.selected" : "transparent",
+        "&:hover": { bgcolor: "action.hover" },
+      }}
+    >
+      <RailIconTile icon={<ClipboardCheckIcon size={18} />} palette="warning" />
+      <Typography variant="body2" sx={{ fontWeight: gradesActive ? 700 : 500 }}>
+        {t("courses.grades.title")}
+      </Typography>
+    </Box>
+  ) : null;
+
+  const notesEntry = showNotes ? (
+    <Box
+      component={Link}
+      href={`/courses/${courseSlug}/learn?view=notes`}
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 1.25,
+        mx: 1.5,
+        mb: 1,
+        px: 1,
+        py: 1,
+        borderRadius: 1.5,
+        textDecoration: "none",
+        color: notesActive ? "primary.main" : "text.primary",
+        bgcolor: notesActive ? "action.selected" : "transparent",
+        "&:hover": { bgcolor: "action.hover" },
+      }}
+    >
+      <RailIconTile icon={<PencilIcon size={18} />} palette="secondary" />
+      <Typography variant="body2" sx={{ fontWeight: notesActive ? 700 : 500 }}>
+        {t("courses.notes.title")}
+      </Typography>
+    </Box>
+  ) : null;
 
   return (
     <Box
@@ -84,7 +173,7 @@ export default function PlayerRail({
     >
       <Box
         component={Link}
-        href="/courses"
+        href={backHref}
         sx={{
           display: "inline-flex",
           alignItems: "center",
@@ -98,7 +187,7 @@ export default function PlayerRail({
       >
         <ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />
         <Typography variant="body2" sx={{ fontWeight: 500 }}>
-          {t("courses.player.backToCourses")}
+          {resolvedBackLabel}
         </Typography>
       </Box>
 
@@ -106,56 +195,26 @@ export default function PlayerRail({
         {courseTitle}
       </Typography>
 
-      {showGrades ? (
-        <Box
-          component={Link}
-          href={`/courses/${courseSlug}/learn?view=grades`}
+      {/* /learn: grades/notes above the tree. /home (browse): a "Course
+          Material" section header instead; the nav entries move below. */}
+      {!browse ? gradesEntry : null}
+      {!browse ? notesEntry : null}
+      {browse ? (
+        <Typography
+          variant="caption"
           sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1.25,
-            mx: 1.5,
-            mb: 1,
-            px: 1,
-            py: 1,
-            borderRadius: 1.5,
-            textDecoration: "none",
-            color: gradesActive ? "primary.main" : "text.primary",
-            bgcolor: gradesActive ? "action.selected" : "transparent",
-            "&:hover": { bgcolor: "action.hover" },
+            display: "block",
+            px: 2.5,
+            pt: 1,
+            pb: 0.5,
+            fontWeight: 800,
+            letterSpacing: "0.09em",
+            textTransform: "uppercase",
+            color: "text.secondary",
           }}
         >
-          <ClipboardCheckIcon size={20} />
-          <Typography variant="body2" sx={{ fontWeight: gradesActive ? 700 : 500 }}>
-            {t("courses.grades.title")}
-          </Typography>
-        </Box>
-      ) : null}
-
-      {showNotes ? (
-        <Box
-          component={Link}
-          href={`/courses/${courseSlug}/learn?view=notes`}
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1.25,
-            mx: 1.5,
-            mb: 1,
-            px: 1,
-            py: 1,
-            borderRadius: 1.5,
-            textDecoration: "none",
-            color: notesActive ? "primary.main" : "text.primary",
-            bgcolor: notesActive ? "action.selected" : "transparent",
-            "&:hover": { bgcolor: "action.hover" },
-          }}
-        >
-          <PencilIcon size={20} />
-          <Typography variant="body2" sx={{ fontWeight: notesActive ? 700 : 500 }}>
-            {t("courses.notes.title")}
-          </Typography>
-        </Box>
+          {t("courses.home.courseMaterial")}
+        </Typography>
       ) : null}
 
       {modules.map((mod, i) => {
@@ -163,20 +222,34 @@ export default function PlayerRail({
         const done = mod.lessons.filter((l) => l.status === "COMPLETED").length;
         const percent = total > 0 ? Math.round((done / total) * 100) : 0;
         const isCollapsed = !!collapsed[mod.id];
+        const isActiveModule = mod.id === activeModuleId;
+        // Browse mode turns the header into a link to ?module= (built here so
+        // no function prop has to cross the server→client boundary, D-223).
+        const moduleHref = browse ? `/courses/${courseSlug}/home?module=${mod.id}` : undefined;
 
         return (
           <Box key={mod.id} sx={{ mb: 1 }}>
-            {/* Module header — a real button: toggles collapse, shows progress + lock. */}
+            {/* Module header: a collapse toggle on /learn; a navigable link to
+                the module (D-222, /home) when `getModuleHref` is provided. */}
             <Box
-              component="button"
-              type="button"
+              component={moduleHref ? Link : "button"}
+              {...(moduleHref
+                ? { href: moduleHref }
+                : { type: "button", onClick: () => toggle(mod.id) })}
               aria-expanded={!isCollapsed}
-              onClick={() => toggle(mod.id)}
+              aria-current={moduleHref && isActiveModule ? "page" : undefined}
               sx={{
+                display: "block",
                 width: "100%",
                 textAlign: "left",
+                textDecoration: "none",
                 border: 0,
+                // Browse mode marks the active module with a left accent bar
+                // (reserved on every row so active/inactive don't shift).
+                borderLeft: browse ? "3px solid" : 0,
+                borderColor: browse && isActiveModule ? "primary.main" : "transparent",
                 background: "transparent",
+                bgcolor: isActiveModule ? "action.selected" : "transparent",
                 cursor: "pointer",
                 px: 2.5,
                 py: 1,
@@ -191,18 +264,31 @@ export default function PlayerRail({
                 />
                 <Typography
                   variant="caption"
-                  sx={{ color: "text.primary", fontWeight: 700, flex: 1, lineHeight: 1.3 }}
+                  sx={{
+                    // Browse mode (/home): titles carry the brand color; /learn
+                    // keeps the neutral tree treatment.
+                    color: browse
+                      ? isActiveModule
+                        ? "primary.dark"
+                        : "primary.main"
+                      : isActiveModule
+                        ? "primary.main"
+                        : "text.primary",
+                    fontWeight: browse && isActiveModule ? 800 : 700,
+                    flex: 1,
+                    lineHeight: 1.3,
+                  }}
                 >
                   {mod.title}
                 </Typography>
-                {mod.lock.locked ? (
+                {!browse && mod.lock.locked ? (
                   mod.lock.reasons.includes("password") ? (
                     <KeyIcon size={15} sx={{ color: "warning.dark" }} />
                   ) : (
                     <LockIcon size={15} sx={{ color: "text.secondary" }} />
                   )
                 ) : null}
-                {total > 0 ? (
+                {!browse && total > 0 ? (
                   <Typography
                     variant="caption"
                     sx={{
@@ -214,17 +300,19 @@ export default function PlayerRail({
                     {done}/{total}
                   </Typography>
                 ) : null}
-                <ChevronIcon
-                  size={18}
-                  sx={{
-                    color: "text.secondary",
-                    transition: "transform 160ms",
-                    transform: isCollapsed ? "rotate(-90deg)" : "none",
-                    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-                  }}
-                />
+                {!browse ? (
+                  <ChevronIcon
+                    size={18}
+                    sx={{
+                      color: "text.secondary",
+                      transition: "transform 160ms",
+                      transform: isCollapsed ? "rotate(-90deg)" : "none",
+                      "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+                    }}
+                  />
+                ) : null}
               </Stack>
-              {total > 0 && !mod.lock.locked ? (
+              {!browse && total > 0 && !mod.lock.locked ? (
                 <LinearProgress
                   variant="determinate"
                   value={percent}
@@ -239,7 +327,7 @@ export default function PlayerRail({
                 />
               ) : null}
               {/* Lock detail: why + when. */}
-              {mod.lock.locked ? (
+              {!browse && mod.lock.locked ? (
                 <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mt: 0.5, ml: "32px" }}>
                   {mod.lock.reasons.includes("schedule_before") && mod.lock.availableFrom ? (
                     <>
@@ -268,7 +356,7 @@ export default function PlayerRail({
               ) : null}
             </Box>
 
-            {!isCollapsed ? (
+            {!browse && !isCollapsed ? (
               <Stack>
                 {mod.groups.map((group, gi) => (
                   <Box key={group.id ?? `ungrouped-${gi}`}>
@@ -371,6 +459,46 @@ export default function PlayerRail({
       {modules.length === 0 ? (
         <ModernChip tone="neutral" label={t("courses.player.noContent")} sx={{ mx: 2.5 }} />
       ) : null}
+
+      {/* Browse mode (/home): grades/notes live below the module list. A
+          divider only when there's a module list above them to separate from. */}
+      {browse && (gradesEntry || notesEntry) ? (
+        <>
+          {modules.length > 0 ? (
+            <Box sx={{ borderTop: "1px solid", borderColor: "divider", mx: 1.5, mt: 1, mb: 1.5 }} />
+          ) : null}
+          {gradesEntry}
+          {notesEntry}
+        </>
+      ) : null}
+    </Box>
+  );
+}
+
+/** A tinted icon square for rail nav entries — same treatment as the course
+ * overview stat card (`Stat` in `src/components/StatStrip/index.tsx`), reused
+ * here instead of a bare icon (D-222). */
+function RailIconTile({
+  icon,
+  palette,
+}: {
+  icon: React.ReactNode;
+  palette: "primary" | "secondary" | "success" | "error" | "warning" | "info";
+}) {
+  return (
+    <Box
+      sx={(theme) => ({
+        width: 32,
+        height: 32,
+        flexShrink: 0,
+        borderRadius: `${tokens.radius.sm}px`,
+        display: "grid",
+        placeItems: "center",
+        bgcolor: `rgba(${(theme.vars || theme).palette[palette].mainChannel} / 0.12)`,
+        color: `${palette}.main`,
+      })}
+    >
+      {icon}
     </Box>
   );
 }

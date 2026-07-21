@@ -11,15 +11,19 @@ import {
   DownloadIcon,
   LockIcon,
   MedalIcon,
+  StickyNoteIcon,
 } from "@/components/icons";
 import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernAlert from "@/components/ModernAlert";
+import ModernDialog from "@/components/ModernDialog";
+import ModernTextField from "@/components/ModernTextField";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { CONTENT_WIDTH_PX } from "@/lib/course-settings";
+import { formatTimestamp } from "@/utils/format-timestamp";
 import {
   completionRequirementHint,
   effectiveThreshold,
@@ -30,10 +34,9 @@ import ModernSnackbar from "@/components/ModernSnackbar";
 import AssignmentSubmit from "./AssignmentSubmit";
 import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
-import LessonNotesSection from "./notes/LessonNotesSection";
+import LessonSideRail from "./LessonSideRail";
 import ReadingAnnotator from "./notes/ReadingAnnotator";
 import { useLessonNotes } from "./notes/useLessonNotes";
-import VideoNoteComposer from "./notes/VideoNoteComposer";
 import QuizRunner from "./QuizRunner";
 import UnlockForm from "./UnlockForm";
 import VideoLessonPlayer, { type PlayerControls } from "./VideoLessonPlayer";
@@ -114,6 +117,34 @@ export default function LessonPane({
   // Playback controls handed up by VideoLessonPlayer for timestamped notes.
   const [videoControls, setVideoControls] = useState<PlayerControls | null>(null);
   const handleControllerReady = useCallback((c: PlayerControls | null) => setVideoControls(c), []);
+
+  // "Save note" trigger + dialog live next to the content title (D-222), not in
+  // the side rail — `at` is the captured timestamp (media lessons) or null.
+  const hasMedia = lesson?.type === "VIDEO" || lesson?.type === "AUDIO";
+  const [noteDialogOpen, setNoteDialogOpen] = useState(false);
+  const [noteAt, setNoteAt] = useState<number | null>(null);
+  const [noteBody, setNoteBody] = useState("");
+  const [savingNote, setSavingNote] = useState(false);
+  const openNoteDialog = useCallback(() => {
+    if (hasMedia && videoControls) {
+      videoControls.pause();
+      setNoteAt(Math.floor(videoControls.getTime()));
+    } else {
+      setNoteAt(null);
+    }
+    setNoteBody("");
+    setNoteDialogOpen(true);
+  }, [hasMedia, videoControls]);
+  const saveNote = async () => {
+    const text = noteBody.trim();
+    if (!text) return;
+    setSavingNote(true);
+    const created = await createNote(
+      noteAt != null ? { body: text, timestampSec: noteAt } : { body: text },
+    );
+    setSavingNote(false);
+    if (created) setNoteDialogOpen(false);
+  };
 
   // Stable identity so the video player's setup effect never tears down just
   // because this callback was recreated on a parent re-render.
@@ -240,11 +271,15 @@ export default function LessonPane({
         );
 
   return (
-    <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+    <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "row" }}>
+      {/* Main column: scrollable content + pinned prev/next footer. The right side
+          rail (notes) sits beside it (D-221). */}
+      <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {/* Scrollable content — only this area scrolls, so the nav bar below stays
           pinned regardless of content length. */}
       <Box
         ref={scrollRef}
+        data-testid="lesson-scroll"
         onScroll={handleScroll}
         sx={{ flex: 1, minHeight: 0, overflowY: "auto", ...bgSx }}
       >
@@ -270,27 +305,43 @@ export default function LessonPane({
             </ModernAlert>
           ) : null}
           {/* Editorial eyebrow — lesson type identity above a display-font title. */}
-          <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
-            <LessonTypeIcon
-              type={lesson.type as LessonType}
-              tile={false}
-              size={18}
-              sx={{ color: "primary.main" }}
-            />
-            <Typography
-              component="span"
-              variant="caption"
-              sx={{
-                fontWeight: 800,
-                letterSpacing: "0.09em",
-                textTransform: "uppercase",
-                color: "primary.main",
-              }}
-            >
-              {labelForType(lesson.type, t)}
-            </Typography>
-            {lesson.optional ? (
-              <ModernChip tone="neutral" label={t("courses.player.optional")} />
+          <Stack
+            direction="row"
+            sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1 }}
+          >
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+              <LessonTypeIcon
+                type={lesson.type as LessonType}
+                tile={false}
+                size={18}
+                sx={{ color: "primary.main" }}
+              />
+              <Typography
+                component="span"
+                variant="caption"
+                sx={{
+                  fontWeight: 800,
+                  letterSpacing: "0.09em",
+                  textTransform: "uppercase",
+                  color: "primary.main",
+                }}
+              >
+                {labelForType(lesson.type, t)}
+              </Typography>
+              {lesson.optional ? (
+                <ModernChip tone="neutral" label={t("courses.player.optional")} />
+              ) : null}
+            </Stack>
+            {notesEnabled ? (
+              <ModernButton
+                buttonVariant="ghost"
+                size="small"
+                startIcon={<StickyNoteIcon size={16} />}
+                onClick={openNoteDialog}
+                sx={{ flexShrink: 0 }}
+              >
+                {t("courses.notes.saveNote")}
+              </ModernButton>
             ) : null}
           </Stack>
           <Typography
@@ -403,29 +454,16 @@ export default function LessonPane({
                 bodyRef={bodyRef}
                 status={lesson.status}
                 durationMinutes={lesson.estimatedMinutes}
+                nextHref={nextHref}
                 t={t}
               />
+              {/* Highlight-in-text capture stays anchored to the reading body;
+                  the notes it creates now surface in the right side rail (D-221),
+                  not an inline list. */}
               {notesEnabled && (lesson.type === "READING" || lesson.type === "ASSIGNMENT") ? (
                 <ReadingAnnotator
                   key={lesson.id}
                   containerRef={bodyRef}
-                  notes={notes}
-                  onCreate={createNote}
-                  onUpdate={(id, patch) => void updateNote(id, patch)}
-                  onDelete={(id) => void removeNote(id)}
-                />
-              ) : null}
-              {notesEnabled && (lesson.type === "VIDEO" || lesson.type === "AUDIO") ? (
-                <VideoNoteComposer
-                  controls={videoControls}
-                  notes={notes}
-                  onCreate={createNote}
-                  onUpdate={(id, patch) => void updateNote(id, patch)}
-                  onDelete={(id) => void removeNote(id)}
-                />
-              ) : null}
-              {notesEnabled ? (
-                <LessonNotesSection
                   notes={notes}
                   onCreate={createNote}
                   onUpdate={(id, patch) => void updateNote(id, patch)}
@@ -536,14 +574,66 @@ export default function LessonPane({
           </Fab>
         </Tooltip>
       </Zoom>
-      <ModernSnackbar
-        open={!!notesError}
-        severity="error"
-        message={
-          notesError === "limit" ? t("courses.notes.limitReached") : t("courses.notes.saveError")
+        <ModernSnackbar
+          open={!!notesError}
+          severity="error"
+          message={
+            notesError === "limit" ? t("courses.notes.limitReached") : t("courses.notes.saveError")
+          }
+          onClose={clearNotesError}
+        />
+      </Box>
+
+      {/* Right side rail — Notes for every lesson type (D-221). Desktop-only;
+          mobile keeps the rail's full-page "My notes" link. */}
+      {notesEnabled && lesson && !module.lock.locked ? (
+        <LessonSideRail
+          notes={notes}
+          onUpdate={(id, patch) => void updateNote(id, patch)}
+          onDelete={(id) => void removeNote(id)}
+          controls={videoControls}
+        />
+      ) : null}
+
+      {/* "Save note" dialog — trigger sits next to the content title above
+          (D-222), not in the side rail. */}
+      <ModernDialog
+        open={noteDialogOpen}
+        onClose={() => setNoteDialogOpen(false)}
+        showClose
+        icon={<StickyNoteIcon size={20} sx={{ color: "primary.main" }} />}
+        title={t("courses.notes.quickNoteTitle")}
+        footer={
+          <>
+            <ModernButton buttonVariant="ghost" onClick={() => setNoteDialogOpen(false)}>
+              {t("common.cancel")}
+            </ModernButton>
+            <ModernButton disabled={savingNote || !noteBody.trim()} onClick={saveNote}>
+              {t("courses.notes.saveNote")}
+            </ModernButton>
+          </>
         }
-        onClose={clearNotesError}
-      />
+      >
+        {noteAt != null ? (
+          <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1.5 }}>
+            <ModernChip tone="info" label={formatTimestamp(noteAt)} />
+            <Typography variant="body2" color="text.secondary">
+              {t("courses.notes.videoNoteAt")}
+            </Typography>
+          </Stack>
+        ) : null}
+        <ModernTextField
+          autoFocus
+          multiline
+          minRows={3}
+          maxRows={8}
+          fullWidth
+          value={noteBody}
+          onChange={(e) => setNoteBody(e.target.value)}
+          placeholder={t("courses.notes.notePlaceholder")}
+          slotProps={{ htmlInput: { maxLength: 4000 } }}
+        />
+      </ModernDialog>
     </Box>
   );
 }
@@ -570,6 +660,7 @@ function LessonBody({
   bodyRef,
   status,
   durationMinutes,
+  nextHref,
   t,
 }: {
   type: string;
@@ -594,6 +685,8 @@ function LessonBody({
   bodyRef?: React.RefObject<HTMLDivElement | null>;
   status?: string;
   durationMinutes?: number | null;
+  /** Next-lesson link for the completed-quiz "keep going" CTA (D-220). */
+  nextHref?: string | null;
   t: TFn;
 }) {
   if (type === "VIDEO") {
@@ -654,6 +747,7 @@ function LessonBody({
         preview={preview}
         status={status}
         durationMinutes={durationMinutes}
+        nextHref={nextHref}
       />
     );
   }

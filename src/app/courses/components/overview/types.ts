@@ -61,6 +61,9 @@ export interface OverviewData {
   enrolled: boolean;
   favorited: boolean;
   resumeLessonId: string | null;
+  /** The module holding `resumeLessonId` (D-222) — lets EnrollCta's "Continue
+   * learning"/"Xem thử" land `/home` on the in-progress module. */
+  resumeModuleId: string | null;
   progress: { total: number; completed: number; percent: number } | null;
   /** Server-computed: enrolled AND the course is not yet completed (D-151). */
   canUnenroll: boolean;

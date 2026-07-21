@@ -1,14 +1,17 @@
 "use client";
 
-import { Box, CircularProgress, Collapse, Paper, Stack, Typography } from "@mui/material";
+import { Box, CircularProgress, Paper, Stack, Typography } from "@mui/material";
+import Link from "next/link";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { ClockIcon, MedalIcon, InfoIcon } from "@/components/icons";
 import { encodeChartAnswerPart } from "@/lib/chart-question";
+import QuizConfetti from "./QuizConfetti";
 import QuizQuestionItem, {
   initialChartParts,
   publicChart,
   unansweredKey,
+  type QResult,
   type Question,
   type SubmitResult,
 } from "./QuizQuestionItem";
@@ -40,6 +43,17 @@ interface Quiz {
     score: number | null;
     completedAt: string | null;
   } | null;
+  // Attempt history for the completed-quiz review card (D-220).
+  attemptsCount?: number;
+  bestScore?: number | null;
+  lastAttempt?: {
+    id: string;
+    score: number | null;
+    passed: boolean | null;
+    createdAt: string;
+    answers: Record<string, string[]>;
+    results: QResult[];
+  } | null;
 }
 export default function QuizRunner({
   lessonId,
@@ -47,12 +61,15 @@ export default function QuizRunner({
   preview,
   status,
   durationMinutes,
+  nextHref,
 }: {
   lessonId: string;
   isAuthenticated: boolean;
   preview: boolean;
   status?: string;
   durationMinutes?: number | null;
+  /** Link to the next lesson for the completed-quiz "keep going" CTA (D-220). */
+  nextHref?: string | null;
 }) {
   const router = useRouter();
   const { t } = useTranslation();
@@ -68,6 +85,10 @@ export default function QuizRunner({
   const [result, setResult] = useState<SubmitResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Completed-quiz review card (D-220). `reviewing` reveals the per-question review;
+  // `celebrate` fires the confetti once, only on a fresh pass (never on reopen).
+  const [reviewing, setReviewing] = useState(false);
+  const [celebrate, setCelebrate] = useState(false);
 
   // ── Exam mode (Phase 12): timed/pooled/shuffled quizzes ──
   // The learner must `start` an attempt to draw the served question set; owner
@@ -291,6 +312,10 @@ export default function QuizRunner({
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
         setResult(json.data);
+        // A fresh submission carries full per-question results, so reveal the
+        // review inline right away and celebrate a pass (D-220).
+        setReviewing(true);
+        if (json.data.passed) setCelebrate(true);
         if (!preview) router.refresh(); // reflect completion in the rail/progress
       } catch (e) {
         setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
@@ -313,9 +338,32 @@ export default function QuizRunner({
   );
 
 
+  // Enter/leave the per-question review. On reopen the summary result carries no
+  // per-question detail (results: []), so hydrate it from the persisted last
+  // attempt (D-220); a fresh submission already has full results in state.
+  const toggleReview = () => {
+    if (reviewing) {
+      setReviewing(false);
+      return;
+    }
+    if ((!result || result.results.length === 0) && quiz?.lastAttempt) {
+      const la = quiz.lastAttempt;
+      setAnswers(la.answers);
+      setResult({
+        score: la.score ?? 0,
+        passed: !!la.passed,
+        passingScore: quiz.passingScore,
+        results: la.results,
+      });
+    }
+    setReviewing(true);
+  };
+
   const retake = () => {
     setResult(null);
     setAnswers({});
+    setReviewing(false);
+    setCelebrate(false);
     if (examMode) {
       // Reset the exam so the learner re-starts (draws a fresh served set + attempt).
       // Clear the shared timer too so the header countdown resets.
@@ -401,6 +449,12 @@ export default function QuizRunner({
   const displayQuestions = examMode ? (examServed ?? []) : quiz.questions;
   // Exam gate: a learner must start the attempt before seeing the served set.
   const showExamGate = examMode && !examServed && !result;
+  // Completed-quiz review card (D-220). With a result, the questions stay hidden
+  // behind the summary card until the learner opts into review; taking mode always
+  // shows them. Review is offered whenever per-question detail is available now (a
+  // fresh submit) or can be hydrated from the persisted last attempt.
+  const showQuestions = !result || reviewing;
+  const canReview = reviewing || (!!result && result.results.length > 0) || !!quiz.lastAttempt;
   // The timed-quiz blur overlay below only ever renders when isActive is true
   // (isActive && !isStarted), which — per the initTimer effect — requires a
   // truthy, non-exam `durationMinutes` (duration===0 forces isActive false;
@@ -451,82 +505,22 @@ export default function QuizRunner({
         </Paper>
       ) : null}
 
-      <Collapse in={!!result} timeout={400}>
-        {result && (
-          <Box
-            sx={{
-              p: 2.5,
-              borderRadius: "18px",
-              border: "1px solid",
-              borderColor: result.passed ? "success.main" : "warning.main",
-              background: (theme) => {
-                // The app only ever renders a single `cssVariables: true` MUI
-                // theme (createBrandTheme — D-157, light-only, no dark mode), so
-                // `theme.vars` is always present; the bare-`theme` fallback is
-                // unreachable in this app.
-                /* v8 ignore next -- theme.vars is always set (cssVariables theme) */
-                const p = (theme.vars || theme).palette;
-                const tone = result.passed ? p.success : p.warning;
-                return `linear-gradient(135deg, rgba(${tone.mainChannel} / 0.22), ${p.background.paper})`;
-              },
-              display: "flex",
-              flexDirection: { xs: "column", sm: "row" },
-              alignItems: { xs: "stretch", sm: "center" },
-              gap: 2,
-            }}
-          >
-            <Box
-              sx={{
-                display: "grid",
-                placeItems: "center",
-                width: 52,
-                height: 52,
-                borderRadius: "14px",
-                bgcolor: result.passed ? "success.main" : "warning.main",
-                color: result.passed ? "success.contrastText" : "warning.contrastText",
-                flexShrink: 0,
-              }}
-            >
-              {result.passed ? <MedalIcon size={28} /> : <InfoIcon size={28} />}
-            </Box>
-            <Box sx={{ flex: 1 }}>
-              <Typography
-                component="p"
-                sx={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
-                  color: result.passed ? "success.dark" : "warning.dark",
-                  mb: 0.25,
-                }}
-              >
-                {t("courses.quiz.yourScore")}
-              </Typography>
-              <Stack direction="row" sx={{ alignItems: "baseline", gap: 1, flexWrap: "wrap" }}>
-                <Typography
-                  component="span"
-                  sx={{
-                    fontFamily: "var(--font-display)",
-                    fontWeight: 700,
-                    fontSize: "2rem",
-                    lineHeight: 1,
-                    fontVariantNumeric: "tabular-nums",
-                    color: result.passed ? "success.dark" : "warning.dark",
-                  }}
-                >
-                  {result.score}%
-                </Typography>
-                <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                  {result.passed
-                    ? t("courses.quiz.passed")
-                    : t("courses.quiz.failed", { score: result.passingScore })}
-                </Typography>
-              </Stack>
-            </Box>
-          </Box>
-        )}
-      </Collapse>
+      {result ? (
+        <>
+          <QuizConfetti active={celebrate} onDone={() => setCelebrate(false)} />
+          <CompletedCard
+            result={result}
+            bestScore={quiz.bestScore ?? null}
+            attemptsCount={quiz.attemptsCount ?? 0}
+            canReview={canReview}
+            reviewing={reviewing}
+            onToggleReview={toggleReview}
+            onRetake={retake}
+            nextHref={nextHref ?? null}
+            t={t}
+          />
+        </>
+      ) : null}
 
       {isActive && isStarted && isExpired && !result && (
         <ModernAlert severity="warning">{t("courses.quiz.timeExpired")}</ModernAlert>
@@ -538,7 +532,7 @@ export default function QuizRunner({
         ref={proctor.containerRef}
         sx={{
           position: "relative",
-          display: showExamGate ? "none" : "block",
+          display: showExamGate || !showQuestions ? "none" : "block",
           ...(isActive && !isStarted
             ? {
                 // Fixed height so the "start" overlay (title + text + button)
@@ -647,32 +641,24 @@ export default function QuizRunner({
         />
       ) : null}
 
-      {!showExamGate ? (
+      {/* Taking mode: Submit lives at the bottom. Once there's a result, all
+          actions (review / retake / next) move into the summary card above. */}
+      {!showExamGate && !result ? (
         <Box>
-          {result ? (
+          <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
             <ModernButton
-              buttonVariant="secondary"
-              onClick={retake}
+              onClick={() => submit()}
+              disabled={submitting || !isAuthenticated || (isActive && !isStarted)}
               sx={{ width: { xs: "100%", sm: "auto" } }}
             >
-              {t("courses.quiz.retake")}
+              {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
             </ModernButton>
-          ) : (
-            <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
-              <ModernButton
-                onClick={() => submit()}
-                disabled={submitting || !isAuthenticated || (isActive && !isStarted)}
-                sx={{ width: { xs: "100%", sm: "auto" } }}
-              >
-                {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
-              </ModernButton>
-              {!preview && maxAttempts > 0 && maxAttempts < 999 && (
-                <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                  {t("courses.quiz.maxAttempts", { n: maxAttempts })}
-                </Typography>
-              )}
-            </Stack>
-          )}
+            {!preview && maxAttempts > 0 && maxAttempts < 999 && (
+              <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                {t("courses.quiz.maxAttempts", { n: maxAttempts })}
+              </Typography>
+            )}
+          </Stack>
         </Box>
       ) : null}
     </Stack>
@@ -680,6 +666,171 @@ export default function QuizRunner({
 }
 
 const EMPTY_ANSWERS: string[] = [];
+
+type TFn = (key: string, params?: Record<string, string | number>) => string;
+
+/**
+ * The completed-quiz summary card (D-220). Shown once a quiz has a result — a
+ * fresh submission or a reopened, already-completed lesson. Celebrates the score,
+ * surfaces best-score / attempts, and carries every post-result action (review,
+ * retake, next lesson) so the questions below can stay hidden until asked for.
+ */
+function CompletedCard({
+  result,
+  bestScore,
+  attemptsCount,
+  canReview,
+  reviewing,
+  onToggleReview,
+  onRetake,
+  nextHref,
+  t,
+}: {
+  result: SubmitResult;
+  bestScore: number | null;
+  attemptsCount: number;
+  canReview: boolean;
+  reviewing: boolean;
+  onToggleReview: () => void;
+  onRetake: () => void;
+  nextHref: string | null;
+  t: TFn;
+}) {
+  const passed = result.passed;
+  return (
+    <Box
+      sx={{
+        position: "relative",
+        overflow: "hidden",
+        p: { xs: 2.5, sm: 3 },
+        borderRadius: "20px",
+        border: "1px solid",
+        borderColor: passed ? "success.main" : "warning.main",
+        background: (theme) => {
+          /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+          const p = (theme.vars || theme).palette;
+          const tone = passed ? p.success : p.warning;
+          return `linear-gradient(135deg, rgba(${tone.mainChannel} / 0.20), ${p.background.paper} 70%)`;
+        },
+      }}
+    >
+      {/* Signature: a soft ring "burst" behind the medal — the one lively flourish,
+          decorative only. */}
+      <Box
+        aria-hidden
+        sx={{
+          position: "absolute",
+          top: -46,
+          right: -46,
+          width: 150,
+          height: 150,
+          borderRadius: "50%",
+          background: (theme) => {
+            /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+            const p = (theme.vars || theme).palette;
+            const tone = passed ? p.success : p.warning;
+            return `radial-gradient(circle, rgba(${tone.mainChannel} / 0.18), transparent 70%)`;
+          },
+          pointerEvents: "none",
+        }}
+      />
+
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        sx={{ alignItems: { xs: "stretch", sm: "center" }, gap: 2.5, position: "relative" }}
+      >
+        <Box
+          sx={{
+            display: "grid",
+            placeItems: "center",
+            width: 60,
+            height: 60,
+            borderRadius: "18px",
+            flexShrink: 0,
+            bgcolor: passed ? "success.main" : "warning.main",
+            color: passed ? "success.contrastText" : "warning.contrastText",
+          }}
+        >
+          {passed ? <MedalIcon size={32} /> : <InfoIcon size={32} />}
+        </Box>
+
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Typography
+            variant="h5"
+            sx={{ fontFamily: "var(--font-display)", mb: 0.25, lineHeight: 1.15 }}
+          >
+            {passed ? t("courses.quiz.completedTitle") : t("courses.quiz.completedNotPassed")}
+          </Typography>
+          <Stack direction="row" sx={{ alignItems: "baseline", gap: 1, flexWrap: "wrap" }}>
+            <Typography
+              component="span"
+              sx={{
+                fontFamily: "var(--font-display)",
+                fontWeight: 700,
+                fontSize: "2.25rem",
+                lineHeight: 1,
+                fontVariantNumeric: "tabular-nums",
+                color: passed ? "success.dark" : "warning.dark",
+              }}
+            >
+              {result.score}%
+            </Typography>
+            <Typography variant="body2" sx={{ color: "text.secondary" }}>
+              {passed
+                ? t("courses.quiz.passed")
+                : t("courses.quiz.failed", { score: result.passingScore })}
+            </Typography>
+          </Stack>
+
+          {/* Best score + attempts — the "lively" stats the owner asked for. */}
+          {attemptsCount > 0 ? (
+            <Stack
+              direction="row"
+              sx={{ mt: 1, gap: 2, flexWrap: "wrap", alignItems: "center" }}
+              divider={
+                <Box
+                  aria-hidden
+                  sx={{ width: 4, height: 4, borderRadius: "50%", bgcolor: "text.disabled" }}
+                />
+              }
+            >
+              {bestScore != null ? (
+                <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>
+                  {t("courses.quiz.bestScore")}:{" "}
+                  <Box component="span" sx={{ color: "text.primary", fontVariantNumeric: "tabular-nums" }}>
+                    {bestScore}%
+                  </Box>
+                </Typography>
+              ) : null}
+              <Typography variant="caption" sx={{ color: "text.secondary", fontWeight: 600 }}>
+                {t("courses.quiz.attemptsMade", { n: attemptsCount })}
+              </Typography>
+            </Stack>
+          ) : null}
+        </Box>
+      </Stack>
+
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        sx={{ mt: 2.5, gap: 1, flexWrap: "wrap", position: "relative" }}
+      >
+        {canReview ? (
+          <ModernButton buttonVariant={reviewing ? "ghost" : "secondary"} onClick={onToggleReview}>
+            {reviewing ? t("courses.quiz.hideReview") : t("courses.quiz.reviewAnswers")}
+          </ModernButton>
+        ) : null}
+        <ModernButton buttonVariant="secondary" onClick={onRetake}>
+          {t("courses.quiz.retake")}
+        </ModernButton>
+        {passed && nextHref ? (
+          <ModernButton component={Link} href={nextHref} withArrow sx={{ ml: { sm: "auto" } }}>
+            {t("courses.quiz.nextLesson")}
+          </ModernButton>
+        ) : null}
+      </Stack>
+    </Box>
+  );
+}
 
 /** The soft-tinted lake tile fronting a quiz start / exam-start gate. */
 function GateTile({ icon }: { icon: React.ReactNode }) {

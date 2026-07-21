@@ -7,6 +7,8 @@ import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { getProctorPolicy } from "@/lib/proctor-config";
+import { gradeQuestion, type QuestionGrade } from "@/lib/quiz-grade";
+import { isExamQuiz } from "@/lib/quiz-exam";
 import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
@@ -56,9 +58,51 @@ export async function GET(req: NextRequest, { params }: Params) {
       });
     }
 
+    // Attempt history for the completed-quiz review card (D-220). `attemptsCount`
+    // and `bestScore` are safe to expose always; the reviewable answer key
+    // (`lastAttempt.results`) is built ONLY once the learner has completed the
+    // lesson, so it can never be read to game a still-open retake.
+    let lastAttempt: {
+      id: string;
+      score: number | null;
+      passed: boolean | null;
+      createdAt: Date;
+      answers: unknown;
+      results: QuestionGrade[];
+    } | null = null;
+    let attemptsCount = 0;
+    let bestScore: number | null = null;
+    if (ctx.user) {
+      const attempts =
+        (await prisma.quizAttempt.findMany({
+          where: { userId: ctx.user.id, lessonId: id, score: { not: null } },
+          orderBy: { createdAt: "desc" },
+          select: { id: true, score: true, passed: true, createdAt: true, answers: true },
+        })) ?? [];
+      attemptsCount = attempts.length;
+      bestScore = attempts.length ? Math.max(...attempts.map((a) => a.score ?? 0)) : null;
+      const last = attempts[0];
+      // Review only a completed, non-exam quiz: a pooled/shuffled attempt reviews
+      // against its per-attempt served snapshot, deferred for now.
+      if (userProgress?.status === "COMPLETED" && last?.answers && !isExamQuiz(quiz)) {
+        const submitted = last.answers as Record<string, string[]>;
+        lastAttempt = {
+          id: last.id,
+          score: last.score,
+          passed: last.passed,
+          createdAt: last.createdAt,
+          answers: submitted,
+          results: quiz.questions.map((q) => gradeQuestion(q, submitted)),
+        };
+      }
+    }
+
     const responseData = {
       ...quiz,
       userProgress,
+      attemptsCount,
+      bestScore,
+      lastAttempt,
       // Proctoring policy (D-182). null = this course is not proctored, so the
       // player leaves the proctor hook inert.
       proctor: await getProctorPolicy(gate.courseId),

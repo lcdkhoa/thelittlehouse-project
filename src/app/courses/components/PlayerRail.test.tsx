@@ -252,4 +252,52 @@ describe("PlayerRail", () => {
     expect(screen.getByText("Discussion")).toBeInTheDocument();
     expect(screen.getByText("Assignment")).toBeInTheDocument();
   });
+
+  // ── Browse mode (/home, D-222) ──
+  it("browse mode: shows a Course Material header, module titles only, and links each module", () => {
+    const mod = unlockedModule({
+      id: "m1",
+      title: "Module One",
+      lessons: [lesson({ id: "l1", status: "COMPLETED" }), lesson({ id: "l2" })],
+      groups: [
+        {
+          id: null,
+          title: null,
+          lessons: [lesson({ id: "l1", status: "COMPLETED" }), lesson({ id: "l2" })],
+        },
+      ],
+    });
+    renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} browse activeModuleId="m1" />);
+    expect(screen.getByText("Course Material")).toBeInTheDocument();
+    const modLink = screen.getByRole("link", { name: /Module One/ });
+    expect(modLink).toHaveAttribute("href", "/courses/course-1/home?module=m1");
+    expect(modLink).toHaveAttribute("aria-current", "page");
+    // Titles only: no lesson children, no done/total count, no progress bar.
+    expect(screen.queryByText("Lesson One")).not.toBeInTheDocument();
+    expect(screen.queryByText("1/2")).not.toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
+
+  it("browse mode: a locked module shows only its title (no lock detail)", () => {
+    const locked = unlockedModule({
+      id: "m1",
+      title: "Module One",
+      lock: { locked: true, reasons: ["password"], availableFrom: null, availableUntil: null },
+    });
+    renderWithProviders(<PlayerRail {...baseProps} modules={[locked]} browse />);
+    expect(screen.getByText("Module One")).toBeInTheDocument();
+    expect(screen.queryByText("Password required")).not.toBeInTheDocument();
+  });
+
+  it("browse mode: places the grades/notes entries below the module list", () => {
+    const mod = unlockedModule({ id: "m1", title: "Module One" });
+    renderWithProviders(<PlayerRail {...baseProps} modules={[mod]} browse showGrades showNotes />);
+    const material = screen.getByText("Course Material");
+    const grades = screen.getByText("My grades");
+    expect(grades.closest("a")).toHaveAttribute("href", "/courses/course-1/learn?view=grades");
+    // The grades entry follows the Course Material section in DOM order.
+    expect(
+      material.compareDocumentPosition(grades) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
 });

@@ -33,14 +33,11 @@ vi.mock("./DiscussionThread", () => ({
 vi.mock("./LessonActions", () => ({
   default: () => <div data-testid="lesson-actions" />,
 }));
-vi.mock("./notes/LessonNotesSection", () => ({
-  default: () => <div data-testid="lesson-notes-section" />,
-}));
 vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
 }));
-vi.mock("./notes/VideoNoteComposer", () => ({
-  default: () => <div data-testid="video-note-composer" />,
+vi.mock("./LessonSideRail", () => ({
+  default: () => <div data-testid="lesson-side-rail" />,
 }));
 vi.mock("./notes/useLessonNotes", () => ({
   useLessonNotes: () => ({
@@ -157,7 +154,7 @@ describe("LessonPane — background/carded settings branches", () => {
   function scrollBoxOf(container: HTMLElement) {
     // Root Box (component's return) -> its first child is the scrollable Box
     // (ref=scrollRef, onScroll=handleScroll, carries ...bgSx).
-    return container.firstElementChild!.firstElementChild as HTMLElement;
+    return container.querySelector('[data-testid="lesson-scroll"]') as HTMLElement;
   }
 
   it("applies a solid background color when bgType is color with a color set", () => {
@@ -323,7 +320,7 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
     const { container } = renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
     );
-    const scrollBox = container.firstElementChild!.firstElementChild as HTMLElement;
+    const scrollBox = container.querySelector('[data-testid="lesson-scroll"]') as HTMLElement;
     Object.defineProperty(scrollBox, "scrollTop", { value: 500, configurable: true });
     fireEvent.scroll(scrollBox);
     const fabShown = screen.getByRole("button", { name: "scroll back to top" });
@@ -342,7 +339,7 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
     const { container } = renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
     );
-    const scrollBox = container.firstElementChild!.firstElementChild as HTMLElement;
+    const scrollBox = container.querySelector('[data-testid="lesson-scroll"]') as HTMLElement;
     Object.defineProperty(scrollBox, "scrollTop", { value: 500, configurable: true });
     fireEvent.scroll(scrollBox);
     const scrollToMock = Element.prototype.scrollTo as ReturnType<typeof vi.fn>;
@@ -359,7 +356,7 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
         module={makeModule()}
       />,
     );
-    const scrollBox = container.firstElementChild!.firstElementChild as HTMLElement;
+    const scrollBox = container.querySelector('[data-testid="lesson-scroll"]') as HTMLElement;
     Object.defineProperty(scrollBox, "scrollTop", { value: 0, configurable: true });
     Object.defineProperty(scrollBox, "clientHeight", { value: 100, configurable: true });
     Object.defineProperty(scrollBox, "scrollHeight", { value: 1000, configurable: true });

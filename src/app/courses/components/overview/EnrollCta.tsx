@@ -16,6 +16,9 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
  * D-150) · teacher → blocked notice · signed-in → enroll · anon → sign in.
  * Enrollment reuses POST /api/courses/[id]/enroll (RBAC + capacity are
  * server-enforced there); unenroll uses the DELETE method of the same route.
+ * "Continue learning" and "Xem thử" (preview) land on `/home` — the Coursera-
+ * style material browser (D-221/D-222) — instead of jumping straight into the
+ * player, opened at the in-progress module when there is one.
  */
 export default function EnrollCta({
   courseId,
@@ -25,7 +28,7 @@ export default function EnrollCta({
   isTeacher,
   enrolled,
   isOwnerOrAdmin,
-  resumeLessonId,
+  resumeModuleId,
   progressPercent,
   canUnenroll,
 }: {
@@ -37,7 +40,8 @@ export default function EnrollCta({
   isTeacher: boolean;
   enrolled: boolean;
   isOwnerOrAdmin: boolean;
-  resumeLessonId: string | null;
+  /** The module holding the resume lesson, if any (D-222). */
+  resumeModuleId: string | null;
   progressPercent: number | null;
   /** Server-computed unenroll eligibility — mirrors the DELETE guard (D-151). */
   canUnenroll: boolean;
@@ -48,8 +52,8 @@ export default function EnrollCta({
   const [pending, setPending] = useState(false);
   const [unenrollOpen, setUnenrollOpen] = useState(false);
 
-  const learnHref = `/courses/${courseSlug}/learn`;
-  const resumeHref = resumeLessonId ? `${learnHref}?lesson=${resumeLessonId}` : learnHref;
+  const homeHref = `/courses/${courseSlug}/home`;
+  const resumeHref = resumeModuleId ? `${homeHref}?module=${resumeModuleId}` : homeHref;
 
   const ctaSx = { px: 4, py: 1.25, fontSize: "1rem" } as const;
 
@@ -58,7 +62,7 @@ export default function EnrollCta({
       <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", gap: 1 }}>
         <ModernButton
           component={Link}
-          href={`${learnHref}?preview=1`}
+          href={`${resumeHref}${resumeModuleId ? "&" : "?"}preview=1`}
           startIcon={<PlayIcon size={18} />}
           sx={ctaSx}
         >
@@ -145,7 +149,7 @@ export default function EnrollCta({
     try {
       const res = await fetch(`/api/courses/${courseId}/enroll`, { method: "POST" });
       if (res.ok) {
-        router.push(learnHref);
+        router.push(homeHref);
         return;
       }
       // Capacity cap (max_students_per_course) surfaces as a 403 from the

@@ -256,9 +256,11 @@ describe("VideoLessonPlayer — checkpoint grading", () => {
 
     clock.tick(30);
     await screen.findByText("Q q1");
-    // Guest path → primary action is Continue, no grading round-trip.
+    // Guest path → primary action is Continue (not graded), but rewinding is still
+    // offered: "Watch again" shows for ANY timestamped checkpoint (D-220), so a
+    // guest who forgot the segment can rewatch rather than being stranded.
     expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Watch again" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Watch again" })).toBeInTheDocument();
   });
 
   it("grades and shows the result once the only required checkpoint is answered", async () => {

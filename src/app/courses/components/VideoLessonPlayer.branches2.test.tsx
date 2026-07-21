@@ -141,10 +141,31 @@ describe("VideoLessonPlayer — non-required checkpoint", () => {
 
     clock.tick(30);
     await screen.findByText("Câu một");
-    // Not graded → the primary action is "Continue", and there is no "Watch again".
-    expect(screen.queryByRole("button", { name: "Watch again" })).toBeNull();
+    // Not graded → the primary action stays "Continue" (not "Answer")…
+    expect(screen.queryByRole("button", { name: "Answer" })).toBeNull();
     fireEvent.click(screen.getByText("Đúng q1"));
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(screen.queryByText("Câu một")).toBeNull());
+  });
+
+  // Regression: the "Watch again" button used to be tied to `gradedCheckpoint`,
+  // so an ungraded (non-required / preview / guest) checkpoint sitting at a
+  // timestamp had no way to rewind — a learner who forgot the segment was stuck
+  // (the fill-blank-in-preview bug). It must show for ANY timestamped checkpoint.
+  it("still offers Watch again on a non-required timestamped checkpoint", async () => {
+    mockQuiz(choice("q1", 30, "Câu một"), false);
+    const { container } = renderPlayer();
+    const video = container.querySelector("video") as HTMLVideoElement;
+    const clock = instrument(video);
+    await waitFor(() => expect(quizLoaded).toHaveBeenCalledWith(false));
+
+    clock.tick(30);
+    await screen.findByText("Câu một");
+
+    clock.seeks.length = 0;
+    fireEvent.click(await screen.findByRole("button", { name: "Watch again" }));
+    // Rewinds to atSeconds − 10 = 20 and closes.
+    expect(clock.seeks).toContain(20);
     await waitFor(() => expect(screen.queryByText("Câu một")).toBeNull());
   });
 });

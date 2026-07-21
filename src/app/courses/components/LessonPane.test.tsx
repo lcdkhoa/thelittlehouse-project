@@ -20,14 +20,11 @@ vi.mock("./DiscussionThread", () => ({
 vi.mock("./LessonActions", () => ({
   default: () => <div data-testid="lesson-actions" />,
 }));
-vi.mock("./notes/LessonNotesSection", () => ({
-  default: () => <div data-testid="lesson-notes-section" />,
-}));
 vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
 }));
-vi.mock("./notes/VideoNoteComposer", () => ({
-  default: () => <div data-testid="video-note-composer" />,
+vi.mock("./LessonSideRail", () => ({
+  default: () => <div data-testid="lesson-side-rail" />,
 }));
 vi.mock("./notes/useLessonNotes", () => ({
   useLessonNotes: () => ({
@@ -184,14 +181,14 @@ describe("LessonPane", () => {
     );
   });
 
-  it("shows the reading annotator and notes section for a READING lesson", () => {
+  it("shows the reading annotator and the notes side rail for a READING lesson", () => {
     renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
     expect(screen.getByTestId("reading-annotator")).toBeInTheDocument();
-    expect(screen.getByTestId("lesson-notes-section")).toBeInTheDocument();
-    expect(screen.queryByTestId("video-note-composer")).not.toBeInTheDocument();
+    // Notes moved to the side rail (D-221) — no inline note section any more.
+    expect(screen.getByTestId("lesson-side-rail")).toBeInTheDocument();
   });
 
-  it("renders the video player and note composer for a VIDEO lesson with a source", () => {
+  it("renders the video player and the notes side rail for a VIDEO lesson with a source", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
@@ -200,7 +197,8 @@ describe("LessonPane", () => {
       />,
     );
     expect(screen.getByTestId("video-lesson-player")).toBeInTheDocument();
-    expect(screen.getByTestId("video-note-composer")).toBeInTheDocument();
+    expect(screen.getByTestId("lesson-side-rail")).toBeInTheDocument();
+    // The reading annotator is reading/assignment-only.
     expect(screen.queryByTestId("reading-annotator")).not.toBeInTheDocument();
   });
 
@@ -215,7 +213,7 @@ describe("LessonPane", () => {
     expect(screen.getByText("This video lesson has no video source yet.")).toBeInTheDocument();
   });
 
-  it("renders the player and note composer for an AUDIO lesson with a source", () => {
+  it("renders the player and the notes side rail for an AUDIO lesson with a source", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
@@ -224,7 +222,7 @@ describe("LessonPane", () => {
       />,
     );
     expect(screen.getByTestId("video-lesson-player")).toBeInTheDocument();
-    expect(screen.getByTestId("video-note-composer")).toBeInTheDocument();
+    expect(screen.getByTestId("lesson-side-rail")).toBeInTheDocument();
   });
 
   it("shows a no-audio-source note for an AUDIO lesson without a url", () => {
@@ -435,6 +433,7 @@ describe("LessonPane", () => {
       />,
     );
     expect(screen.queryByTestId("reading-annotator")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("lesson-notes-section")).not.toBeInTheDocument();
+    // The notes side rail is gated on the same audience — hidden for guests.
+    expect(screen.queryByTestId("lesson-side-rail")).not.toBeInTheDocument();
   });
 });

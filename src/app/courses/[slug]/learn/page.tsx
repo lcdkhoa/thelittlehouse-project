@@ -1,19 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getRequestBrand } from "@/brands/server";
-import { resolveSkinId } from "@/themes/registry";
 import SkinThemeProvider from "@/themes/SkinThemeProvider";
 import { getCurrentUser } from "@/lib/auth";
-import {
-  courseDefaultsFromOwner,
-  DEFAULT_COURSE_SETTINGS,
-  normalizeCourseSettings,
-} from "@/lib/course-settings";
-import { hasFeatureForTier } from "@/lib/entitlements";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import { effectiveTier } from "@/lib/subscription-core";
-import { FEATURES } from "@/configs/features";
 import {
   getCoursePlayerData,
   type PlayerLesson,
@@ -23,6 +13,7 @@ import { readLessonContent } from "@/utils/lesson-content";
 import LessonPane from "../../components/LessonPane";
 import MyGrades from "../../components/MyGrades";
 import CourseNotes from "../../components/notes/CourseNotes";
+import { resolvePlayerChrome } from "../../components/player-chrome";
 import PlayerProgressBar from "../../components/PlayerProgressBar";
 import PlayerRail from "../../components/PlayerRail";
 import PlayerShell from "../../components/PlayerShell";
@@ -106,55 +97,13 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     content = await readLessonContent(data.course.id, current.lesson.id);
   }
 
-  // Viewing settings resolution:
-  //  - The course "default look" = the owner's own saved settings (appearance
-  //    only), so a learner who hasn't customized anything inherits the author's
-  //    background/theme/font/width.
-  //  - A learner who has saved a personal row uses it (it was seeded from the
-  //    course default when first created, then patched by their changes).
-  //  - The owner themselves edits the course default directly (their row IS it).
-  const isCourseOwner = !!user && user.id === data.course.ownerId;
-  const viewerRow = user
-    ? await prisma.courseSetting.findUnique({
-        where: { userId_courseId: { userId: user.id, courseId: data.course.id } },
-      })
-    : null;
-  const ownerRow = data.course.ownerId
-    ? isCourseOwner
-      ? viewerRow
-      : await prisma.courseSetting.findUnique({
-          where: { userId_courseId: { userId: data.course.ownerId, courseId: data.course.id } },
-        })
-    : null;
-  const courseDefaults = courseDefaultsFromOwner(normalizeCourseSettings(ownerRow));
-  const initialSettings = viewerRow ? normalizeCourseSettings(viewerRow) : courseDefaults;
-  // Content-background customization is unlocked per COURSE by the owner's plan
-  // (customize_appearance, D-152): a premium+ teacher's course lets every
-  // learner restyle it; on a free teacher's course the option is hidden — no
-  // learner upsell. Admins always see it. Mirrors the PUT settings gate.
-  const owner = data.course.ownerId
-    ? await prisma.user.findUnique({
-        where: { id: data.course.ownerId },
-        select: { tier: true, tierExpiresAt: true, themePreset: true },
-      })
-    : null;
-  const ownerThemeCanUse = await hasFeatureForTier(
-    effectiveTier(owner?.tier, owner?.tierExpiresAt, new Date()),
-    FEATURES.CUSTOMIZE_APPEARANCE,
+  // Viewing settings + owner-tier skin + background-customization gate, shared
+  // with /home so both surfaces render identical chrome (see player-chrome.ts).
+  const { skinId, initialSettings, resetDefaults, canCustomizeBg } = await resolvePlayerChrome(
+    data.course.id,
+    data.course.ownerId,
+    user,
   );
-  const canCustomizeBg = user?.role === "admin" || ownerThemeCanUse;
-  // Owner-tier theme skin (D-181): the player adopts the owner's chosen skin
-  // when their tier may customize; else the host brand skin. Resolved on the
-  // OWNER's tier (no admin bypass — the skin follows the course, not the viewer).
-  const brand = await getRequestBrand();
-  const skinId = resolveSkinId({
-    themePreset: owner?.themePreset ?? null,
-    canUse: ownerThemeCanUse,
-    hostBrandId: brand.id,
-  });
-  // "Reset" restores the inherited course default for learners; the owner resets
-  // to the system default (they define the course default).
-  const resetDefaults = isCourseOwner ? DEFAULT_COURSE_SETTINGS : courseDefaults;
 
   return (
     <SkinThemeProvider skinId={skinId}>
@@ -182,10 +131,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
             courseSlug={slug}
             courseTitle={data.course.title}
             preview={preview}
-            showGrades={Boolean(user) && !preview}
-            gradesActive={showGrades}
-            showNotes={Boolean(user) && !preview}
-            notesActive={showNotes}
+            backHref={`/courses/${slug}/home`}
           />
         }
         pane={

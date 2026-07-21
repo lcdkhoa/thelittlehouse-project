@@ -21,12 +21,18 @@ import { formatTimestamp } from "@/utils/format-timestamp";
 export default function NoteCard({
   note,
   timestampHref,
+  onSeek,
   onSave,
   onDelete,
 }: {
   note: LessonNoteDto;
   /** Where the video-timestamp chip navigates (the lesson in the player). */
   timestampHref?: string;
+  /** In-player seek for the timestamp chip (D-221 side rail) — takes precedence
+   *  over `timestampHref` so a note on the CURRENT lesson rewinds instead of
+   *  navigating. Omit in review lists (course notes / My Learning) to keep the
+   *  navigating chip. */
+  onSeek?: (sec: number) => void;
   onSave: (id: string, body: string) => void;
   onDelete: (id: string) => void;
 }) {
@@ -58,7 +64,11 @@ export default function NoteCard({
           tone="info"
           icon={<PlayIcon size={14} />}
           label={formatTimestamp(note.timestampSec)}
-          {...(timestampHref ? { component: Link, href: timestampHref, clickable: true } : {})}
+          {...(onSeek
+            ? { clickable: true, onClick: () => onSeek(note.timestampSec ?? 0) }
+            : timestampHref
+              ? { component: Link, href: timestampHref, clickable: true }
+              : {})}
           sx={{ mb: note.body ? 1 : 0 }}
         />
       ) : null}

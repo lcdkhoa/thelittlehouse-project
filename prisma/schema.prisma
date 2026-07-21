@@ -1092,6 +1092,13 @@ model QuizAttempt {
   // `submit`). Legacy single-shot attempts set both on submit. 0–100.
   score           Int?
   passed          Boolean?
+  // The learner's submitted answer map, `{ [questionKey]: string[] }` — the same
+  // shape the player posts (top-level question id, plus composite `<qid>::<childId>`
+  // for GROUP children and serialized CHART/CLASSIFICATION parts). Persisted so a
+  // completed QUIZ lesson can be reopened for review: re-grading these against the
+  // live questions reproduces the per-question answer key (D-220). null for legacy
+  // rows and for in-progress exam attempts (set at finalize).
+  answers         Json?
   // ── Exam attempt snapshot (Phase 12, D-137) ──
   // Question set drawn at attempt start (ordered ids + per-question option order
   // when shuffled): [{ questionId, optionIds? }]. Grading uses THIS, not the live

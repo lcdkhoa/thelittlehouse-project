@@ -168,16 +168,20 @@ export async function POST(req: NextRequest, { params }: Params) {
           update: { status, score, completedAt },
           create: { userId: user.id, lessonId: id, status, score, completedAt },
         });
+        // Persist the submitted answers so a completed QUIZ lesson can be reopened
+        // for per-question review (D-220). Re-grading these reproduces the answer
+        // key, so no separate per-question result table is needed.
+        const answersData = answers as unknown as Prisma.InputJsonValue;
         if (exam && pendingAttempt) {
           // Finalize the pending exam attempt (created at start). Guard on score
           // still null so a double-submit can't overwrite a graded attempt.
           await tx.quizAttempt.updateMany({
             where: { id: pendingAttempt.id, score: null },
-            data: { score, passed, ...proctorData },
+            data: { score, passed, answers: answersData, ...proctorData },
           });
         } else if (isQuiz) {
           await tx.quizAttempt.create({
-            data: { userId: user.id, lessonId: id, score, passed, ...proctorData },
+            data: { userId: user.id, lessonId: id, score, passed, answers: answersData, ...proctorData },
           });
         }
       },

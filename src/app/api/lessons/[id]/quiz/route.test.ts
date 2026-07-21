@@ -93,6 +93,9 @@ const sampleQuiz = {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  // Default: no prior attempts (the review-card query, D-220). Individual tests
+  // override this to exercise best-score / reviewable-last-attempt behaviour.
+  prismaMock.quizAttempt.findMany.mockResolvedValue([]);
 });
 
 describe("GET /api/lessons/[id]/quiz", () => {
@@ -355,6 +358,81 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(gr.data.group).toBeTruthy();
     expect(JSON.stringify(gr.data)).not.toContain("isCorrect");
     expect(gr.explanation).toBeNull();
+  });
+
+  // ── Completed-quiz review payload (D-220) ──
+  it("returns best score, attempt count and a re-graded reviewable last attempt once completed", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "COMPLETED",
+      score: 100,
+      completedAt: new Date(),
+    } as never);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      { id: "a2", score: 100, passed: true, createdAt: new Date(), answers: { que1: ["o1"] } },
+      { id: "a1", score: 50, passed: false, createdAt: new Date(), answers: { que1: ["o2"] } },
+    ] as never);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.attemptsCount).toBe(2);
+    expect(body.data.bestScore).toBe(100);
+    // The most-recent attempt is re-graded against the live questions, revealing
+    // the answer key the review overlay needs.
+    expect(body.data.lastAttempt.id).toBe("a2");
+    expect(body.data.lastAttempt.answers).toEqual({ que1: ["o1"] });
+    expect(body.data.lastAttempt.results[0].correct).toBe(true);
+    expect(body.data.lastAttempt.results[0].correctOptionIds).toEqual(["o1"]);
+  });
+
+  it("never reveals the answer key before the lesson is completed", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+    // Attempted but NOT passed → an open retake must not read the key.
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "IN_PROGRESS",
+      score: 50,
+      completedAt: null,
+    } as never);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      { id: "a1", score: 50, passed: false, createdAt: new Date(), answers: { que1: ["o2"] } },
+    ] as never);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    // Stats are safe to expose; the reviewable last attempt is withheld.
+    expect(body.data.attemptsCount).toBe(1);
+    expect(body.data.bestScore).toBe(50);
+    expect(body.data.lastAttempt).toBeNull();
+  });
+
+  it("does not build a review payload for an exam quiz", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...sampleQuiz, timeLimitSeconds: 600 } as never);
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "COMPLETED",
+      score: 100,
+      completedAt: new Date(),
+    } as never);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      { id: "a1", score: 100, passed: true, createdAt: new Date(), answers: { que1: ["o1"] } },
+    ] as never);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.attemptsCount).toBe(1);
+    // A pooled/shuffled/timed quiz reviews against its served snapshot — deferred.
+    expect(body.data.lastAttempt).toBeNull();
   });
 });
 

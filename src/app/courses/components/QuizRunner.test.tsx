@@ -240,4 +240,78 @@ describe("QuizRunner", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  // ── Completed-quiz review card (D-220) ──
+  /** A quiz the learner has already completed, with a persisted last attempt. */
+  function completedQuiz(overrides: Record<string, unknown> = {}) {
+    return simpleQuiz({
+      userProgress: { status: "COMPLETED", score: 100, completedAt: "2026-07-20T00:00:00Z" },
+      attemptsCount: 3,
+      bestScore: 100,
+      lastAttempt: {
+        id: "a1",
+        score: 100,
+        passed: true,
+        createdAt: "2026-07-20T00:00:00Z",
+        answers: { q1: ["o1"] },
+        results: [
+          {
+            questionId: "q1",
+            correct: true,
+            earned: 1,
+            points: 1,
+            correctOptionIds: ["o1"],
+            explanation: null,
+          },
+        ],
+      },
+      ...overrides,
+    });
+  }
+
+  it("reopening a completed quiz shows the summary card with best score + attempts, questions hidden until review", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: completedQuiz() }),
+    });
+    const user = userEvent.setup();
+    renderRunner({ nextHref: "/courses/x/learn?lesson=next" });
+
+    // Summary card: title, score, best score, attempts.
+    expect(await screen.findByText("You've completed this quiz!")).toBeInTheDocument();
+    // "100%" appears twice — the big score and the "Best score" stat.
+    expect(screen.getAllByText("100%").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Taken 3 times")).toBeInTheDocument();
+
+    // Review is not yet revealed — no per-question Correct/Incorrect chip.
+    expect(screen.queryByText("Correct")).toBeNull();
+
+    // The learner opts into review → the per-question answer key appears.
+    await user.click(screen.getByRole("button", { name: "Review your answers" }));
+    expect(await screen.findByText("Correct")).toBeInTheDocument();
+    // The toggle flips to "Hide answers".
+    expect(screen.getByRole("button", { name: "Hide answers" })).toBeInTheDocument();
+  });
+
+  it("offers a next-lesson CTA on a passed, completed quiz", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: completedQuiz() }),
+    });
+    renderRunner({ nextHref: "/courses/x/learn?lesson=next" });
+    const next = await screen.findByRole("link", { name: /Next lesson/ });
+    expect(next).toHaveAttribute("href", "/courses/x/learn?lesson=next");
+  });
+
+  it("hides the review action when no prior answers were persisted", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: completedQuiz({ lastAttempt: null }),
+      }),
+    });
+    renderRunner();
+    // Summary still shows, but review can't be offered without stored answers.
+    expect(await screen.findByText("You've completed this quiz!")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Review your answers" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Retake" })).toBeInTheDocument();
+  });
 });

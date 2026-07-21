@@ -115,6 +115,22 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
     expect(mockedCheckAndIssueCert).toHaveBeenCalledWith("u-stu", "c1");
   });
 
+  it("persists the submitted answers on the attempt for later review (D-220)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    mockedGetLimit.mockResolvedValue(5);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+
+    await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+
+    const data = prismaMock.quizAttempt.create.mock.calls[0][0].data;
+    expect(data.answers).toEqual({ que1: ["o1"] });
+  });
+
   it("grades a wrong answer as 0 and does not complete", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
