@@ -875,6 +875,10 @@ model Quiz {
   lesson           Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   // Percentage (0–100) required to pass.
   passingScore     Int        @default(70)
+  // Max number of attempts a learner may make on this quiz. null = unlimited.
+  // Teacher-authored (D-226) — a course-management setting, NOT a paid feature
+  // (replaces the removed `quiz_retries` plan gate). Enforced on submit/start.
+  maxAttempts      Int?
   // Whether passing gates completion. true (default) = must pass. false = the
   // questions are shown for engagement only (used by in-video questions that
   // shouldn't block completion); completion then comes from the watch rule.

@@ -50,6 +50,7 @@ const gate = {
 };
 
 // A timed (exam) quiz so the start path applies.
+// maxAttempts null = unlimited (teacher-set cap, D-226).
 const examQuiz = {
   id: "q1",
   lessonId: "l1",
@@ -58,6 +59,7 @@ const examQuiz = {
   poolSize: null,
   shuffleQuestions: false,
   shuffleOptions: false,
+  maxAttempts: null as number | null,
   questions: [
     {
       id: "que1",
@@ -104,17 +106,33 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     expect(prismaMock.quizAttempt.create).toHaveBeenCalledOnce();
   });
 
-  it("429 when the attempt limit is exhausted", async () => {
+  it("429 when the teacher attempt cap is exhausted (D-226)", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
     mockedGetLessonGate.mockResolvedValue(gate as never);
-    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+    // Teacher capped this exam at 2 attempts; the learner has already used 2.
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...examQuiz, maxAttempts: 2 });
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
-    mockedGetLimit.mockResolvedValue(2);
     prismaMock.quizAttempt.count.mockResolvedValue(2);
 
     const res = await POST(makeReq({}), params);
     expect(res.status).toBe(429);
     expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+  });
+
+  it("allows a fresh start when maxAttempts is null despite many prior attempts (D-226)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...examQuiz, maxAttempts: null });
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    prismaMock.quizAttempt.count.mockResolvedValue(50);
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    });
+
+    const res = await POST(makeReq({}), params);
+    expect(res.status).toBe(200);
+    expect(prismaMock.quizAttempt.create).toHaveBeenCalledOnce();
   });
 
   it("403 when the learner is not enrolled", async () => {

@@ -4,8 +4,6 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
-import { getLimit, requireWithin } from "@/lib/entitlements";
-import { FEATURES } from "@/configs/features";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { gradeQuestion } from "@/lib/quiz-grade";
@@ -110,16 +108,17 @@ export async function POST(req: NextRequest, { params }: Params) {
     // teachers author, they don't learn (D-150).
     assertLearner(user);
 
-    // Quiz lessons (not VIDEO checkpoint questions) are capped per plan: a free
-    // learner gets N submissions, premium more. Gate by the count of prior
-    // recorded attempts; over the limit → FEATURE_LOCKED (upgrade modal). For EXAM
-    // quizzes the attempt was already created + gated at /quiz/start, so we finalize
-    // that pending row instead of creating (and re-gating) one here.
+    // Quiz lessons (not VIDEO checkpoint questions) are capped by the TEACHER's
+    // per-quiz `maxAttempts` (D-226) — a course-management setting, not a paid gate.
+    // null = unlimited. Over the cap → a plain 429 (no upsell). For EXAM quizzes the
+    // attempt was already created + capped at /quiz/start, so we finalize that
+    // pending row instead of creating (and re-capping) one here.
     const isQuiz = quiz.lesson.type === "QUIZ";
     const legacyQuiz = isQuiz && !exam;
-    if (legacyQuiz) {
+    const attemptCap = quiz.maxAttempts; // null = unlimited
+    if (legacyQuiz && attemptCap != null) {
       const used = await prisma.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
-      await requireWithin(req, FEATURES.QUIZ_RETRIES, used);
+      if (used >= attemptCap) throw new RateLimitError("Quiz attempt limit reached");
     }
 
     // Proctoring (D-182). The report is only honoured when the course actually has
@@ -158,11 +157,10 @@ export async function POST(req: NextRequest, { params }: Params) {
     await prisma.$transaction(
       async (tx) => {
         // Re-check the attempt cap inside the tx so two parallel submissions
-        // can't both clear the pre-check above and exceed quiz_retries.
-        if (legacyQuiz) {
-          const limit = await getLimit(req, FEATURES.QUIZ_RETRIES);
+        // can't both clear the pre-check above and exceed maxAttempts.
+        if (legacyQuiz && attemptCap != null) {
           const used = await tx.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
-          if (used >= limit) throw new RateLimitError("Quiz attempt limit reached");
+          if (used >= attemptCap) throw new RateLimitError("Quiz attempt limit reached");
         }
         // Submitting requires an EXISTING enrollment (D-151): auto-creating one
         // here used to bypass the capacity cap and re-enroll after unenroll.

@@ -248,6 +248,8 @@ export async function PUT(req: NextRequest, { params }: Params) {
       shuffleQuestions: data.shuffleQuestions ?? false,
       shuffleOptions: data.shuffleOptions ?? false,
       poolSize: data.poolSize != null && data.poolSize > 0 ? data.poolSize : null,
+      // Teacher-set attempt cap (D-226); null = unlimited. Not gated by tier.
+      maxAttempts: data.maxAttempts != null && data.maxAttempts > 0 ? data.maxAttempts : null,
     };
 
     await prisma.$transaction(

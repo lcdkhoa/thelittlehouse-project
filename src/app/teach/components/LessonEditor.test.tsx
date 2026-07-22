@@ -401,6 +401,41 @@ describe("LessonEditor content editor by type", () => {
   });
 });
 
+describe("LessonEditor max-attempts dropdown (D-226)", () => {
+  async function openQuizDrawer() {
+    renderEditor(lessonFixture({ type: "QUIZ" }));
+    await userEvent.click(screen.getByRole("button", { name: /lesson details/i }));
+  }
+
+  // The teacher-set attempt cap lives in the completion section for QUIZ lessons,
+  // defaulting to Unlimited — it is NOT a paid gate (retries replaced quiz_retries).
+  it("defaults the max-attempts control to Unlimited", async () => {
+    await openQuizDrawer();
+    expect(screen.getByText("Max attempts")).toBeInTheDocument();
+    const combo = screen
+      .getAllByRole("combobox")
+      .find((c) => /Unlimited/.test(c.textContent ?? ""));
+    expect(combo).toBeTruthy();
+  });
+
+  it("reveals a custom count field when 'Other…' is chosen", async () => {
+    await openQuizDrawer();
+    const combo = screen
+      .getAllByRole("combobox")
+      .find((c) => /Unlimited/.test(c.textContent ?? ""))!;
+    await userEvent.click(combo);
+    await userEvent.click(screen.getByRole("option", { name: /other/i }));
+    // Switching to a custom count reveals its number field.
+    expect(screen.getByText("Custom count")).toBeInTheDocument();
+  });
+
+  it("does not show the max-attempts control for a non-quiz lesson", async () => {
+    renderEditor(lessonFixture({ type: "READING" }));
+    await userEvent.click(screen.getByRole("button", { name: /lesson details/i }));
+    expect(screen.queryByText("Max attempts")).not.toBeInTheDocument();
+  });
+});
+
 describe("LessonEditor metadata save flow", () => {
   beforeEach(() => {
     vi.stubGlobal(

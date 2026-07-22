@@ -28,8 +28,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useQuizTimer } from "@/contexts/QuizTimerContext";
-import { useLimit } from "@/contexts/EntitlementContext";
-import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
 import { useQuizProctor } from "@/hooks/useQuizProctor";
 import type { ProctorPolicy } from "@/lib/quiz-proctor";
@@ -44,6 +42,9 @@ interface Quiz {
   poolSize?: number | null;
   shuffleQuestions?: boolean;
   shuffleOptions?: boolean;
+  // Teacher-set attempt cap (D-226). null = unlimited. Enforced server-side; the
+  // banner reads it here for display (replaces the old quiz_retries plan limit).
+  maxAttempts?: number | null;
   // Proctoring policy (D-182). null = this course is not proctored.
   proctor?: ProctorPolicy | null;
   userProgress?: {
@@ -84,7 +85,6 @@ export default function QuizRunner({
 }) {
   const router = useRouter();
   const { t } = useTranslation();
-  const maxAttempts = useLimit(FEATURES.QUIZ_RETRIES);
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
@@ -485,6 +485,9 @@ export default function QuizRunner({
   const resultFor = (qid: string) => result?.results.find((r) => r.questionId === qid);
   const displayQuestions = examMode ? (examServed ?? []) : quiz.questions;
 
+  // Teacher-set attempt cap (D-226). null = unlimited; the server enforces it.
+  const maxAttempts = quiz.maxAttempts ?? null;
+
   // A quiz is "timed" when it carries a non-exam duration (prop-derived, so it's
   // stable across the initTimer effect — unlike the timer's own `isActive`).
   const isTimed = !examMode && !!durationMinutes && durationMinutes > 0;
@@ -514,7 +517,7 @@ export default function QuizRunner({
       ? (durationMinutes ?? 0)
       : null;
   const attemptsFactValue =
-    !preview && maxAttempts > 0 && maxAttempts < 999
+    !preview && maxAttempts != null
       ? t("courses.quiz.facts.upTo", { n: maxAttempts })
       : t("courses.quiz.facts.unlimited");
   const gateFacts: FactItem[] = [
@@ -674,7 +677,7 @@ export default function QuizRunner({
             >
               {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
             </ModernButton>
-            {!preview && maxAttempts > 0 && maxAttempts < 999 && (
+            {!preview && maxAttempts != null && (
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
                 {t("courses.quiz.maxAttempts", { n: maxAttempts })}
               </Typography>

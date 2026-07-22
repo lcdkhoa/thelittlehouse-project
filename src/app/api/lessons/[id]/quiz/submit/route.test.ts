@@ -1,7 +1,6 @@
 import type { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../../test/prisma-mock";
-import { FeatureError } from "@/lib/entitlements-core";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
@@ -34,6 +33,9 @@ import { createTransactionalNotification } from "@/lib/notifications";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
+// Retained so the many setup lines that stub these still resolve. The route no
+// longer calls them (retries are a teacher-set cap now, D-226) — assertions that
+// they are NOT called document that.
 const mockedGetLimit = vi.mocked(getLimit);
 const mockedRequireWithin = vi.mocked(requireWithin);
 const mockedCheckAndIssueCert = vi.mocked(checkAndIssueCert);
@@ -62,6 +64,7 @@ const learnerGate = {
 };
 
 // A plain (non-exam) QUIZ lesson with a single single-choice question.
+// maxAttempts null = unlimited (teacher-set cap, D-226).
 const legacyQuiz = {
   id: "q1",
   lessonId: "l1",
@@ -70,6 +73,7 @@ const legacyQuiz = {
   poolSize: null,
   shuffleQuestions: false,
   shuffleOptions: false,
+  maxAttempts: null as number | null,
   lesson: { type: "QUIZ" },
   questions: [
     {
@@ -110,7 +114,6 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
     expect(body.success).toBe(true);
     expect(body.data.score).toBe(100);
     expect(body.data.passed).toBe(true);
-    expect(mockedRequireWithin).toHaveBeenCalledOnce();
     // Completed → certificate check fires.
     expect(mockedCheckAndIssueCert).toHaveBeenCalledWith("u-stu", "c1");
   });
@@ -185,26 +188,52 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
     expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
   });
 
-  it("returns FEATURE_LOCKED (403) when the retry limit is exhausted", async () => {
+  it("returns 429 (no upsell) when the teacher attempt cap is reached (D-226)", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    // Teacher capped this quiz at 3 attempts; the learner has already used 3.
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, maxAttempts: 3 });
     prismaMock.quizAttempt.count.mockResolvedValue(3);
-    mockedRequireWithin.mockRejectedValue(
-      new FeatureError(
-        "quiz_retries",
-        { key: "premium", name: "Premium" },
-        { message: "Quiz attempt limit reached", limit: 3, current: 3 },
-      ),
-    );
 
     const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
     const body = await res.json();
 
-    expect(res.status).toBe(403);
-    expect(body.code).toBe("FEATURE_LOCKED");
+    // Plain rate-limit — NOT a FEATURE_LOCKED upsell (retries aren't a paid gate).
+    expect(res.status).toBe(429);
+    expect(body.code).not.toBe("FEATURE_LOCKED");
     // Grading happened but nothing was persisted.
     expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
+  it("allows unlimited attempts when maxAttempts is null (D-226)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, maxAttempts: null });
+    // A large prior-attempt count must NOT block when the cap is unlimited.
+    prismaMock.quizAttempt.count.mockResolvedValue(999);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.lessonProgress.upsert).toHaveBeenCalled();
+  });
+
+  it("counts the just-made attempt against the cap: used < cap still persists (D-226)", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, maxAttempts: 3 });
+    prismaMock.quizAttempt.count.mockResolvedValue(2); // 3rd attempt allowed
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.lessonProgress.upsert).toHaveBeenCalled();
   });
 
   it("previews (owner/admin) without persisting progress", async () => {
@@ -217,7 +246,6 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.score).toBe(100);
-    expect(mockedRequireWithin).not.toHaveBeenCalled();
     expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });
 
@@ -429,10 +457,11 @@ describe("POST /api/lessons/[id]/quiz/submit — gate & persistence branches", (
     expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });
 
-  it("429 when the in-transaction re-check finds the limit already reached", async () => {
+  it("429 when the in-transaction re-check finds the cap already reached (D-226)", async () => {
     armStudent();
-    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
-    // Pre-check count (0) passes requireWithin; the tx re-check reads the limit.
+    // Teacher cap = 5. Pre-check count (0) passes; the tx re-check sees 5 (a racing
+    // parallel submit consumed them) → RateLimitError → 429.
+    prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, maxAttempts: 5 });
     prismaMock.quizAttempt.count.mockResolvedValueOnce(0).mockResolvedValue(5);
     prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
 

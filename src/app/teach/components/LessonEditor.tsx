@@ -103,6 +103,10 @@ interface LessonData {
   courseSlug: string;
 }
 
+/** Preset attempt counts offered in the max-attempts dropdown (D-226). Anything
+ *  else the teacher types goes through the "Khác" (custom) option. */
+const ATTEMPT_PRESETS: readonly number[] = [1, 2, 3, 5];
+
 export default function LessonEditor({
   lesson,
   sections,
@@ -167,6 +171,32 @@ export default function LessonEditor({
   // Quiz passing score, lifted here so it lives in the completion-criteria
   // section. QuizEditor seeds it on load and persists it on save.
   const [passingScore, setPassingScore] = useState(70);
+  // Teacher-set max attempts (D-226), also surfaced in the completion-criteria
+  // section as a dropdown. null = unlimited (the default). `customMode` tracks
+  // whether the dropdown is on "Khác" (a free-form count outside the presets).
+  // QuizEditor seeds both from the loaded quiz and persists maxAttempts on save.
+  const [maxAttempts, setMaxAttempts] = useState<number | null>(null);
+  const [attemptsCustomMode, setAttemptsCustomMode] = useState(false);
+  const seedMaxAttempts = useCallback((v: number | null) => {
+    setMaxAttempts(v);
+    setAttemptsCustomMode(v != null && !ATTEMPT_PRESETS.includes(v));
+  }, []);
+  const handleAttemptsMode = useCallback(
+    (mode: string) => {
+      setUserTouchedMeta(true);
+      if (mode === "unlimited") {
+        setAttemptsCustomMode(false);
+        setMaxAttempts(null);
+      } else if (mode === "custom") {
+        setAttemptsCustomMode(true);
+        setMaxAttempts((prev) => prev ?? 1);
+      } else {
+        setAttemptsCustomMode(false);
+        setMaxAttempts(Number(mode));
+      }
+    },
+    [],
+  );
   // A required quiz forces completionEnforced ON (D-143) — the switch locks
   // and the local state follows, mirroring the server clamp on save.
   const [quizRequired, setQuizRequired] = useState(false);
@@ -1169,6 +1199,57 @@ export default function LessonEditor({
               >
                 {t("teach.lesson.completion.quizScoreSavedWithQuiz")}
               </Typography>
+
+              {/* Teacher-set attempt cap (D-226) — a management setting, not a
+                  paid gate. null = unlimited (default). */}
+              <Box sx={{ mt: 2.5 }}>
+                <FieldLabel
+                  label={t("teach.lesson.completion.maxAttempts")}
+                  hint={t("teach.lesson.completion.maxAttemptsHint")}
+                />
+                <ModernTextField
+                  select
+                  value={
+                    attemptsCustomMode
+                      ? "custom"
+                      : maxAttempts == null
+                        ? "unlimited"
+                        : String(maxAttempts)
+                  }
+                  onChange={(e) => handleAttemptsMode(e.target.value)}
+                  disabled={optional}
+                  sx={{ width: 220 }}
+                >
+                  {ATTEMPT_PRESETS.map((n) => (
+                    <MenuItem key={n} value={String(n)}>
+                      {t("teach.lesson.completion.maxAttemptsOption", { n })}
+                    </MenuItem>
+                  ))}
+                  <MenuItem value="unlimited">
+                    {t("teach.lesson.completion.maxAttemptsUnlimited")}
+                  </MenuItem>
+                  <MenuItem value="custom">
+                    {t("teach.lesson.completion.maxAttemptsCustom")}
+                  </MenuItem>
+                </ModernTextField>
+                {attemptsCustomMode ? (
+                  <Box sx={{ mt: 1 }}>
+                    <FieldLabel label={t("teach.lesson.completion.maxAttemptsCustomLabel")} />
+                    <ModernTextField
+                      type="number"
+                      value={maxAttempts ?? ""}
+                      onChange={(e) => {
+                        setUserTouchedMeta(true);
+                        const n = Math.floor(Number(e.target.value));
+                        setMaxAttempts(Number.isFinite(n) && n >= 1 ? n : null);
+                      }}
+                      disabled={optional}
+                      slotProps={{ htmlInput: { min: 1 } }}
+                      sx={{ width: 220 }}
+                    />
+                  </Box>
+                ) : null}
+              </Box>
             </Box>
           ) : (
             <>
@@ -1345,6 +1426,8 @@ export default function LessonEditor({
             onStats={handleQuizStats}
             passingScore={passingScore}
             onPassingScoreChange={setPassingScore}
+            maxAttempts={maxAttempts}
+            onMaxAttemptsChange={seedMaxAttempts}
             onRequiredChange={handleQuizRequired}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}

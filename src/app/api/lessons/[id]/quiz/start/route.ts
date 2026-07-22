@@ -3,8 +3,6 @@ import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { getLimit } from "@/lib/entitlements";
-import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { RateLimitError } from "@/lib/rate-limit";
@@ -23,8 +21,8 @@ type Params = { params: Promise<{ id: string }> };
 // Begin a timed/pooled/shuffled quiz attempt. Draws the per-attempt served
 // question set, creates a PENDING QuizAttempt (score null until submit), and
 // returns the sanitized served questions (answer key stripped) in served order.
-// The attempt-count gate (quiz_retries) is enforced HERE for exam quizzes, so
-// starting consumes an attempt (prevents re-rolling the pool for free).
+// The attempt cap (teacher-set Quiz.maxAttempts, D-226) is enforced HERE for exam
+// quizzes, so starting consumes an attempt (prevents re-rolling the pool for free).
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
@@ -58,12 +56,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
     if (!enrolled) throw new AuthError(403, "Enroll in this course to take the quiz");
 
-    // Attempt-count gate + atomic create (Serializable): starting consumes an attempt.
+    // Attempt cap + atomic create (Serializable): starting consumes an attempt.
+    // Teacher-set Quiz.maxAttempts (D-226); null = unlimited.
+    const attemptCap = quiz.maxAttempts;
     const attempt = await prisma.$transaction(
       async (tx) => {
-        const limit = await getLimit(req, FEATURES.QUIZ_RETRIES);
         const used = await tx.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
-        if (used >= limit) throw new RateLimitError("Quiz attempt limit reached");
+        if (attemptCap != null && used >= attemptCap)
+          throw new RateLimitError("Quiz attempt limit reached");
         return tx.quizAttempt.create({
           data: {
             userId: user.id,

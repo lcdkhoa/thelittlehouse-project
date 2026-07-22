@@ -1054,7 +1054,8 @@ export const vi = {
       statusDone: "Đã hoàn thành",
       statusNotPassed: "Chưa đạt",
       passedBody: "Xuất sắc! Bạn đã vượt bài trắc nghiệm và hoàn thành bài học này.",
-      failedBody: "Gần rồi! Bạn cần đạt từ {score}% để hoàn thành. Xem lại các câu sai rồi thử lại nhé.",
+      failedBody:
+        "Gần rồi! Bạn cần đạt từ {score}% để hoàn thành. Xem lại các câu sai rồi thử lại nhé.",
       facts: {
         title: "Thông tin bài",
         resultTitle: "Kết quả của bạn",
@@ -1071,7 +1072,8 @@ export const vi = {
       },
       submitting: "Đang nộp bài…",
       submit: "Nộp bài",
-      maxAttempts: "Gói hiện tại cho phép tối đa {n} lần làm",
+      maxAttempts: "Bài học này cho phép tối đa {n} lần làm",
+      attemptsExhausted: "Bạn đã dùng hết số lần làm bài cho phép cho bài học này.",
       start: "Bắt đầu làm bài",
       timeExpiredSoon: "Sắp hết giờ!",
       timeExpired: "Đã hết giờ! Bài của bạn đang tự động được nộp.",
@@ -1773,6 +1775,13 @@ export const vi = {
         quizNote: "Bài học được tính là hoàn thành khi học viên đạt số điểm tối thiểu yêu cầu.",
         quizScoreHint: "Ngưỡng điểm học viên cần đạt.",
         quizScoreSavedWithQuiz: "Được lưu cùng bài trắc nghiệm bên dưới.",
+        maxAttempts: "Số lần làm lại tối đa",
+        maxAttemptsHint:
+          "Giới hạn số lần một học viên được nộp bài trắc nghiệm này. Chọn 'Không giới hạn' để cho phép làm lại thoải mái. Chọn 'Khác' để tùy chỉnh số lần làm lại.",
+        maxAttemptsUnlimited: "Không giới hạn",
+        maxAttemptsCustom: "Khác…",
+        maxAttemptsCustomLabel: "Số lần tùy chỉnh",
+        maxAttemptsOption: "{n} lần",
         optionalNote: "Đây là bài học tùy chọn, không có ràng buộc hoàn thành.",
         thresholdPercent: "Tỉ lệ video tối thiểu (%)",
         thresholdSeconds: "Thời gian tối thiểu (giây)",
@@ -2283,7 +2292,6 @@ export const vi = {
       max_students_per_course: "Quy mô học viên tối đa mỗi khóa",
       max_private_courses: "Số lượng khóa học cấp quyền riêng tư",
       module_access_lock: "Khóa chương (mật mã / cài đặt lịch mở khóa)",
-      quiz_retries: "Số lần làm lại bài trắc nghiệm",
       autosave: "Tính năng tự động lưu bài đang soạn",
       quiz_import_docx: "Tải đề nhanh từ định dạng Word (.docx)",
       customize_appearance: "Tùy biến nền tảng (giao diện nền)",
@@ -2312,7 +2320,6 @@ export const vi = {
     // an English key, never display text — always render it through here.
     units: {
       assignment: "bài tập",
-      attempt: "lượt",
       course: "khóa",
       device: "thiết bị",
       person: "người",

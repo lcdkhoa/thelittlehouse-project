@@ -93,7 +93,7 @@ describe("getCatalog", () => {
     // Registry drives the feature list; a DB that only returns 2 rows still yields
     // the full registry (missing ones degrade to their registry default).
     expect(catalog.features.length).toBeGreaterThan(2);
-    expect(catalog.features.find((f) => f.key === "quiz_retries")).toBeDefined();
+    expect(catalog.features.find((f) => f.key === "autosave")).toBeDefined();
     expect(catalog.plans.map((p) => p.key)).toEqual(["free", "premium", "ultra"]);
   });
 

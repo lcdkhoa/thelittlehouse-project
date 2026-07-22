@@ -87,13 +87,6 @@ export const FEATURE_REGISTRY = {
     default: false,
     category: FeatureCategory.Teaching,
   },
-  quiz_retries: {
-    key: "quiz_retries",
-    type: "number",
-    default: 3,
-    unit: "attempt",
-    category: FeatureCategory.Learning,
-  },
   autosave: {
     key: "autosave",
     type: "boolean",

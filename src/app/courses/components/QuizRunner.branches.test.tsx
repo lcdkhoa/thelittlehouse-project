@@ -27,11 +27,6 @@ vi.mock("@/contexts/AuthContext", () => ({
   }),
 }));
 
-const limitMock = vi.hoisted(() => ({ value: 3 }));
-vi.mock("@/contexts/EntitlementContext", () => ({
-  useLimit: () => limitMock.value,
-}));
-
 function choiceQuiz(
   type: "SINGLE_CHOICE" | "MULTIPLE_CHOICE",
   overrides: Record<string, unknown> = {},
@@ -90,7 +85,6 @@ async function startGate() {
 beforeEach(() => {
   localStorage.clear();
   authState.user = { id: "u1", email: "student@example.com", name: "Student", role: "student" };
-  limitMock.value = 3;
   routerMock.push.mockClear();
   routerMock.replace.mockClear();
   routerMock.refresh.mockClear();
@@ -221,28 +215,32 @@ describe("QuizRunner — per-question result lookup", () => {
   });
 });
 
-describe("QuizRunner — attempts cap caption", () => {
-  it("shows the max-attempts hint when a finite retry limit applies", async () => {
-    limitMock.value = 3;
+describe("QuizRunner — attempts cap caption (teacher-set, D-226)", () => {
+  it("shows the max-attempts caption when the teacher set a finite cap", async () => {
     mockFetchSequence({
-      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: choiceQuiz("SINGLE_CHOICE", { maxAttempts: 3 }),
+      }),
     });
     renderRunner();
     await startGate();
     await screen.findByText("Option A");
-    // 0 < 3 < 999 → caption is shown.
-    expect(screen.getByText(/3/)).toBeInTheDocument();
+    // The caption reflects the quiz's own maxAttempts, not any plan limit.
+    expect(screen.getByText(/up to 3 attempts/i)).toBeInTheDocument();
   });
 
-  it("hides the max-attempts hint for an unlimited (999) plan", async () => {
-    limitMock.value = 999;
+  it("hides the max-attempts caption when the quiz is unlimited (maxAttempts null)", async () => {
     mockFetchSequence({
-      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: choiceQuiz("SINGLE_CHOICE") }),
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: choiceQuiz("SINGLE_CHOICE", { maxAttempts: null }),
+      }),
     });
     renderRunner();
     await startGate();
     await screen.findByText("Option A");
-    expect(screen.queryByText(/attempts left|attempts remaining/i)).toBeNull();
+    expect(screen.queryByText(/up to \d+ attempts/i)).toBeNull();
   });
 });
 

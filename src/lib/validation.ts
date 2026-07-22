@@ -546,6 +546,9 @@ export const quizSchema = z.object({
   shuffleQuestions: z.boolean().optional(),
   shuffleOptions: z.boolean().optional(),
   poolSize: z.number().int().min(1).nullable().optional(),
+  // Teacher-set attempt cap (D-226). null/absent = unlimited; a positive int caps
+  // how many times a learner may submit. Not a paid gate — a teaching setting.
+  maxAttempts: z.number().int().min(1).nullable().optional(),
   questions: z.array(quizQuestionSchema).min(1, "at least 1 question required"),
 });
 

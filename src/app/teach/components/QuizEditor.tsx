@@ -2170,6 +2170,8 @@ function QuizEditor({
   onStats,
   passingScore: passingScoreProp,
   onPassingScoreChange,
+  maxAttempts = null,
+  onMaxAttemptsChange,
   onRequiredChange,
   autosaveEnabled = true,
   autosaveIntervalSec = AUTOSAVE_DEFAULT_INTERVAL,
@@ -2193,6 +2195,14 @@ function QuizEditor({
    */
   passingScore?: number;
   onPassingScoreChange?: (v: number) => void;
+  /**
+   * Teacher-set attempt cap (D-226), owned by the parent (lesson editor surfaces
+   * it in the completion-criteria section). null = unlimited. QuizEditor loads it
+   * from the quiz, seeds the parent via `onMaxAttemptsChange`, and persists it on
+   * save — it has no inline UI of its own.
+   */
+  maxAttempts?: number | null;
+  onMaxAttemptsChange?: (v: number | null) => void;
   /**
    * Reports whether the quiz currently requires correct answers (and is
    * enabled at all) — the lesson editor locks completionEnforced ON while a
@@ -2276,6 +2286,7 @@ function QuizEditor({
     poolSize: string;
     shuffleQuestions: boolean;
     shuffleOptions: boolean;
+    maxAttempts: number | null;
   } | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
@@ -2364,6 +2375,7 @@ function QuizEditor({
           let loadedPool = "";
           let loadedShuffleQ = false;
           let loadedShuffleO = false;
+          let loadedMaxAttempts: number | null = null;
 
           if (json.data) {
             loadedScore = json.data.passingScore ?? 70;
@@ -2374,6 +2386,7 @@ function QuizEditor({
             loadedPool = json.data.poolSize ? String(json.data.poolSize) : "";
             loadedShuffleQ = !!json.data.shuffleQuestions;
             loadedShuffleO = !!json.data.shuffleOptions;
+            loadedMaxAttempts = json.data.maxAttempts ?? null;
             if (videoMode) loadedEnabled = (json.data.questions?.length ?? 0) > 0;
             loadedQuestions = (json.data.questions as WireQuestion[]).map(mapWireQuestion);
 
@@ -2390,6 +2403,8 @@ function QuizEditor({
           setPoolSize(loadedPool);
           setShuffleQuestions(loadedShuffleQ);
           setShuffleOptions(loadedShuffleO);
+          // Seed the parent-owned attempt cap once from the loaded quiz (D-226).
+          onMaxAttemptsChange?.(loadedMaxAttempts);
           setInitialData({
             passingScore: loadedScore,
             required: loadedRequired,
@@ -2399,6 +2414,7 @@ function QuizEditor({
             poolSize: loadedPool,
             shuffleQuestions: loadedShuffleQ,
             shuffleOptions: loadedShuffleO,
+            maxAttempts: loadedMaxAttempts,
           });
         }
       } catch (e) {
@@ -2433,6 +2449,7 @@ function QuizEditor({
       if (poolSize !== initialData.poolSize) return true;
       if (shuffleQuestions !== initialData.shuffleQuestions) return true;
       if (shuffleOptions !== initialData.shuffleOptions) return true;
+      if ((maxAttempts ?? null) !== (initialData.maxAttempts ?? null)) return true;
     }
 
     if (questions.length !== initialData.questions.length) return true;
@@ -2733,6 +2750,7 @@ function QuizEditor({
           poolSize,
           shuffleQuestions,
           shuffleOptions,
+          maxAttempts: maxAttempts ?? null,
         });
         setSavedAt(new Date().toLocaleTimeString());
         return;
@@ -2871,6 +2889,9 @@ function QuizEditor({
           poolSize: !videoMode && poolSize ? Number(poolSize) : null,
           shuffleQuestions: !videoMode ? shuffleQuestions : false,
           shuffleOptions: !videoMode ? shuffleOptions : false,
+          // Teacher-set attempt cap (D-226); null = unlimited. Video checkpoint
+          // quizzes have no retry cap, so never send one for them.
+          maxAttempts: !videoMode ? (maxAttempts ?? null) : null,
           questions: questions.map((q) => ({
             prompt: q.prompt,
             type: q.type,
@@ -2927,6 +2948,7 @@ function QuizEditor({
         poolSize,
         shuffleQuestions,
         shuffleOptions,
+        maxAttempts: maxAttempts ?? null,
       });
       setSavedAt(new Date().toLocaleTimeString());
     } catch (e) {
