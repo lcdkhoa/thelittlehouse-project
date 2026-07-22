@@ -29,6 +29,40 @@ datasource db {
 // app code to "admin" | "teacher" | "student" (see src/lib/auth.ts). Admin is
 // privileged and never self-assignable. See docs/auth.md.
 
+// ─── Multi-tenancy (D-230) ───────────────────────────────────────────────────
+// A Tenant is an isolated institution sharing the platform core. Tenant identity
+// (branding/plan/flags) is DB-owned but written ONLY by super-admin. Resolution is
+// by Host against TenantDomain (see src/lib/tenant/*, P1b). `root` = the default
+// tenant every existing row is backfilled to; unclaimed hosts fall back to it.
+model Tenant {
+  id            String         @id @default(cuid())
+  slug          String         @unique
+  name          String
+  status        String         @default("active") // active | suspended
+  // Forward-compat scale (North Star §7.1): "shared" = the shared DB. A future
+  // whale tenant can point to its own datasource without touching business code.
+  datasourceKey String         @default("shared") @map("datasource_key")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+  domains       TenantDomain[]
+  @@map("tenants")
+  @@schema("littlehouse")
+}
+
+// Host → tenant map. Adding a tenant/mapping a domain is a row insert (no deploy).
+model TenantDomain {
+  id         String    @id @default(cuid())
+  tenantId   String    @map("tenant_id")
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  hostname   String    @unique // lowercase, no port
+  isPrimary  Boolean   @default(false) @map("is_primary")
+  verifiedAt DateTime? @map("verified_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  @@index([tenantId])
+  @@map("tenant_domains")
+  @@schema("littlehouse")
+}
+
 model User {
   id                     String                  @id @default(cuid())
   name                   String
