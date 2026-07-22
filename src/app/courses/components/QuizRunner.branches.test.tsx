@@ -211,7 +211,10 @@ describe("QuizRunner — per-question result lookup", () => {
     fireEvent.click(await screen.findByText("Option A"));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     await screen.findByText("100%");
-    expect(screen.getByText("Correct")).toBeInTheDocument();
+    // The answer review is hidden until the (passing) learner opts in (D-228).
+    expect(screen.queryByText("Correct")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review your answers" }));
+    expect(await screen.findByText("Correct")).toBeInTheDocument();
   });
 });
 

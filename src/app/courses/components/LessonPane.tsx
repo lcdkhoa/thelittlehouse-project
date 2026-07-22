@@ -257,18 +257,17 @@ export default function LessonPane({
   // Show the completion requirement up top (above the player) so the learner
   // grasps it before watching — only while it's still pending.
   const isGatedRule = rule === "WATCH_END" || rule === "MIN_TIME" || rule === "SCROLL_END";
+  // QUIZ lessons no longer show a separate inline requirement banner — the
+  // "pass to complete" hint now lives inside the quiz start gate (D-228).
   const showRequirement =
     lesson.type === "QUIZ"
-      ? lesson.status !== "COMPLETED"
+      ? false
       : enforced && isGatedRule && !criteriaMet && lesson.status !== "COMPLETED";
-  const requirement =
-    lesson.type === "QUIZ"
-      ? { key: "autoQuizHint", params: undefined }
-      : completionRequirementHint(
-          rule,
-          effectiveThreshold(rule, lesson.completionThreshold),
-          (lesson.type === "VIDEO" || lesson.type === "AUDIO") && videoRequiredQuiz,
-        );
+  const requirement = completionRequirementHint(
+    rule,
+    effectiveThreshold(rule, lesson.completionThreshold),
+    (lesson.type === "VIDEO" || lesson.type === "AUDIO") && videoRequiredQuiz,
+  );
 
   return (
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "row" }}>
@@ -304,34 +303,40 @@ export default function LessonPane({
               {t("courses.player.previewBanner")}
             </ModernAlert>
           ) : null}
-          {/* Editorial eyebrow — lesson type identity above a display-font title. */}
+          {/* Editorial eyebrow — lesson type identity above a display-font title.
+              For a QUIZ the eyebrow + title move INTO the quiz start-gate / summary
+              banner (D-228); only the notes action stays in this row here. */}
           <Stack
             direction="row"
             sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1 }}
           >
-            <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-              <LessonTypeIcon
-                type={lesson.type as LessonType}
-                tile={false}
-                size={18}
-                sx={{ color: "primary.main" }}
-              />
-              <Typography
-                component="span"
-                variant="caption"
-                sx={{
-                  fontWeight: 800,
-                  letterSpacing: "0.09em",
-                  textTransform: "uppercase",
-                  color: "primary.main",
-                }}
-              >
-                {labelForType(lesson.type, t)}
-              </Typography>
-              {lesson.optional ? (
-                <ModernChip tone="neutral" label={t("courses.player.optional")} />
-              ) : null}
-            </Stack>
+            {lesson.type !== "QUIZ" ? (
+              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                <LessonTypeIcon
+                  type={lesson.type as LessonType}
+                  tile={false}
+                  size={18}
+                  sx={{ color: "primary.main" }}
+                />
+                <Typography
+                  component="span"
+                  variant="caption"
+                  sx={{
+                    fontWeight: 800,
+                    letterSpacing: "0.09em",
+                    textTransform: "uppercase",
+                    color: "primary.main",
+                  }}
+                >
+                  {labelForType(lesson.type, t)}
+                </Typography>
+                {lesson.optional ? (
+                  <ModernChip tone="neutral" label={t("courses.player.optional")} />
+                ) : null}
+              </Stack>
+            ) : (
+              <span />
+            )}
             {notesEnabled ? (
               <ModernButton
                 buttonVariant="ghost"
@@ -344,12 +349,14 @@ export default function LessonPane({
               </ModernButton>
             ) : null}
           </Stack>
-          <Typography
-            variant="h2"
-            sx={{ mb: 3, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}
-          >
-            {lesson.title}
-          </Typography>
+          {lesson.type !== "QUIZ" ? (
+            <Typography
+              variant="h2"
+              sx={{ mb: 3, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}
+            >
+              {lesson.title}
+            </Typography>
+          ) : null}
 
           {isCourseCompleted && (
             <Box
@@ -453,6 +460,7 @@ export default function LessonPane({
                 onControllerReady={handleControllerReady}
                 bodyRef={bodyRef}
                 status={lesson.status}
+                optional={lesson.optional}
                 durationMinutes={lesson.estimatedMinutes}
                 nextHref={nextHref}
                 t={t}
@@ -659,6 +667,7 @@ function LessonBody({
   onControllerReady,
   bodyRef,
   status,
+  optional,
   durationMinutes,
   nextHref,
   t,
@@ -684,6 +693,9 @@ function LessonBody({
   /** Attached to the rendered reading body — the highlight anchoring target. */
   bodyRef?: React.RefObject<HTMLDivElement | null>;
   status?: string;
+  /** Optional lessons don't require passing — the quiz review stays open even on
+   *  a fail (a required quiz hides review until passed, D-228). */
+  optional?: boolean;
   durationMinutes?: number | null;
   /** Next-lesson link for the completed-quiz "keep going" CTA (D-220). */
   nextHref?: string | null;
@@ -743,9 +755,11 @@ function LessonBody({
     return (
       <QuizRunner
         lessonId={lessonId}
+        title={title}
         isAuthenticated={isAuthenticated}
         preview={preview}
         status={status}
+        optional={optional}
         durationMinutes={durationMinutes}
         nextHref={nextHref}
       />

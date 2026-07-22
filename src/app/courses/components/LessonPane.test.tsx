@@ -236,29 +236,22 @@ describe("LessonPane", () => {
     expect(screen.getByText("This audio lesson has no audio source yet.")).toBeInTheDocument();
   });
 
-  it("renders the QuizRunner and quiz completion hint for a non-completed QUIZ lesson", () => {
+  it("renders the QuizRunner for a QUIZ lesson without the inline hint or an above-player title (D-228)", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
-        lesson={makeLesson({ type: "QUIZ", status: "NOT_STARTED" })}
+        lesson={makeLesson({ type: "QUIZ", status: "NOT_STARTED", title: "My Lesson" })}
         module={makeModule()}
       />,
     );
     expect(screen.getByTestId("quiz-runner")).toBeInTheDocument();
-    expect(screen.getByText("Pass the quiz and you've completed this lesson.")).toBeInTheDocument();
-  });
-
-  it("hides the quiz requirement hint once the quiz lesson is completed", () => {
-    renderPane(
-      <LessonPane
-        {...BASE_PROPS}
-        lesson={makeLesson({ type: "QUIZ", status: "COMPLETED" })}
-        module={makeModule()}
-      />,
-    );
+    // The "pass to complete" hint no longer sits above the player — removed (D-228).
     expect(
       screen.queryByText("Pass the quiz and you've completed this lesson."),
     ).not.toBeInTheDocument();
+    // The lesson title + type eyebrow move INTO the quiz banner, so nothing renders
+    // above the player here (QuizRunner is mocked in this suite, D-228).
+    expect(screen.queryByText("My Lesson")).toBeNull();
   });
 
   it("renders the discussion thread with the intro body for a DISCUSSION lesson", () => {

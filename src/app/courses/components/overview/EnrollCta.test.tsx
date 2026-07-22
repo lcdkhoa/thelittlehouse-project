@@ -58,6 +58,16 @@ describe("EnrollCta states", () => {
     expect(screen.getByRole("button", { name: "Unenroll" })).toBeInTheDocument();
   });
 
+  it("an enrolled learner at 100% sees a review CTA instead of continue (D-228)", () => {
+    render({ enrolled: true, progressPercent: 100, canUnenroll: false });
+    expect(screen.getByRole("link", { name: /review course/i })).toHaveAttribute(
+      "href",
+      "/courses/algebra/learn",
+    );
+    expect(screen.queryByRole("link", { name: /continue learning/i })).toBeNull();
+    expect(screen.getByText("100%")).toBeInTheDocument();
+  });
+
   it("an enrolled learner without an unenroll option sees continue but no unenroll button", () => {
     render({ enrolled: true, progressPercent: null, canUnenroll: false });
     expect(screen.getByRole("link", { name: /continue learning/i })).toHaveAttribute(

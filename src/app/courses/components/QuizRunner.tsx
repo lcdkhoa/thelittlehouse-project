@@ -69,16 +69,25 @@ interface Quiz {
 }
 export default function QuizRunner({
   lessonId,
+  title,
   isAuthenticated,
   preview,
   status,
+  optional,
   durationMinutes,
   nextHref,
 }: {
   lessonId: string;
+  /** Lesson title, shown at the top of the start-gate / completed banner. For a
+   *  QUIZ the title is hidden above the player and lives here instead (D-228). */
+  title?: string;
   isAuthenticated: boolean;
   preview: boolean;
   status?: string;
+  /** Optional lessons don't require passing, so their review stays available even
+   *  on a fail. A required quiz hides the answer review until the learner passes
+   *  (D-228). */
+  optional?: boolean;
   durationMinutes?: number | null;
   /** Link to the next lesson for the completed-quiz "keep going" CTA (D-220). */
   nextHref?: string | null;
@@ -347,9 +356,10 @@ export default function QuizRunner({
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
         setResult(json.data);
-        // A fresh submission carries full per-question results, so reveal the
-        // review inline right away and celebrate a pass (D-220).
-        setReviewing(true);
+        // The answer review stays HIDDEN by default after submitting (D-228) —
+        // the completed card shows the score, and the learner opts into the
+        // per-question review via its button (only allowed once passed, or when
+        // the quiz is optional). Still celebrate a fresh pass.
         if (json.data.passed) setCelebrate(true);
         if (!preview) router.refresh(); // reflect completion in the rail/progress
       } catch (e) {
@@ -371,7 +381,6 @@ export default function QuizRunner({
       proctorPolicy,
     ],
   );
-
 
   // Enter/leave the per-question review. On reopen the summary result carries no
   // per-question detail (results: []), so hydrate it from the persisted last
@@ -516,7 +525,14 @@ export default function QuizRunner({
   // while taking, or when reviewing a completed attempt (D-220).
   const showGate = !result && !hasStarted;
   const showQuestions = reviewing || (!result && hasStarted);
-  const canReview = reviewing || (!!result && result.results.length > 0) || !!quiz.lastAttempt;
+  // Reviewing the answer key is only offered once the learner has PASSED — unless
+  // the quiz is optional (no pass requirement), where review is always available
+  // (D-228). A required quiz that was failed hides the review entirely so retries
+  // stay fair. `reviewing` is only ever set through this same gate, so an open
+  // review never outlives the permission.
+  const reviewAllowed = !!result?.passed || !!optional;
+  const canReview =
+    reviewAllowed && (reviewing || (!!result && result.results.length > 0) || !!quiz.lastAttempt);
 
   // ── Start-gate content (D-225). One frame, three flavours. ──
   const timeLimitMinutes = quiz.timeLimitSeconds
@@ -587,9 +603,10 @@ export default function QuizRunner({
           questions. Hidden in preview (authors inspect questions directly). */}
       {showGate ? (
         <QuizGateHero
+          title={title}
           heading={gateHeading}
           body={gateBody}
-          ctaLabel={gateBusy ? t("courses.quiz.submitting") : t("courses.quiz.start")}
+          ctaLabel={gateBusy ? t("courses.quiz.loading") : t("courses.quiz.start")}
           onStart={gateOnStart}
           busy={gateBusy}
           facts={gateFacts}
@@ -601,6 +618,7 @@ export default function QuizRunner({
         <>
           <QuizConfetti active={celebrate} onDone={() => setCelebrate(false)} />
           <CompletedCard
+            title={title}
             result={result}
             bestScore={quiz.bestScore ?? null}
             attemptsCount={quiz.attemptsCount ?? 0}
@@ -623,10 +641,7 @@ export default function QuizRunner({
           (attached to this ref on mount, D-182) is live before the learner starts.
           The questions themselves render only while taking (or reviewing), so the
           set never sits in the DOM behind the start gate (D-225). */}
-      <Box
-        ref={proctor.containerRef}
-        sx={{ display: showQuestions ? "block" : "none" }}
-      >
+      <Box ref={proctor.containerRef} sx={{ display: showQuestions ? "block" : "none" }}>
         {showQuestions ? (
           <Stack spacing={2}>
             {displayQuestions.map((q, qi) => {
@@ -744,7 +759,13 @@ function FactsBox({ title, facts }: { title: string; facts: FactItem[] }) {
     >
       <Typography
         variant="overline"
-        sx={{ display: "block", color: "text.disabled", fontWeight: 700, letterSpacing: "0.1em", mb: 0.5 }}
+        sx={{
+          display: "block",
+          color: "text.disabled",
+          fontWeight: 700,
+          letterSpacing: "0.1em",
+          mb: 0.5,
+        }}
       >
         {title}
       </Typography>
@@ -797,6 +818,7 @@ function FactsBox({ title, facts }: { title: string; facts: FactItem[] }) {
  *  white band carries the description and (optionally) the facts box. */
 function HeroFrame({
   tone,
+  title,
   eyebrow,
   main,
   actions,
@@ -806,6 +828,9 @@ function HeroFrame({
   factsTitle,
 }: {
   tone: HeroTone;
+  /** Lesson title, rendered above the eyebrow/heading in the tinted band. Kept at
+   *  the same font family + size as the old above-player title it replaces (D-228). */
+  title?: string;
   eyebrow?: React.ReactNode;
   main: React.ReactNode;
   actions: React.ReactNode;
@@ -841,11 +866,22 @@ function HeroFrame({
           sx={{ alignItems: "center", gap: 2 }}
         >
           <Box sx={{ flex: 1, minWidth: 0, width: "100%" }}>
+            {title ? (
+              <Typography
+                variant="h2"
+                sx={{ mb: 1.5, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}
+              >
+                {title}
+              </Typography>
+            ) : null}
             {eyebrow}
             {main}
             <Box sx={{ mt: 2.25 }}>{actions}</Box>
           </Box>
-          <Box aria-hidden sx={{ flexShrink: 0, color: `${tone}.main`, width: { xs: 96, sm: 132 } }}>
+          <Box
+            aria-hidden
+            sx={{ flexShrink: 0, color: `${tone}.main`, width: { xs: 96, sm: 132 } }}
+          >
             {art}
           </Box>
         </Stack>
@@ -875,7 +911,14 @@ function HeroFrame({
  *  check badge. Single-tone via `currentColor`, set by the frame's art slot. */
 function GateArt() {
   return (
-    <svg viewBox="0 0 140 132" width="100%" height="auto" fill="none" stroke="currentColor" role="presentation">
+    <svg
+      viewBox="0 0 140 132"
+      width="100%"
+      height="auto"
+      fill="none"
+      stroke="currentColor"
+      role="presentation"
+    >
       <path
         d="M30 48 70 22 110 48"
         strokeWidth="3"
@@ -905,7 +948,14 @@ function GateArt() {
  *  chevron for a miss. */
 function ResultArt({ passed }: { passed: boolean }) {
   return (
-    <svg viewBox="0 0 140 132" width="100%" height="auto" fill="none" stroke="currentColor" role="presentation">
+    <svg
+      viewBox="0 0 140 132"
+      width="100%"
+      height="auto"
+      fill="none"
+      stroke="currentColor"
+      role="presentation"
+    >
       <path
         d="M58 80 46 118 62 110"
         strokeWidth="2.5"
@@ -942,7 +992,15 @@ function ResultArt({ passed }: { passed: boolean }) {
 }
 
 /** Small status pill above the heading (eyebrow). */
-function HeroEyebrow({ icon, label, tone }: { icon: React.ReactNode; label: string; tone: HeroTone }) {
+function HeroEyebrow({
+  icon,
+  label,
+  tone,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  tone: HeroTone;
+}) {
   return (
     <Stack
       direction="row"
@@ -970,6 +1028,7 @@ function HeroEyebrow({ icon, label, tone }: { icon: React.ReactNode; label: stri
  * learner starts (exams draw their served set on the CTA).
  */
 function QuizGateHero({
+  title,
   heading,
   body,
   ctaLabel,
@@ -978,6 +1037,7 @@ function QuizGateHero({
   facts,
   factsTitle,
 }: {
+  title?: string;
   heading: string;
   body: string;
   ctaLabel: string;
@@ -989,6 +1049,7 @@ function QuizGateHero({
   return (
     <HeroFrame
       tone="primary"
+      title={title}
       art={<GateArt />}
       main={
         <Typography
@@ -1017,6 +1078,7 @@ function QuizGateHero({
  * post-result action (review, retake, next) so the questions stay hidden until asked.
  */
 function CompletedCard({
+  title,
   result,
   bestScore,
   attemptsCount,
@@ -1028,6 +1090,7 @@ function CompletedCard({
   nextHref,
   t,
 }: {
+  title?: string;
   result: SubmitResult;
   bestScore: number | null;
   attemptsCount: number;
@@ -1072,6 +1135,7 @@ function CompletedCard({
   return (
     <HeroFrame
       tone={tone}
+      title={title}
       art={<ResultArt passed={passed} />}
       eyebrow={
         <HeroEyebrow

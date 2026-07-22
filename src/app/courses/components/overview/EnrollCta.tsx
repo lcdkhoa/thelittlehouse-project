@@ -78,10 +78,12 @@ export default function EnrollCta({
   }
 
   if (enrolled) {
+    // At 100% there's nothing left to learn — the CTA becomes "Review" (D-228).
+    const finished = progressPercent === 100;
     return (
       <Box sx={{ maxWidth: 360 }}>
         <ModernButton component={Link} href={learnHref} withArrow sx={{ ...ctaSx, width: "100%" }}>
-          {t("courses.overview.continueLearning")}
+          {t(finished ? "courses.overview.reviewCourse" : "courses.overview.continueLearning")}
         </ModernButton>
         {progressPercent != null ? (
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", mt: 1.25 }}>

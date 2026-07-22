@@ -418,6 +418,109 @@ describe("QuizRunner", () => {
     expect(screen.getByRole("button", { name: "Retake" })).toBeInTheDocument();
   });
 
+  // ── Answer-review gating (D-228) ──
+  // After submitting, the per-question answer key stays hidden by default. Whether
+  // the learner may open it depends on the outcome: a PASS (or an optional quiz)
+  // unlocks review; a failed REQUIRED quiz hides it so retries stay fair.
+  const gradedSubmit = (passed: boolean) => ({
+    success: true,
+    data: {
+      score: passed ? 100 : 40,
+      passed,
+      passingScore: 70,
+      results: [
+        { questionId: "q1", correct: passed, correctOptionIds: ["o1"], explanation: null },
+      ],
+    },
+  });
+
+  it("keeps the answer review hidden after a fresh pass until the learner opts in (D-228)", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => gradedSubmit(true),
+    });
+    const user = userEvent.setup();
+    renderRunner();
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    await user.click(await screen.findByText("Option A"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(await screen.findByText("100%")).toBeInTheDocument();
+    // Hidden by default — no per-question chip until the learner asks (D-228).
+    expect(screen.queryByText("Correct")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Review your answers" }));
+    expect(await screen.findByText("Correct")).toBeInTheDocument();
+  });
+
+  it("hides the review action entirely when a REQUIRED quiz was failed (D-228)", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => gradedSubmit(false),
+    });
+    const user = userEvent.setup();
+    renderRunner(); // no `optional` → the quiz is required
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    await user.click(await screen.findByText("Option A"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(await screen.findByText("40%")).toBeInTheDocument();
+    // Failed a required quiz → no peek at the answer key, no chips at all.
+    expect(screen.queryByRole("button", { name: "Review your answers" })).toBeNull();
+    expect(screen.queryByText("Correct")).toBeNull();
+    expect(screen.queryByText("Incorrect")).toBeNull();
+    // Retake is still offered so the learner can try again.
+    expect(screen.getByRole("button", { name: "Retake" })).toBeInTheDocument();
+  });
+
+  it("still offers review on a failed OPTIONAL quiz — it has no pass requirement (D-228)", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => gradedSubmit(false),
+    });
+    const user = userEvent.setup();
+    renderRunner({ optional: true });
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    await user.click(await screen.findByText("Option A"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(await screen.findByText("40%")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Review your answers" }));
+    expect(await screen.findByText("Incorrect")).toBeInTheDocument();
+  });
+
+  // The quiz start gate deliberately carries NO "pass to complete" hint — the
+  // facts box (time / attempts / passing score) already says everything, so the
+  // extra line was redundant and removed (D-228 follow-up).
+  it("does not repeat a pass-to-complete hint in the start gate (D-228)", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+    });
+    renderRunner();
+    await screen.findByText("Ready to start?");
+    expect(
+      screen.queryByText("Pass the quiz and you've completed this lesson."),
+    ).toBeNull();
+  });
+
+  it("shows the lesson title inside the start-gate banner above the ready heading (D-228)", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+    });
+    renderRunner({ title: "Practice" });
+    // The title lives in the banner now (the above-player title is hidden for quiz).
+    expect(await screen.findByText("Practice")).toBeInTheDocument();
+    expect(screen.getByText("Ready to start?")).toBeInTheDocument();
+  });
+
+  it("shows the lesson title inside the completed-quiz banner (D-228)", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: completedQuiz() }),
+    });
+    renderRunner({ title: "Practice" });
+    expect(await screen.findByText("Practice")).toBeInTheDocument();
+    expect(screen.getByText("You've completed this quiz!")).toBeInTheDocument();
+  });
+
   // D-225: the completed card surfaces the time taken when the attempt tracked it.
   it("shows the time taken on a reopened completed quiz when it was tracked", async () => {
     mockFetchSequence({
