@@ -18,8 +18,8 @@
 4. **Datasource-resolver factory** — mọi truy cập DB qua factory nhận tenant context (v1 luôn trả DB
    dùng chung; interface sẵn cho DB-per-tenant sau — North Star §7.1).
 5. `getRequestTenant()` (Node) resolve Host → tenant qua lớp cache interface-hóa; `x-tenant` trong proxy.
-6. **Migrate dữ liệu hiện có** về tenant "root"; user `brandId='hoc-vui'` → tenant Học Vui; `lcdkhoa`
-   → role `super-admin`.
+6. **Migrate TOÀN BỘ dữ liệu hiện có về một tenant "root"** — không đặc-cách Học Vui (ca Học Vui là
+   cặp script riêng chạy sau P1, xem North Star §8bis); `lcdkhoa` → role `super-admin`.
 7. Test đa-tenant chứng minh cô lập.
 
 **NGOÀI phạm vi P1 (để phase sau):** super-admin portal UI, branding DB-driven, tách unique email
@@ -64,8 +64,9 @@ model TenantDomain {
 }
 ```
 
-Seed P1: tenant `root` (Nhà Nhỏ) với các domain hiện tại của brand mặc định; tenant `hoc-vui` với
-`hocvui.localhost` + `hocvui.ngoinhanho.com.vn` (chuyển từ `src/brands/hoc-vui.ts` hostnames).
+Seed P1: **chỉ** tenant `root` (Nhà Nhỏ), trỏ **mọi** domain hiện có sang nó — gồm cả `hocvui.localhost`
+/ `hocvui.ngoinhanho.com.vn` (tạm về root; brand skin Học Vui vẫn chạy qua `User.brandId` cũ nên hành vi
+không đổi). Tenant `hoc-vui` **KHÔNG** tạo ở P1 — nó do script `migrate-hocvui` dựng sau (North Star §8bis).
 
 ### 2.2 Schema — cột `tenantId` trên bảng dữ liệu
 
@@ -88,19 +89,17 @@ ra được qua Course — để enforcement + index đồng nhất, không ph�
 
 Theo format `_init` (thêm cột → backfill → thêm constraint/index):
 1. `CREATE TABLE tenants`, `tenant_domains`.
-2. `INSERT` tenant `root` + `hoc-vui` + domains.
+2. `INSERT` tenant `root` + **tất cả** domain hiện có (gồm `hocvui.*`) trỏ về root.
 3. `ALTER TABLE ... ADD COLUMN tenant_id TEXT` (nullable tạm) trên mọi bảng scoped.
-4. **Backfill:** `UPDATE <table> SET tenant_id = '<root id>'` cho tất cả; riêng `user` có
-   `brand_id='hoc-vui'` → tenant hoc-vui, và **cascade** tenant đó xuống dữ liệu do các user Học Vui
-   sở hữu (course/enrollment/... — xác định quy tắc cascade cụ thể trong plan; thận trọng vì catalog
-   hiện dùng chung).
+4. **Backfill:** `UPDATE <table> SET tenant_id = '<root id>'` cho **tất cả** — không phân biệt brand
+   (mọi thứ về root; ca Học Vui tách ra script riêng sau P1).
 5. `UPDATE "user" SET role='super-admin' WHERE email='lcdkhoa@hotmail.com'`.
 6. `ALTER COLUMN tenant_id SET NOT NULL`; drop unique cũ, add `@@unique([tenant_id, ...])`; add index.
 7. Áp bằng `npm run db:migrate:deploy`; sau đó `npm run db:generate`.
 
-⚠️ **Quyết định cascade dữ liệu cũ:** hiện catalog dùng chung — cần chốt trong plan: course của teacher
-Học Vui về tenant hoc-vui; course của owner về root; enrollment theo course. Tài liệu hóa rõ để
-migration lặp lại được.
+**Cascade dữ liệu cũ — ĐÃ CHỐT:** tất cả về root, không đặc-cách. Backfill là một `UPDATE = root`
+đồng nhất cho mọi bảng → đơn giản, không vắt-chéo tenant. (Ca Học Vui — move khóa
+`xac-suat-thong-ke` + clone user — là North Star §8bis, chạy **sau** P1.)
 
 ### 2.4 Tenant context + Prisma extension (trái tim P1)
 
@@ -158,8 +157,8 @@ tenancy lên khung. P2 mới hợp nhất branding vào Tenant và bỏ dần re
 - **Bỏ sót một đường DB không qua factory** → rò rỉ cross-tenant. Giảm thiểu: grep mọi `import { prisma }`
   và chuyển sang factory; lint rule/CI guard cấm import `prisma` trực tiếp ở tầng request; extension
   fail-closed.
-- **Backfill sai quy tắc cascade** (catalog dùng chung) → dữ liệu về nhầm tenant. Giảm thiểu: chốt quy
-  tắc trong plan, chạy thử trên bản sao, kiểm đếm trước/sau.
+- **Backfill** (đã chốt tất cả về root nên đơn giản) → vẫn kiểm đếm trước/sau để chắc mọi row có
+  `tenant_id` NOT NULL, không sót bảng scoped nào.
 - **Re-scope unique** làm vỡ ràng buộc cũ. Giảm thiểu: liệt kê đầy đủ mọi unique, quyết định từng cái.
 - **Prisma extension + AsyncLocalStorage** trên serverless: verify context không rò giữa request
   (mỗi invocation bọc riêng).

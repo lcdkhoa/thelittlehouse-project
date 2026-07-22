@@ -201,8 +201,9 @@ Postgres index tốt gánh rất nhiều. Cron nặng → queue (QStash) khi c�
 - **Scope:** `Tenant`/`TenantDomain` (bảng + migration hand-authored); cột `tenantId` + composite
   index trên mọi bảng scoped; **Prisma extension enforcement** + **AsyncLocalStorage tenant context**
   + **datasource-resolver factory** (§7.1); `getRequestTenant()` + `x-tenant` trong proxy; **migrate
-  toàn bộ data hiện có về tenant "root" (Nhà Nhỏ)** + user `brandId='hoc-vui'` → tenant Học Vui;
-  `lcdkhoa` → `super-admin`.
+  TOÀN BỘ data hiện có về một tenant "root" (Nhà Nhỏ)** — **không** đặc-cách Học Vui (xem §8bis);
+  `lcdkhoa` → `super-admin`. P1 chỉ tạo tenant `root` (kèm mọi domain hiện có, gồm cả
+  `hocvui.*` → tạm trỏ root, brand skin vẫn chạy qua `brandId` cũ nên hành vi không đổi).
 - **Acceptance:** mọi query đi qua extension tự filter; test đa-role/đa-tenant chứng minh tenant A
   không đọc được data tenant B; hành vi người dùng cuối không đổi; lint/build/test xanh.
 - **Rủi ro:** backfill dữ liệu lớn; re-scope unique constraints; đảm bảo mọi đường DB đã qua factory.
@@ -231,6 +232,30 @@ Postgres index tốt gánh rất nhiều. Cron nặng → queue (QStash) khi c�
   callback về đúng host tenant; `Account @@unique([tenantId, providerId, accountId])`; đăng ký
   redirect URI per-domain. Bật theo `Tenant.ssoEnabled`.
 - **Acceptance:** cùng Google account đăng nhập 2 tenant = 2 user tách biệt.
+
+### 8bis — Học Vui: tenant TẠM THỜI (cặp script riêng, KHÔNG nằm trong P1)
+
+Học Vui là ca đặc biệt, **có ngày tháo** (HĐ hết sau ~1 tháng kể từ 2026-07-22), nên **tách hẳn khỏi
+migration nền tảng P1** để cái tạm không làm bẩn cái nền. Chạy **sau P1**, gồm hai script:
+
+- **`migrate-hocvui` (dựng):**
+  1. Tạo tenant `hoc-vui` + trỏ domain `hocvui.localhost` / `hocvui.ngoinhanho.com.vn` sang nó
+     (gỡ khỏi root).
+  2. **Move** khóa `courses/xac-suat-thong-ke` (theo slug) từ root → tenant hoc-vui (cả cây
+     Module/Section/Lesson/Quiz + body R2 của khóa đó).
+  3. **Clone TẤT CẢ user** sang tenant hoc-vui: `User` + `Account` (login được bình thường — hash mật
+     khẩu/OAuth copy y chang; **KHÔNG** clone `Session`). Chỉ clone **dữ liệu học tập của đúng khóa
+     `xac-suat-thong-ke`** (enrollment/progress/quiz-attempt/submission/note) sang các bản user hoc-vui;
+     **không** clone ghi danh/tiến độ các khóa khác (chúng ở root, vắng mặt trong hoc-vui).
+- **`teardown-hocvui` (tháo, chạy khi hết HĐ):**
+  1. **Xóa sạch mọi row có `tenantId='hoc-vui'`** (user-clone, account-clone, dữ liệu học tập phát
+     sinh trong tháng đó — **bỏ hết**, không giữ).
+  2. **Trả khóa `xac-suat-thong-ke` về root** — chỉ **nội dung khóa/bài học** (Course/Module/Lesson +
+     body R2), **không** kèm dữ liệu người học phát sinh ở Học Vui.
+  3. Trỏ lại các domain `hocvui.*` về root (hoặc gỡ).
+
+Cả hai script phải **idempotent + kiểm đếm trước/sau**, và bám **số thật** từ DB (đọc chỉ-đọc, xin phép
+owner đúng lúc chạy) — không đoán.
 
 ### (Sau) Defense-in-depth & scale khi cần
 - Postgres RLS; Upstash Redis cache (§7.2); read replica; tách "cá voi" sang datasource riêng
