@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Preview draws the same served set but persists nothing — no attempt id, and
     // the client submits with ?preview=1 (grading only the served subset, D-227).
     let attemptId: string | null = null;
-    let startedAt: Date = new Date();
+    let startedAt: Date | null = new Date();
     if (!preview) {
       // Starting requires an EXISTING enrollment (D-151) — an attempt is consumed
       // here, and submit enforces the same rule.
