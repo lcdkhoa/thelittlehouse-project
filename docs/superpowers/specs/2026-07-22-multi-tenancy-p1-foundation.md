@@ -64,9 +64,10 @@ model TenantDomain {
 }
 ```
 
-Seed P1: **chỉ** tenant `root` (Nhà Nhỏ), trỏ **mọi** domain hiện có sang nó — gồm cả `hocvui.localhost`
-/ `hocvui.ngoinhanho.com.vn` (tạm về root; brand skin Học Vui vẫn chạy qua `User.brandId` cũ nên hành vi
-không đổi). Tenant `hoc-vui` **KHÔNG** tạo ở P1 — nó do script `migrate-hocvui` dựng sau (North Star §8bis).
+Seed P1: **chỉ** tenant `root` (Nhà Nhỏ), **không** tạo `tenant_domains` row nào — `root` là fallback
+cho mọi host chưa được claim (brand mặc định `nha-nho` vốn có `hostnames: []`). Host `hocvui.*` rơi về
+`root` ở P1 (hành vi không đổi; brand skin Học Vui vẫn chạy qua `User.brandId` cũ). Tenant `hoc-vui` +
+domain của nó **KHÔNG** tạo ở P1 — do script `migrate-hocvui` dựng sau (North Star §8bis).
 
 ### 2.2 Schema — cột `tenantId` trên bảng dữ liệu
 
@@ -89,7 +90,7 @@ ra được qua Course — để enforcement + index đồng nhất, không ph�
 
 Theo format `_init` (thêm cột → backfill → thêm constraint/index):
 1. `CREATE TABLE tenants`, `tenant_domains`.
-2. `INSERT` tenant `root` + **tất cả** domain hiện có (gồm `hocvui.*`) trỏ về root.
+2. `INSERT` tenant `root` (không tạo domain row — root là fallback; xem §2.1).
 3. `ALTER TABLE ... ADD COLUMN tenant_id TEXT` (nullable tạm) trên mọi bảng scoped.
 4. **Backfill:** `UPDATE <table> SET tenant_id = '<root id>'` cho **tất cả** — không phân biệt brand
    (mọi thứ về root; ca Học Vui tách ra script riêng sau P1).
