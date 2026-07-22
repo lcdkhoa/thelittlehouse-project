@@ -28,11 +28,7 @@ export default function SpamFolderNotice({ sx }: SpamFolderNoticeProps) {
         sx={{ m: 0, mt: 0.5, pl: 2.25, display: "flex", flexDirection: "column", gap: 0.25 }}
       >
         <li>{t("auth.spam.checkFolder")}</li>
-        <li>
-          {EMAIL_SENDER
-            ? t("auth.spam.addSenderWith", { sender: EMAIL_SENDER })
-            : t("auth.spam.addSender")}
-        </li>
+        {EMAIL_SENDER && <li>{t("auth.spam.addSenderWith", { sender: EMAIL_SENDER })}</li>}
         <li>{t("auth.spam.wait")}</li>
       </Box>
     </ModernAlert>

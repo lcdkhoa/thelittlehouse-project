@@ -429,4 +429,48 @@ describe("LessonPane", () => {
     // The notes side rail is gated on the same audience — hidden for guests.
     expect(screen.queryByTestId("lesson-side-rail")).not.toBeInTheDocument();
   });
+
+  // ── "Save note" trigger — moved into the bottom action bar, level with
+  // mark-complete (D-229). Cover every role/mode branch (D-213).
+  it("puts the Save note button in the action bar next to mark-complete for a learner", () => {
+    renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
+    const noteBtn = screen.getByRole("button", { name: "Save note" });
+    // Co-located with LessonActions in the same row (space-between), not the header.
+    expect(noteBtn.parentElement).toContainElement(screen.getByTestId("lesson-actions"));
+  });
+
+  it("opens the quick-note dialog when the Save note button is clicked", async () => {
+    const user = userEvent.setup();
+    renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
+    expect(screen.queryByText("Quick note for this lesson")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save note" }));
+    expect(screen.getByText("Quick note for this lesson")).toBeInTheDocument();
+  });
+
+  it("keeps the Save note button for a teacher outside preview even though mark-complete is hidden", () => {
+    renderPane(
+      <LessonPane {...BASE_PROPS} isTeacher lesson={makeLesson()} module={makeModule()} />,
+    );
+    expect(screen.queryByTestId("lesson-actions")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save note" })).toBeInTheDocument();
+  });
+
+  it("still shows the Save note button on a QUIZ lesson (no type eyebrow)", () => {
+    renderPane(
+      <LessonPane {...BASE_PROPS} lesson={makeLesson({ type: "QUIZ" })} module={makeModule()} />,
+    );
+    expect(screen.getByRole("button", { name: "Save note" })).toBeInTheDocument();
+  });
+
+  it("hides the Save note button for a guest viewer", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        isAuthenticated={false}
+        lesson={makeLesson()}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Save note" })).not.toBeInTheDocument();
+  });
 });

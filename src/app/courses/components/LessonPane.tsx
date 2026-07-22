@@ -305,50 +305,33 @@ export default function LessonPane({
           ) : null}
           {/* Editorial eyebrow — lesson type identity above a display-font title.
               For a QUIZ the eyebrow + title move INTO the quiz start-gate / summary
-              banner (D-228); only the notes action stays in this row here. */}
-          <Stack
-            direction="row"
-            sx={{ alignItems: "center", justifyContent: "space-between", gap: 1, mb: 1 }}
-          >
-            {lesson.type !== "QUIZ" ? (
-              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                <LessonTypeIcon
-                  type={lesson.type as LessonType}
-                  tile={false}
-                  size={18}
-                  sx={{ color: "primary.main" }}
-                />
-                <Typography
-                  component="span"
-                  variant="caption"
-                  sx={{
-                    fontWeight: 800,
-                    letterSpacing: "0.09em",
-                    textTransform: "uppercase",
-                    color: "primary.main",
-                  }}
-                >
-                  {labelForType(lesson.type, t)}
-                </Typography>
-                {lesson.optional ? (
-                  <ModernChip tone="neutral" label={t("courses.player.optional")} />
-                ) : null}
-              </Stack>
-            ) : (
-              <span />
-            )}
-            {notesEnabled ? (
-              <ModernButton
-                buttonVariant="ghost"
-                size="small"
-                startIcon={<StickyNoteIcon size={16} />}
-                onClick={openNoteDialog}
-                sx={{ flexShrink: 0 }}
+              banner (D-228). The "Save note" action now lives in the bottom action
+              bar, level with mark-complete (D-229). */}
+          {lesson.type !== "QUIZ" ? (
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
+              <LessonTypeIcon
+                type={lesson.type as LessonType}
+                tile={false}
+                size={18}
+                sx={{ color: "primary.main" }}
+              />
+              <Typography
+                component="span"
+                variant="caption"
+                sx={{
+                  fontWeight: 800,
+                  letterSpacing: "0.09em",
+                  textTransform: "uppercase",
+                  color: "primary.main",
+                }}
               >
-                {t("courses.notes.saveNote")}
-              </ModernButton>
-            ) : null}
-          </Stack>
+                {labelForType(lesson.type, t)}
+              </Typography>
+              {lesson.optional ? (
+                <ModernChip tone="neutral" label={t("courses.player.optional")} />
+              ) : null}
+            </Stack>
+          ) : null}
           {lesson.type !== "QUIZ" ? (
             <Typography
               variant="h2"
@@ -481,23 +464,51 @@ export default function LessonPane({
             </>
           )}
 
-          {/* Action bar — hidden for teacher-role viewers outside preview:
-              they may read open content but cannot enroll/track (D-150). */}
-          {!module.lock.locked && !(isTeacher && !preview) ? (
-            <Box sx={{ mt: 5 }}>
-              <LessonActions
-                courseId={courseId}
-                lessonId={lesson.id}
-                enrolled={enrolled}
-                completed={lesson.status === "COMPLETED"}
-                isAuthenticated={isAuthenticated}
-                preview={preview}
-                completionRule={rule}
-                completionEnforced={enforced}
-                criteriaMet={criteriaMet}
-                autoComplete={autoComplete}
-              />
-            </Box>
+          {/* Action bar — mark-complete on the left, "Save note" pinned to the
+              right (space-between, D-229). Each side keeps its own visibility gate:
+              LessonActions is hidden for teacher-role viewers outside preview (they
+              may read open content but cannot enroll/track, D-150); the note button
+              follows notesEnabled. space-between keeps the note button flush right
+              even when the left slot is empty (e.g. a not-yet-passed quiz). */}
+          {!module.lock.locked ? (
+            <Stack
+              direction="row"
+              sx={{
+                mt: 5,
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 1,
+                flexWrap: "wrap",
+              }}
+            >
+              <Box>
+                {!(isTeacher && !preview) ? (
+                  <LessonActions
+                    courseId={courseId}
+                    lessonId={lesson.id}
+                    enrolled={enrolled}
+                    completed={lesson.status === "COMPLETED"}
+                    isAuthenticated={isAuthenticated}
+                    preview={preview}
+                    completionRule={rule}
+                    completionEnforced={enforced}
+                    criteriaMet={criteriaMet}
+                    autoComplete={autoComplete}
+                  />
+                ) : null}
+              </Box>
+              {notesEnabled ? (
+                <ModernButton
+                  buttonVariant="ghost"
+                  size="small"
+                  startIcon={<StickyNoteIcon size={16} sx={{ color: "warning.main" }} />}
+                  onClick={openNoteDialog}
+                  sx={{ flexShrink: 0, color: "warning.dark", fontWeight: 700 }}
+                >
+                  {t("courses.notes.saveNote")}
+                </ModernButton>
+              ) : null}
+            </Stack>
           ) : null}
         </Box>
       </Box>

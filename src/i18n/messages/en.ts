@@ -127,7 +127,6 @@ export const en: Messages = {
       title: "Haven't received the email?",
       checkFolder: "Check your Spam / Junk folder (and the Promotions tab if you use Gmail).",
       addSenderWith: "Add {sender} to your contacts so future emails land in your inbox.",
-      addSender: "Mark the email as “Not spam” so future emails land in your inbox.",
       wait: "It can take up to 2 minutes to arrive.",
     },
     link: {
