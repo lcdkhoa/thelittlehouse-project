@@ -108,15 +108,72 @@ describe("QuizRunner", () => {
     expect(screen.getByText("Option B")).toBeInTheDocument();
   });
 
-  // Role coverage (D-213): an author previewing sees questions directly — the gate
-  // is a learner affordance, not an authoring one.
-  it("teacher preview skips the start gate and shows questions immediately", async () => {
+  // Full-simulation preview (D-227): an author previewing walks the EXACT student
+  // flow so they truly experience it — the start gate shows first, questions stay
+  // hidden until "Start Quiz", just like a learner (reverses the D-213 note that
+  // preview skipped the gate).
+  it("teacher preview shows the start gate, then reveals questions after starting", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
     });
+    const user = userEvent.setup();
     renderRunner({ preview: true });
+    expect(await screen.findByText("Ready to start?")).toBeInTheDocument();
+    expect(screen.queryByText("Option A")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Start Quiz" }));
     expect(await screen.findByText("Option A")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Start Quiz" })).toBeNull();
+  });
+
+  // Full-simulation preview (D-227): a previewed exam draws its served set via
+  // /quiz/start?preview=1 (owner path — no attempt persisted server-side).
+  it("teacher preview runs the exam draw via /quiz/start?preview=1", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: simpleQuiz({ timeLimitSeconds: 120 }),
+      }),
+      "POST /api/lessons/lesson1/quiz/start": () => ({
+        success: true,
+        data: { attemptId: null, questions: simpleQuiz().questions, timeLimitSeconds: 120 },
+      }),
+    });
+    const user = userEvent.setup();
+    renderRunner({ preview: true });
+
+    // Gate first (not the questions), even in preview.
+    expect(await screen.findByText("Time Limit: 2 minutes")).toBeInTheDocument();
+    expect(screen.queryByText("Option A")).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Start Quiz" }));
+    expect(await screen.findByText("Option A")).toBeInTheDocument();
+
+    // The start call carries preview=1 so the server draws without persisting.
+    const startCall = vi
+      .mocked(global.fetch)
+      .mock.calls.find(([url]) => String(url).includes("/quiz/start"));
+    expect(startCall).toBeTruthy();
+    expect(String(startCall![0])).toContain("preview=1");
+  });
+
+  // Full-simulation preview (D-227): the proctoring notice must show in preview so
+  // the teacher sees exactly what the student is told (client-side only; nothing
+  // is persisted on the preview submit).
+  it("teacher preview surfaces the proctoring notice", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({
+        success: true,
+        data: simpleQuiz({
+          proctor: { enabled: true, awayGraceSeconds: 60, pledgeText: "I pledge" },
+        }),
+      }),
+    });
+    renderRunner({ preview: true });
+    expect(
+      await screen.findByText(
+        "This quiz is proctored: time away from the screen and copy actions are recorded.",
+      ),
+    ).toBeInTheDocument();
   });
 
   // Mode coverage (D-213): a timed quiz's gate leads with the time limit + a

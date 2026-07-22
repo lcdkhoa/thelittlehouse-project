@@ -625,6 +625,11 @@ export const quizSubmitSchema = z.object({
   // the server overrides it from `startedAt` for exam attempts). Bounded so a
   // hostile client can't store garbage: 0 → 24h. D-225.
   durationSeconds: z.number().int().min(0).max(86_400).optional(),
+  // Served question ids for a full-simulation PREVIEW of a pooled/shuffled exam
+  // (D-227). A real attempt reads the served set from the persisted QuizAttempt;
+  // preview has none, so the client echoes which questions it was served and the
+  // server grades only those. Ignored outside preview-exam.
+  servedQuestionIds: z.array(z.string()).optional(),
 });
 
 // Single in-video checkpoint check (D-143): grade one question mid-video so a

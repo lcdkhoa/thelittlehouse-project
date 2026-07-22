@@ -249,6 +249,25 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
     expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });
 
+  // Full-simulation preview (D-227): echo the client-measured time-taken so the
+  // preview completed card shows the same "Time taken" a learner would see (there
+  // is no persisted attempt for the server to compute it from).
+  it("preview echoes the client durationSeconds for the completed card", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, durationSeconds: 37 }, "?preview=1"),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.durationSeconds).toBe(37);
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+  });
+
   it("400 when the answers map is missing (zod)", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
@@ -533,6 +552,51 @@ describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
     // Exam path finalizes the existing attempt, never creates a new one.
     expect(prismaMock.quizAttempt.updateMany).toHaveBeenCalledOnce();
     expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+  });
+
+  // Full-simulation preview (D-227): an owner previewing a pooled/shuffled exam
+  // answers only the SERVED subset. Grading must therefore restrict to the served
+  // ids the client sends (there is no persisted attempt to read them from) — else
+  // the unserved questions grade as wrong and the previewed score is misleading.
+  it("preview grades only the served subset (servedQuestionIds), persisting nothing", async () => {
+    const twoQExam = {
+      ...examQuiz,
+      questions: [
+        legacyQuiz.questions[0], // que1 → correct o1
+        {
+          id: "que2",
+          type: "SINGLE_CHOICE",
+          prompt: "unserved",
+          explanation: null,
+          points: 1,
+          data: null,
+          options: [
+            { id: "o3", text: "a", isCorrect: true },
+            { id: "o4", text: "b", isCorrect: false },
+          ],
+        },
+      ],
+    };
+    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
+
+    const res = await POST(
+      makeReq(
+        { answers: { que1: ["o1"] }, servedQuestionIds: ["que1"] },
+        "?preview=1",
+      ),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    // Only que1 (served + correct) is graded → 100, not 50 (which would count
+    // the unserved que2 as wrong).
+    expect(body.data.score).toBe(100);
+    // Preview persists nothing and never touches the pending-attempt lookup.
+    expect(prismaMock.quizAttempt.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
   });
 
   it("computes durationSeconds server-side from startedAt, ignoring the client value (D-225)", async () => {

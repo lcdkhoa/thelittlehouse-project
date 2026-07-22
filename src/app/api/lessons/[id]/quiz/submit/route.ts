@@ -31,7 +31,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const { answers, attemptId, integrity, questionTimes, durationSeconds } =
+    const { answers, attemptId, integrity, questionTimes, durationSeconds, servedQuestionIds } =
       quizSubmitSchema.parse(await req.json());
 
     const quiz = await prisma.quiz.findUnique({
@@ -61,6 +61,12 @@ export async function POST(req: NextRequest, { params }: Params) {
       const servedIds = new Set(
         parseServed(pendingAttempt.servedQuestions).map((s) => s.questionId),
       );
+      gradableQuestions = quiz.questions.filter((q) => servedIds.has(q.id));
+    } else if (exam && preview0 && servedQuestionIds && servedQuestionIds.length > 0) {
+      // Preview of a pooled/shuffled exam (D-227): there is no persisted attempt to
+      // read the served set from, so grade only the questions the client was served
+      // (echoed back here) — else the unserved questions count as wrong.
+      const servedIds = new Set(servedQuestionIds);
       gradableQuestions = quiz.questions.filter((q) => servedIds.has(q.id));
     }
 
@@ -101,6 +107,9 @@ export async function POST(req: NextRequest, { params }: Params) {
         earned,
         totalPoints,
         results,
+        // Echo the client-measured time-taken (no persisted attempt to compute it
+        // from) so the preview completed card matches the learner's (D-227).
+        durationSeconds: durationSeconds ?? null,
       });
     }
 

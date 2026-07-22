@@ -472,15 +472,17 @@ describe("QuizRunner — proctoring studentName/studentEmail fallbacks + preview
     expect(poisoned).toContain(" ·  · ");
   });
 
-  it("preview mode forces proctoring off even when the quiz has a proctor policy", async () => {
+  // Full-simulation preview (D-227) reverses the old "preview forces proctoring
+  // off": the author must see exactly what the learner is told, so the notice
+  // shows on the gate (client-side only — the preview submit persists nothing).
+  it("preview surfaces the proctoring notice (full-simulation preview, D-227)", async () => {
     mockFetchSequence({ "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: proctoredQuiz() }) });
     renderRunner({ preview: true });
-    await screen.findByText("Option A");
     expect(
-      screen.queryByText(
+      await screen.findByText(
         "This quiz is proctored: time away from the screen and copy actions are recorded.",
       ),
-    ).toBeNull();
+    ).toBeInTheDocument();
   });
 });
 
@@ -722,6 +724,9 @@ describe("QuizRunner — preview submit (teacher preview)", () => {
       }),
     });
     renderRunner({ preview: true });
+    // Full-simulation preview (D-227): the author walks the learner flow — start
+    // gate first, then the questions.
+    await startGate();
     fireEvent.click(await screen.findByText("Option A"));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
     await screen.findByText("100%");

@@ -30,11 +30,13 @@ const mockedAssertLearner = vi.mocked(assertLearner);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLimit = vi.mocked(getLimit);
 
-function makeReq(body?: unknown): NextRequest {
+function makeReq(body?: unknown, search = ""): NextRequest {
+  const url = `http://localhost/api/lessons/l1/quiz/start${search}`;
   return {
     headers: new Headers(),
     method: "POST",
-    url: "http://localhost/api/lessons/l1/quiz/start",
+    url,
+    nextUrl: new URL(url),
     json: async () => body,
   } as unknown as NextRequest;
 }
@@ -348,6 +350,50 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     expect(qs.qchart.data.chart.partCount).toBe(1);
     expect(qs.qclass.data.classification.categories).toHaveLength(1);
     expect(qs.qgroup.data).toBeNull();
+  });
+});
+
+// ─── Full-simulation preview (D-227) ─────────────────────────────────────────
+// A teacher/admin previewing their own course walks the exact student exam path
+// so they truly experience it — draws the served set + arms the timer — but
+// WITHOUT persisting: no QuizAttempt, no enrollment requirement, no attempt cap,
+// and the teacher-role learner block (assertLearner) is skipped.
+describe("POST /api/lessons/[id]/quiz/start — preview (D-227)", () => {
+  it("draws the served set for an owner preview without creating an attempt or requiring enrollment", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    mockedGetLessonGate.mockResolvedValue({ ...gate, isOwnerOrAdmin: true } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+
+    const res = await POST(makeReq({}, "?preview=1"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    // Ephemeral attempt: nothing persisted, so there is no attempt id.
+    expect(body.data.attemptId).toBeNull();
+    expect(body.data.questions[0].id).toBe("que1");
+    expect(body.data.timeLimitSeconds).toBe(600);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.findUnique).not.toHaveBeenCalled();
+    // A teacher owner must NOT be blocked by the learner guard in preview.
+    expect(mockedAssertLearner).not.toHaveBeenCalled();
+  });
+
+  it("ignores ?preview=1 for a non-owner (student) — the real attempt path still runs", async () => {
+    mockedAssertLearner.mockImplementation(() => {});
+    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    mockedGetLessonGate.mockResolvedValue({ ...gate, isOwnerOrAdmin: false } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1", startedAt: new Date("2026-01-01") });
+
+    const res = await POST(makeReq({}, "?preview=1"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.attemptId).toBe("a1");
+    expect(prismaMock.quizAttempt.create).toHaveBeenCalledOnce();
   });
 });
 

@@ -109,13 +109,14 @@ export default function QuizRunner({
   const startTimeRef = useRef<number | null>(null);
 
   // ── Exam mode (Phase 12): timed/pooled/shuffled quizzes ──
-  // The learner must `start` an attempt to draw the served question set; owner
-  // preview keeps the full-question path.
+  // The learner must `start` an attempt to draw the served question set. A
+  // full-simulation preview (D-227) walks the same path so the author experiences
+  // it — the server draws without persisting (?preview=1), so no attempt is used.
   const isExam = !!(
     quiz &&
     (quiz.timeLimitSeconds || quiz.poolSize || quiz.shuffleQuestions || quiz.shuffleOptions)
   );
-  const examMode = isExam && !preview;
+  const examMode = isExam;
   const [examAttemptId, setExamAttemptId] = useState<string | null>(null);
   const [examServed, setExamServed] = useState<Question[] | null>(null);
   const [examStarting, setExamStarting] = useState(false);
@@ -132,11 +133,12 @@ export default function QuizRunner({
   } = useQuizTimer();
 
   // ── Proctoring (D-182) ──
-  // Armed only when the course enables it AND this is a real attempt (never in
-  // owner preview). Deterrence + evidence, not prevention: it records signals and
-  // makes copying cost time. It cannot stop screenshots or a second device.
+  // Armed whenever the course enables it — including a full-simulation preview
+  // (D-227) so the author sees exactly what the learner is told and experiences
+  // (client-side deterrence only; the preview submit persists nothing). Deterrence
+  // + evidence, not prevention: it records signals and makes copying cost time.
   const { user } = useAuth();
-  const proctorPolicy = !preview ? (quiz?.proctor ?? null) : null;
+  const proctorPolicy = quiz?.proctor ?? null;
   const proctor = useQuizProctor({
     policy: proctorPolicy,
     studentName: user?.name ?? user?.email ?? "",
@@ -313,11 +315,12 @@ export default function QuizRunner({
         // them unless the course really is proctored, and recomputes `risk` itself.
         const collected = proctorPolicy ? proctorRef.current.collect() : null;
 
-        // Time-taken for the completed card (D-225). Only sent for legacy attempts —
-        // the server computes it authoritatively from `startedAt` for exams. Guard
+        // Time-taken for the completed card (D-225). Sent for legacy attempts and
+        // for a preview exam (which has no persisted attempt) — the server computes
+        // it authoritatively from `startedAt` for a REAL exam, ignoring this. Guard
         // against a never-armed ref (shouldn't happen behind the start gate).
         const elapsedSeconds =
-          !examMode && startTimeRef.current != null
+          (!examMode || preview) && startTimeRef.current != null
             ? Math.round((Date.now() - startTimeRef.current) / 1000)
             : null;
 
@@ -331,6 +334,11 @@ export default function QuizRunner({
             body: JSON.stringify({
               answers: cleanedAnswers,
               ...(examMode && examAttemptId ? { attemptId: examAttemptId } : {}),
+              // Preview exam has no persisted attempt: echo the served ids so the
+              // server grades only what was shown (D-227).
+              ...(examMode && preview && examServed
+                ? { servedQuestionIds: examServed.map((q) => q.id) }
+                : {}),
               ...(elapsedSeconds != null ? { durationSeconds: elapsedSeconds } : {}),
               ...(collected ?? {}),
             }),
@@ -422,8 +430,13 @@ export default function QuizRunner({
   const handleExamStart = async () => {
     setExamStarting(true);
     setError(null);
+    startTimeRef.current = Date.now();
     try {
-      const res = await apiFetch(`/api/lessons/${lessonId}/quiz/start`, { method: "POST" });
+      // Preview draws the served set without persisting (?preview=1, D-227).
+      const res = await apiFetch(
+        `/api/lessons/${lessonId}/quiz/start${preview ? "?preview=1" : ""}`,
+        { method: "POST" },
+      );
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
       setExamAttemptId(json.data.attemptId);
@@ -496,14 +509,9 @@ export default function QuizRunner({
   //  · exam  → the served set has been drawn (`examServed`)
   //  · timed → the shared countdown is running (`isStarted`)
   //  · plain → the learner clicked start (`started`)
-  // Teacher preview skips the gate entirely — authors inspect questions directly.
-  const hasStarted = preview
-    ? true
-    : examMode
-      ? !!examServed
-      : isTimed
-        ? isStarted
-        : started;
+  // A full-simulation preview (D-227) goes through the SAME gate so the author
+  // experiences the learner flow, not a shortcut to the raw questions.
+  const hasStarted = examMode ? !!examServed : isTimed ? isStarted : started;
   // The gate shows before starting (never once a result exists). Questions show
   // while taking, or when reviewing a completed attempt (D-220).
   const showGate = !result && !hasStarted;
@@ -516,8 +524,10 @@ export default function QuizRunner({
     : isTimed
       ? (durationMinutes ?? 0)
       : null;
+  // Show the teacher-set cap the same way the learner sees it — including in a
+  // full-simulation preview (D-227), so the banner matches the student view.
   const attemptsFactValue =
-    !preview && maxAttempts != null
+    maxAttempts != null
       ? t("courses.quiz.facts.upTo", { n: maxAttempts })
       : t("courses.quiz.facts.unlimited");
   const gateFacts: FactItem[] = [
@@ -677,7 +687,7 @@ export default function QuizRunner({
             >
               {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}
             </ModernButton>
-            {!preview && maxAttempts != null && (
+            {maxAttempts != null && (
               <Typography variant="caption" sx={{ color: "text.secondary" }}>
                 {t("courses.quiz.maxAttempts", { n: maxAttempts })}
               </Typography>

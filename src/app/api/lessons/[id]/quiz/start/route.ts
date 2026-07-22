@@ -27,12 +27,19 @@ export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
-    // Teachers author, they don't learn (D-150). Owner preview never starts an
-    // exam attempt (QuizRunner keeps preview on the full-question path).
-    assertLearner(user);
     const gate = await getLessonGate(id, user);
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
+
+    // Full-simulation preview (D-227): an owner/admin previewing their own course
+    // walks the exact student exam path to truly experience it — draws the served
+    // set + returns the timer — but persists NOTHING (no attempt, no enrollment
+    // requirement, no cap). Honored only for owner/admin so students can't dodge
+    // attempt tracking with ?preview=1.
+    const preview = req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin;
+    // Teachers author, they don't learn (D-150) — but preview is an authoring
+    // affordance, so the learner guard is skipped there.
+    if (!preview) assertLearner(user);
 
     const quiz = await prisma.quiz.findUnique({
       where: { lessonId: id },
@@ -48,36 +55,44 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const served = drawServed(quiz.questions, quiz);
 
-    // Starting requires an EXISTING enrollment (D-151) — an attempt is consumed
-    // here, and submit enforces the same rule.
-    const enrolled = await prisma.enrollment.findUnique({
-      where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
-      select: { id: true },
-    });
-    if (!enrolled) throw new AuthError(403, "Enroll in this course to take the quiz");
+    // Preview draws the same served set but persists nothing — no attempt id, and
+    // the client submits with ?preview=1 (grading only the served subset, D-227).
+    let attemptId: string | null = null;
+    let startedAt: Date = new Date();
+    if (!preview) {
+      // Starting requires an EXISTING enrollment (D-151) — an attempt is consumed
+      // here, and submit enforces the same rule.
+      const enrolled = await prisma.enrollment.findUnique({
+        where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
+        select: { id: true },
+      });
+      if (!enrolled) throw new AuthError(403, "Enroll in this course to take the quiz");
 
-    // Attempt cap + atomic create (Serializable): starting consumes an attempt.
-    // Teacher-set Quiz.maxAttempts (D-226); null = unlimited.
-    const attemptCap = quiz.maxAttempts;
-    const attempt = await prisma.$transaction(
-      async (tx) => {
-        const used = await tx.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
-        if (attemptCap != null && used >= attemptCap)
-          throw new RateLimitError("Quiz attempt limit reached");
-        return tx.quizAttempt.create({
-          data: {
-            userId: user.id,
-            lessonId: id,
-            score: null,
-            passed: null,
-            servedQuestions: served as unknown as Prisma.InputJsonValue,
-            startedAt: new Date(),
-          },
-          select: { id: true, startedAt: true },
-        });
-      },
-      { isolationLevel: "Serializable" },
-    );
+      // Attempt cap + atomic create (Serializable): starting consumes an attempt.
+      // Teacher-set Quiz.maxAttempts (D-226); null = unlimited.
+      const attemptCap = quiz.maxAttempts;
+      const attempt = await prisma.$transaction(
+        async (tx) => {
+          const used = await tx.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
+          if (attemptCap != null && used >= attemptCap)
+            throw new RateLimitError("Quiz attempt limit reached");
+          return tx.quizAttempt.create({
+            data: {
+              userId: user.id,
+              lessonId: id,
+              score: null,
+              passed: null,
+              servedQuestions: served as unknown as Prisma.InputJsonValue,
+              startedAt: new Date(),
+            },
+            select: { id: true, startedAt: true },
+          });
+        },
+        { isolationLevel: "Serializable" },
+      );
+      attemptId = attempt.id;
+      startedAt = attempt.startedAt;
+    }
 
     const byId = new Map(quiz.questions.map((q) => [q.id, q]));
     const questions = served.map((s: ServedEntry) => {
@@ -158,8 +173,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
 
     return jsonOk({
-      attemptId: attempt.id,
-      startedAt: attempt.startedAt,
+      attemptId,
+      startedAt,
       timeLimitSeconds: quiz.timeLimitSeconds,
       passingScore: quiz.passingScore,
       questions,
