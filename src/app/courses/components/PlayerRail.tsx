@@ -34,6 +34,7 @@ export default function PlayerRail({
   courseSlug,
   courseTitle,
   preview = false,
+  guestShareToken,
   showGrades = false,
   gradesActive = false,
   showNotes = false,
@@ -46,6 +47,8 @@ export default function PlayerRail({
   courseSlug: string;
   courseTitle: string;
   preview?: boolean;
+  /** Guest share token (D-233) — kept on every lesson link so nav stays authorized. */
+  guestShareToken?: string;
   /** Show the "My grades" entry (authenticated, non-preview learners). */
   showGrades?: boolean;
   gradesActive?: boolean;
@@ -61,6 +64,10 @@ export default function PlayerRail({
   // Preserve preview mode when navigating between lessons so the visit isn't
   // tracked as real progress.
   const previewSuffix = preview ? "&preview=1" : "";
+  // A guest keeps the share token on every lesson link so navigation stays
+  // authorized (the loader re-checks the token, D-233).
+  const shareSuffix = guestShareToken ? `&share=${guestShareToken}` : "";
+  const linkSuffix = `${previewSuffix}${shareSuffix}`;
 
   // Collapse state, keyed by module id. Initial: completed modules collapsed,
   // except the one holding the current lesson.
@@ -321,7 +328,7 @@ export default function PlayerRail({
                         <Box
                           key={lesson.id}
                           component={Link}
-                          href={`/courses/${courseSlug}/learn?lesson=${lesson.id}${previewSuffix}`}
+                          href={`/courses/${courseSlug}/learn?lesson=${lesson.id}${linkSuffix}`}
                           sx={{
                             display: "flex",
                             alignItems: "center",

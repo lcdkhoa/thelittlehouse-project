@@ -247,6 +247,38 @@ describe("QuizRunner", () => {
     expect(screen.getByRole("button", { name: "Submit" })).toBeDisabled();
   });
 
+  it("guest submits with the share token, reports the score, and shows no sign-in notice (D-233)", async () => {
+    mockFetchSequence({
+      "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
+      "POST /api/lessons/lesson1/quiz/submit": () => ({
+        success: true,
+        data: { score: 80, passed: true, passingScore: 70, results: [] },
+      }),
+    });
+    const onGuestScore = vi.fn();
+    const user = userEvent.setup();
+    renderRunner({ isAuthenticated: false, isGuest: true, shareToken: "tok", onGuestScore });
+
+    // A guest is not shown the anonymous sign-in notice.
+    expect(
+      screen.queryByText("Sign in to take the quiz and save your results."),
+    ).not.toBeInTheDocument();
+
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    await screen.findByText("Option A");
+    await user.click(screen.getByText("Option A"));
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(await screen.findByText("80%")).toBeInTheDocument();
+
+    const submitUrl = vi
+      .mocked(global.fetch)
+      .mock.calls.map(([url]) => String(url))
+      .find((u) => u.includes("/quiz/submit"));
+    expect(submitUrl).toContain("share=tok");
+    expect(onGuestScore).toHaveBeenCalledWith("lesson1", { score: 80, total: 100 });
+  });
+
   it("retake resets the result and returns to the start gate", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),

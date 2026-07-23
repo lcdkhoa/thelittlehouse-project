@@ -72,6 +72,9 @@ export default function QuizRunner({
   title,
   isAuthenticated,
   preview,
+  isGuest = false,
+  shareToken = null,
+  onGuestScore,
   status,
   optional,
   durationMinutes,
@@ -83,6 +86,11 @@ export default function QuizRunner({
   title?: string;
   isAuthenticated: boolean;
   preview: boolean;
+  /** Guest mode (D-233): grades ephemerally (like preview) with the share token;
+   *  no server refresh, and the score is reported up via onGuestScore. */
+  isGuest?: boolean;
+  shareToken?: string | null;
+  onGuestScore?: (lessonId: string, score: { score: number; total: number }) => void;
   status?: string;
   /** Optional lessons don't require passing, so their review stays available even
    *  on a fail. A required quiz hides the answer review until the learner passes
@@ -93,6 +101,16 @@ export default function QuizRunner({
   nextHref?: string | null;
 }) {
   const router = useRouter();
+  // Ephemeral = grade without persisting: owner preview OR anonymous guest.
+  const ephemeral = preview || isGuest;
+  // Build a quiz endpoint URL carrying the preview/guest query params.
+  const withQuery = (base: string) => {
+    const params = new URLSearchParams();
+    if (preview) params.set("preview", "1");
+    if (isGuest && shareToken) params.set("share", shareToken);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
+  };
   const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
@@ -329,30 +347,27 @@ export default function QuizRunner({
         // it authoritatively from `startedAt` for a REAL exam, ignoring this. Guard
         // against a never-armed ref (shouldn't happen behind the start gate).
         const elapsedSeconds =
-          (!examMode || preview) && startTimeRef.current != null
+          (!examMode || ephemeral) && startTimeRef.current != null
             ? Math.round((Date.now() - startTimeRef.current) / 1000)
             : null;
 
-        // Preview: grade on the server but don't persist (no progress recorded).
-        // apiFetch so a 403 FEATURE_LOCKED (retry limit reached) opens the modal.
-        const res = await apiFetch(
-          `/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              answers: cleanedAnswers,
-              ...(examMode && examAttemptId ? { attemptId: examAttemptId } : {}),
-              // Preview exam has no persisted attempt: echo the served ids so the
-              // server grades only what was shown (D-227).
-              ...(examMode && preview && examServed
-                ? { servedQuestionIds: examServed.map((q) => q.id) }
-                : {}),
-              ...(elapsedSeconds != null ? { durationSeconds: elapsedSeconds } : {}),
-              ...(collected ?? {}),
-            }),
-          },
-        );
+        // Preview/guest: grade on the server but don't persist (no progress
+        // recorded). apiFetch so a 403 FEATURE_LOCKED (retry limit) opens the modal.
+        const res = await apiFetch(withQuery(`/api/lessons/${lessonId}/quiz/submit`), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            answers: cleanedAnswers,
+            ...(examMode && examAttemptId ? { attemptId: examAttemptId } : {}),
+            // Preview/guest exam has no persisted attempt: echo the served ids so
+            // the server grades only what was shown (D-227/233).
+            ...(examMode && ephemeral && examServed
+              ? { servedQuestionIds: examServed.map((q) => q.id) }
+              : {}),
+            ...(elapsedSeconds != null ? { durationSeconds: elapsedSeconds } : {}),
+            ...(collected ?? {}),
+          }),
+        });
         const json = await res.json();
         if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
         setResult(json.data);
@@ -361,7 +376,9 @@ export default function QuizRunner({
         // per-question review via its button (only allowed once passed, or when
         // the quiz is optional). Still celebrate a fresh pass.
         if (json.data.passed) setCelebrate(true);
-        if (!preview) router.refresh(); // reflect completion in the rail/progress
+        // A guest records the score in localStorage (nothing server-side, D-233).
+        if (isGuest) onGuestScore?.(lessonId, { score: json.data.score ?? 0, total: 100 });
+        if (!ephemeral) router.refresh(); // reflect completion in the rail/progress
       } catch (e) {
         setError(e instanceof Error ? e.message : t("courses.quiz.submitErrorShort"));
       } finally {
@@ -441,11 +458,10 @@ export default function QuizRunner({
     setError(null);
     startTimeRef.current = Date.now();
     try {
-      // Preview draws the served set without persisting (?preview=1, D-227).
-      const res = await apiFetch(
-        `/api/lessons/${lessonId}/quiz/start${preview ? "?preview=1" : ""}`,
-        { method: "POST" },
-      );
+      // Preview/guest draw the served set without persisting (D-227/233).
+      const res = await apiFetch(withQuery(`/api/lessons/${lessonId}/quiz/start`), {
+        method: "POST",
+      });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.error ?? t("courses.quiz.submitError"));
       setExamAttemptId(json.data.attemptId);
@@ -586,7 +602,7 @@ export default function QuizRunner({
   return (
     <Stack spacing={2}>
       {error ? <ModernAlert severity="error">{error}</ModernAlert> : null}
-      {!isAuthenticated ? (
+      {!isAuthenticated && !isGuest ? (
         <ModernAlert severity="info">{t("courses.quiz.signInToTake")}</ModernAlert>
       ) : null}
 
@@ -653,7 +669,7 @@ export default function QuizRunner({
                   qi={qi}
                   selected={selected}
                   r={r}
-                  disabled={!!result || !isAuthenticated || submitting}
+                  disabled={!!result || (!isAuthenticated && !isGuest) || submitting}
                   select={select}
                   setIndexed={setIndexed}
                   setWhole={setWhole}
@@ -697,7 +713,7 @@ export default function QuizRunner({
           <Stack spacing={0.5} sx={{ alignItems: { xs: "stretch", sm: "flex-end" } }}>
             <ModernButton
               onClick={() => submit()}
-              disabled={submitting || !isAuthenticated}
+              disabled={submitting || (!isAuthenticated && !isGuest)}
               sx={{ width: { xs: "100%", sm: "auto" } }}
             >
               {submitting ? t("courses.quiz.submitting") : t("courses.quiz.submit")}

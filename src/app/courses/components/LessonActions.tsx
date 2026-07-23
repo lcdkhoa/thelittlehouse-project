@@ -21,6 +21,8 @@ export default function LessonActions({
   completed,
   isAuthenticated,
   preview,
+  isGuest = false,
+  onGuestComplete,
   completionRule = "MANUAL",
   completionEnforced = true,
   criteriaMet = true,
@@ -32,6 +34,9 @@ export default function LessonActions({
   completed: boolean;
   isAuthenticated: boolean;
   preview: boolean;
+  /** Guest mode (D-233): mark-complete is local (localStorage), never persisted. */
+  isGuest?: boolean;
+  onGuestComplete?: () => void;
   /** How this lesson completes (see COMPLETION_RULES). */
   completionRule?: string;
   /** Whether the rule blocks manual completion until met (bắt buộc). */
@@ -59,7 +64,10 @@ export default function LessonActions({
     setPreviewCompleted(false);
   }, [lessonId]);
 
-  if (!isAuthenticated) {
+  // A guest is unauthenticated but should still get a working (local) mark-complete
+  // button — so only show the "sign in to track" prompt for a plain anonymous
+  // viewer, not a guest (D-233).
+  if (!isAuthenticated && !isGuest) {
     return (
       <ModernButton component={Link} href={AUTH.routes.signIn} buttonVariant="secondary">
         {t("courses.actions.signInToTrack")}
@@ -78,8 +86,10 @@ export default function LessonActions({
   };
 
   const markComplete = async () => {
-    // Preview: toggle the checkmark locally without touching the server.
-    if (preview) {
+    // Preview OR guest: toggle the checkmark locally without touching the server.
+    // A guest also records completion in localStorage via onGuestComplete (D-233).
+    if (preview || isGuest) {
+      if (isGuest) onGuestComplete?.();
       setPreviewCompleted(true);
       setJustCompleted(true);
       return;
@@ -114,8 +124,9 @@ export default function LessonActions({
   // button (the learner must watch/scroll/dwell first). Soft rules never block.
   const locked = completionEnforced && completionRule !== "MANUAL" && !criteriaMet && !isCompleted;
 
+  // A guest can't enroll (no account) — never show the enroll button for them.
   const enrollBtn =
-    !enrolled && !preview ? (
+    !enrolled && !preview && !isGuest ? (
       <ModernButton buttonVariant="secondary" onClick={enroll} disabled={pending !== null}>
         {pending === "enroll" ? t("courses.actions.enrolling") : t("courses.actions.enroll")}
       </ModernButton>
@@ -123,8 +134,9 @@ export default function LessonActions({
 
   // Quiz lessons complete by passing — no manual mark-complete button.
   // Unenrolled viewers only get the Enroll button: progress writes now require
-  // an existing enrollment server-side (D-151), so mark-complete would 403.
-  if ((autoComplete || (!enrolled && !preview)) && !isCompleted) {
+  // an existing enrollment server-side (D-151), so mark-complete would 403. A
+  // guest is unenrolled by design but still gets the local mark-complete button.
+  if ((autoComplete || (!enrolled && !preview && !isGuest)) && !isCompleted) {
     return enrollBtn ? (
       <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
         {enrollBtn}

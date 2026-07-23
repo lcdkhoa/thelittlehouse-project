@@ -31,8 +31,10 @@ import {
 } from "@/lib/lesson-completion";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import ModernSnackbar from "@/components/ModernSnackbar";
+import { useGuestSession } from "@/hooks/useGuestSession";
 import AssignmentSubmit from "./AssignmentSubmit";
 import DiscussionThread from "./DiscussionThread";
+import GuestEntryDialog from "./GuestEntryDialog";
 import LessonActions from "./LessonActions";
 import LessonSideRail from "./LessonSideRail";
 import ReadingAnnotator from "./notes/ReadingAnnotator";
@@ -52,6 +54,8 @@ export default function LessonPane({
   currentUserId,
   canModerate,
   preview,
+  isGuest = false,
+  shareToken = null,
   prevHref,
   nextHref,
   progressCompleted,
@@ -68,6 +72,10 @@ export default function LessonPane({
   currentUserId: string | null;
   canModerate: boolean;
   preview: boolean;
+  /** Anonymous guest via a share link (D-233) — grades but persists nothing. */
+  isGuest?: boolean;
+  /** The share token to carry on guest quiz/content fetches. */
+  shareToken?: string | null;
   prevHref: string | null;
   nextHref: string | null;
   progressCompleted?: number;
@@ -76,6 +84,16 @@ export default function LessonPane({
   const { t } = useTranslation();
   const { settings } = useCourseSettings();
   const [downloadingCert, setDownloadingCert] = useState(false);
+
+  // Guest mode (D-233): identity + progress live only in localStorage. The entry
+  // dialog blocks the player until the guest picks a name (or signs in).
+  const guestSession = useGuestSession(courseId);
+  const showGuestEntry = isGuest && !guestSession.name;
+  const loginHref =
+    typeof window !== "undefined"
+      ? `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`
+      : "/login";
+  const signupHref = loginHref.replace("/login", "/signup");
 
   // Per-course viewing prefs → background, reading width + font scale.
   const contentMaxWidth = CONTENT_WIDTH_PX[settings.contentWidth];
@@ -271,6 +289,14 @@ export default function LessonPane({
 
   return (
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "row" }}>
+      {isGuest ? (
+        <GuestEntryDialog
+          open={showGuestEntry}
+          courseTitle=""
+          loginHref={loginHref}
+          onGuest={(name) => guestSession.setName(name)}
+        />
+      ) : null}
       {/* Main column: scrollable content + pinned prev/next footer. The right side
           rail (notes) sits beside it (D-221). */}
       <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
@@ -301,6 +327,26 @@ export default function LessonPane({
           {preview ? (
             <ModernAlert severity="info" sx={{ mb: 3 }}>
               {t("courses.player.previewBanner")}
+            </ModernAlert>
+          ) : null}
+          {isGuest ? (
+            <ModernAlert severity="info" sx={{ mb: 3 }}>
+              <Stack
+                direction="row"
+                sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}
+              >
+                <Box sx={{ flex: 1, minWidth: 180 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                    {t("guest.banner.title")}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("guest.banner.hint")}
+                  </Typography>
+                </Box>
+                {guestSession.name ? (
+                  <ModernChip tone="neutral" label={`👋 ${guestSession.name}`} />
+                ) : null}
+              </Stack>
             </ModernAlert>
           ) : null}
           {/* Editorial eyebrow — lesson type identity above a display-font title.
@@ -446,6 +492,11 @@ export default function LessonPane({
                 optional={lesson.optional}
                 durationMinutes={lesson.estimatedMinutes}
                 nextHref={nextHref}
+                isGuest={isGuest}
+                shareToken={shareToken}
+                loginHref={loginHref}
+                signupHref={signupHref}
+                onGuestScore={(id, s) => guestSession.setQuizScore(id, s)}
                 t={t}
               />
               {/* Highlight-in-text capture stays anchored to the reading body;
@@ -487,9 +538,14 @@ export default function LessonPane({
                     courseId={courseId}
                     lessonId={lesson.id}
                     enrolled={enrolled}
-                    completed={lesson.status === "COMPLETED"}
+                    completed={
+                      lesson.status === "COMPLETED" ||
+                      (isGuest && guestSession.isCompleted(lesson.id))
+                    }
                     isAuthenticated={isAuthenticated}
                     preview={preview}
+                    isGuest={isGuest}
+                    onGuestComplete={() => guestSession.markCompleted(lesson.id)}
                     completionRule={rule}
                     completionEnforced={enforced}
                     criteriaMet={criteriaMet}
@@ -681,6 +737,11 @@ function LessonBody({
   optional,
   durationMinutes,
   nextHref,
+  isGuest,
+  shareToken,
+  loginHref,
+  signupHref,
+  onGuestScore,
   t,
 }: {
   type: string;
@@ -710,8 +771,26 @@ function LessonBody({
   durationMinutes?: number | null;
   /** Next-lesson link for the completed-quiz "keep going" CTA (D-220). */
   nextHref?: string | null;
+  /** Guest mode (D-233): ASSIGNMENT/DISCUSSION are locked, quiz carries the token. */
+  isGuest?: boolean;
+  shareToken?: string | null;
+  loginHref?: string;
+  signupHref?: string;
+  onGuestScore?: (lessonId: string, score: { score: number; total: number }) => void;
   t: TFn;
 }) {
+  // Guest mode locks the account-bound activities (Assignment, Discussion) —
+  // learning content stays open; these convert to a sign-up prompt (D-233).
+  if (isGuest && (type === "ASSIGNMENT" || type === "DISCUSSION")) {
+    return (
+      <GuestLockedPanel
+        kind={type === "ASSIGNMENT" ? "assignment" : "discussion"}
+        loginHref={loginHref ?? "/login"}
+        signupHref={signupHref ?? "/signup"}
+        t={t}
+      />
+    );
+  }
   if (type === "VIDEO") {
     return videoUrl ? (
       // Key per lesson: a soft-nav between two video lessons reuses this slot, so
@@ -726,6 +805,8 @@ function LessonBody({
         completed={status === "COMPLETED"}
         isAuthenticated={isAuthenticated}
         preview={preview}
+        isGuest={isGuest}
+        shareToken={shareToken}
         onWatchedEnough={onWatchedEnough}
         onRequiredQuizChange={onRequiredQuizChange}
         onControllerReady={onControllerReady}
@@ -754,6 +835,8 @@ function LessonBody({
         completed={status === "COMPLETED"}
         isAuthenticated={isAuthenticated}
         preview={preview}
+        isGuest={isGuest}
+        shareToken={shareToken}
         onWatchedEnough={onWatchedEnough}
         onRequiredQuizChange={onRequiredQuizChange}
         onControllerReady={onControllerReady}
@@ -769,6 +852,9 @@ function LessonBody({
         title={title}
         isAuthenticated={isAuthenticated}
         preview={preview}
+        isGuest={isGuest}
+        shareToken={shareToken}
+        onGuestScore={onGuestScore}
         status={status}
         optional={optional}
         durationMinutes={durationMinutes}
@@ -817,6 +903,67 @@ function LessonBody({
   return (
     <Box ref={bodyRef} sx={{ maxWidth: 720, display: "flow-root" }}>
       {renderDoc(content)}
+    </Box>
+  );
+}
+
+// Guest sees this in place of the Assignment submit form / Discussion thread —
+// account-bound activities are the conversion hook to sign up (D-233).
+function GuestLockedPanel({
+  kind,
+  loginHref,
+  signupHref,
+  t,
+}: {
+  kind: "assignment" | "discussion";
+  loginHref: string;
+  signupHref: string;
+  t: TFn;
+}) {
+  return (
+    <Box
+      sx={{
+        p: { xs: 3, md: 4 },
+        borderRadius: "18px",
+        border: "1px dashed",
+        borderColor: "divider",
+        bgcolor: "background.paper",
+        textAlign: "center",
+        maxWidth: 560,
+      }}
+    >
+      <Box
+        sx={{
+          width: 54,
+          height: 54,
+          borderRadius: "50%",
+          display: "grid",
+          placeItems: "center",
+          mx: "auto",
+          mb: 1.5,
+          bgcolor: "action.hover",
+        }}
+      >
+        <LockIcon size={24} />
+      </Box>
+      <Typography variant="h6" sx={{ mb: 0.5 }}>
+        {t("guest.locked.heading")}
+      </Typography>
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        sx={{ mb: 2, maxWidth: 440, mx: "auto" }}
+      >
+        {t(`guest.locked.${kind}`)}
+      </Typography>
+      <Stack direction="row" spacing={1} sx={{ justifyContent: "center", flexWrap: "wrap" }}>
+        <ModernButton buttonVariant="primary" href={signupHref}>
+          {t("guest.locked.signup")}
+        </ModernButton>
+        <ModernButton buttonVariant="ghost" href={loginHref}>
+          {t("guest.locked.login")}
+        </ModernButton>
+      </Stack>
     </Box>
   );
 }

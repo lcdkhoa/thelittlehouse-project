@@ -197,3 +197,34 @@ describe("LessonActions — enforced completion criteria", () => {
     expect(screen.getByText("Completed")).toBeInTheDocument();
   });
 });
+
+// ── Guest mode (D-233): mark-complete is local, never hits the server ──
+describe("LessonActions — guest mode", () => {
+  it("shows a working mark-complete button (not the sign-in prompt) for a guest", () => {
+    renderWithProviders(
+      <LessonActions {...baseProps} isAuthenticated={false} enrolled={false} isGuest />,
+    );
+    expect(screen.queryByRole("link", { name: /sign in to track/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /mark as complete/i })).toBeInTheDocument();
+    // A guest can't enroll.
+    expect(screen.queryByRole("button", { name: /^enroll in course$/i })).not.toBeInTheDocument();
+  });
+
+  it("marks complete locally via onGuestComplete without calling the progress API", async () => {
+    const onGuestComplete = vi.fn();
+    const u = userEvent.setup();
+    renderWithProviders(
+      <LessonActions
+        {...baseProps}
+        isAuthenticated={false}
+        enrolled={false}
+        isGuest
+        onGuestComplete={onGuestComplete}
+      />,
+    );
+    await u.click(screen.getByRole("button", { name: /mark as complete/i }));
+    expect(onGuestComplete).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByText("Completed")).toBeInTheDocument());
+  });
+});

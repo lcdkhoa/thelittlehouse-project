@@ -197,6 +197,8 @@ export default function VideoLessonPlayer({
   completed,
   isAuthenticated,
   preview,
+  isGuest = false,
+  shareToken = null,
   onWatchedEnough,
   onRequiredQuizChange,
   onControllerReady,
@@ -212,6 +214,10 @@ export default function VideoLessonPlayer({
   completed: boolean;
   isAuthenticated: boolean;
   preview: boolean;
+  /** Guest mode (D-233): the end-of-video quiz submit carries the share token
+   *  and grades ephemerally (no server refresh). */
+  isGuest?: boolean;
+  shareToken?: string | null;
   onWatchedEnough: () => void;
   /** Tells the parent whether completion is gated by required in-video questions. */
   onRequiredQuizChange?: (hasRequiredQuiz: boolean) => void;
@@ -442,8 +448,15 @@ export default function VideoLessonPlayer({
         if (pub) cleanedAnswers[q.id] = initialChartParts(pub).map(encodeChartAnswerPart);
       }
 
+      // Ephemeral (preview/guest) grades without persisting; a guest carries the
+      // share token so the server admits them (D-227/233).
+      const ephemeral = preview || isGuest;
+      const qs = new URLSearchParams();
+      if (preview) qs.set("preview", "1");
+      if (isGuest && shareToken) qs.set("share", shareToken);
+      const query = qs.toString();
       const res = await fetch(
-        `/api/lessons/${lessonId}/quiz/submit${preview ? "?preview=1" : ""}`,
+        `/api/lessons/${lessonId}/quiz/submit${query ? `?${query}` : ""}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -459,7 +472,7 @@ export default function VideoLessonPlayer({
           if (watchedFired.current) {
             onWatchedEnough();
           }
-          if (!preview) router.refresh();
+          if (!ephemeral) router.refresh();
         }
         return true;
       } else {
@@ -472,7 +485,7 @@ export default function VideoLessonPlayer({
     } finally {
       setSubmitting(false);
     }
-  }, [lessonId, preview, router, onWatchedEnough, t]);
+  }, [lessonId, preview, isGuest, shareToken, router, onWatchedEnough, t]);
 
   const nextUnanswered = useCallback(
     (ans: Set<string>) => questionsRef.current.find((q) => !ans.has(q.id)) ?? null,

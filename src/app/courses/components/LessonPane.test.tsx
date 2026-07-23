@@ -473,4 +473,88 @@ describe("LessonPane", () => {
     );
     expect(screen.queryByRole("button", { name: "Save note" })).not.toBeInTheDocument();
   });
+
+  // ── Guest mode (D-233) ──
+  describe("guest mode", () => {
+    beforeEach(() => localStorage.clear());
+
+    it("shows the guest banner and greets a named guest", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson()}
+          module={makeModule()}
+        />,
+      );
+      expect(
+        screen.getByText("Guest Mode — your progress and scores won't be saved."),
+      ).toBeInTheDocument();
+      expect(screen.getByText("👋 Minh Anh")).toBeInTheDocument();
+    });
+
+    it("shows the entry dialog until the guest has a name", () => {
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson()}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.getByText("How would you like to learn?")).toBeInTheDocument();
+    });
+
+    it("locks an ASSIGNMENT lesson for a guest with a sign-up prompt", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ type: "ASSIGNMENT" })}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.getByText("Sign in to continue")).toBeInTheDocument();
+      expect(screen.queryByTestId("assignment-submit")).not.toBeInTheDocument();
+    });
+
+    it("locks a DISCUSSION lesson for a guest", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ type: "DISCUSSION" })}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.getByText("Sign in to continue")).toBeInTheDocument();
+      expect(screen.queryByTestId("discussion-thread")).not.toBeInTheDocument();
+    });
+
+    it("still renders a READING lesson body for a guest", () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson()}
+          module={makeModule()}
+        />,
+      );
+      expect(screen.getByText("Hi")).toBeInTheDocument();
+    });
+  });
 });
