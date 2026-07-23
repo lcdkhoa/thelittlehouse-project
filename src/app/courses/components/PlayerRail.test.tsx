@@ -167,6 +167,12 @@ describe("PlayerRail", () => {
     expect(lessonLink).toHaveAttribute("href", "/courses/course-1/learn?lesson=l1&preview=1");
   });
 
+  it("appends the share token to lesson links for a guest (D-233)", () => {
+    renderWithProviders(<PlayerRail {...baseProps} guestShareToken="tok" />);
+    const lessonLink = screen.getByText("Lesson One").closest("a");
+    expect(lessonLink).toHaveAttribute("href", "/courses/course-1/learn?lesson=l1&share=tok");
+  });
+
   it("renders sub-module (section) group titles and a divider between multiple groups", () => {
     const mod = unlockedModule({
       groups: [

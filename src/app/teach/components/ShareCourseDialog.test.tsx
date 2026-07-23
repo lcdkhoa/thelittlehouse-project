@@ -38,6 +38,9 @@ const props = {
 };
 
 beforeEach(() => {
+  // Restore any prior spies (fetch, window.confirm) so mock.calls don't leak
+  // across tests, then install a fresh fetch mock.
+  vi.restoreAllMocks();
   mockFetch();
 });
 
@@ -80,5 +83,58 @@ describe("ShareCourseDialog", () => {
         );
       expect(posted).toBe(true);
     });
+  });
+
+  it("shows the link box and copies to the clipboard when a token exists", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(<ShareCourseDialog {...props} initialShareToken="tok" />);
+    // The link box + copy button are visible for an enabled link.
+    fireEvent.click(await screen.findByText("teach.share.copy"));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+    expect(await screen.findByText("teach.share.copied")).toBeInTheDocument();
+  });
+
+  it("rotates the link after confirmation (POST { rotate: true })", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<ShareCourseDialog {...props} initialShareToken="tok" />);
+    fireEvent.click(await screen.findByText("teach.share.rotate"));
+    await waitFor(() => {
+      const rotated = vi
+        .mocked(global.fetch)
+        .mock.calls.some(
+          ([u, i]) =>
+            String(u).endsWith("/api/courses/c1/share") &&
+            i?.method === "POST" &&
+            String(i?.body ?? "").includes("rotate"),
+        );
+      expect(rotated).toBe(true);
+    });
+  });
+
+  it("does not rotate when the confirm is dismissed", async () => {
+    vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<ShareCourseDialog {...props} initialShareToken="tok" />);
+    fireEvent.click(await screen.findByText("teach.share.rotate"));
+    const rotated = vi
+      .mocked(global.fetch)
+      .mock.calls.some(
+        ([u, i]) =>
+          String(u).endsWith("/api/courses/c1/share") &&
+          i?.method === "POST" &&
+          String(i?.body ?? "").includes("rotate"),
+      );
+    expect(rotated).toBe(false);
+  });
+
+  it("does not post an empty invite", () => {
+    render(<ShareCourseDialog {...props} />);
+    fireEvent.click(screen.getByText("teach.share.invite"));
+    const posted = vi
+      .mocked(global.fetch)
+      .mock.calls.some(
+        ([u, i]) => String(u).endsWith("/api/courses/c1/invites") && i?.method === "POST",
+      );
+    expect(posted).toBe(false);
   });
 });

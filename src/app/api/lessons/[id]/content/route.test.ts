@@ -149,6 +149,17 @@ describe("GET /api/lessons/[id]/content", () => {
     expect(res.status).toBe(403);
     expect(mockedRead).not.toHaveBeenCalled();
   });
+
+  it("an authenticated viewer never triggers the token check (guest path skipped)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u1" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const res = await GET(makeReq(undefined, "?share=tok"), params);
+    expect(res.status).toBe(200);
+    // A logged-in user is admitted by canView — verifyShareToken is short-circuited.
+    expect(mockedVerifyShareToken).not.toHaveBeenCalled();
+  });
 });
 
 describe("PUT /api/lessons/[id]/content", () => {

@@ -69,4 +69,32 @@ describe("useGuestSession", () => {
     expect(result.current.completedLessonIds).toEqual([]);
     expect(result.current.quizScores).toEqual({});
   });
+
+  it("defaults missing fields when stored progress is partial", () => {
+    // Only completedLessonIds present → quizScores falls back to {}.
+    localStorage.setItem("guest-progress:c1", JSON.stringify({ completedLessonIds: ["l1"] }));
+    const { result } = renderHook(() => useGuestSession("c1"));
+    expect(result.current.completedLessonIds).toEqual(["l1"]);
+    expect(result.current.quizScores).toEqual({});
+
+    // Only quizScores present → completedLessonIds falls back to [].
+    localStorage.setItem(
+      "guest-progress:c2",
+      JSON.stringify({ quizScores: { q1: { score: 5, total: 10 } } }),
+    );
+    const other = renderHook(() => useGuestSession("c2"));
+    expect(other.result.current.completedLessonIds).toEqual([]);
+    expect(other.result.current.quizScores.q1).toEqual({ score: 5, total: 10 });
+  });
+
+  it("re-loads name + progress when the courseId changes", () => {
+    localStorage.setItem("guest-name:c1", "One");
+    localStorage.setItem("guest-name:c2", "Two");
+    const { result, rerender } = renderHook(({ id }) => useGuestSession(id), {
+      initialProps: { id: "c1" },
+    });
+    expect(result.current.name).toBe("One");
+    rerender({ id: "c2" });
+    expect(result.current.name).toBe("Two");
+  });
 });

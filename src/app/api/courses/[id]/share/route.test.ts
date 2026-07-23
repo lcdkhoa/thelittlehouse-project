@@ -107,4 +107,41 @@ describe("DELETE /api/courses/[id]/share", () => {
       data: { shareToken: null },
     });
   });
+
+  it("404s when the course does not exist", async () => {
+    mockedOwner.mockResolvedValue(null as never);
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("propagates 403 from requirePermission (non-owner)", async () => {
+    mockedPerm.mockRejectedValue(new AuthError(403, "forbidden"));
+    const res = await DELETE(makeReq(), params);
+    expect(res.status).toBe(403);
+  });
+});
+
+describe("POST body parsing", () => {
+  it("treats an unparseable body as no-rotate (first enable still generates a token)", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({ shareToken: null, slug: "s1" } as never);
+    prismaMock.course.update.mockResolvedValue({
+      slug: "s1",
+      shareToken: "tok123456789012345",
+    } as never);
+    // json() throws → the route's .catch(() => ({})) yields an empty body.
+    const url = "http://localhost/api/courses/c1/share";
+    const badReq = {
+      headers: new Headers(),
+      method: "POST",
+      url,
+      nextUrl: new URL(url),
+      json: async () => {
+        throw new Error("bad json");
+      },
+    } as unknown as NextRequest;
+    const res = await POST(badReq, params);
+    const json = await res.json();
+    expect(json.success).toBe(true);
+    expect(json.data.token).toBe("tok123456789012345");
+  });
 });

@@ -516,4 +516,30 @@ describe("POST /api/lessons/[id]/quiz/start — guest (D-233)", () => {
     const res = await POST(makeReq({}, ""), params);
     expect(res.status).toBe(401);
   });
+
+  it("a guest is blocked by a locked module (403)", async () => {
+    asUser(null);
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedGetLessonGate.mockResolvedValue({
+      ...gate,
+      canView: false,
+      lock: { locked: true },
+    } as never);
+
+    const res = await POST(makeReq({}, "?share=tok"), params);
+    expect(res.status).toBe(403);
+  });
+
+  it("an authenticated learner never triggers the token check", async () => {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1", startedAt: new Date() });
+
+    const res = await POST(makeReq({}, "?share=tok"), params);
+    expect(res.status).toBe(200);
+    expect(mockedVerifyShareToken).not.toHaveBeenCalled();
+  });
 });

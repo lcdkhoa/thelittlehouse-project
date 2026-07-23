@@ -696,6 +696,30 @@ describe("POST /api/lessons/[id]/quiz/submit — guest (D-233)", () => {
     expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
   });
 
+  it("a guest is blocked by a locked module (403)", async () => {
+    mockedGetLessonGate.mockResolvedValue({
+      ...learnerGate,
+      canView: false,
+      lock: { locked: true },
+    } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
+    expect(res.status).toBe(403);
+  });
+
+  it("a guest on a VIDEO quiz grades without the persistence status lookup", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...legacyQuiz,
+      lesson: { type: "VIDEO" },
+    });
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.passed).toBe(true);
+    // The VIDEO status lookup keys on user.id and is skipped for a guest.
+    expect(prismaMock.lessonProgress.findUnique).not.toHaveBeenCalled();
+  });
+
   it("parity: a guest and an authenticated learner score identically on the same answers", async () => {
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
 
