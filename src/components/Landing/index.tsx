@@ -7,7 +7,6 @@
 "use client";
 
 import { Box, Typography } from "@mui/material";
-import { alpha, useTheme } from "@mui/material/styles";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -19,7 +18,7 @@ import MarketingSections, {
   type LandingFeaturedCourse,
   type LandingPlan,
 } from "./MarketingSections";
-import MascotVideo from "./MascotVideo";
+import MascotFigure from "./MascotFigure";
 import WeatherScene from "./WeatherScene";
 import { DEFAULT_CLIP, greetingFor, LANDING_COPY } from "./content";
 
@@ -34,7 +33,6 @@ export default function Landing({
   featured?: LandingFeaturedCourse[];
   plans?: LandingPlan[];
 }) {
-  const muiTheme = useTheme();
   const { locale } = useLocale();
 
   // Live clock — null until mounted to avoid an SSR hydration mismatch.
@@ -216,59 +214,14 @@ export default function Landing({
               </Box>
 
               {/* Character (no backdrop frame) */}
-              <Box
+              <MascotFigure
+                src={clip}
+                label="Ngoi Nha Nho mascot"
                 sx={{
-                  position: "relative",
-                  flexShrink: 0,
-                  display: "flex",
-                  alignItems: "flex-end",
-                  justifyContent: "center",
                   width: { xs: "min(80vw, 340px)", md: "clamp(320px, 34vw, 480px)" },
                   height: { xs: "min(46vh, 360px)", md: "min(76vh, 620px)" },
                 }}
-              >
-                {/* glow halo behind the character */}
-                <Box
-                  sx={{
-                    position: "absolute",
-                    top: "10%",
-                    left: "50%",
-                    transform: "translateX(-50%)",
-                    width: "78%",
-                    aspectRatio: "1 / 1",
-                    borderRadius: "50%",
-                    background: `radial-gradient(circle, rgba(${(muiTheme.vars || muiTheme).palette.primary.mainChannel} / 0.22) 0%, transparent 62%)`,
-                  }}
-                />
-                {/* ground shadow under her feet */}
-                <Box
-                  sx={{
-                    position: "absolute",
-                    bottom: "6%",
-                    left: "50%",
-                    transform: "translateX(-50%)",
-                    width: "60%",
-                    height: "8%",
-                    borderRadius: "50%",
-                    filter: "blur(5px)",
-                    background: `radial-gradient(ellipse, ${alpha("#000000", 0.22)} 0%, transparent 70%)`,
-                  }}
-                />
-                {/* character */}
-                <Box
-                  sx={{
-                    position: "relative",
-                    zIndex: 1,
-                    width: "100%",
-                    height: "94%",
-                    display: "flex",
-                    alignItems: "flex-end",
-                    justifyContent: "center",
-                  }}
-                >
-                  <MascotVideo src={clip} label="Ngoi Nha Nho mascot" />
-                </Box>
-              </Box>
+              />
             </Box>
           </Box>
         </Box>

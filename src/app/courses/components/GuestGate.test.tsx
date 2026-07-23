@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, userEvent } from "../../../../test/render";
 import GuestGate from "./GuestGate";
 
@@ -14,7 +14,20 @@ const base = {
   onEnter: vi.fn(),
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeAll(() => {
+  // jsdom implements neither play() nor pause(); the shared MascotVideo calls both.
+  window.HTMLMediaElement.prototype.play = vi.fn(() => Promise.resolve());
+  window.HTMLMediaElement.prototype.pause = vi.fn();
+});
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  window.matchMedia = vi.fn().mockReturnValue({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }) as unknown as typeof window.matchMedia;
+});
 
 describe("GuestGate (D-237)", () => {
   it("shows a spinner (never the stale choice) until hydrated", () => {
@@ -32,6 +45,13 @@ describe("GuestGate (D-237)", () => {
       base.loginHref,
     );
     expect(screen.getByText("guest.entry.asGuest")).toBeInTheDocument();
+  });
+
+  it("renders the full-figure mascot beside the card (no cropped green scrim)", () => {
+    render(<GuestGate {...base} hydrated />);
+    // The shared MascotFigure exposes the clip via an accessible label so the
+    // teacher character is present, not the old cover-cropped/scrim-hidden one.
+    expect(screen.getByLabelText(/mascot/i).tagName).toBe("VIDEO");
   });
 
   it("continues to the name step and calls onEnter with the typed name", async () => {
