@@ -3,7 +3,8 @@ import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { logAdminAction } from "@/lib/admin-audit";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,12 +19,12 @@ const bodySchema = z.object({
 });
 
 // ─── POST /api/admin/audit ────────────────────────────────────────────────────
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const admin = await requireAdmin(req);
     const { targetUserId, action } = bodySchema.parse(await req.json());
 
-    const target = await prisma.user.findUnique({
+    const target = await getTenantDb().user.findUnique({
       where: { id: targetUserId },
       select: { email: true },
     });
@@ -41,3 +42,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/admin/audit");
   }
 }
+
+export const POST = withTenant(POST$route);

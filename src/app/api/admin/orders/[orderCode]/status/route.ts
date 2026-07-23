@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { requireAdmin } from "@/lib/auth";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { refreshUserSessionCache } from "@/lib/session-cache";
@@ -12,13 +13,13 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ orderCode: string }> };
 
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const admin = await requireAdmin(req);
     const { orderCode } = await params;
     const { status } = adminOrderStatusSchema.parse(await req.json());
 
-    const order = await prisma.order.findUnique({
+    const order = await getTenantDb().order.findUnique({
       where: { orderCode },
       include: { user: true },
     });
@@ -38,7 +39,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         : {};
 
     if (status === "PAID") {
-      await prisma.$transaction(async (tx) => {
+      await getTenantDb().$transaction(async (tx) => {
         // Update order status atomically
         const updateRes = await tx.order.updateMany({
           where: { id: order.id, status: "PENDING" },
@@ -73,7 +74,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return jsonOk({ status: "PAID" });
     } else {
       // Cancel order atomically
-      const updateRes = await prisma.order.updateMany({
+      const updateRes = await getTenantDb().order.updateMany({
         where: { id: order.id, status: "PENDING" },
         data: {
           status: "CANCELED",
@@ -103,3 +104,5 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return handleApiError(err, "admin:patch-order-status");
   }
 }
+
+export const PATCH = withTenant(PATCH$route);

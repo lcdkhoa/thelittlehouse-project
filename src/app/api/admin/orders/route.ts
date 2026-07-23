@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { requireAdmin } from "@/lib/auth";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { adminOrdersQuerySchema } from "@/lib/validation";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 // Server-side filtered + paginated order list (PERF-H1). Query params: page,
 // pageSize, q (orderCode/email), status, plan, from, to (ISO). Returns
 // { orders, total }. `rawPayload` is never projected.
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     await requireAdmin(req);
 
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest) {
     }
 
     const [orders, total] = await Promise.all([
-      prisma.order.findMany({
+      getTenantDb().order.findMany({
         where,
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * pageSize,
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
           user: { select: { id: true, name: true, email: true } },
         },
       }),
-      prisma.order.count({ where }),
+      getTenantDb().order.count({ where }),
     ]);
 
     return jsonOk({ orders, total });
@@ -62,3 +63,5 @@ export async function GET(req: NextRequest) {
     return handleApiError(err, "admin:list-orders");
   }
 }
+
+export const GET = withTenant(GET$route);

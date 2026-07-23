@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { certRevokeResolveSchema } from "@/lib/validation";
 import type { AdminAuditAction, AdminAuditResource } from "@/configs/admin-audit-actions";
 
@@ -20,13 +21,13 @@ type Params = { params: Promise<{ code: string }> };
 // ─── PATCH /api/admin/certificates/[code]/revoke ──────────────────────────────
 // Admin resolves a revocation request: "approve" revokes the certificate,
 // "reject" leaves it valid. Both close any pending request and are audit-logged.
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { code } = await params;
     const admin = await requireAdmin(req);
     const { action } = certRevokeResolveSchema.parse(await req.json());
 
-    const cert = await prisma.certificate.findUnique({
+    const cert = await getTenantDb().certificate.findUnique({
       where: { code },
       select: {
         id: true,
@@ -40,16 +41,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!cert) return jsonError(404, "Certificate not found");
 
     if (action === "approve") {
-      await prisma.$transaction([
-        prisma.certificate.update({
+      await getTenantDb().$transaction([
+        getTenantDb().certificate.update({
           where: { id: cert.id },
           data: { revoked: true, revokedAt: new Date(), revokedById: admin.id },
         }),
-        prisma.certRevocationRequest.updateMany({
+        getTenantDb().certRevocationRequest.updateMany({
           where: { certificateId: cert.id, status: "pending" },
           data: { status: "approved", resolvedById: admin.id, resolvedAt: new Date() },
         }),
-        prisma.adminAuditLog.create({
+        getTenantDb().adminAuditLog.create({
           data: {
             actorId: admin.id,
             actorEmail: admin.email,
@@ -69,12 +70,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         data: { code: cert.code },
       });
     } else {
-      await prisma.$transaction([
-        prisma.certRevocationRequest.updateMany({
+      await getTenantDb().$transaction([
+        getTenantDb().certRevocationRequest.updateMany({
           where: { certificateId: cert.id, status: "pending" },
           data: { status: "rejected", resolvedById: admin.id, resolvedAt: new Date() },
         }),
-        prisma.adminAuditLog.create({
+        getTenantDb().adminAuditLog.create({
           data: {
             actorId: admin.id,
             actorEmail: admin.email,
@@ -92,3 +93,5 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return handleApiError(error, "PATCH /api/admin/certificates/[code]/revoke");
   }
 }
+
+export const PATCH = withTenant(PATCH$route);

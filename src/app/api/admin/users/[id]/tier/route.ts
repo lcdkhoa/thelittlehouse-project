@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { logAdminAction } from "@/lib/admin-audit";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { grantTierByAdmin } from "@/lib/subscription";
 import { adminSetTierSchema } from "@/lib/validation";
 
@@ -16,13 +17,13 @@ type Params = { params: Promise<{ id: string }> };
 // Separate from the profile PATCH on purpose: a paid tier must always be granted
 // WITH an expiry, and grantTierByAdmin is the only place that guarantees it.
 // Admin-only; audited.
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
     const { tier, months } = adminSetTierSchema.parse(await req.json());
 
-    const target = await prisma.user.findUnique({
+    const target = await getTenantDb().user.findUnique({
       where: { id },
       select: { id: true, email: true, tier: true },
     });
@@ -54,3 +55,5 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return handleApiError(error, "PATCH /api/admin/users/[id]/tier");
   }
 }
+
+export const PATCH = withTenant(PATCH$route);

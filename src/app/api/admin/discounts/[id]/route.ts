@@ -3,7 +3,8 @@ import { DomainError, handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { logAdminAction } from "@/lib/admin-audit";
 import { normalizeDiscountCode } from "@/lib/discount-core";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { discountConsistencySchema, discountUpdateSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -11,11 +12,11 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     await requireAdmin(req);
     const { id } = await params;
-    const discount = await prisma.discount.findUniqueOrThrow({
+    const discount = await getTenantDb().discount.findUniqueOrThrow({
       where: { id },
       include: { _count: { select: { orders: true } } },
     });
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest, { params }: Params) {
   }
 }
 
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
@@ -34,7 +35,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // Cross-field rules (PERCENT 1–99, maxDiscountAmount only for PERCENT,
     // window ordering, kind↔code pairing) need the merged row — a partial patch
     // alone can't see the fields it doesn't touch.
-    const existing = await prisma.discount.findUniqueOrThrow({ where: { id } });
+    const existing = await getTenantDb().discount.findUniqueOrThrow({ where: { id } });
     const resolvedKind = (kind ?? existing.kind) as "CODE" | "AUTO";
     discountConsistencySchema.parse({
       kind: resolvedKind,
@@ -55,7 +56,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         : code !== undefined
           ? { code: normalizeDiscountCode(code) }
           : {};
-    const discount = await prisma.discount.update({
+    const discount = await getTenantDb().discount.update({
       where: { id },
       data: { ...data, ...(kind !== undefined ? { kind } : {}), ...codeUpdate },
     });
@@ -73,15 +74,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
     // Hard delete only while unused: order history keeps its discount FK
     // (D-153). Referenced discounts are soft-disabled via PATCH isActive=false.
-    const orderCount = await prisma.order.count({ where: { discountId: id } });
+    const orderCount = await getTenantDb().order.count({ where: { discountId: id } });
     if (orderCount > 0) throw new DomainError("DISCOUNT_IN_USE", 409);
-    const discount = await prisma.discount.delete({ where: { id } });
+    const discount = await getTenantDb().discount.delete({ where: { id } });
     await logAdminAction({
       actor: admin,
       action: "discount.delete",
@@ -95,3 +96,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return handleApiError(error, "DELETE /api/admin/discounts/[id]");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PATCH = withTenant(PATCH$route);
+export const DELETE = withTenant(DELETE$route);

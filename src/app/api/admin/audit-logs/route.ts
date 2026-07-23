@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { requireAdmin } from "@/lib/auth";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { adminAuditLogsQuerySchema } from "@/lib/validation";
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
 // Server-side filtered + paginated view of the unified admin audit trail
 // (D-156 — merged the narrow course-backup log into AdminAuditLog). Query
 // params: page, pageSize, action, actor (email substring), from, to (ISO).
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     await requireAdmin(req);
 
@@ -31,13 +32,13 @@ export async function GET(req: NextRequest) {
     }
 
     const [logs, total] = await Promise.all([
-      prisma.adminAuditLog.findMany({
+      getTenantDb().adminAuditLog.findMany({
         where,
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
-      prisma.adminAuditLog.count({ where }),
+      getTenantDb().adminAuditLog.count({ where }),
     ]);
 
     return jsonOk({ logs, total });
@@ -45,3 +46,5 @@ export async function GET(req: NextRequest) {
     return handleApiError(err, "admin:list-audit-logs");
   }
 }
+
+export const GET = withTenant(GET$route);

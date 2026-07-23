@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { logAdminAction } from "@/lib/admin-audit";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { adminResetProgressSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -14,13 +15,13 @@ type Params = { params: Promise<{ id: string }> };
 // Wipe LessonProgress rows for a course. Enrollment is preserved (progress-only
 // reset). Scope by `userId` (one learner vs everyone) and `lessonId` (one lesson
 // vs the whole course). Admin-only, audited.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const admin = await requireAdmin(req);
     const { userId, lessonId } = adminResetProgressSchema.parse(await req.json().catch(() => ({})));
 
-    const course = await prisma.course.findUnique({
+    const course = await getTenantDb().course.findUnique({
       where: { id: courseId },
       select: { id: true },
     });
@@ -28,14 +29,14 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // A scoped lesson must belong to this course (prevents cross-course resets).
     if (lessonId) {
-      const lesson = await prisma.lesson.findFirst({
+      const lesson = await getTenantDb().lesson.findFirst({
         where: { id: lessonId, module: { courseId } },
         select: { id: true },
       });
       if (!lesson) return jsonError(404, "Lesson not found in this course");
     }
 
-    const { count } = await prisma.lessonProgress.deleteMany({
+    const { count } = await getTenantDb().lessonProgress.deleteMany({
       where: {
         ...(userId ? { userId } : {}),
         ...(lessonId ? { lessonId } : { lesson: { module: { courseId } } }),
@@ -43,7 +44,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
 
     const targetEmail = userId
-      ? ((await prisma.user.findUnique({ where: { id: userId }, select: { email: true } }))
+      ? ((await getTenantDb().user.findUnique({ where: { id: userId }, select: { email: true } }))
           ?.email ?? null)
       : null;
 
@@ -61,3 +62,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/admin/courses/[id]/reset-progress");
   }
 }
+
+export const POST = withTenant(POST$route);

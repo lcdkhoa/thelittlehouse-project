@@ -3,7 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { AuthError, requireAdmin } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
 import { logAdminAction } from "@/lib/admin-audit";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { adminBanSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -12,13 +13,13 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ id: string }> };
 
 async function targetEmail(id: string): Promise<string | null> {
-  const u = await prisma.user.findUnique({ where: { id }, select: { email: true } });
+  const u = await getTenantDb().user.findUnique({ where: { id }, select: { email: true } });
   return u?.email ?? null;
 }
 
 // ─── POST /api/admin/users/[id]/ban ───────────────────────────────────────────
 // Ban a user (optionally with a reason + expiry). Can't ban yourself. Audited.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
@@ -48,7 +49,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
 // ─── DELETE /api/admin/users/[id]/ban ─────────────────────────────────────────
 // Lift a ban. Audited.
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
@@ -69,3 +70,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return handleApiError(error, "DELETE /api/admin/users/[id]/ban");
   }
 }
+
+export const POST = withTenant(POST$route);
+export const DELETE = withTenant(DELETE$route);

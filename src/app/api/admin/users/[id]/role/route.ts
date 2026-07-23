@@ -3,7 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { AuthError, requireAdmin } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
 import { logAdminAction } from "@/lib/admin-audit";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { adminSetRoleSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -15,7 +16,7 @@ type Params = { params: Promise<{ id: string }> };
 // Set a user's role (student↔teacher only; "admin" is never assignable here).
 // Guardrails: an admin can't change their own role, and can't demote the last
 // remaining admin (which would lock everyone out of user management).
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
@@ -23,14 +24,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     if (id === admin.id) throw new AuthError(403, "You cannot change your own role");
 
-    const target = await prisma.user.findUnique({
+    const target = await getTenantDb().user.findUnique({
       where: { id },
       select: { id: true, email: true, role: true },
     });
     if (!target) return jsonError(404, "User not found");
 
     if (target.role === "admin") {
-      const adminCount = await prisma.user.count({ where: { role: "admin" } });
+      const adminCount = await getTenantDb().user.count({ where: { role: "admin" } });
       if (adminCount <= 1) throw new AuthError(403, "Cannot demote the last admin");
     }
 
@@ -53,3 +54,5 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return handleApiError(error, "PATCH /api/admin/users/[id]/role");
   }
 }
+
+export const PATCH = withTenant(PATCH$route);

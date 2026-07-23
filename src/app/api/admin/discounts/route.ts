@@ -3,18 +3,19 @@ import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { logAdminAction } from "@/lib/admin-audit";
 import { normalizeDiscountCode } from "@/lib/discount-core";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { discountCreateSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     await requireAdmin(req);
     // _count.orders drives the delete guard in the admin UI (referenced
     // discounts can only be soft-disabled).
-    const discounts = await prisma.discount.findMany({
+    const discounts = await getTenantDb().discount.findMany({
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { orders: true } } },
     });
@@ -24,12 +25,12 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const admin = await requireAdmin(req);
     const { code, kind, ...data } = discountCreateSchema.parse(await req.json());
     const resolvedKind = kind ?? "CODE";
-    const discount = await prisma.discount.create({
+    const discount = await getTenantDb().discount.create({
       data: {
         ...data,
         kind: resolvedKind,
@@ -50,3 +51,6 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/admin/discounts");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);

@@ -3,7 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { auth } from "@/lib/auth-server";
 import { logAdminAction } from "@/lib/admin-audit";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { adminUpdateUserSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -14,13 +15,13 @@ type Params = { params: Promise<{ id: string }> };
 // ─── PATCH /api/admin/users/[id] ──────────────────────────────────────────────
 // Edit a user's profile (name / email / tier). Role/ban/password have their own
 // endpoints. Admin-only; audited.
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
     const data = adminUpdateUserSchema.parse(await req.json());
 
-    const target = await prisma.user.findUnique({
+    const target = await getTenantDb().user.findUnique({
       where: { id },
       select: { id: true, email: true, name: true, tier: true },
     });
@@ -43,7 +44,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
 // ─── DELETE /api/admin/users/[id] ─────────────────────────────────────────────
 // Delete a user account. Admin-only; audited.
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
@@ -53,7 +54,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       return jsonError(400, "Cannot delete your own admin account");
     }
 
-    const target = await prisma.user.findUnique({
+    const target = await getTenantDb().user.findUnique({
       where: { id },
       select: { id: true, email: true, name: true },
     });
@@ -77,3 +78,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return handleApiError(error, "DELETE /api/admin/users/[id]");
   }
 }
+
+export const PATCH = withTenant(PATCH$route);
+export const DELETE = withTenant(DELETE$route);

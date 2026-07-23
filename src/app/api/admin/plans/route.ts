@@ -3,27 +3,28 @@ import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { logAdminAction } from "@/lib/admin-audit";
 import { invalidateEntitlements } from "@/lib/entitlements";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { planCreateSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     await requireAdmin(req);
-    const plans = await prisma.plan.findMany({ orderBy: { rank: "asc" } });
+    const plans = await getTenantDb().plan.findMany({ orderBy: { rank: "asc" } });
     return jsonOk(plans);
   } catch (error) {
     return handleApiError(error, "GET /api/admin/plans");
   }
 }
 
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const admin = await requireAdmin(req);
     const { monthlyAmount, ...data } = planCreateSchema.parse(await req.json());
-    const plan = await prisma.$transaction(async (tx) => {
+    const plan = await getTenantDb().$transaction(async (tx) => {
       const created = await tx.plan.create({ data });
       if (monthlyAmount != null) {
         await tx.planPrice.create({
@@ -46,3 +47,6 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/admin/plans");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);
