@@ -27,7 +27,12 @@ import { useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useBrand } from "@/brands/BrandContext";
-import CertAnchorEditor, { type Anchor } from "./CertAnchorEditor";
+import dynamic from "next/dynamic";
+import type { Anchor } from "./CertAnchorEditor";
+// pdfjs-dist evaluates `new DOMMatrix()` at module load, which throws on the
+// Node server (no DOMMatrix). CertAnchorEditor is a browser-only canvas editor,
+// so load it client-only to keep it out of the server module graph.
+const CertAnchorEditor = dynamic(() => import("./CertAnchorEditor"), { ssr: false });
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import { LockIcon, MedalIcon } from "@/components/icons";
