@@ -1563,6 +1563,7 @@ export const vi = {
       copied: "Đã sao chép",
       rotate: "Đổi mới link",
       rotateConfirm: "Đổi mới link? Link cũ sẽ ngừng hoạt động.",
+      rotateYes: "Đổi mới",
       done: "Xong",
     },
     classroom: {

@@ -10,10 +10,15 @@ import ModernShareButton from "@/components/ModernShareButton";
 import { courseAccentCssVars, isCourseAccentKey } from "@/configs/course-accents";
 import { CourseSettingsProvider, useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useDevice } from "@/contexts/DeviceContext";
+import {
+  GuestSessionProvider,
+  useGuestSessionContext,
+} from "@/contexts/GuestSessionContext";
 import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { CourseSettings } from "@/lib/course-settings";
 import CourseSettingsDialog from "./CourseSettingsDialog";
+import GuestGate from "./GuestGate";
 
 /**
  * Course player chrome. Replaces the global header while in a course: a slim top
@@ -30,6 +35,7 @@ export default function PlayerShell({
   initialSettings,
   resetDefaults,
   canCustomizeBg = false,
+  isGuest = false,
   progress,
   rail,
   pane,
@@ -45,28 +51,59 @@ export default function PlayerShell({
   resetDefaults: CourseSettings;
   /** Course-level unlock for the content-background settings (owner-tier gate, D-152). */
   canCustomizeBg?: boolean;
+  /** Anonymous share-link guest (D-233/237) — hosts the entry gate + guest progress. */
+  isGuest?: boolean;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
 }) {
   return (
-    <CourseSettingsProvider
-      courseId={courseId}
-      initial={initialSettings}
-      resetDefaults={resetDefaults}
-    >
-      <QuizTimerProvider>
-        <Chrome
-          accentKey={accentKey}
-          shareTitle={shareTitle}
-          sharePrivate={sharePrivate}
-          canCustomizeBg={canCustomizeBg}
-          progress={progress}
-          rail={rail}
-          pane={pane}
-        />
-      </QuizTimerProvider>
-    </CourseSettingsProvider>
+    // Guest session sits OUTSIDE the settings/timer tree so the entry gate +
+    // localStorage progress live once for the whole player and survive lesson
+    // navigation (D-237 — the pane remounts per ?lesson=, this must not).
+    <GuestSessionProvider courseId={courseId} isGuest={isGuest}>
+      <CourseSettingsProvider
+        courseId={courseId}
+        initial={initialSettings}
+        resetDefaults={resetDefaults}
+      >
+        <QuizTimerProvider>
+          <Chrome
+            accentKey={accentKey}
+            shareTitle={shareTitle}
+            sharePrivate={sharePrivate}
+            canCustomizeBg={canCustomizeBg}
+            progress={progress}
+            rail={rail}
+            pane={pane}
+          />
+        </QuizTimerProvider>
+      </CourseSettingsProvider>
+      {isGuest ? <GuestGateHost courseTitle={shareTitle ?? ""} /> : null}
+    </GuestSessionProvider>
+  );
+}
+
+/**
+ * Renders the full-screen entry gate until the guest picks a path (D-237).
+ * Reads the player-level guest session so the gate mounts once — not per lesson,
+ * which is what made the old in-`LessonPane` dialog re-fire and freeze the page.
+ */
+function GuestGateHost({ courseTitle }: { courseTitle: string }) {
+  const guest = useGuestSessionContext();
+  // Hydrated with a name → the guest is already in; render nothing.
+  if (!guest || guest.name) return null;
+  const loginHref =
+    typeof window !== "undefined"
+      ? `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`
+      : "/login";
+  return (
+    <GuestGate
+      hydrated={guest.hydrated}
+      courseTitle={courseTitle}
+      loginHref={loginHref}
+      onEnter={(name) => guest.setName(name)}
+    />
   );
 }
 

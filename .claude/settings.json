@@ -10,6 +10,26 @@
           }
         ]
       }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Users/lcdkhoa/AppData/Local/Programs/Python/Python312/Scripts/graphify.EXE hook-guard search"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Users/lcdkhoa/AppData/Local/Programs/Python/Python312/Scripts/graphify.EXE hook-guard read"
+          }
+        ]
+      }
     ]
   }
 }

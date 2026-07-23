@@ -1576,6 +1576,7 @@ export const en: Messages = {
       copied: "Copied",
       rotate: "Reset link",
       rotateConfirm: "Reset the link? The old link will stop working.",
+      rotateYes: "Reset link",
       done: "Done",
     },
     // Phase 13: class & communication.

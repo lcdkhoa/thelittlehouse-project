@@ -95,10 +95,11 @@ describe("ShareCourseDialog", () => {
     expect(await screen.findByText("teach.share.copied")).toBeInTheDocument();
   });
 
-  it("rotates the link after confirmation (POST { rotate: true })", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("rotates the link after the in-dialog confirm (POST { rotate: true })", async () => {
     render(<ShareCourseDialog {...props} initialShareToken="tok" />);
+    // First click reveals the inline confirm — no native window.confirm.
     fireEvent.click(await screen.findByText("teach.share.rotate"));
+    fireEvent.click(await screen.findByText("teach.share.rotateYes"));
     await waitFor(() => {
       const rotated = vi
         .mocked(global.fetch)
@@ -112,10 +113,12 @@ describe("ShareCourseDialog", () => {
     });
   });
 
-  it("does not rotate when the confirm is dismissed", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("does not rotate when the inline confirm is cancelled", async () => {
     render(<ShareCourseDialog {...props} initialShareToken="tok" />);
     fireEvent.click(await screen.findByText("teach.share.rotate"));
+    fireEvent.click(await screen.findByText("common.cancel"));
+    // The confirm collapses back to the copy/reset row; no rotate POST fired.
+    expect(screen.queryByText("teach.share.rotateYes")).not.toBeInTheDocument();
     const rotated = vi
       .mocked(global.fetch)
       .mock.calls.some(
@@ -125,6 +128,15 @@ describe("ShareCourseDialog", () => {
           String(i?.body ?? "").includes("rotate"),
       );
     expect(rotated).toBe(false);
+  });
+
+  it("does not use the native window.confirm to rotate", async () => {
+    const confirmSpy = vi.spyOn(window, "confirm");
+    render(<ShareCourseDialog {...props} initialShareToken="tok" />);
+    fireEvent.click(await screen.findByText("teach.share.rotate"));
+    fireEvent.click(await screen.findByText("teach.share.rotateYes"));
+    await waitFor(() => expect(vi.mocked(global.fetch).mock.calls.length).toBeGreaterThan(0));
+    expect(confirmSpy).not.toHaveBeenCalled();
   });
 
   it("does not post an empty invite", () => {

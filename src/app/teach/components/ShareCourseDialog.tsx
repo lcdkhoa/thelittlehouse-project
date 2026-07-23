@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Box, Button, Stack, TextField, Typography } from "@mui/material";
 import ModernDialog from "@/components/ModernDialog";
+import { CheckIcon, GlobeIcon, LockIcon, RestoreIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
@@ -42,6 +43,7 @@ export default function ShareCourseDialog({
   const [token, setToken] = useState<string | null>(initialShareToken);
   const [url, setUrl] = useState("");
   const [copied, setCopied] = useState(false);
+  const [confirmingRotate, setConfirmingRotate] = useState(false);
   const anyone = token != null;
 
   // Load invites + derive the display URL for an already-enabled link on open.
@@ -68,17 +70,22 @@ export default function ShareCourseDialog({
   };
 
   const enable = async () => {
+    if (anyone) return; // already on — the segmented control is idempotent
     const data = await api(`/api/courses/${courseId}/share`, "POST");
     setToken(data.token);
     setUrl(data.url);
   };
   const disable = async () => {
+    if (!anyone) return;
     await api(`/api/courses/${courseId}/share`, "DELETE");
     setToken(null);
     setUrl("");
+    setConfirmingRotate(false);
   };
+  // Rotation kills every existing link, so it's confirmed in-dialog (not via a
+  // native window.confirm) — first press reveals the confirm row, second rotates.
   const rotate = async () => {
-    if (typeof window !== "undefined" && !window.confirm(t("teach.share.rotateConfirm"))) return;
+    setConfirmingRotate(false);
     const data = await api(`/api/courses/${courseId}/share`, "POST", { rotate: true });
     setToken(data.token);
     setUrl(data.url);
@@ -139,14 +146,85 @@ export default function ShareCourseDialog({
           <Typography variant="overline" color="text.secondary">
             {t("teach.share.generalAccess")}
           </Typography>
-          <Stack spacing={1} sx={{ mt: 1 }}>
-            <Button variant={anyone ? "outlined" : "contained"} onClick={disable}>
-              {t("teach.share.restricted")}
-            </Button>
-            <Button variant={anyone ? "contained" : "outlined"} onClick={enable}>
-              {t("teach.share.anyone")}
-            </Button>
+
+          {/* Google-Drive-style access row: a circular status icon + a segmented
+              "Restricted ↔ Anyone with link" selector (spec §7.2). */}
+          <Stack direction="row" spacing={1.5} sx={{ mt: 1, alignItems: "center" }}>
+            <Box
+              sx={(theme) => {
+                const p = (theme.vars || theme).palette;
+                return {
+                  width: 40,
+                  height: 40,
+                  flexShrink: 0,
+                  borderRadius: "50%",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  color: anyone ? p.primary.main : p.text.secondary,
+                  bgcolor: anyone
+                    ? `rgba(${p.primary.mainChannel} / 0.12)`
+                    : p.action.hover,
+                };
+              }}
+            >
+              {anyone ? <GlobeIcon size={20} /> : <LockIcon size={20} />}
+            </Box>
+
+            <Box
+              role="radiogroup"
+              aria-label={t("teach.share.generalAccess")}
+              sx={{
+                display: "flex",
+                flex: 1,
+                p: 0.5,
+                gap: 0.5,
+                borderRadius: 999,
+                bgcolor: "action.hover",
+                border: 1,
+                borderColor: "divider",
+              }}
+            >
+              {(
+                [
+                  { key: "restricted", label: t("teach.share.restricted"), active: !anyone },
+                  { key: "anyone", label: t("teach.share.anyone"), active: anyone },
+                ] as const
+              ).map((opt) => (
+                <Box
+                  key={opt.key}
+                  role="radio"
+                  aria-checked={opt.active}
+                  tabIndex={0}
+                  onClick={() => void (opt.key === "anyone" ? enable() : disable())}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      void (opt.key === "anyone" ? enable() : disable());
+                    }
+                  }}
+                  sx={{
+                    flex: 1,
+                    textAlign: "center",
+                    py: 0.75,
+                    px: 1,
+                    borderRadius: 999,
+                    cursor: "pointer",
+                    fontSize: 13.5,
+                    fontWeight: 700,
+                    userSelect: "none",
+                    color: opt.active ? "primary.contrastText" : "text.secondary",
+                    bgcolor: opt.active ? "primary.main" : "transparent",
+                    transition: "background-color .15s, color .15s",
+                    "&:hover": { bgcolor: opt.active ? "primary.main" : "action.selected" },
+                  }}
+                >
+                  {opt.label}
+                </Box>
+              ))}
+            </Box>
           </Stack>
+
           <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
             {anyone ? t("teach.share.anyoneNote") : t("teach.share.restrictedNote")}
           </Typography>
@@ -157,23 +235,54 @@ export default function ShareCourseDialog({
                 sx={{
                   fontFamily: "var(--font-mono)",
                   fontSize: 12,
-                  p: 1,
+                  color: "text.secondary",
+                  p: 1.25,
                   border: 1,
                   borderColor: "divider",
-                  borderRadius: 1,
+                  borderRadius: 2,
+                  bgcolor: "action.hover",
                   wordBreak: "break-all",
                 }}
               >
                 {url}
               </Box>
-              <Stack direction="row" spacing={1}>
-                <Button variant="outlined" size="small" onClick={copy}>
-                  {copied ? t("teach.share.copied") : t("teach.share.copy")}
-                </Button>
-                <Button variant="text" size="small" color="warning" onClick={rotate}>
-                  {t("teach.share.rotate")}
-                </Button>
-              </Stack>
+              {confirmingRotate ? (
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: "center", flexWrap: "wrap", rowGap: 1 }}
+                >
+                  <Typography variant="caption" color="warning.main" sx={{ flex: 1, minWidth: 160 }}>
+                    {t("teach.share.rotateConfirm")}
+                  </Typography>
+                  <Button size="small" variant="contained" color="warning" onClick={rotate}>
+                    {t("teach.share.rotateYes")}
+                  </Button>
+                  <Button size="small" variant="text" onClick={() => setConfirmingRotate(false)}>
+                    {t("common.cancel")}
+                  </Button>
+                </Stack>
+              ) : (
+                <Stack direction="row" spacing={1}>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={copied ? <CheckIcon size={16} /> : undefined}
+                    onClick={copy}
+                  >
+                    {copied ? t("teach.share.copied") : t("teach.share.copy")}
+                  </Button>
+                  <Button
+                    variant="text"
+                    size="small"
+                    color="warning"
+                    startIcon={<RestoreIcon size={16} />}
+                    onClick={() => setConfirmingRotate(true)}
+                  >
+                    {t("teach.share.rotate")}
+                  </Button>
+                </Stack>
+              )}
             </Stack>
           ) : null}
         </Box>

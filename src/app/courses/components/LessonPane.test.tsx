@@ -3,6 +3,7 @@ import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocaleProvider } from "@/contexts/LocaleContext";
 import { CourseSettingsProvider } from "@/contexts/CourseSettingsContext";
+import { GuestSessionProvider } from "@/contexts/GuestSessionContext";
 import { appTheme } from "@/styles/theme";
 import { DEFAULT_COURSE_SETTINGS } from "@/lib/course-settings";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
@@ -75,7 +76,12 @@ function renderPane(ui: ReactElement) {
             initial={DEFAULT_COURSE_SETTINGS}
             resetDefaults={DEFAULT_COURSE_SETTINGS}
           >
-            {children}
+            {/* The guest session now lives at the player level (D-237); wrap so
+                LessonPane's useGuestSessionContext reads the localStorage-backed
+                store the same way it does under PlayerShell. */}
+            <GuestSessionProvider courseId="course-1" isGuest>
+              {children}
+            </GuestSessionProvider>
           </CourseSettingsProvider>
         </LocaleProvider>
       </ThemeProvider>
@@ -515,20 +521,6 @@ describe("LessonPane", () => {
       expect(screen.getByText("👋 Minh Anh")).toBeInTheDocument();
     });
 
-    it("shows the entry dialog until the guest has a name", () => {
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson()}
-          module={makeModule()}
-        />,
-      );
-      expect(screen.getByText("How would you like to learn?")).toBeInTheDocument();
-    });
-
     it("locks an ASSIGNMENT lesson for a guest with a sign-up prompt", () => {
       localStorage.setItem("guest-name:course-1", "Minh Anh");
       renderPane(
@@ -610,27 +602,6 @@ describe("LessonPane", () => {
       await user.click(screen.getByTestId("lesson-actions"));
       const stored = JSON.parse(localStorage.getItem("guest-progress:course-1")!);
       expect(stored.completedLessonIds).toContain("read-1");
-    });
-
-    it("entering a name in the dialog greets the guest and closes the dialog", async () => {
-      const user = userEvent.setup();
-      renderPane(
-        <LessonPane
-          {...BASE_PROPS}
-          isAuthenticated={false}
-          isGuest
-          shareToken="tok"
-          lesson={makeLesson()}
-          module={makeModule()}
-        />,
-      );
-      // Choose "continue as guest", type a name, start.
-      await user.click(screen.getByText("Continue as guest"));
-      await user.type(screen.getByLabelText("Your name"), "Minh Anh");
-      await user.click(screen.getByRole("button", { name: "Start learning" }));
-      // The banner now greets the guest by name.
-      expect(await screen.findByText("👋 Minh Anh")).toBeInTheDocument();
-      expect(localStorage.getItem("guest-name:course-1")).toBe("Minh Anh");
     });
   });
 });

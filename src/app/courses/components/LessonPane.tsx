@@ -31,10 +31,9 @@ import {
 } from "@/lib/lesson-completion";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import ModernSnackbar from "@/components/ModernSnackbar";
-import { useGuestSession } from "@/hooks/useGuestSession";
+import { useGuestSessionContext } from "@/contexts/GuestSessionContext";
 import AssignmentSubmit from "./AssignmentSubmit";
 import DiscussionThread from "./DiscussionThread";
-import GuestEntryDialog from "./GuestEntryDialog";
 import LessonActions from "./LessonActions";
 import LessonSideRail from "./LessonSideRail";
 import ReadingAnnotator from "./notes/ReadingAnnotator";
@@ -85,10 +84,10 @@ export default function LessonPane({
   const { settings } = useCourseSettings();
   const [downloadingCert, setDownloadingCert] = useState(false);
 
-  // Guest mode (D-233): identity + progress live only in localStorage. The entry
-  // dialog blocks the player until the guest picks a name (or signs in).
-  const guestSession = useGuestSession(courseId);
-  const showGuestEntry = isGuest && !guestSession.name;
+  // Guest mode (D-233/237): identity + progress live in a player-level provider
+  // (localStorage-backed) so they survive lesson navigation. The entry gate is
+  // hosted by PlayerShell, not here. `guest` is null for real users.
+  const guest = useGuestSessionContext();
   const loginHref =
     typeof window !== "undefined"
       ? `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`
@@ -289,14 +288,6 @@ export default function LessonPane({
 
   return (
     <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "row" }}>
-      {isGuest ? (
-        <GuestEntryDialog
-          open={showGuestEntry}
-          courseTitle=""
-          loginHref={loginHref}
-          onGuest={(name) => guestSession.setName(name)}
-        />
-      ) : null}
       {/* Main column: scrollable content + pinned prev/next footer. The right side
           rail (notes) sits beside it (D-221). */}
       <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
@@ -343,8 +334,8 @@ export default function LessonPane({
                     {t("guest.banner.hint")}
                   </Typography>
                 </Box>
-                {guestSession.name ? (
-                  <ModernChip tone="neutral" label={`👋 ${guestSession.name}`} />
+                {guest?.name ? (
+                  <ModernChip tone="neutral" label={`👋 ${guest.name}`} />
                 ) : null}
               </Stack>
             </ModernAlert>
@@ -496,7 +487,7 @@ export default function LessonPane({
                 shareToken={shareToken}
                 loginHref={loginHref}
                 signupHref={signupHref}
-                onGuestScore={(id, s) => guestSession.setQuizScore(id, s)}
+                onGuestScore={(id, s) => guest?.setQuizScore(id, s)}
                 t={t}
               />
               {/* Highlight-in-text capture stays anchored to the reading body;
@@ -540,12 +531,12 @@ export default function LessonPane({
                     enrolled={enrolled}
                     completed={
                       lesson.status === "COMPLETED" ||
-                      (isGuest && guestSession.isCompleted(lesson.id))
+                      (isGuest && !!guest?.isCompleted(lesson.id))
                     }
                     isAuthenticated={isAuthenticated}
                     preview={preview}
                     isGuest={isGuest}
-                    onGuestComplete={() => guestSession.markCompleted(lesson.id)}
+                    onGuestComplete={() => guest?.markCompleted(lesson.id)}
                     completionRule={rule}
                     completionEnforced={enforced}
                     criteriaMet={criteriaMet}

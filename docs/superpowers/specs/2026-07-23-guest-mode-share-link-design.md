@@ -91,6 +91,14 @@ if (!isPublicPath(pathname) && !sharedLearn && !getSessionCookie(request)) { /* 
 
 Token thật được kiểm ở loader (middleware chỉ nới cửa; không tin `?share` là hợp lệ).
 
+> **⚠️ Gotcha đã vá (D-236):** middleware KHÔNG phải cổng duy nhất. `/courses/[slug]/learn`
+> còn có **layout** `learn/layout.tsx` bọc `<AuthGuard>` (D-147). Next.js chạy **layout trước
+> page** và layout **không nhận `searchParams`**, nên AuthGuard không thấy `?share=` → đá guest
+> về `/login`. Đã sửa: layout đọc token từ header `x-pathname` (middleware set) và **chỉ** bỏ
+> qua guard khi `resolveShareGuest(slug, token)` xác nhận guest hợp lệ; token vắng/sai/đã-xoay
+> rơi xuống AuthGuard. Phải kiểm token **hợp lệ**, không chỉ có mặt `?share=` — vì
+> `canViewCourse` trả true cho mọi khóa PUBLIC (append `?share=bất-kỳ` sẽ lọt).
+
 ### 5.3 Loader player (`learn/page.tsx`)
 
 ```ts
@@ -124,6 +132,17 @@ Cách nhận diện guest ở route: đọc `?share=<token>` từ request, `reso
 `submissions`, `submissions/upload`, `assignment` (nộp), `discussion` (post), `notes` (mọi ghi/đọc), `favorite`, certificate issue, `progress` (đánh dấu hoàn thành ghi DB) — guest không có session → giữ nguyên `requireAuth`, tự nhiên 401. UI player ẩn/khóa các mục này để không gọi tới.
 
 ## 6. Client: player ở Guest Mode
+
+> **⚠️ Cập nhật kiến trúc (D-237).** §6 ban đầu để guest session trong `LessonPane`.
+> Nhưng page remount `LessonPane` theo từng `?lesson=` (`key={lesson.id}`) → gate mở/đóng
+> chớp mỗi lần chuyển bài (treo), và tiến độ localStorage không lên được rail/thanh tiến độ
+> (chúng ăn dữ liệu **server** = 0 cho guest). Đã sửa: session (tên + tiến độ) nâng lên
+> **`GuestSessionProvider`** cấp player (`src/contexts/GuestSessionContext.tsx`, bọc trong
+> `PlayerShell`), sống 1 lần cho cả khóa. Gate = **`GuestGate`** full-screen (scrim brand đục
+> phủ mascot `hi.webm`, **không** dùng MUI Modal) — thay `GuestEntryDialog` (đã xóa). Tiến độ
+> hiển thị qua 2 adapter mỏng **`GuestAwareRail`/`GuestAwareProgressBar`** overlay
+> `completedLessonIds` lên `PlayerRail`/`PlayerProgressBar` (giữ nguyên 2 component dùng chung;
+> user thật đi thẳng qua). `LessonPane` đọc `useGuestSessionContext()`.
 
 ### 6.1 Truyền cờ guest
 

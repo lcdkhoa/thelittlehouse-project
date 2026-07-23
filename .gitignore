@@ -28,6 +28,7 @@ tsconfig.tsbuildinfo
 *.sln
 *.sw?
 *.env
+/graphify-out
 
 # Environment files — keep .env.sample in git, ignore everything else
 .env.local

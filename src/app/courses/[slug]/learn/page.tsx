@@ -11,12 +11,12 @@ import {
   type PlayerModule,
 } from "@/utils/get-course-player";
 import { readLessonContent } from "@/utils/lesson-content";
+import GuestAwareProgressBar from "../../components/GuestAwareProgressBar";
+import GuestAwareRail from "../../components/GuestAwareRail";
 import LessonPane from "../../components/LessonPane";
 import MyGrades from "../../components/MyGrades";
 import CourseNotes from "../../components/notes/CourseNotes";
 import { resolvePlayerChrome } from "../../components/player-chrome";
-import PlayerProgressBar from "../../components/PlayerProgressBar";
-import PlayerRail from "../../components/PlayerRail";
 import PlayerShell from "../../components/PlayerShell";
 
 export const runtime = "nodejs";
@@ -126,17 +126,19 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
         initialSettings={initialSettings}
         resetDefaults={resetDefaults}
         canCustomizeBg={canCustomizeBg}
+        isGuest={isGuest}
         progress={
-          <PlayerProgressBar
+          <GuestAwareProgressBar
             completed={data.progress.completed}
             total={data.progress.total}
             byType={data.progress.byType}
             courseId={data.course.id}
             preview={preview}
+            lessonIndex={flat.map((f) => ({ id: f.lesson.id, type: f.lesson.type }))}
           />
         }
         rail={
-          <PlayerRail
+          <GuestAwareRail
             modules={data.modules}
             currentLessonId={showGrades || showNotes ? null : (current?.lesson.id ?? null)}
             courseSlug={slug}

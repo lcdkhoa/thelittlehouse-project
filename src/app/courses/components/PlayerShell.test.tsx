@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders as renderBase } from "../../../../test/render";
 import PlayerShell from "./PlayerShell";
@@ -25,6 +25,10 @@ vi.mock("@/components/ModernShareButton", () => ({
 vi.mock("./CourseSettingsDialog", () => ({
   default: ({ open }: { open: boolean }) => (open ? <div>settings-dialog-open</div> : null),
 }));
+
+// The gate's internals are covered in GuestGate.test; here we only assert
+// PlayerShell's hosting logic (D-237 — gate lives once at the shell level).
+vi.mock("./GuestGate", () => ({ default: () => <div>guest-gate</div> }));
 
 function stubMatchMedia(matches: boolean) {
   vi.stubGlobal(
@@ -72,6 +76,31 @@ describe("PlayerShell", () => {
     expect(screen.getByText("progress-slot")).toBeInTheDocument();
     expect(screen.getByText("rail-slot")).toBeInTheDocument();
     expect(screen.getByText("pane-slot")).toBeInTheDocument();
+  });
+
+  // ── Guest entry gate (D-237) ──
+  describe("guest gate hosting", () => {
+    beforeEach(() => localStorage.clear());
+
+    it("never hosts the gate for a real (non-guest) user", () => {
+      renderWithProviders(<PlayerShell {...baseProps} />);
+      expect(screen.queryByText("guest-gate")).not.toBeInTheDocument();
+    });
+
+    it("hosts the gate for a guest who hasn't entered yet", () => {
+      renderWithProviders(<PlayerShell {...baseProps} isGuest />);
+      expect(screen.getByText("guest-gate")).toBeInTheDocument();
+      // The player is still mounted behind the gate (not remounted per lesson).
+      expect(screen.getByText("pane-slot")).toBeInTheDocument();
+    });
+
+    it("hides the gate once the guest has a stored name", async () => {
+      localStorage.setItem("guest-name:c1", "Minh Anh");
+      renderWithProviders(<PlayerShell {...baseProps} isGuest />);
+      // After hydration the name is read and the gate goes away.
+      await waitFor(() => expect(screen.queryByText("guest-gate")).not.toBeInTheDocument());
+      expect(screen.getByText("pane-slot")).toBeInTheDocument();
+    });
   });
 
   it("enters focus mode on click and hides the top bar; Escape exits it", async () => {
