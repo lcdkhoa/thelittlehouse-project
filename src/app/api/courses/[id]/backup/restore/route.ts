@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireCourseBackupAccess } from "@/lib/course-backup-access";
 import { parseCourseBackupUpload } from "@/lib/course-backup-upload";
@@ -16,7 +17,7 @@ type Params = { params: Promise<{ id: string }> };
 // Re-validates the same file the preview call used (never trusts a client-held
 // "already validated" claim), then executes the ID-preserving diff-sync
 // restore. Break-glass tool — rate-limited to 3/day per course.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const { user, course } = await requireCourseBackupAccess(req, courseId);
@@ -47,3 +48,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/courses/[id]/backup/restore");
   }
 }
+
+export const POST = withTenant(POST$route);

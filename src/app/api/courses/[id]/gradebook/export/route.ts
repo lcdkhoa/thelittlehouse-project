@@ -3,6 +3,7 @@ import { jsonError } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { buildGradebook, gradebookToCsv } from "@/lib/gradebook";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { withFeature } from "@/lib/with-feature";
 import { FEATURES } from "@/configs/features";
 
@@ -14,9 +15,8 @@ type Ctx = { params: Promise<{ id: string }> };
 // ─── GET /api/courses/[id]/gradebook/export ───────────────────────────────────
 // CSV export of the whole gradebook. Gated on `gradebook_export` (Ultra) via the
 // withFeature HOF; owner/admin only. Returns an attachment.
-export const GET = withFeature(
-  FEATURES.GRADEBOOK_EXPORT,
-  async (req: NextRequest, { params }: Ctx) => {
+export const GET = withTenant(
+  withFeature(FEATURES.GRADEBOOK_EXPORT, async (req: NextRequest, { params }: Ctx) => {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
     const access = await getCourseViewAccess(courseId, user);
@@ -32,5 +32,5 @@ export const GET = withFeature(
         "Content-Disposition": `attachment; filename="gradebook-${courseId}.csv"`,
       },
     });
-  },
+  }),
 );

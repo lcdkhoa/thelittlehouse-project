@@ -5,7 +5,8 @@ import { requireAuth, requirePermission } from "@/lib/auth";
 import { getCourseOwner } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { upsertLiveSessionReminder } from "@/lib/notifications";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { effectiveTier } from "@/lib/subscription-core";
 import { liveSessionSchema } from "@/lib/validation";
 
@@ -17,13 +18,13 @@ type Params = { params: Promise<{ id: string }> };
 // ─── GET /api/courses/[id]/sessions ───────────────────────────────────────────
 // List live sessions. Teaching team sees all; enrolled students see all
 // (scheduled or past). Unauthenticated users 403.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
 
     // Verify the course exists and user has some relationship.
-    const course = await prisma.course.findUnique({
+    const course = await getTenantDb().course.findUnique({
       where: { id },
       select: {
         ownerId: true,
@@ -47,7 +48,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     }
 
     const now = Date.now();
-    const sessions = await prisma.liveSession.findMany({
+    const sessions = await getTenantDb().liveSession.findMany({
       where: { courseId: id },
       orderBy: { startsAt: "asc" },
       select: {
@@ -80,7 +81,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 // ─── POST /api/courses/[id]/sessions ──────────────────────────────────────────
 // Create a live session. Owner/co-teacher, `live_sessions` gate on owner tier.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const owner = await getCourseOwner(id);
@@ -89,7 +90,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const ctx = await requirePermission(req, "create", "course", { courseId: id });
 
     // Feature gate on the course OWNER's tier.
-    const course = await prisma.course.findUnique({
+    const course = await getTenantDb().course.findUnique({
       where: { id },
       select: {
         title: true,
@@ -113,7 +114,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       return jsonError(400, "STARTS_AT_FUTURE");
     }
 
-    const session = await prisma.liveSession.create({
+    const session = await getTenantDb().liveSession.create({
       data: {
         courseId: id,
         title: data.title,
@@ -143,3 +144,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/courses/[id]/sessions");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);

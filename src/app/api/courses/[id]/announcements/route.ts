@@ -6,7 +6,8 @@ import { getCourseOwner } from "@/lib/course-access";
 import { sendEmail } from "@/lib/email";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { createCourseAnnouncement, listCourseAnnouncements } from "@/lib/notifications";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { effectiveTier } from "@/lib/subscription-core";
 import { courseAnnouncementSchema } from "@/lib/validation";
@@ -20,7 +21,7 @@ type Params = { params: Promise<{ id: string }> };
 // A teacher's sent-announcement history for a course. Owner/co-teacher/admin only
 // (gated as a course write so students don't read the compose history — they see
 // each announcement on their bell instead).
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const owner = await getCourseOwner(id);
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 // Compose a course announcement (owner/co-teacher/admin). Creates a single
 // COURSE-audience notification fanned out to enrolled learners + the teaching
 // team. Optionally emails enrolled students (Ultra-gated on the OWNER's tier).
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const owner = await getCourseOwner(id);
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       sendEmail: alsoEmail,
     } = courseAnnouncementSchema.parse(await req.json());
 
-    const course = await prisma.course.findUnique({
+    const course = await getTenantDb().course.findUnique({
       where: { id },
       select: { title: true, owner: { select: { tier: true, tierExpiresAt: true } } },
     });
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
 
     if (alsoEmail) {
-      const students = await prisma.enrollment.findMany({
+      const students = await getTenantDb().enrollment.findMany({
         where: { courseId: id },
         select: { user: { select: { email: true } } },
       });
@@ -110,3 +111,6 @@ function escapeHtml(s: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireCertOwner } from "@/lib/cert-config";
 import { brandingKey, templateKey, uploadCertAsset } from "@/utils/cert-storage";
@@ -21,7 +22,7 @@ const TEMPLATE_TYPES: Record<string, { ext: string; type: "image" | "pdf" }> = {
 //   - "logo" | "signature": branding PNG (built-in templates), max 2MB → { key }
 //   - "template": custom template PNG/JPG/PDF (advanced mode), max 10MB
 //                 → { key, type: "image" | "pdf" }
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     await requireCertOwner(req, courseId);
@@ -52,3 +53,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/courses/[id]/certificate/upload");
   }
 }
+
+export const POST = withTenant(POST$route);

@@ -1,11 +1,12 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { FEATURES } from "@/configs/features";
 import { getCourseOwner } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { hashModulePassword } from "@/lib/module-password";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { moduleCreateSchema } from "@/lib/validation";
 import { serializeModule } from "@/utils/get-course";
 
@@ -17,7 +18,7 @@ type Params = { params: Promise<{ id: string }> };
 // ─── POST /api/courses/[id]/modules ───────────────────────────────────────────
 // Create a module under a course. Owner/admin only. `password` (plaintext) is
 // hashed to `passwordHash`.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const course = await getCourseOwner(courseId);
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       await requireFeatureForTier(course.ownerTier, FEATURES.MODULE_ACCESS_LOCK);
     }
 
-    const created = await prisma.module.create({
+    const created = await getTenantDb().module.create({
       data: {
         ...rest,
         courseId,
@@ -45,3 +46,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/courses/[id]/modules");
   }
 }
+
+export const POST = withTenant(POST$route);

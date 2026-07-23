@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireCourseBackupAccess } from "@/lib/course-backup-access";
 import { parseCourseBackupUpload } from "@/lib/course-backup-upload";
@@ -14,7 +15,7 @@ type Params = { params: Promise<{ id: string }> };
 // ─── POST /api/courses/[id]/backup/restore/preview ────────────────────────────
 // Validate an uploaded backup file and return a diff summary. Writes nothing —
 // the teacher reviews this before calling the commit route with the same file.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     await requireCourseBackupAccess(req, courseId);
@@ -35,3 +36,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/courses/[id]/backup/restore/preview");
   }
 }
+
+export const POST = withTenant(POST$route);

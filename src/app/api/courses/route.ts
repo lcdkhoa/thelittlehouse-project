@@ -3,7 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { FEATURES } from "@/configs/features";
 import { requireWithin } from "@/lib/entitlements";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { courseCreateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, courseListWhere } from "@/utils/get-course";
 
@@ -13,10 +14,10 @@ export const dynamic = "force-dynamic";
 // ─── GET /api/courses ─────────────────────────────────────────────────────────
 // Published courses are public. Teachers also see their own drafts; admins see
 // everything.
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     const ctx = await getAuthContext(req);
-    const courses = await prisma.course.findMany({
+    const courses = await getTenantDb().course.findMany({
       where: courseListWhere(ctx.user),
       select: COURSE_CARD_SELECT,
       orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
 
 // ─── POST /api/courses ────────────────────────────────────────────────────────
 // Teacher/admin only. The creator becomes the owner.
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const ctx = await requirePermission(req, "create", "course");
     const data = courseCreateSchema.parse(await req.json());
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
     // — mirrors the owner-only check in PATCH so create can't be used to attach a
     // course to someone else's series (D-147 review S2).
     if (typeof data.seriesId === "string") {
-      const series = await prisma.courseSeries.findUnique({
+      const series = await getTenantDb().courseSeries.findUnique({
         where: { id: data.seriesId },
         select: { ownerId: true },
       });
@@ -52,13 +53,13 @@ export async function POST(req: NextRequest) {
     // PRIVATE course would be the (count+1)th; requireWithin throws FEATURE_LOCKED
     // when the current count already meets the limit (free = 0 → any is blocked).
     if (data.visibility === "PRIVATE") {
-      const current = await prisma.course.count({
+      const current = await getTenantDb().course.count({
         where: { ownerId: ctx.user!.id, visibility: "PRIVATE" },
       });
       await requireWithin(req, FEATURES.MAX_PRIVATE_COURSES, current);
     }
 
-    const created = await prisma.course.create({
+    const created = await getTenantDb().course.create({
       data: { ...data, ownerId: ctx.user!.id },
       select: COURSE_CARD_SELECT,
     });
@@ -67,3 +68,6 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/courses");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);

@@ -3,7 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireCertOwner } from "@/lib/cert-config";
 import { sendEmail } from "@/lib/email";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { certRevokeRequestSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -16,25 +17,25 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") || "";
 // A teacher requests revocation of an issued certificate. Teachers cannot revoke
 // directly; this records a request and notifies admins (in-app + email). An admin
 // approves/rejects via /api/admin/certificates/[code]/revoke.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const { user } = await requireCertOwner(req, courseId);
     const { certificateId, reason } = certRevokeRequestSchema.parse(await req.json());
 
-    const cert = await prisma.certificate.findUnique({
+    const cert = await getTenantDb().certificate.findUnique({
       where: { id: certificateId },
       select: { id: true, courseId: true, code: true, studentName: true, revoked: true },
     });
     if (!cert || cert.courseId !== courseId) return jsonError(404, "Certificate not found");
     if (cert.revoked) return jsonError(409, "Certificate already revoked");
 
-    const request = await prisma.certRevocationRequest.create({
+    const request = await getTenantDb().certRevocationRequest.create({
       data: { certificateId: cert.id, requestedById: user.id, reason },
       select: { id: true },
     });
 
-    const admins = await prisma.user.findMany({
+    const admins = await getTenantDb().user.findMany({
       where: { role: "admin" },
       select: { id: true, email: true },
     });
@@ -68,3 +69,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/courses/[id]/certificate/revoke-request");
   }
 }
+
+export const POST = withTenant(POST$route);

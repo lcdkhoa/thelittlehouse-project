@@ -5,7 +5,8 @@ import { FEATURES } from "@/configs/features";
 import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { effectiveTier } from "@/lib/subscription-core";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { courseSettingSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -16,11 +17,11 @@ type Params = { params: Promise<{ id: string }> };
 // ─── GET /api/courses/[id]/settings ───────────────────────────────────────────
 // The current user's personal viewing settings for this course (defaults if
 // none saved yet). Personal prefs — any signed-in user reads/writes their own.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
-    const row = await prisma.courseSetting.findUnique({
+    const row = await getTenantDb().courseSetting.findUnique({
       where: { userId_courseId: { userId: user.id, courseId } },
     });
     return jsonOk(normalizeCourseSettings(row));
@@ -31,12 +32,12 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 // ─── PUT /api/courses/[id]/settings ───────────────────────────────────────────
 // Upsert the current user's settings for this course.
-export async function PUT(req: NextRequest, { params }: Params) {
+async function PUT$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
 
-    const course = await prisma.course.findUnique({
+    const course = await getTenantDb().course.findUnique({
       where: { id: courseId },
       select: {
         id: true,
@@ -70,13 +71,13 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // defaults (they don't inherit from themselves).
     const ownerRow =
       course.ownerId && course.ownerId !== user.id
-        ? await prisma.courseSetting.findUnique({
+        ? await getTenantDb().courseSetting.findUnique({
             where: { userId_courseId: { userId: course.ownerId, courseId } },
           })
         : null;
     const seed = courseDefaultsFromOwner(normalizeCourseSettings(ownerRow));
 
-    const saved = await prisma.courseSetting.upsert({
+    const saved = await getTenantDb().courseSetting.upsert({
       where: { userId_courseId: { userId: user.id, courseId } },
       update: data,
       create: { userId: user.id, courseId, ...seed, ...data },
@@ -86,3 +87,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return handleApiError(error, "PUT /api/courses/[id]/settings");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PUT = withTenant(PUT$route);

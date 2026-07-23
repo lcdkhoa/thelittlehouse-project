@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,12 +15,12 @@ type Params = { params: Promise<{ id: string }> };
 // course-level gate is needed: rows only exist for lessons the user could view
 // when they created them, and an empty list leaks nothing. No pagination in
 // v1 — the 500-notes-per-course cap bounds the payload.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
 
-    const notes = await prisma.lessonNote.findMany({
+    const notes = await getTenantDb().lessonNote.findMany({
       where: { courseId, userId: user.id },
       orderBy: { createdAt: "desc" },
       include: {
@@ -31,3 +32,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     return handleApiError(error, "GET /api/courses/[id]/notes");
   }
 }
+
+export const GET = withTenant(GET$route);

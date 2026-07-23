@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth, requirePermission } from "@/lib/auth";
 import { isCourseComplete } from "@/lib/cert-service";
@@ -7,7 +8,7 @@ import { getLimitForTier } from "@/lib/entitlements";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { effectiveTier } from "@/lib/subscription-core";
 import { FEATURES } from "@/configs/features";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ type Params = { params: Promise<{ id: string }> };
 // Enroll the current user in a course. Idempotent. PUBLIC courses are open;
 // PRIVATE courses require an invite (owners/admins always may); drafts are
 // owner/admin only. Mirrors course view-access (see getCourseViewAccess).
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
@@ -39,12 +40,12 @@ export async function POST(req: NextRequest, { params }: Params) {
       lastLessonId: true,
     } as const;
 
-    const already = await prisma.enrollment.findUnique({
+    const already = await getTenantDb().enrollment.findUnique({
       where: { userId_courseId: { userId: user.id, courseId } },
       select: { id: true },
     });
     if (!already) {
-      const course = await prisma.course.findUnique({
+      const course = await getTenantDb().course.findUnique({
         where: { id: courseId },
         select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
       });
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         const limit = await getLimitForTier(ownerTier, FEATURES.MAX_STUDENTS_PER_COURSE);
         // Count + create atomically (Serializable) so concurrent first-time
         // enrollments can't push the class past its cap.
-        const enrollment = await prisma.$transaction(
+        const enrollment = await getTenantDb().$transaction(
           async (tx) => {
             const count = await tx.enrollment.count({ where: { courseId } });
             if (count >= limit) return null;
@@ -77,7 +78,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     // Owner / admin / re-enroll: plain idempotent upsert (no cap).
-    const enrollment = await prisma.enrollment.upsert({
+    const enrollment = await getTenantDb().enrollment.upsert({
       where: { userId_courseId: { userId: user.id, courseId } },
       update: {},
       create: { userId: user.id, courseId },
@@ -102,7 +103,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 //     team (owner/co-teacher) removes another learner from the roster. No
 //     completion guard — staff may remove anyone.
 // Idempotent: deleting a non-existent enrollment is a no-op, not an error.
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
@@ -112,14 +113,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (targetUserId && targetUserId !== user.id) {
       // admin bypass + owner/co-teacher for this course (throws AuthError otherwise).
       await requirePermission(req, "delete", "course", { courseId });
-      const removed = await prisma.enrollment.deleteMany({
+      const removed = await getTenantDb().enrollment.deleteMany({
         where: { userId: targetUserId, courseId },
       });
       if (removed.count === 0) return jsonOk({ removed: false });
 
       // Best-effort: let the removed learner know. Never fail the removal over it.
       try {
-        const course = await prisma.course.findUnique({
+        const course = await getTenantDb().course.findUnique({
           where: { id: courseId },
           select: { title: true },
         });
@@ -141,13 +142,13 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       return jsonOk({ removed: true });
     }
 
-    const enrollment = await prisma.enrollment.findUnique({
+    const enrollment = await getTenantDb().enrollment.findUnique({
       where: { userId_courseId: { userId: user.id, courseId } },
       select: { id: true },
     });
     if (!enrollment) return jsonOk({ removed: false });
 
-    const cert = await prisma.certificate.findUnique({
+    const cert = await getTenantDb().certificate.findUnique({
       where: { userId_courseId: { userId: user.id, courseId } },
       select: { revoked: true },
     });
@@ -155,12 +156,12 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       return jsonError(409, "You have already completed this course");
     }
 
-    await prisma.enrollment.delete({ where: { id: enrollment.id } });
+    await getTenantDb().enrollment.delete({ where: { id: enrollment.id } });
 
     // Notify the teaching team (owner + accepted co-teachers). Best-effort —
     // never fail the unenroll over a notification.
     try {
-      const course = await prisma.course.findUnique({
+      const course = await getTenantDb().course.findUnique({
         where: { id: courseId },
         select: {
           title: true,
@@ -172,7 +173,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
         const recipients = new Set(course.teachers.map((t) => t.userId));
         if (course.ownerId) recipients.add(course.ownerId);
         recipients.delete(user.id);
-        const student = await prisma.user.findUnique({
+        const student = await getTenantDb().user.findUnique({
           where: { id: user.id },
           select: { name: true },
         });
@@ -200,3 +201,6 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return handleApiError(error, "DELETE /api/courses/[id]/enroll");
   }
 }
+
+export const POST = withTenant(POST$route);
+export const DELETE = withTenant(DELETE$route);

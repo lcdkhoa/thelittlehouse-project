@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireCertOwner } from "@/lib/cert-config";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -12,11 +13,11 @@ type Params = { params: Promise<{ id: string }> };
 // Lists certificates issued for the course (owner/admin only), with whether a
 // revocation request is already pending, so the teacher UI can offer/disable the
 // "request revocation" action.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     await requireCertOwner(req, courseId);
-    const certs = await prisma.certificate.findMany({
+    const certs = await getTenantDb().certificate.findMany({
       where: { courseId },
       orderBy: { issuedAt: "desc" },
       select: {
@@ -42,3 +43,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     return handleApiError(error, "GET /api/courses/[id]/certificate/issued");
   }
 }
+
+export const GET = withTenant(GET$route);

@@ -4,7 +4,8 @@ import { getAuthContext, requirePermission } from "@/lib/auth";
 import { FEATURES } from "@/configs/features";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { requireFeature, requireWithinForTier } from "@/lib/entitlements";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { effectiveTier } from "@/lib/subscription-core";
 import { courseUpdateSchema } from "@/lib/validation";
 import { COURSE_CARD_SELECT, getCourseDetailById } from "@/utils/get-course";
@@ -19,7 +20,7 @@ type Params = { params: Promise<{ id: string }> };
 // Full structure (passwordHash never exposed → hasPassword). Published courses
 // are readable by anyone; drafts only by owner/admin (404 otherwise to avoid
 // leaking existence).
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
@@ -38,10 +39,10 @@ export async function GET(req: NextRequest, { params }: Params) {
 }
 
 // ─── PATCH /api/courses/[id] ──────────────────────────────────────────────────
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const existing = await prisma.course.findUnique({
+    const existing = await getTenantDb().course.findUnique({
       where: { id },
       select: {
         ownerId: true,
@@ -76,7 +77,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // bypass). null unassigns and a re-sent unchanged seriesId stays untouched
     // — neither is gated beyond the owner-only check above.
     if (typeof data.seriesId === "string" && data.seriesId !== existing.seriesId) {
-      const series = await prisma.courseSeries.findUnique({
+      const series = await getTenantDb().courseSeries.findUnique({
         where: { id: data.seriesId },
         select: { ownerId: true },
       });
@@ -92,7 +93,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // (the D-203 actor-vs-owner rule). Only when actually flipping to PRIVATE —
     // editing an already-private course must not be blocked. Admin bypasses.
     if (data.visibility === "PRIVATE" && existing.visibility !== "PRIVATE") {
-      const current = await prisma.course.count({
+      const current = await getTenantDb().course.count({
         where: { ownerId: existing.ownerId, visibility: "PRIVATE", id: { not: id } },
       });
       if (ctx.user?.role !== "admin") {
@@ -112,7 +113,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       await requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE);
     }
 
-    const updated = await prisma.course.update({ where: { id }, data, select: COURSE_CARD_SELECT });
+    const updated = await getTenantDb().course.update({ where: { id }, data, select: COURSE_CARD_SELECT });
     return jsonOk(updated);
   } catch (error) {
     return handleApiError(error, "PATCH /api/courses/[id]");
@@ -122,19 +123,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 // ─── DELETE /api/courses/[id] ─────────────────────────────────────────────────
 // Cascades modules/lessons/quizzes/etc in the DB; lesson bodies in R2 are
 // removed best-effort (a failure there must not fail the request).
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const existing = await prisma.course.findUnique({ where: { id }, select: { ownerId: true } });
+    const existing = await getTenantDb().course.findUnique({ where: { id }, select: { ownerId: true } });
     if (!existing) return jsonError(404, "Course not found");
 
     await requirePermission(req, "delete", "course", { ownerId: existing.ownerId });
 
-    const lessons = await prisma.lesson.findMany({
+    const lessons = await getTenantDb().lesson.findMany({
       where: { module: { courseId: id } },
       select: { id: true },
     });
-    await prisma.course.delete({ where: { id } });
+    await getTenantDb().course.delete({ where: { id } });
 
     let filesDeleted = true;
     for (const lesson of lessons) {
@@ -150,3 +151,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return handleApiError(error, "DELETE /api/courses/[id]");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PATCH = withTenant(PATCH$route);
+export const DELETE = withTenant(DELETE$route);

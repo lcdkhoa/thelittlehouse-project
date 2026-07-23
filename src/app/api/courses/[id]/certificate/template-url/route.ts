@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireCertOwner } from "@/lib/cert-config";
 import { getCertAssetUrl } from "@/utils/cert-storage";
@@ -12,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
 // Returns a short-lived presigned URL for an uploaded custom-template asset so
 // the anchor editor can render it. Owner/admin + Ultra only. The key must belong
 // to this course's certs/templates path (prevents reading arbitrary objects).
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     await requireCertOwner(req, courseId);
@@ -27,3 +28,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     return handleApiError(error, "GET /api/courses/[id]/certificate/template-url");
   }
 }
+
+export const GET = withTenant(GET$route);

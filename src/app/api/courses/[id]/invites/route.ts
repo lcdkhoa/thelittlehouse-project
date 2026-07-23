@@ -3,7 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { getCourseOwner } from "@/lib/course-access";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { courseInviteSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -16,14 +17,14 @@ const INVITE_SELECT = { id: true, email: true, createdAt: true } as const;
 // ─── GET /api/courses/[id]/invites ────────────────────────────────────────────
 // List the invite allowlist for a PRIVATE course. Owner/admin only (gated as a
 // course write so students can't read who's invited).
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const owner = await getCourseOwner(id);
     if (!owner) return jsonError(404, "Course not found");
 
     await requirePermission(req, "update", "course", { ownerId: owner.ownerId });
-    const invites = await prisma.courseInvite.findMany({
+    const invites = await getTenantDb().courseInvite.findMany({
       where: { courseId: id },
       orderBy: { createdAt: "desc" },
       select: INVITE_SELECT,
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 // ─── POST /api/courses/[id]/invites ───────────────────────────────────────────
 // Invite a learner by email (idempotent). Owner/admin only.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const owner = await getCourseOwner(id);
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const ctx = await requirePermission(req, "update", "course", { ownerId: owner.ownerId });
     const { email } = courseInviteSchema.parse(await req.json());
 
-    const invite = await prisma.courseInvite.upsert({
+    const invite = await getTenantDb().courseInvite.upsert({
       where: { courseId_email: { courseId: id, email } },
       update: {},
       create: { courseId: id, email, invitedBy: ctx.user!.id },
@@ -56,8 +57,8 @@ export async function POST(req: NextRequest, { params }: Params) {
     // their inbox. Pre-signup invites stay as the CourseInvite row alone — the
     // notification can be backfilled at signup (slice 2 follow-up).
     const [invitee, course] = await Promise.all([
-      prisma.user.findUnique({ where: { email }, select: { id: true } }),
-      prisma.course.findUnique({ where: { id }, select: { slug: true, title: true } }),
+      getTenantDb().user.findUnique({ where: { email }, select: { id: true } }),
+      getTenantDb().course.findUnique({ where: { id }, select: { slug: true, title: true } }),
     ]);
     if (invitee && course) {
       await createTransactionalNotification({
@@ -74,3 +75,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/courses/[id]/invites");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError } from "@/lib/api-helpers";
 import { requireCourseBackupAccess } from "@/lib/course-backup-access";
 import { buildCourseBackup } from "@/lib/course-backup-export";
@@ -14,7 +15,7 @@ type Params = { params: Promise<{ id: string }> };
 // Download a full course backup (structure + content, no learner data) as a
 // JSON attachment. Owner-only + Ultra gate; a disaster-recovery tool, not a
 // routine save — rate-limited to 5/day per course.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const { user, course } = await requireCourseBackupAccess(req, courseId);
@@ -46,3 +47,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     return handleApiError(error, "GET /api/courses/[id]/backup");
   }
 }
+
+export const GET = withTenant(GET$route);

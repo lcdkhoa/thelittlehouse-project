@@ -5,7 +5,8 @@ import { requirePermission } from "@/lib/auth";
 import { getCourseOwner } from "@/lib/course-access";
 import { requireWithinForTier } from "@/lib/entitlements";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { effectiveTier } from "@/lib/subscription-core";
 import { coTeacherInviteSchema } from "@/lib/validation";
 
@@ -16,7 +17,7 @@ type Params = { params: Promise<{ id: string }> };
 
 // ─── GET /api/courses/[id]/teachers ───────────────────────────────────────────
 // List co-teachers (PENDING + ACCEPTED + DECLINED) for a course. Owner/admin.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const owner = await getCourseOwner(id);
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       requireOwner: true,
     });
 
-    const rows = await prisma.courseTeacher.findMany({
+    const rows = await getTenantDb().courseTeacher.findMany({
       where: { courseId: id },
       orderBy: { createdAt: "desc" },
       select: {
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 // ─── POST /api/courses/[id]/teachers ──────────────────────────────────────────
 // Invite a teacher-role user by email. Owner-only. Counts PENDING+ACCEPTED
 // against the `co_teachers_per_course` quota resolved on the OWNER's tier.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const owner = await getCourseOwner(id);
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { email } = coTeacherInviteSchema.parse(await req.json());
 
     // Must resolve to an existing teacher-role user (no pre-signup backfill).
-    const invitee = await prisma.user.findUnique({
+    const invitee = await getTenantDb().user.findUnique({
       where: { email },
       select: { id: true, role: true, name: true },
     });
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     // Quota gate: count PENDING + ACCEPTED against owner's tier.
-    const course = await prisma.course.findUnique({
+    const course = await getTenantDb().course.findUnique({
       where: { id },
       select: {
         title: true,
@@ -89,14 +90,14 @@ export async function POST(req: NextRequest, { params }: Params) {
         course?.owner?.tierExpiresAt,
         new Date(),
       );
-      const current = await prisma.courseTeacher.count({
+      const current = await getTenantDb().courseTeacher.count({
         where: { courseId: id, status: { in: ["PENDING", "ACCEPTED"] } },
       });
       await requireWithinForTier(ownerTier, FEATURES.CO_TEACHERS_PER_COURSE, current);
     }
 
     // Upsert: re-invite a DECLINED co-teacher resets to PENDING.
-    await prisma.courseTeacher.upsert({
+    await getTenantDb().courseTeacher.upsert({
       where: { courseId_userId: { courseId: id, userId: invitee.id } },
       create: {
         courseId: id,
@@ -125,3 +126,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/courses/[id]/teachers");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);

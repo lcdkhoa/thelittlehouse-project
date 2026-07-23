@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError } from "@/lib/api-helpers";
 import { requireCertOwner } from "@/lib/cert-config";
 import { renderCertificate, type CertAnchor, type CertRenderData } from "@/lib/cert-generator";
@@ -22,7 +23,7 @@ async function fetchAsset(key: string | null | undefined): Promise<Buffer | null
 // ─── POST /api/courses/[id]/certificate/preview ───────────────────────────────
 // Render a sample certificate with the SUBMITTED (possibly unsaved) config so the
 // teacher can preview before saving. Returns the PDF bytes inline.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     await requireCertOwner(req, courseId);
@@ -67,3 +68,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/courses/[id]/certificate/preview");
   }
 }
+
+export const POST = withTenant(POST$route);

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
@@ -13,7 +14,7 @@ type Params = { params: Promise<{ id: string }> };
 // ─── GET /api/courses/[id]/gradebook ──────────────────────────────────────────
 // Teacher/owner/admin: the students × graded-items matrix, students paginated.
 // Enrolled student: their own single row only.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
     const user = await requireAuth(req);
@@ -49,3 +50,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     return handleApiError(error, "GET /api/courses/[id]/gradebook");
   }
 }
+
+export const GET = withTenant(GET$route);
