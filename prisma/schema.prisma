@@ -462,6 +462,9 @@ model Course {
   // One of the whitelisted keys in src/configs/course-accents.ts; null = brand default.
   accentKey     String?
   visibility    Visibility           @default(DRAFT)
+  // Guest-mode share link (D-233): null = share off; a value = "anyone with link"
+  // grants anonymous guest access to the player, INDEPENDENT of visibility.
+  shareToken    String?              @unique
   sortOrder     Int                  @default(0)
   // Series membership (D-147). Assignment is owner-only; order sorts the
   // series' "Khóa học" tab.
