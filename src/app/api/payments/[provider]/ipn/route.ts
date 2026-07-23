@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runAsPlatform } from "@/lib/tenant/with-tenant";
 import { getProvider, type PaymentProviderName } from "@/lib/payments";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { refreshUserSessionCache } from "@/lib/session-cache";
@@ -22,10 +23,16 @@ function ipnResponse(
 }
 
 async function processIpn(req: NextRequest, providerName: string) {
+  return runAsPlatform(() => processIpnInner(req, providerName));
+}
+
+async function processIpnInner(req: NextRequest, providerName: string) {
   const providerKey = providerName.toUpperCase();
   if (providerKey !== "MOMO" && providerKey !== "VNPAY") {
     return jsonError(400, "Invalid provider");
   }
+
+  const db = getTenantDb();
 
   // Parse parameters: GET query for VNPay, POST body JSON for MoMo
   const paramsMap: Record<string, string> = {};
@@ -56,7 +63,7 @@ async function processIpn(req: NextRequest, providerName: string) {
   }
 
   // 2. Lookup Order by orderCode
-  const order = await prisma.order.findUnique({
+  const order = await db.order.findUnique({
     where: { orderCode: ipnResult.orderCode },
   });
 
@@ -84,7 +91,7 @@ async function processIpn(req: NextRequest, providerName: string) {
 
   // 5. Check if gateway reports payment success
   if (!ipnResult.success) {
-    await prisma.order.updateMany({
+    await db.order.updateMany({
       where: { id: order.id, status: "PENDING" },
       data: {
         status: "FAILED",
@@ -103,7 +110,7 @@ async function processIpn(req: NextRequest, providerName: string) {
   const paidAt = new Date();
   const gatewayTxnRef = ipnResult.gatewayTxnRef;
 
-  const claimed = await prisma.$transaction(async (tx) => {
+  const claimed = await db.$transaction(async (tx) => {
     // Atomic check-and-update to status="PAID"
     const updateRes = await tx.order.updateMany({
       where: {

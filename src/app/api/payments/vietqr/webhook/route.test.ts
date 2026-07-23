@@ -12,6 +12,7 @@ import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock"
  */
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/tenant/db", () => ({ getTenantDb: () => prismaMock }));
 vi.mock("@/lib/rate-limit", () => {
   class RateLimitError extends Error {
     constructor(message = "Too many requests") {

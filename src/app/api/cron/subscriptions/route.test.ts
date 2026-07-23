@@ -9,6 +9,7 @@ import { prismaMock, resetPrismaMock } from "../../../../../test/prisma-mock";
  */
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/tenant/db", () => ({ getTenantDb: () => prismaMock }));
 vi.mock("@/lib/subscription", () => ({ expireDueSubscriptions: vi.fn() }));
 
 import { GET } from "./route";

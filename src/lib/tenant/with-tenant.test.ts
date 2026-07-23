@@ -5,7 +5,7 @@ vi.mock("./resolve", () => ({ getRequestTenant: vi.fn(async () => resolved) }));
 
 import { getRequestTenant } from "./resolve";
 import { getTenantContext } from "./context";
-import { withTenant, runRequestTenant } from "./with-tenant";
+import { withTenant, runRequestTenant, runAsPlatform } from "./with-tenant";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -45,5 +45,12 @@ describe("runRequestTenant", () => {
   it("runs fn inside the resolved context and returns its value", async () => {
     const out = await runRequestTenant(async () => `t=${getTenantContext().tenantId}`);
     expect(out).toBe("t=root");
+  });
+});
+
+describe("runAsPlatform", () => {
+  it("runs fn under platform scope (filter-bypass)", async () => {
+    const scope = await runAsPlatform(async () => getTenantContext().scope);
+    expect(scope).toBe("platform");
   });
 });

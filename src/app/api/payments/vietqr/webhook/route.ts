@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runAsPlatform } from "@/lib/tenant/with-tenant";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { applySubscriptionForOrder } from "@/lib/subscription";
 import { refreshUserSessionCache } from "@/lib/session-cache";
@@ -65,7 +66,12 @@ function verifySignature(header: string | null, rawBody: string, secret: string)
 }
 
 export async function POST(req: NextRequest) {
+  return runAsPlatform(() => handlePost(req));
+}
+
+async function handlePost(req: NextRequest) {
   try {
+    const db = getTenantDb();
     const secret = process.env.VIETQR_WEBHOOK_SECRET;
     if (!secret) {
       // Never fail open: without a secret the endpoint is disabled, not public.
@@ -142,7 +148,7 @@ export async function POST(req: NextRequest) {
     }
     const orderCode = codeMatch[0];
 
-    const order = await prisma.order.findUnique({
+    const order = await db.order.findUnique({
       where: { orderCode },
       include: { user: true },
     });
@@ -168,7 +174,7 @@ export async function POST(req: NextRequest) {
 
     // Atomic claim PENDING → PAID + grant tier — same pattern as the gateway
     // IPN route; a concurrent admin confirmation loses the claim harmlessly.
-    const claimed = await prisma.$transaction(async (tx) => {
+    const claimed = await db.$transaction(async (tx) => {
       const updateRes = await tx.order.updateMany({
         where: { id: order.id, status: "PENDING" },
         data: {

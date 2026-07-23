@@ -30,3 +30,19 @@ export async function runRequestTenant<T>(fn: () => Promise<T>): Promise<T> {
   const tenant = await getRequestTenant();
   return runWithTenant(tenant, fn);
 }
+
+const PLATFORM_CONTEXT = {
+  tenantId: "platform",
+  scope: "platform" as const,
+  datasourceKey: "shared",
+};
+
+/**
+ * runAsPlatform: runs `fn` under platform scope, where the tenant extension
+ * bypasses the tenantId filter. ONLY for system endpoints with no trustworthy
+ * tenant Host that legitimately act cross-tenant on unique-id-keyed rows: the
+ * subscription cron and the payment IPN/webhook callbacks (D-C3).
+ */
+export async function runAsPlatform<T>(fn: () => Promise<T>): Promise<T> {
+  return runWithTenant(PLATFORM_CONTEXT, fn);
+}

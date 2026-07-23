@@ -8,6 +8,7 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
  */
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/tenant/db", () => ({ getTenantDb: () => prismaMock }));
 vi.mock("@/lib/entitlements", () => ({ invalidateEntitlements: vi.fn() }));
 vi.mock("@/lib/session-cache", () => ({ refreshUserSessionCache: vi.fn() }));
 // api-helpers (DomainError) transitively imports @/lib/auth → keep it light.

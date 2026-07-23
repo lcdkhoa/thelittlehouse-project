@@ -20,6 +20,9 @@ const prisma = new PrismaClient({
 
 async function main() {
   const { applySubscriptionForOrder } = await import("../src/lib/subscription");
+  const { getTenantDb } = await import("../src/lib/tenant/db");
+  const { runAsPlatform } = await import("../src/lib/tenant/with-tenant");
+  const tenantDb = getTenantDb();
   const email = `paytest_${Date.now()}@example.com`;
   const user = await prisma.user.create({ data: { name: "Pay Test", email, tier: "free" } });
   const order = await prisma.order.create({
@@ -35,7 +38,7 @@ async function main() {
     },
   });
 
-  await prisma.$transaction((tx) => applySubscriptionForOrder(order.id, tx));
+  await runAsPlatform(() => tenantDb.$transaction((tx) => applySubscriptionForOrder(order.id, tx)));
   const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
   assert.equal(after.tier, "premium", "tier granted");
   assert.ok(after.tierExpiresAt, "expiry set");
@@ -45,7 +48,7 @@ async function main() {
 
   // Re-applying the SAME order must throw ORDER_ALREADY_APPLIED (appliedAt is set).
   await assert.rejects(
-    () => prisma.$transaction((tx) => applySubscriptionForOrder(order.id, tx)),
+    () => runAsPlatform(() => tenantDb.$transaction((tx) => applySubscriptionForOrder(order.id, tx))),
     /ORDER_ALREADY_APPLIED/,
     "re-apply throws ORDER_ALREADY_APPLIED",
   );

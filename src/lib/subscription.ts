@@ -1,6 +1,6 @@
 import "server-only";
 import { DomainError } from "@/lib/api-helpers";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { invalidateEntitlements } from "@/lib/entitlements";
 import { refreshUserSessionCache } from "@/lib/session-cache";
 import { addDays, computeDowngrade, computeGrant, effectiveTier } from "@/lib/subscription-core";
@@ -8,11 +8,12 @@ import { addDays, computeDowngrade, computeGrant, effectiveTier } from "@/lib/su
 /** Whole months an admin may grant. A month is the canonical 30 days (see subscription-core). */
 export const ADMIN_GRANT_MONTHS = [1, 3, 6, 12] as const;
 
-type PrismaTx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
-type Db = typeof prisma | PrismaTx;
+type TenantDb = ReturnType<typeof getTenantDb>;
+type PrismaTx = Parameters<Parameters<TenantDb["$transaction"]>[0]>[0];
+type Db = TenantDb | PrismaTx;
 
 /** Plan ranks + MONTH prices (VND) keyed by plan key. Free monthly = 0. */
-export async function getPlanContext(db: Db = prisma): Promise<{
+export async function getPlanContext(db: Db = getTenantDb()): Promise<{
   ranks: Record<string, number>;
   monthly: Record<string, number>;
 }> {
@@ -108,7 +109,8 @@ export async function downgradeByCredit(
   userId: string,
   targetPlanKey: string,
 ): Promise<{ tier: string; expiresAt: Date }> {
-  const result = await prisma.$transaction(async (tx) => {
+  const db = getTenantDb();
+  const result = await db.$transaction(async (tx) => {
     const user = await tx.user.findUniqueOrThrow({
       where: { id: userId },
       select: { id: true, tier: true, tierExpiresAt: true },
@@ -187,7 +189,8 @@ export async function grantTierByAdmin(
 ): Promise<{ tier: string; tierExpiresAt: Date | null; tierStartedAt: Date | null }> {
   if (planKey !== "free" && !months) throw new DomainError("ADMIN_GRANT_MONTHS_REQUIRED");
 
-  const result = await prisma.$transaction(async (tx) => {
+  const db = getTenantDb();
+  const result = await db.$transaction(async (tx) => {
     const user = await tx.user.findUniqueOrThrow({
       where: { id: userId },
       select: { id: true, tier: true, tierExpiresAt: true, tierStartedAt: true },
@@ -255,14 +258,15 @@ export async function grantTierByAdmin(
 
 /** Flip expired paid users to free. Returns how many were expired. */
 export async function expireDueSubscriptions(now: Date = new Date()): Promise<number> {
-  const due = await prisma.user.findMany({
+  const db = getTenantDb();
+  const due = await db.user.findMany({
     where: { tier: { not: "free" }, tierExpiresAt: { lt: now } },
     select: { id: true, tier: true, tierExpiresAt: true },
   });
   let expiredCount = 0;
   for (const u of due) {
     try {
-      const didExpire = await prisma.$transaction(async (tx) => {
+      const didExpire = await db.$transaction(async (tx) => {
         // Conditional update: only expire if the user is STILL on a paid tier
         // that is STILL past its expiry. This guards the read-then-write race
         // where an IPN renews/extends the subscription between the findMany
