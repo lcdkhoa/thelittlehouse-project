@@ -77,24 +77,24 @@ beforeEach(() => {
 
 describe("getCourseOverviewData", () => {
   it("returns null when the course does not exist", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(null);
+    prismaMock.course.findFirst.mockResolvedValue(null);
     expect(await getCourseOverviewData("missing", null)).toBeNull();
   });
 
   it("returns null when a PRIVATE course is not visible to the viewer", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(
+    prismaMock.course.findFirst.mockResolvedValue(
       baseCourse({ visibility: "PRIVATE", invites: [], enrollments: [] }),
     );
     expect(await getCourseOverviewData("course-1", student)).toBeNull();
   });
 
   it("returns null for DRAFT viewed by a non-staff viewer", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
     expect(await getCourseOverviewData("course-1", student)).toBeNull();
   });
 
   it("allows PUBLIC course for anonymous viewer and returns sanitized data", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse());
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse());
     const result = await getCourseOverviewData("course-1", null);
     expect(result).not.toBeNull();
     expect(result!.isOwnerOrAdmin).toBe(false);
@@ -117,14 +117,14 @@ describe("getCourseOverviewData", () => {
   });
 
   it("grants access via admin role even for DRAFT course", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
     const result = await getCourseOverviewData("course-1", admin);
     expect(result).not.toBeNull();
     expect(result!.isOwnerOrAdmin).toBe(true);
   });
 
   it("grants access to the course owner even for a DRAFT course, distinct from a plain teacher", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
     const result = await getCourseOverviewData("course-1", owner);
     expect(result).not.toBeNull();
     expect(result!.isOwnerOrAdmin).toBe(true);
@@ -132,12 +132,12 @@ describe("getCourseOverviewData", () => {
 
   it("denies a teacher who is neither the owner nor an accepted co-teacher on a DRAFT course", async () => {
     const otherTeacher = { id: "t-other", email: "other@x.com", role: "teacher" };
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse({ visibility: "DRAFT" }));
     expect(await getCourseOverviewData("course-1", otherTeacher)).toBeNull();
   });
 
   it("grants access to an accepted co-teacher regardless of visibility", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(
+    prismaMock.course.findFirst.mockResolvedValue(
       baseCourse({ visibility: "DRAFT", teachers: [{ id: "t1" }] }),
     );
     const coTeacher = { id: "co-1", email: "co@x.com", role: "teacher" };
@@ -147,7 +147,7 @@ describe("getCourseOverviewData", () => {
   });
 
   it("computes progress and canUnenroll for an enrolled, incomplete user", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(
+    prismaMock.course.findFirst.mockResolvedValue(
       baseCourse({ enrollments: [{ lastLessonId: "l1" }] }),
     );
     prismaMock.lessonProgress.findMany.mockResolvedValue([]);
@@ -161,7 +161,7 @@ describe("getCourseOverviewData", () => {
   });
 
   it("sets canUnenroll=false when all required lessons are complete with no cert", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(
+    prismaMock.course.findFirst.mockResolvedValue(
       baseCourse({ enrollments: [{ lastLessonId: "l1" }] }),
     );
     prismaMock.lessonProgress.findMany.mockResolvedValue([{ lessonId: "l1" }]);
@@ -173,7 +173,7 @@ describe("getCourseOverviewData", () => {
   });
 
   it("sets canUnenroll=false when a non-revoked certificate exists", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(
+    prismaMock.course.findFirst.mockResolvedValue(
       baseCourse({ enrollments: [{ lastLessonId: "l1" }] }),
     );
     prismaMock.lessonProgress.findMany.mockResolvedValue([]);
@@ -184,7 +184,7 @@ describe("getCourseOverviewData", () => {
   });
 
   it("allows unenroll when certificate is revoked and lessons incomplete", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(
+    prismaMock.course.findFirst.mockResolvedValue(
       baseCourse({ enrollments: [{ lastLessonId: "l1" }] }),
     );
     prismaMock.lessonProgress.findMany.mockResolvedValue([]);
@@ -202,7 +202,7 @@ describe("getCourseOverviewData", () => {
       excerpt: null,
       courses: [],
     };
-    prismaMock.course.findUnique.mockResolvedValue(
+    prismaMock.course.findFirst.mockResolvedValue(
       baseCourse({ visibility: "PRIVATE", teachers: [{ id: "t1" }], series: seriesData }),
     );
     const coTeacher = { id: "co-1", email: "co@x.com", role: "teacher" };
@@ -230,26 +230,26 @@ describe("getCourseOverviewData", () => {
         },
       ],
     };
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ series: seriesData }));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse({ series: seriesData }));
     const result = await getCourseOverviewData("course-1", null);
     expect(result!.series!.courses).toHaveLength(1);
   });
 
   it("falls back to first lesson id as resumeLessonId when not enrolled", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse());
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse());
     const result = await getCourseOverviewData("course-1", null);
     expect(result!.resumeLessonId).toBe("l1");
   });
 
   it("returns null resumeLessonId when there are no lessons and no enrollment", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ modules: [] }));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse({ modules: [] }));
     const result = await getCourseOverviewData("course-1", null);
     expect(result!.resumeLessonId).toBeNull();
     expect(result!.stats).toEqual({ moduleCount: 0, lessonCount: 0, totalMinutes: 0 });
   });
 
   it("resolves resumeLessonId to the enrollment's last lesson, not always the first", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(
+    prismaMock.course.findFirst.mockResolvedValue(
       baseCourse({
         modules: [
           {
@@ -278,7 +278,7 @@ describe("getCourseOverviewData", () => {
   });
 
   it("returns null instructor when owner is missing", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ owner: null, ownerId: null }));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse({ owner: null, ownerId: null }));
     const result = await getCourseOverviewData("course-1", null);
     expect(result!.instructor).toBeNull();
     expect(result!.ownerTheme).toEqual({ themePreset: null, tier: null, tierExpiresAt: null });

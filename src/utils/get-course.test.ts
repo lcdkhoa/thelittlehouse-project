@@ -84,13 +84,13 @@ function baseCourse(modules: unknown[] = [baseModule()]) {
 
 describe("getCourseDetailById", () => {
   it("returns null when the course does not exist", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(null);
+    prismaMock.course.findFirst.mockResolvedValue(null);
     expect(await getCourseDetailById("missing")).toBeNull();
   });
 
   it("sorts modules/lessons/sections and strips videoUrl for locked modules (anon viewer)", async () => {
     const lockedModule = baseModule({ passwordHash: "hash" });
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse([lockedModule]));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse([lockedModule]));
 
     const result = await getCourseDetailById("c1", null);
     expect(result).not.toBeNull();
@@ -104,7 +104,7 @@ describe("getCourseDetailById", () => {
 
   it("keeps videoUrl for unlocked modules and treats owner as unlocked", async () => {
     const lockedModule = baseModule({ passwordHash: "hash" });
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse([lockedModule]));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse([lockedModule]));
 
     const owner = { id: "owner-1", email: "o@x.com", role: "teacher" };
     const result = await getCourseDetailById("c1", owner);
@@ -115,7 +115,7 @@ describe("getCourseDetailById", () => {
   it("sorts multiple modules by sortOrder", async () => {
     const m1 = baseModule({ id: "m1", sortOrder: 2 });
     const m2 = baseModule({ id: "m2", sortOrder: 1 });
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse([m1, m2]));
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse([m1, m2]));
 
     const result = await getCourseDetailById("c1", null);
     expect(result!.modules.map((m) => m.id)).toEqual(["m2", "m1"]);
@@ -124,24 +124,24 @@ describe("getCourseDetailById", () => {
 
 describe("getCourseDetailBySlug", () => {
   it("returns null when the course does not exist", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(null);
+    prismaMock.course.findFirst.mockResolvedValue(null);
     expect(await getCourseDetailBySlug("missing")).toBeNull();
   });
 
   it("fetches by slug and passes viewer id into unlocks filter", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse());
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse());
     const viewer = { id: "u1", email: "u1@x.com", role: "student" };
     const result = await getCourseDetailBySlug("course-1", viewer);
     expect(result).not.toBeNull();
-    const callArgs = prismaMock.course.findUnique.mock.calls[0][0];
+    const callArgs = prismaMock.course.findFirst.mock.calls[0][0];
     expect(callArgs.where).toEqual({ slug: "course-1" });
     expect(callArgs.include.modules.include.unlocks.where.userId).toBe("u1");
   });
 
   it("uses empty-string userId filter when viewer is null", async () => {
-    prismaMock.course.findUnique.mockResolvedValue(baseCourse());
+    prismaMock.course.findFirst.mockResolvedValue(baseCourse());
     await getCourseDetailBySlug("course-1", null);
-    const callArgs = prismaMock.course.findUnique.mock.calls[0][0];
+    const callArgs = prismaMock.course.findFirst.mock.calls[0][0];
     expect(callArgs.include.modules.include.unlocks.where.userId).toBe("");
   });
 });

@@ -76,7 +76,7 @@ describe("POST /api/courses/[id]/teachers", () => {
   it("invites a teacher-role user and returns 201", async () => {
     mockedGetCourseOwner.mockResolvedValue({ courseId: "c1", ownerId: "u-owner" });
     mockedRequirePermission.mockResolvedValue(ownerCtx as never);
-    prismaMock.user.findUnique.mockResolvedValue({ id: "t2", role: "teacher", name: "Tara" });
+    prismaMock.user.findFirst.mockResolvedValue({ id: "t2", role: "teacher", name: "Tara" });
     prismaMock.course.findUnique.mockResolvedValue({
       title: "T",
       owner: { tier: "free", tierExpiresAt: null },
@@ -97,7 +97,7 @@ describe("POST /api/courses/[id]/teachers", () => {
   it("returns 400 when the invitee is not a teacher-role user", async () => {
     mockedGetCourseOwner.mockResolvedValue({ courseId: "c1", ownerId: "u-owner" });
     mockedRequirePermission.mockResolvedValue(ownerCtx as never);
-    prismaMock.user.findUnique.mockResolvedValue(null);
+    prismaMock.user.findFirst.mockResolvedValue(null);
 
     const res = await POST(makeReq({ email: "nobody@x.com" }), params);
     const body = await res.json();
@@ -108,7 +108,7 @@ describe("POST /api/courses/[id]/teachers", () => {
   it("returns 400 when inviting the owner", async () => {
     mockedGetCourseOwner.mockResolvedValue({ courseId: "c1", ownerId: "u-owner" });
     mockedRequirePermission.mockResolvedValue(ownerCtx as never);
-    prismaMock.user.findUnique.mockResolvedValue({ id: "u-owner", role: "teacher", name: "O" });
+    prismaMock.user.findFirst.mockResolvedValue({ id: "u-owner", role: "teacher", name: "O" });
 
     const res = await POST(makeReq({ email: "owner@x.com" }), params);
     const body = await res.json();
@@ -128,7 +128,7 @@ describe("POST /api/courses/[id]/teachers", () => {
   it("returns 403 FEATURE_LOCKED when the co-teacher quota is exceeded", async () => {
     mockedGetCourseOwner.mockResolvedValue({ courseId: "c1", ownerId: "u-owner" });
     mockedRequirePermission.mockResolvedValue(ownerCtx as never);
-    prismaMock.user.findUnique.mockResolvedValue({ id: "t2", role: "teacher", name: "Tara" });
+    prismaMock.user.findFirst.mockResolvedValue({ id: "t2", role: "teacher", name: "Tara" });
     prismaMock.course.findUnique.mockResolvedValue({
       title: "T",
       owner: { tier: "free", tierExpiresAt: null },

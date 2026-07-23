@@ -63,7 +63,8 @@ describe("PATCH /api/account/profile", () => {
   });
 
   it("returns 409 when the username is taken by another user", async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ id: "u-other" });
+    // username-uniqueness check is findFirst (username re-scoped, P1a).
+    prismaMock.user.findFirst.mockResolvedValue({ id: "u-other" });
 
     const res = await PATCH(makeReq({ username: "taken_name" }));
     expect(res.status).toBe(409);
@@ -71,7 +72,7 @@ describe("PATCH /api/account/profile", () => {
   });
 
   it("allows keeping your own username (no conflict)", async () => {
-    prismaMock.user.findUnique.mockResolvedValue({ id: "u1" });
+    prismaMock.user.findFirst.mockResolvedValue({ id: "u1" });
     prismaMock.user.findUniqueOrThrow.mockResolvedValue({ id: "u1", username: "myname" });
 
     const res = await PATCH(makeReq({ username: "myname" }));
