@@ -19,6 +19,10 @@ import { getR2Bucket, getR2Client } from "../src/utils/cloudflare-bucket";
 // exist to populate rows other UI screens read (gradebook, co-teachers tab...).
 const DEMO_EMAIL_DOMAIN = "help-demo.invalid";
 
+// Raw-client script (no tenant context): scoped rows must name their tenant.
+// Single root tenant today (P1a).
+const ROOT_TENANT_ID = "root";
+
 interface SeedOpts {
   runId: number;
   teacherId: string;
@@ -53,6 +57,7 @@ async function createDemoStudents(prisma: PrismaClient, runId: number) {
   for (let i = 0; i < names.length; i++) {
     const student = await prisma.user.create({
       data: {
+        tenantId: ROOT_TENANT_ID,
         name: names[i],
         email: `student${i + 1}+${runId}@${DEMO_EMAIL_DOMAIN}`,
         emailVerified: true,
@@ -68,10 +73,11 @@ async function createDemoStudents(prisma: PrismaClient, runId: number) {
 /** Extra modules/lessons so the course outline, breadcrumb, and player nav have real depth. */
 async function seedExtraContent(prisma: PrismaClient, courseId: string) {
   const module2 = await prisma.module.create({
-    data: { courseId, title: "Biến và kiểu dữ liệu", sortOrder: 1 },
+    data: { tenantId: ROOT_TENANT_ID, courseId, title: "Biến và kiểu dữ liệu", sortOrder: 1 },
   });
   const readingLesson = await prisma.lesson.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       moduleId: module2.id,
       title: "Biến là gì?",
       type: "READING",
@@ -89,6 +95,7 @@ async function seedExtraContent(prisma: PrismaClient, courseId: string) {
   );
   const videoLesson = await prisma.lesson.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       moduleId: module2.id,
       title: "Thực hành: khai báo biến",
       type: "VIDEO",
@@ -99,10 +106,11 @@ async function seedExtraContent(prisma: PrismaClient, courseId: string) {
     },
   });
   const module3 = await prisma.module.create({
-    data: { courseId, title: "Câu lệnh điều kiện", sortOrder: 2 },
+    data: { tenantId: ROOT_TENANT_ID, courseId, title: "Câu lệnh điều kiện", sortOrder: 2 },
   });
   const discussionLesson = await prisma.lesson.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       moduleId: module3.id,
       title: "Thảo luận: khi nào dùng if/else?",
       type: "DISCUSSION",
@@ -120,11 +128,12 @@ async function seedQuizContent(prisma: PrismaClient, courseId: string) {
   const quiz = await prisma.quiz.upsert({
     where: { lessonId: quizLesson.id },
     update: {},
-    create: { lessonId: quizLesson.id, passingScore: 70 },
+    create: { tenantId: ROOT_TENANT_ID, lessonId: quizLesson.id, passingScore: 70 },
   });
 
   await prisma.question.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       quizId: quiz.id,
       prompt: "const và let khác nhau ở điểm nào?",
       type: "SINGLE_CHOICE",
@@ -132,15 +141,31 @@ async function seedQuizContent(prisma: PrismaClient, courseId: string) {
       sortOrder: 0,
       options: {
         create: [
-          { text: "const không cho phép gán lại giá trị", isCorrect: true, sortOrder: 0 },
-          { text: "let chỉ dùng được trong hàm", isCorrect: false, sortOrder: 1 },
-          { text: "Không có khác biệt nào", isCorrect: false, sortOrder: 2 },
+          {
+            tenantId: ROOT_TENANT_ID,
+            text: "const không cho phép gán lại giá trị",
+            isCorrect: true,
+            sortOrder: 0,
+          },
+          {
+            tenantId: ROOT_TENANT_ID,
+            text: "let chỉ dùng được trong hàm",
+            isCorrect: false,
+            sortOrder: 1,
+          },
+          {
+            tenantId: ROOT_TENANT_ID,
+            text: "Không có khác biệt nào",
+            isCorrect: false,
+            sortOrder: 2,
+          },
         ],
       },
     },
   });
   await prisma.question.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       quizId: quiz.id,
       prompt: "Kiểu dữ liệu nào sau đây là kiểu nguyên thủy trong JavaScript?",
       type: "MULTIPLE_CHOICE",
@@ -148,16 +173,17 @@ async function seedQuizContent(prisma: PrismaClient, courseId: string) {
       sortOrder: 1,
       options: {
         create: [
-          { text: "string", isCorrect: true, sortOrder: 0 },
-          { text: "number", isCorrect: true, sortOrder: 1 },
-          { text: "Array", isCorrect: false, sortOrder: 2 },
-          { text: "boolean", isCorrect: true, sortOrder: 3 },
+          { tenantId: ROOT_TENANT_ID, text: "string", isCorrect: true, sortOrder: 0 },
+          { tenantId: ROOT_TENANT_ID, text: "number", isCorrect: true, sortOrder: 1 },
+          { tenantId: ROOT_TENANT_ID, text: "Array", isCorrect: false, sortOrder: 2 },
+          { tenantId: ROOT_TENANT_ID, text: "boolean", isCorrect: true, sortOrder: 3 },
         ],
       },
     },
   });
   await prisma.question.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       quizId: quiz.id,
       prompt: 'typeof null trả về "object" trong JavaScript.',
       type: "TRUE_FALSE",
@@ -165,14 +191,15 @@ async function seedQuizContent(prisma: PrismaClient, courseId: string) {
       sortOrder: 2,
       options: {
         create: [
-          { text: "Đúng", isCorrect: true, sortOrder: 0 },
-          { text: "Sai", isCorrect: false, sortOrder: 1 },
+          { tenantId: ROOT_TENANT_ID, text: "Đúng", isCorrect: true, sortOrder: 0 },
+          { tenantId: ROOT_TENANT_ID, text: "Sai", isCorrect: false, sortOrder: 1 },
         ],
       },
     },
   });
   await prisma.question.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       quizId: quiz.id,
       prompt: 'Điền từ khóa để khai báo một hàm: ____ chao(ten) { return "Xin chào " + ten; }',
       type: "FILL_BLANK",
@@ -183,6 +210,7 @@ async function seedQuizContent(prisma: PrismaClient, courseId: string) {
   });
   await prisma.question.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       quizId: quiz.id,
       prompt: "Nối kiểu dữ liệu với ví dụ tương ứng.",
       type: "MATCHING",
@@ -200,6 +228,7 @@ async function seedQuizContent(prisma: PrismaClient, courseId: string) {
   });
   await prisma.question.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       quizId: quiz.id,
       prompt: "Kéo cột để biểu diễn số học viên hoàn thành mỗi module.",
       type: "CHART",
@@ -245,6 +274,7 @@ async function seedQuestionBank(prisma: PrismaClient, teacherId: string) {
   for (let i = 0; i < topics.length; i++) {
     await prisma.bankQuestion.create({
       data: {
+        tenantId: ROOT_TENANT_ID,
         ownerId: teacherId,
         prompt: `${topics[i]}: phát biểu nào sau đây đúng?`,
         type: "SINGLE_CHOICE",
@@ -252,15 +282,16 @@ async function seedQuestionBank(prisma: PrismaClient, teacherId: string) {
         tags: [topics[i]],
         options: {
           create: [
-            { text: "Phát biểu A", isCorrect: true, sortOrder: 0 },
-            { text: "Phát biểu B", isCorrect: false, sortOrder: 1 },
-            { text: "Phát biểu C", isCorrect: false, sortOrder: 2 },
+            { tenantId: ROOT_TENANT_ID, text: "Phát biểu A", isCorrect: true, sortOrder: 0 },
+            { tenantId: ROOT_TENANT_ID, text: "Phát biểu B", isCorrect: false, sortOrder: 1 },
+            { tenantId: ROOT_TENANT_ID, text: "Phát biểu C", isCorrect: false, sortOrder: 2 },
           ],
         },
       },
     });
     await prisma.bankQuestion.create({
       data: {
+        tenantId: ROOT_TENANT_ID,
         ownerId: teacherId,
         prompt: `${topics[i]}: chọn TẤT CẢ đáp án đúng.`,
         type: "MULTIPLE_CHOICE",
@@ -268,9 +299,9 @@ async function seedQuestionBank(prisma: PrismaClient, teacherId: string) {
         tags: [topics[i]],
         options: {
           create: [
-            { text: "Đáp án đúng 1", isCorrect: true, sortOrder: 0 },
-            { text: "Đáp án đúng 2", isCorrect: true, sortOrder: 1 },
-            { text: "Đáp án sai", isCorrect: false, sortOrder: 2 },
+            { tenantId: ROOT_TENANT_ID, text: "Đáp án đúng 1", isCorrect: true, sortOrder: 0 },
+            { tenantId: ROOT_TENANT_ID, text: "Đáp án đúng 2", isCorrect: true, sortOrder: 1 },
+            { tenantId: ROOT_TENANT_ID, text: "Đáp án sai", isCorrect: false, sortOrder: 2 },
           ],
         },
       },
@@ -286,10 +317,11 @@ async function seedEnrollmentsAndProgress(
 ) {
   for (let i = 0; i < students.length; i++) {
     await prisma.enrollment.create({
-      data: { userId: students[i].id, courseId },
+      data: { tenantId: ROOT_TENANT_ID, userId: students[i].id, courseId },
     });
     await prisma.lessonProgress.create({
       data: {
+        tenantId: ROOT_TENANT_ID,
         userId: students[i].id,
         lessonId: lessons.readingLesson.id,
         status: i < 3 ? "COMPLETED" : "IN_PROGRESS",
@@ -307,12 +339,19 @@ async function seedEnrollmentsAndProgress(
   ];
   for (const { student, score, passed } of attempts) {
     await prisma.quizAttempt.create({
-      data: { userId: student.id, lessonId: lessons.quizLesson.id, score, passed },
+      data: {
+        tenantId: ROOT_TENANT_ID,
+        userId: student.id,
+        lessonId: lessons.quizLesson.id,
+        score,
+        passed,
+      },
     });
     await prisma.lessonProgress.upsert({
       where: { userId_lessonId: { userId: student.id, lessonId: lessons.quizLesson.id } },
       update: { status: "COMPLETED", score, completedAt: new Date() },
       create: {
+        tenantId: ROOT_TENANT_ID,
         userId: student.id,
         lessonId: lessons.quizLesson.id,
         status: "COMPLETED",
@@ -336,7 +375,7 @@ async function seedSubmissions(
   const assignment = await prisma.assignment.upsert({
     where: { lessonId: assignmentLesson.id },
     update: {},
-    create: { lessonId: assignmentLesson.id, maxPoints: 100 },
+    create: { tenantId: ROOT_TENANT_ID, lessonId: assignmentLesson.id, maxPoints: 100 },
   });
 
   const bodies = [
@@ -363,6 +402,7 @@ async function seedSubmissions(
     await putJson(key, proseDoc([bodies[i]]));
     await prisma.submission.create({
       data: {
+        tenantId: ROOT_TENANT_ID,
         assignmentId: assignment.id,
         userId: students[i].id,
         status: statuses[i].graded ? "GRADED" : "SUBMITTED",
@@ -386,6 +426,7 @@ async function seedCertificate(
     where: { courseId },
     update: { enabled: true },
     create: {
+      tenantId: ROOT_TENANT_ID,
       courseId,
       enabled: true,
       language: "vi",
@@ -408,6 +449,7 @@ async function seedCertificate(
 
   await prisma.certificate.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       code,
       userId: student.id,
       courseId,
@@ -426,6 +468,7 @@ async function seedLiveSession(prisma: PrismaClient, courseId: string, teacherId
   startsAt.setDate(startsAt.getDate() + 3);
   await prisma.liveSession.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       courseId,
       title: "Buổi hỏi đáp trực tiếp",
       url: "https://meet.google.com/help-demo-session",
@@ -463,6 +506,7 @@ export async function seedHelpDemoData(
 
   const coTeacher = await prisma.user.create({
     data: {
+      tenantId: ROOT_TENANT_ID,
       name: "Đỗ Thị Giang",
       email: `coteacher+${runId}@${DEMO_EMAIL_DOMAIN}`,
       emailVerified: true,
@@ -471,7 +515,13 @@ export async function seedHelpDemoData(
     },
   });
   await prisma.courseTeacher.create({
-    data: { courseId, userId: coTeacher.id, invitedById: teacherId, status: "ACCEPTED" },
+    data: {
+      tenantId: ROOT_TENANT_ID,
+      courseId,
+      userId: coTeacher.id,
+      invitedById: teacherId,
+      status: "ACCEPTED",
+    },
   });
 
   const { readingLesson } = await seedExtraContent(prisma, courseId);
@@ -480,7 +530,9 @@ export async function seedHelpDemoData(
   await seedEnrollmentsAndProgress(prisma, courseId, students, { readingLesson, quizLesson });
   await seedSubmissions(prisma, courseId, teacherId, students);
   const certificateCode = await seedCertificate(prisma, courseId, teacherName, students[0], runId);
-  await prisma.courseProctorConfig.create({ data: { courseId, enabled: true } });
+  await prisma.courseProctorConfig.create({
+    data: { tenantId: ROOT_TENANT_ID, courseId, enabled: true },
+  });
   await seedLiveSession(prisma, courseId, teacherId);
   await seedOrder(prisma, teacherId, runId);
 

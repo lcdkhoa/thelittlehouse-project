@@ -272,7 +272,9 @@ async function waitForVerificationLink(email: string, timeoutMs = 20000): Promis
 async function upgradeToUltra(email: string) {
   const adapter = new PrismaPg({ connectionString: readDbUrl() });
   const prisma = new PrismaClient({ adapter });
-  await prisma.user.update({
+  // `email` is no longer a standalone unique (re-scoped to the composite
+  // `tenant_email`, P1a) — updateMany takes a non-unique filter.
+  await prisma.user.updateMany({
     where: { email },
     data: { tier: "ultra", tierExpiresAt: new Date("2099-01-01") },
   });
@@ -757,7 +759,8 @@ async function main() {
     await section("seed demo data", async () => {
       const adapter = new PrismaPg({ connectionString: readDbUrl() });
       const prisma = new PrismaClient({ adapter });
-      const teacher = await prisma.user.findUniqueOrThrow({ where: { email: TEACHER_EMAIL } });
+      // email re-scoped to composite tenant_email (P1a) — findFirstOrThrow by email.
+      const teacher = await prisma.user.findFirstOrThrow({ where: { email: TEACHER_EMAIL } });
       const result = await seedHelpDemoData(prisma, {
         runId: RUN_ID,
         teacherId: teacher.id,

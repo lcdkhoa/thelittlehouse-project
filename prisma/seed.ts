@@ -13,6 +13,11 @@ import { SEED_FEATURES, SEED_MATRIX, SEED_PLANS, SEED_PLAN_PRICES } from "./seed
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
 
+// The seed is a platform bootstrap script that runs on the RAW client (no tenant
+// context), so scoped rows it writes must carry the tenant explicitly. Today the
+// platform is single-tenant: everything belongs to the `root` tenant (P1a).
+const ROOT_TENANT_ID = "root";
+
 /**
  * Promote the ADMIN_EMAIL account to the `admin` role. Admin is never
  * self-assignable at signup, so this is how the platform owner is granted
@@ -24,7 +29,9 @@ async function seedAdmin() {
     console.log("(skip admin: ADMIN_EMAIL not set)");
     return;
   }
-  const user = await prisma.user.findUnique({ where: { email } });
+  // `email` is no longer a standalone unique (re-scoped to the composite
+  // `tenant_email`, P1a) — look up within the root tenant via findFirst.
+  const user = await prisma.user.findFirst({ where: { tenantId: ROOT_TENANT_ID, email } });
   if (!user) {
     console.log(`(admin "${email}" not found — sign up with this email, then re-run db:seed)`);
     return;
@@ -44,8 +51,9 @@ async function seedAdmin() {
 async function seedCategories() {
   for (const c of SEED_CATEGORIES) {
     await prisma.category.upsert({
-      where: { slug: c.slug },
+      where: { tenant_slug: { tenantId: ROOT_TENANT_ID, slug: c.slug } },
       create: {
+        tenantId: ROOT_TENANT_ID,
         slug: c.slug,
         name: c.name,
         group: c.group,

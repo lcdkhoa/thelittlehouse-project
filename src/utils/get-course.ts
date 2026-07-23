@@ -120,10 +120,14 @@ function toSafeCourse(course: CourseTree, viewer: CourseViewer | null) {
 export type SafeCourseDetail = ReturnType<typeof toSafeCourse>;
 
 async function fetchCourseTree(
-  where: Prisma.CourseWhereUniqueInput,
+  // `WhereInput` (not `WhereUniqueInput`) + findFirst: callers look up by `id`
+  // OR by `slug`, and `slug` is re-scoped to the composite `tenant_course_slug`
+  // (P1a) so it is no longer a standalone unique. findFirst lets the tenant
+  // extension scope either lookup to the current tenant.
+  where: Prisma.CourseWhereInput,
   viewerId: string | null,
 ): Promise<CourseTree | null> {
-  return getTenantDb().course.findUnique({
+  return getTenantDb().course.findFirst({
     where,
     include: {
       modules: {

@@ -79,7 +79,7 @@ async function CourseOverviewPage$inner({ params, searchParams }: PageProps) {
     // leak), and a signed-in user who lacks access also 404s (login won't help).
     // See D-147 review B1.
     if (!user) {
-      const exists = await getTenantDb().course.findUnique({
+      const exists = await getTenantDb().course.findFirst({
         where: { slug },
         select: { id: true },
       });

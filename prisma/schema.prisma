@@ -47,40 +47,40 @@ model Tenant {
   domains       TenantDomain[]
 
   // ── Back-relations for the 34 tenant-scoped models (P1a, Task 2) ──
-  users                    User[]
-  categories               Category[]
-  courseSeries             CourseSeries[]
-  courses                  Course[]
-  courseFavorites          CourseFavorite[]
-  lessonNotes              LessonNote[]
-  courseInvites            CourseInvite[]
-  adminAuditLogs           AdminAuditLog[]
-  courseSettings           CourseSetting[]
-  courseProctorConfigs     CourseProctorConfig[]
-  courseCertConfigs        CourseCertConfig[]
-  certificates             Certificate[]
-  certRevocationRequests   CertRevocationRequest[]
-  modules                  Module[]
-  lessons                  Lesson[]
-  mediaAssets              MediaAsset[]
-  sections                 Section[]
-  quizzes                  Quiz[]
-  questions                Question[]
-  questionOptions          QuestionOption[]
-  bankQuestions            BankQuestion[]
-  bankQuestionOptions      BankQuestionOption[]
-  assignments              Assignment[]
-  submissions              Submission[]
-  enrollments              Enrollment[]
-  lessonProgress           LessonProgress[]
-  quizAttempts             QuizAttempt[]
-  discussionMessages       DiscussionMessage[]
-  moduleUnlocks            ModuleUnlock[]
-  notifications            Notification[]
-  notificationReceipts     NotificationReceipt[]
-  notificationPreferences  NotificationPreference[]
-  courseTeachers           CourseTeacher[]
-  liveSessions             LiveSession[]
+  users                   User[]
+  categories              Category[]
+  courseSeries            CourseSeries[]
+  courses                 Course[]
+  courseFavorites         CourseFavorite[]
+  lessonNotes             LessonNote[]
+  courseInvites           CourseInvite[]
+  adminAuditLogs          AdminAuditLog[]
+  courseSettings          CourseSetting[]
+  courseProctorConfigs    CourseProctorConfig[]
+  courseCertConfigs       CourseCertConfig[]
+  certificates            Certificate[]
+  certRevocationRequests  CertRevocationRequest[]
+  modules                 Module[]
+  lessons                 Lesson[]
+  mediaAssets             MediaAsset[]
+  sections                Section[]
+  quizzes                 Quiz[]
+  questions               Question[]
+  questionOptions         QuestionOption[]
+  bankQuestions           BankQuestion[]
+  bankQuestionOptions     BankQuestionOption[]
+  assignments             Assignment[]
+  submissions             Submission[]
+  enrollments             Enrollment[]
+  lessonProgress          LessonProgress[]
+  quizAttempts            QuizAttempt[]
+  discussionMessages      DiscussionMessage[]
+  moduleUnlocks           ModuleUnlock[]
+  notifications           Notification[]
+  notificationReceipts    NotificationReceipt[]
+  notificationPreferences NotificationPreference[]
+  courseTeachers          CourseTeacher[]
+  liveSessions            LiveSession[]
 
   @@map("tenants")
   @@schema("littlehouse")
@@ -95,6 +95,7 @@ model TenantDomain {
   isPrimary  Boolean   @default(false) @map("is_primary")
   verifiedAt DateTime? @map("verified_at")
   createdAt  DateTime  @default(now()) @map("created_at")
+
   @@index([tenantId])
   @@map("tenant_domains")
   @@schema("littlehouse")
@@ -102,7 +103,7 @@ model TenantDomain {
 
 model User {
   id                     String                  @id @default(cuid())
-  tenantId               String                  @map("tenant_id")
+  tenantId               String                  @default("root") @map("tenant_id")
   tenant                 Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   name                   String
   email                  String
@@ -164,10 +165,10 @@ model User {
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
 
-  @@index([tierExpiresAt]) // daily subscription cron scans due/expiring paid users
-  @@index([tenantId])
   @@unique([tenantId, email], name: "tenant_email")
   @@unique([tenantId, username], name: "tenant_username")
+  @@index([tierExpiresAt]) // daily subscription cron scans due/expiring paid users
+  @@index([tenantId])
   @@map("users")
   @@schema("littlehouse")
 }
@@ -483,7 +484,7 @@ enum CourseLevel {
 // ({ en, vi }); `group` groups categories for grouped rendering in the editor + filters.
 model Category {
   id        String   @id @default(cuid())
-  tenantId  String   @map("tenant_id")
+  tenantId  String   @default("root") @map("tenant_id")
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   slug      String
   name      Json
@@ -493,9 +494,9 @@ model Category {
   sortOrder Int      @default(0)
   courses   Course[]
 
+  @@unique([tenantId, slug], name: "tenant_slug")
   @@index([group])
   @@index([tenantId])
-  @@unique([tenantId, slug], name: "tenant_slug")
   @@map("categories")
   @@schema("littlehouse")
 }
@@ -505,7 +506,7 @@ model Category {
 // or full Specialization semantics yet — that is a later phase.
 model CourseSeries {
   id        String   @id @default(cuid())
-  tenantId  String   @map("tenant_id")
+  tenantId  String   @default("root") @map("tenant_id")
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   slug      String
   title     String
@@ -516,16 +517,16 @@ model CourseSeries {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenantId, slug], name: "tenant_series_slug")
   @@index([ownerId])
   @@index([tenantId])
-  @@unique([tenantId, slug], name: "tenant_series_slug")
   @@map("course_series")
   @@schema("littlehouse")
 }
 
 model Course {
   id            String               @id @default(cuid())
-  tenantId      String               @map("tenant_id")
+  tenantId      String               @default("root") @map("tenant_id")
   tenant        Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   slug          String
   title         String
@@ -573,11 +574,11 @@ model Course {
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
 
+  @@unique([tenantId, slug], name: "tenant_course_slug")
   @@index([ownerId])
   @@index([categoryId])
   @@index([seriesId])
   @@index([tenantId])
-  @@unique([tenantId, slug], name: "tenant_course_slug")
   @@map("courses")
   @@schema("littlehouse")
 }
@@ -588,7 +589,7 @@ model Course {
 // cannot open.
 model CourseFavorite {
   id        String   @id @default(cuid())
-  tenantId  String   @map("tenant_id")
+  tenantId  String   @default("root") @map("tenant_id")
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -613,7 +614,7 @@ model CourseFavorite {
 // 3-level join; the FK keeps integrity (lessons never move between courses).
 model LessonNote {
   id           String   @id @default(cuid())
-  tenantId     String   @map("tenant_id")
+  tenantId     String   @default("root") @map("tenant_id")
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -643,7 +644,7 @@ model LessonNote {
 // access time the viewer's verified email is matched against this list.
 model CourseInvite {
   id        String   @id @default(cuid())
-  tenantId  String   @map("tenant_id")
+  tenantId  String   @default("root") @map("tenant_id")
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   courseId  String
   course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -665,7 +666,7 @@ model CourseInvite {
 // course-backup log into this table).
 model AdminAuditLog {
   id          String   @id @default(cuid())
-  tenantId    String   @map("tenant_id")
+  tenantId    String   @default("root") @map("tenant_id")
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   actorId     String
   actorEmail  String
@@ -689,7 +690,7 @@ model AdminAuditLog {
 // to the account so they sync across devices. See Decision Log D-40.
 model CourseSetting {
   id           String   @id @default(cuid())
-  tenantId     String   @map("tenant_id")
+  tenantId     String   @default("root") @map("tenant_id")
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -719,7 +720,7 @@ model CourseSetting {
 // See docs/superpowers/specs/2026-07-13-quiz-proctoring-design.md.
 model CourseProctorConfig {
   id               String   @id @default(cuid())
-  tenantId         String   @map("tenant_id")
+  tenantId         String   @default("root") @map("tenant_id")
   tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   courseId         String   @unique
   course           Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -742,7 +743,7 @@ model CourseProctorConfig {
 // docs/superpowers/specs/2026-07-03-course-certificates-design.md.
 model CourseCertConfig {
   id           String   @id @default(cuid())
-  tenantId     String   @map("tenant_id")
+  tenantId     String   @default("root") @map("tenant_id")
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   courseId     String   @unique
   course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -771,7 +772,7 @@ model CourseCertConfig {
 // An issued certificate — an immutable snapshot for download + public verify.
 model Certificate {
   id                 String                  @id @default(cuid())
-  tenantId           String                  @map("tenant_id")
+  tenantId           String                  @default("root") @map("tenant_id")
   tenant             Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   code               String                  @unique // public credential code, e.g. LH-7K3D-9QX2
   userId             String
@@ -802,7 +803,7 @@ model Certificate {
 // AdminAuditLog.actorId).
 model CertRevocationRequest {
   id            String      @id @default(cuid())
-  tenantId      String      @map("tenant_id")
+  tenantId      String      @default("root") @map("tenant_id")
   tenant        Tenant      @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   certificateId String
   certificate   Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
@@ -822,7 +823,7 @@ model CertRevocationRequest {
 
 model Module {
   id             String         @id @default(cuid())
-  tenantId       String         @map("tenant_id")
+  tenantId       String         @default("root") @map("tenant_id")
   tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   courseId       String
   course         Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -847,7 +848,7 @@ model Module {
 
 model Lesson {
   id                  String              @id @default(cuid())
-  tenantId            String              @map("tenant_id")
+  tenantId            String              @default("root") @map("tenant_id")
   tenant              Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   moduleId            String
   module              Module              @relation(fields: [moduleId], references: [id], onDelete: Cascade)
@@ -931,7 +932,7 @@ enum MediaStatus {
 
 model MediaAsset {
   id       String        @id @default(cuid())
-  tenantId String        @map("tenant_id")
+  tenantId String        @default("root") @map("tenant_id")
   tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   kind     MediaKind
   provider MediaProvider
@@ -980,7 +981,7 @@ model MediaAsset {
 // may have lessons directly (no sections). See Decision Log D-39.
 model Section {
   id        String   @id @default(cuid())
-  tenantId  String   @map("tenant_id")
+  tenantId  String   @default("root") @map("tenant_id")
   tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   moduleId  String
   module    Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
@@ -998,7 +999,7 @@ model Section {
 
 model Quiz {
   id               String     @id @default(cuid())
-  tenantId         String     @map("tenant_id")
+  tenantId         String     @default("root") @map("tenant_id")
   tenant           Tenant     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   lessonId         String     @unique
   lesson           Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
@@ -1033,7 +1034,7 @@ model Quiz {
 
 model Question {
   id          String           @id @default(cuid())
-  tenantId    String           @map("tenant_id")
+  tenantId    String           @default("root") @map("tenant_id")
   tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   quizId      String
   quiz        Quiz             @relation(fields: [quizId], references: [id], onDelete: Cascade)
@@ -1066,7 +1067,7 @@ model Question {
 
 model QuestionOption {
   id         String         @id @default(cuid())
-  tenantId   String         @map("tenant_id")
+  tenantId   String         @default("root") @map("tenant_id")
   tenant     Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   questionId String
   question   Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
@@ -1091,7 +1092,7 @@ model QuestionOption {
 // Question unchanged.
 model BankQuestion {
   id          String               @id @default(cuid())
-  tenantId    String               @map("tenant_id")
+  tenantId    String               @default("root") @map("tenant_id")
   tenant      Tenant               @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   ownerId     String
   owner       User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
@@ -1118,7 +1119,7 @@ model BankQuestion {
 
 model BankQuestionOption {
   id             String         @id @default(cuid())
-  tenantId       String         @map("tenant_id")
+  tenantId       String         @default("root") @map("tenant_id")
   tenant         Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   bankQuestionId String
   bankQuestion   BankQuestion   @relation(fields: [bankQuestionId], references: [id], onDelete: Cascade)
@@ -1144,7 +1145,7 @@ model BankQuestionOption {
 
 model Assignment {
   id              String       @id @default(cuid())
-  tenantId        String       @map("tenant_id")
+  tenantId        String       @default("root") @map("tenant_id")
   tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   lessonId        String       @unique
   lesson          Lesson       @relation(fields: [lessonId], references: [id], onDelete: Cascade)
@@ -1172,7 +1173,7 @@ model Assignment {
 
 model Submission {
   id           String           @id @default(cuid())
-  tenantId     String           @map("tenant_id")
+  tenantId     String           @default("root") @map("tenant_id")
   tenant       Tenant           @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   assignmentId String
   assignment   Assignment       @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
@@ -1200,7 +1201,7 @@ model Submission {
 
 model Enrollment {
   id           String   @id @default(cuid())
-  tenantId     String   @map("tenant_id")
+  tenantId     String   @default("root") @map("tenant_id")
   tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   userId       String
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1220,7 +1221,7 @@ model Enrollment {
 
 model LessonProgress {
   id          String         @id @default(cuid())
-  tenantId    String         @map("tenant_id")
+  tenantId    String         @default("root") @map("tenant_id")
   tenant      Tenant         @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   userId      String
   user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1242,7 +1243,7 @@ model LessonProgress {
 
 model QuizAttempt {
   id              String    @id @default(cuid())
-  tenantId        String    @map("tenant_id")
+  tenantId        String    @default("root") @map("tenant_id")
   tenant          Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   userId          String
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1287,7 +1288,7 @@ model QuizAttempt {
 
 model DiscussionMessage {
   id        String              @id @default(cuid())
-  tenantId  String              @map("tenant_id")
+  tenantId  String              @default("root") @map("tenant_id")
   tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   lessonId  String
   lesson    Lesson              @relation(fields: [lessonId], references: [id], onDelete: Cascade)
@@ -1311,7 +1312,7 @@ model DiscussionMessage {
 
 model ModuleUnlock {
   id         String   @id @default(cuid())
-  tenantId   String   @map("tenant_id")
+  tenantId   String   @default("root") @map("tenant_id")
   tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   moduleId   String
   module     Module   @relation(fields: [moduleId], references: [id], onDelete: Cascade)
@@ -1353,7 +1354,7 @@ enum NotificationAudience {
 
 model Notification {
   id        String                @id @default(cuid())
-  tenantId  String                @map("tenant_id")
+  tenantId  String                @default("root") @map("tenant_id")
   tenant    Tenant                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   type      NotificationType
   audience  NotificationAudience
@@ -1393,7 +1394,7 @@ model Notification {
 // unread + not dismissed.
 model NotificationReceipt {
   id             String       @id @default(cuid())
-  tenantId       String       @map("tenant_id")
+  tenantId       String       @default("root") @map("tenant_id")
   tenant         Tenant       @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   notificationId String
   notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
@@ -1416,7 +1417,7 @@ model NotificationReceipt {
 // for users who haven't opted in. See Decision Log D-43.
 model NotificationPreference {
   id             String   @id @default(cuid())
-  tenantId       String   @map("tenant_id")
+  tenantId       String   @default("root") @map("tenant_id")
   tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   userId         String   @unique
   user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1446,7 +1447,7 @@ enum TeacherInviteStatus {
 // Invite is by email of an EXISTING teacher-role user (no pre-signup backfill).
 model CourseTeacher {
   id          String              @id @default(cuid())
-  tenantId    String              @map("tenant_id")
+  tenantId    String              @default("root") @map("tenant_id")
   tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   courseId    String
   course      Course              @relation(fields: [courseId], references: [id], onDelete: Cascade)
@@ -1471,7 +1472,7 @@ model CourseTeacher {
 // startsAt − 30min); the external URL stays off the bell (internal-path rule).
 model LiveSession {
   id              String   @id @default(cuid())
-  tenantId        String   @map("tenant_id")
+  tenantId        String   @default("root") @map("tenant_id")
   tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
   courseId        String
   course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)

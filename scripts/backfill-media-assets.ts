@@ -15,6 +15,9 @@
  * `server-only` guard in the provider helpers so this runs under tsx.
  */
 
+// Raw-client script: scoped rows must name their tenant (single root, P1a).
+const ROOT_TENANT_ID = "root";
+
 type Kind = "VIDEO" | "AUDIO" | "IMAGE";
 type Provider = "BUNNY" | "R2" | "CLOUDINARY";
 
@@ -133,7 +136,7 @@ async function main() {
       return;
     }
     await prisma.mediaAsset.create({
-      data: { ...asset, uploadedById: asset.ownerId },
+      data: { tenantId: ROOT_TENANT_ID, ...asset, uploadedById: asset.ownerId },
     });
     created += 1;
   };

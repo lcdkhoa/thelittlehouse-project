@@ -45,7 +45,9 @@ export async function getInstructorProfile(
   // username works as a graceful fallback.
   const profile =
     (await getTenantDb().user.findUnique({ where: { id: idOrUsername }, select: PROFILE_SELECT })) ??
-    (await getTenantDb().user.findUnique({
+    // `username` is re-scoped to the composite `tenant_username` (P1a) —
+    // findFirst so the tenant extension scopes the lookup to the current tenant.
+    (await getTenantDb().user.findFirst({
       where: { username: idOrUsername },
       select: PROFILE_SELECT,
     }));

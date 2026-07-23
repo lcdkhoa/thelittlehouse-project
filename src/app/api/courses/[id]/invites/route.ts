@@ -57,7 +57,9 @@ async function POST$route(req: NextRequest, { params }: Params) {
     // their inbox. Pre-signup invites stay as the CourseInvite row alone — the
     // notification can be backfilled at signup (slice 2 follow-up).
     const [invitee, course] = await Promise.all([
-      getTenantDb().user.findUnique({ where: { email }, select: { id: true } }),
+      // `email` is re-scoped to the composite `tenant_email` (P1a) — findFirst
+      // (the extension scopes it to the current tenant).
+      getTenantDb().user.findFirst({ where: { email }, select: { id: true } }),
       getTenantDb().course.findUnique({ where: { id }, select: { slug: true, title: true } }),
     ]);
     if (invitee && course) {

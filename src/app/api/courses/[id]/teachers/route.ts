@@ -63,7 +63,9 @@ async function POST$route(req: NextRequest, { params }: Params) {
     const { email } = coTeacherInviteSchema.parse(await req.json());
 
     // Must resolve to an existing teacher-role user (no pre-signup backfill).
-    const invitee = await getTenantDb().user.findUnique({
+    // `email` is re-scoped to the composite `tenant_email` (P1a) — findFirst
+    // so the tenant extension scopes the lookup to the current tenant.
+    const invitee = await getTenantDb().user.findFirst({
       where: { email },
       select: { id: true, role: true, name: true },
     });

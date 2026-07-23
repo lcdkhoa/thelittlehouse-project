@@ -23,9 +23,11 @@ async function PATCH$route(req: NextRequest) {
       return jsonError(400, "No fields provided to update");
     }
 
-    // Username uniqueness check
+    // Username uniqueness check. `username` is re-scoped to the composite
+    // `tenant_username` (P1a) — findFirst so the tenant extension scopes the
+    // check to the current tenant (uniqueness is per-tenant).
     if (data.username) {
-      const existing = await getTenantDb().user.findUnique({
+      const existing = await getTenantDb().user.findFirst({
         where: { username: data.username },
         select: { id: true },
       });

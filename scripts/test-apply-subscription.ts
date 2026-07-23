@@ -18,13 +18,18 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 
+// Raw-client script: scoped rows must name their tenant (single root, P1a).
+const ROOT_TENANT_ID = "root";
+
 async function main() {
   const { applySubscriptionForOrder } = await import("../src/lib/subscription");
   const { getTenantDb } = await import("../src/lib/tenant/db");
   const { runAsPlatform } = await import("../src/lib/tenant/with-tenant");
   const tenantDb = getTenantDb();
   const email = `paytest_${Date.now()}@example.com`;
-  const user = await prisma.user.create({ data: { name: "Pay Test", email, tier: "free" } });
+  const user = await prisma.user.create({
+    data: { tenantId: ROOT_TENANT_ID, name: "Pay Test", email, tier: "free" },
+  });
   const order = await prisma.order.create({
     data: {
       orderCode: `T${Date.now()}`,
@@ -48,7 +53,8 @@ async function main() {
 
   // Re-applying the SAME order must throw ORDER_ALREADY_APPLIED (appliedAt is set).
   await assert.rejects(
-    () => runAsPlatform(() => tenantDb.$transaction((tx) => applySubscriptionForOrder(order.id, tx))),
+    () =>
+      runAsPlatform(() => tenantDb.$transaction((tx) => applySubscriptionForOrder(order.id, tx))),
     /ORDER_ALREADY_APPLIED/,
     "re-apply throws ORDER_ALREADY_APPLIED",
   );

@@ -99,7 +99,9 @@ async function _getCourseOverviewData(
   slug: string,
   user: AuthUser | null,
 ): Promise<CourseOverviewData | null> {
-  const course = await getTenantDb().course.findUnique({
+  // `slug` is re-scoped to the composite `tenant_course_slug` (P1a) — findFirst
+  // so the tenant extension scopes the lookup to the current tenant.
+  const course = await getTenantDb().course.findFirst({
     where: { slug },
     select: {
       id: true,
