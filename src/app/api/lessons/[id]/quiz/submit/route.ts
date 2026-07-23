@@ -64,9 +64,10 @@ export async function POST(req: NextRequest, { params }: Params) {
       null;
     let gradableQuestions = quiz.questions;
     if (exam && !preview0) {
+      // `!preview0` excludes both preview and guest, so a user is guaranteed here.
       if (!attemptId) return jsonError(400, "Missing attemptId for a timed/pooled quiz");
       pendingAttempt = await prisma.quizAttempt.findFirst({
-        where: { id: attemptId, userId: user.id, lessonId: id, score: null },
+        where: { id: attemptId, userId: user!.id, lessonId: id, score: null },
         select: { id: true, startedAt: true, servedQuestions: true },
       });
       if (!pendingAttempt) return jsonError(409, "No active attempt — start the quiz again");

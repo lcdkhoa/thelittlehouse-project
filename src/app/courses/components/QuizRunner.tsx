@@ -103,14 +103,18 @@ export default function QuizRunner({
   const router = useRouter();
   // Ephemeral = grade without persisting: owner preview OR anonymous guest.
   const ephemeral = preview || isGuest;
-  // Build a quiz endpoint URL carrying the preview/guest query params.
-  const withQuery = (base: string) => {
-    const params = new URLSearchParams();
-    if (preview) params.set("preview", "1");
-    if (isGuest && shareToken) params.set("share", shareToken);
-    const qs = params.toString();
-    return qs ? `${base}?${qs}` : base;
-  };
+  // Build a quiz endpoint URL carrying the preview/guest query params. Stable so
+  // the submit/start callbacks don't need to re-create on every render.
+  const withQuery = useCallback(
+    (base: string) => {
+      const params = new URLSearchParams();
+      if (preview) params.set("preview", "1");
+      if (isGuest && shareToken) params.set("share", shareToken);
+      const qs = params.toString();
+      return qs ? `${base}?${qs}` : base;
+    },
+    [preview, isGuest, shareToken],
+  );
   const { t } = useTranslation();
   const [quiz, setQuiz] = useState<Quiz | null>(null);
   const [loading, setLoading] = useState(true);
@@ -387,7 +391,10 @@ export default function QuizRunner({
     },
     [
       lessonId,
-      preview,
+      ephemeral,
+      isGuest,
+      onGuestScore,
+      withQuery,
       t,
       router,
       stopTimer,

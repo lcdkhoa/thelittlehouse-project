@@ -147,7 +147,7 @@ export default function ShareCourseDialog({
               {t("teach.share.anyone")}
             </Button>
           </Stack>
-          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+          <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
             {anyone ? t("teach.share.anyoneNote") : t("teach.share.restrictedNote")}
           </Typography>
 

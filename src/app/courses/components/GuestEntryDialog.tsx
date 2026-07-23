@@ -44,7 +44,7 @@ export default function GuestEntryDialog({
                 "&:hover": { borderColor: "primary.main" },
               }}
             >
-              <Typography fontWeight={700}>{t("guest.entry.haveAccount")}</Typography>
+              <Typography sx={{ fontWeight: 700 }}>{t("guest.entry.haveAccount")}</Typography>
               <Typography variant="caption" color="text.secondary">
                 {t("guest.entry.haveAccountHint")}
               </Typography>
@@ -76,7 +76,7 @@ export default function GuestEntryDialog({
               "&:hover": { borderColor: "primary.main" },
             }}
           >
-            <Typography fontWeight={700}>{t("guest.entry.asGuest")}</Typography>
+            <Typography sx={{ fontWeight: 700 }}>{t("guest.entry.asGuest")}</Typography>
             <Typography variant="caption" color="text.secondary">
               {t("guest.entry.asGuestHint")}
             </Typography>
