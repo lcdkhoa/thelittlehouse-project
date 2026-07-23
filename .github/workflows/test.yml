@@ -33,6 +33,10 @@ jobs:
       # Prisma client is needed for type-checking route/lib imports.
       - run: npm run db:generate
       - run: npm run lint
+      # Tenant-db chokepoint guard (P1c): fails if any file outside the raw-prisma
+      # allowlist imports `@/lib/prisma` directly — every request path must go
+      # through `getTenantDb()`. Cheap file scan, so run it early.
+      - run: npm run test:tenant-db
       - run: npm run typecheck
       # Vitest (unit + component). This MUST pass.
       - run: npm run test
