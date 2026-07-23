@@ -2562,6 +2562,36 @@ export const en: Messages = {
     plus7: "+7 days",
     endOfMonth: "End of month",
   },
+  guest: {
+    banner: {
+      title: "Guest Mode — your progress and scores won't be saved.",
+      hint: "Sign in anytime to keep your results and earn a certificate.",
+    },
+    entry: {
+      heading: "How would you like to learn?",
+      invited: "You've been invited to this course via a share link.",
+      haveAccount: "I have an account",
+      haveAccountHint: "Sign in to save progress & earn a certificate.",
+      asGuest: "Continue as guest",
+      asGuestHint: "No account needed · progress isn't saved.",
+      or: "or",
+      nameHeading: "What's your name?",
+      nameHint: "Just so we can greet you.",
+      nameLabel: "Your name",
+      namePlaceholder: "e.g. Alex",
+      start: "Start learning",
+      back: "Back",
+    },
+    locked: {
+      heading: "Sign in to continue",
+      assignment:
+        "Assignments are graded and saved by your teacher, so they're for signed-in learners. Create a free account to submit work, join discussions, and start saving your progress.",
+      discussion:
+        "Discussions are tied to your account, so they're for signed-in learners. Create a free account to join in and start saving your progress.",
+      signup: "Create a free account",
+      login: "I already have an account",
+    },
+  },
   help: {
     title: "Teacher help guide",
     subtitle:

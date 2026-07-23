@@ -2557,6 +2557,36 @@ export const vi = {
     plus7: "1 tuần nữa (7 ngày)",
     endOfMonth: "Ngày cuối cùng của tháng",
   },
+  guest: {
+    banner: {
+      title: "Guest Mode — tiến độ & điểm sẽ không được lưu.",
+      hint: "Đăng nhập bất cứ lúc nào để giữ lại kết quả và nhận chứng chỉ.",
+    },
+    entry: {
+      heading: "Bạn muốn học thế nào?",
+      invited: "Bạn được mời vào học khóa này qua link chia sẻ.",
+      haveAccount: "Tôi đã có tài khoản",
+      haveAccountHint: "Đăng nhập để lưu tiến độ & nhận chứng chỉ.",
+      asGuest: "Vào học với tư cách khách",
+      asGuestHint: "Không cần tài khoản · tiến độ không lưu.",
+      or: "hoặc",
+      nameHeading: "Bạn tên là gì?",
+      nameHint: "Để mình xưng hô cho thân thiện thôi nhé.",
+      nameLabel: "Tên của bạn",
+      namePlaceholder: "Ví dụ: Minh Anh",
+      start: "Bắt đầu học",
+      back: "Quay lại",
+    },
+    locked: {
+      heading: "Đăng nhập để tiếp tục",
+      assignment:
+        "Bài tập cần được giáo viên chấm và lưu lại, nên chỉ dành cho học viên đã đăng nhập. Tạo tài khoản miễn phí để nộp bài, thảo luận và bắt đầu lưu lại tiến độ học của bạn.",
+      discussion:
+        "Thảo luận gắn với tài khoản của bạn, nên chỉ dành cho học viên đã đăng nhập. Tạo tài khoản miễn phí để tham gia và bắt đầu lưu lại tiến độ học của bạn.",
+      signup: "Tạo tài khoản miễn phí",
+      login: "Tôi đã có tài khoản",
+    },
+  },
   help: {
     title: "Trung tâm Hướng dẫn Giáo viên",
     subtitle:
