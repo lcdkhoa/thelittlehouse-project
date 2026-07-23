@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
 import { Prisma, type ProgressStatus } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
-import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
+import { assertLearner, AuthError, getAuthContext } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
+import { verifyShareToken } from "@/lib/share-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -25,10 +26,17 @@ type Params = { params: Promise<{ id: string }> };
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const user = await requireAuth(req);
+    const ctx = await getAuthContext(req);
+    const user = ctx.user;
     const gate = await getLessonGate(id, user);
     if (!gate) return jsonError(404, "Lesson not found");
-    if (!gate.canView) return jsonError(404, "Lesson not found");
+
+    // Guest via share token (D-233): grades through the same path but persists
+    // nothing (mirrors preview). The token grants access in place of canView.
+    const shareToken = req.nextUrl.searchParams.get("share");
+    const guest = !user && (await verifyShareToken(gate.courseId, shareToken));
+    if (!user && !guest) return jsonError(401, "Authentication required");
+    if (!guest && !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const { answers, attemptId, integrity, questionTimes, durationSeconds, servedQuestionIds } =
@@ -47,7 +55,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     // learner started with — never the live question list. Load the pending
     // attempt and restrict grading to its served question set.
     const exam = isExamQuiz(quiz);
-    const preview0 = req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin;
+    // Ephemeral grading (no persistence): owner/admin preview (D-227) OR an
+    // anonymous guest (D-233). Both grade the served subset and return before any
+    // DB write. `preview0` drives the served-ids branch + the no-persist return.
+    const preview0 =
+      (req.nextUrl.searchParams.get("preview") === "1" && gate.isOwnerOrAdmin) || guest;
     let pendingAttempt: { id: string; startedAt: Date | null; servedQuestions: unknown } | null =
       null;
     let gradableQuestions = quiz.questions;
@@ -85,9 +97,11 @@ export async function POST(req: NextRequest, { params }: Params) {
     const passed = score >= quiz.passingScore;
 
     let status: ProgressStatus = passed ? "COMPLETED" : "IN_PROGRESS";
-    if (quiz.lesson.type === "VIDEO") {
+    // This status lookup keys on user.id and only matters for persistence, so it
+    // is skipped for ephemeral (preview/guest) grading — a guest has no user.
+    if (quiz.lesson.type === "VIDEO" && !preview0) {
       const existingProgress = await prisma.lessonProgress.findUnique({
-        where: { userId_lessonId: { userId: user.id, lessonId: id } },
+        where: { userId_lessonId: { userId: user!.id, lessonId: id } },
         select: { status: true },
       });
       status = (
@@ -113,8 +127,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       });
     }
 
-    // Past the preview return: everything below PERSISTS progress/attempts —
-    // teachers author, they don't learn (D-150).
+    // Past the preview return, a user is guaranteed (both preview and guest have
+    // already returned). This guard is unreachable but narrows `user` to non-null
+    // for every persistence call below.
+    if (!user) return jsonError(401, "Authentication required");
+
+    // Everything below PERSISTS progress/attempts — teachers author, they don't
+    // learn (D-150).
     assertLearner(user);
 
     // Quiz lessons (not VIDEO checkpoint questions) are capped by the TEACHER's

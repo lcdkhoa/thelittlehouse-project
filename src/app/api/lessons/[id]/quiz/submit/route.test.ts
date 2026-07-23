@@ -14,7 +14,7 @@ vi.mock("@/lib/auth", () => {
       this.name = "AuthError";
     }
   }
-  return { AuthError, requireAuth: vi.fn(), assertLearner: vi.fn() };
+  return { AuthError, requireAuth: vi.fn(), getAuthContext: vi.fn(), assertLearner: vi.fn() };
 });
 
 vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
@@ -22,17 +22,25 @@ vi.mock("@/lib/entitlements", () => ({ getLimit: vi.fn(), requireWithin: vi.fn()
 vi.mock("@/lib/cert-service", () => ({ checkAndIssueCert: vi.fn() }));
 vi.mock("@/lib/proctor-config", () => ({ getProctorPolicy: vi.fn() }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
+vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 
 import { POST } from "./route";
-import { AuthError, requireAuth } from "@/lib/auth";
+import { getAuthContext } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { getLimit, requireWithin } from "@/lib/entitlements";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { createTransactionalNotification } from "@/lib/notifications";
+import { verifyShareToken } from "@/lib/share-access";
 
-const mockedRequireAuth = vi.mocked(requireAuth);
+const mockedGetAuthContext = vi.mocked(getAuthContext);
+const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
+
+// A logged-in user by default; guest tests override to null.
+function asUser(user: unknown) {
+  mockedGetAuthContext.mockResolvedValue({ user } as never);
+}
 // Retained so the many setup lines that stub these still resolve. The route no
 // longer calls them (retries are a teacher-set cap now, D-226) — assertions that
 // they are NOT called document that.
@@ -98,7 +106,7 @@ beforeEach(() => {
 
 describe("POST /api/lessons/[id]/quiz/submit", () => {
   it("grades a correct answer as 100 and marks the lesson complete", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
     mockedGetLimit.mockResolvedValue(5);
@@ -119,7 +127,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("persists the submitted answers on the attempt for later review (D-220)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
     mockedGetLimit.mockResolvedValue(5);
@@ -135,7 +143,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("records the client-supplied durationSeconds on a legacy attempt and returns it (D-225)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
     mockedGetLimit.mockResolvedValue(5);
@@ -153,7 +161,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("stores null durationSeconds when the client sends none (legacy attempt)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
     mockedGetLimit.mockResolvedValue(5);
@@ -170,7 +178,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("grades a wrong answer as 0 and does not complete", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
     mockedGetLimit.mockResolvedValue(5);
@@ -189,7 +197,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("returns 429 (no upsell) when the teacher attempt cap is reached (D-226)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     // Teacher capped this quiz at 3 attempts; the learner has already used 3.
     prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, maxAttempts: 3 });
@@ -206,7 +214,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("allows unlimited attempts when maxAttempts is null (D-226)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, maxAttempts: null });
     // A large prior-attempt count must NOT block when the cap is unlimited.
@@ -222,7 +230,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("counts the just-made attempt against the cap: used < cap still persists (D-226)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     prismaMock.quiz.findUnique.mockResolvedValue({ ...legacyQuiz, maxAttempts: 3 });
     prismaMock.quizAttempt.count.mockResolvedValue(2); // 3rd attempt allowed
@@ -237,7 +245,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("previews (owner/admin) without persisting progress", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    asUser({ id: "u-teacher", role: "teacher" });
     mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
 
@@ -253,7 +261,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   // preview completed card shows the same "Time taken" a learner would see (there
   // is no persisted attempt for the server to compute it from).
   it("preview echoes the client durationSeconds for the completed card", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    asUser({ id: "u-teacher", role: "teacher" });
     mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
 
@@ -269,7 +277,7 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("400 when the answers map is missing (zod)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
 
     const res = await POST(makeReq({}), params);
@@ -278,15 +286,17 @@ describe("POST /api/lessons/[id]/quiz/submit", () => {
   });
 
   it("404 when the lesson gate is missing", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(null);
 
     const res = await POST(makeReq({ answers: {} }), params);
     expect(res.status).toBe(404);
   });
 
-  it("maps an AuthError from requireAuth to 401", async () => {
-    mockedRequireAuth.mockRejectedValue(new AuthError(401, "Authentication required"));
+  it("401 when there is no user and no valid share token", async () => {
+    asUser(null);
+    mockedVerifyShareToken.mockResolvedValue(false);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
 
     const res = await POST(makeReq({ answers: {} }), params);
     expect(res.status).toBe(401);
@@ -324,11 +334,11 @@ describe("proctoring (D-182)", () => {
     // vi.clearAllMocks() clears calls but NOT implementations, so the quota-gate
     // rejection armed by an earlier test would leak in here. Re-arm it explicitly.
     mockedRequireWithin.mockResolvedValue(undefined);
-    mockedRequireAuth.mockResolvedValue({
+    asUser({
       id: "u-stu",
       role: "student",
       email: "stu@example.com",
-    } as never);
+    });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
     mockedGetLimit.mockResolvedValue(5);
@@ -439,7 +449,7 @@ describe("POST /api/lessons/[id]/quiz/submit — gate & persistence branches", (
   });
 
   function armStudent(gateOver: Record<string, unknown> = {}) {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue({ ...learnerGate, ...gateOver } as never);
   }
 
@@ -519,7 +529,7 @@ describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
     mockedRequireWithin.mockResolvedValue(undefined);
     mockedGetProctorPolicy.mockResolvedValue(null);
     mockedGetLimit.mockResolvedValue(5);
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
   });
@@ -577,7 +587,7 @@ describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
         },
       ],
     };
-    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    asUser({ id: "u-teacher", role: "teacher" });
     mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
     prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
 
@@ -621,5 +631,96 @@ describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
     expect(persisted).toBeGreaterThanOrEqual(89);
     expect(persisted).toBeLessThanOrEqual(95);
     expect(body.data.durationSeconds).toBe(persisted);
+  });
+});
+
+// ─── Guest via share token (D-233) ───────────────────────────────────────────
+// A guest grades through the exact same path as a real learner but persists
+// nothing: no QuizAttempt, no LessonProgress, no enrollment write, no cert.
+describe("POST /api/lessons/[id]/quiz/submit — guest (D-233)", () => {
+  beforeEach(() => {
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    asUser(null);
+    mockedVerifyShareToken.mockResolvedValue(true);
+    // canView false — the token grants access instead of visibility.
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
+  });
+
+  it("grades a submission identically but persists nothing", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.score).toBe(100);
+    expect(body.data.passed).toBe(true);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.lessonProgress.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.updateMany).not.toHaveBeenCalled();
+    expect(mockedCheckAndIssueCert).not.toHaveBeenCalled();
+  });
+
+  it("exam guest grades only the echoed servedQuestionIds without persisting", async () => {
+    const twoQExam = {
+      ...legacyQuiz,
+      timeLimitSeconds: 600,
+      lesson: { type: "QUIZ" },
+      questions: [
+        legacyQuiz.questions[0], // que1 → correct o1
+        {
+          id: "que2",
+          type: "SINGLE_CHOICE",
+          prompt: "unserved",
+          explanation: null,
+          points: 1,
+          data: null,
+          options: [
+            { id: "o3", text: "a", isCorrect: true },
+            { id: "o4", text: "b", isCorrect: false },
+          ],
+        },
+      ],
+    };
+    prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
+
+    const res = await POST(
+      makeReq({ answers: { que1: ["o1"] }, servedQuestionIds: ["que1"] }, "?share=tok"),
+      params,
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    // Only the served que1 is graded → 100, not 50.
+    expect(body.data.score).toBe(100);
+    expect(prismaMock.quizAttempt.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.quizAttempt.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("parity: a guest and an authenticated learner score identically on the same answers", async () => {
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    // Guest submission (no persistence).
+    const guestRes = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
+    const guestBody = await guestRes.json();
+
+    // Authenticated learner submission (persists).
+    resetPrismaMock();
+    vi.clearAllMocks();
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+    mockedGetLimit.mockResolvedValue(5);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+    const learnerRes = await POST(makeReq({ answers: { que1: ["o1"] } }), params);
+    const learnerBody = await learnerRes.json();
+
+    expect(guestBody.data.score).toBe(learnerBody.data.score);
+    expect(guestBody.data.passed).toBe(learnerBody.data.passed);
+    // The learner persisted exactly one attempt; the guest persisted none.
+    expect(prismaMock.quizAttempt.create).toHaveBeenCalledOnce();
   });
 });
