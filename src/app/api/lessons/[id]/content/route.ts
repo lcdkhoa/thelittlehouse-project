@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
@@ -13,7 +14,7 @@ type Params = { params: Promise<{ id: string }> };
 // ─── GET /api/lessons/[id]/content ────────────────────────────────────────────
 // Reading body (block JSON) from R2, GATED: drafts are owner/admin only, and a
 // locked module (password/schedule) returns 403 — owners/admins bypass gating.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 // ─── PUT /api/lessons/[id]/content ────────────────────────────────────────────
 // Owner/admin only. Stores the block JSON in R2.
-export async function PUT(req: NextRequest, { params }: Params) {
+async function PUT$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getLessonContext(id);
@@ -46,3 +47,6 @@ export async function PUT(req: NextRequest, { params }: Params) {
     return handleApiError(error, "PUT /api/lessons/[id]/content");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PUT = withTenant(PUT$route);

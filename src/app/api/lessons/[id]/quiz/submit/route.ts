@@ -5,7 +5,8 @@ import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { gradeQuestion } from "@/lib/quiz-grade";
 import { isExamQuiz, parseServed } from "@/lib/quiz-exam";
 import { getProctorPolicy } from "@/lib/proctor-config";
@@ -22,7 +23,7 @@ type Params = { params: Promise<{ id: string }> };
 // Server-side grading. Records LessonProgress (COMPLETED iff score ≥ passingScore)
 // and auto-enrolls. Returns the score + per-question feedback (correct answers +
 // explanations are only revealed here, after submission).
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -34,7 +35,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { answers, attemptId, integrity, questionTimes, durationSeconds, servedQuestionIds } =
       quizSubmitSchema.parse(await req.json());
 
-    const quiz = await prisma.quiz.findUnique({
+    const quiz = await getTenantDb().quiz.findUnique({
       where: { lessonId: id },
       include: {
         lesson: { select: { type: true } },
@@ -53,7 +54,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     let gradableQuestions = quiz.questions;
     if (exam && !preview0) {
       if (!attemptId) return jsonError(400, "Missing attemptId for a timed/pooled quiz");
-      pendingAttempt = await prisma.quizAttempt.findFirst({
+      pendingAttempt = await getTenantDb().quizAttempt.findFirst({
         where: { id: attemptId, userId: user.id, lessonId: id, score: null },
         select: { id: true, startedAt: true, servedQuestions: true },
       });
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     let status: ProgressStatus = passed ? "COMPLETED" : "IN_PROGRESS";
     if (quiz.lesson.type === "VIDEO") {
-      const existingProgress = await prisma.lessonProgress.findUnique({
+      const existingProgress = await getTenantDb().lessonProgress.findUnique({
         where: { userId_lessonId: { userId: user.id, lessonId: id } },
         select: { status: true },
       });
@@ -126,7 +127,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const legacyQuiz = isQuiz && !exam;
     const attemptCap = quiz.maxAttempts; // null = unlimited
     if (legacyQuiz && attemptCap != null) {
-      const used = await prisma.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
+      const used = await getTenantDb().quizAttempt.count({ where: { userId: user.id, lessonId: id } });
       if (used >= attemptCap) throw new RateLimitError("Quiz attempt limit reached");
     }
 
@@ -163,7 +164,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         ? Math.round((Date.now() - pendingAttempt.startedAt.getTime()) / 1000)
         : (durationSeconds ?? null);
 
-    await prisma.$transaction(
+    await getTenantDb().$transaction(
       async (tx) => {
         // Re-check the attempt cap inside the tx so two parallel submissions
         // can't both clear the pre-check above and exceed maxAttempts.
@@ -253,3 +254,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/lessons/[id]/quiz/submit");
   }
 }
+
+export const POST = withTenant(POST$route);

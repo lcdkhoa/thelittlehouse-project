@@ -1,9 +1,10 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { RateLimitError } from "@/lib/rate-limit";
 import { stripChart, type ChartData } from "@/lib/chart-question";
@@ -23,7 +24,7 @@ type Params = { params: Promise<{ id: string }> };
 // returns the sanitized served questions (answer key stripped) in served order.
 // The attempt cap (teacher-set Quiz.maxAttempts, D-226) is enforced HERE for exam
 // quizzes, so starting consumes an attempt (prevents re-rolling the pool for free).
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     // affordance, so the learner guard is skipped there.
     if (!preview) assertLearner(user);
 
-    const quiz = await prisma.quiz.findUnique({
+    const quiz = await getTenantDb().quiz.findUnique({
       where: { lessonId: id },
       include: {
         questions: {
@@ -62,7 +63,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!preview) {
       // Starting requires an EXISTING enrollment (D-151) — an attempt is consumed
       // here, and submit enforces the same rule.
-      const enrolled = await prisma.enrollment.findUnique({
+      const enrolled = await getTenantDb().enrollment.findUnique({
         where: { userId_courseId: { userId: user.id, courseId: gate.courseId } },
         select: { id: true },
       });
@@ -71,7 +72,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       // Attempt cap + atomic create (Serializable): starting consumes an attempt.
       // Teacher-set Quiz.maxAttempts (D-226); null = unlimited.
       const attemptCap = quiz.maxAttempts;
-      const attempt = await prisma.$transaction(
+      const attempt = await getTenantDb().$transaction(
         async (tx) => {
           const used = await tx.quizAttempt.count({ where: { userId: user.id, lessonId: id } });
           if (attemptCap != null && used >= attemptCap)
@@ -185,3 +186,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/lessons/[id]/quiz/start");
   }
 }
+
+export const POST = withTenant(POST$route);

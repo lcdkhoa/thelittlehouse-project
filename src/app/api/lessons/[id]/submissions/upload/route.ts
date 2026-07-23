@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { submissionFileKey, uploadSubmissionFile } from "@/utils/submission-content";
 
 export const runtime = "nodejs";
@@ -33,7 +34,7 @@ const ALLOWED_MIME = new Set([
 // must have view access + an unlocked module and the assignment must accept
 // files. Enforces the per-assignment size limit + a mime allowlist server-side.
 // Returns the { key, name, size, mime } descriptor the submit call stores.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -41,7 +42,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
+    const assignment = await getTenantDb().assignment.findUnique({ where: { lessonId: id } });
     if (!assignment) return jsonError(404, "Assignment not found");
     if (!assignment.submissionTypes.includes("FILE")) {
       return jsonError(400, "This assignment does not accept file attachments");
@@ -62,3 +63,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/lessons/[id]/submissions/upload");
   }
 }
+
+export const POST = withTenant(POST$route);

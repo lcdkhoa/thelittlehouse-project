@@ -1,11 +1,12 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { assignmentSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -17,7 +18,7 @@ type Params = { params: Promise<{ id: string }> };
 // Assignment config for a lesson. Config (incl. the rubric) is shown to learners
 // too — knowing the grading criteria up front is intentional. Gated on module
 // unlock for non-owners. Returns null when no assignment exists yet.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
@@ -25,7 +26,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
+    const assignment = await getTenantDb().assignment.findUnique({ where: { lessonId: id } });
     return jsonOk(assignment);
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]/assignment");
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 // Owner/admin create/update the assignment config. A non-null rubric is plan-
 // gated (grading_rubric); clearing it is never gated. Rubric criteria points
 // must sum to maxPoints.
-export async function PUT(req: NextRequest, { params }: Params) {
+async function PUT$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getLessonContext(id);
@@ -66,7 +67,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       maxFiles: data.maxFiles,
       rubric,
     };
-    const assignment = await prisma.assignment.upsert({
+    const assignment = await getTenantDb().assignment.upsert({
       where: { lessonId: id },
       update: values,
       create: { lessonId: id, ...values },
@@ -80,16 +81,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
 // ─── DELETE /api/lessons/[id]/assignment ──────────────────────────────────────
 // Owner/admin remove the assignment config. Submissions cascade via the FK.
 // Idempotent.
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
     await requirePermission(req, "update", "assignment", { courseId: ctx.courseId });
-    await prisma.assignment.deleteMany({ where: { lessonId: id } });
+    await getTenantDb().assignment.deleteMany({ where: { lessonId: id } });
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/lessons/[id]/assignment");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PUT = withTenant(PUT$route);
+export const DELETE = withTenant(DELETE$route);

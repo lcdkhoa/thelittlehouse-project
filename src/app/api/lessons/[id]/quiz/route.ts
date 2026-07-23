@@ -1,11 +1,12 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { gradeQuestion, type QuestionGrade } from "@/lib/quiz-grade";
 import { isExamQuiz } from "@/lib/quiz-exam";
@@ -30,7 +31,7 @@ type Params = { params: Promise<{ id: string }> };
 // Owner/admin get the full quiz (incl. correct answers, for authoring). Students
 // get it with `isCorrect` STRIPPED, and only when the module is unlocked.
 // Returns null when no quiz exists yet.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const quiz = await prisma.quiz.findUnique({
+    const quiz = await getTenantDb().quiz.findUnique({
       where: { lessonId: id },
       include: {
         questions: {
@@ -52,7 +53,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     let userProgress = null;
     if (ctx.user) {
-      userProgress = await prisma.lessonProgress.findUnique({
+      userProgress = await getTenantDb().lessonProgress.findUnique({
         where: { userId_lessonId: { userId: ctx.user.id, lessonId: id } },
         select: { status: true, score: true, completedAt: true },
       });
@@ -77,7 +78,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     let lastDurationSeconds: number | null = null;
     if (ctx.user) {
       const attempts =
-        (await prisma.quizAttempt.findMany({
+        (await getTenantDb().quizAttempt.findMany({
           where: { userId: ctx.user.id, lessonId: id, score: { not: null } },
           orderBy: { createdAt: "desc" },
           select: {
@@ -202,7 +203,7 @@ function shuffle<T>(arr: T[]): T[] {
 
 // ─── PUT /api/lessons/[id]/quiz ───────────────────────────────────────────────
 // Owner/admin replace the whole quiz (questions + options) in one transaction.
-export async function PUT(req: NextRequest, { params }: Params) {
+async function PUT$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getLessonContext(id);
@@ -252,7 +253,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       maxAttempts: data.maxAttempts != null && data.maxAttempts > 0 ? data.maxAttempts : null,
     };
 
-    await prisma.$transaction(
+    await getTenantDb().$transaction(
       async (tx) => {
         const quiz = await tx.quiz.upsert({
           where: { lessonId: id },
@@ -319,16 +320,20 @@ export async function PUT(req: NextRequest, { params }: Params) {
 // Owner/admin remove the whole quiz (used when a teacher turns OFF in-video
 // questions). Idempotent: succeeds even when no quiz exists. Questions + options
 // cascade via the schema FKs.
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
 
     await requirePermission(req, "update", "quiz", { courseId: ctx.courseId });
-    await prisma.quiz.deleteMany({ where: { lessonId: id } });
+    await getTenantDb().quiz.deleteMany({ where: { lessonId: id } });
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/lessons/[id]/quiz");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PUT = withTenant(PUT$route);
+export const DELETE = withTenant(DELETE$route);

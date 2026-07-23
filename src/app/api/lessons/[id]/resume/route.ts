@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ type Params = { params: Promise<{ id: string }> };
 // "last session" tracking: it only updates Enrollment.lastLessonId (auto-enrolling
 // like the progress route), without creating/changing LessonProgress. Locked or
 // unviewable lessons are rejected; owners/admins browse untracked.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: lessonId } = await params;
     const user = await requireAuth(req);
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // Only move the pointer on an EXISTING enrollment (D-151) — auto-creating
     // one here used to bypass the capacity cap. Unenrolled viewers just browse.
-    const { count } = await prisma.enrollment.updateMany({
+    const { count } = await getTenantDb().enrollment.updateMany({
       where: { userId: user.id, courseId: gate.courseId },
       data: { lastLessonId: lessonId },
     });
@@ -38,3 +39,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/lessons/[id]/resume");
   }
 }
+
+export const POST = withTenant(POST$route);

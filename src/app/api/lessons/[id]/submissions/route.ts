@@ -4,7 +4,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import {
   getSubmissionFileUrl,
   readSubmissionContent,
@@ -22,7 +23,7 @@ type Attachment = { key: string; name: string; size: number; mime: string };
 // Teacher/owner: every submission (with the student) — for the submissions list.
 // Student: only their own submission, with the R2 text body + presigned
 // attachment download URLs (drives the player status card + resubmit form).
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -30,12 +31,12 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
+    const assignment = await getTenantDb().assignment.findUnique({ where: { lessonId: id } });
     if (!assignment)
       return jsonOk({ role: gate.isOwnerOrAdmin ? "teacher" : "student", assignment: null });
 
     if (gate.isOwnerOrAdmin) {
-      const submissions = await prisma.submission.findMany({
+      const submissions = await getTenantDb().submission.findMany({
         where: { assignmentId: assignment.id },
         include: { user: { select: { id: true, name: true, email: true, image: true } } },
         orderBy: { submittedAt: "asc" },
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest, { params }: Params) {
       return jsonOk({ role: "teacher", assignment, submissions });
     }
 
-    const submission = await prisma.submission.findUnique({
+    const submission = await getTenantDb().submission.findUnique({
       where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
     });
     if (!submission) return jsonOk({ role: "student", assignment, submission: null });
@@ -66,7 +67,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 // assignment forbids it, and a resubmit once the work has been GRADED. Writes the
 // text body to R2, upserts the row → SUBMITTED, and marks the lesson complete
 // (SUBMIT_ASSIGNMENT completion rule — grading does not gate completion, D-135).
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
+    const assignment = await getTenantDb().assignment.findUnique({ where: { lessonId: id } });
     if (!assignment) return jsonError(404, "Assignment not found");
 
     const data = submissionCreateSchema.parse(await req.json());
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     // A graded submission is locked — the teacher must "return for revision" first.
-    const existing = await prisma.submission.findUnique({
+    const existing = await getTenantDb().submission.findUnique({
       where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
       select: { status: true },
     });
@@ -118,7 +119,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const attachmentsJson =
       attachments.length > 0 ? (attachments as unknown as Prisma.InputJsonValue) : Prisma.JsonNull;
 
-    await prisma.$transaction(async (tx) => {
+    await getTenantDb().$transaction(async (tx) => {
       // Submitting requires an EXISTING enrollment (D-151): auto-creating one
       // here used to bypass the capacity cap and re-enroll after unenroll.
       const { count } = await tx.enrollment.updateMany({
@@ -182,3 +183,6 @@ async function withAttachmentUrls(
     list.map(async (a) => ({ ...a, url: await getSubmissionFileUrl(a.key, a.name) })),
   );
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);

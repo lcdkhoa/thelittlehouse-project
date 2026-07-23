@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { discussionMessageSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -34,7 +35,7 @@ function shape(m: {
 
 // ─── GET /api/lessons/[id]/discussion ─────────────────────────────────────────
 // Thread for a lesson (gated like its content). Flat list; the client nests by parentId.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const messages = await prisma.discussionMessage.findMany({
+    const messages = await getTenantDb().discussionMessage.findMany({
       where: { lessonId: id },
       orderBy: { createdAt: "asc" },
       include: { user: AUTHOR_SELECT },
@@ -56,7 +57,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 // ─── POST /api/lessons/[id]/discussion ────────────────────────────────────────
 // Any authenticated user may post (gated). `parentId` makes a one-level reply.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { body, imageUrl, parentId } = discussionMessageSchema.parse(await req.json());
     // A reply must point at a top-level message in the same lesson.
     if (parentId) {
-      const parent = await prisma.discussionMessage.findUnique({
+      const parent = await getTenantDb().discussionMessage.findUnique({
         where: { id: parentId },
         select: { lessonId: true, parentId: true },
       });
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         return jsonError(400, "Invalid parent message");
     }
 
-    const message = await prisma.discussionMessage.create({
+    const message = await getTenantDb().discussionMessage.create({
       data: {
         lessonId: id,
         userId: user.id,
@@ -91,3 +92,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/lessons/[id]/discussion");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);

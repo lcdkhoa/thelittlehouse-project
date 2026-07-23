@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth";
 import { getLessonContext } from "@/lib/course-access";
 import { FEATURES } from "@/configs/features";
 import { withFeature } from "@/lib/with-feature";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { parseDocxQuiz } from "@/lib/docx-quiz-parser";
 
 export const runtime = "nodejs";
@@ -22,9 +23,8 @@ const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingm
 // draft (questions + options + warnings) and returns it. It does NOT persist —
 // the teacher reviews the result in the editor and saves through PUT …/quiz.
 // Gated by withFeature: the plan check runs first; errors funnel to handleApiError.
-export const POST = withFeature(
-  FEATURES.QUIZ_IMPORT_DOCX,
-  async (req: NextRequest, { params }: Params) => {
+export const POST = withTenant(
+  withFeature(FEATURES.QUIZ_IMPORT_DOCX, async (req: NextRequest, { params }: Params) => {
     const { id } = await params;
     const ctx = await getLessonContext(id);
     if (!ctx) return jsonError(404, "Lesson not found");
@@ -66,5 +66,5 @@ export const POST = withFeature(
     }
 
     return jsonOk(parsed);
-  },
+  }),
 );

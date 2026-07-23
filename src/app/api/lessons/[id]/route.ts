@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { lessonUpdateSchema } from "@/lib/validation";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
@@ -15,7 +16,7 @@ type Params = { params: Promise<{ id: string }> };
 // ─── GET /api/lessons/[id] ────────────────────────────────────────────────────
 // Lesson metadata (not the reading body — see /content). Drafts: owner/admin
 // only. videoUrl/audioUrl are withheld when the module is locked for a non-owner.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!gate) return jsonError(404, "Lesson not found");
     if (!gate.canView) return jsonError(404, "Lesson not found");
 
-    const lesson = await prisma.lesson.findUnique({ where: { id } });
+    const lesson = await getTenantDb().lesson.findUnique({ where: { id } });
     if (!lesson) return jsonError(404, "Lesson not found");
 
     return jsonOk({
@@ -37,7 +38,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 }
 
 // ─── PATCH /api/lessons/[id] ──────────────────────────────────────────────────
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getLessonContext(id);
@@ -50,7 +51,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // A required quiz forces completionEnforced=true (D-143): refuse to lower
     // it here while the quiz stays required, mirroring the quiz PUT clamp.
     if (data.completionEnforced === false) {
-      const quiz = await prisma.quiz.findUnique({
+      const quiz = await getTenantDb().quiz.findUnique({
         where: { lessonId: id },
         select: { required: true },
       });
@@ -72,15 +73,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const leavingVideo = "type" in rawBody && data.type !== "VIDEO";
     const existing =
       data.bunnyVideoId !== undefined && !leavingVideo
-        ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
+        ? await getTenantDb().lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
         : null;
 
-    const updated = await prisma.lesson.update({ where: { id }, data });
+    const updated = await getTenantDb().lesson.update({ where: { id }, data });
 
     if (existing?.bunnyVideoId && existing.bunnyVideoId !== data.bunnyVideoId) {
       // A video can be reused across lessons (D-193 reuse); only clean it up
       // from Bunny when no other lesson still references it.
-      const stillUsed = await prisma.lesson.count({
+      const stillUsed = await getTenantDb().lesson.count({
         where: { bunnyVideoId: existing.bunnyVideoId, id: { not: id } },
       });
       if (stillUsed === 0) {
@@ -99,7 +100,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 // ─── DELETE /api/lessons/[id] ─────────────────────────────────────────────────
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getLessonContext(id);
@@ -109,11 +110,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     // Grab the Bunny video id before deleting the row so uploaded video isn't
     // orphaned (billable storage) once the lesson is gone (D-193).
-    const lesson = await prisma.lesson.findUnique({
+    const lesson = await getTenantDb().lesson.findUnique({
       where: { id },
       select: { bunnyVideoId: true },
     });
-    await prisma.lesson.delete({ where: { id } });
+    await getTenantDb().lesson.delete({ where: { id } });
 
     let fileDeleted = true;
     try {
@@ -125,7 +126,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (lesson?.bunnyVideoId) {
       // A video can be reused across lessons (D-193 reuse); only clean it up
       // from Bunny when no other lesson still references it.
-      const stillUsed = await prisma.lesson.count({
+      const stillUsed = await getTenantDb().lesson.count({
         where: { bunnyVideoId: lesson.bunnyVideoId, id: { not: id } },
       });
       if (stillUsed === 0) {
@@ -142,3 +143,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return handleApiError(error, "DELETE /api/lessons/[id]");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PATCH = withTenant(PATCH$route);
+export const DELETE = withTenant(DELETE$route);

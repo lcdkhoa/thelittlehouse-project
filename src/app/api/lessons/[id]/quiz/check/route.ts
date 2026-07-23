@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { gradeQuestion, isChoiceType } from "@/lib/quiz-grade";
 import { quizCheckSchema } from "@/lib/validation";
 
@@ -17,7 +18,7 @@ type Params = { params: Promise<{ id: string }> };
 // only — never the correct option ids or explanation (the learner retries on
 // wrong, so revealing the key here would hand out the answer). Persists
 // nothing: the official grade of record stays the end-of-video /quiz/submit.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     const { questionId, answers, groupAnswers } = quizCheckSchema.parse(await req.json());
 
-    const question = await prisma.question.findFirst({
+    const question = await getTenantDb().question.findFirst({
       where: { id: questionId, quiz: { lessonId: id }, atSeconds: { not: null } },
       include: { options: { select: { id: true, isCorrect: true } } },
     });
@@ -54,3 +55,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/lessons/[id]/quiz/check");
   }
 }
+
+export const POST = withTenant(POST$route);

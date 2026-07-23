@@ -3,7 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { lessonProgressSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -14,7 +15,7 @@ type Params = { params: Promise<{ id: string }> };
 // ─── POST /api/lessons/[id]/progress ──────────────────────────────────────────
 // Record progress for the current user. Auto-enrolls and updates the resume
 // pointer. A locked module's lessons cannot be progressed (server-enforced).
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: lessonId } = await params;
     const user = await requireAuth(req);
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const safeScore = gate.type === "QUIZ" ? undefined : (score ?? undefined);
     const completedAt = status === "COMPLETED" ? new Date() : null;
 
-    const progress = await prisma.$transaction(async (tx) => {
+    const progress = await getTenantDb().$transaction(async (tx) => {
       // Progress requires an EXISTING enrollment (D-151): auto-creating one here
       // used to bypass the capacity cap and silently re-enroll after unenroll.
       // updateMany doubles as the existence check and moves the resume pointer.
@@ -67,3 +68,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/lessons/[id]/progress");
   }
 }
+
+export const POST = withTenant(POST$route);

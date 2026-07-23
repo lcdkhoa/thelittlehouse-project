@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { lessonNoteCreateSchema } from "@/lib/validation";
 
@@ -18,7 +19,7 @@ const MAX_NOTES_PER_COURSE = 500;
 // ─── GET /api/lessons/[id]/notes ──────────────────────────────────────────────
 // The requesting user's own notes/highlights for a lesson (gated like its
 // content). Never returns other users' notes.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (!gate || !gate.canView) return jsonError(404, "Lesson not found");
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
-    const notes = await prisma.lessonNote.findMany({
+    const notes = await getTenantDb().lessonNote.findMany({
       where: { lessonId: id, userId: user.id },
       orderBy: { createdAt: "asc" },
     });
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 // Create a highlight (anchor), a video note (timestampSec) or a free-standing
 // lesson note. courseId is denormalized here from the gate — never from the
 // client (D-145).
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -64,13 +65,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       return jsonError(400, "Timestamped notes are only supported on video lessons");
 
     const [lessonCount, courseCount] = await Promise.all([
-      prisma.lessonNote.count({ where: { userId: user.id, lessonId: id } }),
-      prisma.lessonNote.count({ where: { userId: user.id, courseId: gate.courseId } }),
+      getTenantDb().lessonNote.count({ where: { userId: user.id, lessonId: id } }),
+      getTenantDb().lessonNote.count({ where: { userId: user.id, courseId: gate.courseId } }),
     ]);
     if (lessonCount >= MAX_NOTES_PER_LESSON || courseCount >= MAX_NOTES_PER_COURSE)
       return jsonError(400, "Note limit reached", { code: "NOTE_LIMIT" });
 
-    const note = await prisma.lessonNote.create({
+    const note = await getTenantDb().lessonNote.create({
       data: {
         userId: user.id,
         lessonId: id,
@@ -86,3 +87,6 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/lessons/[id]/notes");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const POST = withTenant(POST$route);
