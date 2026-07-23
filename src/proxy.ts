@@ -78,7 +78,12 @@ export function proxy(request: NextRequest) {
   // Optimistic auth gate: a protected route with no session cookie redirects to
   // sign-in, remembering the destination. This only checks for cookie presence
   // (edge-safe); <AuthGuard> does the authoritative session/role validation.
-  if (!isPublicPath(pathname) && !getSessionCookie(request)) {
+  // A shared course link (D-233) lets an anonymous guest into the player. The
+  // token is only VALIDATED in the loader — middleware just widens the gate.
+  const sharedLearn =
+    /^\/courses\/[^/]+\/learn$/.test(pathname) && nextUrl.searchParams.has("share");
+
+  if (!isPublicPath(pathname) && !sharedLearn && !getSessionCookie(request)) {
     const url = nextUrl.clone();
     url.pathname = "/login";
     url.search = "";

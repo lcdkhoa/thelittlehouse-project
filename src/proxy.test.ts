@@ -108,6 +108,17 @@ describe("proxy middleware", () => {
       proxy(makeReq({ path: "/help/getting-started" }));
       expect(mockedRedirect).not.toHaveBeenCalled();
     });
+
+    it("lets an anonymous /learn?share= request through (guest link)", () => {
+      const res = proxy(makeReq({ path: "/courses/my-course/learn", query: { share: "tok123" } }));
+      expect(mockedRedirect).not.toHaveBeenCalled();
+      expect((res as { kind: string }).kind).toBe("next");
+    });
+
+    it("still redirects anonymous /learn with no share token", () => {
+      proxy(makeReq({ path: "/courses/my-course/learn" }));
+      expect(mockedRedirect).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("optimistic auth gate", () => {
