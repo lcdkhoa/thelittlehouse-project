@@ -87,6 +87,7 @@ import ModernFormDrawer, { DrawerSection, FieldLabel } from "@/components/Modern
 import StatStrip, { Stat } from "@/components/StatStrip";
 import ModernTabs from "@/components/ModernTabs";
 import CertificateSettings from "./CertificateSettings";
+import ShareCourseDialog from "./ShareCourseDialog";
 import ProctorSettings from "./ProctorSettings";
 import CourseBackupSettings from "./CourseBackupSettings";
 import CourseAccentPicker from "./CourseAccentPicker";
@@ -180,10 +181,13 @@ export default function CourseEditor({
   course,
   readiness,
   categories,
+  initialShareToken = null,
 }: {
   course: SafeCourseDetail;
   readiness: LessonReadiness | null;
   categories: CategoryOption[];
+  /** The course's guest-mode share token (owner-only, D-233). */
+  initialShareToken?: string | null;
 }) {
   const router = useRouter();
   const snackbar = useSnackbar();
@@ -354,6 +358,7 @@ export default function CourseEditor({
   const isOwner = user?.role === "admin" || !course.ownerId || course.ownerId === user?.id;
 
   const [infoOpen, setInfoOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
   const [proctorOpen, setProctorOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
@@ -1049,6 +1054,21 @@ export default function CourseEditor({
           {meta.visibility === "PRIVATE" && isOwner ? (
             <Box sx={{ mt: 2 }}>
               <InvitesManager courseId={course.id} />
+            </Box>
+          ) : null}
+          {isOwner ? (
+            <Box sx={{ mt: 2 }}>
+              <Button variant="outlined" onClick={() => setShareOpen(true)}>
+                {t("teach.share.button")}
+              </Button>
+              <ShareCourseDialog
+                open={shareOpen}
+                onClose={() => setShareOpen(false)}
+                courseId={course.id}
+                courseSlug={course.slug}
+                courseTitle={course.title}
+                initialShareToken={initialShareToken ?? null}
+              />
             </Box>
           ) : null}
         </DrawerSection>

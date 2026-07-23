@@ -1560,6 +1560,24 @@ export const en: Messages = {
       emailLabel: "Email to invite",
       empty: "No one invited yet.",
     },
+    // Guest-mode share link (D-233).
+    share: {
+      button: "Share course…",
+      title: 'Share "{title}"',
+      subtitle: "Invite people, or turn on a link anyone can learn from as a guest.",
+      invitePlaceholder: "Add an email to invite (role: Student)",
+      invite: "Invite",
+      generalAccess: "General access",
+      restricted: "Restricted",
+      restrictedNote: "Only people invited above can open it.",
+      anyone: "Anyone with the link",
+      anyoneNote: "Anyone with the link learns as a guest (progress isn't saved).",
+      copy: "Copy link",
+      copied: "Copied",
+      rotate: "Reset link",
+      rotateConfirm: "Reset the link? The old link will stop working.",
+      done: "Done",
+    },
     // Phase 13: class & communication.
     classroom: {
       open: "Classroom",
