@@ -566,6 +566,16 @@ Restore your real `.env.local`; drop/delete the scratch DB or Supabase branch. R
 
 **Interfaces:** consumes Tasks 1–4 + a green Task 5a.
 
+> ⚠️ **Finding from Task 5a (2026-07-23):** an accidental prod hit (halted harmlessly by a pre-flight
+> check, nothing applied) revealed prod returns **`P3005 "database schema is not empty"`** to
+> `prisma migrate deploy`. This means prod's Prisma migration baseline (`_prisma_migrations`) is NOT
+> in the clean state `migrate deploy` expects — so applying P1a to prod via `migrate deploy` will
+> likely fail the same way. **Before Task 5b:** read-only inspect prod (`prisma migrate status` /
+> `SELECT migration_name FROM <schema>._prisma_migrations`). Then choose the prod-apply mechanism:
+> (a) `prisma migrate resolve`/baseline so the history matches, then `migrate deploy`; or (b) apply
+> the P1a `migration.sql` **manually via psql/pg** (matches how this repo hand-authors migrations) and
+> record it in `_prisma_migrations`. Decide with the owner; do not `migrate deploy` blindly against prod.
+
 - [ ] **Step 1: Get explicit owner authorization + a fresh DB snapshot**
 
 STOP. Do not proceed without: (a) Task 5a passed on the clone, (b) the owner's explicit go-ahead to
