@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import DiscountsManager from "./DiscountsManager";
@@ -9,20 +10,20 @@ import DiscountsManager from "./DiscountsManager";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("admin.discounts.title");
 }
 
 // Admin discount-code console (D-153). Guarded by the admin layout's AuthGuard;
 // every write re-checks requireAdmin server-side.
-export default async function AdminDiscountsPage() {
+async function AdminDiscountsPage$inner() {
   const t = await getT();
   const [discounts, plans] = await Promise.all([
-    prisma.discount.findMany({
+    getTenantDb().discount.findMany({
       orderBy: { createdAt: "desc" },
       include: { _count: { select: { orders: true } } },
     }),
-    prisma.plan.findMany({
+    getTenantDb().plan.findMany({
       where: { isActive: true },
       orderBy: { rank: "asc" },
       select: { key: true, name: true },
@@ -56,4 +57,14 @@ export default async function AdminDiscountsPage() {
       />
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function AdminDiscountsPage(
+  ...args: Parameters<typeof AdminDiscountsPage$inner>
+) {
+  return runRequestTenant(() => AdminDiscountsPage$inner(...args));
 }

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import SkinThemeProvider from "@/themes/SkinThemeProvider";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import {
   getCoursePlayerData,
   type PlayerLesson,
@@ -30,9 +31,9 @@ type PageProps = {
   }>;
 };
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+async function generateMetadata$inner({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
-  const course = await prisma.course.findUnique({
+  const course = await getTenantDb().course.findUnique({
     where: { slug },
     select: { title: true },
   });
@@ -40,7 +41,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return pageTitleFromLabel(course.title);
 }
 
-export default async function CoursePlayerPage({ params, searchParams }: PageProps) {
+async function CoursePlayerPage$inner({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const sp = await searchParams;
   const requestedLessonId = typeof sp.lesson === "string" ? sp.lesson : undefined;
@@ -162,4 +163,12 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
       />
     </SkinThemeProvider>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function CoursePlayerPage(...args: Parameters<typeof CoursePlayerPage$inner>) {
+  return runRequestTenant(() => CoursePlayerPage$inner(...args));
 }

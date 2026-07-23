@@ -6,7 +6,8 @@ import type { Metadata } from "next";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import PricingTable from "./PricingTable";
@@ -27,13 +28,13 @@ export interface PricingPromo {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("pricing.title");
 }
 
 // Public pricing/comparison page. Reads the same catalog the admin edits and
 // renders an Azota-style matrix. Marks the signed-in user's current plan.
-export default async function PricingPage({
+async function PricingPage$inner({
   searchParams,
 }: {
   searchParams: Promise<{ highlight?: string; feature?: string }>;
@@ -45,7 +46,7 @@ export default async function PricingPage({
   const { highlight } = await searchParams;
   const user = await getCurrentUser();
   const [plans, features] = await Promise.all([
-    prisma.plan.findMany({
+    getTenantDb().plan.findMany({
       where: { isActive: true },
       orderBy: { order: "asc" },
       include: {
@@ -53,7 +54,7 @@ export default async function PricingPage({
         prices: { where: { isActive: true } },
       },
     }),
-    prisma.feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
+    getTenantDb().feature.findMany({ where: { enabled: true }, orderBy: { order: "asc" } }),
   ]);
 
   // (planId,featureId) → enabled, plus per-cell values for number/enum features.
@@ -137,4 +138,12 @@ export default async function PricingPage({
       />
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function PricingPage(...args: Parameters<typeof PricingPage$inner>) {
+  return runRequestTenant(() => PricingPage$inner(...args));
 }

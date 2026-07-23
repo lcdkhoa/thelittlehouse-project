@@ -6,7 +6,8 @@ import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import { getCatalog } from "@/lib/entitlements";
 import { buildSnapshot } from "@/lib/entitlements-core";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import { getCourseDetailById } from "@/utils/get-course";
 import { getCourseReadiness } from "@/utils/get-course-readiness";
 import CourseEditor from "../../components/CourseEditor";
@@ -15,7 +16,7 @@ import InviteAcceptanceView from "../../components/classroom/InviteAcceptanceVie
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({
+async function generateMetadata$inner({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -27,7 +28,7 @@ export async function generateMetadata({
 
   let allowed = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
   if (!allowed && user) {
-    const pendingInvite = await prisma.courseTeacher.findUnique({
+    const pendingInvite = await getTenantDb().courseTeacher.findUnique({
       where: { courseId_userId: { courseId: course.id, userId: user.id } },
       select: { status: true },
     });
@@ -40,7 +41,7 @@ export async function generateMetadata({
   return pageTitleFromLabel(course.title);
 }
 
-export default async function CourseEditorPage({ params }: { params: Promise<{ id: string }> }) {
+async function CourseEditorPage$inner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getCurrentUser();
   const course = await getCourseDetailById(id, user);
@@ -50,7 +51,7 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
 
   let pendingInvite = null;
   if (!isTeacher && user) {
-    const invite = await prisma.courseTeacher.findUnique({
+    const invite = await getTenantDb().courseTeacher.findUnique({
       where: { courseId_userId: { courseId: course.id, userId: user.id } },
     });
     if (invite?.status === "PENDING") {
@@ -69,7 +70,7 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
   const readiness = await getCourseReadiness(course);
 
   // Controlled subject vocabulary for the category picker (grouped). See D-96.
-  const categoryRows = await prisma.category.findMany({
+  const categoryRows = await getTenantDb().category.findMany({
     orderBy: [{ group: "asc" }, { sortOrder: "asc" }],
     select: { id: true, slug: true, name: true, group: true, groupName: true },
   });
@@ -93,4 +94,12 @@ export default async function CourseEditorPage({ params }: { params: Promise<{ i
       <CourseEditor course={course} readiness={readiness} categories={categories} />
     </OwnerEntitlementProvider>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function CourseEditorPage(...args: Parameters<typeof CourseEditorPage$inner>) {
+  return runRequestTenant(() => CourseEditorPage$inner(...args));
 }

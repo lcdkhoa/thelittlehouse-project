@@ -1,18 +1,19 @@
 import type { Metadata } from "next";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import RevocationQueue from "./RevocationQueue";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("admin.certificates.title");
 }
 
-export default async function AdminCertificatesPage() {
-  const requests = await prisma.certRevocationRequest.findMany({
+async function AdminCertificatesPage$inner() {
+  const requests = await getTenantDb().certRevocationRequest.findMany({
     where: { status: "pending" },
     orderBy: { createdAt: "asc" },
     select: {
@@ -40,4 +41,14 @@ export default async function AdminCertificatesPage() {
       subtitle={t("admin.certificates.subtitle")}
     />
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function AdminCertificatesPage(
+  ...args: Parameters<typeof AdminCertificatesPage$inner>
+) {
+  return runRequestTenant(() => AdminCertificatesPage$inner(...args));
 }

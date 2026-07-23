@@ -14,7 +14,8 @@ import { GraduationCapIcon } from "@/components/icons";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import { tokens } from "@/styles/color";
 
 import { effectiveTier } from "@/lib/subscription-core";
@@ -24,11 +25,11 @@ import { resolveValue } from "@/lib/entitlements-core";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("account.tabs.payment");
 }
 
-export default async function AccountSubscriptionPage() {
+async function AccountSubscriptionPage$inner() {
   // Billing surfaces are hidden on white-label brands (D-154, brand hygiene).
   if (!(await getRequestBrand()).flags.billing) redirect("/courses");
 
@@ -73,7 +74,7 @@ export default async function AccountSubscriptionPage() {
 
   // Fetch user order history
   const orders = user
-    ? await prisma.order.findMany({
+    ? await getTenantDb().order.findMany({
         where: { userId: user.id },
         orderBy: { createdAt: "desc" },
         take: 10,
@@ -95,7 +96,7 @@ export default async function AccountSubscriptionPage() {
   // (adding it there would mean a session-schema change + a Redis cache refresh),
   // so read the subscription period straight from the row.
   const period = user
-    ? await prisma.user.findUnique({
+    ? await getTenantDb().user.findUnique({
         where: { id: user.id },
         select: { tierStartedAt: true, tierExpiresAt: true },
       })
@@ -136,4 +137,14 @@ export default async function AccountSubscriptionPage() {
       />
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function AccountSubscriptionPage(
+  ...args: Parameters<typeof AccountSubscriptionPage$inner>
+) {
+  return runRequestTenant(() => AccountSubscriptionPage$inner(...args));
 }

@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { auth } from "@/lib/auth-server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import PageContainer from "@/components/PageContainer";
 import UserActionsPanel from "./UserActionsPanel";
 
@@ -13,9 +14,9 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function generateMetadata({ params }: Params): Promise<Metadata> {
+async function generateMetadata$inner({ params }: Params): Promise<Metadata> {
   const { id } = await params;
-  const user = await prisma.user.findUnique({
+  const user = await getTenantDb().user.findUnique({
     where: { id },
     select: { name: true, email: true },
   });
@@ -23,11 +24,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return pageTitleFromLabel(user.name?.trim() || user.email);
 }
 
-export default async function AdminUserDetailPage({ params }: Params) {
+async function AdminUserDetailPage$inner({ params }: Params) {
   const { id } = await params;
   const me = await getCurrentUser();
 
-  const user = await prisma.user.findUnique({
+  const user = await getTenantDb().user.findUnique({
     where: { id },
     select: {
       id: true,
@@ -58,7 +59,7 @@ export default async function AdminUserDetailPage({ params }: Params) {
     sessions = [];
   }
 
-  const audit = await prisma.adminAuditLog.findMany({
+  const audit = await getTenantDb().adminAuditLog.findMany({
     where: { targetId: id },
     orderBy: { createdAt: "desc" },
     take: 25,
@@ -92,4 +93,14 @@ export default async function AdminUserDetailPage({ params }: Params) {
       />
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function AdminUserDetailPage(
+  ...args: Parameters<typeof AdminUserDetailPage$inner>
+) {
+  return runRequestTenant(() => AdminUserDetailPage$inner(...args));
 }

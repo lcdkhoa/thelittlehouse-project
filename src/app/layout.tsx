@@ -10,6 +10,7 @@ import { getLocale } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getEntitlementSnapshot } from "@/lib/entitlements";
 import { getThemePreference } from "@/themes/server";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import Providers from "./Providers";
 import "@/styles/css/index.css";
 // KaTeX stylesheet for rendered math (player + editor preview). Small (~23KB);
@@ -66,34 +67,41 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Locale is resolved server-side from the cookie (default vi) so the document
-  // language and the initial render are correct without a flash. The brand is
-  // resolved from the Host header the same way (D-154) — one request, one brand,
-  // known before render, so there is never a brand flash either.
-  const brand = await getRequestBrand();
-  const locale = await getLocale();
-  const user = await getCurrentUser();
-  const entitlements = await getEntitlementSnapshot(user);
-  const themePreference = await getThemePreference(user);
+  // Wrap the whole body in the request's tenant context (P1c). ALS context does
+  // not propagate layout→page (each page self-wraps), so this only scopes the
+  // layout's own reads — today all global-model (Plan/Feature via the snapshot),
+  // but wrapping keeps this entry point safe if a helper it calls later touches
+  // a scoped model.
+  return runRequestTenant(async () => {
+    // Locale is resolved server-side from the cookie (default vi) so the document
+    // language and the initial render are correct without a flash. The brand is
+    // resolved from the Host header the same way (D-154) — one request, one brand,
+    // known before render, so there is never a brand flash either.
+    const brand = await getRequestBrand();
+    const locale = await getLocale();
+    const user = await getCurrentUser();
+    const entitlements = await getEntitlementSnapshot(user);
+    const themePreference = await getThemePreference(user);
 
-  return (
-    <html lang={locale} className={ALL_FONT_CLASSES} data-brand={brand.id}>
-      <body>
-        <NextTopLoader showSpinner={false} />
-        <Providers
-          initialLocale={locale}
-          entitlements={entitlements}
-          brandId={brand.id}
-          themePreference={themePreference}
-        >
-          {children}
-        </Providers>
-        <SpeedInsights />
-        <Analytics />
-        <Suspense fallback={null}>
-          <Analytic />
-        </Suspense>
-      </body>
-    </html>
-  );
+    return (
+      <html lang={locale} className={ALL_FONT_CLASSES} data-brand={brand.id}>
+        <body>
+          <NextTopLoader showSpinner={false} />
+          <Providers
+            initialLocale={locale}
+            entitlements={entitlements}
+            brandId={brand.id}
+            themePreference={themePreference}
+          >
+            {children}
+          </Providers>
+          <SpeedInsights />
+          <Analytics />
+          <Suspense fallback={null}>
+            <Analytic />
+          </Suspense>
+        </body>
+      </html>
+    );
+  });
 }

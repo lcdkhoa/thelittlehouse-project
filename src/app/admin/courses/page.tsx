@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import PageContainer from "@/components/PageContainer";
@@ -13,7 +14,7 @@ import { parsePageSize } from "@/components/ModernTable/constants";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("admin.courses.title");
 }
 
@@ -25,7 +26,7 @@ type SearchParams = Promise<{
 
 // Admin course management: every non-draft course (public + private), regardless
 // of owner. Drafts are intentionally excluded (see the requirement).
-export default async function AdminCoursesPage({ searchParams }: { searchParams: SearchParams }) {
+async function AdminCoursesPage$inner({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
@@ -45,7 +46,7 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
   };
 
   const [courses, total] = await Promise.all([
-    prisma.course.findMany({
+    getTenantDb().course.findMany({
       where,
       orderBy: [{ updatedAt: "desc" }],
       skip: (page - 1) * pageSize,
@@ -58,7 +59,7 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
         owner: { select: { email: true } },
       },
     }),
-    prisma.course.count({ where }),
+    getTenantDb().course.count({ where }),
   ]);
 
   return (
@@ -86,4 +87,12 @@ export default async function AdminCoursesPage({ searchParams }: { searchParams:
       </ModernPanel>
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function AdminCoursesPage(...args: Parameters<typeof AdminCoursesPage$inner>) {
+  return runRequestTenant(() => AdminCoursesPage$inner(...args));
 }

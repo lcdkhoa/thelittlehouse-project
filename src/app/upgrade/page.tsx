@@ -3,7 +3,8 @@ import "server-only";
 
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
@@ -17,15 +18,11 @@ import { resolveCheckoutDiscount } from "@/lib/discounts";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("upgrade.title");
 }
 
-export default async function UpgradePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ plan?: string }>;
-}) {
+async function UpgradePage$inner({ searchParams }: { searchParams: Promise<{ plan?: string }> }) {
   // Billing surfaces are hidden on white-label brands (D-154, brand hygiene).
   if (!(await getRequestBrand()).flags.billing) redirect("/courses");
 
@@ -41,7 +38,7 @@ export default async function UpgradePage({
     redirect(`/login?next=${encodeURIComponent(`/upgrade?plan=${planKey}`)}`);
   }
 
-  const targetPlan = await prisma.plan.findUnique({
+  const targetPlan = await getTenantDb().plan.findUnique({
     where: { key: planKey, isActive: true },
     include: { prices: { where: { isActive: true } } },
   });
@@ -64,7 +61,7 @@ export default async function UpgradePage({
 
   if (isDowngrade) {
     // Downgrade calculations
-    const currentPlan = await prisma.plan.findUnique({
+    const currentPlan = await getTenantDb().plan.findUnique({
       where: { key: curTier },
       include: { prices: { where: { isActive: true } } },
     });
@@ -93,7 +90,7 @@ export default async function UpgradePage({
     }
   } else {
     // Upgrade / Renew calculations
-    const currentPlan = await prisma.plan.findUnique({
+    const currentPlan = await getTenantDb().plan.findUnique({
       where: { key: curTier },
       include: { prices: { where: { isActive: true } } },
     });
@@ -170,4 +167,12 @@ export default async function UpgradePage({
       />
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function UpgradePage(...args: Parameters<typeof UpgradePage$inner>) {
+  return runRequestTenant(() => UpgradePage$inner(...args));
 }

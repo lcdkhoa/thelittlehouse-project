@@ -1,6 +1,6 @@
 import "server-only";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 
 /**
  * Shared loader for the My Learning sub-routes (In Progress / Completed). Returns
@@ -22,15 +22,15 @@ export async function getMyLearning(): Promise<{
     return { completedLessonIds: [], completedAt: [], certificateCount: 0, enrollments: [] };
 
   const [progressRows, certRows, enrollments] = await Promise.all([
-    prisma.lessonProgress.findMany({
+    getTenantDb().lessonProgress.findMany({
       where: { userId: user.id, status: "COMPLETED" },
       select: { lessonId: true, completedAt: true },
     }),
-    prisma.certificate.findMany({
+    getTenantDb().certificate.findMany({
       where: { userId: user.id, revoked: false },
       select: { courseId: true },
     }),
-    prisma.enrollment.findMany({
+    getTenantDb().enrollment.findMany({
       // A course drafted after enrollment is owner/admin-only (canViewCourse) —
       // exclude it here too, since every card here links into /learn and would
       // otherwise 404 on click. Owner/admin bypass, matching courseListWhere.

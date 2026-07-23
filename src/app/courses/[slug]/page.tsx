@@ -5,7 +5,8 @@ import { FEATURES } from "@/configs/features";
 import { getCurrentUser } from "@/lib/auth";
 import { hasFeatureForTier } from "@/lib/entitlements";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import { effectiveTier } from "@/lib/subscription-core";
 import { resolveSkinId } from "@/themes/registry";
 import SkinThemeProvider from "@/themes/SkinThemeProvider";
@@ -30,7 +31,7 @@ type PageProps = {
   }>;
 };
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+async function generateMetadata$inner({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
   // Resolve metadata through the SAME access-checked loader as the page (cached,
   // so this is not an extra query): a PRIVATE/DRAFT course the viewer can't see
@@ -53,7 +54,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function CourseOverviewPage({ params, searchParams }: PageProps) {
+async function CourseOverviewPage$inner({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const sp = await searchParams;
 
@@ -78,7 +79,10 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
     // leak), and a signed-in user who lacks access also 404s (login won't help).
     // See D-147 review B1.
     if (!user) {
-      const exists = await prisma.course.findUnique({ where: { slug }, select: { id: true } });
+      const exists = await getTenantDb().course.findUnique({
+        where: { slug },
+        select: { id: true },
+      });
       if (exists) redirect(`/login?next=${encodeURIComponent(`/courses/${slug}`)}`);
     }
     notFound();
@@ -108,4 +112,14 @@ export default async function CourseOverviewPage({ params, searchParams }: PageP
       />
     </SkinThemeProvider>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function CourseOverviewPage(
+  ...args: Parameters<typeof CourseOverviewPage$inner>
+) {
+  return runRequestTenant(() => CourseOverviewPage$inner(...args));
 }

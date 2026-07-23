@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import PlansManager from "./PlansManager";
@@ -9,23 +10,23 @@ import PlansManager from "./PlansManager";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("admin.plans.title");
 }
 
 // Admin plans/features/matrix editor. Guarded by the admin layout's AuthGuard;
 // every write re-checks requireAdmin server-side.
-export default async function AdminPlansPage() {
+async function AdminPlansPage$inner() {
   const t = await getT();
   const [plans, features] = await Promise.all([
-    prisma.plan.findMany({
+    getTenantDb().plan.findMany({
       orderBy: { rank: "asc" },
       include: {
         features: true,
         prices: { where: { interval: "MONTH", isActive: true } },
       },
     }),
-    prisma.feature.findMany({ orderBy: { order: "asc" } }),
+    getTenantDb().feature.findMany({ orderBy: { order: "asc" } }),
   ]);
 
   // Build the enabled cell set + per-cell values for the client grid.
@@ -65,4 +66,12 @@ export default async function AdminPlansPage() {
       />
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function AdminPlansPage(...args: Parameters<typeof AdminPlansPage$inner>) {
+  return runRequestTenant(() => AdminPlansPage$inner(...args));
 }

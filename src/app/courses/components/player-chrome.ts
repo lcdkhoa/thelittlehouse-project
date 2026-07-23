@@ -9,7 +9,7 @@ import {
   normalizeCourseSettings,
 } from "@/lib/course-settings";
 import { hasFeatureForTier } from "@/lib/entitlements";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { effectiveTier } from "@/lib/subscription-core";
 import { resolveSkinId } from "@/themes/registry";
 
@@ -44,14 +44,14 @@ export async function resolvePlayerChrome(
   const isCourseOwner = !!user && user.id === ownerId;
 
   const viewerRow = user
-    ? await prisma.courseSetting.findUnique({
+    ? await getTenantDb().courseSetting.findUnique({
         where: { userId_courseId: { userId: user.id, courseId } },
       })
     : null;
   const ownerRow = ownerId
     ? isCourseOwner
       ? viewerRow
-      : await prisma.courseSetting.findUnique({
+      : await getTenantDb().courseSetting.findUnique({
           where: { userId_courseId: { userId: ownerId, courseId } },
         })
     : null;
@@ -59,7 +59,7 @@ export async function resolvePlayerChrome(
   const initialSettings = viewerRow ? normalizeCourseSettings(viewerRow) : courseDefaults;
 
   const owner = ownerId
-    ? await prisma.user.findUnique({
+    ? await getTenantDb().user.findUnique({
         where: { id: ownerId },
         select: { tier: true, tierExpiresAt: true, themePreset: true },
       })

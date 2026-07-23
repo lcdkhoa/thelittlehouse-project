@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import AuthGuard from "@/components/AuthGuard";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { courseListWhere } from "@/utils/get-course";
 import { computeCourseProgress } from "@/utils/course-progress";
 import { pageTitleFromKey } from "@/lib/page-metadata";
@@ -13,14 +14,14 @@ export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<{ q?: string; category?: string; level?: string; fav?: string }>;
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("courses.index.title");
 }
 
-export default async function CoursesIndexPage({ searchParams }: { searchParams: SearchParams }) {
+async function CoursesIndexPage$inner({ searchParams }: { searchParams: SearchParams }) {
   const user = await getCurrentUser();
   const dbUser = user
-    ? await prisma.user.findUnique({
+    ? await getTenantDb().user.findUnique({
         where: { id: user.id },
         select: { name: true },
       })
@@ -66,14 +67,14 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
   // 1. Build filter facets from the courses a viewer may see.
   //    Categories: only those actually in use, returned grouped (group → sortOrder)
   //    so the client can render group-labelled chip rows. Levels: distinct in use.
-  const usedFacets = await prisma.course.findMany({
+  const usedFacets = await getTenantDb().course.findMany({
     where: baseWhere,
     select: { categoryId: true, level: true },
   });
   const usedCategoryIds = [
     ...new Set(usedFacets.map((c) => c.categoryId).filter((id): id is string => !!id)),
   ];
-  const categories = await prisma.category.findMany({
+  const categories = await getTenantDb().category.findMany({
     where: { id: { in: usedCategoryIds } },
     select: { slug: true, name: true, group: true, groupName: true },
     orderBy: [{ group: "asc" }, { sortOrder: "asc" }],
@@ -82,7 +83,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
 
   // 2. Fetch completed lesson IDs for this user
   const progressRows = user
-    ? await prisma.lessonProgress.findMany({
+    ? await getTenantDb().lessonProgress.findMany({
         where: {
           userId: user.id,
           status: "COMPLETED",
@@ -96,7 +97,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
   const completedLessonIdsSet = new Set(completedLessonIds);
 
   // 3. Fetch courses
-  const courses = await prisma.course.findMany({
+  const courses = await getTenantDb().course.findMany({
     where: whereClause,
     select: {
       id: true,
@@ -151,7 +152,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
   //    is not yet 100% complete (for the Resume Hero section). Completion is now
   //    derived from lesson progress, not certificate presence.
   const recentEnrollments = user
-    ? await prisma.enrollment.findMany({
+    ? await getTenantDb().enrollment.findMany({
         // Scope to courses the learner may still see: a course drafted (or made
         // private/uninvited) after enrollment must NOT surface in the resume hero
         // — otherwise the card links to /learn which 404s (mirrors courseListWhere,
@@ -201,7 +202,7 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
   // The user's bookmarked course ids (drives the card hearts + fav chip badge).
   const favoritedCourseIds = user
     ? (
-        await prisma.courseFavorite.findMany({
+        await getTenantDb().courseFavorite.findMany({
           where: { userId: user.id },
           select: { courseId: true },
         })
@@ -237,4 +238,12 @@ export default async function CoursesIndexPage({ searchParams }: { searchParams:
       />
     </AuthGuard>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function CoursesIndexPage(...args: Parameters<typeof CoursesIndexPage$inner>) {
+  return runRequestTenant(() => CoursesIndexPage$inner(...args));
 }

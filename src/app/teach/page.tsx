@@ -4,7 +4,8 @@ import { Box, Stack, Typography } from "@mui/material";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import ModernPagination from "@/components/ModernPagination";
 import ModernPanel from "@/components/ModernPanel";
 import PageContainer from "@/components/PageContainer";
@@ -20,13 +21,13 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 10;
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("teach.dashboard.title");
 }
 
 // Search + pagination are server-side and URL-driven (design system §7.2 /
 // D-87): `q` filters by title/slug, `page` slices in Prisma.
-export default async function TeachDashboard({
+async function TeachDashboard$inner({
   searchParams,
 }: {
   searchParams: Promise<{ q?: string; page?: string }>;
@@ -61,7 +62,7 @@ export default async function TeachDashboard({
   };
 
   const [courses, total, courseCount, studentCount, publicCount] = await Promise.all([
-    prisma.course.findMany({
+    getTenantDb().course.findMany({
       where,
       orderBy: [{ updatedAt: "desc" }],
       skip: (page - 1) * PAGE_SIZE,
@@ -77,10 +78,10 @@ export default async function TeachDashboard({
         _count: { select: { enrollments: true, modules: true } },
       },
     }),
-    prisma.course.count({ where }),
-    prisma.course.count({ where: ownerScope }),
-    prisma.enrollment.count({ where: { course: ownerScope } }),
-    prisma.course.count({ where: { ...ownerScope, visibility: "PUBLIC" } }),
+    getTenantDb().course.count({ where }),
+    getTenantDb().course.count({ where: ownerScope }),
+    getTenantDb().enrollment.count({ where: { course: ownerScope } }),
+    getTenantDb().course.count({ where: { ...ownerScope, visibility: "PUBLIC" } }),
   ]);
 
   return (
@@ -191,4 +192,12 @@ export default async function TeachDashboard({
       </ModernPanel>
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function TeachDashboard(...args: Parameters<typeof TeachDashboard$inner>) {
+  return runRequestTenant(() => TeachDashboard$inner(...args));
 }

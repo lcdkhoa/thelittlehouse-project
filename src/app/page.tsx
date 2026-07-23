@@ -5,7 +5,8 @@ import HocVuiLanding from "@/components/Landing/HocVuiLanding";
 import type { LandingFeaturedCourse, LandingPlan } from "@/components/Landing/MarketingSections";
 import { DEFAULT_ROUTE } from "@/configs/constants";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import type { LocalizedString } from "@/utils/resolve-locale";
 
 // Signed-in visitors go straight to the course list; everyone else gets the
@@ -14,7 +15,7 @@ import type { LocalizedString } from "@/utils/resolve-locale";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export default async function Home() {
+async function Home$inner() {
   const user = await getCurrentUser();
   if (user) redirect(DEFAULT_ROUTE);
 
@@ -30,7 +31,7 @@ export default async function Home() {
   let plans: LandingPlan[] = [];
   try {
     const [featuredRaw, plansRaw] = await Promise.all([
-      prisma.course.findMany({
+      getTenantDb().course.findMany({
         where: { visibility: "PUBLIC" },
         orderBy: { enrollments: { _count: "desc" } },
         take: 4,
@@ -43,7 +44,7 @@ export default async function Home() {
           _count: { select: { enrollments: true } },
         },
       }),
-      prisma.plan.findMany({
+      getTenantDb().plan.findMany({
         where: { isActive: true },
         orderBy: { rank: "asc" },
         select: {
@@ -74,4 +75,8 @@ export default async function Home() {
   }
 
   return <Landing featured={featured} plans={plans} />;
+}
+
+export default async function Home(...args: Parameters<typeof Home$inner>) {
+  return runRequestTenant(() => Home$inner(...args));
 }

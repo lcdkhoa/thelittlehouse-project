@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import CourseProgressPanel, { type Learner, type LessonLite } from "./CourseProgressPanel";
@@ -12,9 +13,9 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function generateMetadata({ params }: Params): Promise<Metadata> {
+async function generateMetadata$inner({ params }: Params): Promise<Metadata> {
   const { id } = await params;
-  const course = await prisma.course.findUnique({
+  const course = await getTenantDb().course.findUnique({
     where: { id },
     select: { title: true },
   });
@@ -25,11 +26,11 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 // Admin course progress: who is learning this course and how far along, with
 // per-lesson / per-course progress resets. Data is read here (RSC, admin-guarded
 // by the layout); mutations go through /api/admin/courses/[id]/reset-progress.
-export default async function AdminCourseProgressPage({ params }: Params) {
+async function AdminCourseProgressPage$inner({ params }: Params) {
   const { id } = await params;
   const t = await getT();
 
-  const course = await prisma.course.findUnique({
+  const course = await getTenantDb().course.findUnique({
     where: { id },
     select: {
       id: true,
@@ -56,7 +57,7 @@ export default async function AdminCourseProgressPage({ params }: Params) {
   });
   if (!course) notFound();
 
-  const progressRows = await prisma.lessonProgress.findMany({
+  const progressRows = await getTenantDb().lessonProgress.findMany({
     where: { lesson: { module: { courseId: id } } },
     select: { userId: true, lessonId: true, status: true, score: true },
   });
@@ -85,7 +86,7 @@ export default async function AdminCourseProgressPage({ params }: Params) {
     ...new Set(progressRows.map((p) => p.userId).filter((uid) => !learnerMap.has(uid))),
   ];
   if (orphanIds.length > 0) {
-    const orphans = await prisma.user.findMany({
+    const orphans = await getTenantDb().user.findMany({
       where: { id: { in: orphanIds } },
       select: { id: true, name: true, email: true },
     });
@@ -126,4 +127,14 @@ export default async function AdminCourseProgressPage({ params }: Params) {
       <CourseProgressPanel courseId={course.id} lessons={lessons} learners={learners} />
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function AdminCourseProgressPage(
+  ...args: Parameters<typeof AdminCourseProgressPage$inner>
+) {
+  return runRequestTenant(() => AdminCourseProgressPage$inner(...args));
 }

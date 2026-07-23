@@ -4,25 +4,26 @@ import PageHeader from "@/components/PageHeader";
 import { getT } from "@/i18n/server";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import MyNotesList, { type MyNoteDto } from "./MyNotesList";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("myLearning.tabs.notes");
 }
 
 /** My Learning → Notes: every note/highlight the learner took, across all
  *  courses, grouped by course (D-145). Server-fetched like the other
  *  My Learning sub-routes; edits/deletes go through /api/notes/[id]. */
-export default async function MyLearningNotesPage() {
+async function MyLearningNotesPage$inner() {
   const t = await getT();
   const user = await getCurrentUser();
 
   const notes = user
-    ? await prisma.lessonNote.findMany({
+    ? await getTenantDb().lessonNote.findMany({
         // DRAFT is owner/admin-only (canViewCourse) — a course drafted after the
         // note was taken must not keep surfacing it here.
         where: {
@@ -68,4 +69,14 @@ export default async function MyLearningNotesPage() {
       <MyNotesList initialNotes={serialized} />
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function MyLearningNotesPage(
+  ...args: Parameters<typeof MyLearningNotesPage$inner>
+) {
+  return runRequestTenant(() => MyLearningNotesPage$inner(...args));
 }

@@ -6,21 +6,22 @@ import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import { getCatalog } from "@/lib/entitlements";
 import { buildSnapshot } from "@/lib/entitlements-core";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
 import LessonEditor from "../../components/LessonEditor";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({
+async function generateMetadata$inner({
   params,
 }: {
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
   const user = await getCurrentUser();
-  const lesson = await prisma.lesson.findUnique({
+  const lesson = await getTenantDb().lesson.findUnique({
     where: { id },
     select: {
       title: true,
@@ -36,10 +37,10 @@ export async function generateMetadata({
   return pageTitleFromLabel(lesson.title, "teach.lesson.editTitle");
 }
 
-export default async function LessonEditorPage({ params }: { params: Promise<{ id: string }> }) {
+async function LessonEditorPage$inner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getCurrentUser();
-  const lesson = await prisma.lesson.findUnique({
+  const lesson = await getTenantDb().lesson.findUnique({
     where: { id },
     include: {
       module: {
@@ -99,4 +100,12 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
       />
     </OwnerEntitlementProvider>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function LessonEditorPage(...args: Parameters<typeof LessonEditorPage$inner>) {
+  return runRequestTenant(() => LessonEditorPage$inner(...args));
 }

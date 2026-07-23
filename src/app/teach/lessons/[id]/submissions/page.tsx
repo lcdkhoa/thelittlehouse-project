@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import SubmissionsManager from "../../../components/SubmissionsManager";
 
 export const runtime = "nodejs";
@@ -12,10 +13,10 @@ interface RubricCriterion {
   maxPoints: number;
 }
 
-export default async function SubmissionsPage({ params }: { params: Promise<{ id: string }> }) {
+async function SubmissionsPage$inner({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await getCurrentUser();
-  const lesson = await prisma.lesson.findUnique({
+  const lesson = await getTenantDb().lesson.findUnique({
     where: { id },
     select: {
       id: true,
@@ -41,4 +42,8 @@ export default async function SubmissionsPage({ params }: { params: Promise<{ id
       rubric={rubric}
     />
   );
+}
+
+export default async function SubmissionsPage(...args: Parameters<typeof SubmissionsPage$inner>) {
+  return runRequestTenant(() => SubmissionsPage$inner(...args));
 }

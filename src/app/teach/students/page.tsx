@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import ModernPanel from "@/components/ModernPanel";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
@@ -17,7 +18,7 @@ const PAGE_SIZE = 5;
 
 type SearchParams = Promise<{ q?: string; course?: string; page?: string }>;
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("teach.students.title");
 }
 
@@ -27,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // course owner and progress is read only for lessons inside those courses, so a
 // learner's activity in another teacher's course can never leak. Admins see all
 // (consistent with the teach dashboard).
-export default async function TeachStudentsPage({ searchParams }: { searchParams: SearchParams }) {
+async function TeachStudentsPage$inner({ searchParams }: { searchParams: SearchParams }) {
   const user = await getCurrentUser();
   const t = await getT();
 
@@ -39,7 +40,7 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
   // Owner scope shared by the filter options and the roster query.
   const ownerScope: Prisma.CourseWhereInput = user?.role === "admin" ? {} : { ownerId: user?.id };
 
-  const courseOptions = await prisma.course.findMany({
+  const courseOptions = await getTenantDb().course.findMany({
     where: ownerScope,
     select: { id: true, title: true },
     orderBy: { updatedAt: "desc" },
@@ -63,7 +64,7 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
   };
 
   const [enrollments, total] = await Promise.all([
-    prisma.enrollment.findMany({
+    getTenantDb().enrollment.findMany({
       where,
       orderBy: { enrolledAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
@@ -86,14 +87,14 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
         },
       },
     }),
-    prisma.enrollment.count({ where }),
+    getTenantDb().enrollment.count({ where }),
   ]);
 
   // Completed lessons for just this page's learners, scoped to their courses.
   const userIds = [...new Set(enrollments.map((e) => e.user.id))];
   const pageCourseIds = [...new Set(enrollments.map((e) => e.course.id))];
   const completedRows = userIds.length
-    ? await prisma.lessonProgress.findMany({
+    ? await getTenantDb().lessonProgress.findMany({
         where: {
           status: "COMPLETED",
           userId: { in: userIds },
@@ -158,4 +159,14 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
       </ModernPanel>
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function TeachStudentsPage(
+  ...args: Parameters<typeof TeachStudentsPage$inner>
+) {
+  return runRequestTenant(() => TeachStudentsPage$inner(...args));
 }

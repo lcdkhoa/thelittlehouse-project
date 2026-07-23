@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import PageContainer from "@/components/PageContainer";
@@ -13,7 +14,7 @@ import { parsePageSize } from "@/components/ModernTable/constants";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
+async function generateMetadata$inner(): Promise<Metadata> {
   return pageTitleFromKey("admin.users.title");
 }
 
@@ -25,7 +26,7 @@ type SearchParams = Promise<{
   pageSize?: string;
 }>;
 
-export default async function AdminUsersPage({ searchParams }: { searchParams: SearchParams }) {
+async function AdminUsersPage$inner({ searchParams }: { searchParams: SearchParams }) {
   const t = await getT();
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
@@ -52,14 +53,14 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   };
 
   const [users, total] = await Promise.all([
-    prisma.user.findMany({
+    getTenantDb().user.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * pageSize,
       take: pageSize,
       select: { id: true, name: true, email: true, role: true, banned: true, createdAt: true },
     }),
-    prisma.user.count({ where }),
+    getTenantDb().user.count({ where }),
   ]);
 
   return (
@@ -88,4 +89,12 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
       </ModernPanel>
     </PageContainer>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function AdminUsersPage(...args: Parameters<typeof AdminUsersPage$inner>) {
+  return runRequestTenant(() => AdminUsersPage$inner(...args));
 }

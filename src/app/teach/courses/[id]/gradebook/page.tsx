@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
 import { buildGradebook } from "@/lib/gradebook";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 import GradebookView from "../../../components/GradebookView";
 
 export const runtime = "nodejs";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 20;
 
-export default async function GradebookPage({
+async function GradebookPage$inner({
   params,
   searchParams,
 }: {
@@ -19,7 +20,7 @@ export default async function GradebookPage({
   const { id } = await params;
   const { page: pageParam } = await searchParams;
   const user = await getCurrentUser();
-  const course = await prisma.course.findUnique({
+  const course = await getTenantDb().course.findUnique({
     where: { id },
     select: { id: true, title: true, ownerId: true },
   });
@@ -42,4 +43,8 @@ export default async function GradebookPage({
       total={gb.totalStudents}
     />
   );
+}
+
+export default async function GradebookPage(...args: Parameters<typeof GradebookPage$inner>) {
+  return runRequestTenant(() => GradebookPage$inner(...args));
 }

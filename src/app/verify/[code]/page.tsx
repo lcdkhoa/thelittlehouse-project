@@ -4,12 +4,13 @@ import VerifiedOutlinedIcon from "@mui/icons-material/VerifiedOutlined";
 import { Box, Chip, Container, Paper, Stack, Typography } from "@mui/material";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
 import { getLocale, getT } from "@/i18n/server";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { runRequestTenant } from "@/lib/tenant/with-tenant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({
+async function generateMetadata$inner({
   params,
 }: {
   params: Promise<{ code: string }>;
@@ -19,12 +20,12 @@ export async function generateMetadata({
   return { title: `${t("verify.pageTitle")} ${code}` };
 }
 
-export default async function VerifyPage({ params }: { params: Promise<{ code: string }> }) {
+async function VerifyPage$inner({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const t = await getT();
   const locale = await getLocale();
 
-  const cert = await prisma.certificate.findUnique({
+  const cert = await getTenantDb().certificate.findUnique({
     where: { code },
     select: {
       studentName: true,
@@ -105,4 +106,12 @@ export default async function VerifyPage({ params }: { params: Promise<{ code: s
       </Paper>
     </Container>
   );
+}
+
+export async function generateMetadata(...args: Parameters<typeof generateMetadata$inner>) {
+  return runRequestTenant(() => generateMetadata$inner(...args));
+}
+
+export default async function VerifyPage(...args: Parameters<typeof VerifyPage$inner>) {
+  return runRequestTenant(() => VerifyPage$inner(...args));
 }
