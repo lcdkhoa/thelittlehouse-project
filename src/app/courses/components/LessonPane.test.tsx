@@ -18,7 +18,13 @@ vi.mock("./DiscussionThread", () => ({
   default: () => <div data-testid="discussion-thread" />,
 }));
 vi.mock("./LessonActions", () => ({
-  default: () => <div data-testid="lesson-actions" />,
+  // A guest's mark-complete is wired through onGuestComplete — expose it as a
+  // clickable so the guest-completion wiring can be asserted (D-213 behavior).
+  default: (props: { onGuestComplete?: () => void }) => (
+    <button data-testid="lesson-actions" onClick={() => props.onGuestComplete?.()}>
+      actions
+    </button>
+  ),
 }));
 vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
@@ -37,7 +43,20 @@ vi.mock("./notes/useLessonNotes", () => ({
   }),
 }));
 vi.mock("./QuizRunner", () => ({
-  default: () => <div data-testid="quiz-runner" />,
+  // A guest quiz reports its score up via onGuestScore — expose it as a clickable
+  // so the guest-score wiring (→ localStorage) can be asserted without a render
+  // loop (D-213 behavior).
+  default: (props: {
+    lessonId: string;
+    onGuestScore?: (id: string, s: { score: number; total: number }) => void;
+  }) => (
+    <button
+      data-testid="quiz-runner"
+      onClick={() => props.onGuestScore?.(props.lessonId, { score: 90, total: 100 })}
+    >
+      quiz
+    </button>
+  ),
 }));
 vi.mock("./UnlockForm", () => ({
   default: ({ moduleId }: { moduleId: string }) => <div data-testid="unlock-form">{moduleId}</div>,
@@ -555,6 +574,63 @@ describe("LessonPane", () => {
         />,
       );
       expect(screen.getByText("Hi")).toBeInTheDocument();
+    });
+
+    it("records a guest quiz score in localStorage (onGuestScore wiring)", async () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      const user = userEvent.setup();
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ id: "quiz-1", type: "QUIZ" })}
+          module={makeModule()}
+        />,
+      );
+      await user.click(screen.getByTestId("quiz-runner"));
+      const stored = JSON.parse(localStorage.getItem("guest-progress:course-1")!);
+      expect(stored.quizScores["quiz-1"]).toEqual({ score: 90, total: 100 });
+    });
+
+    it("records a guest lesson completion in localStorage (onGuestComplete wiring)", async () => {
+      localStorage.setItem("guest-name:course-1", "Minh Anh");
+      const user = userEvent.setup();
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson({ id: "read-1" })}
+          module={makeModule()}
+        />,
+      );
+      await user.click(screen.getByTestId("lesson-actions"));
+      const stored = JSON.parse(localStorage.getItem("guest-progress:course-1")!);
+      expect(stored.completedLessonIds).toContain("read-1");
+    });
+
+    it("entering a name in the dialog greets the guest and closes the dialog", async () => {
+      const user = userEvent.setup();
+      renderPane(
+        <LessonPane
+          {...BASE_PROPS}
+          isAuthenticated={false}
+          isGuest
+          shareToken="tok"
+          lesson={makeLesson()}
+          module={makeModule()}
+        />,
+      );
+      // Choose "continue as guest", type a name, start.
+      await user.click(screen.getByText("Continue as guest"));
+      await user.type(screen.getByLabelText("Your name"), "Minh Anh");
+      await user.click(screen.getByRole("button", { name: "Start learning" }));
+      // The banner now greets the guest by name.
+      expect(await screen.findByText("👋 Minh Anh")).toBeInTheDocument();
+      expect(localStorage.getItem("guest-name:course-1")).toBe("Minh Anh");
     });
   });
 });
