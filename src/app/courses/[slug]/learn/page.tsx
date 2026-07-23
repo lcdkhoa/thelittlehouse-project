@@ -4,6 +4,7 @@ import SkinThemeProvider from "@/themes/SkinThemeProvider";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
+import { resolveShareGuest } from "@/lib/share-access";
 import {
   getCoursePlayerData,
   type PlayerLesson,
@@ -27,6 +28,7 @@ type PageProps = {
     lesson?: string | string[];
     preview?: string | string[];
     view?: string | string[];
+    share?: string | string[];
   }>;
 };
 
@@ -44,10 +46,15 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   const { slug } = await params;
   const sp = await searchParams;
   const requestedLessonId = typeof sp.lesson === "string" ? sp.lesson : undefined;
+  const shareToken = typeof sp.share === "string" ? sp.share : undefined;
 
   const user = await getCurrentUser();
-  const data = await getCoursePlayerData(slug, user);
+  // Logged-in users ignore the share token and learn normally (persisted).
+  const guest = !user && shareToken ? await resolveShareGuest(slug, shareToken) : null;
+  const data = await getCoursePlayerData(slug, user, { guest });
   if (!data) notFound();
+
+  const isGuest = !user && !!guest;
 
   // Preview mode: a teacher/admin viewing their own course via the "Xem trước"
   // button. Learning activity is not persisted. Honored only for owner/admin so
@@ -75,11 +82,15 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // Keep preview mode sticky across in-player navigation — otherwise clicking a
   // lesson drops ?preview=1 and the visit gets tracked as real progress.
   const previewSuffix = preview ? "&preview=1" : "";
+  // A guest keeps the share token in every in-player link so navigation stays
+  // authorized (D-233), mirroring how preview keeps ?preview=1 sticky.
+  const guestSuffix = isGuest && shareToken ? `&share=${shareToken}` : "";
+  const navSuffix = `${previewSuffix}${guestSuffix}`;
   const prevHref =
-    index > 0 ? `/courses/${slug}/learn?lesson=${flat[index - 1].lesson.id}${previewSuffix}` : null;
+    index > 0 ? `/courses/${slug}/learn?lesson=${flat[index - 1].lesson.id}${navSuffix}` : null;
   const nextHref =
     index >= 0 && index < flat.length - 1
-      ? `/courses/${slug}/learn?lesson=${flat[index + 1].lesson.id}${previewSuffix}`
+      ? `/courses/${slug}/learn?lesson=${flat[index + 1].lesson.id}${navSuffix}`
       : null;
 
   // Reading/assignment/discussion body is fetched only when accessible (gating
@@ -131,6 +142,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
             courseSlug={slug}
             courseTitle={data.course.title}
             preview={preview}
+            guestShareToken={isGuest ? shareToken : undefined}
             backHref={`/courses/${slug}`}
           />
         }
@@ -152,6 +164,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
               currentUserId={user?.id ?? null}
               canModerate={data.isOwnerOrAdmin}
               preview={preview}
+              isGuest={isGuest}
+              shareToken={isGuest ? (shareToken ?? null) : null}
               prevHref={prevHref}
               nextHref={nextHref}
               progressCompleted={data.progress.completed}
