@@ -27,6 +27,16 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   };
 }
 
+// Global next/headers mock: `getRequestTenant()` (via the withTenant/
+// runRequestTenant boundary wrappers, P1c) calls `headers()`, which throws
+// outside a real request. Override ONLY `headers` to return an empty Headers
+// (→ no Host → root-tenant fallback in resolve.ts); keep `cookies` and the rest
+// real via importOriginal. Per-test `vi.mock("next/headers", …)` still wins.
+vi.mock("next/headers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/headers")>()),
+  headers: async () => new Headers(),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
     push: vi.fn(),

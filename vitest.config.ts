@@ -38,6 +38,17 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./test/setup.ts"],
     css: false,
+    // P1c: the tenant request-boundary wrappers (withTenant/runRequestTenant)
+    // pull in `resolve.ts` → the raw `@/lib/prisma` client at module load, so
+    // any route/page test that imports a wrapped handler now loads `prisma.ts`,
+    // which throws without DATABASE_URL. Provide a dummy connection string: the
+    // pg adapter is lazy (no connection until a query), and unit tests never
+    // query the real client (they mock it or hit the root-tenant fallback), so
+    // this only satisfies the import-time guard.
+    env: {
+      DATABASE_URL: "postgresql://test:test@localhost:5432/test?schema=littlehouse",
+      DIRECT_URL: "postgresql://test:test@localhost:5432/test?schema=littlehouse",
+    },
     // MUI ships ESM that does directory imports of react-transition-group, which
     // Node's ESM resolver rejects under jsdom. Inlining these deps lets Vitest
     // transform them so the imports resolve.
