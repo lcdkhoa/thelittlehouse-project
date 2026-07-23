@@ -1,11 +1,11 @@
 import "server-only";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { getLimitForTier } from "@/lib/entitlements";
 import { FeatureError } from "@/lib/entitlements-core";
 
 /** Total bytes an owner's media already occupies (excludes FAILED rows). */
 export async function usedBytesForOwner(ownerId: string): Promise<number> {
-  const agg = await prisma.mediaAsset.aggregate({
+  const agg = await getTenantDb().mediaAsset.aggregate({
     where: { ownerId, status: { not: "FAILED" } },
     _sum: { sizeBytes: true },
   });

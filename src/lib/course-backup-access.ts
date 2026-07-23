@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 import { AuthError, requireAuth, type AuthUser } from "@/lib/auth";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { effectiveTier } from "@/lib/subscription-core";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { FEATURES } from "@/configs/features";
 
 /**
@@ -17,7 +17,7 @@ export async function requireCourseBackupAccess(
   courseId: string,
 ): Promise<{ user: AuthUser; course: { id: string; title: string; ownerId: string | null } }> {
   const user = await requireAuth(req);
-  const course = await prisma.course.findUnique({
+  const course = await getTenantDb().course.findUnique({
     where: { id: courseId },
     select: {
       id: true,

@@ -1,6 +1,6 @@
 import "server-only";
 import type { NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { getAuthContext, type AuthUser } from "@/lib/auth";
 import { FEATURE_REGISTRY, type FeatureDef } from "@/configs/features";
 import { effectiveTier } from "./subscription-core";
@@ -33,7 +33,7 @@ export async function getCatalog(): Promise<{ catalog: Catalog }> {
   if (cache && cache.expiresAt > now) return { catalog: cache.value };
 
   const [plans, features] = await Promise.all([
-    prisma.plan.findMany({
+    getTenantDb().plan.findMany({
       where: { isActive: true },
       orderBy: { rank: "asc" },
       select: {
@@ -46,7 +46,7 @@ export async function getCatalog(): Promise<{ catalog: Catalog }> {
         },
       },
     }),
-    prisma.feature.findMany({
+    getTenantDb().feature.findMany({
       where: { enabled: true },
       orderBy: { order: "asc" },
       select: { key: true, name: true, valueType: true, enumOptions: true },

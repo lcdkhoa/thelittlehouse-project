@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 
 export interface UsageAsset {
   id: string;
@@ -32,7 +32,7 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, numb
   const audioUrls = assets.filter((a) => a.kind === "AUDIO" && a.url).map((a) => a.url as string);
 
   if (videoIds.length) {
-    const rows = await prisma.lesson.groupBy({
+    const rows = await getTenantDb().lesson.groupBy({
       by: ["bunnyVideoId"],
       where: { bunnyVideoId: { in: videoIds } },
       _count: { _all: true },
@@ -46,27 +46,27 @@ export async function countUsage(assets: UsageAsset[]): Promise<Map<string, numb
   if (audioUrls.length) {
     // Sum the five columns an audio URL can appear in.
     const [lesson, q, qo, bq, bqo] = await Promise.all([
-      prisma.lesson.groupBy({
+      getTenantDb().lesson.groupBy({
         by: ["audioUrl"],
         where: { audioUrl: { in: audioUrls } },
         _count: { _all: true },
       }),
-      prisma.question.groupBy({
+      getTenantDb().question.groupBy({
         by: ["mediaUrl"],
         where: { mediaUrl: { in: audioUrls } },
         _count: { _all: true },
       }),
-      prisma.questionOption.groupBy({
+      getTenantDb().questionOption.groupBy({
         by: ["mediaUrl"],
         where: { mediaUrl: { in: audioUrls } },
         _count: { _all: true },
       }),
-      prisma.bankQuestion.groupBy({
+      getTenantDb().bankQuestion.groupBy({
         by: ["mediaUrl"],
         where: { mediaUrl: { in: audioUrls } },
         _count: { _all: true },
       }),
-      prisma.bankQuestionOption.groupBy({
+      getTenantDb().bankQuestionOption.groupBy({
         by: ["mediaUrl"],
         where: { mediaUrl: { in: audioUrls } },
         _count: { _all: true },
@@ -105,7 +105,7 @@ export async function findUsage(asset: UsageAsset): Promise<UsageRef[]> {
         : null;
   if (!where) return [];
 
-  const lessons = await prisma.lesson.findMany({
+  const lessons = await getTenantDb().lesson.findMany({
     where,
     select: {
       id: true,

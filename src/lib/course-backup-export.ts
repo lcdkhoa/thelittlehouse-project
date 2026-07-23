@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { readLessonContent } from "@/utils/lesson-content";
 import {
   BACKUP_VERSION,
@@ -13,7 +13,7 @@ import {
  * docs/superpowers/specs/2026-07-06-course-backup-restore-design.md.
  */
 export async function buildCourseBackup(courseId: string): Promise<CourseBackup> {
-  const course = await prisma.course.findUniqueOrThrow({
+  const course = await getTenantDb().course.findUniqueOrThrow({
     where: { id: courseId },
     select: {
       id: true,

@@ -1,6 +1,6 @@
 import "server-only";
 import type { AuthUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 
 type Kind = "VIDEO" | "AUDIO" | "IMAGE";
 type Provider = "BUNNY" | "R2" | "CLOUDINARY";
@@ -11,7 +11,7 @@ type Provider = "BUNNY" | "R2" | "CLOUDINARY";
  */
 export async function resolveOwnerId(actor: AuthUser, courseId: string | null): Promise<string> {
   if (courseId) {
-    const course = await prisma.course.findUnique({
+    const course = await getTenantDb().course.findUnique({
       where: { id: courseId },
       select: { ownerId: true },
     });
@@ -40,7 +40,7 @@ export interface CreateMediaAssetInput {
 /** Record an upload. Returns the new asset id. */
 export async function createMediaAsset(input: CreateMediaAssetInput): Promise<{ id: string }> {
   const ownerId = await resolveOwnerId(input.actor, input.courseId);
-  const asset = await prisma.mediaAsset.create({
+  const asset = await getTenantDb().mediaAsset.create({
     data: {
       kind: input.kind,
       provider: input.provider,
@@ -67,7 +67,7 @@ export async function completeMediaAsset(
   bunnyVideoId: string,
   patch: { durationSec?: number | null; status?: "READY" | "FAILED" },
 ): Promise<void> {
-  await prisma.mediaAsset.updateMany({
+  await getTenantDb().mediaAsset.updateMany({
     where: { bunnyVideoId },
     data: {
       status: patch.status ?? "READY",

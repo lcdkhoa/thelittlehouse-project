@@ -1,6 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { deleteLessonContent, writeLessonContent } from "@/utils/lesson-content";
 import type { CourseBackup, CourseBackupLesson } from "@/lib/course-backup-schema";
 import {
@@ -40,7 +40,7 @@ interface RestoreState {
 }
 
 async function fetchRestoreState(courseId: string): Promise<RestoreState> {
-  const modules = await prisma.module.findMany({
+  const modules = await getTenantDb().module.findMany({
     where: { courseId },
     select: {
       id: true,
@@ -119,7 +119,7 @@ export async function restoreCourseBackup(
     }
   }
 
-  await prisma.$transaction(
+  await getTenantDb().$transaction(
     async (tx) => {
       // ── Deletions (module cascade handles most of a removed module's
       // children; the explicit lesson delete is a safety net for lessons

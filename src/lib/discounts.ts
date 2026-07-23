@@ -6,7 +6,7 @@ import {
   normalizeDiscountCode,
   pickBestDiscount,
 } from "@/lib/discount-core";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import type { Discount } from "@prisma/client";
 
 export interface ResolvedDiscount {
@@ -35,7 +35,7 @@ export async function resolveDiscountCode(args: {
 }): Promise<ResolvedDiscount> {
   const invalid = () => new DomainError("INVALID_CODE", 400);
 
-  const discount = await prisma.discount.findUnique({
+  const discount = await getTenantDb().discount.findUnique({
     where: { code: normalizeDiscountCode(args.code) },
   });
   if (!discount || discount.kind !== "CODE") throw invalid();
@@ -49,7 +49,7 @@ export async function resolveDiscountCode(args: {
   if (!isDiscountApplicable(discount, ctx)) throw invalid();
 
   if (discount.maxRedemptionsPerUser != null) {
-    const used = await prisma.order.count({
+    const used = await getTenantDb().order.count({
       where: {
         userId: args.userId,
         discountId: discount.id,
@@ -91,7 +91,7 @@ export async function findApplicableAutoDiscounts(args: {
     amount: args.amount,
     now,
   };
-  const campaigns = await prisma.discount.findMany({
+  const campaigns = await getTenantDb().discount.findMany({
     where: { kind: "AUTO", isActive: true },
   });
 
@@ -99,7 +99,7 @@ export async function findApplicableAutoDiscounts(args: {
   for (const d of campaigns) {
     if (!isDiscountApplicable(d, ctx)) continue;
     if (args.userId && d.maxRedemptionsPerUser != null) {
-      const used = await prisma.order.count({
+      const used = await getTenantDb().order.count({
         where: { userId: args.userId, discountId: d.id, status: { in: ["PENDING", "PAID"] } },
       });
       if (used >= d.maxRedemptionsPerUser) continue;
