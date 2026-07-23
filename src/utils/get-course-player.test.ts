@@ -220,4 +220,25 @@ describe("getCoursePlayerData", () => {
     expect(prismaMock.moduleUnlock.findMany).not.toHaveBeenCalled();
     expect(prismaMock.lessonProgress.findMany).not.toHaveBeenCalled();
   });
+
+  it("admits a guest via matching token on a PRIVATE course (no DB progress)", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "PRIVATE" }));
+    const data = await getCoursePlayerData("course-1", null, {
+      guest: { kind: "guest", courseId: "c1", slug: "course-1" },
+    });
+    expect(data).not.toBeNull();
+    expect(data!.enrolled).toBe(false);
+    expect(data!.isOwnerOrAdmin).toBe(false);
+    expect(data!.resumeLessonId).toBeNull();
+    expect(data!.progress.completed).toBe(0);
+    expect(prismaMock.lessonProgress.findMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects a guest whose token courseId does not match the course", async () => {
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse({ visibility: "PRIVATE" }));
+    const data = await getCoursePlayerData("course-1", null, {
+      guest: { kind: "guest", courseId: "OTHER", slug: "course-1" },
+    });
+    expect(data).toBeNull();
+  });
 });

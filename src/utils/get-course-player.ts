@@ -2,6 +2,7 @@ import "server-only";
 import type { Visibility } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth";
 import { canViewCourse } from "@/lib/course-access";
+import type { ShareGuest } from "@/lib/share-access";
 import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
@@ -86,6 +87,7 @@ const TYPE_ORDER = ["READING", "VIDEO", "QUIZ", "DISCUSSION", "ASSIGNMENT"];
 export async function getCoursePlayerData(
   slug: string,
   user: AuthUser | null,
+  opts: { guest?: ShareGuest | null } = {},
 ): Promise<CoursePlayerData | null> {
   const course = await prisma.course.findUnique({
     where: { slug },
@@ -125,13 +127,19 @@ export async function getCoursePlayerData(
 
   const isOwnerOrAdmin =
     !!user && (user.role === "admin" || user.id === course.ownerId || course.teachers.length > 0);
+  // An anonymous guest is admitted iff their resolved share token belongs to
+  // THIS course (D-233). The token stands in for a visibility grant — like an
+  // invite — but the guest never has DB progress/enrollment.
+  const isGuest = !user && !!opts.guest && opts.guest.courseId === course.id;
   const enrollment = course.enrollments[0] ?? null;
   const enrolled = enrollment != null;
-  const resumeLessonId = enrollment?.lastLessonId ?? null;
+  const resumeLessonId = isGuest ? null : (enrollment?.lastLessonId ?? null);
   // Co-teachers/owner/admin bypass visibility gating (they may preview drafts);
-  // everyone else is subject to the normal PUBLIC / invited / enrolled rules.
+  // a valid share guest bypasses it too; everyone else is subject to the normal
+  // PUBLIC / invited / enrolled rules.
   if (
     !isOwnerOrAdmin &&
+    !isGuest &&
     !canViewCourse(course, user, { invited: course.invites.length > 0, enrolled })
   ) {
     return null;
