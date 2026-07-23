@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { countUsage } from "@/lib/media-usage";
 import { bunnyHlsUrl, bunnySignedThumbUrl } from "@/utils/bunny-stream";
 
@@ -12,7 +13,7 @@ const PAGE_SIZE = 24;
 
 // GET /api/media/assets — the multimedia manager's list. Teachers see only their
 // own assets; admin sees everything (D-196). Usage is computed live (spec §3/§6).
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission");
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
     }
 
     const [rows, total, storageAgg] = await Promise.all([
-      prisma.mediaAsset.findMany({
+      getTenantDb().mediaAsset.findMany({
         where,
         orderBy: { updatedAt: "desc" },
         skip: (page - 1) * PAGE_SIZE,
@@ -62,8 +63,8 @@ export async function GET(req: NextRequest) {
           createdAt: true,
         },
       }),
-      prisma.mediaAsset.count({ where }),
-      prisma.mediaAsset.aggregate({
+      getTenantDb().mediaAsset.count({ where }),
+      getTenantDb().mediaAsset.aggregate({
         where: user.role === "admin" ? {} : { ownerId: user.id, status: { not: "FAILED" } },
         _sum: { sizeBytes: true },
       }),
@@ -101,3 +102,5 @@ export async function GET(req: NextRequest) {
     return handleApiError(error, "GET /api/media/assets");
   }
 }
+
+export const GET = withTenant(GET$route);

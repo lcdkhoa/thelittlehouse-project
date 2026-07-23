@@ -16,9 +16,12 @@ vi.mock("@/lib/auth", () => {
     requireAuth: vi.fn(async () => ({ id: "u1", role: "teacher" })),
   };
 });
-vi.mock("@/lib/prisma", () => ({
-  prisma: { course: { findUnique: vi.fn(async () => ({ owner: { tier: "premium" } })) } },
+// P1c: the route resolves the owner tier through getTenantDb() (tenant-scoped
+// client), not the raw prisma import — mock the tenant db factory.
+const { mockDb } = vi.hoisted(() => ({
+  mockDb: { course: { findUnique: vi.fn(async () => ({ owner: { tier: "premium" } })) } },
 }));
+vi.mock("@/lib/tenant/db", () => ({ getTenantDb: () => mockDb }));
 vi.mock("@/lib/entitlements", () => ({
   getLimitForTier: vi.fn(async () => 500),
   getFeatureValueForTier: vi.fn(async () => "1080p"),
@@ -36,7 +39,7 @@ vi.mock("@/lib/media-assets", () => ({
 vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 
 import { POST } from "./route";
-import { prisma } from "@/lib/prisma";
+const prisma = mockDb;
 import { requireAuth } from "@/lib/auth";
 import { getFeatureValueForTier, getLimitForTier } from "@/lib/entitlements";
 import { assertStorageWithin } from "@/lib/media-storage";

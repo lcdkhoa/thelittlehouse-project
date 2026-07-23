@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { getFeatureValueForTier, getLimitForTier } from "@/lib/entitlements";
 import { effectiveTier } from "@/lib/subscription-core";
 import { createMediaAsset, resolveOwnerId } from "@/lib/media-assets";
@@ -23,7 +24,7 @@ const bodySchema = z.object({
 // POST /api/media/video/create — provisions a Bunny video + signs a TUS upload
 // for a teacher/admin. Size capped by video_upload_max_mb and resolution capped
 // by video_upload_max_resolution, both on the course-OWNER tier (admin bypass).
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission to upload");
@@ -38,7 +39,7 @@ export async function POST(req: NextRequest) {
       allow4k = true;
     } else {
       if (!courseId) return jsonError(400, "Missing courseId");
-      const course = await prisma.course.findUnique({
+      const course = await getTenantDb().course.findUnique({
         where: { id: courseId },
         select: { owner: { select: { tier: true, tierExpiresAt: true } } },
       });
@@ -92,3 +93,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/media/video/create");
   }
 }
+
+export const POST = withTenant(POST$route);

@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -55,7 +56,7 @@ async function vimeoDuration(url: string): Promise<number | null> {
   return typeof json?.duration === "number" ? json.duration : null;
 }
 
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     // Editor-only helper that spends a metered YouTube API quota — require a
     // session (teacher/admin author the editor) and throttle to stop anonymous
@@ -79,3 +80,5 @@ export async function GET(req: NextRequest) {
     return handleApiError(error, "GET /api/media/video-duration");
   }
 }
+
+export const GET = withTenant(GET$route);

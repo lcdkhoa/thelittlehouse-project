@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
 import { deleteObject } from "@/utils/cloudflare-bucket";
 
@@ -27,7 +28,7 @@ const ASSET_SELECT = {
 // POST /api/media/assets/[id]/replace — swap asset A's file bits for those of a
 // freshly-uploaded asset B, re-pointing every reference in one transaction
 // (spec §8). Video/audio only; owner-or-admin on BOTH assets.
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function POST$route(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission");
@@ -35,8 +36,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const { newAssetId } = bodySchema.parse(await req.json());
 
     const [a, b] = await Promise.all([
-      prisma.mediaAsset.findUnique({ where: { id }, select: ASSET_SELECT }),
-      prisma.mediaAsset.findUnique({ where: { id: newAssetId }, select: ASSET_SELECT }),
+      getTenantDb().mediaAsset.findUnique({ where: { id }, select: ASSET_SELECT }),
+      getTenantDb().mediaAsset.findUnique({ where: { id: newAssetId }, select: ASSET_SELECT }),
     ]);
 
     const owns = (asset: { ownerId: string | null } | null) =>
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
     // Order matters (spec §8): re-point (unconstrained columns) → delete B (frees
     // the @unique bunnyVideoId/url) → copy B's bits onto A.
-    await prisma.$transaction(async (tx) => {
+    await getTenantDb().$transaction(async (tx) => {
       if (A.kind === "VIDEO" && A.bunnyVideoId) {
         await tx.lesson.updateMany({
           where: { bunnyVideoId: A.bunnyVideoId },
@@ -103,3 +104,5 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return handleApiError(error, "POST /api/media/assets/[id]/replace");
   }
 }
+
+export const POST = withTenant(POST$route);

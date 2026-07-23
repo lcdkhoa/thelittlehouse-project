@@ -1,8 +1,9 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { getLimit, getLimitForTier } from "@/lib/entitlements";
 import { effectiveTier } from "@/lib/subscription-core";
 import { createMediaAsset, resolveOwnerId } from "@/lib/media-assets";
@@ -35,7 +36,7 @@ const bodySchema = z.object({
 // capped by audio_upload_max_mb on the course-OWNER tier (course-scoped upload)
 // or the actor tier (question-bank upload); admin bypasses. The client PUTs the
 // file directly to `uploadUrl`, then persists `publicUrl` to the lesson/quiz.
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission to upload");
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
     if (user.role === "admin") {
       capMb = Number.MAX_SAFE_INTEGER;
     } else if (courseId) {
-      const course = await prisma.course.findUnique({
+      const course = await getTenantDb().course.findUnique({
         where: { id: courseId },
         select: { owner: { select: { tier: true, tierExpiresAt: true } } },
       });
@@ -95,3 +96,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/media/audio-upload-url");
   }
 }
+
+export const POST = withTenant(POST$route);

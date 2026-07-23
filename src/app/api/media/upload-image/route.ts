@@ -1,4 +1,5 @@
 import { v2 as cloudinary } from "cloudinary";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
@@ -18,7 +19,7 @@ cloudinary.config({
 // Authenticated image upload (teacher/admin) to Cloudinary under `courses/`.
 // Accepts multipart/form-data with a `file` field. Returns { url, publicId, width, height }.
 // (Recreated from the retired /api/learning/upload-image, now RBAC-guarded.)
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission to upload");
@@ -76,3 +77,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/media/upload-image");
   }
 }
+
+export const POST = withTenant(POST$route);

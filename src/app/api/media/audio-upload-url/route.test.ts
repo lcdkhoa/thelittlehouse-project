@@ -7,9 +7,11 @@ vi.mock("@/lib/entitlements", () => ({
   getLimit: vi.fn(),
   getLimitForTier: vi.fn(),
 }));
-vi.mock("@/lib/prisma", () => ({
-  prisma: { course: { findUnique: vi.fn() } },
+// P1c: route reads the course/owner through getTenantDb(), not raw prisma.
+const { mockDb } = vi.hoisted(() => ({
+  mockDb: { course: { findUnique: vi.fn() } },
 }));
+vi.mock("@/lib/tenant/db", () => ({ getTenantDb: () => mockDb }));
 vi.mock("@/utils/cloudflare-bucket", () => ({
   presignAudioPut: vi.fn(async () => "https://r2.example.com/PUT"),
   publicUrlFor: (k: string) => `https://media.example.com/${k}`,
@@ -24,7 +26,7 @@ vi.mock("@/lib/media-storage", () => ({ assertStorageWithin: vi.fn() }));
 import { POST } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { getLimit, getLimitForTier } from "@/lib/entitlements";
-import { prisma } from "@/lib/prisma";
+const prisma = mockDb;
 
 const req = (body: unknown) =>
   new Request("http://x/api/media/audio-upload-url", {

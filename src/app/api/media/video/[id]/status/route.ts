@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { isCourseTeacher, requireAuth } from "@/lib/auth";
 import { completeMediaAsset } from "@/lib/media-assets";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { getBunnyVideoStatus } from "@/utils/bunny-stream";
 
 export const runtime = "nodejs";
@@ -16,14 +17,14 @@ export const dynamic = "force-dynamic";
 // team; admin bypasses (D-196). A video no lesson references is an upload still
 // in flight — the dialog polls it before the lesson row is PATCHed — so any
 // teacher may read it (D-199).
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function GET$route(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission");
     const { id } = await params;
 
     if (user.role !== "admin") {
-      const rows = await prisma.lesson.findMany({
+      const rows = await getTenantDb().lesson.findMany({
         where: { bunnyVideoId: id },
         select: { module: { select: { courseId: true } } },
       });
@@ -44,3 +45,5 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return handleApiError(error, "GET /api/media/video/[id]/status");
   }
 }
+
+export const GET = withTenant(GET$route);

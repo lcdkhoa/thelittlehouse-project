@@ -5,7 +5,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { logAdminAction } from "@/lib/admin-audit";
 import { requireAuth } from "@/lib/auth";
 import { countUsage, findUsage } from "@/lib/media-usage";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
 import { deleteObject } from "@/utils/cloudflare-bucket";
 
@@ -44,13 +45,13 @@ const DETAIL_SELECT = {
 } as const;
 
 // GET /api/media/assets/[id] — asset detail + the lessons/questions it's used in.
-export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function GET$route(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission");
     const { id } = await params;
 
-    const asset = await prisma.mediaAsset.findUnique({ where: { id }, select: DETAIL_SELECT });
+    const asset = await getTenantDb().mediaAsset.findUnique({ where: { id }, select: DETAIL_SELECT });
     // Owner scoping: admins bypass (D-196); a teacher only sees their own — a
     // missing OR someone else's asset is 404 either way (don't leak existence).
     if (!asset || (user.role !== "admin" && asset.ownerId !== user.id)) {
@@ -78,19 +79,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 }
 
 // PATCH /api/media/assets/[id] — edit the human metadata (name/description) only.
-export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function PATCH$route(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission");
     const { id } = await params;
 
-    const asset = await prisma.mediaAsset.findUnique({ where: { id }, select: { ownerId: true } });
+    const asset = await getTenantDb().mediaAsset.findUnique({ where: { id }, select: { ownerId: true } });
     if (!asset || (user.role !== "admin" && asset.ownerId !== user.id)) {
       return jsonError(404, "Asset not found");
     }
 
     const patch = patchSchema.parse(await req.json());
-    const updated = await prisma.mediaAsset.update({
+    const updated = await getTenantDb().mediaAsset.update({
       where: { id },
       data: {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
@@ -115,13 +116,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 // A teacher is blocked (409) while the file is referenced; an admin may pass
 // ?force=1 to delete anyway, which clears every reference in one transaction
 // and writes an audit row (D-196/D-198).
-export async function DELETE(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function DELETE$route(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireAuth(req);
     if (user.role === "student") return jsonError(403, "You do not have permission");
     const { id } = await params;
 
-    const asset = await prisma.mediaAsset.findUnique({ where: { id }, select: DETAIL_SELECT });
+    const asset = await getTenantDb().mediaAsset.findUnique({ where: { id }, select: DETAIL_SELECT });
     if (!asset || (user.role !== "admin" && asset.ownerId !== user.id)) {
       return jsonError(404, "Asset not found");
     }
@@ -147,7 +148,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
     // Clear references (force path only ever has usedCount>0) + delete the row
     // atomically. Never delete-then-recreate — this is a targeted null-out.
-    await prisma.$transaction(async (tx) => {
+    await getTenantDb().$transaction(async (tx) => {
       if (forced) {
         if (asset.kind === "VIDEO" && asset.bunnyVideoId) {
           await tx.lesson.updateMany({
@@ -208,3 +209,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     return handleApiError(error, "DELETE /api/media/assets/[id]");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PATCH = withTenant(PATCH$route);
+export const DELETE = withTenant(DELETE$route);
