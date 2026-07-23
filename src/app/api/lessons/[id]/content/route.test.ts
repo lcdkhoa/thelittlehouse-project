@@ -40,20 +40,29 @@ vi.mock("@/utils/lesson-content", () => ({
   writeLessonContent: vi.fn(),
 }));
 
+vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
+
 import { GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { verifyShareToken } from "@/lib/share-access";
 import { readLessonContent, writeLessonContent } from "@/utils/lesson-content";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
+const mockedVerifyShareToken = vi.mocked(verifyShareToken);
 const mockedRead = vi.mocked(readLessonContent);
 const mockedWrite = vi.mocked(writeLessonContent);
 
-function makeReq(body?: unknown): NextRequest {
-  return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
+function makeReq(body?: unknown, search = ""): NextRequest {
+  const url = `http://localhost/api/lessons/l1/content${search}`;
+  return {
+    headers: new Headers(),
+    nextUrl: new URL(url),
+    json: async () => body,
+  } as unknown as NextRequest;
 }
 
 const params = { params: Promise.resolve({ id: "l1" }) };
@@ -105,9 +114,40 @@ describe("GET /api/lessons/[id]/content", () => {
   it("returns 404 when the viewer cannot see the lesson", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: null } as never);
     mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+    mockedVerifyShareToken.mockResolvedValue(false);
 
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(404);
+  });
+
+  it("serves the body to a guest with a valid token on a non-viewable course (D-233)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedRead.mockResolvedValue({ type: "doc", content: [] });
+
+    const res = await GET(makeReq(undefined, "?share=tok"), params);
+    expect(res.status).toBe(200);
+    expect(mockedRead).toHaveBeenCalledWith("c1", "l1");
+  });
+
+  it("404s a guest whose token does not match", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+    mockedVerifyShareToken.mockResolvedValue(false);
+
+    const res = await GET(makeReq(undefined, "?share=bad"), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("keeps a locked module 403 even for a valid guest token", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false, lock: { locked: true } }));
+    mockedVerifyShareToken.mockResolvedValue(true);
+
+    const res = await GET(makeReq(undefined, "?share=tok"), params);
+    expect(res.status).toBe(403);
+    expect(mockedRead).not.toHaveBeenCalled();
   });
 });
 

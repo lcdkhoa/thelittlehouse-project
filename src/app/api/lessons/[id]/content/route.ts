@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
+import { verifyShareToken } from "@/lib/share-access";
 import { lessonContentSchema } from "@/lib/validation";
 import { readLessonContent, writeLessonContent } from "@/utils/lesson-content";
 
@@ -19,7 +20,11 @@ export async function GET(req: NextRequest, { params }: Params) {
     const ctx = await getAuthContext(req);
     const gate = await getLessonGate(id, ctx.user);
     if (!gate) return jsonError(404, "Lesson not found");
-    if (!gate.canView) return jsonError(404, "Lesson not found");
+    // Guest via share token (D-233): a valid token grants read access to a
+    // shared (e.g. PRIVATE) course's bodies in place of canView.
+    const shareToken = req.nextUrl.searchParams.get("share");
+    const guest = !ctx.user && (await verifyShareToken(gate.courseId, shareToken));
+    if (!gate.canView && !guest) return jsonError(404, "Lesson not found");
     if (gate.lock.locked) return jsonError(403, "This module is locked");
 
     const content = await readLessonContent(gate.courseId, id);
