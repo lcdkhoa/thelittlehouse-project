@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { requireAuth } from "@/lib/auth";
 import { downgradeByCredit } from "@/lib/subscription";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
@@ -7,7 +8,7 @@ import { downgradeSchema } from "@/lib/validation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     const { planKey } = downgradeSchema.parse(await req.json());
@@ -19,3 +20,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(err, "payments:downgrade");
   }
 }
+
+export const POST = withTenant(POST$route);

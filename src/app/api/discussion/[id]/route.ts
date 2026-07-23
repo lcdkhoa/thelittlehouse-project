@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { isCourseTeacher, requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,12 +12,12 @@ type Params = { params: Promise<{ id: string }> };
 // ─── DELETE /api/discussion/[id] ──────────────────────────────────────────────
 // Delete a message: allowed for its author, the course owner (moderation), or an
 // admin. Replies cascade.
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
 
-    const message = await prisma.discussionMessage.findUnique({
+    const message = await getTenantDb().discussionMessage.findUnique({
       where: { id },
       select: {
         userId: true,
@@ -36,9 +37,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       return jsonError(403, "You cannot delete this message");
     }
 
-    await prisma.discussionMessage.delete({ where: { id } });
+    await getTenantDb().discussionMessage.delete({ where: { id } });
     return jsonOk({ id });
   } catch (error) {
     return handleApiError(error, "DELETE /api/discussion/[id]");
   }
 }
+
+export const DELETE = withTenant(DELETE$route);

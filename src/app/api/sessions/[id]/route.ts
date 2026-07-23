@@ -2,7 +2,8 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { deleteLiveSessionReminder, upsertLiveSessionReminder } from "@/lib/notifications";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { liveSessionUpdateSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -12,7 +13,7 @@ type Params = { params: Promise<{ id: string }> };
 
 /** Resolve a session's course context for auth. */
 async function getSessionContext(sessionId: string) {
-  return prisma.liveSession.findUnique({
+  return getTenantDb().liveSession.findUnique({
     where: { id: sessionId },
     select: {
       id: true,
@@ -36,7 +37,7 @@ async function getSessionContext(sessionId: string) {
 
 // ─── PATCH /api/sessions/[id] ─────────────────────────────────────────────────
 // Update a live session. Owner/co-teacher.
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const session = await getSessionContext(id);
@@ -53,7 +54,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return jsonError(400, "STARTS_AT_FUTURE");
     }
 
-    const updated = await prisma.liveSession.update({
+    const updated = await getTenantDb().liveSession.update({
       where: { id },
       data: {
         ...(updates.title !== undefined ? { title: updates.title } : {}),
@@ -95,7 +96,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
 // ─── DELETE /api/sessions/[id] ────────────────────────────────────────────────
 // Delete a live session + its reminder notification. Owner/co-teacher.
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const session = await getSessionContext(id);
@@ -107,10 +108,13 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     // Delete the linked reminder first, then the session.
     await deleteLiveSessionReminder(session.courseId, id);
-    await prisma.liveSession.delete({ where: { id } });
+    await getTenantDb().liveSession.delete({ where: { id } });
 
     return jsonOk({ deleted: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/sessions/[id]");
   }
 }
+
+export const PATCH = withTenant(PATCH$route);
+export const DELETE = withTenant(DELETE$route);

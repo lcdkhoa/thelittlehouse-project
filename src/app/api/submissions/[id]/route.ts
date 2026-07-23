@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { isCourseTeacher, requireAuth, requirePermission } from "@/lib/auth";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { getSubmissionFileUrl, readSubmissionContent } from "@/utils/submission-content";
 import { submissionGradeSchema } from "@/lib/validation";
 
@@ -15,7 +16,7 @@ type Attachment = { key: string; name: string; size: number; mime: string };
 
 /** Load a submission + the context needed for authz, grading and notifications. */
 async function loadSubmission(id: string) {
-  return prisma.submission.findUnique({
+  return getTenantDb().submission.findUnique({
     where: { id },
     include: {
       user: { select: { id: true, name: true, email: true, image: true } },
@@ -42,7 +43,7 @@ async function loadSubmission(id: string) {
 // ─── GET /api/submissions/[id] ────────────────────────────────────────────────
 // Full submission for the grading drawer (teacher/owner/admin) or the student's
 // own review: the row + R2 text body + presigned attachment URLs.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const user = await requireAuth(req);
@@ -72,7 +73,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 // Teacher/owner grades the submission: grade (≤ maxPoints), optional rubric
 // scores (must sum to the grade when a rubric is set), feedback, and status
 // (GRADED or RETURNED for revision). Notifies the student.
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const sub = await loadSubmission(id);
@@ -98,7 +99,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       rubricScores = data.rubricScores as unknown as Prisma.InputJsonValue;
     }
 
-    const updated = await prisma.submission.update({
+    const updated = await getTenantDb().submission.update({
       where: { id },
       data: {
         grade: data.grade,
@@ -131,3 +132,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     return handleApiError(error, "PATCH /api/submissions/[id]");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PATCH = withTenant(PATCH$route);

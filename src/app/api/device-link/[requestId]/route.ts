@@ -2,7 +2,8 @@ import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { matchesPollSecret, pollCookieName } from "@/lib/device-link";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,10 +16,10 @@ type Params = { params: Promise<{ requestId: string }> };
 // one-time `token`, however, is returned ONLY to the creating device (matching
 // pollSecret cookie) and is single-use: on delivery the request is atomically
 // flipped to CONSUMED and the token cleared. See SEC-H3.
-export async function GET(_req: NextRequest, { params }: Params) {
+async function GET$route(_req: NextRequest, { params }: Params) {
   try {
     const { requestId } = await params;
-    const r = await prisma.deviceLoginRequest.findUnique({ where: { requestId } });
+    const r = await getTenantDb().deviceLoginRequest.findUnique({ where: { requestId } });
     if (!r) return jsonError(404, "Request not found");
 
     const status = r.status === "PENDING" && r.expiresAt < new Date() ? "EXPIRED" : r.status;
@@ -41,7 +42,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
     }
 
     // Single-use claim: only the poll that wins this update gets the token.
-    const claimed = await prisma.deviceLoginRequest.updateMany({
+    const claimed = await getTenantDb().deviceLoginRequest.updateMany({
       where: { requestId, status: "APPROVED" },
       data: { status: "CONSUMED", token: null },
     });
@@ -50,3 +51,5 @@ export async function GET(_req: NextRequest, { params }: Params) {
     return handleApiError(error, "GET /api/device-link/[requestId]");
   }
 }
+
+export const GET = withTenant(GET$route);

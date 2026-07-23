@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { markAllRead } from "@/lib/notifications";
@@ -9,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 // ─── POST /api/notifications/read-all ─────────────────────────────────────────
 // Mark every currently-unread visible notification read for the current user.
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     await enforceRateLimit(user.id, { name: "notif-write", limit: 120, windowSec: 60 });
@@ -19,3 +20,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/notifications/read-all");
   }
 }
+
+export const POST = withTenant(POST$route);

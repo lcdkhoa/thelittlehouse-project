@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { requireAuth } from "@/lib/auth";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 
@@ -8,12 +9,12 @@ export const dynamic = "force-dynamic";
 
 type Params = { params: Promise<{ orderId: string }> };
 
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const user = await requireAuth(req);
     const { orderId } = await params;
 
-    const order = await prisma.order.findUnique({
+    const order = await getTenantDb().order.findUnique({
       where: { id: orderId },
       include: { user: { select: { name: true, email: true } } },
     });
@@ -44,3 +45,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     return handleApiError(err, "payments:order-by-id");
   }
 }
+
+export const GET = withTenant(GET$route);

@@ -1,4 +1,5 @@
 import { v2 as cloudinary } from "cloudinary";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
@@ -19,7 +20,7 @@ cloudinary.config({
 // Upload a new avatar for the authenticated user. Accepts multipart/form-data
 // with a `file` field (image/*, max 5 MB). Saves to Cloudinary under `avatars/`
 // and writes the resulting URL back to user.image.
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const authUser = await requireAuth(req);
 
@@ -51,3 +52,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/account/avatar");
   }
 }
+
+export const POST = withTenant(POST$route);

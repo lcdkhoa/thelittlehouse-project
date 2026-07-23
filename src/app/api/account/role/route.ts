@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { auth } from "@/lib/auth-server";
 import { selfRoleSchema } from "@/lib/validation";
 
@@ -13,7 +14,7 @@ export const dynamic = "force-dynamic";
 // is no gatekeeping between student and teacher (product decision D-07), but
 // "admin" can never be self-assigned — only these two values are accepted.
 // Admins are excluded from being downgraded through this endpoint.
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     const { role } = selfRoleSchema.parse(await req.json());
@@ -29,7 +30,7 @@ export async function POST(req: NextRequest) {
       headers: req.headers,
     });
 
-    const updated = await prisma.user.findUniqueOrThrow({
+    const updated = await getTenantDb().user.findUniqueOrThrow({
       where: { id: user.id },
       select: { id: true, role: true },
     });
@@ -38,3 +39,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/account/role");
   }
 }
+
+export const POST = withTenant(POST$route);

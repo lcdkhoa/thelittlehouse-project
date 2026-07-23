@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 // Issue a short-lived Supabase JWT scoped to the signed-in user, so the client
 // can authenticate its Realtime subscription (RLS then filters to their rows).
 // 503 when SUPABASE_JWT_SECRET isn't configured → client falls back to polling.
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     await enforceRateLimit(user.id, { name: "notif-rt-token", limit: 30, windowSec: 60 });
@@ -22,3 +23,5 @@ export async function GET(req: NextRequest) {
     return handleApiError(error, "GET /api/notifications/realtime-token");
   }
 }
+
+export const GET = withTenant(GET$route);

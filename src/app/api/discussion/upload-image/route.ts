@@ -1,4 +1,5 @@
 import { v2 as cloudinary } from "cloudinary";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
@@ -20,7 +21,7 @@ const MAX_BYTES = 2 * 1024 * 1024; // 2MB — chat-light, not a media library (D
 // uploader, ANY authenticated user (incl. students) may attach a single small
 // image to ask a question. Constrained to a 2MB jpg/png/webp/gif. The message
 // POST enforces lesson gating; this endpoint only requires auth.
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     await requireAuth(req);
 
@@ -45,3 +46,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/discussion/upload-image");
   }
 }
+
+export const POST = withTenant(POST$route);

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { requireAuth } from "@/lib/auth";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { getProvider, type PaymentProviderName } from "@/lib/payments";
@@ -15,7 +16,7 @@ import { checkoutSchema } from "@/lib/validation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     // Abuse brake: cap pending-order creation per user (VietQR also emails the
@@ -26,7 +27,7 @@ export async function POST(req: NextRequest) {
     const { planKey, interval, provider, discountCode } = checkoutSchema.parse(body);
 
     // Compute price from active PlanPrice (never trust the client)
-    const price = await prisma.planPrice.findFirst({
+    const price = await getTenantDb().planPrice.findFirst({
       where: {
         plan: { key: planKey, isActive: true },
         interval,
@@ -73,7 +74,7 @@ export async function POST(req: NextRequest) {
     const orderCode = `LH${Date.now()}${Math.floor(1000 + Math.random() * 9000)}`;
     const expiresAt = provider === "VIETQR" ? null : new Date(Date.now() + 15 * 60 * 1000);
 
-    const order = await prisma.order.create({
+    const order = await getTenantDb().order.create({
       data: {
         orderCode,
         userId: user.id,
@@ -128,7 +129,7 @@ export async function POST(req: NextRequest) {
       try {
         const adminEmail = process.env.ADMIN_EMAIL;
         if (adminEmail) {
-          const dbUser = await prisma.user.findUnique({
+          const dbUser = await getTenantDb().user.findUnique({
             where: { id: user.id },
             select: { name: true },
           });
@@ -150,3 +151,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(err, "payments:checkout");
   }
 }
+
+export const POST = withTenant(POST$route);

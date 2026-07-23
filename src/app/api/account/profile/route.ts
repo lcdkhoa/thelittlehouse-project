@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { auth } from "@/lib/auth-server";
 import { updateProfileSchema } from "@/lib/validation";
 
@@ -11,7 +12,7 @@ export const dynamic = "force-dynamic";
 // ─── PATCH /api/account/profile ───────────────────────────────────────────────
 // Self-service profile update: name, username, phone, dateOfBirth, gender, image.
 // All fields are optional (PATCH semantics). Username uniqueness is enforced by the DB.
-export async function PATCH(req: NextRequest) {
+async function PATCH$route(req: NextRequest) {
   try {
     const authUser = await requireAuth(req);
 
@@ -24,7 +25,7 @@ export async function PATCH(req: NextRequest) {
 
     // Username uniqueness check
     if (data.username) {
-      const existing = await prisma.user.findUnique({
+      const existing = await getTenantDb().user.findUnique({
         where: { username: data.username },
         select: { id: true },
       });
@@ -41,7 +42,7 @@ export async function PATCH(req: NextRequest) {
       headers: req.headers,
     });
 
-    const updated = await prisma.user.findUniqueOrThrow({
+    const updated = await getTenantDb().user.findUniqueOrThrow({
       where: { id: authUser.id },
       select: {
         id: true,
@@ -61,3 +62,5 @@ export async function PATCH(req: NextRequest) {
     return handleApiError(error, "PATCH /api/account/profile");
   }
 }
+
+export const PATCH = withTenant(PATCH$route);

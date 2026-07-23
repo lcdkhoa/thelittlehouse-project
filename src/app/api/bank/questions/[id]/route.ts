@@ -4,7 +4,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { requireFeature } from "@/lib/entitlements";
 import { FEATURES } from "@/configs/features";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { bankQuestionUpdateSchema, questionsUseChart, questionsUseMedia } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -15,10 +16,10 @@ type Params = { params: Promise<{ id: string }> };
 // ─── PATCH /api/bank/questions/[id] ───────────────────────────────────────────
 // Owner/admin edit a bank question. When `options` is provided it replaces the
 // whole option set. Editing a bank question never touches quizzes that copied it.
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const existing = await prisma.bankQuestion.findUnique({
+    const existing = await getTenantDb().bankQuestion.findUnique({
       where: { id },
       select: { ownerId: true },
     });
@@ -37,7 +38,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (data.type !== undefined && questionsUseChart([{ type: data.type }]))
       await requireFeature(req, FEATURES.INTERACTIVE_CHART);
 
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await getTenantDb().$transaction(async (tx) => {
       const q = await tx.bankQuestion.update({
         where: { id },
         data: {
@@ -93,18 +94,21 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 // ─── DELETE /api/bank/questions/[id] ──────────────────────────────────────────
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
-    const existing = await prisma.bankQuestion.findUnique({
+    const existing = await getTenantDb().bankQuestion.findUnique({
       where: { id },
       select: { ownerId: true },
     });
     if (!existing) return jsonError(404, "Question not found");
     await requirePermission(req, "delete", "bank_question", { ownerId: existing.ownerId });
-    await prisma.bankQuestion.delete({ where: { id } });
+    await getTenantDb().bankQuestion.delete({ where: { id } });
     return jsonOk({ ok: true });
   } catch (error) {
     return handleApiError(error, "DELETE /api/bank/questions/[id]");
   }
 }
+
+export const PATCH = withTenant(PATCH$route);
+export const DELETE = withTenant(DELETE$route);

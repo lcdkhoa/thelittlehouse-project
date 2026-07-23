@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { auth } from "@/lib/auth-server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
@@ -10,7 +11,7 @@ export const dynamic = "force-dynamic";
 // ─── POST /api/account/password ───────────────────────────────────────────────
 // Self-service password change. Requires: currentPassword, newPassword (≥8 chars).
 // Delegates verification + update to Better Auth's changePassword API.
-export async function POST(req: NextRequest) {
+async function POST$route(req: NextRequest) {
   try {
     await requireAuth(req);
 
@@ -28,3 +29,5 @@ export async function POST(req: NextRequest) {
     return handleApiError(error, "POST /api/account/password");
   }
 }
+
+export const POST = withTenant(POST$route);

@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,12 +11,12 @@ export const dynamic = "force-dynamic";
 // All courses the current user is enrolled in, plus certificate status (sourced
 // from the Certificate table) so the Certificates tab renders without an extra
 // fetch. A revoked certificate reports as not-earned (no download).
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     const authUser = await requireAuth(req);
 
     const [enrollments, certs] = await Promise.all([
-      prisma.enrollment.findMany({
+      getTenantDb().enrollment.findMany({
         // DRAFT is owner/admin-only (canViewCourse) — a course drafted after
         // enrollment must not keep surfacing its certificate/history here.
         where: {
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
         },
         orderBy: { enrolledAt: "desc" },
       }),
-      prisma.certificate.findMany({
+      getTenantDb().certificate.findMany({
         where: { userId: authUser.id },
         select: { courseId: true, code: true, issuedAt: true, revoked: true },
       }),
@@ -56,3 +57,5 @@ export async function GET(req: NextRequest) {
     return handleApiError(error, "GET /api/account/courses");
   }
 }
+
+export const GET = withTenant(GET$route);

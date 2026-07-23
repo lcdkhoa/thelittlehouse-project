@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
 import { getPreference, setPreference } from "@/lib/notifications";
@@ -9,7 +10,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // ─── GET /api/notifications/preferences ───────────────────────────────────────
-export async function GET(req: NextRequest) {
+async function GET$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     return jsonOk(await getPreference(user.id));
@@ -20,7 +21,7 @@ export async function GET(req: NextRequest) {
 
 // ─── PATCH /api/notifications/preferences ─────────────────────────────────────
 // Toggle marketing consent (opt-in/out for ads + sale campaigns).
-export async function PATCH(req: NextRequest) {
+async function PATCH$route(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     await enforceRateLimit(user.id, { name: "notif-write", limit: 120, windowSec: 60 });
@@ -31,3 +32,6 @@ export async function PATCH(req: NextRequest) {
     return handleApiError(error, "PATCH /api/notifications/preferences");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PATCH = withTenant(PATCH$route);

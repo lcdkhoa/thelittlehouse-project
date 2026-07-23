@@ -11,7 +11,10 @@ import { prismaMock, resetPrismaMock } from "../../../../test/prisma-mock";
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 
 const cookieStore = { set: vi.fn(), get: vi.fn() };
-vi.mock("next/headers", () => ({ cookies: async () => cookieStore }));
+vi.mock("next/headers", () => ({
+  cookies: async () => cookieStore,
+  headers: async () => new Headers(),
+}));
 
 import { POST } from "./route";
 

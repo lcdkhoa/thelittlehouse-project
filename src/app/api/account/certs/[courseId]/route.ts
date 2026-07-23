@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { getCertDownloadUrl } from "@/utils/cert-storage";
 
 export const runtime = "nodejs";
@@ -12,12 +13,12 @@ type Params = { params: Promise<{ courseId: string }> };
 // ─── GET /api/account/certs/[courseId] ────────────────────────────────────────
 // Returns a short-lived presigned R2 download URL for the current user's
 // certificate. 404 if not issued, 410 if revoked.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { courseId } = await params;
     const user = await requireAuth(req);
 
-    const cert = await prisma.certificate.findUnique({
+    const cert = await getTenantDb().certificate.findUnique({
       where: { userId_courseId: { userId: user.id, courseId } },
       select: { code: true, fileKey: true, issuedAt: true, revoked: true },
     });
@@ -32,3 +33,5 @@ export async function GET(req: NextRequest, { params }: Params) {
     return handleApiError(error, "GET /api/account/certs/[courseId]");
   }
 }
+
+export const GET = withTenant(GET$route);

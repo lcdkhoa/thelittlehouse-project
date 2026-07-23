@@ -1,7 +1,8 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { deviceApproveSchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -12,18 +13,18 @@ type Params = { params: Promise<{ requestId: string }> };
 // ─── POST /api/device-link/[requestId]/approve ────────────────────────────────
 // The authenticated (phone) device approves a pending request, attaching the
 // Better Auth one-time token it generated. The desktop then claims that token.
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { requestId } = await params;
     const user = await requireAuth(req);
     const { token } = deviceApproveSchema.parse(await req.json());
 
-    const r = await prisma.deviceLoginRequest.findUnique({ where: { requestId } });
+    const r = await getTenantDb().deviceLoginRequest.findUnique({ where: { requestId } });
     if (!r) return jsonError(404, "Request not found");
     if (r.status !== "PENDING") return jsonError(400, "Yêu cầu đã được xử lý.");
     if (r.expiresAt < new Date()) return jsonError(400, "Yêu cầu đã hết hạn.");
 
-    await prisma.deviceLoginRequest.update({
+    await getTenantDb().deviceLoginRequest.update({
       where: { requestId },
       data: { status: "APPROVED", token, approvedById: user.id },
     });
@@ -32,3 +33,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/device-link/[requestId]/approve");
   }
 }
+
+export const POST = withTenant(POST$route);
