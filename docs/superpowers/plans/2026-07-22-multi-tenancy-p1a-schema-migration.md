@@ -518,20 +518,64 @@ git commit -m "test(tenancy): backfill verification script for P1a"
 
 ---
 
-### Task 5: Apply the migration (OWNER-GATED — not autonomous)
+### Task 5a: Validate the migration on a THROWAWAY CLONE (owner decision 2026-07-23)
+
+**Rationale:** applying a 34-table ALTER + backfill straight to the live `littlehouse` schema is the
+risky step. Owner chose to prove the migration green on a disposable clone of the DB FIRST; the
+production apply (Task 5b) only happens after this passes. The app + `littlehouse` are untouched by
+Task 5a.
+
+**Files:** none (runs against a clone DB only).
+
+- [ ] **Step 1: Stand up a throwaway clone of the DB**
+
+Owner-provided, one of:
+- a **Supabase branch** of the project (preview branch → its own connection string), or
+- a `pg_dump` of production (`DIRECT_URL`) restored into a **scratch Postgres** (local or a spare
+  Supabase project): `pg_dump "$DIRECT_URL" -n littlehouse -Fc -f clone.dump` then
+  `pg_restore -d "$CLONE_DIRECT_URL" clone.dump`.
+
+The clone MUST contain the `littlehouse` schema with real (or realistic) row counts so the backfill is
+exercised. The agent does NOT create infra — the owner supplies the clone's `DATABASE_URL` +
+`DIRECT_URL`.
+
+- [ ] **Step 2: Point env at the clone and apply**
+
+Temporarily set `DATABASE_URL`/`DIRECT_URL` (in a throwaway `.env.local` override — do NOT commit) to
+the clone, then: `npm run db:migrate:deploy`.
+Expected: the `20260723000000_multi_tenancy_p1a_foundation` migration applies with no error;
+`prisma migrate status` shows it applied.
+
+- [ ] **Step 3: Regenerate + verify backfill on the clone**
+
+Run: `npm run db:generate` then `npx tsx scripts/check-tenant-backfill.ts` (against the clone).
+Expected: `"ok": true`, `"offenders": []`, `"rootExists": true`, `"superAdmins": >= 1`.
+Also spot-check: `SELECT COUNT(*) FROM littlehouse.courses` before vs after = unchanged (backfill adds
+a column, deletes nothing).
+
+- [ ] **Step 4: Tear down the clone + restore local env**
+
+Restore your real `.env.local`; drop/delete the scratch DB or Supabase branch. Report the clone result
+(applied cleanly? verify green? row counts preserved?) to the owner before Task 5b.
+
+---
+
+### Task 5b: Apply to production `littlehouse` (OWNER-GATED — not autonomous)
 
 **Files:** none (DB mutation + generated client).
 
-**Interfaces:** consumes Tasks 1–4.
+**Interfaces:** consumes Tasks 1–4 + a green Task 5a.
 
 - [ ] **Step 1: Get explicit owner authorization + a fresh DB snapshot**
 
-STOP. Do not proceed without the owner confirming (a) go-ahead to mutate the production DB and (b) a Supabase backup/snapshot has been taken. Also confirm the FK `onDelete` choice (Decisions §1). This is the point the owner's read/write DB permission is requested.
+STOP. Do not proceed without: (a) Task 5a passed on the clone, (b) the owner's explicit go-ahead to
+mutate production, (c) a fresh Supabase snapshot taken, (d) the FK `onDelete` choice confirmed
+(Decisions §1). This is the point the owner's production read/write permission is requested.
 
 - [ ] **Step 2: Apply the migration**
 
 Run: `npm run db:migrate:deploy`
-Expected: the `<ts>_multi_tenancy_p1a_foundation` migration applies with no error; `prisma migrate status` shows it as applied.
+Expected: the `20260723000000_multi_tenancy_p1a_foundation` migration applies with no error; `prisma migrate status` shows it as applied.
 
 - [ ] **Step 3: Regenerate the client**
 
