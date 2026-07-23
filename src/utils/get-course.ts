@@ -2,7 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import type { CourseViewer } from "@/lib/course-access";
 import { computeModuleLock } from "@/lib/module-gating";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 
 /**
  * Course read helpers. The DB row is the source of truth for course structure;
@@ -123,7 +123,7 @@ async function fetchCourseTree(
   where: Prisma.CourseWhereUniqueInput,
   viewerId: string | null,
 ): Promise<CourseTree | null> {
-  return prisma.course.findUnique({
+  return getTenantDb().course.findUnique({
     where,
     include: {
       modules: {

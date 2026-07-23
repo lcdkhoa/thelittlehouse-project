@@ -3,7 +3,7 @@ import type { Visibility } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth";
 import { canViewCourse } from "@/lib/course-access";
 import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
 
 /**
@@ -87,7 +87,7 @@ export async function getCoursePlayerData(
   slug: string,
   user: AuthUser | null,
 ): Promise<CoursePlayerData | null> {
-  const course = await prisma.course.findUnique({
+  const course = await getTenantDb().course.findUnique({
     where: { slug },
     include: {
       invites: { where: { email: user?.email ?? "" }, select: { id: true } },
@@ -143,11 +143,11 @@ export async function getCoursePlayerData(
 
   if (user) {
     const [unlocks, progress] = await Promise.all([
-      prisma.moduleUnlock.findMany({
+      getTenantDb().moduleUnlock.findMany({
         where: { userId: user.id, module: { courseId: course.id } },
         select: { moduleId: true },
       }),
-      prisma.lessonProgress.findMany({
+      getTenantDb().lessonProgress.findMany({
         where: { userId: user.id, lesson: { module: { courseId: course.id } } },
         select: { lessonId: true, status: true },
       }),

@@ -1,6 +1,6 @@
 import "server-only";
 import type { AuthUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { courseListWhere } from "@/utils/get-course";
 
 /**
@@ -44,14 +44,14 @@ export async function getInstructorProfile(
   // Canonical lookup is by id (usernames are optional + user-changeable);
   // username works as a graceful fallback.
   const profile =
-    (await prisma.user.findUnique({ where: { id: idOrUsername }, select: PROFILE_SELECT })) ??
-    (await prisma.user.findUnique({
+    (await getTenantDb().user.findUnique({ where: { id: idOrUsername }, select: PROFILE_SELECT })) ??
+    (await getTenantDb().user.findUnique({
       where: { username: idOrUsername },
       select: PROFILE_SELECT,
     }));
   if (!profile) return null;
 
-  const courses = await prisma.course.findMany({
+  const courses = await getTenantDb().course.findMany({
     where: { AND: [courseListWhere(viewer), { ownerId: profile.id }] },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
     select: {

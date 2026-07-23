@@ -1,5 +1,5 @@
 import "server-only";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { objectExists } from "./cloudflare-bucket";
 import { lessonContentKey } from "./lesson-content";
 import type { SafeCourseDetail } from "./get-course";
@@ -29,7 +29,7 @@ export async function getCourseReadiness(
     // Quizzes with at least one question (single grouped query).
     const quizLessonIds = lessons.filter((l) => l.type === "QUIZ").map((l) => l.id);
     const quizzes = quizLessonIds.length
-      ? await prisma.quiz.findMany({
+      ? await getTenantDb().quiz.findMany({
           where: { lessonId: { in: quizLessonIds } },
           select: { lessonId: true, _count: { select: { questions: true } } },
         })

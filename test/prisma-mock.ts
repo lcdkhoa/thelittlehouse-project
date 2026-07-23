@@ -54,6 +54,11 @@ export const prismaMock: any = new Proxy(
   {
     get(_t, prop: string) {
       if (prop === "$transaction") return txn;
+      // getTenantDb() builds the tenant-scoped client via `prisma.$extends(...)`
+      // (src/lib/tenant/db.ts). Under the mock, extending is a no-op that yields
+      // the same mock client, so tenant-routed code (getTenantDb()) and any
+      // remaining raw-prisma code share one mock — no per-test wiring needed.
+      if (prop === "$extends") return () => prismaMock;
       if (!models.has(prop)) models.set(prop, makeModel());
       return models.get(prop);
     },

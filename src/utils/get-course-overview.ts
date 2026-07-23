@@ -3,7 +3,7 @@ import { cache } from "react";
 import type { Visibility } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth";
 import { canViewCourse } from "@/lib/course-access";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { computeCourseProgress, type CourseProgress } from "@/utils/course-progress";
 import { courseListWhere } from "@/utils/get-course";
 
@@ -99,7 +99,7 @@ async function _getCourseOverviewData(
   slug: string,
   user: AuthUser | null,
 ): Promise<CourseOverviewData | null> {
-  const course = await prisma.course.findUnique({
+  const course = await getTenantDb().course.findUnique({
     where: { slug },
     select: {
       id: true,
@@ -233,7 +233,7 @@ async function _getCourseOverviewData(
   let canUnenroll = false;
   if (user && enrolled) {
     const [completedRows, cert] = await Promise.all([
-      prisma.lessonProgress.findMany({
+      getTenantDb().lessonProgress.findMany({
         where: {
           userId: user.id,
           status: "COMPLETED",
@@ -241,7 +241,7 @@ async function _getCourseOverviewData(
         },
         select: { lessonId: true },
       }),
-      prisma.certificate.findUnique({
+      getTenantDb().certificate.findUnique({
         where: { userId_courseId: { userId: user.id, courseId: course.id } },
         select: { revoked: true },
       }),
