@@ -3,7 +3,8 @@ import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth } from "@/lib/auth";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { verifyModulePassword } from "@/lib/module-password";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { moduleUnlockSchema } from "@/lib/validation";
 
@@ -16,7 +17,7 @@ type Params = { params: Promise<{ id: string }> };
 // Verify a module's password for the current user. On success, records a
 // ModuleUnlock so the password reason clears for them (schedule gating, if any,
 // still applies separately).
-export async function POST(req: NextRequest, { params }: Params) {
+async function POST$route(req: NextRequest, { params }: Params) {
   try {
     const { id: moduleId } = await params;
     const user = await requireAuth(req);
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       windowSec: 300,
     });
 
-    const mod = await prisma.module.findUnique({
+    const mod = await getTenantDb().module.findUnique({
       where: { id: moduleId },
       select: { passwordHash: true, courseId: true },
     });
@@ -47,7 +48,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       return jsonError(403, "Incorrect password");
     }
 
-    await prisma.moduleUnlock.upsert({
+    await getTenantDb().moduleUnlock.upsert({
       where: { moduleId_userId: { moduleId, userId: user.id } },
       update: {},
       create: { moduleId, userId: user.id },
@@ -57,3 +58,5 @@ export async function POST(req: NextRequest, { params }: Params) {
     return handleApiError(error, "POST /api/modules/[id]/unlock");
   }
 }
+
+export const POST = withTenant(POST$route);

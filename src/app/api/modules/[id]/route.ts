@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { withTenant } from "@/lib/tenant/with-tenant";
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { getAuthContext, requirePermission } from "@/lib/auth";
@@ -7,7 +8,7 @@ import { getCourseViewAccess, getModuleContext } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
 import { computeModuleLock } from "@/lib/module-gating";
 import { hashModulePassword } from "@/lib/module-password";
-import { prisma } from "@/lib/prisma";
+import { getTenantDb } from "@/lib/tenant/db";
 import { moduleUpdateSchema } from "@/lib/validation";
 import { serializeModule } from "@/utils/get-course";
 import { deleteLessonContent } from "@/utils/lesson-content";
@@ -19,11 +20,11 @@ type Params = { params: Promise<{ id: string }> };
 
 // ─── GET /api/modules/[id] ────────────────────────────────────────────────────
 // Module + ordered lessons (passwordHash → hasPassword). Drafts: owner/admin only.
-export async function GET(req: NextRequest, { params }: Params) {
+async function GET$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getAuthContext(req);
-    const mod = await prisma.module.findUnique({
+    const mod = await getTenantDb().module.findUnique({
       where: { id },
       include: {
         lessons: { orderBy: { sortOrder: "asc" } },
@@ -63,7 +64,7 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 // ─── PATCH /api/modules/[id] ──────────────────────────────────────────────────
 // `password`: undefined leaves the gate unchanged, null clears it, a string sets it.
-export async function PATCH(req: NextRequest, { params }: Params) {
+async function PATCH$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getModuleContext(id);
@@ -87,7 +88,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const touchesUntil = rest.availableUntil !== undefined;
     let settingSchedule = false;
     if ((touchesFrom && rest.availableFrom != null) || (touchesUntil && rest.availableUntil != null)) {
-      const current = await prisma.module.findUnique({
+      const current = await getTenantDb().module.findUnique({
         where: { id },
         select: { availableFrom: true, availableUntil: true },
       });
@@ -106,7 +107,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ? {}
         : { passwordHash: password === null ? null : hashModulePassword(password) };
 
-    const updated = await prisma.module.update({
+    const updated = await getTenantDb().module.update({
       where: { id },
       data: { ...rest, ...passwordData },
     });
@@ -117,7 +118,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 }
 
 // ─── DELETE /api/modules/[id] ─────────────────────────────────────────────────
-export async function DELETE(req: NextRequest, { params }: Params) {
+async function DELETE$route(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const ctx = await getModuleContext(id);
@@ -125,8 +126,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
 
     await requirePermission(req, "delete", "module", { courseId: ctx.courseId });
 
-    const lessons = await prisma.lesson.findMany({ where: { moduleId: id }, select: { id: true } });
-    await prisma.module.delete({ where: { id } });
+    const lessons = await getTenantDb().lesson.findMany({ where: { moduleId: id }, select: { id: true } });
+    await getTenantDb().module.delete({ where: { id } });
 
     let filesDeleted = true;
     for (const lesson of lessons) {
@@ -142,3 +143,7 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     return handleApiError(error, "DELETE /api/modules/[id]");
   }
 }
+
+export const GET = withTenant(GET$route);
+export const PATCH = withTenant(PATCH$route);
+export const DELETE = withTenant(DELETE$route);
