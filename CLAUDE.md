@@ -144,17 +144,23 @@ The "blueprint" doc set is a Vietnamese-language explanation of the system for t
 
 ## Testing (bắt buộc)
 
-Mọi thay đổi phải kèm test. Không có ngoại lệ "để sau".
+Mọi thay đổi phải kèm test. **Ngưỡng cho một feature: ~80% coverage trên phần code mới là
+ĐỦ để merge** (không bắt buộc kéo test tới mức `coverage-baseline.json` cho từng feature) —
+phần còn thiếu (inline-arrow, catch-block, nhánh hiếm) được phép **top-up ở đợt test sau**
+(D-234). Vẫn KHÔNG được hạ `coverage-baseline.json`: bank là mục tiêu aspirational, giữ nguyên;
+chỉ bỏ ràng buộc "mỗi feature phải đạt bank".
 
 - **File mới** trong `src/lib/`, `src/utils/`, `src/app/api/**`, `scripts/` ⇒ **phải** có `.test.ts`
   cùng thư mục. Component mới **có logic** (state / nhánh / handler) ⇒ **phải** có `.test.tsx`.
   Component thuần presentational (chỉ props → JSX, không nhánh) được miễn.
 - **Bug fix** ⇒ **phải** kèm test tái hiện bug, viết TRƯỚC khi sửa, và phải thấy nó ĐỎ trước rồi
   mới xanh (`superpowers:test-driven-development`). Không có test đỏ ⇒ chưa chứng minh được là bug.
-- **Mục tiêu coverage: 80%** cả 4 metric, đi lên theo ratchet (D-202). Floor trong
-  `vitest.config.ts` luôn phản ánh mức đã đạt thật (thang 70 → 72 → 75 → 78 → 80, đọc theo
-  **branches** — metric chặt nhất); `npm run test:coverage:ratchet` fail khi tụt dưới
-  `coverage-baseline.json`. **Không được hạ threshold để làm xanh CI** — thêm code thì thêm test.
+- **Coverage: floor cứng 90% cả 4 metric** trong `vitest.config.ts` là ngưỡng bắt buộc (phải
+  xanh). `coverage-baseline.json` (hiện ~95.6% branches) là **bank aspirational** — `npm run
+  test:coverage:ratchet` báo khi tụt dưới bank, nhưng từ D-234 **KHÔNG còn là cổng chặn merge
+  cho từng feature**: một feature đạt ~80% trên code mới là đủ, phần dôi được top-up sau. **Tuyệt
+  đối không hạ `coverage-baseline.json` để làm xanh** (bank chỉ đi lên khi có đợt test top-up thật
+  sự nâng số đo, không bao giờ re-bank xuống). Đọc theo **branches** — metric chặt nhất.
 - Thêm key `FEATURE_REGISTRY` ⇒ vẫn theo D-200: registry + seed + `features.names` ở **cả** vi & en.
 - **Test theo HÀNH VI, đủ mọi ROLE (bắt buộc, chuẩn ngành — D-213).** Bất kỳ đơn vị nào
   (route/component/lib) mà hành vi **rẽ theo vai trò** — `student` / `teacher` (owner) /
@@ -198,3 +204,13 @@ Trước khi kết thúc một phiên có thay đổi đáng kể (code/quyết 
    "tiết kiệm": KHÔNG lưu thứ code/git/Decision Log đã ghi; gộp vào memory sẵn có thay vì tạo trùng.
 
 Nói ngắn: **quyết định → Decision Log; trạng thái/định hướng phiên → MEMORY.md.** Đừng đóng phiên mà bỏ trống cả hai.
+
+## graphify
+
+This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
+
+Rules:
+- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
+- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
+- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
+- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
