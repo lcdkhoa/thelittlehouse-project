@@ -14,21 +14,29 @@ vi.mock("@/lib/auth", () => {
       this.name = "AuthError";
     }
   }
-  return { AuthError, requireAuth: vi.fn(), assertLearner: vi.fn() };
+  return { AuthError, requireAuth: vi.fn(), getAuthContext: vi.fn(), assertLearner: vi.fn() };
 });
 
 vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
 vi.mock("@/lib/entitlements", () => ({ getLimit: vi.fn() }));
+vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 
 import { POST } from "./route";
-import { AuthError, assertLearner, requireAuth } from "@/lib/auth";
+import { AuthError, assertLearner, getAuthContext } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { getLimit } from "@/lib/entitlements";
+import { verifyShareToken } from "@/lib/share-access";
 
-const mockedRequireAuth = vi.mocked(requireAuth);
+const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedAssertLearner = vi.mocked(assertLearner);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLimit = vi.mocked(getLimit);
+const mockedVerifyShareToken = vi.mocked(verifyShareToken);
+
+// A logged-in user by default; guest tests override to { user: null }.
+function asUser(user: unknown) {
+  mockedGetAuthContext.mockResolvedValue({ user } as never);
+}
 
 function makeReq(body?: unknown, search = ""): NextRequest {
   const url = `http://localhost/api/lessons/l1/quiz/start${search}`;
@@ -85,7 +93,7 @@ beforeEach(() => {
 
 describe("POST /api/lessons/[id]/quiz/start", () => {
   it("consumes an attempt and returns the served questions (answer key stripped)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(gate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
@@ -109,7 +117,7 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
   });
 
   it("429 when the teacher attempt cap is exhausted (D-226)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(gate as never);
     // Teacher capped this exam at 2 attempts; the learner has already used 2.
     prismaMock.quiz.findUnique.mockResolvedValue({ ...examQuiz, maxAttempts: 2 });
@@ -122,7 +130,7 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
   });
 
   it("allows a fresh start when maxAttempts is null despite many prior attempts (D-226)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(gate as never);
     prismaMock.quiz.findUnique.mockResolvedValue({ ...examQuiz, maxAttempts: null });
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
@@ -138,7 +146,7 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
   });
 
   it("403 when the learner is not enrolled", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(gate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
     prismaMock.enrollment.findUnique.mockResolvedValue(null);
@@ -150,7 +158,7 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
   });
 
   it("400 when the quiz has no exam settings", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(gate as never);
     prismaMock.quiz.findUnique.mockResolvedValue({
       ...examQuiz,
@@ -165,7 +173,7 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
   });
 
   it("404 when no quiz exists", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(gate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(null);
 
@@ -174,7 +182,7 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
   });
 
   it("maps an AuthError (teacher blocked by assertLearner) to 403", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-teach", role: "teacher" } as never);
+    asUser({ id: "u-teach", role: "teacher" });
     mockedAssertLearner.mockImplementation(() => {
       throw new AuthError(403, "Teachers cannot participate in courses as learners");
     });
@@ -239,7 +247,7 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
 
   async function startRich() {
     mockedAssertLearner.mockImplementation(() => {});
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(gate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(richQuiz);
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
@@ -333,7 +341,7 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
       ],
     };
     mockedAssertLearner.mockImplementation(() => {});
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue(gate as never);
     prismaMock.quiz.findUnique.mockResolvedValue(interactiveQuiz);
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
@@ -360,7 +368,7 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
 // and the teacher-role learner block (assertLearner) is skipped.
 describe("POST /api/lessons/[id]/quiz/start — preview (D-227)", () => {
   it("draws the served set for an owner preview without creating an attempt or requiring enrollment", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    asUser({ id: "u-teacher", role: "teacher" });
     mockedGetLessonGate.mockResolvedValue({ ...gate, isOwnerOrAdmin: true } as never);
     prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
 
@@ -381,7 +389,7 @@ describe("POST /api/lessons/[id]/quiz/start — preview (D-227)", () => {
 
   it("ignores ?preview=1 for a non-owner (student) — the real attempt path still runs", async () => {
     mockedAssertLearner.mockImplementation(() => {});
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLessonGate.mockResolvedValue({ ...gate, isOwnerOrAdmin: false } as never);
     prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
@@ -400,7 +408,7 @@ describe("POST /api/lessons/[id]/quiz/start — preview (D-227)", () => {
 describe("POST /api/lessons/[id]/quiz/start — gate & sparse-data branches", () => {
   beforeEach(() => {
     mockedAssertLearner.mockImplementation(() => {});
-    mockedRequireAuth.mockResolvedValue({ id: "u-stu", role: "student" } as never);
+    asUser({ id: "u-stu", role: "student" });
     mockedGetLimit.mockResolvedValue(3);
     prismaMock.quizAttempt.count.mockResolvedValue(0);
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
@@ -472,5 +480,40 @@ describe("POST /api/lessons/[id]/quiz/start — gate & sparse-data branches", ()
     expect(qs.qclass.data).toBeNull();
     expect(qs.qgroup.data.group).toBeTruthy();
     expect(qs.qchoice.options).toHaveLength(1);
+  });
+});
+
+// ─── Guest via share token (D-233) ───────────────────────────────────────────
+// An anonymous guest with a valid share token draws the exact student exam set
+// but persists NOTHING — like preview: no QuizAttempt, no enrollment/cap check,
+// and the learner guard is skipped (there is no user to block).
+describe("POST /api/lessons/[id]/quiz/start — guest (D-233)", () => {
+  it("guest with a valid share token draws questions without creating an attempt", async () => {
+    asUser(null);
+    mockedVerifyShareToken.mockResolvedValue(true);
+    // canView is false — the token grants access instead of visibility.
+    mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
+
+    const res = await POST(makeReq({}, "?share=tok"), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data.attemptId).toBeNull();
+    expect(body.data.questions).toHaveLength(examQuiz.questions.length);
+    expect(body.data.timeLimitSeconds).toBe(600);
+    expect(prismaMock.quizAttempt.create).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.findUnique).not.toHaveBeenCalled();
+    expect(mockedAssertLearner).not.toHaveBeenCalled();
+  });
+
+  it("anonymous with no valid token is unauthorized", async () => {
+    asUser(null);
+    mockedVerifyShareToken.mockResolvedValue(false);
+    mockedGetLessonGate.mockResolvedValue({ ...gate, canView: false } as never);
+
+    const res = await POST(makeReq({}, ""), params);
+    expect(res.status).toBe(401);
   });
 });
