@@ -16,6 +16,7 @@ import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HeadphonesIcon, ImageIcon, VideoIcon } from "@/components/icons";
 import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
+import MediaUploadDialog from "@/components/Media/MediaUploadDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -111,6 +112,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   // Detail drawer + its edit form + usage list.
   const [selected, setSelected] = useState<AssetRow | null>(null);
@@ -416,6 +418,14 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         </ModernAlert>
       ) : null}
 
+      <MediaUploadDialog
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onUploaded={() => void load()}
+        remainingBytes={Math.max(0, capBytes - usedBytes)}
+        isAdmin={isAdmin}
+      />
+
       <ModernPanel
         title={t("teach.media.listTitle")}
         count={total || undefined}
@@ -425,6 +435,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             spacing={1.5}
             sx={{ alignItems: "center" }}
           >
+            <ModernButton buttonVariant="primary" onClick={() => setUploadOpen(true)}>
+              {t("teach.media.uploadCta")}
+            </ModernButton>
             <ModernTextField
               size="small"
               kind="search"
