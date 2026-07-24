@@ -28,6 +28,10 @@ import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
+import JsonImportPreviewDialog, {
+  JSON_IMPORT_FILE_ERROR_CODES,
+  type JsonImportReportView,
+} from "@/components/quiz/JsonImportPreviewDialog";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import { DrawerSection, FieldLabel } from "@/components/ModernFormDrawer";
@@ -76,6 +80,13 @@ export default function BankManager() {
   const { openUpgrade } = useEntitlements();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [importing, setImporting] = useState(false);
+
+  // JSON import (D-248): phase 1 previews, phase 2 commits the same file.
+  const jsonInputRef = useRef<HTMLInputElement | null>(null);
+  const [jsonFile, setJsonFile] = useState<File | null>(null);
+  const [jsonReport, setJsonReport] = useState<
+    (JsonImportReportView & { bankUsed: number; bankLimit: number }) | null
+  >(null);
 
   const [rows, setRows] = useState<BankQuestion[]>([]);
   const [total, setTotal] = useState(0);
@@ -149,6 +160,56 @@ export default function BankManager() {
     } finally {
       setImporting(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
+  /** Translate a failed-response `error` string: a known code, else generic. */
+  const jsonErrorText = (code: unknown) =>
+    typeof code === "string" && JSON_IMPORT_FILE_ERROR_CODES.has(code)
+      ? t(`teach.quiz.importJson.err.${code}`)
+      : t("teach.quiz.importJson.error");
+
+  /** Phase 1: parse + gate on the server, show the preview. Writes nothing. */
+  const previewJson = async (file: File | null) => {
+    if (!file) return;
+    setImporting(true);
+    setError(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await fetch("/api/bank/questions/import-json", { method: "POST", body });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(jsonErrorText(json.error));
+      setJsonFile(file);
+      setJsonReport(json.data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  /** Phase 2: re-send the same file; the server re-parses and persists. */
+  const commitJson = async () => {
+    if (!jsonFile) return;
+    setImporting(true);
+    setError(null);
+    try {
+      const body = new FormData();
+      body.append("file", jsonFile);
+      body.append("commit", "true");
+      const res = await fetch("/api/bank/questions/import-json", { method: "POST", body });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(jsonErrorText(json.error));
+      snackbar.success(t("teach.quiz.importJson.success", { count: json.data.count }));
+      setJsonReport(null);
+      setJsonFile(null);
+      setPage(1);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -339,6 +400,28 @@ export default function BankManager() {
               onChange={(e) => importDocx(e.target.files?.[0] ?? null)}
             />
             <ModernButton
+              buttonVariant="secondary"
+              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
+              disabled={importing}
+              onClick={() =>
+                canImportDocx
+                  ? jsonInputRef.current?.click()
+                  : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
+              }
+            >
+              {t("teach.bank.importJson")}
+            </ModernButton>
+            <input
+              ref={jsonInputRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={(e) => {
+                void previewJson(e.target.files?.[0] ?? null);
+                e.target.value = ""; // allow re-selecting the same file
+              }}
+            />
+            <ModernButton
               buttonVariant="primary"
               startIcon={<PlusIcon size={18} />}
               onClick={openCreate}
@@ -456,6 +539,26 @@ export default function BankManager() {
       >
         <Typography variant="body2">{t("teach.bank.deleteConfirm")}</Typography>
       </ModernDialog>
+
+      <JsonImportPreviewDialog
+        open={jsonReport !== null}
+        fileName={jsonFile?.name ?? ""}
+        report={jsonReport}
+        note={
+          jsonReport
+            ? t("teach.quiz.importJson.bankUsage", {
+                used: jsonReport.bankUsed + jsonReport.validCount,
+                limit: jsonReport.bankLimit,
+              })
+            : undefined
+        }
+        busy={importing}
+        onCancel={() => {
+          setJsonReport(null);
+          setJsonFile(null);
+        }}
+        onConfirm={() => void commitJson()}
+      />
     </PageContainer>
   );
 }
