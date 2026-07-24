@@ -1980,20 +1980,45 @@ function OnboardingEmpty({ onAdd }: { onAdd: () => void }) {
                   <Box
                     component="span"
                     sx={{
-                      width: 18,
-                      height: 18,
+                      width: 24,
+                      height: 24,
                       borderRadius: "50%",
-                      bgcolor: "primary.main",
-                      color: "primary.contrastText",
-                      fontSize: 11,
-                      fontWeight: 700,
-                      display: "grid",
-                      placeItems: "center",
+                      bgcolor: (theme) => {
+                        const p = (theme.vars || theme).palette;
+                        const roles = [p.primary.main, p.info.main, p.warning.main, p.success.main];
+                        return roles[i % roles.length];
+                      },
+                      color: (theme) =>
+                        `${(theme.vars || theme).palette.primary.contrastText} !important`,
+                      fontSize: 12,
+                      fontWeight: 800,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      boxShadow: "0 1.5px 3px rgba(0,0,0,0.18)",
+                      lineHeight: 1,
                     }}
                   >
                     {i + 1}
                   </Box>
                 }
+                sx={{
+                  height: 34,
+                  px: 0.5,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  color: "text.primary",
+                  bgcolor: (theme) =>
+                    theme.palette.mode === "dark" ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.035)",
+                  border: "1px solid",
+                  borderColor: (theme) =>
+                    theme.palette.mode === "dark" ? "rgba(255,255,255,0.12)" : "rgba(0,0,0,0.08)",
+                  "& .MuiChip-icon": {
+                    ml: 0.5,
+                    mr: -0.25,
+                    color: "inherit",
+                  },
+                }}
               />
             ))}
           </Stack>
@@ -2076,7 +2101,7 @@ function CourseOutline({ course }: { course: SafeCourseDetail }) {
             ref={scrollRef}
             onScroll={updateOverflow}
             sx={(theme) => ({
-              maxHeight: "360px",
+              maxHeight: "320px",
               overflowY: "auto",
               pr: 0.5,
               // Scrollbar hidden by default, revealed on hover.
@@ -2302,9 +2327,7 @@ function VisibilitySelector({
                 border: "1.5px solid",
                 borderColor: active ? `${m.palette}.main` : "divider",
                 bgcolor: active ? `rgba(${p[m.palette].mainChannel} / 0.08)` : "transparent",
-                boxShadow: active
-                  ? `0 0 0 3px rgba(${p[m.palette].mainChannel} / 0.16)`
-                  : "none",
+                boxShadow: active ? `0 0 0 3px rgba(${p[m.palette].mainChannel} / 0.16)` : "none",
                 transition: "all .14s",
                 "&:hover": { borderColor: `${m.palette}.main` },
                 "&:focus-visible": {
