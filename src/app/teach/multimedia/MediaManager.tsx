@@ -362,7 +362,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     {
       key: "name",
       title: t("teach.media.colName"),
-      width: "50%",
+      width: "150px",
       renderFn: (r) => (
         <Stack sx={{ minWidth: 0 }}>
           <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
