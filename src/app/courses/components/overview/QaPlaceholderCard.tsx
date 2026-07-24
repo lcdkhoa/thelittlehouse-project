@@ -14,7 +14,7 @@ import { tokens } from "@/styles/color";
 export default function QaPlaceholderCard() {
   const { t } = useTranslation();
   return (
-    <Paper variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }}>
+    <Paper elevation={0} sx={{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }}>
       <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
         <HelpIcon size={22} sx={{ color: "text.secondary" }} />
         <Typography variant="h6" sx={{ fontSize: "1rem" }}>

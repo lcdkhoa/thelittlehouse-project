@@ -63,7 +63,9 @@ export default function CourseOverview({
         : null;
 
   return (
-    <PageContainer tier="content" sx={{ pt: 4 }}>
+    <>
+      <div className="gradient-background" />
+      <PageContainer tier="content" sx={{ pt: 4 }}>
       <ModernBreadcrumb
         items={[
           { label: t("common.home"), href: "/" },
@@ -216,116 +218,156 @@ export default function CourseOverview({
       {/* ─── Tabs + sidebar ─── */}
       <Grid container spacing={4} sx={{ mt: 3 }}>
         <Grid size={{ xs: 12, md: 8 }}>
-          <ModernTabs
-            value={tab}
-            onChange={setTab}
-            ariaLabel={t("courses.overview.tabsLabel")}
-            sx={{ mb: 3 }}
-            items={
-              [
-                { value: 0, label: t("courses.overview.tabs.about"), ...a11yProps(0) },
-                { value: 1, label: t("courses.overview.tabs.content"), ...a11yProps(1) },
-                hasSeries
-                  ? { value: 2, label: t("courses.overview.tabs.series"), ...a11yProps(2) }
-                  : null,
-              ].filter(Boolean) as ModernTabItem<number>[]
-            }
-          />
-
-          {tab === 0 ? (
-            <Stack
-              spacing={2}
-              role="tabpanel"
-              id="overview-tabpanel-0"
-              aria-labelledby="overview-tab-0"
+          {/* Single cohesive card: tabs header + tab content body */}
+          <Paper
+            elevation={0}
+            sx={{
+              borderRadius: `${tokens.radius.md}px`,
+              overflow: "hidden",
+            }}
+          >
+            {/* ─── Tab header on gradient strip ─── */}
+            <Box
+              sx={{
+                background: "var(--lh-hero-gradient)",
+                borderBottom: "1px solid",
+                borderBottomColor: "divider",
+                px: 1.5,
+                py: 0.75,
+              }}
             >
-              {course.outcomes.length > 0 ? (
-                <GroupCard label={t("courses.overview.outcomesTitle")}>
-                  <Grid container spacing={1.5}>
-                    {course.outcomes.map((outcome, i) => (
-                      <Grid key={i} size={{ xs: 12, sm: 6 }}>
-                        <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
-                          <CheckCircleIcon
-                            size={20}
-                            sx={{ color: "success.main", mt: 0.25, flexShrink: 0 }}
-                          />
-                          <Typography variant="body2">{outcome}</Typography>
-                        </Stack>
-                      </Grid>
-                    ))}
-                  </Grid>
-                </GroupCard>
-              ) : null}
-
-              <GroupCard label={t("courses.overview.aboutTitle")}>
-                <Typography variant="body1" sx={{ whiteSpace: "pre-line" }}>
-                  {course.description || course.excerpt}
-                </Typography>
-              </GroupCard>
-
-              {course.tags.length > 0 ? (
-                <GroupCard label={t("courses.overview.tagsTitle")}>
-                  <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
-                    {course.tags.map((tag) => (
-                      <ModernChip key={tag} tone="neutral" label={tag} />
-                    ))}
-                  </Stack>
-                </GroupCard>
-              ) : null}
-
-              <GroupCard label={t("courses.overview.detailsTitle")}>
-                <Stack spacing={1}>
-                  <DetailRow
-                    label={t("courses.overview.details.level")}
-                    value={levelLabel(course.level)}
-                  />
-                  {course.category ? (
-                    <DetailRow
-                      label={t("courses.overview.details.category")}
-                      value={resolveLocale(course.category.name, locale)}
-                    />
-                  ) : null}
-                  <DetailRow
-                    label={t("courses.overview.details.language")}
-                    value={t("courses.overview.details.languageValue")}
-                  />
-                  <DetailRow
-                    label={t("courses.overview.details.updated")}
-                    value={new Date(course.updatedAt).toLocaleDateString(
-                      locale === "vi" ? "vi-VN" : "en-US",
-                      { year: "numeric", month: "long", day: "numeric" },
-                    )}
-                  />
-                </Stack>
-              </GroupCard>
-            </Stack>
-          ) : null}
-
-          {tab === 1 ? (
-            <Box role="tabpanel" id="overview-tabpanel-1" aria-labelledby="overview-tab-1">
-              <SyllabusAccordion modules={data.modules} />
-            </Box>
-          ) : null}
-
-          {tab === 2 && hasSeries ? (
-            <Box role="tabpanel" id="overview-tabpanel-2" aria-labelledby="overview-tab-2">
-              <SeriesCoursesTab
-                series={series!}
-                currentCourseId={course.id}
-                levelLabel={levelLabel}
+              <ModernTabs
+                value={tab}
+                onChange={setTab}
+                fullWidth
+                ariaLabel={t("courses.overview.tabsLabel")}
+                sx={{
+                  border: 0,
+                  backgroundColor: "transparent",
+                }}
+                items={
+                  [
+                    { value: 0, label: t("courses.overview.tabs.about"), ...a11yProps(0) },
+                    { value: 1, label: t("courses.overview.tabs.content"), ...a11yProps(1) },
+                    hasSeries
+                      ? { value: 2, label: t("courses.overview.tabs.series"), ...a11yProps(2) }
+                      : null,
+                  ].filter(Boolean) as ModernTabItem<number>[]
+                }
               />
             </Box>
-          ) : null}
+
+            {/* ─── Tab panels ─── */}
+            <Box sx={{ px: 3, py: 2.5 }}>
+              {tab === 0 ? (
+                <Stack
+                  spacing={2.5}
+                  role="tabpanel"
+                  id="overview-tabpanel-0"
+                  aria-labelledby="overview-tab-0"
+                >
+                  <Typography variant="body1" sx={{ whiteSpace: "pre-line", lineHeight: 1.85 }}>
+                    {course.description || course.excerpt}
+                  </Typography>
+
+                  {course.outcomes.length > 0 ? (
+                    <GroupCard label={t("courses.overview.outcomesTitle")}>
+                      <Grid container spacing={1.5}>
+                        {course.outcomes.map((outcome, i) => (
+                          <Grid key={i} size={{ xs: 12, sm: 6 }}>
+                            <Stack direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+                              <CheckCircleIcon
+                                size={20}
+                                sx={{ color: "success.main", mt: 0.25, flexShrink: 0 }}
+                              />
+                              <Typography variant="body2">{outcome}</Typography>
+                            </Stack>
+                          </Grid>
+                        ))}
+                      </Grid>
+                    </GroupCard>
+                  ) : null}
+
+                  {course.tags.length > 0 ? (
+                    <GroupCard label={t("courses.overview.tagsTitle")}>
+                      <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
+                        {course.tags.map((tag) => (
+                          <ModernChip key={tag} tone="neutral" label={tag} />
+                        ))}
+                      </Stack>
+                    </GroupCard>
+                  ) : null}
+                </Stack>
+              ) : null}
+
+              {tab === 1 ? (
+                <Box role="tabpanel" id="overview-tabpanel-1" aria-labelledby="overview-tab-1">
+                  <SyllabusAccordion modules={data.modules} />
+                </Box>
+              ) : null}
+
+              {tab === 2 && hasSeries ? (
+                <Box role="tabpanel" id="overview-tabpanel-2" aria-labelledby="overview-tab-2">
+                  <SeriesCoursesTab
+                    series={series!}
+                    currentCourseId={course.id}
+                    levelLabel={levelLabel}
+                  />
+                </Box>
+              ) : null}
+            </Box>
+          </Paper>
         </Grid>
 
+        {/* ─── Sidebar: instructor + Q&A + details ─── */}
         <Grid size={{ xs: 12, md: 4 }}>
           <Stack spacing={2.5}>
             {instructor ? <InstructorCard instructor={instructor} /> : null}
             <QaPlaceholderCard />
+
+            {/* ─── Course details (moved from About tab) ─── */}
+            <Paper elevation={0} sx={{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }}>
+              <Typography
+                sx={{
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  letterSpacing: "0.1em",
+                  textTransform: "uppercase",
+                  color: "primary.main",
+                  mb: 1.5,
+                }}
+              >
+                {t("courses.overview.detailsTitle")}
+              </Typography>
+              <Stack spacing={1} sx={{ "& hr": { my: 0.5 } }}>
+                <DetailRow
+                  label={t("courses.overview.details.level")}
+                  value={levelLabel(course.level)}
+                />
+                {course.category ? (
+                  <DetailRow
+                    label={t("courses.overview.details.category")}
+                    value={resolveLocale(course.category.name, locale)}
+                  />
+                ) : null}
+                <DetailRow
+                  label={t("courses.overview.details.language")}
+                  value={t("courses.overview.details.languageValue")}
+                />
+                <DetailRow
+                  label={t("courses.overview.details.updated")}
+                  value={new Date(course.updatedAt).toLocaleDateString(
+                    locale === "vi" ? "vi-VN" : "en-US",
+                    { year: "numeric", month: "long", day: "numeric" },
+                  )}
+                />
+              </Stack>
+            </Paper>
           </Stack>
         </Grid>
       </Grid>
     </PageContainer>
+    </>
   );
 }
 

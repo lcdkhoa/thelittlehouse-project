@@ -17,7 +17,7 @@ export default function InstructorCard({
 }) {
   const { t } = useTranslation();
   return (
-    <Paper variant="outlined" sx={{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }}>
+    <Paper elevation={0} sx={{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }}>
       <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: 0.6 }}>
         {t("courses.overview.instructorTitle")}
       </Typography>
