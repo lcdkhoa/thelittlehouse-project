@@ -9,6 +9,11 @@ import ModernSnackbar from "@/components/ModernSnackbar";
 import ModernTextField from "@/components/ModernTextField";
 import { ExternalLinkIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
+import {
+  PLAYER_CARD_RADIUS_PX,
+  PLAYER_CARD_RADIUS_XS_PX,
+  PLAYER_GUTTER,
+} from "@/lib/course-settings";
 import NoteCard from "./NoteCard";
 import type { LessonNoteDto } from "./useLessonNotes";
 
@@ -19,7 +24,8 @@ interface CourseNoteDto extends LessonNoteDto {
 /**
  * Course-wide "My notes" pane (D-145, `?view=notes`): every note/highlight the
  * learner took in this course, grouped by lesson with a lesson filter, inline
- * edit/delete, and a jump-to-lesson link. Mirrors the MyGrades pane shell.
+ * edit/delete, and a jump-to-lesson link. Renders as a floating card on the
+ * player ground, matching the lesson + rail cards (D-240).
  */
 export default function CourseNotes({
   courseId,
@@ -103,7 +109,22 @@ export default function CourseNotes({
 
   return (
     <Box sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-      <Box sx={{ maxWidth: 760, mx: "auto", p: { xs: 3, md: 6 } }}>
+      <Box
+        sx={{
+          maxWidth: 760,
+          mx: "auto",
+          my: { xs: 2, md: PLAYER_GUTTER },
+          p: { xs: 3, md: 6 },
+          // Floating card on the player ground, matching the lesson + rail cards.
+          bgcolor: "background.paper",
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: {
+            xs: `${PLAYER_CARD_RADIUS_XS_PX}px`,
+            md: `${PLAYER_CARD_RADIUS_PX}px`,
+          },
+        }}
+      >
         <Typography
           component="p"
           sx={{

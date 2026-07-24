@@ -14,7 +14,6 @@ import { readLessonContent } from "@/utils/lesson-content";
 import GuestAwareProgressBar from "../../components/GuestAwareProgressBar";
 import GuestAwareRail from "../../components/GuestAwareRail";
 import LessonPane from "../../components/LessonPane";
-import MyGrades from "../../components/MyGrades";
 import CourseNotes from "../../components/notes/CourseNotes";
 import { resolvePlayerChrome } from "../../components/player-chrome";
 import PlayerShell from "../../components/PlayerShell";
@@ -60,10 +59,8 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   // button. Learning activity is not persisted. Honored only for owner/admin so
   // students can't append ?preview=1 to dodge their own progress tracking.
   const preview = sp.preview === "1" && data.isOwnerOrAdmin;
-  // Student "My grades" pane (see Phase 11). Shown to authenticated, non-preview
+  // Course-wide "My notes" pane (D-145): shown to authenticated, non-preview
   // learners in place of the lesson pane; the rail keeps the course structure.
-  const showGrades = sp.view === "grades" && Boolean(user) && !preview;
-  // Course-wide "My notes" pane (D-145) — same audience as grades.
   const showNotes = sp.view === "notes" && Boolean(user) && !preview;
 
   // Flatten lessons in display order to drive selection + prev/next nav.
@@ -140,7 +137,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
         rail={
           <GuestAwareRail
             modules={data.modules}
-            currentLessonId={showGrades || showNotes ? null : (current?.lesson.id ?? null)}
+            currentLessonId={showNotes ? null : (current?.lesson.id ?? null)}
             courseSlug={slug}
             courseTitle={data.course.title}
             preview={preview}
@@ -149,9 +146,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
           />
         }
         pane={
-          showGrades ? (
-            <MyGrades courseId={data.course.id} />
-          ) : showNotes ? (
+          showNotes ? (
             <CourseNotes courseId={data.course.id} courseSlug={slug} />
           ) : (
             <LessonPane

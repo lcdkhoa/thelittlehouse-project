@@ -47,14 +47,11 @@ describe("PlayerRail", () => {
     expect(screen.getByText(/no content yet/i)).toBeInTheDocument();
   });
 
-  it("shows the My grades / My notes entries only when their flags are set", () => {
+  it("shows the My notes entry only when its flag is set", () => {
     const { rerender } = renderWithProviders(<PlayerRail {...baseProps} />);
-    expect(screen.queryByText("My grades")).not.toBeInTheDocument();
     expect(screen.queryByText("My notes")).not.toBeInTheDocument();
 
-    rerender(<PlayerRail {...baseProps} showGrades showNotes />);
-    const gradesLink = screen.getByText("My grades").closest("a");
-    expect(gradesLink).toHaveAttribute("href", "/courses/course-1/learn?view=grades");
+    rerender(<PlayerRail {...baseProps} showNotes />);
     const notesLink = screen.getByText("My notes").closest("a");
     expect(notesLink).toHaveAttribute("href", "/courses/course-1/learn?view=notes");
   });
@@ -217,15 +214,11 @@ describe("PlayerRail", () => {
     expect(screen.getByText("Module B")).toBeInTheDocument();
   });
 
-  it("bolds and highlights the My grades / My notes entries when they are the active view", () => {
-    renderWithProviders(
-      <PlayerRail {...baseProps} showGrades gradesActive showNotes notesActive />,
-    );
-    const gradesText = screen.getByText("My grades");
+  it("bolds and highlights the My notes entry when it is the active view", () => {
+    renderWithProviders(<PlayerRail {...baseProps} showNotes notesActive />);
     const notesText = screen.getByText("My notes");
-    // Active entries render with fontWeight 700 vs the 500 default — assert the
-    // observable style distinction rather than internal state.
-    expect(gradesText).toHaveStyle({ fontWeight: "700" });
+    // The active entry renders with fontWeight 700 vs the 500 default — assert
+    // the observable style distinction rather than internal state.
     expect(notesText).toHaveStyle({ fontWeight: "700" });
   });
 

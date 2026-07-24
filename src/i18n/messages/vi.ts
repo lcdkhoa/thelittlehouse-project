@@ -1201,14 +1201,6 @@ export const vi = {
       returnedTitle: "Cần chỉnh sửa",
       returnedNote: "Giáo viên đã trả lại bài, vui lòng chỉnh sửa và nộp lại.",
     },
-    grades: {
-      title: "Điểm của tôi",
-      subtitle: "Tổng hợp điểm trắc nghiệm và bài tập trong khóa học.",
-      empty: "Khóa học này chưa có mục nào tính điểm.",
-      average: "Trung bình",
-      notGraded: "Chưa chấm",
-      notDone: "Chưa làm",
-    },
     notes: {
       title: "Ghi chú của tôi",
       subtitle: "Toàn bộ ghi chú và phần đánh dấu của bạn trong khóa học.",

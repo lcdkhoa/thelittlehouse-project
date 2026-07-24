@@ -1212,14 +1212,6 @@ export const en: Messages = {
       returnedTitle: "Needs revision",
       returnedNote: "Your teacher returned this for revision — edit and resubmit.",
     },
-    grades: {
-      title: "My grades",
-      subtitle: "Your quiz and assignment scores in this course.",
-      empty: "This course has no graded items yet.",
-      average: "Average",
-      notGraded: "Not graded",
-      notDone: "Not done",
-    },
     notes: {
       title: "My notes",
       subtitle: "All your notes and highlights in this course.",

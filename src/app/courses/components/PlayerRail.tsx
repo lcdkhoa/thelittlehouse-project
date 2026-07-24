@@ -11,7 +11,6 @@ import {
   CheckCircleIcon,
   ChevronIcon,
   CircleIcon,
-  ClipboardCheckIcon,
   KeyIcon,
   LockIcon,
   PencilIcon,
@@ -36,8 +35,6 @@ export default function PlayerRail({
   courseTitle,
   preview = false,
   guestShareToken,
-  showGrades = false,
-  gradesActive = false,
   showNotes = false,
   notesActive = false,
   backHref = "/courses",
@@ -50,10 +47,7 @@ export default function PlayerRail({
   preview?: boolean;
   /** Guest share token (D-233) — kept on every lesson link so nav stays authorized. */
   guestShareToken?: string;
-  /** Show the "My grades" entry (authenticated, non-preview learners). */
-  showGrades?: boolean;
-  gradesActive?: boolean;
-  /** Show the "My notes" entry (D-145 — same audience as grades). */
+  /** Show the "My notes" entry (D-145 — authenticated, non-preview learners). */
   showNotes?: boolean;
   notesActive?: boolean;
   /** Where the top "back" arrow goes. Defaults to the course catalog. */
@@ -91,33 +85,7 @@ export default function PlayerRail({
       ? t("courses.player.backToCourses")
       : t("courses.player.backToCourseHome"));
 
-  // Grades / notes nav entries, rendered above the module tree.
-  const gradesEntry = showGrades ? (
-    <Box
-      component={Link}
-      href={`/courses/${courseSlug}/learn?view=grades`}
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 1.25,
-        mx: 1.5,
-        mb: 1,
-        px: 1,
-        py: 1,
-        borderRadius: 1.5,
-        textDecoration: "none",
-        color: gradesActive ? "primary.main" : "text.primary",
-        bgcolor: gradesActive ? "action.selected" : "transparent",
-        "&:hover": { bgcolor: "action.hover" },
-      }}
-    >
-      <RailIconTile icon={<ClipboardCheckIcon size={18} />} palette="warning" />
-      <Typography variant="body2" sx={{ fontWeight: gradesActive ? 700 : 500 }}>
-        {t("courses.grades.title")}
-      </Typography>
-    </Box>
-  ) : null;
-
+  // "My notes" nav entry, rendered above the module tree.
   const notesEntry = showNotes ? (
     <Box
       component={Link}
@@ -184,7 +152,6 @@ export default function PlayerRail({
         {courseTitle}
       </Typography>
 
-      {gradesEntry}
       {notesEntry}
 
       {modules.map((mod, i) => {
