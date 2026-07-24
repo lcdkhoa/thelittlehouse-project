@@ -4,6 +4,8 @@
  * and the client settings context — keep it free of server-only imports.
  */
 
+import type { Theme } from "@mui/material/styles";
+
 export interface CourseSettings {
   bgType: "none" | "color" | "image";
   bgColor: string | null;
@@ -44,16 +46,62 @@ export function courseDefaultsFromOwner(owner: CourseSettings): CourseSettings {
 }
 
 /**
- * Reading-content max width (px) per `contentWidth` choice. This is the *inner
- * reading measure* — the lesson card itself now fills the pane, and this caps
- * the text/media block centered inside it (D-242). `comfortable` sits at a
- * classic ~70-char measure for readability.
+ * Reading-content max width (px) per `contentWidth` choice — the *inner reading
+ * measure* centered inside the full-width lesson card (D-242). Responsive since
+ * D-243: this is the **base** (HD / laptop, ≤~1440px); the two maps below widen
+ * it in steps so the column doesn't look cramped on large 1900px displays.
  */
 export const CONTENT_WIDTH_PX: Record<CourseSettings["contentWidth"], number> = {
-  narrow: 640,
+  narrow: 620,
   comfortable: 720,
-  wide: 1040,
+  wide: 820,
 };
+/** Wider step from ≥1440px. */
+export const CONTENT_WIDTH_LG_PX: Record<CourseSettings["contentWidth"], number> = {
+  narrow: 700,
+  comfortable: 880,
+  wide: 1000,
+};
+/** Widest step from ≥1750px. */
+export const CONTENT_WIDTH_XL_PX: Record<CourseSettings["contentWidth"], number> = {
+  narrow: 820,
+  comfortable: 1040,
+  wide: 1240,
+};
+
+/**
+ * Responsive reading-measure sx (D-243). Applied to the centered text/media
+ * block inside the (full-width) lesson card so it grows in steps with the
+ * viewport instead of staying pinned at the HD width. Raw `min-width` media
+ * queries (not MUI breakpoints) so HD 1366 keeps the base and only genuinely
+ * wide screens widen.
+ */
+export function contentWidthSx(w: CourseSettings["contentWidth"]) {
+  return {
+    maxWidth: CONTENT_WIDTH_PX[w],
+    "@media (min-width:1440px)": { maxWidth: CONTENT_WIDTH_LG_PX[w] },
+    "@media (min-width:1750px)": { maxWidth: CONTENT_WIDTH_XL_PX[w] },
+  };
+}
+
+/**
+ * Scrollbar that stays hidden until its container is hovered (D-243), to keep
+ * the player calm. `scrollbar-gutter: stable` reserves the track width so
+ * content never shifts when the bar fades in. Firefox uses `scrollbar-color`;
+ * WebKit uses the pseudo-elements.
+ */
+export function hoverScrollbarSx(theme: Theme) {
+  const divider = (theme.vars ?? theme).palette.divider;
+  return {
+    scrollbarGutter: "stable",
+    scrollbarWidth: "thin" as const,
+    scrollbarColor: "transparent transparent",
+    "&:hover": { scrollbarColor: `${divider} transparent` },
+    "&::-webkit-scrollbar": { width: 8 },
+    "&::-webkit-scrollbar-thumb": { backgroundColor: "transparent", borderRadius: 8 },
+    "&:hover::-webkit-scrollbar-thumb": { backgroundColor: divider },
+  };
+}
 
 /**
  * Course-player surface treatment: the left rail, lesson content, and right

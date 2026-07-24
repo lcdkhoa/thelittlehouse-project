@@ -151,39 +151,22 @@ describe("LessonPane — background + floating card branches", () => {
     vi.restoreAllMocks();
   });
 
-  // A teacher's custom content background is now the GROUND behind the floating
-  // lesson card (D-152 re-skin), not a style on the scroll box.
-  function groundOf(container: HTMLElement) {
-    return container.querySelector('[data-testid="lesson-ground"]') as HTMLElement;
-  }
+  // The custom content background moved to the player ground (PlayerShell body
+  // row, D-243) so it sits behind rail + content + notes — it's asserted in
+  // PlayerShell.test now; LessonPane's own ground no longer carries it. The card
+  // treatment is still asserted here.
   function cardOf(container: HTMLElement) {
     return container.querySelector('[data-testid="lesson-card"]') as HTMLElement;
   }
 
-  it("grounds the pane with a solid color when bgType is color with a color set", () => {
+  it("no longer paints the custom background on its own ground (moved to the shell, D-243)", () => {
     const { container } = renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
       { ...DEFAULT_COURSE_SETTINGS, bgType: "color", bgColor: "rgb(10, 20, 30)" },
     );
-    expect(getComputedStyle(groundOf(container)).backgroundColor).toBe("rgb(10, 20, 30)");
-  });
-
-  it("uses no ground background when bgType is color but bgColor is unset", () => {
-    const { container } = renderPane(
-      <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
-      { ...DEFAULT_COURSE_SETTINGS, bgType: "color", bgColor: null },
-    );
-    expect(getComputedStyle(groundOf(container)).backgroundImage).toBe("none");
-  });
-
-  it("grounds the pane with the image when bgType is image with an image set", () => {
-    const { container } = renderPane(
-      <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
-      { ...DEFAULT_COURSE_SETTINGS, bgType: "image", bgImage: "https://cdn.example.com/bg.jpg" },
-    );
-    expect(getComputedStyle(groundOf(container)).backgroundImage).toContain(
-      "https://cdn.example.com/bg.jpg",
-    );
+    const ground = container.querySelector('[data-testid="lesson-ground"]') as HTMLElement;
+    // The pane's ground is transparent now — the shell paints the background.
+    expect(getComputedStyle(ground).backgroundColor).not.toBe("rgb(10, 20, 30)");
   });
 
   it("always wraps the lesson in a shadowless card, even with no background set", () => {

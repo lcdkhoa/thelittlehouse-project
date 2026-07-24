@@ -23,7 +23,8 @@ import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import {
-  CONTENT_WIDTH_PX,
+  contentWidthSx,
+  hoverScrollbarSx,
   PLAYER_CARD_RADIUS_PX,
   PLAYER_CARD_RADIUS_XS_PX,
   PLAYER_GUTTER,
@@ -99,23 +100,10 @@ export default function LessonPane({
       : "/login";
   const signupHref = loginHref.replace("/login", "/signup");
 
-  // Per-course viewing prefs → background, reading width + font scale.
-  const contentMaxWidth = CONTENT_WIDTH_PX[settings.contentWidth];
-  // A teacher's custom content background (D-152) is now the GROUND that the
-  // floating lesson card sits on — color/image sits behind the card, not under
-  // the text. Default is empty so the neutral player ground (PlayerShell) shows
-  // through. The card itself is always paper (see the return below).
-  const groundSx =
-    settings.bgType === "color" && settings.bgColor
-      ? { bgcolor: settings.bgColor }
-      : settings.bgType === "image" && settings.bgImage
-        ? {
-            backgroundImage: `url(${settings.bgImage})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            backgroundAttachment: "fixed",
-          }
-        : {};
+  // Per-course viewing prefs → reading width + font scale. The custom content
+  // background (D-152) now grounds the WHOLE player wrapper (rail + content +
+  // notes), applied in PlayerShell (D-243) — not this pane.
+  const contentMeasureSx = contentWidthSx(settings.contentWidth);
 
   // ── Completion criteria gating (client-tracked for reading/video) ──
   // Hooks must run before the early return, so read config defensively.
@@ -303,11 +291,9 @@ export default function LessonPane({
         minHeight: 0,
         display: "flex",
         flexDirection: "row",
-        // Gap to the right notes rail; the outer padding + neutral ground come
-        // from PlayerShell's body row. A custom content background (D-152)
-        // grounds only this pane, behind the floating card.
+        // Gap to the right notes rail; the outer padding + ground (incl. any
+        // custom background, D-243) come from PlayerShell's body row.
         gap: { xs: 0, md: PLAYER_GUTTER },
-        ...groundSx,
       }}
     >
       {/* The whole lesson — scrollable content + pinned prev/next footer — is one
@@ -348,7 +334,7 @@ export default function LessonPane({
             py: { xs: 2, md: 2.5 },
           }}
         >
-          <Box sx={{ maxWidth: contentMaxWidth, mx: "auto", width: "100%" }}>
+          <Box sx={{ ...contentMeasureSx, mx: "auto", width: "100%" }}>
             <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
               <LessonTypeIcon
                 type={lesson.type as LessonType}
@@ -388,22 +374,21 @@ export default function LessonPane({
         ref={scrollRef}
         data-testid="lesson-scroll"
         onScroll={handleScroll}
-        sx={{
+        sx={(theme) => ({
           flex: 1,
           minHeight: 0,
           overflowY: "auto",
-          scrollbarGutter: "stable",
-          "&::-webkit-scrollbar": { width: 8 },
-          "&::-webkit-scrollbar-thumb": { backgroundColor: "divider", borderRadius: 8 },
-        }}
+          // Hover-only scrollbar, reserved gutter so nothing shifts (D-243).
+          ...hoverScrollbarSx(theme),
+        })}
       >
         <Box
           sx={{
             p: { xs: 3, md: 6 },
-            // The reading measure is applied here (the card itself is full-width,
-            // D-242); the block is centered so text + media sit in a comfortable
-            // column with no empty ground either side.
-            maxWidth: contentMaxWidth,
+            // The responsive reading measure is applied here (the card itself is
+            // full-width, D-242/243); the block is centered so text + media sit
+            // in a comfortable column that grows on large screens.
+            ...contentMeasureSx,
             mx: "auto",
             width: "100%",
             // Reading comfort: scale the whole content block.
@@ -517,9 +502,9 @@ export default function LessonPane({
           ) : (
             <>
               {showRequirement ? (
-                <RequirementHint
-                  text={t(`courses.actions.${requirement.key}`, requirement.params)}
-                />
+                <ModernAlert severity="info" sx={{ mb: 2.5 }}>
+                  {t(`courses.actions.${requirement.key}`, requirement.params)}
+                </ModernAlert>
               ) : null}
               <LessonBody
                 type={lesson.type}
@@ -1089,39 +1074,6 @@ function LockedTile({ icon }: { icon: React.ReactNode }) {
       }}
     >
       {icon}
-    </Box>
-  );
-}
-
-/** Completion requirement banner shown above the player so it's clear up front. */
-function RequirementHint({ text }: { text: string }) {
-  return (
-    <Box
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 1,
-        px: 2,
-        py: 1.25,
-        mb: 2.5,
-        borderRadius: "12px",
-        border: "1px solid",
-        borderColor: (theme) => {
-          /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
-          const p = (theme.vars || theme).palette;
-          return `rgba(${p.primary.mainChannel} / 0.2)`;
-        },
-        bgcolor: (theme) => {
-          /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
-          const p = (theme.vars || theme).palette;
-          return `rgba(${p.primary.mainChannel} / 0.06)`;
-        },
-      }}
-    >
-      <LockIcon size={20} sx={{ color: "primary.main", flexShrink: 0 }} />
-      <Typography variant="body2" sx={{ color: "text.secondary" }}>
-        {text}
-      </Typography>
     </Box>
   );
 }

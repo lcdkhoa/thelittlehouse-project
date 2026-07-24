@@ -18,7 +18,7 @@ import {
 import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
-import { PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
+import { hoverScrollbarSx, PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 import { tokens } from "@/styles/color";
 import type { PlayerModule } from "@/utils/get-course-player";
 
@@ -172,15 +172,14 @@ export default function PlayerRail({
           (scrollbar-gutter) keeps it clear of the card's rounded corner. */}
       <Box
         data-testid="rail-scroll"
-        sx={{
+        sx={(theme) => ({
           flex: 1,
           minHeight: 0,
           overflowY: "auto",
           py: 1.5,
-          scrollbarGutter: "stable",
-          "&::-webkit-scrollbar": { width: 8 },
-          "&::-webkit-scrollbar-thumb": { backgroundColor: "divider", borderRadius: 8 },
-        }}
+          // Hover-only scrollbar, reserved gutter so nothing shifts (D-243).
+          ...hoverScrollbarSx(theme),
+        })}
       >
       {notesEntry}
 

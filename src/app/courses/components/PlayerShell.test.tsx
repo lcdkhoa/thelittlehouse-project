@@ -185,6 +185,39 @@ describe("PlayerShell", () => {
   });
 });
 
+describe("PlayerShell — custom background scope (D-243)", () => {
+  it("paints a custom color on the whole player ground, behind rail + pane", () => {
+    renderWithProviders(
+      <PlayerShell
+        {...baseProps}
+        initialSettings={{ ...settings, bgType: "color", bgColor: "rgb(10, 20, 30)" }}
+      />,
+    );
+    const ground = screen.getByTestId("player-ground");
+    expect(getComputedStyle(ground).backgroundColor).toBe("rgb(10, 20, 30)");
+    // The ground wraps BOTH the rail and the pane — not just the content pane.
+    expect(ground).toContainElement(screen.getByText("rail-slot"));
+    expect(ground).toContainElement(screen.getByText("pane-slot"));
+  });
+
+  it("paints a custom image on the whole player ground", () => {
+    renderWithProviders(
+      <PlayerShell
+        {...baseProps}
+        initialSettings={{ ...settings, bgType: "image", bgImage: "https://cdn.example.com/bg.jpg" }}
+      />,
+    );
+    expect(getComputedStyle(screen.getByTestId("player-ground")).backgroundImage).toContain(
+      "https://cdn.example.com/bg.jpg",
+    );
+  });
+
+  it("uses the neutral ground (no custom image) when bgType is none", () => {
+    renderWithProviders(<PlayerShell {...baseProps} />);
+    expect(getComputedStyle(screen.getByTestId("player-ground")).backgroundImage).toBe("none");
+  });
+});
+
 describe("PlayerShell — quiz countdown chip", () => {
   function TimerStarter({ minutes }: { minutes: number }) {
     const { initTimer, startTimer, lessonId } = useQuizTimer();

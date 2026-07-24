@@ -207,6 +207,22 @@ function Chrome({
     ? (courseAccentCssVars(accentKey) as React.CSSProperties)
     : undefined;
 
+  // A teacher's custom content background (D-152) now grounds the WHOLE player
+  // body — behind the rail, the lesson card AND the notes rail (D-243) — not
+  // just the content pane. The three cards stay paper and float on top. Empty
+  // when unset, so the neutral `background.body` ground shows through.
+  const groundSx =
+    settings.bgType === "color" && settings.bgColor
+      ? { bgcolor: settings.bgColor }
+      : settings.bgType === "image" && settings.bgImage
+        ? {
+            backgroundImage: `url(${settings.bgImage})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            backgroundAttachment: "fixed",
+          }
+        : {};
+
   // Quiz countdown chip (+ milestone toast). Rendered in the top bar, and in
   // the floating cluster while focus mode hides the bar — a running countdown
   // must never disappear.
@@ -416,15 +432,18 @@ function Chrome({
 
         {/* Content: rail (desktop, unless focus mode) + lesson pane. On mobile the
             rail moves into the drawer below, so the pane gets the full width.
-            This row is the neutral "ground" the rail + lesson cards float on
-            (Coursera-style); padding insets the cards and the gap separates them. */}
+            This row is the "ground" the rail + lesson + notes cards float on
+            (Coursera-style); padding insets the cards and the gap separates them.
+            A teacher's custom background (D-243) paints this whole ground. */}
         <Box
+          data-testid="player-ground"
           sx={{
             flex: 1,
             minHeight: 0,
             display: "flex",
             flexDirection: "row",
             bgcolor: "background.body",
+            ...groundSx,
             gap: { xs: 0, md: PLAYER_GUTTER },
             p: { xs: 1, md: PLAYER_GUTTER },
           }}
