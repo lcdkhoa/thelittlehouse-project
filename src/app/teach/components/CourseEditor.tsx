@@ -1306,6 +1306,16 @@ export default function CourseEditor({
         <Typography variant="body2">{t("teach.confirmLeave.message")}</Typography>
       </ModernDialog>
 
+      {/* ── Builder header ── */}
+      <Box sx={{ mb: 2 }}>
+        <Typography variant="h5">{t("teach.builder.heading")}</Typography>
+        {course.modules.length > 0 ? (
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            {t("teach.builder.hint")}
+          </Typography>
+        ) : null}
+      </Box>
+
       {/* ── Builder: content (left) + reference aside (right) ── */}
       <Box
         sx={{
@@ -1316,30 +1326,6 @@ export default function CourseEditor({
         }}
       >
         <Box sx={{ minWidth: 0, pr: { md: 3 } }}>
-          {/* ── Modules ── */}
-          <Typography variant="h5">{t("teach.builder.heading")}</Typography>
-          {course.modules.length > 0 ? (
-            <Stack
-              direction="row"
-              sx={{ alignItems: "center", justifyContent: "space-between", gap: 2, mb: 2 }}
-            >
-              <Typography variant="body2" color="text.secondary">
-                {t("teach.builder.hint")}
-              </Typography>
-              <ModernButton
-                buttonVariant="ghost"
-                size="small"
-                startIcon={<PlusIcon size={16} />}
-                sx={{ flexShrink: 0 }}
-                onClick={() =>
-                  setModuleDialog({ mode: "create", data: { sortOrder: course.modules.length } })
-                }
-              >
-                {t("teach.module.add")}
-              </ModernButton>
-            </Stack>
-          ) : null}
-
           {course.modules.length === 0 ? (
             <OnboardingEmpty
               onAdd={() => setModuleDialog({ mode: "create", data: { sortOrder: 0 } })}
@@ -2190,10 +2176,6 @@ function BuilderAside({ course }: { course: SafeCourseDetail }) {
         position: { md: "sticky" },
         top: { md: 24 },
         alignSelf: "start",
-        // Push the rail down so its top lines up with the first module card
-        // (past the "Course content" heading + hint, which only show when there
-        // are modules). Keeps the two columns visually balanced.
-        mt: { md: course.modules.length > 0 ? "76px" : 0 },
         display: "flex",
         flexDirection: "column",
         gap: 2.5,

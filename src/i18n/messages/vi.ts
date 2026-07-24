@@ -1455,7 +1455,7 @@ export const vi = {
       },
     },
     builder: {
-      eyebrow: "Trình kiến tạo",
+      eyebrow: "Trình soạn bài giảng",
       heading: "Nội dung khóa học",
       hint: "Kéo thả để sắp xếp. Mỗi chương sẽ chứa các bài học; bạn có thể nhóm bài học lại thành các phần nếu cần.",
       lessonsCount: "{count} bài học",
