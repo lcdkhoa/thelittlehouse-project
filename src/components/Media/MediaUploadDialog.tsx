@@ -1,8 +1,18 @@
 "use client";
 
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CloseIcon from "@mui/icons-material/Close";
 import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
-import { Box, Button, IconButton, LinearProgress, Stack, Typography } from "@mui/material";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
+import {
+  Box,
+  Button,
+  CircularProgress,
+  IconButton,
+  LinearProgress,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { useMemo, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
@@ -40,6 +50,7 @@ function fmt(bytes: number): string {
 }
 
 type Mode = "single" | "bulk";
+type FileStatus = "uploading" | "done" | "error";
 
 /**
  * MediaUploadDialog — the /teach/multimedia upload entry point (D-246). "Single"
@@ -67,12 +78,15 @@ export default function MediaUploadDialog({
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [pct, setPct] = useState<number | null>(null);
+  // Per-file status during a run, keyed by the file's index in `files`.
+  const [statuses, setStatuses] = useState<Record<number, FileStatus>>({});
   const inputRef = useRef<HTMLInputElement>(null);
 
   const reset = () => {
     setFiles([]);
     setBusy(false);
     setPct(null);
+    setStatuses({});
     if (inputRef.current) inputRef.current.value = "";
   };
   const close = () => {
@@ -97,6 +111,7 @@ export default function MediaUploadDialog({
     if (!list) return;
     const arr = Array.from(list);
     setFiles(mode === "single" ? arr.slice(0, 1) : arr);
+    setStatuses({});
     // Let the same file be re-picked after being removed (input keeps its value).
     if (inputRef.current) inputRef.current.value = "";
   };
@@ -124,13 +139,18 @@ export default function MediaUploadDialog({
 
   const start = async () => {
     setBusy(true);
-    // Bulk skips videos (owner's rule, surfaced as an info alert); single handles
-    // whatever one file it has.
-    const queue = mode === "bulk" ? files.filter((f) => kindOf(f) !== "VIDEO") : files;
+    setStatuses({});
     let ok = 0;
     let failed = 0;
-    for (const f of queue) {
+    // Iterate by original index so per-file status maps back to the rendered row.
+    // Bulk skips videos (owner's rule, surfaced as an info alert) — they get no
+    // status marker; single handles whatever one file it has.
+    for (let i = 0; i < files.length; i += 1) {
+      const f = files[i];
+      if (mode === "bulk" && kindOf(f) === "VIDEO") continue;
+      setStatuses((s) => ({ ...s, [i]: "uploading" }));
       const done = await uploadOne(f);
+      setStatuses((s) => ({ ...s, [i]: done ? "done" : "error" }));
       if (done) ok += 1;
       else failed += 1;
       setPct(null);
@@ -210,29 +230,60 @@ export default function MediaUploadDialog({
 
         {files.length > 0 ? (
           <Stack spacing={0.5} sx={{ mt: 2 }}>
-            {files.map((f, i) => (
-              <Stack
-                key={i}
-                direction="row"
-                sx={{ justifyContent: "space-between", alignItems: "center", gap: 1 }}
-              >
-                <Typography variant="body2" noWrap sx={{ flex: 1 }} title={f.name}>
-                  {f.name}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
-                  {fmt(f.size)}
-                </Typography>
-                <IconButton
-                  size="small"
-                  aria-label={t("common.delete")}
-                  onClick={() => removeFile(i)}
-                  disabled={busy}
-                  sx={{ flexShrink: 0 }}
+            {files.map((f, i) => {
+              const st = statuses[i];
+              return (
+                <Stack
+                  key={i}
+                  direction="row"
+                  sx={{ justifyContent: "space-between", alignItems: "center", gap: 1 }}
                 >
-                  <CloseIcon fontSize="small" />
-                </IconButton>
-              </Stack>
-            ))}
+                  {/* Left status marker (only once a run has started for this row). */}
+                  <Box
+                    sx={{
+                      width: 18,
+                      height: 18,
+                      flexShrink: 0,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {st === "uploading" ? (
+                      <CircularProgress size={14} />
+                    ) : st === "done" ? (
+                      <CheckCircleIcon sx={{ fontSize: 16, color: "success.main" }} />
+                    ) : st === "error" ? (
+                      <ErrorOutlineIcon sx={{ fontSize: 16, color: "error.main" }} />
+                    ) : null}
+                  </Box>
+                  <Typography
+                    variant="body2"
+                    noWrap
+                    sx={{ flex: 1, color: st === "done" ? "text.secondary" : "text.primary" }}
+                    title={f.name}
+                  >
+                    {f.name}
+                  </Typography>
+                  <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
+                    {fmt(f.size)}
+                  </Typography>
+                  {/* X only before a run — hidden once uploading/done to avoid clutter. */}
+                  {!busy && !st ? (
+                    <IconButton
+                      size="small"
+                      aria-label={t("common.delete")}
+                      onClick={() => removeFile(i)}
+                      sx={{ flexShrink: 0 }}
+                    >
+                      <CloseIcon fontSize="small" />
+                    </IconButton>
+                  ) : (
+                    <Box sx={{ width: 30, flexShrink: 0 }} />
+                  )}
+                </Stack>
+              );
+            })}
             <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, fontWeight: 600 }}>
               {fmt(totalBytes)}
             </Typography>
