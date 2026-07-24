@@ -179,6 +179,27 @@ describe("LessonPane", () => {
     expect(screen.getByTestId("lesson-actions")).toBeInTheDocument();
   });
 
+  it("pins the type eyebrow + title outside the scrollable body (D-242)", () => {
+    renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
+    const scroll = screen.getByTestId("lesson-scroll");
+    // The title + eyebrow render, but NOT inside the scroll container — they sit
+    // in the pinned header above it so they stay put while the body scrolls.
+    expect(screen.getByText("My Lesson")).toBeInTheDocument();
+    expect(scroll).not.toContainElement(screen.getByText("My Lesson"));
+    expect(scroll).not.toContainElement(screen.getByText("Reading"));
+    // The body content still lives inside the scroll area.
+    expect(scroll).toContainElement(screen.getByText("Hi"));
+  });
+
+  it("does not render a pinned header for a QUIZ lesson (title is in the start gate, D-228/242)", () => {
+    renderPane(
+      <LessonPane {...BASE_PROPS} lesson={makeLesson({ type: "QUIZ" })} module={makeModule()} />,
+    );
+    // No type eyebrow / title header for a quiz — QuizRunner (mocked) carries it.
+    expect(screen.queryByText("My Lesson")).toBeNull();
+    expect(screen.queryByText("Reading")).toBeNull();
+  });
+
   it("shows the optional chip when the lesson is optional", () => {
     renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson({ optional: true })} module={makeModule()} />,

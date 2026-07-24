@@ -43,10 +43,15 @@ export function courseDefaultsFromOwner(owner: CourseSettings): CourseSettings {
   };
 }
 
-/** Reading-content max width (px) per `contentWidth` choice. */
+/**
+ * Reading-content max width (px) per `contentWidth` choice. This is the *inner
+ * reading measure* — the lesson card itself now fills the pane, and this caps
+ * the text/media block centered inside it (D-242). `comfortable` sits at a
+ * classic ~70-char measure for readability.
+ */
 export const CONTENT_WIDTH_PX: Record<CourseSettings["contentWidth"], number> = {
   narrow: 640,
-  comfortable: 820,
+  comfortable: 720,
   wide: 1040,
 };
 

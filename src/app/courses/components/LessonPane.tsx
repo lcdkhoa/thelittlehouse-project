@@ -320,8 +320,8 @@ export default function LessonPane({
           flex: 1,
           minWidth: 0,
           minHeight: 0,
-          maxWidth: contentMaxWidth,
-          mx: "auto",
+          // The card fills the pane (D-242) — the reading measure is applied to
+          // the inner content instead, so there's no empty ground either side.
           display: "flex",
           flexDirection: "column",
           bgcolor: "background.paper",
@@ -334,17 +334,78 @@ export default function LessonPane({
           overflow: "hidden",
         }}
       >
-      {/* Scrollable content — only this area scrolls, so the nav bar below stays
-          pinned inside the card regardless of content length. */}
+      {/* Pinned lesson header — type eyebrow + title stay put while the body
+          below scrolls, with a divider separating them (D-242). Not shown for a
+          QUIZ: its title lives in the start-gate banner (D-228). */}
+      {lesson.type !== "QUIZ" ? (
+        <Box
+          sx={{
+            flexShrink: 0,
+            borderBottom: "1px solid",
+            borderColor: "divider",
+            bgcolor: "background.paper",
+            px: { xs: 3, md: 6 },
+            py: { xs: 2, md: 2.5 },
+          }}
+        >
+          <Box sx={{ maxWidth: contentMaxWidth, mx: "auto", width: "100%" }}>
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+              <LessonTypeIcon
+                type={lesson.type as LessonType}
+                tile={false}
+                size={18}
+                sx={{ color: "primary.main" }}
+              />
+              <Typography
+                component="span"
+                variant="caption"
+                sx={{
+                  fontWeight: 800,
+                  letterSpacing: "0.09em",
+                  textTransform: "uppercase",
+                  color: "primary.main",
+                }}
+              >
+                {labelForType(lesson.type, t)}
+              </Typography>
+              {lesson.optional ? (
+                <ModernChip tone="neutral" label={t("courses.player.optional")} />
+              ) : null}
+            </Stack>
+            <Typography
+              variant="h2"
+              sx={{ mt: 1, mb: 0, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}
+            >
+              {lesson.title}
+            </Typography>
+          </Box>
+        </Box>
+      ) : null}
+      {/* Scrollable body — only this area scrolls, so the pinned header above and
+          the nav bar below stay put. A thin, inset scrollbar keeps clear of the
+          card's rounded corners. */}
       <Box
         ref={scrollRef}
         data-testid="lesson-scroll"
         onScroll={handleScroll}
-        sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          scrollbarGutter: "stable",
+          "&::-webkit-scrollbar": { width: 8 },
+          "&::-webkit-scrollbar-thumb": { backgroundColor: "divider", borderRadius: 8 },
+        }}
       >
         <Box
           sx={{
             p: { xs: 3, md: 6 },
+            // The reading measure is applied here (the card itself is full-width,
+            // D-242); the block is centered so text + media sit in a comfortable
+            // column with no empty ground either side.
+            maxWidth: contentMaxWidth,
+            mx: "auto",
+            width: "100%",
             // Reading comfort: scale the whole content block.
             zoom: settings.fontScale / 100,
           }}
@@ -374,44 +435,9 @@ export default function LessonPane({
               </Stack>
             </ModernAlert>
           ) : null}
-          {/* Editorial eyebrow — lesson type identity above a display-font title.
-              For a QUIZ the eyebrow + title move INTO the quiz start-gate / summary
-              banner (D-228). The "Save note" action now lives in the bottom action
-              bar, level with mark-complete (D-229). */}
-          {lesson.type !== "QUIZ" ? (
-            <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 1 }}>
-              <LessonTypeIcon
-                type={lesson.type as LessonType}
-                tile={false}
-                size={18}
-                sx={{ color: "primary.main" }}
-              />
-              <Typography
-                component="span"
-                variant="caption"
-                sx={{
-                  fontWeight: 800,
-                  letterSpacing: "0.09em",
-                  textTransform: "uppercase",
-                  color: "primary.main",
-                }}
-              >
-                {labelForType(lesson.type, t)}
-              </Typography>
-              {lesson.optional ? (
-                <ModernChip tone="neutral" label={t("courses.player.optional")} />
-              ) : null}
-            </Stack>
-          ) : null}
-          {lesson.type !== "QUIZ" ? (
-            <Typography
-              variant="h2"
-              sx={{ mb: 3, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}
-            >
-              {lesson.title}
-            </Typography>
-          ) : null}
-
+          {/* The type eyebrow + title now live in the pinned header above the
+              scroll (D-242); the "Save note" action is in the bottom action bar
+              level with mark-complete (D-229). */}
           {isCourseCompleted && (
             <Box
               sx={{
@@ -891,7 +917,7 @@ function LessonBody({
     return (
       <>
         {!isEmptyDoc(content) ? (
-          <Box ref={bodyRef} sx={{ maxWidth: 720, display: "flow-root", mb: 4 }}>
+          <Box ref={bodyRef} sx={{ display: "flow-root", mb: 4 }}>
             {renderDoc(content)}
           </Box>
         ) : null}
@@ -910,7 +936,7 @@ function LessonBody({
     return (
       <>
         {!isEmptyDoc(content) ? (
-          <Box ref={bodyRef} sx={{ maxWidth: 720, display: "flow-root" }}>
+          <Box ref={bodyRef} sx={{ display: "flow-root" }}>
             {renderDoc(content)}
           </Box>
         ) : null}
@@ -924,7 +950,7 @@ function LessonBody({
   // `flow-root` contains tall left/right-floated images (ImageNode/imageFrameSx)
   // so they don't spill past the reading body — mirrors the editor container.
   return (
-    <Box ref={bodyRef} sx={{ maxWidth: 720, display: "flow-root" }}>
+    <Box ref={bodyRef} sx={{ display: "flow-root" }}>
       {renderDoc(content)}
     </Box>
   );

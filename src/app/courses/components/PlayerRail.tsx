@@ -118,40 +118,70 @@ export default function PlayerRail({
       sx={{
         width: { xs: "100%", md: 320 },
         flexShrink: 0,
+        minHeight: 0,
         // Desktop: a floating card on the player ground. Mobile: rendered inside
         // a Drawer, so the card treatment (border/radius) drops to full-bleed.
         border: { md: "1px solid" },
         borderColor: { md: "divider" },
         borderRadius: { md: `${PLAYER_CARD_RADIUS_PX}px` },
         bgcolor: "background.paper",
-        overflowY: "auto",
-        py: 2,
+        // The card clips; only the module list inside scrolls (see below), so
+        // the back link + course title stay pinned instead of scrolling away.
+        overflow: "hidden",
+        display: "flex",
+        flexDirection: "column",
       }}
     >
+      {/* Pinned header — back link + course title stay put while the module
+          list scrolls beneath them (D-242). */}
       <Box
-        component={Link}
-        href={backHref}
         sx={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 0.75,
-          px: 2.5,
-          pb: 1,
-          color: "text.secondary",
-          textDecoration: "none",
-          "&:hover": { color: "primary.main" },
+          flexShrink: 0,
+          borderBottom: "1px solid",
+          borderColor: "divider",
+          pt: 2,
+          pb: 1.5,
         }}
       >
-        <ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />
-        <Typography variant="body2" sx={{ fontWeight: 500 }}>
-          {resolvedBackLabel}
+        <Box
+          component={Link}
+          href={backHref}
+          sx={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 0.75,
+            px: 2.5,
+            pb: 1,
+            color: "text.secondary",
+            textDecoration: "none",
+            "&:hover": { color: "primary.main" },
+          }}
+        >
+          <ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />
+          <Typography variant="body2" sx={{ fontWeight: 500 }}>
+            {resolvedBackLabel}
+          </Typography>
+        </Box>
+
+        <Typography variant="h5" sx={{ px: 2.5 }}>
+          {courseTitle}
         </Typography>
       </Box>
 
-      <Typography variant="h5" sx={{ px: 2.5, pb: 1.5 }}>
-        {courseTitle}
-      </Typography>
-
+      {/* Scroll area — only the module tree scrolls; a thin, inset scrollbar
+          (scrollbar-gutter) keeps it clear of the card's rounded corner. */}
+      <Box
+        data-testid="rail-scroll"
+        sx={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: "auto",
+          py: 1.5,
+          scrollbarGutter: "stable",
+          "&::-webkit-scrollbar": { width: 8 },
+          "&::-webkit-scrollbar-thumb": { backgroundColor: "divider", borderRadius: 8 },
+        }}
+      >
       {notesEntry}
 
       {modules.map((mod, i) => {
@@ -375,6 +405,7 @@ export default function PlayerRail({
       {modules.length === 0 ? (
         <ModernChip tone="neutral" label={t("courses.player.noContent")} sx={{ mx: 2.5 }} />
       ) : null}
+      </Box>
     </Box>
   );
 }

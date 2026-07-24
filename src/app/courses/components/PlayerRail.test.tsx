@@ -42,6 +42,19 @@ describe("PlayerRail", () => {
     expect(screen.getByRole("link", { name: /all courses/i })).toHaveAttribute("href", "/courses");
   });
 
+  it("pins the back link + course title outside the scrollable module list (D-242)", () => {
+    renderWithProviders(<PlayerRail {...baseProps} />);
+    const scroll = screen.getByTestId("rail-scroll");
+    // Title + back link render, but in the pinned header — not inside the scroll
+    // area — so they stay put while the module tree scrolls.
+    expect(scroll).not.toContainElement(screen.getByText("Course One"));
+    expect(scroll).not.toContainElement(
+      screen.getByRole("link", { name: /all courses/i }),
+    );
+    // A module (part of the scrolling tree) is inside the scroll container.
+    expect(scroll).toContainElement(screen.getByRole("button", { name: /module one/i }));
+  });
+
   it("shows a no-content chip when there are zero modules", () => {
     renderWithProviders(<PlayerRail {...baseProps} modules={[]} />);
     expect(screen.getByText(/no content yet/i)).toBeInTheDocument();
