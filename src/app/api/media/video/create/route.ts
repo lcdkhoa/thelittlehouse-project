@@ -36,8 +36,7 @@ export async function POST(req: NextRequest) {
     if (user.role === "admin") {
       capMb = Number.MAX_SAFE_INTEGER;
       allow4k = true;
-    } else {
-      if (!courseId) return jsonError(400, "Missing courseId");
+    } else if (courseId) {
       const course = await prisma.course.findUnique({
         where: { id: courseId },
         select: { owner: { select: { tier: true, tierExpiresAt: true } } },
@@ -46,6 +45,12 @@ export async function POST(req: NextRequest) {
       // Effective tier: a paid tier that has expired (before the daily cron
       // flips the column) reads as free, so it can't grant a larger cap / 4k.
       ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
+      capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
+      allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
+    } else {
+      // Library-page upload (no course): resolve on the actor's own tier, exactly
+      // as audio-upload-url does for a question-bank upload (D-246).
+      ownerTier = user.tier;
       capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
       allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
     }
