@@ -1,7 +1,8 @@
 "use client";
 
+import CloseIcon from "@mui/icons-material/Close";
 import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
-import { Box, Button, LinearProgress, Stack, Typography } from "@mui/material";
+import { Box, Button, IconButton, LinearProgress, Stack, Typography } from "@mui/material";
 import { useMemo, useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
@@ -96,7 +97,11 @@ export default function MediaUploadDialog({
     if (!list) return;
     const arr = Array.from(list);
     setFiles(mode === "single" ? arr.slice(0, 1) : arr);
+    // Let the same file be re-picked after being removed (input keeps its value).
+    if (inputRef.current) inputRef.current.value = "";
   };
+
+  const removeFile = (index: number) => setFiles((prev) => prev.filter((_, i) => i !== index));
 
   const uploadOne = async (file: File): Promise<boolean> => {
     const k = kindOf(file);
@@ -206,13 +211,26 @@ export default function MediaUploadDialog({
         {files.length > 0 ? (
           <Stack spacing={0.5} sx={{ mt: 2 }}>
             {files.map((f, i) => (
-              <Stack key={i} direction="row" sx={{ justifyContent: "space-between", gap: 2 }}>
+              <Stack
+                key={i}
+                direction="row"
+                sx={{ justifyContent: "space-between", alignItems: "center", gap: 1 }}
+              >
                 <Typography variant="body2" noWrap sx={{ flex: 1 }} title={f.name}>
                   {f.name}
                 </Typography>
-                <Typography variant="caption" color="text.secondary">
+                <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>
                   {fmt(f.size)}
                 </Typography>
+                <IconButton
+                  size="small"
+                  aria-label={t("common.delete")}
+                  onClick={() => removeFile(i)}
+                  disabled={busy}
+                  sx={{ flexShrink: 0 }}
+                >
+                  <CloseIcon fontSize="small" />
+                </IconButton>
               </Stack>
             ))}
             <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, fontWeight: 600 }}>
