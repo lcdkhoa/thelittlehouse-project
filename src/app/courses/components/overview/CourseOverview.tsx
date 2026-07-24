@@ -10,11 +10,16 @@ import {
   CheckCircleIcon,
   ClockIcon,
   FolderIcon,
+  GraduationCapIcon,
+  HelpIcon,
+  InfoIcon,
   StackIcon,
 } from "@/components/icons";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
+import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernFavoriteButton from "@/components/ModernFavoriteButton";
+import ModernInformationCard from "@/components/ModernInformationCard";
 import ModernShareButton from "@/components/ModernShareButton";
 import ModernTabs, { type ModernTabItem } from "@/components/ModernTabs";
 import PageContainer from "@/components/PageContainer";
@@ -24,8 +29,6 @@ import { useLocale, useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { resolveLocale } from "@/utils/resolve-locale";
 import EnrollCta from "./EnrollCta";
-import InstructorCard from "./InstructorCard";
-import QaPlaceholderCard from "./QaPlaceholderCard";
 import SeriesCoursesTab from "./SeriesCoursesTab";
 import SyllabusAccordion from "./SyllabusAccordion";
 import type { OverviewData } from "./types";
@@ -322,23 +325,70 @@ export default function CourseOverview({
         {/* ─── Sidebar: instructor + Q&A + details ─── */}
         <Grid size={{ xs: 12, md: 4 }}>
           <Stack spacing={2.5}>
-            {instructor ? <InstructorCard instructor={instructor} /> : null}
-            <QaPlaceholderCard />
+            {instructor ? (
+              <ModernInformationCard
+                title={t("courses.overview.instructorTitle")}
+                icon={<GraduationCapIcon size={16} sx={{ color: "primary.main" }} />}
+                actions={
+                  <ModernButton
+                    component={Link}
+                    href={`/instructor/${instructor.id}`}
+                    buttonVariant="secondary"
+                    size="small"
+                    withArrow
+                  >
+                    {t("courses.overview.viewProfile")}
+                  </ModernButton>
+                }
+              >
+                <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
+                  <Avatar src={instructor.image ?? undefined} sx={{ width: 48, height: 48 }}>
+                    {instructor.name.charAt(0).toUpperCase()}
+                  </Avatar>
+                  <Typography variant="h6" sx={{ fontSize: "1rem", minWidth: 0 }}>
+                    {instructor.name}
+                  </Typography>
+                </Stack>
+                {instructor.bio ? (
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{
+                      mt: 1.5,
+                      display: "-webkit-box",
+                      WebkitLineClamp: 3,
+                      WebkitBoxOrient: "vertical",
+                      overflow: "hidden",
+                    }}
+                  >
+                    {instructor.bio}
+                  </Typography>
+                ) : null}
+              </ModernInformationCard>
+            ) : null}
+
+            <ModernInformationCard
+              title={t("courses.overview.qaTitle")}
+              icon={<HelpIcon size={16} sx={{ color: "primary.main" }} />}
+              actions={
+                <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
+                  <ModernButton buttonVariant="secondary" size="small" disabled>
+                    {t("courses.overview.qaCta")}
+                  </ModernButton>
+                  <ModernChip tone="neutral" label={t("courses.overview.qaComingSoon")} />
+                </Stack>
+              }
+            >
+              <Typography variant="body2" color="text.secondary">
+                {t("courses.overview.qaBody")}
+              </Typography>
+            </ModernInformationCard>
 
             {/* ─── Course details (moved from About tab) ─── */}
-            <Paper elevation={0} sx={{ borderRadius: `${tokens.radius.md}px`, p: 2.5 }}>
-              <Typography
-                sx={{
-                  fontSize: 10.5,
-                  fontWeight: 700,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
-                  color: "primary.main",
-                  mb: 1.5,
-                }}
-              >
-                {t("courses.overview.detailsTitle")}
-              </Typography>
+            <ModernInformationCard
+              title={t("courses.overview.detailsTitle")}
+              icon={<InfoIcon size={16} sx={{ color: "primary.main" }} />}
+            >
               <Stack spacing={1} sx={{ "& hr": { my: 0.5 } }}>
                 <DetailRow
                   label={t("courses.overview.details.level")}
@@ -362,7 +412,7 @@ export default function CourseOverview({
                   )}
                 />
               </Stack>
-            </Paper>
+            </ModernInformationCard>
           </Stack>
         </Grid>
       </Grid>
