@@ -251,9 +251,9 @@ describe("CourseOverview — tabs", () => {
         })}
       />,
     );
-    expect(screen.getByText("About this course")).toBeInTheDocument();
+    expect(screen.getByText("Full description here")).toBeInTheDocument();
     await u.click(screen.getByRole("button", { name: "Content" }));
-    expect(screen.queryByText("About this course")).not.toBeInTheDocument();
+    expect(screen.queryByText("Full description here")).not.toBeInTheDocument();
     expect(screen.getByText("Module 1")).toBeInTheDocument();
   });
 
