@@ -7,14 +7,13 @@ import VideoFileOutlinedIcon from "@mui/icons-material/VideoFileOutlined";
 import VideoLibraryOutlined from "@mui/icons-material/VideoLibraryOutlined";
 import { Box, Button, LinearProgress, Stack } from "@mui/material";
 import { useEffect, useState } from "react";
-import * as tus from "tus-js-client";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { probeVideoHeight } from "@/utils/probe-video-height";
 import VideoLibraryPicker from "./VideoLibraryPicker";
+import { AUDIO_ACCEPT, VIDEO_ACCEPT, uploadAudioFile, uploadVideoFile } from "./upload-helpers";
 
 export interface MediaSourceResult {
   url: string;
@@ -25,8 +24,6 @@ export interface MediaSourceResult {
   assetId?: string | null;
 }
 
-const VIDEO_ACCEPT = "video/mp4,video/quicktime,video/webm,video/x-matroska";
-const AUDIO_ACCEPT = "audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/ogg";
 const AUDIO_EXT = /\.(mp3|m4a|wav|ogg)(\?.*)?$/i;
 
 /**
@@ -41,16 +38,6 @@ function isHttpUrl(value: string): boolean {
     return false;
   }
 }
-
-// Encoding poll bounds. Bunny reports progress through our status route; a route
-// that keeps failing (expired session, 500) or a video stuck mid-encode used to
-// spin this loop forever behind a dialog with no way out (D-199).
-const POLL_INTERVAL_MS = 3000;
-const POLL_DEADLINE_MS = 10 * 60 * 1000;
-const POLL_MAX_CONSECUTIVE_ERRORS = 3;
-
-/** Bunny reported the encode itself failed — terminal, never retried. */
-class EncodeFailedError extends Error {}
 
 type TabKey = "upload" | "link" | "library";
 
@@ -102,75 +89,19 @@ export default function MediaSourceDialog({
   const busy = phase !== "idle";
   const linkValid = isVideo ? isHttpUrl(url) : isHttpUrl(url) && AUDIO_EXT.test(url.trim());
 
-  /**
-   * Poll Bunny's encoding status until the video is ready, resolving its encoded
-   * length. Throws on a failed encode, a short run of failed status calls, or the
-   * deadline — it must always terminate, since the dialog is locked while it runs.
-   */
-  const pollUntilEncoded = async (videoId: string): Promise<number | null> => {
-    const deadline = Date.now() + POLL_DEADLINE_MS;
-    let consecutiveErrors = 0;
-    for (;;) {
-      await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
-      try {
-        const s = await fetch(`/api/media/video/${videoId}/status`);
-        const sj = await s.json();
-        if (!s.ok || !sj?.success) throw new Error(sj?.error ?? "status request failed");
-        consecutiveErrors = 0;
-        if (sj.data?.failed) throw new EncodeFailedError(t("editor.video.processFailed"));
-        if (sj.data?.finished) {
-          return typeof sj.data.durationSec === "number" ? sj.data.durationSec : null;
-        }
-      } catch (e) {
-        if (e instanceof EncodeFailedError) throw e;
-        // A failed status *call* is transient until it isn't.
-        if (++consecutiveErrors >= POLL_MAX_CONSECUTIVE_ERRORS) {
-          throw new Error(t("editor.video.processStatusError"));
-        }
-      }
-      if (Date.now() >= deadline) throw new Error(t("editor.video.processTimeout"));
-    }
-  };
-
+  // Upload + encode-poll logic lives in ./upload-helpers (shared with the
+  // /teach/multimedia upload dialog, D-246). The dialog owns only the UI state.
   const uploadVideo = async (file: File) => {
     setError(null);
-    setPhase("uploading");
     setProgress(0);
     try {
-      const sourceHeight = await probeVideoHeight(file);
-      const res = await fetch("/api/media/video/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: file.name,
-          size: file.size,
-          sourceHeight,
-          courseId: courseId ?? null,
-        }),
+      const result = await uploadVideoFile(file, {
+        courseId,
+        onProgress: setProgress,
+        onPhase: setPhase,
+        t,
       });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.video.uploadError"));
-      const { videoId, libraryId, signature, expiration, hlsUrl, assetId } = json.data;
-      await new Promise<void>((resolve, reject) => {
-        const upload = new tus.Upload(file, {
-          endpoint: "https://video.bunnycdn.com/tusupload",
-          retryDelays: [0, 3000, 5000, 10000],
-          headers: {
-            AuthorizationSignature: signature,
-            AuthorizationExpire: String(expiration),
-            VideoId: videoId,
-            LibraryId: String(libraryId),
-          },
-          metadata: { filetype: file.type, title: file.name },
-          onError: reject,
-          onProgress: (sent, total) => setProgress(Math.round((sent / total) * 100)),
-          onSuccess: () => resolve(),
-        });
-        upload.start();
-      });
-      setPhase("processing");
-      const durationSec = await pollUntilEncoded(videoId);
-      onSelect({ url: hlsUrl, bunnyVideoId: videoId, durationSec, assetId });
+      onSelect(result);
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("editor.video.uploadError"));
@@ -182,25 +113,8 @@ export default function MediaSourceDialog({
     setError(null);
     setPhase("uploading");
     try {
-      const res = await fetch("/api/media/audio-upload-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fileName: file.name,
-          contentType: file.type,
-          size: file.size,
-          courseId: courseId ?? null,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.error ?? t("editor.audio.uploadError"));
-      const put = await fetch(json.data.uploadUrl, {
-        method: "PUT",
-        headers: { "Content-Type": file.type },
-        body: file,
-      });
-      if (!put.ok) throw new Error(t("editor.audio.uploadError"));
-      onSelect({ url: json.data.publicUrl, bunnyVideoId: null, assetId: json.data.assetId });
+      const result = await uploadAudioFile(file, courseId);
+      onSelect({ url: result.url, bunnyVideoId: null, assetId: result.assetId });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : t("editor.audio.uploadError"));
