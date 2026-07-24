@@ -50,6 +50,18 @@ export const CONTENT_WIDTH_PX: Record<CourseSettings["contentWidth"], number> = 
   wide: 1040,
 };
 
+/**
+ * Course-player surface treatment: the left rail, lesson content, and right
+ * notes rail render as floating cards on a neutral ground (Coursera-style),
+ * rather than flush panes. These constants are centralized here so they can be
+ * lifted into a theme skin later — for now they're a fixed preset (a teacher's
+ * theme currently controls only color/font/shadow, not shape; see
+ * `src/themes/types.ts`).
+ */
+export const PLAYER_CARD_RADIUS_PX = 28; // desktop card corner radius
+export const PLAYER_CARD_RADIUS_XS_PX = 16; // gentler on mobile (near full-bleed)
+export const PLAYER_GUTTER = 2.25; // MUI spacing units (18px) — padding + gap around cards
+
 export const FONT_SCALE_MIN = 80;
 export const FONT_SCALE_MAX = 160;
 export const FONT_SCALE_STEP = 10;

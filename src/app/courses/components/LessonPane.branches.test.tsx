@@ -141,7 +141,7 @@ const BASE_PROPS = {
   nextHref: null,
 };
 
-describe("LessonPane — background/carded settings branches", () => {
+describe("LessonPane — background + floating card branches", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ success: true, data: {} })));
     Element.prototype.scrollTo = vi.fn();
@@ -151,49 +151,58 @@ describe("LessonPane — background/carded settings branches", () => {
     vi.restoreAllMocks();
   });
 
-  function scrollBoxOf(container: HTMLElement) {
-    // Root Box (component's return) -> its first child is the scrollable Box
-    // (ref=scrollRef, onScroll=handleScroll, carries ...bgSx).
-    return container.querySelector('[data-testid="lesson-scroll"]') as HTMLElement;
+  // A teacher's custom content background is now the GROUND behind the floating
+  // lesson card (D-152 re-skin), not a style on the scroll box.
+  function groundOf(container: HTMLElement) {
+    return container.querySelector('[data-testid="lesson-ground"]') as HTMLElement;
+  }
+  function cardOf(container: HTMLElement) {
+    return container.querySelector('[data-testid="lesson-card"]') as HTMLElement;
   }
 
-  it("applies a solid background color when bgType is color with a color set", () => {
+  it("grounds the pane with a solid color when bgType is color with a color set", () => {
     const { container } = renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
       { ...DEFAULT_COURSE_SETTINGS, bgType: "color", bgColor: "rgb(10, 20, 30)" },
     );
-    expect(getComputedStyle(scrollBoxOf(container)).backgroundColor).toBe("rgb(10, 20, 30)");
+    expect(getComputedStyle(groundOf(container)).backgroundColor).toBe("rgb(10, 20, 30)");
   });
 
-  it("falls back to no background when bgType is color but bgColor is unset", () => {
+  it("uses no ground background when bgType is color but bgColor is unset", () => {
     const { container } = renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
       { ...DEFAULT_COURSE_SETTINGS, bgType: "color", bgColor: null },
     );
-    expect(getComputedStyle(scrollBoxOf(container)).backgroundImage).toBe("none");
+    expect(getComputedStyle(groundOf(container)).backgroundImage).toBe("none");
   });
 
-  it("applies a background image and cards the content when bgType is image with an image set", () => {
+  it("grounds the pane with the image when bgType is image with an image set", () => {
     const { container } = renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
       { ...DEFAULT_COURSE_SETTINGS, bgType: "image", bgImage: "https://cdn.example.com/bg.jpg" },
     );
-    const scrollBox = scrollBoxOf(container);
-    expect(getComputedStyle(scrollBox).backgroundImage).toContain(
+    expect(getComputedStyle(groundOf(container)).backgroundImage).toContain(
       "https://cdn.example.com/bg.jpg",
     );
-    // carded=true spreads extra styling (incl. a box-shadow) onto the inner content Box.
-    const innerBox = scrollBox.firstElementChild as HTMLElement;
-    expect(getComputedStyle(innerBox).boxShadow).not.toBe("none");
   });
 
-  it("does not card the content when bgType is image but bgImage is unset", () => {
+  it("always wraps the lesson in a shadowless card, even with no background set", () => {
     const { container } = renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
-      { ...DEFAULT_COURSE_SETTINGS, bgType: "image", bgImage: null },
+      { ...DEFAULT_COURSE_SETTINGS }, // bgType: "none"
     );
-    const scrollBox = scrollBoxOf(container);
-    expect(getComputedStyle(scrollBox).backgroundImage).toBe("none");
+    const card = cardOf(container);
+    // The card is always present now (previously only when a bg image was set)…
+    expect(card).not.toBeNull();
+    // …and carries a border, not a drop shadow (the new flat, Coursera look).
+    // jsdom reports an unset box-shadow as "" (not "none").
+    const shadow = getComputedStyle(card).boxShadow;
+    expect(shadow === "" || shadow === "none").toBe(true);
+    // The scrollable content + the pinned prev/next footer both live INSIDE it.
+    expect(card.querySelector('[data-testid="lesson-scroll"]')).not.toBeNull();
+    // Prev/next render as <a> (component={Link}); their presence inside the card
+    // proves the footer is pinned within the card, not a separate strip below it.
+    expect(card.querySelectorAll("a").length).toBeGreaterThanOrEqual(2);
   });
 });
 

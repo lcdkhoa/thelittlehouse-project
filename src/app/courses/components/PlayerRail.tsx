@@ -19,6 +19,7 @@ import {
 import LessonTypeIcon, { type LessonType } from "@/components/LessonTypeIcon";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
+import { PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 import { tokens } from "@/styles/color";
 import type { PlayerModule } from "@/utils/get-course-player";
 
@@ -149,8 +150,11 @@ export default function PlayerRail({
       sx={{
         width: { xs: "100%", md: 320 },
         flexShrink: 0,
-        borderRight: { md: "1px solid" },
+        // Desktop: a floating card on the player ground. Mobile: rendered inside
+        // a Drawer, so the card treatment (border/radius) drops to full-bleed.
+        border: { md: "1px solid" },
         borderColor: { md: "divider" },
+        borderRadius: { md: `${PLAYER_CARD_RADIUS_PX}px` },
         bgcolor: "background.paper",
         overflowY: "auto",
         py: 2,

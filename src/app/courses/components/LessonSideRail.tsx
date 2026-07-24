@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
 import { ExternalLinkIcon, FileIcon, StickyNoteIcon, TextIcon, XIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 import type { PlayerControls } from "./VideoLessonPlayer";
 import NoteCard from "./notes/NoteCard";
 import type { LessonNoteDto } from "./notes/useLessonNotes";
@@ -59,8 +60,11 @@ export default function LessonSideRail({
       sx={{
         display: { xs: "none", md: "flex" },
         flexShrink: 0,
-        borderLeft: "1px solid",
+        // A floating card on the player ground, matching the rail + lesson card.
+        border: "1px solid",
         borderColor: "divider",
+        borderRadius: `${PLAYER_CARD_RADIUS_PX}px`,
+        overflow: "hidden",
         bgcolor: "background.paper",
         minHeight: 0,
       }}

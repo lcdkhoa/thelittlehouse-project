@@ -22,7 +22,12 @@ import ModernTextField from "@/components/ModernTextField";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { CONTENT_WIDTH_PX } from "@/lib/course-settings";
+import {
+  CONTENT_WIDTH_PX,
+  PLAYER_CARD_RADIUS_PX,
+  PLAYER_CARD_RADIUS_XS_PX,
+  PLAYER_GUTTER,
+} from "@/lib/course-settings";
 import { formatTimestamp } from "@/utils/format-timestamp";
 import {
   completionRequirementHint,
@@ -96,7 +101,11 @@ export default function LessonPane({
 
   // Per-course viewing prefs → background, reading width + font scale.
   const contentMaxWidth = CONTENT_WIDTH_PX[settings.contentWidth];
-  const bgSx =
+  // A teacher's custom content background (D-152) is now the GROUND that the
+  // floating lesson card sits on — color/image sits behind the card, not under
+  // the text. Default is empty so the neutral player ground (PlayerShell) shows
+  // through. The card itself is always paper (see the return below).
+  const groundSx =
     settings.bgType === "color" && settings.bgColor
       ? { bgcolor: settings.bgColor }
       : settings.bgType === "image" && settings.bgImage
@@ -107,7 +116,6 @@ export default function LessonPane({
             backgroundAttachment: "fixed",
           }
         : {};
-  const carded = settings.bgType === "image" && !!settings.bgImage;
 
   // ── Completion criteria gating (client-tracked for reading/video) ──
   // Hooks must run before the early return, so read config defensively.
@@ -287,32 +295,58 @@ export default function LessonPane({
   );
 
   return (
-    <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "row" }}>
-      {/* Main column: scrollable content + pinned prev/next footer. The right side
-          rail (notes) sits beside it (D-221). */}
-      <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
+    <Box
+      data-testid="lesson-ground"
+      sx={{
+        flex: 1,
+        minWidth: 0,
+        minHeight: 0,
+        display: "flex",
+        flexDirection: "row",
+        // Gap to the right notes rail; the outer padding + neutral ground come
+        // from PlayerShell's body row. A custom content background (D-152)
+        // grounds only this pane, behind the floating card.
+        gap: { xs: 0, md: PLAYER_GUTTER },
+        ...groundSx,
+      }}
+    >
+      {/* The whole lesson — scrollable content + pinned prev/next footer — is one
+          floating card (Coursera-style). Always carded now (not only when a bg
+          image is set); the footer lives INSIDE it so the card reads as a unit.
+          The right notes rail (D-221) sits beside it. */}
+      <Box
+        data-testid="lesson-card"
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: 0,
+          maxWidth: contentMaxWidth,
+          mx: "auto",
+          display: "flex",
+          flexDirection: "column",
+          bgcolor: "background.paper",
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: {
+            xs: `${PLAYER_CARD_RADIUS_XS_PX}px`,
+            md: `${PLAYER_CARD_RADIUS_PX}px`,
+          },
+          overflow: "hidden",
+        }}
+      >
       {/* Scrollable content — only this area scrolls, so the nav bar below stays
-          pinned regardless of content length. */}
+          pinned inside the card regardless of content length. */}
       <Box
         ref={scrollRef}
         data-testid="lesson-scroll"
         onScroll={handleScroll}
-        sx={{ flex: 1, minHeight: 0, overflowY: "auto", ...bgSx }}
+        sx={{ flex: 1, minHeight: 0, overflowY: "auto" }}
       >
         <Box
           sx={{
-            maxWidth: contentMaxWidth,
-            mx: "auto",
             p: { xs: 3, md: 6 },
             // Reading comfort: scale the whole content block.
             zoom: settings.fontScale / 100,
-            // When a background image is set, sit the content on a readable card.
-            ...(carded && {
-              my: { xs: 3, md: 5 },
-              bgcolor: "background.paper",
-              borderRadius: 4,
-              boxShadow: 3,
-            }),
           }}
         >
           {preview ? (
@@ -575,8 +609,6 @@ export default function LessonPane({
             justifyContent: "space-between",
             alignItems: "center",
             gap: 1,
-            maxWidth: contentMaxWidth,
-            mx: "auto",
             px: { xs: 2, md: 6 },
             py: { xs: 1.5, md: 2 },
           }}

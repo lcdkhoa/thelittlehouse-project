@@ -16,7 +16,7 @@ import {
 } from "@/contexts/GuestSessionContext";
 import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import type { CourseSettings } from "@/lib/course-settings";
+import { type CourseSettings, PLAYER_GUTTER } from "@/lib/course-settings";
 import CourseSettingsDialog from "./CourseSettingsDialog";
 import GuestGate from "./GuestGate";
 
@@ -415,13 +415,18 @@ function Chrome({
         )}
 
         {/* Content: rail (desktop, unless focus mode) + lesson pane. On mobile the
-            rail moves into the drawer below, so the pane gets the full width. */}
+            rail moves into the drawer below, so the pane gets the full width.
+            This row is the neutral "ground" the rail + lesson cards float on
+            (Coursera-style); padding insets the cards and the gap separates them. */}
         <Box
           sx={{
             flex: 1,
             minHeight: 0,
             display: "flex",
             flexDirection: "row",
+            bgcolor: "background.body",
+            gap: { xs: 0, md: PLAYER_GUTTER },
+            p: { xs: 1, md: PLAYER_GUTTER },
           }}
         >
           {/* Keyed so React doesn't treat these prop-passed nodes as an unkeyed
