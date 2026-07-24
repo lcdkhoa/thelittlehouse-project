@@ -1,6 +1,7 @@
 "use client";
 
 import { Close, CloudUploadOutlined, LinkOutlined } from "@mui/icons-material";
+import PermMediaOutlinedIcon from "@mui/icons-material/PermMediaOutlined";
 import {
   Box,
   Button,
@@ -15,6 +16,7 @@ import { useRef, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernDialog from "@/components/ModernDialog";
 import { useTranslation } from "@/contexts/LocaleContext";
+import MediaLibraryPicker from "./MediaLibraryPicker";
 
 export interface PickedImage {
   url: string;
@@ -52,6 +54,7 @@ export default function ImagePickerDialog({
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [dragOver, setDragOver] = useState(false);
+  const [libraryUrl, setLibraryUrl] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const reset = () => {
@@ -64,6 +67,7 @@ export default function ImagePickerDialog({
     setFile(null);
     setPreview("");
     setDragOver(false);
+    setLibraryUrl("");
   };
 
   const close = () => {
@@ -106,13 +110,13 @@ export default function ImagePickerDialog({
   };
 
   const confirm = async () => {
-    const url = tab === 0 ? await upload() : directUrl.trim();
+    const url = tab === 0 ? await upload() : tab === 1 ? directUrl.trim() : libraryUrl;
     if (!url) return;
     onSelect({ url, alt, caption });
     close();
   };
 
-  const canSubmit = tab === 0 ? !!file : !!directUrl.trim();
+  const canSubmit = tab === 0 ? !!file : tab === 1 ? !!directUrl.trim() : !!libraryUrl;
 
   return (
     <ModernDialog
@@ -155,6 +159,11 @@ export default function ImagePickerDialog({
               value: 1,
               label: t("editor.image.tabUrl"),
               icon: <LinkOutlined />,
+            },
+            {
+              value: 2,
+              label: t("editor.image.tabLibrary"),
+              icon: <PermMediaOutlinedIcon />,
             },
           ]}
         />
@@ -239,7 +248,7 @@ export default function ImagePickerDialog({
             )}
             {uploading ? <LinearProgress sx={{ mt: 2, borderRadius: 1 }} /> : null}
           </Box>
-        ) : (
+        ) : tab === 1 ? (
           <ModernTextField
             label={t("editor.image.urlLabel")}
             placeholder="https://…"
@@ -250,6 +259,14 @@ export default function ImagePickerDialog({
             }}
             fullWidth
             size="small"
+          />
+        ) : (
+          <MediaLibraryPicker
+            kind="IMAGE"
+            onPick={(a) => {
+              setLibraryUrl(a.url);
+              setPreview(a.url);
+            }}
           />
         )}
 

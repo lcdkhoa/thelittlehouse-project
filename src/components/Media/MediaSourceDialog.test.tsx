@@ -5,7 +5,7 @@ import MediaSourceDialog from "./MediaSourceDialog";
 
 // The library picker fetches its own list on mount — stub it to a plain button
 // so the "Your uploads" tab renders without a network call.
-vi.mock("./VideoLibraryPicker", () => ({
+vi.mock("./MediaLibraryPicker", () => ({
   default: ({ onPick }: { onPick: (v: unknown) => void }) => (
     <button
       type="button"

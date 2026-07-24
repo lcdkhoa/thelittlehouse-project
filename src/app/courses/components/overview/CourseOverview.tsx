@@ -26,6 +26,7 @@ import PageContainer from "@/components/PageContainer";
 import { Stat } from "@/components/StatStrip";
 import { COURSE_ACCENTS, isCourseAccentKey } from "@/configs/course-accents";
 import { useLocale, useTranslation } from "@/contexts/LocaleContext";
+import { HEADER_HEIGHT } from "@/components/Header/visibility";
 import { tokens } from "@/styles/color";
 import { resolveLocale } from "@/utils/resolve-locale";
 import EnrollCta from "./EnrollCta";
@@ -324,7 +325,13 @@ export default function CourseOverview({
 
         {/* ─── Sidebar: instructor + Q&A + details ─── */}
         <Grid size={{ xs: 12, md: 4 }}>
-          <Stack spacing={2.5}>
+          <Stack
+            spacing={2.5}
+            sx={{
+              position: { md: "sticky" },
+              top: { md: `${HEADER_HEIGHT + 24}px` },
+            }}
+          >
             {instructor ? (
               <ModernInformationCard
                 title={t("courses.overview.instructorTitle")}

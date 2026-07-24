@@ -16,6 +16,7 @@ import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HeadphonesIcon, ImageIcon, VideoIcon } from "@/components/icons";
 import MediaSourceDialog, { type MediaSourceResult } from "@/components/Media/MediaSourceDialog";
+import MediaUploadDialog from "@/components/Media/MediaUploadDialog";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
@@ -111,6 +112,12 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const [unusedOnly, setUnusedOnly] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [uploadOpen, setUploadOpen] = useState(false);
+
+  // Bulk selection (current page) + bulk delete.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   // Detail drawer + its edit form + usage list.
   const [selected, setSelected] = useState<AssetRow | null>(null);
@@ -129,6 +136,7 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
 
   const load = useCallback(async () => {
     setLoading(true);
+    setSelectedIds(new Set());
     try {
       const params = new URLSearchParams({ page: String(page) });
       if (q.trim()) params.set("q", q.trim());
@@ -169,6 +177,62 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const closeDrawer = () => {
     setSelected(null);
     setUsage(null);
+  };
+
+  const toggleOne = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const allOnPageSelected = rows.length > 0 && rows.every((r) => selectedIds.has(r.id));
+  const someOnPageSelected = rows.some((r) => selectedIds.has(r.id));
+  const toggleAll = () =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (allOnPageSelected) rows.forEach((r) => next.delete(r.id));
+      else rows.forEach((r) => next.add(r.id));
+      return next;
+    });
+
+  // Bulk delete reuses the per-asset DELETE endpoint (its RBAC / 409-in-use /
+  // admin-force + reference-clearing are already vetted) in a sequential loop.
+  // Teacher: an in-use file is skipped locally (a sure 409); admin: force-deletes.
+  const doBulkDelete = async () => {
+    setBulkBusy(true);
+    let deleted = 0;
+    let skipped = 0;
+    let failed = 0;
+    for (const id of selectedIds) {
+      const row = rows.find((r) => r.id === id);
+      const used = row?.usedCount ?? 0;
+      if (!isAdmin && used > 0) {
+        skipped += 1;
+        continue;
+      }
+      const forced = isAdmin && used > 0;
+      try {
+        const res = await fetch(`/api/media/assets/${id}${forced ? "?force=1" : ""}`, {
+          method: "DELETE",
+        });
+        if (res.ok) deleted += 1;
+        else if (res.status === 409) skipped += 1;
+        else failed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+    setBulkBusy(false);
+    setBulkOpen(false);
+    const parts = [t("teach.media.bulkDeleted", { count: deleted })];
+    if (skipped) parts.push(t("teach.media.bulkSkippedInUse", { count: skipped }));
+    if (failed) parts.push(t("teach.media.bulkFailed", { count: failed }));
+    const msg = parts.join(" ");
+    if (failed) snackbar.error(msg);
+    else snackbar.success(msg);
+    await load();
   };
 
   const saveMeta = async () => {
@@ -278,49 +342,27 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
 
   const columns: ModernTableColumn<AssetRow>[] = [
     {
-      key: "preview",
-      title: t("teach.media.colPreview"),
-      width: "84px",
-      renderFn: (r) => {
-        // A truthy thumbnailUrl always wins the `??` below; the only other way
-        // to reach the <img> branch is kind==="IMAGE" && r.url truthy, which
-        // means r.url itself is the fallback that gets used.
-        /* v8 ignore next -- see above: the final `?? undefined` can't trigger,
-           one of the two operands is always truthy whenever this renders. */
-        const previewSrc = r.thumbnailUrl ?? r.url ?? undefined;
-        return (
-          <Box
-            sx={{
-              width: 64,
-              height: 40,
-              borderRadius: 1,
-              overflow: "hidden",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              bgcolor: "action.hover",
-              color: "text.secondary",
-            }}
-          >
-            {r.thumbnailUrl || (r.kind === "IMAGE" && r.url) ? (
-              <Box
-                component="img"
-                src={previewSrc}
-                alt=""
-                sx={{ width: "100%", height: "100%", objectFit: "cover" }}
-              />
-            ) : r.kind === "AUDIO" ? (
-              <HeadphonesIcon size={18} />
-            ) : (
-              <VideoIcon size={18} />
-            )}
-          </Box>
-        );
-      },
+      // Header select-all lives in the selection bar above the table (ModernTable's
+      // column `title` is a plain string, so no checkbox node here — avoids touching
+      // the shared component).
+      key: "__select",
+      title: "",
+      width: "48px",
+      renderFn: (r) => (
+        <Checkbox
+          size="small"
+          checked={selectedIds.has(r.id)}
+          onClick={(e) => e.stopPropagation()}
+          onChange={() => toggleOne(r.id)}
+          slotProps={{ input: { "aria-label": t("teach.media.selectRow") } }}
+          sx={{ p: 0.25 }}
+        />
+      ),
     },
     {
       key: "name",
       title: t("teach.media.colName"),
+      width: "150px",
       renderFn: (r) => (
         <Stack sx={{ minWidth: 0 }}>
           <Typography variant="body2" sx={{ fontWeight: 500 }} noWrap>
@@ -416,6 +458,14 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         </ModernAlert>
       ) : null}
 
+      <MediaUploadDialog
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onUploaded={() => void load()}
+        remainingBytes={Math.max(0, capBytes - usedBytes)}
+        isAdmin={isAdmin}
+      />
+
       <ModernPanel
         title={t("teach.media.listTitle")}
         count={total || undefined}
@@ -425,6 +475,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
             spacing={1.5}
             sx={{ alignItems: "center" }}
           >
+            <ModernButton buttonVariant="primary" onClick={() => setUploadOpen(true)}>
+              {t("teach.media.uploadCta")}
+            </ModernButton>
             <ModernTextField
               size="small"
               kind="search"
@@ -472,6 +525,52 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         }
         bodyPadding={false}
       >
+        <Stack
+          direction="row"
+          spacing={1.5}
+          sx={{
+            alignItems: "center",
+            px: { xs: 2, sm: 2.5 },
+            py: 1,
+            borderBottom: "1px solid",
+            borderColor: "divider",
+            minHeight: 48,
+          }}
+        >
+          <FormControlLabel
+            sx={{ mr: 0 }}
+            control={
+              <Checkbox
+                size="small"
+                checked={allOnPageSelected}
+                indeterminate={someOnPageSelected && !allOnPageSelected}
+                onChange={toggleAll}
+                disabled={rows.length === 0}
+                slotProps={{ input: { "aria-label": t("teach.media.selectAll") } }}
+              />
+            }
+            label={
+              selectedIds.size > 0
+                ? t("teach.media.bulkSelected", { count: selectedIds.size })
+                : t("teach.media.selectAll")
+            }
+          />
+          {selectedIds.size > 0 ? (
+            <>
+              <Button
+                color="error"
+                size="small"
+                onClick={() => setBulkOpen(true)}
+                disabled={bulkBusy}
+              >
+                {t("teach.media.bulkDeleteCta")}
+              </Button>
+              <Button size="small" onClick={() => setSelectedIds(new Set())} disabled={bulkBusy}>
+                {t("teach.media.bulkClear")}
+              </Button>
+            </>
+          ) : null}
+        </Stack>
         <ModernTable<AssetRow>
           columns={columns}
           data={rows}
@@ -672,6 +771,32 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
         }
       >
         <Typography variant="body2">{t("teach.media.replaceWarn2Body")}</Typography>
+      </ModernDialog>
+
+      {/* Bulk delete confirm. Reuses the per-asset DELETE loop (doBulkDelete). */}
+      <ModernDialog
+        open={bulkOpen}
+        onClose={() => (bulkBusy ? undefined : setBulkOpen(false))}
+        maxWidth="xs"
+        title={t("teach.media.bulkDeleteConfirmTitle")}
+        footer={
+          <>
+            <ModernButton
+              buttonVariant="ghost"
+              onClick={() => setBulkOpen(false)}
+              disabled={bulkBusy}
+            >
+              {t("common.cancel")}
+            </ModernButton>
+            <Button variant="contained" color="error" onClick={doBulkDelete} disabled={bulkBusy}>
+              {t("common.delete")}
+            </Button>
+          </>
+        }
+      >
+        <Typography variant="body2">
+          {t("teach.media.bulkDeleteConfirmBody", { count: selectedIds.size })}
+        </Typography>
       </ModernDialog>
     </PageContainer>
   );

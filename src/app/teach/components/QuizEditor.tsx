@@ -36,8 +36,7 @@ import { tokens } from "@/styles/color";
 import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
 import MathInputDialog from "@/components/quiz/MathInputDialog";
 import ImagePickerDialog from "@/components/Media/ImagePickerDialog";
-import AudioSourceDialog from "@/components/Media/AudioSourceDialog";
-import VideoEmbed from "@/components/content/VideoEmbed";
+import MediaSourceDialog from "@/components/Media/MediaSourceDialog";
 import { AUTOSAVE_DEFAULT_INTERVAL, clampInterval } from "@/lib/autosave-pref";
 import ModernTextField from "@/components/ModernTextField";
 import ModernDialog from "@/components/ModernDialog";
@@ -2317,7 +2316,6 @@ function QuizEditor({
   const handleOpenMediaPicker = useCallback<OpenMediaPicker>((kind, onPick) => {
     setMediaTarget({ kind, onPick });
   }, []);
-  const [videoUrl, setVideoUrl] = useState("");
 
   const handleConfirmMath = useCallback(
     (latex: string, isBlock: boolean) => {
@@ -3361,68 +3359,21 @@ function QuizEditor({
         confirmLabel={t("teach.quiz.insert.image")}
       />
 
-      {/* Video attach = paste a YouTube/Vimeo/direct URL (rendered by VideoEmbed). */}
-      <ModernDialog
-        open={mediaTarget?.kind === "VIDEO"}
-        onClose={() => {
-          setMediaTarget(null);
-          setVideoUrl("");
-        }}
-        maxWidth="sm"
-        title={t("teach.quiz.insert.videoDialogTitle")}
-        icon={<VideoIcon size={20} />}
-        footer={
-          <>
-            <ModernButton
-              buttonVariant="ghost"
-              onClick={() => {
-                setMediaTarget(null);
-                setVideoUrl("");
-              }}
-            >
-              {t("common.cancel")}
-            </ModernButton>
-            <ModernButton
-              buttonVariant="primary"
-              disabled={!/^https?:\/\//i.test(videoUrl.trim())}
-              onClick={() => {
-                mediaTarget?.onPick(videoUrl.trim());
-                setMediaTarget(null);
-                setVideoUrl("");
-              }}
-            >
-              {t("teach.quiz.insert.videoInsert")}
-            </ModernButton>
-          </>
-        }
-      >
-        <Stack spacing={1.5}>
-          <ModernTextField
-            label={t("teach.quiz.insert.videoUrlLabel")}
-            placeholder="https://youtube.com/watch?v=..."
-            value={videoUrl}
-            onChange={(e) => setVideoUrl(e.target.value)}
-            fullWidth
-            autoFocus
-          />
-          <Typography variant="caption" color="text.secondary">
-            {t("teach.quiz.insert.videoUrlHint")}
-          </Typography>
-          {/^https?:\/\//i.test(videoUrl.trim()) ? <VideoEmbed url={videoUrl.trim()} /> : null}
-        </Stack>
-      </ModernDialog>
-
-      {/* Audio attach = upload to R2 or paste a direct audio link (D-192). The
-          size cap resolves on the actor's tier here (QuizEditor has no courseId);
-          the teacher editing a quiz is the owner in the common case. */}
-      <AudioSourceDialog
-        open={mediaTarget?.kind === "AUDIO"}
-        onClose={() => setMediaTarget(null)}
-        onSelect={(url) => {
-          mediaTarget?.onPick(url);
-          setMediaTarget(null);
-        }}
-      />
+      {/* Video/audio attach = the shared upload · link · library dialog (D-246).
+          A library/uploaded video is a Bunny HLS URL, rendered by QuizFieldMedia →
+          VideoEmbed (HLS-aware). No courseId here → caps resolve on the actor's
+          tier (the teacher editing a quiz is the owner in the common case). */}
+      {mediaTarget?.kind === "VIDEO" || mediaTarget?.kind === "AUDIO" ? (
+        <MediaSourceDialog
+          open
+          onClose={() => setMediaTarget(null)}
+          mediaType={mediaTarget.kind === "VIDEO" ? "video" : "audio"}
+          onSelect={({ url }) => {
+            mediaTarget?.onPick(url);
+            setMediaTarget(null);
+          }}
+        />
+      ) : null}
     </Stack>
   );
 }
