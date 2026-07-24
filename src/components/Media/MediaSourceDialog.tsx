@@ -12,7 +12,7 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernTabs from "@/components/ModernTabs";
 import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
-import VideoLibraryPicker from "./VideoLibraryPicker";
+import MediaLibraryPicker from "./MediaLibraryPicker";
 import { AUDIO_ACCEPT, VIDEO_ACCEPT, uploadAudioFile, uploadVideoFile } from "./upload-helpers";
 
 export interface MediaSourceResult {
@@ -171,16 +171,12 @@ export default function MediaSourceDialog({
               icon: <LinkOutlined />,
               disabled: busy,
             },
-            ...(isVideo
-              ? [
-                  {
-                    value: "library" as TabKey,
-                    label: t("editor.media.tabLibrary"),
-                    icon: <VideoLibraryOutlined />,
-                    disabled: busy,
-                  },
-                ]
-              : []),
+            {
+              value: "library" as TabKey,
+              label: t("editor.media.tabLibrary"),
+              icon: <VideoLibraryOutlined />,
+              disabled: busy,
+            },
           ]}
         />
 
@@ -239,14 +235,11 @@ export default function MediaSourceDialog({
           </Stack>
         ) : null}
 
-        {tab === "library" && isVideo ? (
-          <VideoLibraryPicker
-            onPick={(v) => {
-              onSelect({
-                url: v.url,
-                bunnyVideoId: v.bunnyVideoId,
-                durationSec: v.durationSec,
-              });
+        {tab === "library" ? (
+          <MediaLibraryPicker
+            kind={isVideo ? "VIDEO" : "AUDIO"}
+            onPick={(a) => {
+              onSelect({ url: a.url, bunnyVideoId: a.bunnyVideoId, durationSec: a.durationSec });
               onClose();
             }}
           />

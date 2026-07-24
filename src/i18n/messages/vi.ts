@@ -2479,6 +2479,7 @@ export const vi = {
       uploadErrorNetwork: "Không tải được ảnh — hãy kiểm tra lại kết nối mạng internet của bạn.",
       tabUpload: "Tải từ thiết bị",
       tabUrl: "Dùng đường dẫn (URL)",
+      tabLibrary: "Từ thư viện",
       dropzone: "Nhấp chuột chọn ảnh hoặc kéo thả trực tiếp tệp vào ô này",
       urlLabel: "Đường dẫn liên kết (URL) của ảnh",
       altLabel: "Văn bản thay thế (Alt text - hỗ trợ tiếp cận)",
@@ -2527,12 +2528,14 @@ export const vi = {
     media: {
       tabUpload: "Tải lên",
       tabLink: "Chèn liên kết",
-      tabLibrary: "Video đã tải lên",
-      libraryEmpty: "Chưa có video nào được tải lên",
-      libraryHint:
-        "Các video bạn tải lên sẽ xuất hiện ở đây để bạn dùng lại mà không cần tải lên lần nữa.",
-      librarySearch: "Tìm video của bạn…",
-      libraryError: "Không thể tải danh sách video. Vui lòng thử lại.",
+      tabLibrary: "Từ thư viện",
+      libraryEmpty: "Chưa có tệp nào",
+      libraryEmptyVideo: "Chưa có video nào",
+      libraryEmptyAudio: "Chưa có âm thanh nào",
+      libraryEmptyImage: "Chưa có hình ảnh nào",
+      libraryHint: "Các tệp bạn tải lên sẽ hiện ở đây để dùng lại mà không cần tải lại.",
+      librarySearch: "Tìm tệp của bạn…",
+      libraryError: "Không tải được thư viện. Vui lòng thử lại.",
     },
     textField: {
       togglePassword: "hiển thị/che giấu mật khẩu",

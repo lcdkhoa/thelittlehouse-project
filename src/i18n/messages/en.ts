@@ -2483,6 +2483,7 @@ export const en: Messages = {
       uploadErrorNetwork: "Upload failed — check your network connection.",
       tabUpload: "Upload",
       tabUrl: "Enter URL",
+      tabLibrary: "From library",
       dropzone: "Click to choose an image or drag and drop here",
       urlLabel: "Image URL",
       altLabel: "Alt (image description)",
@@ -2532,12 +2533,14 @@ export const en: Messages = {
     media: {
       tabUpload: "Upload",
       tabLink: "Insert link",
-      tabLibrary: "Your uploads",
-      libraryEmpty: "No uploaded videos yet",
-      libraryHint:
-        "Videos you upload will show up here so you can reuse them without uploading again.",
-      librarySearch: "Search your videos…",
-      libraryError: "Couldn't load your video library. Please try again.",
+      tabLibrary: "From library",
+      libraryEmpty: "No uploaded files yet",
+      libraryEmptyVideo: "No uploaded videos yet",
+      libraryEmptyAudio: "No uploaded audio yet",
+      libraryEmptyImage: "No uploaded images yet",
+      libraryHint: "Files you upload appear here to reuse without uploading again.",
+      librarySearch: "Search your files…",
+      libraryError: "Couldn't load your library. Please try again.",
     },
     textField: {
       togglePassword: "show/hide password",
