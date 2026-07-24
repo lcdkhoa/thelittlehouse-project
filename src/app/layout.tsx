@@ -79,7 +79,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang={locale} className={ALL_FONT_CLASSES} data-brand={brand.id}>
       <body>
-        <NextTopLoader showSpinner={false} />
+        <NextTopLoader showSpinner={false} color={brand.semantic.primary.main} />
         <Providers
           initialLocale={locale}
           entitlements={entitlements}

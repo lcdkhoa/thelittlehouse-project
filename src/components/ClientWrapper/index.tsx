@@ -30,7 +30,7 @@ export default function ClientWrapper({ children }: { children: React.ReactNode 
       sx={{
         flex: 1,
         overflow: "auto",
-        scrollbarGutter: "stable",
+        // scrollbarGutter: "stable",
         flexDirection: "column",
         minHeight: viewportHeight,
         pt: headerVisible ? `${HEADER_HEIGHT}px` : 0,

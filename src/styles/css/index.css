@@ -1,6 +1,6 @@
-html {
+/* html {
   scrollbar-gutter: stable;
-}
+} */
 
 /* MathLive: Word-style input — no on-screen virtual keyboard. Hide the in-field
    toggle (⌨) and the global keyboard container so only the floating structure
@@ -57,14 +57,12 @@ body {
   z-index: -1;
   /* "Nhà Nhỏ" 50-tints (linen → pine → leaf → straw → son); keep in sync with
      src/styles/brand.config.ts when re-branding. */
-  background: linear-gradient(
-    45deg,
-    #faf7f2 0%,
-    #eef5f0 25%,
-    #e9f6ee 50%,
-    #fbf4e4 75%,
-    #fbeee9 100%
-  );
+  background: linear-gradient(45deg,
+      #faf7f2 0%,
+      #eef5f0 25%,
+      #e9f6ee 50%,
+      #fbf4e4 75%,
+      #fbeee9 100%);
   background-size: 400% 400%;
   animation: gradientShift 15s ease-in-out infinite;
 }
@@ -92,16 +90,15 @@ body {
   left: 0;
   width: 100%;
   height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.2) 50%,
-    transparent 100%
-  );
+  background: linear-gradient(90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.2) 50%,
+      transparent 100%);
   animation: shimmer 8s ease-in-out infinite;
 }
 
 @keyframes gradientShift {
+
   0%,
   100% {
     background-position: 0% 50%;
