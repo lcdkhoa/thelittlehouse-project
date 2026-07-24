@@ -1,7 +1,9 @@
 "use client";
 
 import { Box, Typography } from "@mui/material";
+import { useEffect, useRef } from "react";
 import { PlayIcon } from "@/components/icons";
+import { attachHls, isHlsUrl } from "@/utils/attach-hls";
 
 /**
  * Shared video block — YouTube / Vimeo / direct file. Used by the editor
@@ -42,6 +44,26 @@ export default function VideoEmbed({
   const { type, embedUrl } = parseVideoUrl(url);
   const accent = (theme: { palette: { primary: { main: string } } }) => theme.palette.primary.main;
 
+  // A "direct" URL may be a Bunny HLS playlist (.m3u8), which a bare <video src>
+  // can't play in most browsers — attach hls.js for those (D-246). Plain files
+  // (mp4/webm/…) just get their src set.
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  useEffect(() => {
+    const v = videoRef.current;
+    if (type !== "direct" || !v) return;
+    let instance: Awaited<ReturnType<typeof attachHls>> | null = null;
+    if (isHlsUrl(embedUrl)) {
+      void attachHls(v, embedUrl).then((i) => {
+        instance = i;
+      });
+    } else {
+      v.src = embedUrl;
+    }
+    return () => {
+      instance?.destroy();
+    };
+  }, [type, embedUrl]);
+
   return (
     <Box
       component="figure"
@@ -76,9 +98,9 @@ export default function VideoEmbed({
         {type === "direct" ? (
           <Box
             component="video"
+            ref={videoRef}
             controls
             preload="metadata"
-            src={embedUrl}
             title={title || "Video"}
             sx={{
               position: "absolute",
