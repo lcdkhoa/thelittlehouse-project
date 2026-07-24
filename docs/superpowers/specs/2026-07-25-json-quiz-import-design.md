@@ -85,6 +85,10 @@ Items are numbered **1-based** in every message. A failing item is reported and
 | at most one of `audioFile`/`videoFile`/`imageFile` is present | `MULTIPLE_MEDIA` |
 | a present media value is an `https:` URL ≤ 2048 chars | `INVALID_MEDIA_URL` |
 | `tags`, if present, is an array of ≤ 20 non-empty strings | `INVALID_TAGS` |
+| `explanation`, if present, is a string | `INVALID_EXPLANATION` |
+
+A non-string `explanation` fails the item rather than being silently dropped —
+this code was added during planning; the rest of the table is as approved.
 
 `https:` only and 2048 chars mirror `mediaFields` in `src/lib/validation.ts:245`.
 Links are **stored as-is** — nothing is downloaded, nothing is added to the media
