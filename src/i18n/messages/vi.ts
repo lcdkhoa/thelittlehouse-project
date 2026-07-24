@@ -2563,6 +2563,7 @@ export const vi = {
       libraryEmptyImage: "Chưa có hình ảnh nào",
       libraryHint: "Các tệp bạn tải lên sẽ hiện ở đây để dùng lại mà không cần tải lại.",
       librarySearch: "Tìm tệp của bạn…",
+      libraryNoMatch: "Không có tệp nào khớp.",
       libraryError: "Không tải được thư viện. Vui lòng thử lại.",
     },
     textField: {

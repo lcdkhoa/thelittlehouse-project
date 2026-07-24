@@ -3,7 +3,7 @@
 import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
 import PermMediaOutlinedIcon from "@mui/icons-material/PermMediaOutlined";
 import { Box, CircularProgress, Grid, Stack, Typography } from "@mui/material";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import ModernAlert from "@/components/ModernAlert";
 import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernTextField from "@/components/ModernTextField";
@@ -25,11 +25,17 @@ interface AssetRow {
   durationSec: number | null;
 }
 
+const SEARCH_DEBOUNCE_MS = 300;
+
 /**
- * MediaLibraryPicker — lists the current user's previously uploaded, READY assets
- * of a given kind (from the D-198 media registry) so a lesson/quiz can reuse one
+ * MediaLibraryPicker — lists the current user's previously uploaded assets of a
+ * given kind (from the D-198 media registry) so a lesson/quiz can reuse one
  * instead of re-uploading. Grid of thumbnails for VIDEO/IMAGE, a name list for
  * AUDIO. Generalised from the video-only VideoLibraryPicker (D-246).
+ *
+ * Search is server-side + debounced (D-247): the assets endpoint paginates, so
+ * filtering the loaded page alone would miss files beyond the first page. The
+ * query goes to the API's `q` param instead.
  */
 export default function MediaLibraryPicker({
   kind,
@@ -42,15 +48,36 @@ export default function MediaLibraryPicker({
   const [rows, setRows] = useState<AssetRow[] | null>(null);
   const [error, setError] = useState(false);
   const [q, setQ] = useState("");
+  const [debouncedQ, setDebouncedQ] = useState("");
 
+  // Reset to the loading state whenever the kind changes (the dialog reuses one
+  // mounted picker per media kind).
   useEffect(() => {
-    let cancelled = false;
     setRows(null);
     setError(false);
     setQ("");
+    setDebouncedQ("");
+  }, [kind]);
+
+  // Debounce the search box so typing doesn't fire a request per keystroke.
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedQ(q.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [q]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setError(false);
     (async () => {
       try {
-        const res = await fetch(`/api/media/assets?kind=${kind}&status=READY`);
+        const params = new URLSearchParams({ kind });
+        // Audio has no server-side processing step, so its assets never leave the
+        // UPLOADING state (spec §5 — no completion ping). Only VIDEO/IMAGE ever
+        // reach READY, so gating audio on READY would hide every audio file (the
+        // "library shows nothing" bug, D-247).
+        if (kind !== "AUDIO") params.set("status", "READY");
+        if (debouncedQ) params.set("q", debouncedQ);
+        const res = await fetch(`/api/media/assets?${params.toString()}`);
         const json = await res.json();
         if (cancelled) return;
         if (!res.ok || !json.success) throw new Error();
@@ -67,13 +94,7 @@ export default function MediaLibraryPicker({
     return () => {
       cancelled = true;
     };
-  }, [kind]);
-
-  const filtered = useMemo(() => {
-    if (!rows) return [];
-    const needle = q.trim().toLowerCase();
-    return needle ? rows.filter((r) => r.name.toLowerCase().includes(needle)) : rows;
-  }, [rows, q]);
+  }, [kind, debouncedQ]);
 
   const pick = (r: AssetRow) =>
     onPick({
@@ -90,7 +111,9 @@ export default function MediaLibraryPicker({
         <CircularProgress size={28} />
       </Box>
     );
-  if (rows.length === 0) {
+
+  // Genuinely empty library (no search active) → the onboarding empty state.
+  if (rows.length === 0 && !debouncedQ) {
     const emptyKey =
       kind === "VIDEO"
         ? "editor.media.libraryEmptyVideo"
@@ -115,9 +138,14 @@ export default function MediaLibraryPicker({
         fullWidth
         size="small"
       />
-      {kind === "AUDIO" ? (
+      {rows.length === 0 ? (
+        // A search that matched nothing — keep the box so the query can be refined.
+        <Typography variant="body2" color="text.secondary" sx={{ py: 2, textAlign: "center" }}>
+          {t("editor.media.libraryNoMatch")}
+        </Typography>
+      ) : kind === "AUDIO" ? (
         <Stack spacing={0.75} sx={{ maxHeight: 360, overflowY: "auto" }}>
-          {filtered.map((r, i) => (
+          {rows.map((r, i) => (
             <Box
               key={`${r.url}-${i}`}
               role="button"
@@ -148,7 +176,7 @@ export default function MediaLibraryPicker({
         </Stack>
       ) : (
         <Grid container spacing={1.5} sx={{ maxHeight: 360, overflowY: "auto" }}>
-          {filtered.map((r, i) => (
+          {rows.map((r, i) => (
             <Grid key={`${r.url ?? r.name}-${i}`} size={{ xs: 6, sm: 4 }}>
               <Box
                 role="button"

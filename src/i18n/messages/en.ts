@@ -2568,6 +2568,7 @@ export const en: Messages = {
       libraryEmptyImage: "No uploaded images yet",
       libraryHint: "Files you upload appear here to reuse without uploading again.",
       librarySearch: "Search your files…",
+      libraryNoMatch: "No files match your search.",
       libraryError: "Couldn't load your library. Please try again.",
     },
     textField: {
