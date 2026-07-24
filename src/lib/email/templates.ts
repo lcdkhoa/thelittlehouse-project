@@ -189,6 +189,18 @@ function authTranslations(brandName: string) {
         text: (url: string) =>
           `Đặt lại mật khẩu của bạn:\n${url}\n\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này. Mật khẩu của bạn sẽ không thay đổi.`,
       },
+      accountExists: {
+        subject: `${brandName} — Tài khoản đã tồn tại`,
+        heading: "Bạn đã có tài khoản",
+        intro: `Vừa có người dùng địa chỉ email này để đăng ký một tài khoản mới tại ${brandName}, nhưng email này đã được liên kết với một tài khoản sẵn có. Nếu đó là bạn, hãy bấm nút bên dưới để đăng nhập. Nếu bạn quên mật khẩu, hãy dùng liên kết "Quên mật khẩu" ở trang đăng nhập để đặt lại.`,
+        ctaLabel: "Đăng nhập",
+        outro:
+          "🔒 Nếu bạn không thực hiện thao tác này, có thể ai đó đã nhập nhầm email — bạn có thể bỏ qua email này. Tài khoản và mật khẩu của bạn vẫn an toàn, không có gì thay đổi.",
+        fallbackLabel:
+          "Nếu nút trên không hoạt động, bạn có thể sao chép và dán liên kết này vào trình duyệt:",
+        text: (url: string) =>
+          `Email này đã được liên kết với một tài khoản tại ${brandName}. Đăng nhập tại:\n${url}\n\nNếu bạn quên mật khẩu, dùng "Quên mật khẩu" ở trang đăng nhập. Nếu bạn không thực hiện thao tác này, hãy bỏ qua email — tài khoản của bạn vẫn an toàn.`,
+      },
     },
     en: {
       verification: {
@@ -228,6 +240,18 @@ function authTranslations(brandName: string) {
           "If the button above doesn't work, you can copy and paste this link into your browser:",
         text: (url: string) =>
           `Reset your password:\n${url}\n\nIf you did not request a password reset, please ignore this email. Your password will remain unchanged.`,
+      },
+      accountExists: {
+        subject: `${brandName} — You already have an account`,
+        heading: "You already have an account",
+        intro: `Someone just tried to create a new ${brandName} account with this email address, but it's already linked to an existing account. If this was you, click the button below to sign in. If you've forgotten your password, use the "Forgot password" link on the sign-in page to reset it.`,
+        ctaLabel: "Sign in",
+        outro:
+          "🔒 If you didn't do this, someone may have mistyped their email — you can safely ignore this message. Your account and password remain unchanged and secure.",
+        fallbackLabel:
+          "If the button above doesn't work, you can copy and paste this link into your browser:",
+        text: (url: string) =>
+          `This email is already linked to a ${brandName} account. Sign in at:\n${url}\n\nForgot your password? Use "Forgot password" on the sign-in page. If you didn't do this, you can safely ignore this email — your account is secure.`,
       },
     },
   };
@@ -302,6 +326,38 @@ export function resetPasswordEmail(
       brandPrimary: brand.ramps.primary[600],
     }),
     text: content.text(url),
+  };
+}
+
+/**
+ * Sent to an EXISTING account when someone attempts to sign up again with its
+ * email. Better Auth's anti-enumeration behaviour (with requireEmailVerification
+ * on) returns a generic "check your email" success and sends nothing, leaving
+ * the real owner waiting for a mail that never arrives. This restores a signal
+ * without leaking whether the account exists to the person who submitted the
+ * form — only the mailbox owner ever sees it. CTA points at the sign-in page.
+ */
+export function accountExistsEmail(
+  to: string,
+  signInUrl: string,
+  locale: "vi" | "en" = "vi",
+  brand: BrandConfig = getBrand(),
+): EmailMessage {
+  const content = authTranslations(brand.email.name)[locale].accountExists;
+  return {
+    to,
+    subject: content.subject,
+    html: layout({
+      heading: content.heading,
+      intro: content.intro,
+      cta: { label: content.ctaLabel, url: signInUrl },
+      outro: content.outro,
+      footnote: `© ${brand.email.name}`,
+      fallbackLabel: content.fallbackLabel,
+      brandName: brand.email.name,
+      brandPrimary: brand.ramps.primary[600],
+    }),
+    text: content.text(signInUrl),
   };
 }
 

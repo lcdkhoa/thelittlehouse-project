@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getBrand } from "@/brands/registry";
 import {
+  accountExistsEmail,
   adminOrderAutoActivatedEmail,
   adminOrderNotificationEmail,
   magicLinkEmail,
@@ -114,6 +115,41 @@ describe("resetPasswordEmail", () => {
     const msg = resetPasswordEmail("a@b.com", url, "vi", HOC_VUI);
     expect(msg.html).toContain(HOC_VUI.email.name);
     expect(msg.html).toContain(HOC_VUI.ramps.primary[600]);
+  });
+});
+
+describe("accountExistsEmail", () => {
+  const signInUrl = "https://app.example.com/login";
+
+  it("defaults to Vietnamese 'account exists' copy and the owner brand", () => {
+    const msg = accountExistsEmail("user@example.com", signInUrl);
+    expect(msg.to).toBe("user@example.com");
+    expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — Tài khoản đã tồn tại`);
+    expect(msg.html).toContain("Bạn đã có tài khoản");
+    expect(msg.html).toContain("Đăng nhập"); // CTA label
+    expect(msg.html).toContain(signInUrl);
+    expect(msg.html).toContain(`href="${signInUrl}"`);
+    expect(msg.html).toContain(DEFAULT_BRAND.email.name);
+    expect(msg.html).toContain(DEFAULT_BRAND.ramps.primary[600]);
+    // Privacy-preserving: never asserts the account is verified or reveals more.
+    expect(msg.text).toContain(signInUrl);
+  });
+
+  it("renders English copy when locale is 'en'", () => {
+    const msg = accountExistsEmail("user@example.com", signInUrl, "en");
+    expect(msg.subject).toBe(`${DEFAULT_BRAND.email.name} — You already have an account`);
+    expect(msg.html).toContain("You already have an account");
+    expect(msg.html).toContain("Sign in"); // CTA label
+    expect(msg.html).not.toContain("Bạn đã có tài khoản");
+    expect(msg.text).toContain(signInUrl);
+  });
+
+  it("uses a per-request brand's name and accent color", () => {
+    const msg = accountExistsEmail("user@example.com", signInUrl, "vi", HOC_VUI);
+    expect(msg.subject).toContain(HOC_VUI.email.name);
+    expect(msg.html).toContain(HOC_VUI.email.name);
+    expect(msg.html).toContain(HOC_VUI.ramps.primary[600]);
+    expect(msg.html).toContain(`© ${HOC_VUI.email.name}`);
   });
 });
 

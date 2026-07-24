@@ -10,7 +10,13 @@ import { FEATURES } from "@/configs/features";
 import { effectiveTier } from "./subscription-core";
 import { createTransactionalNotification } from "./notifications";
 import { sendEmail } from "./email";
-import { magicLinkEmail, resetPasswordEmail, verificationEmail } from "./email/templates";
+import {
+  accountExistsEmail,
+  magicLinkEmail,
+  resetPasswordEmail,
+  verificationEmail,
+} from "./email/templates";
+import { AUTH } from "@/configs/constants";
 import { getLocale } from "../i18n/server";
 import { BRANDS, DEFAULT_BRAND_ID, resolveBrandIdFromHost } from "@/brands/registry";
 import { getRequestBrandOrigin, withOrigin } from "@/brands/server";
@@ -238,6 +244,26 @@ export const auth = betterAuth({
       const locale = await getLocale();
       const { brand, origin } = await emailBrandContext();
       await sendEmail(resetPasswordEmail(user.email, withOrigin(url, origin), locale, brand));
+    },
+    // Anti-enumeration recovery. With requireEmailVerification on, Better Auth
+    // masks duplicate signups: it returns a generic "success" (no error) and
+    // sends NO email, so the real account owner is shown "check your email" but
+    // nothing ever arrives (confusing, and looks broken). This hook — the only
+    // point Better Auth exposes for the duplicate case — restores a real signal
+    // by mailing the EXISTING account that a signup was attempted, guiding them
+    // to sign in. The person who submitted the form still learns nothing (the
+    // response is unchanged), so enumeration protection holds. Best-effort: a
+    // send failure must never surface, or the duplicate response would differ
+    // from the new-account one and leak existence.
+    onExistingUserSignUp: async ({ user }) => {
+      try {
+        const locale = await getLocale();
+        const { brand, origin } = await emailBrandContext();
+        const signInUrl = `${origin ?? appUrl}${AUTH.routes.signIn}`;
+        await sendEmail(accountExistsEmail(user.email, signInUrl, locale, brand));
+      } catch (err) {
+        console.error("[auth-server] existing-user signup notification failed", err);
+      }
     },
   },
 

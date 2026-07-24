@@ -28,6 +28,7 @@ const { mockSendEmail } = vi.hoisted(() => ({ mockSendEmail: vi.fn() }));
 vi.mock("./email", () => ({ sendEmail: mockSendEmail }));
 
 vi.mock("./email/templates", () => ({
+  accountExistsEmail: vi.fn((to: string) => ({ to })),
   magicLinkEmail: vi.fn(() => ({ to: "x" })),
   resetPasswordEmail: vi.fn(() => ({ to: "x" })),
   verificationEmail: vi.fn(() => ({ to: "x" })),
@@ -407,6 +408,79 @@ describe("emailAndPassword.sendResetPassword / emailVerification.sendVerificatio
     // withOrigin still gets called; the fallback path passes origin=null, not a throw.
     expect(mockWithOrigin).toHaveBeenCalledWith("https://app.test/magic?t=x", null);
     expect(mockSendEmail).toHaveBeenCalledWith({ to: "x" });
+  });
+});
+
+describe("emailAndPassword.onExistingUserSignUp — duplicate-signup notification", () => {
+  async function loadHook() {
+    const options = await loadAuthOptions();
+    return (
+      options.emailAndPassword as {
+        onExistingUserSignUp: (data: { user: { email: string } }) => Promise<void>;
+      }
+    ).onExistingUserSignUp;
+  }
+
+  it("notifies the existing account instead of staying silent (the bug: no email on duplicate)", async () => {
+    const onExistingUserSignUp = await loadHook();
+    const brand = BRANDS[DEFAULT_BRAND_ID];
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand, origin: "https://custom.brand.test" });
+    mockGetLocale.mockResolvedValue("vi");
+
+    await onExistingUserSignUp({ user: { email: "existing@test.dev" } });
+
+    // An email is actually sent — addressed to the existing user, not swallowed.
+    expect(mockSendEmail).toHaveBeenCalledWith({ to: "existing@test.dev" });
+  });
+
+  it("points the sign-in link at the resolved brand origin", async () => {
+    const onExistingUserSignUp = await loadHook();
+    const brand = BRANDS[DEFAULT_BRAND_ID];
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand, origin: "https://custom.brand.test" });
+    mockGetLocale.mockResolvedValue("en");
+
+    const { accountExistsEmail } = await import("./email/templates");
+    await onExistingUserSignUp({ user: { email: "existing@test.dev" } });
+
+    expect(accountExistsEmail).toHaveBeenCalledWith(
+      "existing@test.dev",
+      "https://custom.brand.test/login",
+      "en",
+      brand,
+    );
+  });
+
+  it("falls back to the app URL origin when the request has no brand origin", async () => {
+    const onExistingUserSignUp = await loadHook();
+    const brand = BRANDS[DEFAULT_BRAND_ID];
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand, origin: null });
+    mockGetLocale.mockResolvedValue("vi");
+
+    const { accountExistsEmail } = await import("./email/templates");
+    await onExistingUserSignUp({ user: { email: "existing@test.dev" } });
+
+    expect(accountExistsEmail).toHaveBeenCalledWith(
+      "existing@test.dev",
+      "http://localhost:3000/login",
+      "vi",
+      brand,
+    );
+  });
+
+  it("never throws when sending fails — anti-enumeration response must stay identical", async () => {
+    const onExistingUserSignUp = await loadHook();
+    const brand = BRANDS[DEFAULT_BRAND_ID];
+    mockGetRequestBrandOrigin.mockResolvedValue({ brand, origin: null });
+    mockGetLocale.mockResolvedValue("vi");
+    mockSendEmail.mockRejectedValueOnce(new Error("smtp down"));
+
+    await expect(
+      onExistingUserSignUp({ user: { email: "existing@test.dev" } }),
+    ).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalledWith(
+      "[auth-server] existing-user signup notification failed",
+      expect.any(Error),
+    );
   });
 });
 
