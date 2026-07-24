@@ -460,9 +460,7 @@ describe("QuizRunner", () => {
       score: passed ? 100 : 40,
       passed,
       passingScore: 70,
-      results: [
-        { questionId: "q1", correct: passed, correctOptionIds: ["o1"], explanation: null },
-      ],
+      results: [{ questionId: "q1", correct: passed, correctOptionIds: ["o1"], explanation: null }],
     },
   });
 
@@ -529,28 +527,27 @@ describe("QuizRunner", () => {
     });
     renderRunner();
     await screen.findByText("Ready to start?");
-    expect(
-      screen.queryByText("Pass the quiz and you've completed this lesson."),
-    ).toBeNull();
+    expect(screen.queryByText("Pass the quiz and you've completed this lesson.")).toBeNull();
   });
 
-  it("shows the lesson title inside the start-gate banner above the ready heading (D-228)", async () => {
+  it("no longer renders the lesson title inside the start-gate banner (D-244)", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: simpleQuiz() }),
     });
     renderRunner({ title: "Practice" });
-    // The title lives in the banner now (the above-player title is hidden for quiz).
-    expect(await screen.findByText("Practice")).toBeInTheDocument();
-    expect(screen.getByText("Ready to start?")).toBeInTheDocument();
+    // The title moved back to the pinned lesson header (outside QuizRunner), like
+    // every other type — the banner only carries the "ready" heading now (D-244).
+    expect(await screen.findByText("Ready to start?")).toBeInTheDocument();
+    expect(screen.queryByText("Practice")).not.toBeInTheDocument();
   });
 
-  it("shows the lesson title inside the completed-quiz banner (D-228)", async () => {
+  it("no longer renders the lesson title inside the completed-quiz banner (D-244)", async () => {
     mockFetchSequence({
       "GET /api/lessons/lesson1/quiz": () => ({ success: true, data: completedQuiz() }),
     });
     renderRunner({ title: "Practice" });
-    expect(await screen.findByText("Practice")).toBeInTheDocument();
-    expect(screen.getByText("You've completed this quiz!")).toBeInTheDocument();
+    expect(await screen.findByText("You've completed this quiz!")).toBeInTheDocument();
+    expect(screen.queryByText("Practice")).not.toBeInTheDocument();
   });
 
   // D-225: the completed card surfaces the time taken when the attempt tracked it.

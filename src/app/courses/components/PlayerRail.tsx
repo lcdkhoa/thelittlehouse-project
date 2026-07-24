@@ -11,6 +11,7 @@ import {
   CheckCircleIcon,
   ChevronIcon,
   CircleIcon,
+  HomeIcon,
   KeyIcon,
   LockIcon,
   PencilIcon,
@@ -143,24 +144,48 @@ export default function PlayerRail({
           pb: 1.5,
         }}
       >
-        <Box
-          component={Link}
-          href={backHref}
-          sx={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 0.75,
-            px: 2.5,
-            pb: 1,
-            color: "text.secondary",
-            textDecoration: "none",
-            "&:hover": { color: "primary.main" },
-          }}
-        >
-          <ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />
-          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-            {resolvedBackLabel}
-          </Typography>
+        {/* Outlined "back to course" pill with a house icon — a clear CTA the
+            learner recognises as the way out, not a faint text link (D-244). */}
+        <Box sx={{ px: 2.5, pb: 1.25 }}>
+          <Box
+            component={Link}
+            href={backHref}
+            sx={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 0.75,
+              width: "100%",
+              px: 1.5,
+              py: 0.875,
+              borderRadius: `${tokens.radius.sm}px`,
+              border: "1px solid",
+              borderColor: "divider",
+              color: "text.secondary",
+              bgcolor: "transparent",
+              textDecoration: "none",
+              transition: "background-color 140ms, border-color 140ms, color 140ms",
+              "&:hover": {
+                color: "primary.main",
+                borderColor: "primary.main",
+                bgcolor: "action.hover",
+              },
+            }}
+          >
+            <ArrowIcon size={16} sx={{ transform: "rotate(180deg)", flexShrink: 0 }} />
+            <HomeIcon size={16} sx={{ flexShrink: 0 }} />
+            <Typography
+              variant="body2"
+              sx={{
+                fontFamily: "var(--font-display)",
+                fontWeight: 700,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {resolvedBackLabel}
+            </Typography>
+          </Box>
         </Box>
 
         <Typography variant="h5" sx={{ px: 2.5 }}>
@@ -181,229 +206,232 @@ export default function PlayerRail({
           ...hoverScrollbarSx(theme),
         })}
       >
-      {notesEntry}
+        {notesEntry}
 
-      {modules.map((mod, i) => {
-        const total = mod.lessons.length;
-        const done = mod.lessons.filter((l) => l.status === "COMPLETED").length;
-        const percent = total > 0 ? Math.round((done / total) * 100) : 0;
-        const isCollapsed = !!collapsed[mod.id];
+        {modules.map((mod, i) => {
+          const total = mod.lessons.length;
+          const done = mod.lessons.filter((l) => l.status === "COMPLETED").length;
+          const percent = total > 0 ? Math.round((done / total) * 100) : 0;
+          const isCollapsed = !!collapsed[mod.id];
 
-        return (
-          <Box key={mod.id} sx={{ mb: 1 }}>
-            {/* Module header: a collapse toggle over the lesson children. */}
-            <Box
-              component="button"
-              type="button"
-              onClick={() => toggle(mod.id)}
-              aria-expanded={!isCollapsed}
-              sx={{
-                display: "block",
-                width: "100%",
-                textAlign: "left",
-                textDecoration: "none",
-                border: 0,
-                background: "transparent",
-                bgcolor: "transparent",
-                cursor: "pointer",
-                px: 2.5,
-                py: 1,
-                "&:hover": { bgcolor: "action.hover" },
-              }}
-            >
-              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                <NumberBadge
-                  n={i + 1}
-                  size={24}
-                  sx={mod.lock.locked ? { bgcolor: "text.disabled" } : undefined}
-                />
-                <Typography
-                  variant="caption"
-                  sx={{
-                    color: "text.primary",
-                    fontWeight: 700,
-                    flex: 1,
-                    lineHeight: 1.3,
-                  }}
-                >
-                  {mod.title}
-                </Typography>
-                {mod.lock.locked ? (
-                  mod.lock.reasons.includes("password") ? (
-                    <KeyIcon size={15} sx={{ color: "warning.dark" }} />
-                  ) : (
-                    <LockIcon size={15} sx={{ color: "text.secondary" }} />
-                  )
-                ) : null}
-                {total > 0 ? (
+          return (
+            <Box key={mod.id} sx={{ mb: 1 }}>
+              {/* Module header: a collapse toggle over the lesson children. */}
+              <Box
+                component="button"
+                type="button"
+                onClick={() => toggle(mod.id)}
+                aria-expanded={!isCollapsed}
+                sx={{
+                  display: "block",
+                  width: "100%",
+                  textAlign: "left",
+                  textDecoration: "none",
+                  border: 0,
+                  background: "transparent",
+                  bgcolor: "transparent",
+                  cursor: "pointer",
+                  px: 2.5,
+                  py: 1,
+                  "&:hover": { bgcolor: "action.hover" },
+                }}
+              >
+                <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                  <NumberBadge
+                    n={i + 1}
+                    size={24}
+                    sx={mod.lock.locked ? { bgcolor: "text.disabled" } : undefined}
+                  />
                   <Typography
                     variant="caption"
                     sx={{
-                      color: done === total ? "success.main" : "text.secondary",
-                      fontWeight: 600,
-                      fontVariantNumeric: "tabular-nums",
+                      color: "text.primary",
+                      fontWeight: 700,
+                      flex: 1,
+                      lineHeight: 1.3,
                     }}
                   >
-                    {done}/{total}
+                    {mod.title}
                   </Typography>
+                  {mod.lock.locked ? (
+                    mod.lock.reasons.includes("password") ? (
+                      <KeyIcon size={15} sx={{ color: "warning.dark" }} />
+                    ) : (
+                      <LockIcon size={15} sx={{ color: "text.secondary" }} />
+                    )
+                  ) : null}
+                  {total > 0 ? (
+                    <Typography
+                      variant="caption"
+                      sx={{
+                        color: done === total ? "success.main" : "text.secondary",
+                        fontWeight: 600,
+                        fontVariantNumeric: "tabular-nums",
+                      }}
+                    >
+                      {done}/{total}
+                    </Typography>
+                  ) : null}
+                  <ChevronIcon
+                    size={18}
+                    sx={{
+                      color: "text.secondary",
+                      transition: "transform 160ms",
+                      transform: isCollapsed ? "rotate(-90deg)" : "none",
+                      "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+                    }}
+                  />
+                </Stack>
+                {total > 0 && !mod.lock.locked ? (
+                  <LinearProgress
+                    variant="determinate"
+                    value={percent}
+                    color={done === total ? "success" : "primary"}
+                    sx={{
+                      mt: 0.75,
+                      ml: "32px",
+                      height: 3,
+                      borderRadius: 2,
+                      bgcolor: "var(--lh-track)",
+                    }}
+                  />
                 ) : null}
-                <ChevronIcon
-                  size={18}
-                  sx={{
-                    color: "text.secondary",
-                    transition: "transform 160ms",
-                    transform: isCollapsed ? "rotate(-90deg)" : "none",
-                    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
-                  }}
-                />
-              </Stack>
-              {total > 0 && !mod.lock.locked ? (
-                <LinearProgress
-                  variant="determinate"
-                  value={percent}
-                  color={done === total ? "success" : "primary"}
-                  sx={{
-                    mt: 0.75,
-                    ml: "32px",
-                    height: 3,
-                    borderRadius: 2,
-                    bgcolor: "var(--lh-track)",
-                  }}
-                />
-              ) : null}
-              {/* Lock detail: why + when. */}
-              {mod.lock.locked ? (
-                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mt: 0.5, ml: "32px" }}>
-                  {mod.lock.reasons.includes("schedule_before") && mod.lock.availableFrom ? (
-                    <>
-                      <CalendarIcon size={13} sx={{ color: "text.secondary" }} />
-                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        {t("courses.player.lockOpensAt", {
-                          date: format(new Date(mod.lock.availableFrom), "dd/MM/yyyy"),
-                        })}
+                {/* Lock detail: why + when. */}
+                {mod.lock.locked ? (
+                  <Stack
+                    direction="row"
+                    sx={{ alignItems: "center", gap: 0.5, mt: 0.5, ml: "32px" }}
+                  >
+                    {mod.lock.reasons.includes("schedule_before") && mod.lock.availableFrom ? (
+                      <>
+                        <CalendarIcon size={13} sx={{ color: "text.secondary" }} />
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                          {t("courses.player.lockOpensAt", {
+                            date: format(new Date(mod.lock.availableFrom), "dd/MM/yyyy"),
+                          })}
+                        </Typography>
+                      </>
+                    ) : mod.lock.reasons.includes("schedule_after") && mod.lock.availableUntil ? (
+                      <>
+                        <CalendarIcon size={13} sx={{ color: "text.secondary" }} />
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                          {t("courses.player.lockClosedAt", {
+                            date: format(new Date(mod.lock.availableUntil), "dd/MM/yyyy"),
+                          })}
+                        </Typography>
+                      </>
+                    ) : mod.lock.reasons.includes("password") ? (
+                      <Typography variant="caption" sx={{ color: "warning.dark", fontWeight: 600 }}>
+                        {t("courses.player.lockPassword")}
                       </Typography>
-                    </>
-                  ) : mod.lock.reasons.includes("schedule_after") && mod.lock.availableUntil ? (
-                    <>
-                      <CalendarIcon size={13} sx={{ color: "text.secondary" }} />
-                      <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                        {t("courses.player.lockClosedAt", {
-                          date: format(new Date(mod.lock.availableUntil), "dd/MM/yyyy"),
-                        })}
-                      </Typography>
-                    </>
-                  ) : mod.lock.reasons.includes("password") ? (
-                    <Typography variant="caption" sx={{ color: "warning.dark", fontWeight: 600 }}>
-                      {t("courses.player.lockPassword")}
+                    ) : null}
+                  </Stack>
+                ) : null}
+              </Box>
+
+              {!isCollapsed ? (
+                <Stack>
+                  {mod.groups.map((group, gi) => (
+                    <Box key={group.id ?? `ungrouped-${gi}`}>
+                      {/* Sub-module heading (Coursera-style). Ungrouped lessons have none. */}
+                      {group.title ? (
+                        <Typography
+                          variant="caption"
+                          sx={{
+                            display: "block",
+                            px: 2.5,
+                            pt: 1.5,
+                            pb: 0.5,
+                            fontWeight: 700,
+                            color: "text.secondary",
+                          }}
+                        >
+                          {group.title}
+                        </Typography>
+                      ) : null}
+                      {group.lessons.map((lesson) => {
+                        const active = lesson.id === currentLessonId;
+                        const lessonDone = lesson.status === "COMPLETED";
+                        return (
+                          <Box
+                            key={lesson.id}
+                            component={Link}
+                            href={`/courses/${courseSlug}/learn?lesson=${lesson.id}${linkSuffix}`}
+                            sx={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 1.25,
+                              px: 2.5,
+                              py: 1.25,
+                              textDecoration: "none",
+                              color: "text.primary",
+                              borderLeft: "3px solid",
+                              borderColor: active ? "primary.main" : "transparent",
+                              bgcolor: active ? "action.selected" : "transparent",
+                              "&:hover": { bgcolor: "action.hover" },
+                            }}
+                          >
+                            {mod.lock.locked ? (
+                              <LockIcon size={18} sx={{ color: "text.disabled" }} />
+                            ) : lessonDone ? (
+                              <CheckCircleIcon size={18} sx={{ color: "success.main" }} />
+                            ) : (
+                              <CircleIcon size={18} sx={{ color: "text.disabled" }} />
+                            )}
+                            <Box sx={{ flex: 1, minWidth: 0 }}>
+                              <Typography
+                                variant="body2"
+                                sx={{ fontWeight: active ? 600 : 400, lineHeight: 1.3 }}
+                              >
+                                {lesson.optional ? `${t("courses.player.optionalPrefix")} ` : ""}
+                                {lesson.title}
+                              </Typography>
+                              <Stack
+                                direction="row"
+                                sx={{ alignItems: "center", gap: 0.5, mt: 0.25 }}
+                              >
+                                <LessonTypeIcon
+                                  type={lesson.type as LessonType}
+                                  tile={false}
+                                  size={13}
+                                  sx={{ color: "text.secondary" }}
+                                />
+                                <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                                  {labelForType(lesson.type, t)}
+                                  {lesson.estimatedMinutes
+                                    ? ` · ${t("courses.player.minutes", { n: lesson.estimatedMinutes })}`
+                                    : ""}
+                                </Typography>
+                              </Stack>
+                            </Box>
+                          </Box>
+                        );
+                      })}
+                      {/* Divider between groups, matching the Coursera section breaks. */}
+                      {gi < mod.groups.length - 1 ? (
+                        <Box
+                          sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, my: 1 }}
+                        />
+                      ) : null}
+                    </Box>
+                  ))}
+                  {mod.groups.length === 0 ? (
+                    <Typography variant="caption" sx={{ px: 2.5, py: 1, color: "text.disabled" }}>
+                      {t("courses.player.noLessons")}
                     </Typography>
                   ) : null}
                 </Stack>
               ) : null}
+              {i < modules.length - 1 ? (
+                <Box sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, mt: 1 }} />
+              ) : null}
             </Box>
+          );
+        })}
 
-            {!isCollapsed ? (
-              <Stack>
-                {mod.groups.map((group, gi) => (
-                  <Box key={group.id ?? `ungrouped-${gi}`}>
-                    {/* Sub-module heading (Coursera-style). Ungrouped lessons have none. */}
-                    {group.title ? (
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          display: "block",
-                          px: 2.5,
-                          pt: 1.5,
-                          pb: 0.5,
-                          fontWeight: 700,
-                          color: "text.secondary",
-                        }}
-                      >
-                        {group.title}
-                      </Typography>
-                    ) : null}
-                    {group.lessons.map((lesson) => {
-                      const active = lesson.id === currentLessonId;
-                      const lessonDone = lesson.status === "COMPLETED";
-                      return (
-                        <Box
-                          key={lesson.id}
-                          component={Link}
-                          href={`/courses/${courseSlug}/learn?lesson=${lesson.id}${linkSuffix}`}
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1.25,
-                            px: 2.5,
-                            py: 1.25,
-                            textDecoration: "none",
-                            color: "text.primary",
-                            borderLeft: "3px solid",
-                            borderColor: active ? "primary.main" : "transparent",
-                            bgcolor: active ? "action.selected" : "transparent",
-                            "&:hover": { bgcolor: "action.hover" },
-                          }}
-                        >
-                          {mod.lock.locked ? (
-                            <LockIcon size={18} sx={{ color: "text.disabled" }} />
-                          ) : lessonDone ? (
-                            <CheckCircleIcon size={18} sx={{ color: "success.main" }} />
-                          ) : (
-                            <CircleIcon size={18} sx={{ color: "text.disabled" }} />
-                          )}
-                          <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography
-                              variant="body2"
-                              sx={{ fontWeight: active ? 600 : 400, lineHeight: 1.3 }}
-                            >
-                              {lesson.optional ? `${t("courses.player.optionalPrefix")} ` : ""}
-                              {lesson.title}
-                            </Typography>
-                            <Stack
-                              direction="row"
-                              sx={{ alignItems: "center", gap: 0.5, mt: 0.25 }}
-                            >
-                              <LessonTypeIcon
-                                type={lesson.type as LessonType}
-                                tile={false}
-                                size={13}
-                                sx={{ color: "text.secondary" }}
-                              />
-                              <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                                {labelForType(lesson.type, t)}
-                                {lesson.estimatedMinutes
-                                  ? ` · ${t("courses.player.minutes", { n: lesson.estimatedMinutes })}`
-                                  : ""}
-                              </Typography>
-                            </Stack>
-                          </Box>
-                        </Box>
-                      );
-                    })}
-                    {/* Divider between groups, matching the Coursera section breaks. */}
-                    {gi < mod.groups.length - 1 ? (
-                      <Box
-                        sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, my: 1 }}
-                      />
-                    ) : null}
-                  </Box>
-                ))}
-                {mod.groups.length === 0 ? (
-                  <Typography variant="caption" sx={{ px: 2.5, py: 1, color: "text.disabled" }}>
-                    {t("courses.player.noLessons")}
-                  </Typography>
-                ) : null}
-              </Stack>
-            ) : null}
-            {i < modules.length - 1 ? (
-              <Box sx={{ borderBottom: "1px solid", borderColor: "divider", mx: 2.5, mt: 1 }} />
-            ) : null}
-          </Box>
-        );
-      })}
-
-      {modules.length === 0 ? (
-        <ModernChip tone="neutral" label={t("courses.player.noContent")} sx={{ mx: 2.5 }} />
-      ) : null}
+        {modules.length === 0 ? (
+          <ModernChip tone="neutral" label={t("courses.player.noContent")} sx={{ mx: 2.5 }} />
+        ) : null}
       </Box>
     </Box>
   );

@@ -144,12 +144,18 @@ export default function LessonActions({
     ) : null;
   }
 
+  // Now that mark-complete lives in the pinned footer (D-244), a lesson whose
+  // completion criteria isn't met yet shows NO button — it appears only once the
+  // learner is eligible, and stays on permanently once completed. The top-of-page
+  // requirement banner is what explains the "not yet" state.
+  if (locked) return null;
+
   return (
     <Stack direction="row" spacing={1.5} sx={{ flexWrap: "wrap", alignItems: "center", gap: 1 }}>
       {enrollBtn}
       <Button
         onClick={markComplete}
-        disabled={pending !== null || locked}
+        disabled={pending !== null}
         startIcon={
           <Box
             key={isCompleted ? "completed" : "pending"}

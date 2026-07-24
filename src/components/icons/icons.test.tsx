@@ -78,6 +78,7 @@ import CreditCardIcon from "./CreditCardIcon";
 import LogOutIcon from "./LogOutIcon";
 import BanIcon from "./BanIcon";
 import TagIcon from "./TagIcon";
+import HomeIcon from "./HomeIcon";
 import type { IconProps } from "./types";
 
 type IconComp = (props: IconProps) => React.JSX.Element;
@@ -474,5 +475,35 @@ describe("icon batch M (admin)", () => {
         BATCH_L.length +
         BATCH_M.length,
     ).toBe(78);
+  });
+});
+
+const BATCH_N: Array<[string, IconComp, string]> = [["home", HomeIcon, "M6 9.5V20h12V9.5"]];
+
+describe("icon batch N (player navigation)", () => {
+  it.each(BATCH_N)("%s renders an svg with its distinctive markup", (_name, Comp, fragment) => {
+    const { container } = renderWithProviders(<Comp />);
+    const svg = container.querySelector("svg");
+    expect(svg).not.toBeNull();
+    expect(svg?.innerHTML).toContain(fragment);
+  });
+
+  it("brings the icon set to 79 across fourteen batches", () => {
+    expect(
+      BATCH_A.length +
+        BATCH_B.length +
+        BATCH_C.length +
+        BATCH_D.length +
+        BATCH_E.length +
+        BATCH_F.length +
+        BATCH_G.length +
+        BATCH_H.length +
+        BATCH_I.length +
+        BATCH_J.length +
+        BATCH_K.length +
+        BATCH_L.length +
+        BATCH_M.length +
+        BATCH_N.length,
+    ).toBe(79);
   });
 });

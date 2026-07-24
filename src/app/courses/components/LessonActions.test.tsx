@@ -139,7 +139,9 @@ describe("LessonActions — mark complete", () => {
 });
 
 describe("LessonActions — enforced completion criteria", () => {
-  it("disables mark-complete when the rule is enforced and criteria isn't met", () => {
+  it("hides mark-complete entirely when the rule is enforced and criteria isn't met (D-244)", () => {
+    // The button lives in the pinned footer now — a not-yet-eligible lesson shows
+    // no button at all, rather than a disabled one.
     renderWithProviders(
       <LessonActions
         {...baseProps}
@@ -148,14 +150,16 @@ describe("LessonActions — enforced completion criteria", () => {
         criteriaMet={false}
       />,
     );
-    expect(screen.getByRole("button", { name: /mark as complete/i })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /mark as complete/i })).not.toBeInTheDocument();
   });
 
-  it("enables mark-complete once criteria is met", () => {
+  it("reveals an enabled mark-complete once criteria is met", () => {
     renderWithProviders(
       <LessonActions {...baseProps} completionRule="WATCH_END" completionEnforced criteriaMet />,
     );
-    expect(screen.getByRole("button", { name: /mark as complete/i })).not.toBeDisabled();
+    const btn = screen.getByRole("button", { name: /mark as complete/i });
+    expect(btn).toBeInTheDocument();
+    expect(btn).not.toBeDisabled();
   });
 
   it("never locks a MANUAL rule, regardless of criteriaMet", () => {

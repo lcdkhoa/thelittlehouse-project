@@ -80,4 +80,5 @@ export { default as MonitorIcon } from "./MonitorIcon";
 export { default as CreditCardIcon } from "./CreditCardIcon";
 export { default as LogOutIcon } from "./LogOutIcon";
 export { default as BanIcon } from "./BanIcon";
+export { default as HomeIcon } from "./HomeIcon";
 export { default as TagIcon } from "./TagIcon";

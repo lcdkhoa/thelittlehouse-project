@@ -191,13 +191,15 @@ describe("LessonPane", () => {
     expect(scroll).toContainElement(screen.getByText("Hi"));
   });
 
-  it("does not render a pinned header for a QUIZ lesson (title is in the start gate, D-228/242)", () => {
+  it("renders the pinned header (type eyebrow + title) for a QUIZ lesson too (D-244)", () => {
     renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson({ type: "QUIZ" })} module={makeModule()} />,
     );
-    // No type eyebrow / title header for a quiz — QuizRunner (mocked) carries it.
-    expect(screen.queryByText("My Lesson")).toBeNull();
-    expect(screen.queryByText("Reading")).toBeNull();
+    // A quiz now gets the same pinned header as every other type (D-244) — it used
+    // to jump straight to the start-gate banner with no header. The banner no longer
+    // repeats the title.
+    expect(screen.getByText("My Lesson")).toBeInTheDocument();
+    expect(screen.getByText("Quiz")).toBeInTheDocument();
   });
 
   it("shows the optional chip when the lesson is optional", () => {
@@ -282,7 +284,7 @@ describe("LessonPane", () => {
     expect(screen.getByText("This audio lesson has no audio source yet.")).toBeInTheDocument();
   });
 
-  it("renders the QuizRunner for a QUIZ lesson without the inline hint or an above-player title (D-228)", () => {
+  it("renders the QuizRunner for a QUIZ lesson with a pinned header and no inline pass-hint (D-228/244)", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
@@ -295,9 +297,9 @@ describe("LessonPane", () => {
     expect(
       screen.queryByText("Pass the quiz and you've completed this lesson."),
     ).not.toBeInTheDocument();
-    // The lesson title + type eyebrow move INTO the quiz banner, so nothing renders
-    // above the player here (QuizRunner is mocked in this suite, D-228).
-    expect(screen.queryByText("My Lesson")).toBeNull();
+    // The lesson title now renders in the pinned header above the player (D-244) —
+    // the quiz banner no longer repeats it.
+    expect(screen.getByText("My Lesson")).toBeInTheDocument();
   });
 
   it("renders the discussion thread with the intro body for a DISCUSSION lesson", () => {
@@ -476,13 +478,16 @@ describe("LessonPane", () => {
     expect(screen.queryByTestId("lesson-side-rail")).not.toBeInTheDocument();
   });
 
-  // ── "Save note" trigger — moved into the bottom action bar, level with
-  // mark-complete (D-229). Cover every role/mode branch (D-213).
-  it("puts the Save note button in the action bar next to mark-complete for a learner", () => {
+  // ── "Save note" trigger stays in the in-body action bar; mark-complete moved
+  // DOWN to the pinned footer (D-244). Cover every role/mode branch (D-213).
+  it("keeps Save note in the body while mark-complete moves to the footer for a learner", () => {
     renderPane(<LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />);
     const noteBtn = screen.getByRole("button", { name: "Save note" });
-    // Co-located with LessonActions in the same row (space-between), not the header.
-    expect(noteBtn.parentElement).toContainElement(screen.getByTestId("lesson-actions"));
+    const markComplete = screen.getByTestId("lesson-actions");
+    // Both render, but they are no longer siblings — mark-complete sits in the
+    // pinned footer now, not in the same row as Save note (D-244).
+    expect(markComplete).toBeInTheDocument();
+    expect(noteBtn.parentElement).not.toContainElement(markComplete);
   });
 
   it("opens the quick-note dialog when the Save note button is clicked", async () => {
@@ -501,7 +506,7 @@ describe("LessonPane", () => {
     expect(screen.getByRole("button", { name: "Save note" })).toBeInTheDocument();
   });
 
-  it("still shows the Save note button on a QUIZ lesson (no type eyebrow)", () => {
+  it("still shows the Save note button on a QUIZ lesson (which now has a type eyebrow, D-244)", () => {
     renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson({ type: "QUIZ" })} module={makeModule()} />,
     );

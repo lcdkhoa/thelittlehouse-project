@@ -69,7 +69,6 @@ interface Quiz {
 }
 export default function QuizRunner({
   lessonId,
-  title,
   isAuthenticated,
   preview,
   isGuest = false,
@@ -81,8 +80,9 @@ export default function QuizRunner({
   nextHref,
 }: {
   lessonId: string;
-  /** Lesson title, shown at the top of the start-gate / completed banner. For a
-   *  QUIZ the title is hidden above the player and lives here instead (D-228). */
+  /** Lesson title. Accepted for compatibility but no longer rendered inside the
+   *  quiz banner — the pinned lesson header carries it now, like every other type
+   *  (D-244, partial revert of D-228). */
   title?: string;
   isAuthenticated: boolean;
   preview: boolean;
@@ -626,7 +626,6 @@ export default function QuizRunner({
           questions. Hidden in preview (authors inspect questions directly). */}
       {showGate ? (
         <QuizGateHero
-          title={title}
           heading={gateHeading}
           body={gateBody}
           ctaLabel={gateBusy ? t("courses.quiz.loading") : t("courses.quiz.start")}
@@ -641,7 +640,6 @@ export default function QuizRunner({
         <>
           <QuizConfetti active={celebrate} onDone={() => setCelebrate(false)} />
           <CompletedCard
-            title={title}
             result={result}
             bestScore={quiz.bestScore ?? null}
             attemptsCount={quiz.attemptsCount ?? 0}
@@ -841,7 +839,6 @@ function FactsBox({ title, facts }: { title: string; facts: FactItem[] }) {
  *  white band carries the description and (optionally) the facts box. */
 function HeroFrame({
   tone,
-  title,
   eyebrow,
   main,
   actions,
@@ -851,9 +848,6 @@ function HeroFrame({
   factsTitle,
 }: {
   tone: HeroTone;
-  /** Lesson title, rendered above the eyebrow/heading in the tinted band. Kept at
-   *  the same font family + size as the old above-player title it replaces (D-228). */
-  title?: string;
   eyebrow?: React.ReactNode;
   main: React.ReactNode;
   actions: React.ReactNode;
@@ -889,14 +883,6 @@ function HeroFrame({
           sx={{ alignItems: "center", gap: 2 }}
         >
           <Box sx={{ flex: 1, minWidth: 0, width: "100%" }}>
-            {title ? (
-              <Typography
-                variant="h2"
-                sx={{ mb: 1.5, fontSize: { xs: "1.5rem", sm: "1.875rem", md: "2.25rem" } }}
-              >
-                {title}
-              </Typography>
-            ) : null}
             {eyebrow}
             {main}
             <Box sx={{ mt: 2.25 }}>{actions}</Box>
@@ -1051,7 +1037,6 @@ function HeroEyebrow({
  * learner starts (exams draw their served set on the CTA).
  */
 function QuizGateHero({
-  title,
   heading,
   body,
   ctaLabel,
@@ -1060,7 +1045,6 @@ function QuizGateHero({
   facts,
   factsTitle,
 }: {
-  title?: string;
   heading: string;
   body: string;
   ctaLabel: string;
@@ -1072,7 +1056,6 @@ function QuizGateHero({
   return (
     <HeroFrame
       tone="primary"
-      title={title}
       art={<GateArt />}
       main={
         <Typography
@@ -1101,7 +1084,6 @@ function QuizGateHero({
  * post-result action (review, retake, next) so the questions stay hidden until asked.
  */
 function CompletedCard({
-  title,
   result,
   bestScore,
   attemptsCount,
@@ -1113,7 +1095,6 @@ function CompletedCard({
   nextHref,
   t,
 }: {
-  title?: string;
   result: SubmitResult;
   bestScore: number | null;
   attemptsCount: number;
@@ -1158,7 +1139,6 @@ function CompletedCard({
   return (
     <HeroFrame
       tone={tone}
-      title={title}
       art={<ResultArt passed={passed} />}
       eyebrow={
         <HeroEyebrow

@@ -310,6 +310,8 @@ export default function LessonPane({
           // the inner content instead, so there's no empty ground either side.
           display: "flex",
           flexDirection: "column",
+          // Anchor for the contained scroll-to-top FAB (D-244).
+          position: "relative",
           bgcolor: "background.paper",
           border: "1px solid",
           borderColor: "divider",
@@ -320,10 +322,11 @@ export default function LessonPane({
           overflow: "hidden",
         }}
       >
-      {/* Pinned lesson header — type eyebrow + title stay put while the body
-          below scrolls, with a divider separating them (D-242). Not shown for a
-          QUIZ: its title lives in the start-gate banner (D-228). */}
-      {lesson.type !== "QUIZ" ? (
+        {/* Pinned lesson header — type eyebrow + title stay put while the body
+          below scrolls, with a divider separating them (D-242). Shown for EVERY
+          type, QUIZ included (D-244) — a quiz used to jump straight to its
+          start-gate banner with no header, unlike every other lesson type; the
+          banner no longer repeats the title. */}
         <Box
           sx={{
             flexShrink: 0,
@@ -366,230 +369,200 @@ export default function LessonPane({
             </Typography>
           </Box>
         </Box>
-      ) : null}
-      {/* Scrollable body — only this area scrolls, so the pinned header above and
+        {/* Scrollable body — only this area scrolls, so the pinned header above and
           the nav bar below stay put. A thin, inset scrollbar keeps clear of the
           card's rounded corners. */}
-      <Box
-        ref={scrollRef}
-        data-testid="lesson-scroll"
-        onScroll={handleScroll}
-        sx={(theme) => ({
-          flex: 1,
-          minHeight: 0,
-          overflowY: "auto",
-          // Hover-only scrollbar, reserved gutter so nothing shifts (D-243).
-          ...hoverScrollbarSx(theme),
-        })}
-      >
         <Box
-          sx={{
-            p: { xs: 3, md: 6 },
-            // The responsive reading measure is applied here (the card itself is
-            // full-width, D-242/243); the block is centered so text + media sit
-            // in a comfortable column that grows on large screens.
-            ...contentMeasureSx,
-            mx: "auto",
-            width: "100%",
-            // Reading comfort: scale the whole content block.
-            zoom: settings.fontScale / 100,
-          }}
+          ref={scrollRef}
+          data-testid="lesson-scroll"
+          onScroll={handleScroll}
+          sx={(theme) => ({
+            flex: 1,
+            minHeight: 0,
+            overflowY: "auto",
+            // Hover-only scrollbar, reserved gutter so nothing shifts (D-243).
+            ...hoverScrollbarSx(theme),
+          })}
         >
-          {preview ? (
-            <ModernAlert severity="info" sx={{ mb: 3 }}>
-              {t("courses.player.previewBanner")}
-            </ModernAlert>
-          ) : null}
-          {isGuest ? (
-            <ModernAlert severity="info" sx={{ mb: 3 }}>
-              <Stack
-                direction="row"
-                sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}
-              >
-                <Box sx={{ flex: 1, minWidth: 180 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                    {t("guest.banner.title")}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {t("guest.banner.hint")}
-                  </Typography>
-                </Box>
-                {guest?.name ? (
-                  <ModernChip tone="neutral" label={`👋 ${guest.name}`} />
-                ) : null}
-              </Stack>
-            </ModernAlert>
-          ) : null}
-          {/* The type eyebrow + title now live in the pinned header above the
+          <Box
+            sx={{
+              p: { xs: 3, md: 6 },
+              // The responsive reading measure is applied here (the card itself is
+              // full-width, D-242/243); the block is centered so text + media sit
+              // in a comfortable column that grows on large screens.
+              ...contentMeasureSx,
+              mx: "auto",
+              width: "100%",
+              // Reading comfort: scale the whole content block.
+              zoom: settings.fontScale / 100,
+            }}
+          >
+            {preview ? (
+              <ModernAlert severity="info" sx={{ mb: 3 }}>
+                {t("courses.player.previewBanner")}
+              </ModernAlert>
+            ) : null}
+            {isGuest ? (
+              <ModernAlert severity="info" sx={{ mb: 3 }}>
+                <Stack direction="row" sx={{ alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
+                  <Box sx={{ flex: 1, minWidth: 180 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                      {t("guest.banner.title")}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {t("guest.banner.hint")}
+                    </Typography>
+                  </Box>
+                  {guest?.name ? <ModernChip tone="neutral" label={`👋 ${guest.name}`} /> : null}
+                </Stack>
+              </ModernAlert>
+            ) : null}
+            {/* The type eyebrow + title now live in the pinned header above the
               scroll (D-242); the "Save note" action is in the bottom action bar
               level with mark-complete (D-229). */}
-          {isCourseCompleted && (
-            <Box
-              sx={{
-                p: 2.5,
-                mb: 3,
-                borderRadius: "18px",
-                border: "1px solid",
-                borderColor: "warning.main",
-                background: (theme) => {
-                  /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
-                  const p = (theme.vars || theme).palette;
-                  return `linear-gradient(135deg, rgba(${p.warning.mainChannel} / 0.22), ${p.background.paper})`;
-                },
-                boxShadow: 1,
-                display: "flex",
-                flexDirection: { xs: "column", sm: "row" },
-                alignItems: { xs: "stretch", sm: "center" },
-                gap: 2,
-              }}
-            >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flex: 1 }}>
-                <Box
-                  sx={{
-                    display: "grid",
-                    placeItems: "center",
-                    width: 52,
-                    height: 52,
-                    borderRadius: "14px",
-                    bgcolor: "warning.main",
-                    color: "warning.contrastText",
-                    flexShrink: 0,
-                  }}
-                >
-                  <MedalIcon size={28} />
-                </Box>
-                <Box sx={{ flex: 1 }}>
-                  <Typography
-                    variant="subtitle1"
-                    sx={{ fontWeight: 700, color: "warning.dark", mb: 0.25 }}
-                  >
-                    {t("courses.player.congratsTitle")}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    sx={{ color: "text.secondary", fontSize: "0.8125rem", lineHeight: 1.4 }}
-                  >
-                    {t("courses.player.congratsBody")}
-                  </Typography>
-                </Box>
-              </Box>
-              <ModernButton
-                size="small"
-                startIcon={
-                  downloadingCert ? (
-                    <CircularProgress size={14} color="inherit" />
-                  ) : (
-                    <DownloadIcon size={18} />
-                  )
-                }
-                disabled={downloadingCert}
-                onClick={handleDownloadCert}
+            {isCourseCompleted && (
+              <Box
                 sx={{
-                  flexShrink: 0,
-                  alignSelf: { xs: "stretch", sm: "center" },
-                  bgcolor: "success.main",
-                  color: "success.contrastText",
-                  "&:hover": { bgcolor: "success.dark" },
+                  p: 2.5,
+                  mb: 3,
+                  borderRadius: "18px",
+                  border: "1px solid",
+                  borderColor: "warning.main",
+                  background: (theme) => {
+                    /* v8 ignore next -- theme.vars is always set (cssVariables theme, D-157) */
+                    const p = (theme.vars || theme).palette;
+                    return `linear-gradient(135deg, rgba(${p.warning.mainChannel} / 0.22), ${p.background.paper})`;
+                  },
+                  boxShadow: 1,
+                  display: "flex",
+                  flexDirection: { xs: "column", sm: "row" },
+                  alignItems: { xs: "stretch", sm: "center" },
+                  gap: 2,
                 }}
               >
-                {t("courses.player.downloadCert")}
-              </ModernButton>
-            </Box>
-          )}
+                <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flex: 1 }}>
+                  <Box
+                    sx={{
+                      display: "grid",
+                      placeItems: "center",
+                      width: 52,
+                      height: 52,
+                      borderRadius: "14px",
+                      bgcolor: "warning.main",
+                      color: "warning.contrastText",
+                      flexShrink: 0,
+                    }}
+                  >
+                    <MedalIcon size={28} />
+                  </Box>
+                  <Box sx={{ flex: 1 }}>
+                    <Typography
+                      variant="subtitle1"
+                      sx={{ fontWeight: 700, color: "warning.dark", mb: 0.25 }}
+                    >
+                      {t("courses.player.congratsTitle")}
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      sx={{ color: "text.secondary", fontSize: "0.8125rem", lineHeight: 1.4 }}
+                    >
+                      {t("courses.player.congratsBody")}
+                    </Typography>
+                  </Box>
+                </Box>
+                <ModernButton
+                  size="small"
+                  startIcon={
+                    downloadingCert ? (
+                      <CircularProgress size={14} color="inherit" />
+                    ) : (
+                      <DownloadIcon size={18} />
+                    )
+                  }
+                  disabled={downloadingCert}
+                  onClick={handleDownloadCert}
+                  sx={{
+                    flexShrink: 0,
+                    alignSelf: { xs: "stretch", sm: "center" },
+                    bgcolor: "success.main",
+                    color: "success.contrastText",
+                    "&:hover": { bgcolor: "success.dark" },
+                  }}
+                >
+                  {t("courses.player.downloadCert")}
+                </ModernButton>
+              </Box>
+            )}
 
-          {module.lock.locked ? (
-            <LockedView module={module} t={t} />
-          ) : (
-            <>
-              {showRequirement ? (
-                <ModernAlert severity="info" sx={{ mb: 2.5 }}>
-                  {t(`courses.actions.${requirement.key}`, requirement.params)}
-                </ModernAlert>
-              ) : null}
-              <LessonBody
-                type={lesson.type}
-                lessonId={lesson.id}
-                videoUrl={lesson.videoUrl}
-                bunnyVideoId={lesson.bunnyVideoId}
-                audioUrl={lesson.audioUrl}
-                content={content}
-                title={lesson.title}
-                isAuthenticated={isAuthenticated}
-                currentUserId={currentUserId}
-                canModerate={canModerate}
-                preview={preview}
-                watchThresholdPct={watchPct}
-                watchEnforced={rule === "WATCH_END" && enforced}
-                onWatchedEnough={handleWatchedEnough}
-                onRequiredQuizChange={handleRequiredQuizChange}
-                onControllerReady={handleControllerReady}
-                bodyRef={bodyRef}
-                status={lesson.status}
-                optional={lesson.optional}
-                durationMinutes={lesson.estimatedMinutes}
-                nextHref={nextHref}
-                isGuest={isGuest}
-                shareToken={shareToken}
-                loginHref={loginHref}
-                signupHref={signupHref}
-                onGuestScore={(id, s) => guest?.setQuizScore(id, s)}
-                t={t}
-              />
-              {/* Highlight-in-text capture stays anchored to the reading body;
+            {module.lock.locked ? (
+              <LockedView module={module} t={t} />
+            ) : (
+              <>
+                {showRequirement ? (
+                  <ModernAlert severity="info" sx={{ mb: 2.5 }}>
+                    {t(`courses.actions.${requirement.key}`, requirement.params)}
+                  </ModernAlert>
+                ) : null}
+                <LessonBody
+                  type={lesson.type}
+                  lessonId={lesson.id}
+                  videoUrl={lesson.videoUrl}
+                  bunnyVideoId={lesson.bunnyVideoId}
+                  audioUrl={lesson.audioUrl}
+                  content={content}
+                  title={lesson.title}
+                  isAuthenticated={isAuthenticated}
+                  currentUserId={currentUserId}
+                  canModerate={canModerate}
+                  preview={preview}
+                  watchThresholdPct={watchPct}
+                  watchEnforced={rule === "WATCH_END" && enforced}
+                  onWatchedEnough={handleWatchedEnough}
+                  onRequiredQuizChange={handleRequiredQuizChange}
+                  onControllerReady={handleControllerReady}
+                  bodyRef={bodyRef}
+                  status={lesson.status}
+                  optional={lesson.optional}
+                  durationMinutes={lesson.estimatedMinutes}
+                  nextHref={nextHref}
+                  isGuest={isGuest}
+                  shareToken={shareToken}
+                  loginHref={loginHref}
+                  signupHref={signupHref}
+                  onGuestScore={(id, s) => guest?.setQuizScore(id, s)}
+                  t={t}
+                />
+                {/* Highlight-in-text capture stays anchored to the reading body;
                   the notes it creates now surface in the right side rail (D-221),
                   not an inline list. */}
-              {notesEnabled && (lesson.type === "READING" || lesson.type === "ASSIGNMENT") ? (
-                <ReadingAnnotator
-                  key={lesson.id}
-                  containerRef={bodyRef}
-                  notes={notes}
-                  onCreate={createNote}
-                  onUpdate={(id, patch) => void updateNote(id, patch)}
-                  onDelete={(id) => void removeNote(id)}
-                />
-              ) : null}
-            </>
-          )}
-
-          {/* Action bar — mark-complete on the left, "Save note" pinned to the
-              right (space-between, D-229). Each side keeps its own visibility gate:
-              LessonActions is hidden for teacher-role viewers outside preview (they
-              may read open content but cannot enroll/track, D-150); the note button
-              follows notesEnabled. space-between keeps the note button flush right
-              even when the left slot is empty (e.g. a not-yet-passed quiz). */}
-          {!module.lock.locked ? (
-            <Stack
-              direction="row"
-              sx={{
-                mt: 5,
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 1,
-                flexWrap: "wrap",
-              }}
-            >
-              <Box>
-                {!(isTeacher && !preview) ? (
-                  <LessonActions
-                    courseId={courseId}
-                    lessonId={lesson.id}
-                    enrolled={enrolled}
-                    completed={
-                      lesson.status === "COMPLETED" ||
-                      (isGuest && !!guest?.isCompleted(lesson.id))
-                    }
-                    isAuthenticated={isAuthenticated}
-                    preview={preview}
-                    isGuest={isGuest}
-                    onGuestComplete={() => guest?.markCompleted(lesson.id)}
-                    completionRule={rule}
-                    completionEnforced={enforced}
-                    criteriaMet={criteriaMet}
-                    autoComplete={autoComplete}
+                {notesEnabled && (lesson.type === "READING" || lesson.type === "ASSIGNMENT") ? (
+                  <ReadingAnnotator
+                    key={lesson.id}
+                    containerRef={bodyRef}
+                    notes={notes}
+                    onCreate={createNote}
+                    onUpdate={(id, patch) => void updateNote(id, patch)}
+                    onDelete={(id) => void removeNote(id)}
                   />
                 ) : null}
-              </Box>
-              {notesEnabled ? (
+              </>
+            )}
+
+            {/* In-body action bar — now just "Save note", pinned right (D-244).
+              Mark-complete moved down to the pinned footer so it sits where the
+              learner's eye lands after finishing. The note button follows
+              notesEnabled (already excludes locked modules / guests / preview). */}
+            {!module.lock.locked && notesEnabled ? (
+              <Stack
+                direction="row"
+                sx={{
+                  mt: 5,
+                  alignItems: "center",
+                  justifyContent: "flex-end",
+                  gap: 1,
+                  flexWrap: "wrap",
+                }}
+              >
                 <ModernButton
                   buttonVariant="ghost"
                   size="small"
@@ -599,90 +572,120 @@ export default function LessonPane({
                 >
                   {t("courses.notes.saveNote")}
                 </ModernButton>
-              ) : null}
-            </Stack>
-          ) : null}
+              </Stack>
+            ) : null}
+          </Box>
         </Box>
-      </Box>
 
-      {/* Prev / next navigation — pinned footer, always visible. */}
-      <Box
-        sx={{
-          flexShrink: 0,
-          borderTop: "1px solid",
-          borderColor: "divider",
-          bgcolor: "background.paper",
-        }}
-      >
-        <Stack
-          direction="row"
+        {/* Prev / mark-complete / next — pinned footer, always visible. The center
+          slot holds mark-complete (D-244): hidden until the completion criteria is
+          met, shown as a CTA once eligible, and kept on permanently once done. It's
+          empty for a QUIZ/ASSIGNMENT (auto-complete), a locked module, or a
+          teacher-role viewer — the 1fr/auto/1fr grid keeps prev & next at the edges
+          either way. */}
+        <Box
           sx={{
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 1,
-            px: { xs: 2, md: 6 },
-            py: { xs: 1.5, md: 2 },
+            flexShrink: 0,
+            borderTop: "1px solid",
+            borderColor: "divider",
+            bgcolor: "background.paper",
           }}
         >
-          <ModernButton
-            component={Link}
-            href={prevHref ?? "#"}
-            disabled={!prevHref}
-            buttonVariant="ghost"
-            size="small"
-            startIcon={<ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />}
+          <Box
             sx={{
-              visibility: prevHref ? "visible" : "hidden",
-              flexShrink: 0,
-              whiteSpace: "nowrap",
-              fontSize: { xs: "0.8125rem", md: "0.875rem" },
-              px: { xs: 1.25, md: 2 },
+              display: "grid",
+              gridTemplateColumns: "1fr auto 1fr",
+              alignItems: "center",
+              gap: 1,
+              px: { xs: 2, md: 6 },
+              py: { xs: 1.5, md: 2 },
             }}
           >
-            {t("courses.player.prevItem")}
-          </ModernButton>
-          <ModernButton
-            component={Link}
-            href={nextHref ?? "#"}
-            disabled={!nextHref}
-            buttonVariant="primary"
-            withArrow
-            size="small"
-            sx={{
-              visibility: nextHref ? "visible" : "hidden",
-              flexShrink: 0,
-              whiteSpace: "nowrap",
-              fontSize: { xs: "0.8125rem", md: "0.875rem" },
-              px: { xs: 1.5, md: 2 },
-            }}
-          >
-            {t("courses.player.nextItem")}
-          </ModernButton>
-        </Stack>
-      </Box>
-      <Zoom in={showScrollTop}>
-        <Tooltip title={t("common.scrollToTop")} placement="left">
-          <Fab
-            size="small"
-            onClick={scrollToTop}
-            aria-label="scroll back to top"
-            sx={{
-              position: "fixed",
-              bottom: { xs: 80, md: 90 },
-              right: { xs: 16, md: 24 },
-              zIndex: 1000,
-              boxShadow: 3,
-              bgcolor: "background.paper",
-              color: "text.primary",
-              "&:hover": {
-                bgcolor: "action.hover",
-              },
-            }}
-          >
-            <ChevronIcon size={22} sx={{ transform: "rotate(180deg)" }} />
-          </Fab>
-        </Tooltip>
-      </Zoom>
+            <ModernButton
+              component={Link}
+              href={prevHref ?? "#"}
+              disabled={!prevHref}
+              buttonVariant="ghost"
+              size="small"
+              startIcon={<ArrowIcon size={18} sx={{ transform: "rotate(180deg)" }} />}
+              sx={{
+                justifySelf: "start",
+                visibility: prevHref ? "visible" : "hidden",
+                flexShrink: 0,
+                whiteSpace: "nowrap",
+                fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                px: { xs: 1.25, md: 2 },
+              }}
+            >
+              {t("courses.player.prevItem")}
+            </ModernButton>
+
+            <Box sx={{ justifySelf: "center" }}>
+              {!module.lock.locked && !(isTeacher && !preview) ? (
+                <LessonActions
+                  courseId={courseId}
+                  lessonId={lesson.id}
+                  enrolled={enrolled}
+                  completed={
+                    lesson.status === "COMPLETED" || (isGuest && !!guest?.isCompleted(lesson.id))
+                  }
+                  isAuthenticated={isAuthenticated}
+                  preview={preview}
+                  isGuest={isGuest}
+                  onGuestComplete={() => guest?.markCompleted(lesson.id)}
+                  completionRule={rule}
+                  completionEnforced={enforced}
+                  criteriaMet={criteriaMet}
+                  autoComplete={autoComplete}
+                />
+              ) : null}
+            </Box>
+
+            <ModernButton
+              component={Link}
+              href={nextHref ?? "#"}
+              disabled={!nextHref}
+              buttonVariant="primary"
+              withArrow
+              size="small"
+              sx={{
+                justifySelf: "end",
+                visibility: nextHref ? "visible" : "hidden",
+                flexShrink: 0,
+                whiteSpace: "nowrap",
+                fontSize: { xs: "0.8125rem", md: "0.875rem" },
+                px: { xs: 1.5, md: 2 },
+              }}
+            >
+              {t("courses.player.nextItem")}
+            </ModernButton>
+          </Box>
+        </Box>
+        {/* Scroll-to-top — contained inside the lesson card (absolute, just above the
+          pinned footer) so it never floats out over the right notes rail (D-244). */}
+        <Zoom in={showScrollTop}>
+          <Tooltip title={t("common.scrollToTop")} placement="left">
+            <Fab
+              size="small"
+              onClick={scrollToTop}
+              aria-label="scroll back to top"
+              sx={{
+                position: "absolute",
+                bottom: { xs: 72, md: 84 },
+                right: { xs: 12, md: 16 },
+                zIndex: 2,
+                boxShadow: 3,
+                bgcolor: "background.paper",
+                color: "text.primary",
+                "&:hover": {
+                  bgcolor: "action.hover",
+                },
+              }}
+            >
+              <ChevronIcon size={22} sx={{ transform: "rotate(180deg)" }} />
+            </Fab>
+          </Tooltip>
+        </Zoom>
         <ModernSnackbar
           open={!!notesError}
           severity="error"
@@ -983,11 +986,7 @@ function GuestLockedPanel({
       <Typography variant="h6" sx={{ mb: 0.5 }}>
         {t("guest.locked.heading")}
       </Typography>
-      <Typography
-        variant="body2"
-        color="text.secondary"
-        sx={{ mb: 2, maxWidth: 440, mx: "auto" }}
-      >
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2, maxWidth: 440, mx: "auto" }}>
         {t(`guest.locked.${kind}`)}
       </Typography>
       <Stack direction="row" spacing={1} sx={{ justifyContent: "center", flexWrap: "wrap" }}>
