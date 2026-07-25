@@ -10,7 +10,14 @@
 
 **Spec:** `docs/superpowers/specs/2026-07-25-fill-blank-dropdown-design.md`
 
-**Progress (branch `feat/fill-blank-dropdown`, inline execution):** Task 1 `d4664c8` · Task 2 `e9cf5fd` · Task 3 `9cd10d5` · Task 4 `38bd8c5` — backend complete, `lint` + `build` green after each. Tasks 5–8 pending.
+**Progress (branch `feat/fill-blank-dropdown`, inline execution):** Task 1 `d4664c8` · Task 2 `e9cf5fd` · Task 3 `9cd10d5` · Task 4 `38bd8c5` · Task 5 `cb38f76` · Task 6 `ec887b3` (+ `60ca370` bank-picker type) — **all code complete**, `lint` + `build` green after each. Tasks 7 (manual pass) and 8 (close-out) pending.
+
+Two deliberate deviations from the steps below, both narrowing duplication rather than adding scope:
+
+- Task 5 renders the dropdown through **one** shared `BlankSelect` component instead of repeating the `Select` block in `InlineBlank` and `FillBlankStack` — the D-187 "one renderer per type" rule applied to the new branch.
+- Task 6 serializes through a new `serializeFillBlank(q)` helper (mirroring the existing `serializeMatching`) instead of spreading `blankPartial` inline at both call sites, so the top-level question and a GROUP child cannot drift.
+
+**Known limitation, pre-existing and out of scope:** `BankManager`'s edit dialog only sends `data` for CHART questions, so blanks — and therefore distractors — are not editable directly in the question bank. Bank FILL_BLANK questions come from `.docx` import, and copy-on-use into a quiz preserves distractors (`addFromBank` → `mapWireQuestion`).
 
 ## Global Constraints
 
