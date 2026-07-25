@@ -27,6 +27,7 @@ import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernTextField from "@/components/ModernTextField";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
+import { TRANSCRIPT_MAX_LEN } from "@/lib/audio-transcript";
 import { FEATURES } from "@/configs/features";
 import { useLimit } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -54,6 +55,8 @@ export interface AssetRow {
   providerKey?: string | null;
   name: string;
   description: string | null;
+  /** Transcript of an AUDIO asset (D-251); null for other kinds / not written yet. */
+  transcript?: string | null;
   sizeBytes: number | null;
   durationSec: number | null;
   width: number | null;
@@ -124,6 +127,9 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
   const [usage, setUsage] = useState<UsageRef[] | null>(null);
   const [editName, setEditName] = useState("");
   const [editDescription, setEditDescription] = useState("");
+  // Transcript of the selected AUDIO asset (D-251). Lives on the FILE, so editing
+  // it here updates every question/lesson that reuses the clip.
+  const [editTranscript, setEditTranscript] = useState("");
   const [savingMeta, setSavingMeta] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -163,12 +169,17 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
     setSelected(row);
     setEditName(row.name);
     setEditDescription(row.description ?? "");
+    // Seeded from the row, then corrected by the detail response below: the LIST
+    // endpoint doesn't carry the transcript, only the detail one does (D-251).
+    setEditTranscript(row.transcript ?? "");
     setUsage(null);
     try {
       const res = await fetch(`/api/media/assets/${row.id}`);
       const json = await res.json();
-      if (res.ok && json.success) setUsage(json.data.usage as UsageRef[]);
-      else setUsage([]);
+      if (res.ok && json.success) {
+        setUsage(json.data.usage as UsageRef[]);
+        setEditTranscript((json.data.asset?.transcript as string | null) ?? "");
+      } else setUsage([]);
     } catch {
       setUsage([]);
     }
@@ -244,7 +255,12 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
       const res = await fetch(`/api/media/assets/${selected.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: editName, description: editDescription.trim() || null }),
+        body: JSON.stringify({
+          name: editName,
+          description: editDescription.trim() || null,
+          // Only AUDIO carries a transcript; omitting the key leaves it untouched.
+          ...(selected.kind === "AUDIO" ? { transcript: editTranscript.trim() || null } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error();
@@ -651,6 +667,21 @@ export default function MediaManager({ isAdmin = false }: { isAdmin?: boolean })
                 minRows={2}
               />
             </Box>
+            {/* Transcript belongs to the FILE (D-251), so it is edited here once and
+                every question/lesson reusing the clip picks it up. Audio only. */}
+            {selected.kind === "AUDIO" ? (
+              <Box>
+                <FieldLabel label={t("teach.media.transcript")} />
+                <ModernTextField
+                  value={editTranscript}
+                  onChange={(e) => setEditTranscript(e.target.value.slice(0, TRANSCRIPT_MAX_LEN))}
+                  fullWidth
+                  multiline
+                  minRows={4}
+                  helperText={t("teach.media.transcriptHint")}
+                />
+              </Box>
+            ) : null}
             <DrawerSection title={t("teach.media.usedByTitle")}>
               {usage === null ? null : usage.length === 0 ? (
                 <Typography variant="body2" color="text.secondary">

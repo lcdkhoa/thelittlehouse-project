@@ -62,6 +62,7 @@ import {
   writeAutosavePref,
 } from "@/lib/autosave-pref";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { TRANSCRIPT_MAX_LEN } from "@/lib/audio-transcript";
 import { FEATURES } from "@/configs/features";
 import {
   effectiveThreshold,
@@ -94,6 +95,7 @@ interface LessonData {
   videoUrl: string | null;
   bunnyVideoId: string | null;
   audioUrl: string | null;
+  audioTranscript?: string | null;
   completionRule: string;
   completionThreshold: number | null;
   completionEnforced: boolean;
@@ -133,6 +135,9 @@ export default function LessonEditor({
   const [videoDialog, setVideoDialog] = useState(false);
   const [audioUrl, setAudioUrl] = useState(lesson.audioUrl ?? "");
   const [audioDialog, setAudioDialog] = useState(false);
+  // Per-lesson transcript override (D-251). Empty = fall back to the audio FILE's
+  // own transcript, edited in the media library.
+  const [audioTranscript, setAudioTranscript] = useState(lesson.audioTranscript ?? "");
   const [completionRule, setCompletionRule] = useState(lesson.completionRule);
   const [completionThreshold, setCompletionThreshold] = useState(
     lesson.completionThreshold?.toString() ?? "",
@@ -181,22 +186,19 @@ export default function LessonEditor({
     setMaxAttempts(v);
     setAttemptsCustomMode(v != null && !ATTEMPT_PRESETS.includes(v));
   }, []);
-  const handleAttemptsMode = useCallback(
-    (mode: string) => {
-      setUserTouchedMeta(true);
-      if (mode === "unlimited") {
-        setAttemptsCustomMode(false);
-        setMaxAttempts(null);
-      } else if (mode === "custom") {
-        setAttemptsCustomMode(true);
-        setMaxAttempts((prev) => prev ?? 1);
-      } else {
-        setAttemptsCustomMode(false);
-        setMaxAttempts(Number(mode));
-      }
-    },
-    [],
-  );
+  const handleAttemptsMode = useCallback((mode: string) => {
+    setUserTouchedMeta(true);
+    if (mode === "unlimited") {
+      setAttemptsCustomMode(false);
+      setMaxAttempts(null);
+    } else if (mode === "custom") {
+      setAttemptsCustomMode(true);
+      setMaxAttempts((prev) => prev ?? 1);
+    } else {
+      setAttemptsCustomMode(false);
+      setMaxAttempts(Number(mode));
+    }
+  }, []);
   // A required quiz forces completionEnforced ON (D-143) — the switch locks
   // and the local state follows, mirroring the server clamp on save.
   const [quizRequired, setQuizRequired] = useState(false);
@@ -518,6 +520,8 @@ export default function LessonEditor({
     if (type === "AUDIO") {
       const savedAudioUrl = audioUrl || null;
       if (savedAudioUrl !== lesson.audioUrl) changes.push("audioUrl");
+      const savedTranscript = audioTranscript.trim() || null;
+      if (savedTranscript !== (lesson.audioTranscript ?? null)) changes.push("audioTranscript");
     }
 
     if (!optional) {
@@ -598,6 +602,7 @@ export default function LessonEditor({
       }
       if (type === "AUDIO") {
         body.audioUrl = audioUrl || null;
+        body.audioTranscript = audioTranscript.trim() || null;
       }
 
       const res = await fetch(`/api/lessons/${lesson.id}`, {
@@ -1502,6 +1507,21 @@ export default function LessonEditor({
                 {t("teach.lesson.addAudio")}
               </Button>
             )}
+            {/* Per-lesson transcript override (D-251). Learners read it in the side
+                rail's Transcript tab; it is withheld while the module is locked,
+                exactly like the audio itself. */}
+            {audioUrl ? (
+              <ModernTextField
+                label={t("teach.lesson.audioTranscript")}
+                multiline
+                minRows={4}
+                fullWidth
+                value={audioTranscript}
+                onChange={(e) => setAudioTranscript(e.target.value.slice(0, TRANSCRIPT_MAX_LEN))}
+                helperText={t("teach.lesson.audioTranscriptHint")}
+                sx={{ mt: 2 }}
+              />
+            ) : null}
           </Box>
 
           <MediaSourceDialog
@@ -1551,7 +1571,7 @@ export default function LessonEditor({
              (zod-validated at the API boundary); ASSIGNMENT is the last of them,
              so the trailing `: null` fallback for an unknown 7th type is
              unreachable through the UI */
-        type === "ASSIGNMENT" ? (
+      type === "ASSIGNMENT" ? (
         <Stack spacing={4}>
           <Box>
             <Typography variant="h5" sx={{ mb: 0.5 }}>

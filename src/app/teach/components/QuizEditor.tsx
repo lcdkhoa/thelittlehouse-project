@@ -64,6 +64,12 @@ import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { splitOutsideMath } from "@/lib/math-answer";
 import { duplicateRightTexts, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
 import { AUDIO_MAX_PLAYS_LIMIT, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
+import {
+  readQuestionTranscript,
+  resolveReveal,
+  TRANSCRIPT_MAX_LEN,
+  type TranscriptReveal,
+} from "@/lib/audio-transcript";
 import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
 import ChartQuestionFields, {
   chartDraftIssues,
@@ -165,6 +171,11 @@ type Question = {
   // 0 = unlimited. Applies to EVERY type — a choice question with an audio prompt
   // is the main use case — so it lives outside the MATCHING-only fields.
   audioMaxPlays: number;
+  // Transcript override + reveal policy for an audio prompt (D-251). Empty string =
+  // no override, i.e. fall back to the audio FILE's own transcript. Free on every
+  // plan, so there is no padlock on these two.
+  audioTranscript: string;
+  audioTranscriptReveal: TranscriptReveal;
   // How the learner answers a MATCHING question: dot-to-dot or one select per row.
   matchStyle: MatchStyle;
   // Interactive chart config incl. the answer key (CHART type, D-141).
@@ -218,6 +229,8 @@ const baseQuestionFields = () => ({
   extraRights: [] as string[],
   matchStyle: "connect" as MatchStyle,
   audioMaxPlays: 0,
+  audioTranscript: "",
+  audioTranscriptReveal: "after_submit" as TranscriptReveal,
   chart: emptyChartData(),
   classification: emptyClassification(),
 });
@@ -271,6 +284,8 @@ type WireQuestion = {
     extraRights?: string[];
     matchStyle?: MatchStyle;
     audioMaxPlays?: number;
+    audioTranscript?: string;
+    audioTranscriptReveal?: TranscriptReveal;
     chart?: unknown;
     classification?: {
       categories: { id: string; label: string }[];
@@ -316,6 +331,10 @@ function mapWireQuestion(q: WireQuestion): Question {
     extraRights: q.data?.extraRights ?? [],
     matchStyle: resolveMatchStyle(q.data?.matchStyle),
     audioMaxPlays: resolveAudioMaxPlays(q.data),
+    // Read through the shared resolvers so the editor agrees with the server on
+    // what an absent key means (D-251): no override, and after_submit.
+    audioTranscript: readQuestionTranscript(q.data) ?? "",
+    audioTranscriptReveal: resolveReveal(q.data),
     chart: q.data?.chart ? normalizeChartData(q.data.chart) : emptyChartData(),
     classification: q.data?.classification
       ? {
@@ -357,7 +376,7 @@ function serializeChild(c: Question) {
           mediaKind: o.media?.kind ?? null,
         }))
       : [],
-    data: withAudioBudget(
+    data: withAudioSettings(
       c.type === "FILL_BLANK"
         ? { blanks: serializeBlanks(c.blanks) }
         : c.type === "MATCHING"
@@ -365,20 +384,32 @@ function serializeChild(c: Question) {
           : c.type === "CLASSIFICATION"
             ? { classification: serializeClassification(c.classification) }
             : undefined,
-      c.audioMaxPlays,
+      c,
     ),
   };
 }
 
 /**
- * Fold `audioMaxPlays` into a question's `data` regardless of type (D-250) — an
- * audio prompt on a plain choice question is the main use case, and choice types
- * otherwise have no `data` at all. Omitted entirely at 0, so a question with no
- * limit stores exactly what it stored before this feature existed.
+ * Fold the audio settings — play budget (D-250) and transcript + reveal (D-251) —
+ * into a question's `data` regardless of type: an audio prompt on a plain choice
+ * question is the main use case, and choice types otherwise have no `data` at all.
+ *
+ * Each key is omitted at its default, so a question that configures none of them
+ * stores exactly what it stored before these features existed. In particular an
+ * omitted `audioTranscriptReveal` already MEANS after_submit server-side
+ * (`resolveReveal`), so writing the default would just bloat every question.
  */
-function withAudioBudget<T extends object | undefined>(data: T, audioMaxPlays: number) {
-  if (audioMaxPlays <= 0) return data;
-  return { ...(data ?? {}), audioMaxPlays };
+function withAudioSettings<T extends object | undefined>(
+  data: T,
+  q: Pick<Question, "audioMaxPlays" | "audioTranscript" | "audioTranscriptReveal">,
+) {
+  const extra: Record<string, unknown> = {};
+  if (q.audioMaxPlays > 0) extra.audioMaxPlays = q.audioMaxPlays;
+  const transcript = q.audioTranscript.trim();
+  if (transcript) extra.audioTranscript = transcript;
+  if (q.audioTranscriptReveal === "always") extra.audioTranscriptReveal = "always";
+  if (Object.keys(extra).length === 0) return data;
+  return { ...(data ?? {}), ...extra };
 }
 
 /**
@@ -768,6 +799,45 @@ const QuestionEditorItem = memo(
                   ariaLabel={t("teach.quiz.audioMaxPlays")}
                 />
               </Stack>
+            ) : null}
+            {/* Transcript of the audio prompt + when the learner may read it
+                (D-251). Free on every plan, so no padlock. Appears with the audio
+                attachment and disappears with it, like the play budget above. */}
+            {q.media?.kind === "AUDIO" ? (
+              <>
+                <ModernTextField
+                  label={t("teach.quiz.audioTranscript")}
+                  multiline
+                  minRows={3}
+                  size="small"
+                  fullWidth
+                  value={q.audioTranscript}
+                  onChange={(e) =>
+                    updateQuestion(qi, {
+                      audioTranscript: e.target.value.slice(0, TRANSCRIPT_MAX_LEN),
+                    })
+                  }
+                  helperText={t("teach.quiz.audioTranscriptHint")}
+                  sx={{ mt: 1 }}
+                />
+                <ModernTextField
+                  select
+                  label={t("teach.quiz.audioTranscriptReveal")}
+                  size="small"
+                  value={q.audioTranscriptReveal}
+                  onChange={(e) =>
+                    updateQuestion(qi, {
+                      audioTranscriptReveal: e.target.value as TranscriptReveal,
+                    })
+                  }
+                  sx={{ mt: 1, width: 280 }}
+                >
+                  <MenuItem value="always">{t("teach.quiz.audioTranscriptRevealAlways")}</MenuItem>
+                  <MenuItem value="after_submit">
+                    {t("teach.quiz.audioTranscriptRevealAfterSubmit")}
+                  </MenuItem>
+                </ModernTextField>
+              </>
             ) : null}
           </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
@@ -2640,8 +2710,10 @@ function QuizEditor({
         if (!mediaEq(q1.options[j].media, q2.options[j].media)) return true;
       }
 
-      // Type-independent: an audio prompt can hang off any type (D-250).
+      // Type-independent: an audio prompt can hang off any type (D-250/D-251).
       if (q1.audioMaxPlays !== q2.audioMaxPlays) return true;
+      if (q1.audioTranscript !== q2.audioTranscript) return true;
+      if (q1.audioTranscriptReveal !== q2.audioTranscriptReveal) return true;
 
       if (q1.type === "FILL_BLANK") {
         if (q1.blanks.length !== q2.blanks.length) return true;
@@ -2872,8 +2944,11 @@ function QuizEditor({
             // imported question never carries distractors (D-249).
             extraRights: [],
             matchStyle: "connect" as MatchStyle,
-            // Importers never carry a play budget; the teacher sets it afterwards.
+            // Importers carry neither a play budget nor a transcript; the teacher
+            // adds both afterwards (D-250/D-251).
             audioMaxPlays: 0,
+            audioTranscript: "",
+            audioTranscriptReveal: "after_submit" as TranscriptReveal,
             chart: emptyChartData(),
             classification: emptyClassification(),
             group: emptyGroup(),
@@ -3156,7 +3231,7 @@ function QuizEditor({
                     mediaUrl: o.media?.url ?? null,
                     mediaKind: o.media?.kind ?? null,
                   })),
-            data: withAudioBudget(
+            data: withAudioSettings(
               q.type === "FILL_BLANK"
                 ? { blanks: serializeBlanks(q.blanks) }
                 : q.type === "MATCHING"
@@ -3173,7 +3248,7 @@ function QuizEditor({
                             },
                           }
                         : undefined,
-              q.audioMaxPlays,
+              q,
             ),
           })),
         }),
