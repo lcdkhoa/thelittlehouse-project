@@ -11,6 +11,7 @@ import {
   MatchIcon,
   PieIcon,
   FolderIcon,
+  NumberedListIcon,
   StackIcon,
   type IconProps,
 } from "@/components/icons";
@@ -34,6 +35,10 @@ export const QUESTION_TYPE_META: Record<
   MATCHING: { palette: "error", Icon: MatchIcon },
   CHART: { palette: "warning", Icon: PieIcon },
   CLASSIFICATION: { palette: "secondary", Icon: FolderIcon },
+  // All six palettes are already taken and duplication is precedented (TRUE_FALSE and
+  // CLASSIFICATION are both `secondary`), so `secondary` is chosen deliberately: it groups
+  // the two drag-and-drop types in one colour family.
+  ORDERING: { palette: "secondary", Icon: NumberedListIcon },
   GROUP: { palette: "info", Icon: StackIcon },
 };
 

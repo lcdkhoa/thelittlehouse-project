@@ -1124,6 +1124,11 @@ export const vi = {
       classifyDropHint: "Thả thẻ vào đây",
       classifyDropHintTap: "Chạm để thả vào đây",
       classifyBasketScore: "{correct}/{total} đúng",
+      orderingTapHint: "Chạm một câu, rồi chạm vào ô muốn đặt — hoặc dùng thao tác kéo-thả.",
+      orderingTrayLabel: "Các câu chưa xếp",
+      orderingTrayEmpty: "Đã xếp hết các câu",
+      orderingSlotEmpty: "Kéo câu vào đây",
+      orderingSlotEmptyTap: "Chạm để đặt vào đây",
       matchSelect: "Chọn...",
       correctAnswerLabel: "Đáp án đúng",
       accurate: "Chính xác",
@@ -2138,6 +2143,7 @@ export const vi = {
         MATCHING: "Ghép nối",
         CHART: "Biểu đồ tương tác",
         CLASSIFICATION: "Phân loại kéo-thả",
+        ORDERING: "Sắp xếp thứ tự kéo-thả",
         GROUP: "Câu hỏi nhóm (Chùm câu hỏi)",
       },
       classification: {
@@ -2151,6 +2157,18 @@ export const vi = {
         partialCreditHint:
           "Bật: Nhận điểm lẻ cho mỗi đáp án xếp đúng. Tắt: Cần phân loại đúng tất cả mới có điểm.",
         invalid: "Yêu cầu ít nhất 2 nhóm được đặt tên và tối thiểu 1 đáp án.",
+      },
+      ordering: {
+        itemsLabel: "Các câu theo thứ tự ĐÚNG",
+        hint: "Nhập mỗi câu một dòng, theo thứ tự đúng. Học sinh sẽ thấy các câu bị trộn và kéo vào đúng vị trí. Dấu phẩy trong câu không làm tách câu.",
+        itemsPlaceholder: "Mỗi câu một dòng…",
+        itemCount: "{count} câu",
+        partialCredit: "Tính điểm lẻ cho mỗi vị trí đúng",
+        partialCreditHint:
+          "Bật: mỗi ô đặt đúng được một phần điểm. Tắt: phải đúng toàn bộ mới có điểm. Lưu ý điểm tính theo vị trí tuyệt đối — xếp đúng thứ tự nhưng lệch cả khối xuống một ô sẽ không được điểm nào.",
+        minItemsError: "Cần ít nhất 2 câu.",
+        duplicateError:
+          "Có câu bị trùng nội dung: {items}. Mỗi câu phải khác nhau, vì bài được chấm theo nội dung câu.",
       },
       group: {
         stimulusLabel: "Ngữ cảnh dùng chung (hiển thị 1 lần trên cùng)",
@@ -2461,7 +2479,7 @@ export const vi = {
       quiz_random_pool: "Cơ chế trộn & rút đề thi ngẫu nhiên",
       quiz_media: "Đính kèm đa phương tiện (ảnh/video) vào đề thi",
       interactive_chart: "Biểu đồ câu hỏi tương tác (Tròn / Cột / Miền chồng)",
-      interactive_classification: "Trắc nghiệm phân loại bằng kéo - thả",
+      interactive_classification: "Câu hỏi kéo-thả (phân loại & sắp xếp thứ tự)",
       question_groups: "Câu hỏi chùm (1 ngữ cảnh chung kèm nhiều ý phụ)",
       quiz_proctoring: "Giám sát bài thi trực tuyến",
       announcement_email: "Tự động gửi email thông báo cho học sinh",

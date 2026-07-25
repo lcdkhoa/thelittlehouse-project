@@ -1133,6 +1133,11 @@ export const en: Messages = {
       classifyDropHint: "Drop cards here",
       classifyDropHintTap: "Tap to drop here",
       classifyBasketScore: "{correct}/{total} correct",
+      orderingTapHint: "Tap a sentence, then tap the slot to place it — or drag and drop.",
+      orderingTrayLabel: "Unplaced sentences",
+      orderingTrayEmpty: "All sentences placed",
+      orderingSlotEmpty: "Drag a sentence here",
+      orderingSlotEmptyTap: "Tap to place here",
       matchSelect: "Select...",
       correctAnswerLabel: "Correct answer",
       accurate: "Correct",
@@ -2151,6 +2156,7 @@ export const en: Messages = {
         MATCHING: "Matching",
         CHART: "Interactive chart (pie / bar / area)",
         CLASSIFICATION: "Classification (drag into groups)",
+        ORDERING: "Ordering (drag into sequence)",
         GROUP: "Question group (multiple sub-exercises)",
       },
       classification: {
@@ -2163,6 +2169,18 @@ export const en: Messages = {
         partialCredit: "Partial credit (score each answer)",
         partialCreditHint: "On: each correctly placed answer earns points. Off: all-or-nothing.",
         invalid: "Add ≥2 named categories and at least one answer.",
+      },
+      ordering: {
+        itemsLabel: "Sentences in the CORRECT order",
+        hint: "One sentence per line, in the correct order. Learners see them shuffled and drag each into place. A comma inside a sentence no longer splits it.",
+        itemsPlaceholder: "One sentence per line…",
+        itemCount: "{count} sentences",
+        partialCredit: "Award credit for each correct position",
+        partialCreditHint:
+          "On: each correctly filled slot earns part of the points. Off: all-or-nothing. Note credit is per absolute position — a correct relative order shifted down by one slot earns nothing.",
+        minItemsError: "At least 2 sentences are required.",
+        duplicateError:
+          "These sentences are duplicated: {items}. Each must be unique, because answers are graded by their text.",
       },
       group: {
         stimulusLabel: "Shared context (shown once above the sub-exercises)",
@@ -2468,7 +2486,7 @@ export const en: Messages = {
       quiz_random_pool: "Shuffle & random draw",
       quiz_media: "Attach images/videos to questions & answers",
       interactive_chart: "Interactive chart questions (pie / bar / area)",
-      interactive_classification: "Drag-and-drop classification questions",
+      interactive_classification: "Drag-and-drop questions (classification & ordering)",
       question_groups: "Question groups (shared stimulus + sub-exercises)",
       quiz_proctoring: "Quiz proctoring",
       announcement_email: "Email announcements to students",
