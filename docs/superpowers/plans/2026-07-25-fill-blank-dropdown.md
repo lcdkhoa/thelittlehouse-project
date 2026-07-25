@@ -1268,6 +1268,24 @@ git commit -m "docs: record D-253 fill-blank dropdown + distractors"
 
 ---
 
+## Defects found in the Task 7 pass (fixed in `9f633cf`)
+
+Both were client-side, both introduced by this plan's Task 6, and both are worth remembering
+because they recur with **any** new authored field:
+
+1. **`isDirty` compares fields by hand** (`QuizEditor.tsx` ~L2889). `distractors` and
+   `blankPartial` were not compared, so adding a distractor left the Save button disabled and the
+   status read "already in sync" — the change was literally unsaveable. GROUP children were safe
+   because they are compared with `JSON.stringify(q1.group)`.
+2. **A chip-list input only commits on Enter or its "add" button.** `save()` never reads the box,
+   so text typed and left there was discarded without warning. Fixed by committing on blur, with
+   the pending value mirrored in a ref so the blur→click sequence of the add button cannot commit
+   twice. The pre-existing "accepted variants" field had the same defect and got the same fix.
+
+Deliberately **not** done: splitting a distractor on commas. `splitOutsideMath` exists, but
+Vietnamese uses a comma as the decimal separator, so "1,5" must stay one answer. Typing "a,b,c"
+therefore yields one chip, by design.
+
 ## Debt this feature owes when testing resumes
 
 Testing is paused, so this is recorded rather than done (see the spec §10 and `CLAUDE.md`):
@@ -1276,3 +1294,4 @@ Testing is paused, so this is recorded rather than done (see the spec §10 and `
 - `gradeFillBlank` — partial vs all-or-nothing, and `correct === false` while `earned > 0`.
 - Both serve paths compared against each other (student exam vs teacher preview) proving `blankOptions` is served and `mathBlanks` suppressed identically — the D-213 standard.
 - A GROUP-child fill-blank dropdown, and the editor's inferred state chip flipping with the distractor list.
+- **The two Task 7 defects above** — a red test each, per the normal bug-fix rule (`CLAUDE.md`): one asserting the Save button enables after adding a distractor / toggling `blankPartial`, one asserting text left in the distractor box survives a save. Neither could be written while testing is paused.
