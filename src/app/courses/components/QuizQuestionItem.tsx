@@ -96,6 +96,9 @@ export interface Question {
   mediaKind?: string | null;
   options: Option[];
   data?: QuestionData | null;
+  /** Server-counted audio play budget (D-250). Absent/0 ⇒ unlimited, plain player. */
+  audioMaxPlays?: number;
+  audioPlaysUsed?: number;
 }
 
 export interface QResult {
@@ -310,6 +313,9 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   t,
   result,
   container = "paper",
+  lessonId,
+  attemptId = null,
+  shareToken = null,
 }: {
   q: Question;
   qi: number;
@@ -325,6 +331,10 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   result: SubmitResult | null;
   /** "plain" drops the outlined card chrome — the in-video dialog supplies its own. */
   container?: "paper" | "plain";
+  /** Needed only to claim server-counted audio plays (D-250); omit ⇒ plain audio. */
+  lessonId?: string;
+  attemptId?: string | null;
+  shareToken?: string | null;
 }) {
   const { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia, matchStyle } =
     normalizeData(q.data);
@@ -389,8 +399,25 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
           </Fade>
         ) : null}
       </Stack>
-      {/* Prompt media (image/video), shown under the question text. */}
-      <QuizFieldMedia media={{ mediaUrl: q.mediaUrl, mediaKind: q.mediaKind }} />
+      {/* Prompt media (image/video/audio), shown under the question text. An audio
+          prompt with a server-granted play budget renders the limited, seek-less
+          player instead of <audio controls> (D-250). */}
+      <QuizFieldMedia
+        media={{ mediaUrl: q.mediaUrl, mediaKind: q.mediaKind }}
+        audioBudget={
+          lessonId && q.mediaKind === "AUDIO" && (q.audioMaxPlays ?? 0) > 0
+            ? {
+                lessonId,
+                questionId: q.id,
+                maxPlays: q.audioMaxPlays!,
+                playsUsed: q.audioPlaysUsed ?? 0,
+                attemptId,
+                shareToken,
+                t,
+              }
+            : undefined
+        }
+      />
       {/* spacing only takes effect for MULTIPLE_CHOICE/SINGLE_CHOICE, whose
           option cards map in as this Stack's direct children; every other
           branch renders a single (already-spaced) child, so it's unaffected. */}

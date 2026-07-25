@@ -89,6 +89,10 @@ const examQuiz = {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  // Default: this learner has spent no audio plays on any question (D-250). The
+  // lazily-built prisma mock returns `undefined` for an unstubbed call, which would
+  // break the .map that builds the per-question budget.
+  prismaMock.quizAudioPlay.findMany.mockResolvedValue([]);
 });
 
 describe("POST /api/lessons/[id]/quiz/start", () => {

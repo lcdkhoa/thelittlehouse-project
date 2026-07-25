@@ -455,14 +455,11 @@ export default function VideoLessonPlayer({
       if (preview) qs.set("preview", "1");
       if (isGuest && shareToken) qs.set("share", shareToken);
       const query = qs.toString();
-      const res = await fetch(
-        `/api/lessons/${lessonId}/quiz/submit${query ? `?${query}` : ""}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ answers: cleanedAnswers }),
-        },
-      );
+      const res = await fetch(`/api/lessons/${lessonId}/quiz/submit${query ? `?${query}` : ""}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers: cleanedAnswers }),
+      });
       const json = await res.json();
       if (res.ok && json.success) {
         setResult(json.data);
@@ -1255,6 +1252,12 @@ export default function VideoLessonPlayer({
                 t={t}
                 result={null}
                 container="plain"
+                // Server-counted audio plays (D-250) apply while the learner is
+                // ANSWERING. The post-grade review block below deliberately omits
+                // them: replaying the clip to study a graded answer is a feature,
+                // and there is nothing left to game.
+                lessonId={lessonId}
+                shareToken={shareToken}
               />
             </Stack>
           </Fade>

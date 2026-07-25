@@ -682,6 +682,11 @@ export default function QuizRunner({
                   answers={answers}
                   t={t}
                   result={result}
+                  // Server-counted audio plays (D-250): the budget is claimed per
+                  // lesson + question, scoped to this exam attempt when there is one.
+                  lessonId={lessonId}
+                  attemptId={examMode ? examAttemptId : null}
+                  shareToken={shareToken}
                 />
               );
               // All questions render on one page, so "which question am I on" is

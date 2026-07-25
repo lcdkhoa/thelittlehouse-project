@@ -96,6 +96,9 @@ beforeEach(() => {
   // Default: no prior attempts (the review-card query, D-220). Individual tests
   // override this to exercise best-score / reviewable-last-attempt behaviour.
   prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+  // Default: this learner has spent no audio plays (D-250). The lazily-built mock
+  // returns `undefined` for an unstubbed call, which would break the .map below it.
+  prismaMock.quizAudioPlay.findMany.mockResolvedValue([]);
 });
 
 describe("GET /api/lessons/[id]/quiz", () => {
@@ -126,6 +129,86 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(res.status).toBe(200);
     expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
     expect(body.data.questions[0].explanation).toBeNull();
+  });
+
+  // D-250 + D-213: the budget is a per-ROLE decision, so cover each branch. A guest
+  // has no row to count against, and an owner is previewing — serving either of them
+  // a budget would make their player call an endpoint that must reject them.
+  describe("audio play budget (D-250)", () => {
+    const audioQuiz = {
+      id: "q1",
+      lessonId: "l1",
+      passingScore: 70,
+      required: true,
+      questions: [
+        {
+          id: "qa",
+          type: "SINGLE_CHOICE",
+          prompt: "What did you hear?",
+          explanation: "e",
+          points: 1,
+          data: { audioMaxPlays: 2 },
+          mediaUrl: "https://cdn.example/listening.mp3",
+          mediaKind: "AUDIO",
+          options: [{ id: "o1", text: "A", isCorrect: true, sortOrder: 0 }],
+        },
+      ],
+    };
+
+    it("serves maxPlays + how many the learner already spent", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+      prismaMock.quizAudioPlay.findMany.mockResolvedValue([{ questionId: "qa", plays: 1 }]);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(body.data.questions[0].audioMaxPlays).toBe(2);
+      expect(body.data.questions[0].audioPlaysUsed).toBe(1);
+    });
+
+    it("a question with no configured limit serves maxPlays 0 (unlimited, plain player)", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue({
+        ...audioQuiz,
+        questions: [{ ...audioQuiz.questions[0], data: null }],
+      });
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+      expect(body.data.questions[0].audioMaxPlays).toBe(0);
+    });
+
+    it("a guest gets NO budget at all (nothing to count against)", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(body.data.questions[0].audioMaxPlays).toBeUndefined();
+      // …and no pointless budget query is issued for them either.
+      expect(prismaMock.quizAudioPlay.findMany).not.toHaveBeenCalled();
+    });
+
+    it("the owner's preview gets no budget (the full record has no top-level budget fields)", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(body.data.questions[0].audioMaxPlays).toBeUndefined();
+    });
   });
 
   it("returns null when no quiz exists", async () => {

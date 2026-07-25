@@ -14,6 +14,7 @@ import { stripClassification, type ClassificationData } from "@/lib/classificati
 import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
 import { containsMath } from "@/lib/math-answer";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
+import { attemptKeyOf, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
 import {
   questionsUseChart,
   questionsUseClassification,
@@ -123,6 +124,20 @@ export async function GET(req: NextRequest, { params }: Params) {
 
     if (gate.isOwnerOrAdmin) return jsonOk(responseData);
 
+    // Audio play budget (D-250): how many plays this learner has already spent on
+    // each question, in ONE query for the whole lesson. Only a signed-in learner
+    // gets a budget at all — a guest (share link) has no row to count against, so
+    // serving them a budget would just make their player 401 on every play.
+    // `attemptKey: ""` because a non-exam quiz creates no attempt; the exam path
+    // lives in start/route.ts and passes its own attempt id.
+    const playRows = ctx.user
+      ? await prisma.quizAudioPlay.findMany({
+          where: { userId: ctx.user.id, lessonId: id, attemptKey: attemptKeyOf(null) },
+          select: { questionId: true, plays: true },
+        })
+      : [];
+    const playsByQuestion = new Map(playRows.map((r) => [r.questionId, r.plays]));
+
     // Strip the answer key for learners.
     return jsonOk({
       ...responseData,
@@ -131,6 +146,15 @@ export async function GET(req: NextRequest, { params }: Params) {
           ...q,
           explanation: null,
           options: q.options.map(({ isCorrect: _omit, ...o }) => o),
+          // Audio play budget (D-250) — only for a question whose prompt carries
+          // audio. `audioMaxPlays: 0` (the default for everything else) means the
+          // player renders the plain <audio controls> it always did.
+          ...(q.mediaKind === "AUDIO" && ctx.user
+            ? {
+                audioMaxPlays: resolveAudioMaxPlays(q.data),
+                audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,
+              }
+            : {}),
         };
         // Strip the answer key from `data` per type so learners can't read it.
         type PairMedia = { url: string; kind: "IMAGE" | "VIDEO" } | null;

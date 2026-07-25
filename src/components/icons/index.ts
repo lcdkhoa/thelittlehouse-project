@@ -5,6 +5,7 @@ export type { IconProps, IconAnimation, IconName } from "./types";
 export { default as BookOpenIcon } from "./BookOpenIcon";
 export { default as BookIcon } from "./BookIcon";
 export { default as PlayIcon } from "./PlayIcon";
+export { default as PauseIcon } from "./PauseIcon";
 export { default as HeadphonesIcon } from "./HeadphonesIcon";
 export { default as HelpIcon } from "./HelpIcon";
 export { default as ChatIcon } from "./ChatIcon";

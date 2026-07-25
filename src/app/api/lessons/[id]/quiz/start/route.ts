@@ -12,6 +12,7 @@ import { stripClassification, type ClassificationData } from "@/lib/classificati
 import { stripGroup, type GroupData } from "@/lib/group-question";
 import { containsMath } from "@/lib/math-answer";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
+import { attemptKeyOf, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
 import { drawServed, isExamQuiz, type ServedEntry } from "@/lib/quiz-exam";
 
 export const runtime = "nodejs";
@@ -108,6 +109,17 @@ export async function POST(req: NextRequest, { params }: Params) {
       startedAt = attempt.startedAt;
     }
 
+    // Audio play budget (D-250), scoped to THIS attempt so a permitted retry gets a
+    // fresh set of plays. An ephemeral draw (guest / owner preview) has no attempt
+    // and persists nothing, so it gets no budget — its player stays unlimited.
+    const playRows = ephemeral
+      ? []
+      : await prisma.quizAudioPlay.findMany({
+          where: { userId: user!.id, lessonId: id, attemptKey: attemptKeyOf(attemptId) },
+          select: { questionId: true, plays: true },
+        });
+    const playsByQuestion = new Map(playRows.map((r) => [r.questionId, r.plays]));
+
     const byId = new Map(quiz.questions.map((q) => [q.id, q]));
     const questions = served.map((s: ServedEntry) => {
       const q = byId.get(s.questionId)!;
@@ -120,6 +132,12 @@ export async function POST(req: NextRequest, { params }: Params) {
         type: q.type,
         points: q.points,
         ...(q.mediaUrl ? { mediaUrl: q.mediaUrl, mediaKind: q.mediaKind ?? null } : {}),
+        ...(q.mediaKind === "AUDIO" && !ephemeral
+          ? {
+              audioMaxPlays: resolveAudioMaxPlays(q.data),
+              audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,
+            }
+          : {}),
       };
       if (q.type === "FILL_BLANK") {
         const d = (q.data ?? {}) as { blanks?: { accept: string[] }[] };
