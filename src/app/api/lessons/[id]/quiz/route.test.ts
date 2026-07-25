@@ -28,10 +28,15 @@ vi.mock("@/lib/course-access", () => ({
 
 vi.mock("@/lib/entitlements", () => ({ requireFeature: vi.fn(), requireFeatureForTier: vi.fn() }));
 
+// The file-level transcript lookup is server-only + hits Prisma; mock it so each
+// test states plainly what the audio ASSET carries (D-251).
+vi.mock("@/lib/audio-transcript-server", () => ({ loadAssetTranscripts: vi.fn() }));
+
 import { DELETE, GET, PUT } from "./route";
 import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeature, requireFeatureForTier } from "@/lib/entitlements";
+import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -39,6 +44,7 @@ const mockedGetLessonContext = vi.mocked(getLessonContext);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedRequireFeature = vi.mocked(requireFeature);
 const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
+const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
 
 function makeReq(body?: unknown): NextRequest {
   return {
@@ -99,6 +105,9 @@ beforeEach(() => {
   // Default: this learner has spent no audio plays (D-250). The lazily-built mock
   // returns `undefined` for an unstubbed call, which would break the .map below it.
   prismaMock.quizAudioPlay.findMany.mockResolvedValue([]);
+  // Default: the audio FILE carries no transcript, so only per-question overrides
+  // show up unless a test says otherwise (D-251).
+  mockedLoadAssetTranscripts.mockResolvedValue(new Map());
 });
 
 describe("GET /api/lessons/[id]/quiz", () => {
@@ -936,5 +945,151 @@ describe("DELETE /api/lessons/[id]/quiz", () => {
     const body = await res.json();
     expect(res.status).toBe(500);
     expect(body.success).toBe(false);
+  });
+});
+
+// D-251 + D-213: whether a learner may read the transcript is a per-ROLE and
+// per-STATE decision (guest / learner-mid-quiz / learner-after-submit / owner
+// preview), so every branch is covered here. The leak that matters is the server
+// SHIPPING the text early — a client-side hide would be defeated by DevTools — so
+// the negative cases assert the raw text is absent from the whole payload.
+describe("GET /api/lessons/[id]/quiz — audio transcript (D-251)", () => {
+  const TEXT = "Woman: Good morning.";
+
+  const audioQuiz = (data: unknown) => ({
+    id: "q1",
+    lessonId: "l1",
+    passingScore: 70,
+    required: true,
+    questions: [
+      {
+        id: "qa",
+        type: "SINGLE_CHOICE",
+        prompt: "What did you hear?",
+        explanation: "e",
+        points: 1,
+        sortOrder: 0,
+        atSeconds: null,
+        data,
+        mediaUrl: "https://cdn.example/listening.mp3",
+        mediaKind: "AUDIO",
+        options: [{ id: "o1", text: "A", isCorrect: true, sortOrder: 0 }],
+      },
+    ],
+  });
+
+  /** A learner who already completed the quiz — the state that reveals the key. */
+  function seedCompletedAttempt() {
+    prismaMock.lessonProgress.findUnique.mockResolvedValue({
+      status: "COMPLETED",
+      score: 100,
+      completedAt: new Date(),
+    } as never);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([
+      {
+        id: "a1",
+        score: 100,
+        passed: true,
+        createdAt: new Date(),
+        answers: { qa: ["o1"] },
+        durationSeconds: 30,
+      },
+    ] as never);
+  }
+
+  it("withholds an after_submit transcript from a learner who has not submitted", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({ audioTranscript: TEXT }));
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.questions[0].audioTranscript).toBeNull();
+    expect(JSON.stringify(body)).not.toContain("Good morning");
+  });
+
+  it("serves an always transcript to a learner before submitting", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(
+      audioQuiz({ audioTranscript: TEXT, audioTranscriptReveal: "always" }),
+    );
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.questions[0].audioTranscript).toBe(TEXT);
+  });
+
+  it("serves an after_submit transcript once the learner has a completed attempt", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({ audioTranscript: TEXT }));
+    seedCompletedAttempt();
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.questions[0].audioTranscript).toBe(TEXT);
+  });
+
+  it("falls back to the asset transcript when the question has no override", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({ audioTranscriptReveal: "always" }));
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+    mockedLoadAssetTranscripts.mockResolvedValue(
+      new Map([["https://cdn.example/listening.mp3", "From the file"]]),
+    );
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.questions[0].audioTranscript).toBe("From the file");
+  });
+
+  it("serves an always transcript to a guest (no signed-in user)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(
+      audioQuiz({ audioTranscript: TEXT, audioTranscriptReveal: "always" }),
+    );
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.questions[0].audioTranscript).toBe(TEXT);
+  });
+
+  it("withholds an after_submit transcript from a guest, who can never submit-and-review", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({ audioTranscript: TEXT }));
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.questions[0].audioTranscript).toBeNull();
+    expect(JSON.stringify(body)).not.toContain("Good morning");
+  });
+
+  it("gives the owner the transcript regardless of reveal (author preview)", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-teacher", role: "teacher" } } as never);
+    mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({ audioTranscript: TEXT }));
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    // The owner branch returns the untouched record, so the override is in `data`.
+    expect(body.data.questions[0].data.audioTranscript).toBe(TEXT);
+  });
+
+  it("omits the field entirely for a question with no audio", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(sampleQuiz);
+    prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.questions[0].audioTranscript).toBeUndefined();
   });
 });

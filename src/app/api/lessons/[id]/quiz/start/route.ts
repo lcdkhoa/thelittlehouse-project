@@ -13,6 +13,13 @@ import { stripGroup, type GroupData } from "@/lib/group-question";
 import { containsMath } from "@/lib/math-answer";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 import { attemptKeyOf, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
+import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
+import {
+  canSeeTranscript,
+  readQuestionTranscript,
+  resolveReveal,
+  resolveTranscript,
+} from "@/lib/audio-transcript";
 import { drawServed, isExamQuiz, type ServedEntry } from "@/lib/quiz-exam";
 
 export const runtime = "nodejs";
@@ -120,6 +127,11 @@ export async function POST(req: NextRequest, { params }: Params) {
         });
     const playsByQuestion = new Map(playRows.map((r) => [r.questionId, r.plays]));
 
+    // File-level transcripts for the audio prompts in this draw (D-251).
+    const assetTranscripts = await loadAssetTranscripts(
+      quiz.questions.filter((q) => q.mediaKind === "AUDIO").map((q) => q.mediaUrl),
+    );
+
     const byId = new Map(quiz.questions.map((q) => [q.id, q]));
     const questions = served.map((s: ServedEntry) => {
       const q = byId.get(s.questionId)!;
@@ -136,6 +148,23 @@ export async function POST(req: NextRequest, { params }: Params) {
           ? {
               audioMaxPlays: resolveAudioMaxPlays(q.data),
               audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,
+            }
+          : {}),
+        // Transcript (D-251). On this path `submitted` is always false — a freshly
+        // started attempt holds no result yet — so only an `always` transcript is
+        // served here; an `after_submit` one arrives with the graded results.
+        ...(q.mediaKind === "AUDIO"
+          ? {
+              audioTranscript: canSeeTranscript({
+                reveal: resolveReveal(q.data),
+                submitted: false,
+                isOwnerOrAdmin: false,
+              })
+                ? resolveTranscript(
+                    readQuestionTranscript(q.data),
+                    assetTranscripts.get(q.mediaUrl ?? ""),
+                  )
+                : null,
             }
           : {}),
       };
