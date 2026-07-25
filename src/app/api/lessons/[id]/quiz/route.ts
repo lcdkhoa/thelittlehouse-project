@@ -12,6 +12,7 @@ import { isExamQuiz } from "@/lib/quiz-exam";
 import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
+import { stripOrdering, type OrderingData } from "@/lib/ordering-question";
 import { containsMath } from "@/lib/math-answer";
 import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
@@ -28,6 +29,7 @@ import {
   questionsUseClassification,
   questionsUseGroup,
   questionsUseMedia,
+  questionsUseOrdering,
   quizSchema,
 } from "@/lib/validation";
 
@@ -204,6 +206,7 @@ export async function GET(req: NextRequest, { params }: Params) {
           matchStyle?: string;
           chart?: ChartData;
           classification?: ClassificationData;
+          ordering?: OrderingData;
           group?: GroupData;
         };
         if (q.type === "FILL_BLANK") {
@@ -232,6 +235,11 @@ export async function GET(req: NextRequest, { params }: Params) {
               ? { classification: stripClassification(d.classification) }
               : null,
           };
+        }
+        if (q.type === "ORDERING") {
+          // Stripping IS shuffling here: the authored order is the whole answer key, so
+          // serving it would leak the answer in DevTools no matter what the UI draws.
+          return { ...base, data: d.ordering ? { ordering: stripOrdering(d.ordering) } : null };
         }
         if (q.type === "GROUP") {
           return { ...base, data: d.group ? { group: stripGroup(d.group) } : null };
@@ -297,7 +305,11 @@ export async function PUT(req: NextRequest, { params }: Params) {
     // Drag-and-drop classification (top-level or inside a group) is premium+
     // (interactive_classification, D-175); composite GROUP questions are premium+
     // (question_groups). Only gate when the payload actually contains them.
-    if (questionsUseClassification(data.questions))
+    // ORDERING (D-254) reuses the SAME key on purpose — a new feature key with no
+    // PlanFeature row on production would resolve to its `false` registry default and lock
+    // out paying Premium teachers. One gate call, so a quiz holding both types is not
+    // checked twice against the identical key.
+    if (questionsUseClassification(data.questions) || questionsUseOrdering(data.questions))
       await requireFeatureForTier(ctx.ownerTier, FEATURES.INTERACTIVE_CLASSIFICATION);
     if (questionsUseGroup(data.questions))
       await requireFeatureForTier(ctx.ownerTier, FEATURES.QUESTION_GROUPS);
