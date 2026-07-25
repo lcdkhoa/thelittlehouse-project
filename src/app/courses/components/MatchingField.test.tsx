@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { fireEvent, render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { ThemeProvider } from "@mui/material/styles";
 import { appTheme } from "@/styles/theme";
 import MatchingField from "./MatchingField";
@@ -127,5 +128,110 @@ describe("MatchingField", () => {
     tap(rightDot);
 
     expect(onSet).not.toHaveBeenCalled();
+  });
+
+  // D-249: the two columns no longer share one row loop, so a distractor answer
+  // (more answers than rows) actually renders and is connectable.
+  it("renders every answer even when there are more answers than rows", () => {
+    const { getByText, container } = renderField({
+      lefts: ["Speaker A", "Speaker B"],
+      rights: ["watch films", "buy groceries online", "listen to the radio"],
+      value: ["", ""],
+    });
+    expect(getByText("listen to the radio")).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-dot^='L-']")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-dot^='R-']")).toHaveLength(3);
+  });
+
+  it("a distractor answer can be connected (it is just a wrong answer, not a missing one)", () => {
+    const onSet = vi.fn();
+    const { container, getByText } = renderField({
+      lefts: ["Speaker A"],
+      rights: ["watch films", "listen to the radio"],
+      value: [""],
+      onSet,
+    });
+    // The right column is shuffled on mount, so find the dot by its card's text
+    // rather than assuming an index.
+    const distractorDot = getByText("listen to the radio")
+      .closest("div[class]")!
+      .parentElement!.parentElement!.querySelector("[data-dot]")!;
+    tap(container.querySelector('[data-dot="L-0"]')!);
+    tap(distractorDot);
+    expect(onSet).toHaveBeenCalledWith(0, "listen to the radio");
+  });
+});
+
+/**
+ * Dropdown mode (D-249) — the APTIS Multiple Matching layout: one <Select> per row
+ * listing every answer. No connector canvas at all, and picking the same answer in
+ * two rows is allowed (it is simply wrong when graded), unlike connect mode's
+ * enforced one-to-one.
+ */
+describe("MatchingField — dropdown mode", () => {
+  const APTIS = {
+    style: "dropdown" as const,
+    lefts: ["Speaker A", "Speaker B"],
+    rights: ["watch films", "buy groceries online", "listen to the radio"],
+  };
+
+  it("renders one select per row and no connector dots", () => {
+    const { container } = renderField({ ...APTIS, value: ["", ""] });
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-dot]")).toHaveLength(0);
+  });
+
+  it("picking an answer reports it against that row's index", async () => {
+    const onSet = vi.fn();
+    renderField({ ...APTIS, value: ["", ""], onSet });
+
+    await userEvent.click(screen.getAllByRole("combobox")[1]);
+    await userEvent.click(await screen.findByRole("option", { name: "listen to the radio" }));
+
+    expect(onSet).toHaveBeenCalledWith(1, "listen to the radio");
+  });
+
+  it("every row lists EVERY answer, including one another row already picked", async () => {
+    renderField({ ...APTIS, value: ["watch films", ""] });
+
+    await userEvent.click(screen.getAllByRole("combobox")[1]);
+    // "watch films" is taken by row 0 and must still be offered here (duplicates
+    // are legal in dropdown mode).
+    expect(await screen.findByRole("option", { name: "watch films" })).toBeInTheDocument();
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+  });
+
+  it("disabled: the selects are not interactive", () => {
+    renderField({ ...APTIS, value: ["", ""], disabled: true });
+    for (const box of screen.getAllByRole("combobox")) {
+      expect(box).toHaveAttribute("aria-disabled", "true");
+    }
+  });
+
+  it("after grading, reveals the accepted answer for a row the learner got wrong", () => {
+    renderField({
+      style: "dropdown",
+      lefts: ["Speaker A"],
+      rights: ["watch films", "buy groceries online"],
+      value: ["watch films"],
+      correctPairs: [{ left: "Speaker A", right: "buy groceries online" }],
+    });
+    expect(screen.getByTestId("matching-reveal-0")).toHaveTextContent("buy groceries online");
+  });
+
+  it("after grading, reveals nothing for a row the learner got right", () => {
+    renderField({
+      style: "dropdown",
+      lefts: ["Speaker A"],
+      rights: ["watch films", "buy groceries online"],
+      value: ["buy groceries online"],
+      correctPairs: [{ left: "Speaker A", right: "buy groceries online" }],
+    });
+    expect(screen.queryByTestId("matching-reveal-0")).toBeNull();
+  });
+
+  it("an answer no longer in the list (stale saved value) shows as unselected, not crashed", () => {
+    renderField({ ...APTIS, value: ["an answer the teacher deleted", ""] });
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);
   });
 });

@@ -11,6 +11,7 @@ import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 import { containsMath } from "@/lib/math-answer";
+import { resolveMatchStyle } from "@/lib/matching-question";
 import {
   encodeChartAnswerPart,
   parseChartAnswerPart,
@@ -34,7 +35,12 @@ import {
 import MatchingField from "./MatchingField";
 import ClassificationField from "./ClassificationField";
 import ChoiceOptionCard from "./ChoiceOptionCard";
-import { FillBlankAnswerKey, FillBlankPrompt, FillBlankStack, hasBlankMarkers } from "./FillBlankField";
+import {
+  FillBlankAnswerKey,
+  FillBlankPrompt,
+  FillBlankStack,
+  hasBlankMarkers,
+} from "./FillBlankField";
 import GroupField from "./GroupField";
 
 /**
@@ -69,6 +75,10 @@ export interface QuestionData {
   rightsMedia?: (Media | null)[];
   blanks?: { accept: string[] }[];
   pairs?: { left: string; right: string; leftMedia?: Media | null; rightMedia?: Media | null }[];
+  /** MATCHING distractors + answer style (D-249). Owner preview gets the raw
+   *  authoring fields; a learner gets `rights` already merged + `matchStyle`. */
+  extraRights?: string[];
+  matchStyle?: string;
   // CHART (D-141): learners get the stripped public shape; owner preview gets
   // the full authoring payload (normalized by publicChart below).
   chart?: PublicChartData | ChartData;
@@ -86,6 +96,9 @@ export interface Question {
   mediaKind?: string | null;
   options: Option[];
   data?: QuestionData | null;
+  /** Server-counted audio play budget (D-250). Absent/0 ⇒ unlimited, plain player. */
+  audioMaxPlays?: number;
+  audioPlaysUsed?: number;
 }
 
 export interface QResult {
@@ -131,12 +144,27 @@ export function normalizeData(data: QuestionData | null | undefined) {
   const mathBlanks =
     data?.mathBlanks ?? data?.blanks?.map((b) => b.accept.some(containsMath)) ?? [];
   const lefts = data?.lefts ?? data?.pairs?.map((p) => p.left) ?? [];
-  const rights = data?.rights ?? data?.pairs?.map((p) => p.right) ?? [];
+  // Learner shape: `rights` already has the distractors merged in server-side.
+  // Owner-preview shape: only the raw `pairs` + `extraRights` arrive, so merge
+  // here too — otherwise a teacher previewing their own question would not see
+  // the distractor answers a student sees (the two-code-paths trap of D-213).
+  const rights = data?.rights ?? [
+    ...(data?.pairs?.map((p) => p.right) ?? []),
+    ...(data?.extraRights ?? []),
+  ];
   // Parallel media arrays (learner shape carries them explicitly; owner-preview
-  // shape derives them from the authoring pairs).
+  // shape derives them from the authoring pairs — a distractor never has media).
   const leftsMedia = data?.leftsMedia ?? data?.pairs?.map((p) => p.leftMedia ?? null) ?? [];
-  const rightsMedia = data?.rightsMedia ?? data?.pairs?.map((p) => p.rightMedia ?? null) ?? [];
-  return { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia };
+  const rightsMedia =
+    data?.rightsMedia ??
+    (data?.pairs || data?.extraRights
+      ? [
+          ...(data?.pairs?.map((p) => p.rightMedia ?? null) ?? []),
+          ...(data?.extraRights?.map(() => null) ?? []),
+        ]
+      : []);
+  const matchStyle = resolveMatchStyle(data?.matchStyle);
+  return { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia, matchStyle };
 }
 
 /**
@@ -285,6 +313,9 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   t,
   result,
   container = "paper",
+  lessonId,
+  attemptId = null,
+  shareToken = null,
 }: {
   q: Question;
   qi: number;
@@ -300,8 +331,13 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   result: SubmitResult | null;
   /** "plain" drops the outlined card chrome — the in-video dialog supplies its own. */
   container?: "paper" | "plain";
+  /** Needed only to claim server-counted audio plays (D-250); omit ⇒ plain audio. */
+  lessonId?: string;
+  attemptId?: string | null;
+  shareToken?: string | null;
 }) {
-  const { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia } = normalizeData(q.data);
+  const { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia, matchStyle } =
+    normalizeData(q.data);
   // Fill-in-the-blank: when the prompt contains <n> markers, render the sentence
   // inline with the blanks in place (e.g. "… <1> …" → "… ⁽¹⁾____ …").
   const hasInlineBlanks = q.type === "FILL_BLANK" && hasBlankMarkers(q.prompt);
@@ -363,8 +399,25 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
           </Fade>
         ) : null}
       </Stack>
-      {/* Prompt media (image/video), shown under the question text. */}
-      <QuizFieldMedia media={{ mediaUrl: q.mediaUrl, mediaKind: q.mediaKind }} />
+      {/* Prompt media (image/video/audio), shown under the question text. An audio
+          prompt with a server-granted play budget renders the limited, seek-less
+          player instead of <audio controls> (D-250). */}
+      <QuizFieldMedia
+        media={{ mediaUrl: q.mediaUrl, mediaKind: q.mediaKind }}
+        audioBudget={
+          lessonId && q.mediaKind === "AUDIO" && (q.audioMaxPlays ?? 0) > 0
+            ? {
+                lessonId,
+                questionId: q.id,
+                maxPlays: q.audioMaxPlays!,
+                playsUsed: q.audioPlaysUsed ?? 0,
+                attemptId,
+                shareToken,
+                t,
+              }
+            : undefined
+        }
+      />
       {/* spacing only takes effect for MULTIPLE_CHOICE/SINGLE_CHOICE, whose
           option cards map in as this Stack's direct children; every other
           branch renders a single (already-spaced) child, so it's unaffected. */}
@@ -372,7 +425,9 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
         {q.type === "FILL_BLANK" ? (
           <>
             {/* Fallback (no <n> markers): stacked, numbered inputs below the prompt. */}
-            {!hasInlineBlanks ? <FillBlankStack blankCount={blankCount} {...fillBlankProps} /> : null}
+            {!hasInlineBlanks ? (
+              <FillBlankStack blankCount={blankCount} {...fillBlankProps} />
+            ) : null}
             {/* Review: reveal the accepted answers for the blanks the learner missed
                 — the same key a fill-blank shows when nested in a GROUP (D-187 parity). */}
             {r ? <FillBlankAnswerKey values={selected} correctBlanks={r.correctBlanks} /> : null}
@@ -384,6 +439,8 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               rights={rights}
               leftsMedia={leftsMedia}
               rightsMedia={rightsMedia}
+              style={matchStyle}
+              selectLabel={t("courses.quiz.selectPlaceholder")}
               value={selected}
               disabled={disabled}
               onSet={(li, val) => setIndexed(q, li, val)}

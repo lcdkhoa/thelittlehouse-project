@@ -1,8 +1,7 @@
 "use client";
 
-import { Box, Stack, Typography, alpha, useTheme } from "@mui/material";
+import { Box, MenuItem, Stack, Typography, alpha, useTheme } from "@mui/material";
 import {
-  Fragment,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -12,23 +11,37 @@ import {
 } from "react";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import MathText from "@/components/BlockEditor/render/MathText";
+import ModernTextField from "@/components/ModernTextField";
+import { resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
 import { pairMatches } from "@/lib/quiz-grade-core";
 
 type Media = { url: string; kind: "IMAGE" | "VIDEO" };
 
 /**
- * Matching question UI: two equal-width columns of cards. Each card has a
- * connector dot on its inner edge; the learner links a left card to a right card
- * by dragging dot→dot or tapping one dot then the opposite one. Links are
- * one-to-one (a right can only serve one left); same-column links are rejected.
- * Connections are drawn as SVG lines and stay aligned on resize. Touch-friendly.
+ * Matching question UI, in two styles (`style`, D-249):
  *
- * Answer model: `value[i]` = the right TEXT linked to left item i ("" = none).
+ * - `connect` (default, and what every question authored before D-249 gets): two
+ *   columns of cards, each with a connector dot on its inner edge. The learner
+ *   links a left card to a right card by dragging dot→dot or tapping one dot then
+ *   the opposite one. Links are one-to-one (a right can only serve one left);
+ *   same-column links are rejected. Connections are drawn as SVG lines and stay
+ *   aligned on resize. Touch-friendly.
+ * - `dropdown`: one `<Select>` per left row listing EVERY answer — the APTIS
+ *   Multiple Matching layout. No canvas, no dots. Picking the same answer in two
+ *   rows is deliberately allowed here (it is simply wrong when graded), unlike
+ *   connect mode's enforced one-to-one, because that is how the real exam behaves.
+ *
+ * The right column may hold MORE entries than there are left rows: `extraRights`
+ * distractors are merged in server-side (`assembleRights`). Both styles therefore
+ * treat the two columns as independent lists, never as paired rows.
+ *
+ * Answer model (identical in both styles): `value[i]` = the right TEXT chosen for
+ * left item i ("" = none).
  *
  * Review reveal (D-213 follow-up): once `correctPairs` is set, every left the
- * learner got wrong (including one left unconnected) shows its accepted right
- * side in a caption below the board — the canvas connectors themselves stay
- * learner-drawn-only (correct/wrong colouring), not rebuilt into an answer key.
+ * learner got wrong (including one left unanswered) shows its accepted right side
+ * in a caption — the canvas connectors themselves stay learner-drawn-only
+ * (correct/wrong colouring), not rebuilt into an answer key.
  */
 type Side = "L" | "R";
 type DotId = { col: Side; index: number };
@@ -52,6 +65,8 @@ export default function MatchingField({
   disabled = false,
   onSet,
   correctPairs,
+  style = "connect",
+  selectLabel,
 }: {
   lefts: string[];
   rights: string[];
@@ -61,6 +76,10 @@ export default function MatchingField({
   disabled?: boolean;
   onSet: (leftIndex: number, rightValue: string) => void;
   correctPairs?: { left: string; right: string }[];
+  /** `connect` (default) = dot-to-dot canvas; `dropdown` = one select per row. */
+  style?: MatchStyle;
+  /** Placeholder label for the dropdowns; caller supplies the translated string. */
+  selectLabel?: string;
 }) {
   const theme = useTheme();
   // Shuffle the right column once on mount so its order differs from the authored
@@ -299,11 +318,87 @@ export default function MatchingField({
     };
   };
 
+  /** The accepted answer for row i, or null when the learner got it right. */
+  const revealFor = (i: number) => (correctPairs ? wrongLeftReveal(i) : null);
+
+  // ── Dropdown style (D-249) ──────────────────────────────────────────────────
+  // One select per left row, each listing the WHOLE right column (distractors
+  // included, and answers other rows already picked — duplicates are legal here).
+  // Placed after every hook above so hook order stays unconditional.
+  if (resolveMatchStyle(style) === "dropdown") {
+    return (
+      <Stack spacing={1.5} sx={{ mt: 1 }}>
+        {lefts.map((left, i) => {
+          const expected = revealFor(i);
+          const chosen = value[i] ?? "";
+          // Colour the row by correctness once graded. `pairMatches` is the same
+          // matcher the server grades with (math-aware, D-186/187).
+          const graded = correctPairs
+            ? pairMatches(correctPairs.find((p) => p.left === left)?.right, chosen)
+            : null;
+          return (
+            <Box key={i}>
+              <Stack
+                direction={{ xs: "column", sm: "row" }}
+                spacing={{ xs: 0.5, sm: 2 }}
+                sx={{ alignItems: { sm: "center" } }}
+              >
+                <Box sx={{ minWidth: { sm: 150 }, flexShrink: 0 }}>
+                  <Typography component="div" variant="body2" sx={{ fontWeight: 600 }}>
+                    <MathText text={left} />
+                  </Typography>
+                  {leftsMedia[i] ? <QuizFieldMedia media={leftsMedia[i]!} maxHeight={110} /> : null}
+                </Box>
+                <ModernTextField
+                  select
+                  fullWidth
+                  size="small"
+                  label={selectLabel}
+                  disabled={disabled}
+                  // A value the teacher has since removed would make MUI warn about
+                  // an out-of-range Select value — fall back to "unanswered".
+                  value={rights.includes(chosen) ? chosen : ""}
+                  onChange={(e) => onSet(i, e.target.value)}
+                  sx={
+                    graded === null
+                      ? undefined
+                      : {
+                          "& .MuiInputBase-input": {
+                            color: graded ? "success.main" : "error.main",
+                            fontWeight: 600,
+                          },
+                        }
+                  }
+                >
+                  {rights.map((right, ri) => (
+                    <MenuItem key={ri} value={right}>
+                      <MathText text={right} />
+                    </MenuItem>
+                  ))}
+                </ModernTextField>
+              </Stack>
+              {expected ? (
+                <Typography
+                  data-testid={`matching-reveal-${i}`}
+                  variant="caption"
+                  component="div"
+                  sx={{ color: "success.main", mt: 0.25, ml: { sm: "150px" } }}
+                >
+                  <MathText text={expected} />
+                </Typography>
+              ) : null}
+            </Box>
+          );
+        })}
+      </Stack>
+    );
+  }
+
   const card = (col: Side, index: number, text: string, media: Media | null) => (
     <Box
+      key={`${col}-${index}`}
       sx={{
         position: "relative",
-        height: "100%",
         border: "1px solid",
         borderColor: "divider",
         borderRadius: "12px",
@@ -345,21 +440,23 @@ export default function MatchingField({
       onPointerUp={onPointerUp}
       sx={{ position: "relative", mt: 1, touchAction: dragging.current ? "none" : "auto" }}
     >
+      {/* Two INDEPENDENT columns: the right column may hold more cards than the
+          left one (distractor answers, D-249). They used to share one row loop,
+          which silently dropped every answer past the last left-hand row. */}
       <Box
         sx={{
           display: "grid",
           gridTemplateColumns: "1fr 1fr",
           columnGap: { xs: 5, sm: 8 },
-          rowGap: 1.5,
-          alignItems: "stretch",
+          alignItems: "start",
         }}
       >
-        {lefts.map((left, i) => (
-          <Fragment key={i}>
-            {card("L", i, left, leftsMedia[i] ?? null)}
-            {card("R", i, rights[i] ?? "", rightsMedia[i] ?? null)}
-          </Fragment>
-        ))}
+        <Stack spacing={1.5}>
+          {lefts.map((left, i) => card("L", i, left, leftsMedia[i] ?? null))}
+        </Stack>
+        <Stack spacing={1.5}>
+          {rights.map((right, i) => card("R", i, right, rightsMedia[i] ?? null))}
+        </Stack>
       </Box>
 
       <Box
@@ -405,7 +502,7 @@ export default function MatchingField({
       {correctPairs ? (
         <Stack spacing={0.25} sx={{ mt: 1.5 }}>
           {lefts.map((left, i) => {
-            const expect = wrongLeftReveal(i);
+            const expect = revealFor(i);
             if (!expect) return null;
             return (
               <Typography

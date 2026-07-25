@@ -41,6 +41,9 @@ export interface BankQuestionFull {
     blanks?: { accept: string[] }[];
     pairs?: { left: string; right: string; leftMedia?: BankMedia; rightMedia?: BankMedia }[];
     matchPartial?: boolean;
+    /** MATCHING distractors + answer style (D-249). */
+    extraRights?: string[];
+    matchStyle?: "connect" | "dropdown";
     chart?: unknown;
   } | null;
 }

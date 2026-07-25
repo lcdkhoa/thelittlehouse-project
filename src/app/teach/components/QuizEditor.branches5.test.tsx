@@ -147,8 +147,16 @@ function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
   });
 }
 
+/**
+ * Switch the `index`-th QUESTION-TYPE select (top-level question or sub-exercise).
+ *
+ * Scoped by accessible name on purpose: a MATCHING question renders its own
+ * "Answer style" select (D-249), so a bare `getAllByRole("combobox")[index]` would
+ * silently start pointing at the wrong control the moment any question above is a
+ * matching one.
+ */
 async function switchComboAt(index: number, label: string) {
-  const combo = screen.getAllByRole("combobox")[index];
+  const combo = screen.getAllByRole("combobox", { name: "Type" })[index];
   fireEvent.mouseDown(combo);
   fireEvent.click(await screen.findByRole("option", { name: label }));
 }
@@ -198,7 +206,12 @@ describe("QuizEditor — wire-load media mapping (toMedia / MediaThumb)", () => 
             mediaUrl: "https://img.example/q.png",
             mediaKind: "IMAGE",
             options: [
-              { text: "A", isCorrect: true, mediaUrl: "https://img.example/a.png", mediaKind: "IMAGE" },
+              {
+                text: "A",
+                isCorrect: true,
+                mediaUrl: "https://img.example/a.png",
+                mediaKind: "IMAGE",
+              },
               {
                 text: "B",
                 isCorrect: false,
@@ -516,7 +529,9 @@ describe("QuizEditor — CHART type", () => {
     await screen.findByTestId("chart-fields");
     fireEvent.click(saveBtn());
     await waitFor(() => {
-      const putCall = fetchMock.mock.calls.find(([, init]) => (init as RequestInit)?.method === "PUT");
+      const putCall = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit)?.method === "PUT",
+      );
       expect(putCall).toBeDefined();
     });
     const [, putInit] = fetchMock.mock.calls.find(
@@ -1142,7 +1157,9 @@ describe("QuizEditor — GROUP save serializes each child type", () => {
 
     fireEvent.click(saveBtn());
     await waitFor(() => {
-      const putCall = fetchMock.mock.calls.find(([, init]) => (init as RequestInit)?.method === "PUT");
+      const putCall = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit)?.method === "PUT",
+      );
       expect(putCall).toBeDefined();
     });
     const [, putInit] = fetchMock.mock.calls.find(
@@ -1171,9 +1188,8 @@ describe("QuizEditor — GROUP save serializes each child type", () => {
     expect(children[2].data.matchPartial).toBe(true);
 
     expect(children[3].type).toBe("CLASSIFICATION");
-    expect(children[3].data.classification.categories.map((c: { label: string }) => c.label)).toEqual([
-      "Even",
-      "Odd",
-    ]);
+    expect(
+      children[3].data.classification.categories.map((c: { label: string }) => c.label),
+    ).toEqual(["Even", "Odd"]);
   });
 });

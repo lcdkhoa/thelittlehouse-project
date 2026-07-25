@@ -5,6 +5,7 @@ import MathText from "@/components/BlockEditor/render/MathText";
 import { CheckCircleIcon, XIcon } from "@/components/icons";
 import { groupAnswerKey, type LeafResult, type PublicGroupChild } from "@/lib/group-question";
 import type { PublicClassificationData } from "@/lib/classification-question";
+import { resolveMatchStyle } from "@/lib/matching-question";
 import ChoiceOptionCard from "./ChoiceOptionCard";
 import ClassificationField from "./ClassificationField";
 import {
@@ -211,6 +212,8 @@ function ChildField({
         rights={p.rights ?? []}
         leftsMedia={(p.leftsMedia ?? []) as (Media | null)[]}
         rightsMedia={(p.rightsMedia ?? []) as (Media | null)[]}
+        style={resolveMatchStyle(p.matchStyle)}
+        selectLabel={t("courses.quiz.selectPlaceholder")}
         value={selected}
         disabled={disabled}
         onSet={(li, val) => onIndexed(li, val)}

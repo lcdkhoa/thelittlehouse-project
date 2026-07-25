@@ -64,6 +64,7 @@ model User {
   enrollments            Enrollment[]
   progress               LessonProgress[]
   quizAttempts           QuizAttempt[]
+  quizAudioPlays         QuizAudioPlay[]
   submissions            Submission[]
   bankQuestions          BankQuestion[]
   messages               DiscussionMessage[]
@@ -772,6 +773,7 @@ model Lesson {
   assignment          Assignment?
   progress            LessonProgress[]
   quizAttempts        QuizAttempt[]
+  quizAudioPlays      QuizAudioPlay[]
   messages            DiscussionMessage[]
   notes               LessonNote[]
   createdAt           DateTime            @default(now())
@@ -1128,6 +1130,34 @@ model QuizAttempt {
 
   @@index([userId, lessonId])
   @@map("quiz_attempts")
+  @@schema("littlehouse")
+}
+
+// How many times a learner has started playing a quiz question's audio (D-250).
+// The SERVER-side source of truth for the "listen at most N times" rule — the
+// client never decides whether a play is still allowed, it has to ask
+// POST /api/lessons/[id]/quiz/audio-play. N itself lives in
+// Question.data.audioMaxPlays (0/absent = unlimited).
+//
+// `attemptKey` is QuizAttempt.id for an exam quiz (so each retry gets its own
+// budget) or the EMPTY STRING when the quiz creates no attempt (⇒ counted for the
+// lifetime of that question). Deliberately "" and not NULL: Postgres treats every
+// NULL as distinct in a unique index, so NULL would let upsert create duplicates.
+model QuizAudioPlay {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId   String
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  questionId String
+  attemptKey String   @default("")
+  plays      Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, questionId, attemptKey])
+  @@index([lessonId])
+  @@map("quiz_audio_plays")
   @@schema("littlehouse")
 }
 

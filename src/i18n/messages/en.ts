@@ -1111,6 +1111,13 @@ export const en: Messages = {
         "Starting counts as one attempt. Your question set is drawn and ordered just for this attempt.",
       milestoneElapsed: "Elapsed {fraction} of the quiz time",
       selectPlaceholder: "Select...",
+      audioPlay: "Play",
+      audioPause: "Pause",
+      audioPlaysLeft: "{left}/{max} plays left",
+      audioPlaysUsedUp: "All {max} plays used",
+      audioUnlimited: "Unlimited plays",
+      audioPlaysExhausted: "You have used all your plays for this question.",
+      audioPlayFailed: "Could not play the audio. Check your connection and try again.",
       unansweredError: "Please answer all questions.",
       unansweredTrueFalseError: "Please select True or False for all sub-statements.",
       fillPlaceholder: "Type your answer",
@@ -2068,6 +2075,21 @@ export const en: Messages = {
       matchPartial: "Score each correct pair",
       matchPartialHint:
         "On: each correctly matched pair earns partial credit. Off: all pairs must be correct to earn the question's points.",
+      matchStyleLabel: "Answer style",
+      matchStyleHint:
+        "Connect columns: the learner links the two columns. Dropdown list: each row picks one answer from a list — used for APTIS-style listening, and it turns per-pair credit off.",
+      matchStyleConnect: "Connect columns",
+      matchStyleDropdown: "Dropdown list",
+      extraRightsLabel: "Extra answers (not part of any pair)",
+      extraRightsHint:
+        "Add distractors so there are more answers than rows. Picking an extra answer is always wrong. Each must differ from every correct answer.",
+      extraRightPlaceholder: "Distractor answer",
+      addExtraRight: "Add extra answer",
+      extraRightDuplicate:
+        "An extra answer must not repeat a correct answer or another extra answer.",
+      audioMaxPlays: "Plays allowed",
+      audioMaxPlaysHint:
+        "0 = unlimited. Set 1–10 and the learner may only start playback that many times; the count is kept on the server, so reloading the page or clearing browser data does not reset it. Pausing and resuming within one play is free. Share-link visitors and teacher previews are not limited. Note: the audio file can still be downloaded, so this is a deterrent rather than a hard lock.",
       explanation: "Explanation (shown after submission)",
       addQuestion: "Add question",
       save: "Save quiz",

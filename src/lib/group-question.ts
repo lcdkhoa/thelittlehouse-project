@@ -29,6 +29,7 @@ import {
   type PublicClassificationData,
 } from "@/lib/classification-question";
 import { containsMath } from "@/lib/math-answer";
+import { assembleRights, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
 import { fillBlankCorrect, gradeMatchingPairs } from "@/lib/quiz-grade-core";
 
 /** Child (leaf) types allowed inside a GROUP. */
@@ -72,6 +73,9 @@ export interface LeafData {
   blanks?: LeafBlank[];
   pairs?: LeafPair[];
   matchPartial?: boolean;
+  /** Distractor answers belonging to no pair (D-249). Text only. */
+  extraRights?: string[];
+  matchStyle?: MatchStyle;
   classification?: ClassificationData;
 }
 
@@ -116,6 +120,8 @@ export interface PublicLeafPayload {
   leftsMedia?: (LeafPairMedia | null)[];
   rights?: string[];
   rightsMedia?: (LeafPairMedia | null)[];
+  /** How the learner answers a MATCHING child: connect dots or pick in a dropdown. */
+  matchStyle?: MatchStyle;
   classification?: PublicClassificationData;
 }
 
@@ -132,16 +138,6 @@ export interface PublicGroupData {
   children: PublicGroupChild[];
 }
 
-/** Fisher–Yates shuffle. */
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 /** Strip a single child's answer key for serving to learners. */
 export function stripLeaf(child: GroupChild): PublicLeafPayload {
   const d = child.data ?? {};
@@ -154,12 +150,14 @@ export function stripLeaf(child: GroupChild): PublicLeafPayload {
   }
   if (child.type === "MATCHING") {
     const pairs = d.pairs ?? [];
-    const rights = shuffle(pairs.map((p) => ({ text: p.right, media: p.rightMedia ?? null })));
+    // Right column = the pairs' answers + any distractor (D-249).
+    const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
     return {
       lefts: pairs.map((p) => p.left),
       leftsMedia: pairs.map((p) => p.leftMedia ?? null),
-      rights: rights.map((r) => r.text),
-      rightsMedia: rights.map((r) => r.media),
+      rights,
+      rightsMedia,
+      matchStyle: resolveMatchStyle(d.matchStyle),
     };
   }
   if (child.type === "CLASSIFICATION") {

@@ -96,6 +96,9 @@ beforeEach(() => {
   // Default: no prior attempts (the review-card query, D-220). Individual tests
   // override this to exercise best-score / reviewable-last-attempt behaviour.
   prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+  // Default: this learner has spent no audio plays (D-250). The lazily-built mock
+  // returns `undefined` for an unstubbed call, which would break the .map below it.
+  prismaMock.quizAudioPlay.findMany.mockResolvedValue([]);
 });
 
 describe("GET /api/lessons/[id]/quiz", () => {
@@ -126,6 +129,86 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(res.status).toBe(200);
     expect(body.data.questions[0].options[0]).not.toHaveProperty("isCorrect");
     expect(body.data.questions[0].explanation).toBeNull();
+  });
+
+  // D-250 + D-213: the budget is a per-ROLE decision, so cover each branch. A guest
+  // has no row to count against, and an owner is previewing — serving either of them
+  // a budget would make their player call an endpoint that must reject them.
+  describe("audio play budget (D-250)", () => {
+    const audioQuiz = {
+      id: "q1",
+      lessonId: "l1",
+      passingScore: 70,
+      required: true,
+      questions: [
+        {
+          id: "qa",
+          type: "SINGLE_CHOICE",
+          prompt: "What did you hear?",
+          explanation: "e",
+          points: 1,
+          data: { audioMaxPlays: 2 },
+          mediaUrl: "https://cdn.example/listening.mp3",
+          mediaKind: "AUDIO",
+          options: [{ id: "o1", text: "A", isCorrect: true, sortOrder: 0 }],
+        },
+      ],
+    };
+
+    it("serves maxPlays + how many the learner already spent", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+      prismaMock.quizAudioPlay.findMany.mockResolvedValue([{ questionId: "qa", plays: 1 }]);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(body.data.questions[0].audioMaxPlays).toBe(2);
+      expect(body.data.questions[0].audioPlaysUsed).toBe(1);
+    });
+
+    it("a question with no configured limit serves maxPlays 0 (unlimited, plain player)", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue({
+        ...audioQuiz,
+        questions: [{ ...audioQuiz.questions[0], data: null }],
+      });
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+      expect(body.data.questions[0].audioMaxPlays).toBe(0);
+    });
+
+    it("a guest gets NO budget at all (nothing to count against)", async () => {
+      mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(body.data.questions[0].audioMaxPlays).toBeUndefined();
+      // …and no pointless budget query is issued for them either.
+      expect(prismaMock.quizAudioPlay.findMany).not.toHaveBeenCalled();
+    });
+
+    it("the owner's preview gets no budget (the full record has no top-level budget fields)", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(body.data.questions[0].audioMaxPlays).toBeUndefined();
+    });
   });
 
   it("returns null when no quiz exists", async () => {
@@ -193,6 +276,9 @@ describe("GET /api/lessons/[id]/quiz", () => {
               { left: "a", right: "1", leftMedia: { url: "u", kind: "IMAGE" }, rightMedia: null },
               { left: "b", right: "2" },
             ],
+            // D-249: a distractor answer belonging to no pair + dropdown style.
+            extraRights: ["3"],
+            matchStyle: "dropdown",
           },
         },
         {
@@ -202,7 +288,13 @@ describe("GET /api/lessons/[id]/quiz", () => {
           explanation: "e",
           points: 1,
           options: [],
-          data: { chart: { kind: "pie", tasks: { labels: true, values: true }, series: [{ label: "A", values: [1] }] } },
+          data: {
+            chart: {
+              kind: "pie",
+              tasks: { labels: true, values: true },
+              series: [{ label: "A", values: [1] }],
+            },
+          },
         },
         {
           id: "cl",
@@ -220,7 +312,15 @@ describe("GET /api/lessons/[id]/quiz", () => {
           },
         },
         // GROUP with no group data → the stripper returns data:null (false branch).
-        { id: "gr", type: "GROUP", prompt: "grp", explanation: "e", points: 1, options: [], data: null },
+        {
+          id: "gr",
+          type: "GROUP",
+          prompt: "grp",
+          explanation: "e",
+          points: 1,
+          options: [],
+          data: null,
+        },
       ],
     });
 
@@ -237,7 +337,14 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(q.mt.data.lefts).toEqual(["a", "b"]);
     expect(q.mt.data.leftsMedia[0]).toEqual({ url: "u", kind: "IMAGE" });
     expect(q.mt.data.leftsMedia[1]).toBeNull();
-    expect([...q.mt.data.rights].sort()).toEqual(["1", "2"]);
+    // D-249: the distractor is served alongside the pairs' answers (more answers
+    // than rows), media stays aligned (null for a distractor), and the style rides along.
+    expect([...q.mt.data.rights].sort()).toEqual(["1", "2", "3"]);
+    expect(q.mt.data.rightsMedia).toHaveLength(3);
+    expect(q.mt.data.rightsMedia[q.mt.data.rights.indexOf("3")]).toBeNull();
+    expect(q.mt.data.matchStyle).toBe("dropdown");
+    // The answer key itself never ships: no `pairs` on the learner payload.
+    expect(q.mt.data.pairs).toBeUndefined();
 
     // CHART: public projection only (no answer values leaked as the key).
     expect(q.ch.data.chart.partCount).toBe(1);
@@ -260,11 +367,43 @@ describe("GET /api/lessons/[id]/quiz", () => {
       required: true,
       questions: [
         // No `data` at all → `d.blanks ?? []` / `d.pairs ?? []` defaults kick in.
-        { id: "fb2", type: "FILL_BLANK", prompt: "<1>", explanation: "e", points: 1, options: [], data: null },
-        { id: "mt2", type: "MATCHING", prompt: "match", explanation: "e", points: 1, options: [], data: null },
+        {
+          id: "fb2",
+          type: "FILL_BLANK",
+          prompt: "<1>",
+          explanation: "e",
+          points: 1,
+          options: [],
+          data: null,
+        },
+        {
+          id: "mt2",
+          type: "MATCHING",
+          prompt: "match",
+          explanation: "e",
+          points: 1,
+          options: [],
+          data: null,
+        },
         // CHART/CLASSIFICATION with no answer-key payload → strip to null.
-        { id: "ch2", type: "CHART", prompt: "chart", explanation: "e", points: 1, options: [], data: null },
-        { id: "cl2", type: "CLASSIFICATION", prompt: "classify", explanation: "e", points: 1, options: [], data: null },
+        {
+          id: "ch2",
+          type: "CHART",
+          prompt: "chart",
+          explanation: "e",
+          points: 1,
+          options: [],
+          data: null,
+        },
+        {
+          id: "cl2",
+          type: "CLASSIFICATION",
+          prompt: "classify",
+          explanation: "e",
+          points: 1,
+          options: [],
+          data: null,
+        },
       ],
     });
 
@@ -274,7 +413,14 @@ describe("GET /api/lessons/[id]/quiz", () => {
     const q = Object.fromEntries(body.data.questions.map((x: { id: string }) => [x.id, x]));
 
     expect(q.fb2.data).toEqual({ blankCount: 0, mathBlanks: [] });
-    expect(q.mt2.data).toEqual({ lefts: [], leftsMedia: [], rights: [], rightsMedia: [] });
+    // matchStyle is always served (D-249); absent in `data` ⇒ the legacy "connect".
+    expect(q.mt2.data).toEqual({
+      lefts: [],
+      leftsMedia: [],
+      rights: [],
+      rightsMedia: [],
+      matchStyle: "connect",
+    });
     expect(q.ch2.data).toBeNull();
     expect(q.cl2.data).toBeNull();
   });
@@ -399,8 +545,22 @@ describe("GET /api/lessons/[id]/quiz", () => {
       completedAt: new Date(),
     } as never);
     prismaMock.quizAttempt.findMany.mockResolvedValue([
-      { id: "a2", score: 100, passed: true, createdAt: new Date(), answers: { que1: ["o1"] }, durationSeconds: 192 },
-      { id: "a1", score: 50, passed: false, createdAt: new Date(), answers: { que1: ["o2"] }, durationSeconds: 40 },
+      {
+        id: "a2",
+        score: 100,
+        passed: true,
+        createdAt: new Date(),
+        answers: { que1: ["o1"] },
+        durationSeconds: 192,
+      },
+      {
+        id: "a1",
+        score: 50,
+        passed: false,
+        createdAt: new Date(),
+        answers: { que1: ["o2"] },
+        durationSeconds: 40,
+      },
     ] as never);
 
     const res = await GET(makeReq(), params);
@@ -682,7 +842,10 @@ describe("PUT /api/lessons/[id]/quiz", () => {
     const res = await PUT(makeReq(classificationBody), params);
 
     expect(res.status).toBe(200);
-    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith("premium", "interactive_classification");
+    expect(mockedRequireFeatureForTier).toHaveBeenCalledWith(
+      "premium",
+      "interactive_classification",
+    );
   });
 
   it("gates GROUP questions on the course OWNER's tier (question_groups) and stores the computed points total", async () => {

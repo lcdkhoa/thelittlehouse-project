@@ -263,15 +263,20 @@ describe("MatchingField — container resize", () => {
 });
 
 describe("MatchingField — mismatched column lengths", () => {
-  it("renders an empty right card instead of crashing when rights is shorter than lefts", () => {
+  // D-249 changed this on purpose: the columns are now independent, so a short
+  // right column simply renders fewer cards. It used to pad with an empty ghost
+  // card (`rights[i] ?? ""`) to keep the shared row loop happy — that card had no
+  // text and could not be connected to anything, so nothing of value is lost.
+  it("renders only as many right cards as there are answers, without crashing", () => {
     const { container } = renderField({
       lefts: ["Left A", "Left B"],
       rights: ["Right A"],
       value: ["", ""],
     });
-    // Second row's right card falls back to "" (no card text/label to assert on),
-    // but the left labels and dots for both rows must still render.
+    // Every left row still renders…
     expect(container.querySelector('[data-dot="L-1"]')).not.toBeNull();
-    expect(container.querySelector('[data-dot="R-1"]')).not.toBeNull();
+    // …and the right column stops at the one real answer (no empty ghost card).
+    expect(container.querySelectorAll("[data-dot^='R-']")).toHaveLength(1);
+    expect(container.querySelector('[data-dot="R-1"]')).toBeNull();
   });
 });
