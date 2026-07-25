@@ -2068,6 +2068,18 @@ export const en: Messages = {
       matchPartial: "Score each correct pair",
       matchPartialHint:
         "On: each correctly matched pair earns partial credit. Off: all pairs must be correct to earn the question's points.",
+      matchStyleLabel: "Answer style",
+      matchStyleHint:
+        "Connect columns: the learner links the two columns. Dropdown list: each row picks one answer from a list — used for APTIS-style listening, and it turns per-pair credit off.",
+      matchStyleConnect: "Connect columns",
+      matchStyleDropdown: "Dropdown list",
+      extraRightsLabel: "Extra answers (not part of any pair)",
+      extraRightsHint:
+        "Add distractors so there are more answers than rows. Picking an extra answer is always wrong. Each must differ from every correct answer.",
+      extraRightPlaceholder: "Distractor answer",
+      addExtraRight: "Add extra answer",
+      extraRightDuplicate:
+        "An extra answer must not repeat a correct answer or another extra answer.",
       explanation: "Explanation (shown after submission)",
       addQuestion: "Add question",
       save: "Save quiz",

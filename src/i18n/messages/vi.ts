@@ -2056,6 +2056,17 @@ export const vi = {
       matchPartial: "Tính điểm cho từng cặp đúng",
       matchPartialHint:
         "Bật: Ghép đúng cặp nào được điểm lẻ cặp đó. Tắt: Phải ghép đúng tất cả mới có điểm.",
+      matchStyleLabel: "Kiểu trả lời",
+      matchStyleHint:
+        "Nối hai cột: học sinh kéo nối. Danh sách thả xuống: mỗi dòng chọn một đáp án trong danh sách — dùng cho đề nghe kiểu APTIS, và tự tắt chấm điểm từng cặp.",
+      matchStyleConnect: "Nối hai cột",
+      matchStyleDropdown: "Danh sách thả xuống",
+      extraRightsLabel: "Đáp án dư (không thuộc cặp nào)",
+      extraRightsHint:
+        "Thêm đáp án nhiễu để số đáp án nhiều hơn số dòng. Chọn đáp án dư luôn bị tính sai. Nội dung phải khác mọi đáp án đúng.",
+      extraRightPlaceholder: "Đáp án nhiễu",
+      addExtraRight: "Thêm đáp án dư",
+      extraRightDuplicate: "Đáp án dư không được trùng nội dung với đáp án đúng hoặc với nhau.",
       explanation: "Giải thích đáp án (sẽ hiển thị sau khi nộp bài)",
       addQuestion: "Thêm câu hỏi mới",
       save: "Lưu bộ câu hỏi",

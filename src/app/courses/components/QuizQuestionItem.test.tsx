@@ -168,6 +168,34 @@ describe("QuizQuestionItem — pure helpers", () => {
     expect(out.rights).toEqual(["R1"]);
   });
 
+  // D-249 + D-213: the teacher's preview gets the RAW question (pairs + extraRights)
+  // while a student gets a server-merged `rights`. Both must end up offering the
+  // same answers — a teacher who cannot see the distractors cannot proof-read the
+  // question, and that "two shapes, one renderer" split is exactly the D-213 bug.
+  it("normalizeData: owner-preview and learner shapes yield the SAME answer set", () => {
+    const ownerPreview = normalizeData({
+      pairs: [{ left: "Speaker A", right: "watch films" }],
+      extraRights: ["listen to the radio"],
+      matchStyle: "dropdown",
+    });
+    const learner = normalizeData({
+      lefts: ["Speaker A"],
+      rights: ["listen to the radio", "watch films"], // already merged + shuffled
+      matchStyle: "dropdown",
+    });
+
+    expect([...ownerPreview.rights].sort()).toEqual([...learner.rights].sort());
+    expect(ownerPreview.matchStyle).toBe("dropdown");
+    expect(learner.matchStyle).toBe("dropdown");
+    // A distractor never carries media, so the media array stays index-aligned.
+    expect(ownerPreview.rightsMedia).toEqual([null, null]);
+  });
+
+  it("normalizeData defaults matchStyle to connect for a question authored before D-249", () => {
+    expect(normalizeData({ pairs: [{ left: "L1", right: "R1" }] }).matchStyle).toBe("connect");
+    expect(normalizeData(null).matchStyle).toBe("connect");
+  });
+
   it("normalizeData falls back to empty when no data", () => {
     const out = normalizeData(null);
     expect(out).toEqual({
@@ -177,6 +205,8 @@ describe("QuizQuestionItem — pure helpers", () => {
       rights: [],
       leftsMedia: [],
       rightsMedia: [],
+      // D-249: always resolved, and "connect" keeps every pre-D-249 question intact.
+      matchStyle: "connect",
     });
   });
 
