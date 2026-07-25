@@ -62,6 +62,7 @@ import { QUESTION_TYPES } from "@/lib/validation";
 import type { ChartData } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { splitOutsideMath } from "@/lib/math-answer";
+import { duplicateRightTexts, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
 import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
 import ChartQuestionFields, {
   chartDraftIssues,
@@ -156,6 +157,11 @@ type Question = {
   blanks: Blank[];
   pairs: Pair[];
   matchPartial: boolean;
+  // MATCHING distractors: answers belonging to no pair, so there are more answers
+  // than rows (APTIS Multiple Matching, D-249). Text only — no media.
+  extraRights: string[];
+  // How the learner answers a MATCHING question: dot-to-dot or one select per row.
+  matchStyle: MatchStyle;
   // Interactive chart config incl. the answer key (CHART type, D-141).
   chart: ChartData;
   // CLASSIFICATION / GROUP config incl. answer keys (D-175).
@@ -204,6 +210,8 @@ const baseQuestionFields = () => ({
     { left: "", right: "", leftMedia: null, rightMedia: null },
   ] as Pair[],
   matchPartial: true,
+  extraRights: [] as string[],
+  matchStyle: "connect" as MatchStyle,
   chart: emptyChartData(),
   classification: emptyClassification(),
 });
@@ -254,6 +262,8 @@ type WireQuestion = {
     blanks?: { accept: string[] }[];
     pairs?: { left: string; right: string; leftMedia?: Media | null; rightMedia?: Media | null }[];
     matchPartial?: boolean;
+    extraRights?: string[];
+    matchStyle?: MatchStyle;
     chart?: unknown;
     classification?: {
       categories: { id: string; label: string }[];
@@ -296,6 +306,8 @@ function mapWireQuestion(q: WireQuestion): Question {
           }))
         : base.pairs,
     matchPartial: q.data?.matchPartial ?? true,
+    extraRights: q.data?.extraRights ?? [],
+    matchStyle: resolveMatchStyle(q.data?.matchStyle),
     chart: q.data?.chart ? normalizeChartData(q.data.chart) : emptyChartData(),
     classification: q.data?.classification
       ? {
@@ -341,11 +353,31 @@ function serializeChild(c: Question) {
       c.type === "FILL_BLANK"
         ? { blanks: serializeBlanks(c.blanks) }
         : c.type === "MATCHING"
-          ? { pairs: serializePairs(c.pairs), matchPartial: c.matchPartial }
+          ? serializeMatching(c)
           : c.type === "CLASSIFICATION"
             ? { classification: serializeClassification(c.classification) }
             : undefined,
   };
+}
+
+/**
+ * The MATCHING `data` payload, shared by the top-level question and a GROUP child
+ * so the two can never drift (D-249). `extraRights` is omitted entirely when empty
+ * so a question that uses no distractor stores exactly what it stored before.
+ */
+function serializeMatching(q: Question) {
+  const extraRights = serializeExtraRights(q.extraRights);
+  return {
+    pairs: serializePairs(q.pairs),
+    matchPartial: q.matchPartial,
+    matchStyle: q.matchStyle,
+    ...(extraRights.length ? { extraRights } : {}),
+  };
+}
+
+/** Trim + drop blank distractor rows the teacher left empty. */
+function serializeExtraRights(list: string[]) {
+  return list.map((r) => r.trim()).filter((r) => r !== "");
 }
 
 function serializeBlanks(blanks: Blank[]) {
@@ -1374,6 +1406,27 @@ function MatchingFields({
   );
   return (
     <Box>
+      {/* Answer style (D-249). Switching to dropdown turns per-pair credit OFF:
+          the APTIS rule is "all rows right or the question is wrong". The teacher
+          can turn it back on with the switch below. */}
+      <ModernTextField
+        select
+        size="small"
+        label={t("teach.quiz.matchStyleLabel")}
+        value={q.matchStyle}
+        onChange={(e) => {
+          const next = e.target.value as MatchStyle;
+          updateQuestion(qi, {
+            matchStyle: next,
+            ...(next === "dropdown" ? { matchPartial: false } : {}),
+          });
+        }}
+        helperText={t("teach.quiz.matchStyleHint")}
+        sx={{ width: { xs: "100%", sm: 320 }, mb: 2 }}
+      >
+        <MenuItem value="connect">{t("teach.quiz.matchStyleConnect")}</MenuItem>
+        <MenuItem value="dropdown">{t("teach.quiz.matchStyleDropdown")}</MenuItem>
+      </ModernTextField>
       <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
         <Typography variant="caption">{t("teach.quiz.pairsLabel")}</Typography>
         <ModernHelpTooltip
@@ -1515,6 +1568,65 @@ function MatchingFields({
             </Stack>
           </Box>
         ))}
+        {/* Distractor answers (D-249): answers belonging to no pair, so a question
+            can offer more answers than it has rows. Text only — media lives on a
+            pair's own side. */}
+        <Box>
+          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
+            <Typography variant="caption">{t("teach.quiz.extraRightsLabel")}</Typography>
+            <ModernHelpTooltip
+              title={t("teach.quiz.extraRightsHint")}
+              variant="info"
+              bare
+              ariaLabel={t("teach.quiz.extraRightsLabel")}
+            />
+          </Stack>
+          {errors.extraRights ? (
+            <Typography variant="caption" color="error.main" sx={{ mb: 1, display: "block" }}>
+              {errors.extraRights}
+            </Typography>
+          ) : null}
+          <Stack spacing={1}>
+            {q.extraRights.map((r, ri) => (
+              <Stack key={ri} direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                <ModernTextField
+                  value={r}
+                  onChange={(e) =>
+                    updateQuestion(qi, {
+                      extraRights: q.extraRights.map((x, j) => (j === ri ? e.target.value : x)),
+                    })
+                  }
+                  placeholder={t("teach.quiz.extraRightPlaceholder")}
+                  fullWidth
+                  size="small"
+                  error={!!errors.extraRights}
+                />
+                <IconButton
+                  size="small"
+                  color="error"
+                  aria-label={t("common.delete")}
+                  onClick={() =>
+                    updateQuestion(qi, {
+                      extraRights: q.extraRights.filter((_, j) => j !== ri),
+                    })
+                  }
+                >
+                  <TrashIcon size={18} />
+                </IconButton>
+              </Stack>
+            ))}
+            <Box>
+              <ModernButton
+                buttonVariant="ghost"
+                size="small"
+                startIcon={<PlusIcon size={16} />}
+                onClick={() => updateQuestion(qi, { extraRights: [...q.extraRights, ""] })}
+              >
+                {t("teach.quiz.addExtraRight")}
+              </ModernButton>
+            </Box>
+          </Stack>
+        </Box>
         <Box>
           <ModernButton
             buttonVariant="ghost"
@@ -2488,6 +2600,11 @@ function QuizEditor({
       }
       if (q1.type === "MATCHING") {
         if (q1.matchPartial !== q2.matchPartial) return true;
+        if (q1.matchStyle !== q2.matchStyle) return true;
+        if (q1.extraRights.length !== q2.extraRights.length) return true;
+        for (let j = 0; j < q1.extraRights.length; j++) {
+          if (q1.extraRights[j] !== q2.extraRights[j]) return true;
+        }
         if (q1.pairs.length !== q2.pairs.length) return true;
         for (let j = 0; j < q1.pairs.length; j++) {
           if (q1.pairs[j].left !== q2.pairs[j].left) return true;
@@ -2567,6 +2684,12 @@ function QuizEditor({
           });
           return changed ? copy : prev;
         });
+        // A duplicate-answer error (D-249) can be about a pair's own right side too,
+        // so editing the pairs must clear it as well.
+        clearValidationError(`q_${qi}_extraRights`);
+      }
+      if (patch.extraRights !== undefined) {
+        clearValidationError(`q_${qi}_extraRights`);
       }
       if (patch.options !== undefined) {
         clearValidationError(`q_${qi}_correct`);
@@ -2694,6 +2817,10 @@ function QuizEditor({
               { left: "", right: "", leftMedia: null, rightMedia: null },
             ],
             matchPartial: true,
+            // The .docx/JSON importers do not produce MATCHING questions, so an
+            // imported question never carries distractors (D-249).
+            extraRights: [],
+            matchStyle: "connect" as MatchStyle,
             chart: emptyChartData(),
             classification: emptyClassification(),
             group: emptyGroup(),
@@ -2883,6 +3010,15 @@ function QuizEditor({
               valErrors[`q_${qi}_pair_${pi}_right`] = t("teach.quiz.validation.pairRightRequired");
             }
           });
+          // Distractors must not repeat a correct answer or each other (D-249):
+          // answers are matched by TEXT, so a duplicate would silently turn a
+          // distractor into a correct answer. Same helper the server validates with,
+          // so the client and the API can never disagree about what is legal.
+          if (
+            duplicateRightTexts(serializePairs(q.pairs), serializeExtraRights(q.extraRights)).length
+          ) {
+            valErrors[`q_${qi}_extraRights`] = t("teach.quiz.extraRightDuplicate");
+          }
         } else if (q.type === "CHART") {
           const issues = chartDraftIssues(q.chart);
           /* v8 ignore start -- identical to the `chartInvalid` computation above,
@@ -2971,7 +3107,7 @@ function QuizEditor({
               q.type === "FILL_BLANK"
                 ? { blanks: serializeBlanks(q.blanks) }
                 : q.type === "MATCHING"
-                  ? { pairs: serializePairs(q.pairs), matchPartial: q.matchPartial }
+                  ? serializeMatching(q)
                   : q.type === "CHART"
                     ? { chart: toWireChart(q.chart) }
                     : q.type === "CLASSIFICATION"
