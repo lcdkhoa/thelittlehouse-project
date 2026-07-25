@@ -3,6 +3,7 @@ import { THEME_IDS } from "@/themes/registry";
 import { CHART_KINDS } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { duplicateRightTexts } from "@/lib/matching-question";
+import { AUDIO_MAX_PLAYS_LIMIT } from "@/lib/quiz-audio-plays";
 import { proctorReportSchema, questionTimesSchema } from "@/lib/quiz-proctor";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
 import { ADMIN_AUDIT_ACTIONS } from "@/configs/admin-audit-actions";
@@ -355,6 +356,11 @@ const pairsField = z.array(
 // media chỉ tồn tại trên cột phải của một cặp.
 const extraRightsField = z.array(z.string().trim().min(1)).max(20);
 const matchStyleField = z.enum(["connect", "dropdown"]);
+// How many times a learner may start playing this question's audio (D-250).
+// 0/absent = unlimited. Valid on EVERY question type — a choice question with an
+// audio prompt is the main use case — so it lives beside the per-type payloads
+// rather than inside one type's branch.
+const audioMaxPlaysField = z.number().int().min(0).max(AUDIO_MAX_PLAYS_LIMIT);
 
 /**
  * Rule dùng chung cho cả 3 nhánh refine của MATCHING (question / GROUP child /
@@ -439,6 +445,7 @@ const leafChildSchema = z
         matchPartial: z.boolean().optional(),
         extraRights: extraRightsField.optional(),
         matchStyle: matchStyleField.optional(),
+        audioMaxPlays: audioMaxPlaysField.optional(),
         classification: classificationDataSchema.optional(),
       })
       .optional(),
@@ -490,6 +497,7 @@ export const questionDataSchema = z
     matchPartial: z.boolean().optional(),
     extraRights: extraRightsField.optional(),
     matchStyle: matchStyleField.optional(),
+    audioMaxPlays: audioMaxPlaysField.optional(),
     chart: chartDataSchema.optional(),
     classification: classificationDataSchema.optional(),
     group: groupDataSchema.optional(),
@@ -670,6 +678,14 @@ export const quizCheckSchema = z.object({
   questionId: z.string().min(1, "questionId is required"),
   answers: z.array(z.string()).max(50),
   groupAnswers: z.record(z.string(), z.array(z.string()).max(50)).optional(),
+});
+
+// Body of POST /api/lessons/[id]/quiz/audio-play — claim one play of a question's
+// audio (D-250). `attemptId` scopes the budget to an exam attempt; absent means the
+// budget is counted for the lifetime of that question.
+export const quizAudioPlaySchema = z.object({
+  questionId: z.string().min(1, "questionId is required"),
+  attemptId: z.string().min(1).nullable().optional(),
 });
 
 // ─── Question bank (Phase 12, D-137) ──────────────────────────────────────────
