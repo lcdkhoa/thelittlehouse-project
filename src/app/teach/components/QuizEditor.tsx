@@ -1424,15 +1424,36 @@ function BlankCard({
   const primary = segments[0] ?? "";
   const variants = segments.slice(1);
   const join = (p: string, vs: string[]) => [p, ...vs].join("|");
+  /**
+   * A chip-list input commits on Enter, on the "add" button, AND on blur — text
+   * left sitting in the box used to be dropped by `save()` without a warning,
+   * because only the committed chips live in the question (D-253 follow-up).
+   *
+   * The pending value is mirrored in a ref so the blur→click sequence of the add
+   * button cannot commit it twice: blur clears the ref synchronously, and the
+   * click that follows reads an empty ref and no-ops.
+   */
+  const pendingVariant = useRef("");
+  const pendingDistractor = useRef("");
+  const typeVariant = (v: string) => {
+    pendingVariant.current = v;
+    setNewVariant(v);
+  };
+  const typeDistractor = (v: string) => {
+    pendingDistractor.current = v;
+    setNewDistractor(v);
+  };
   const addVariant = () => {
-    const v = newVariant.trim();
+    const v = pendingVariant.current.trim();
     if (!v) return;
+    pendingVariant.current = "";
     onChange(join(primary, [...variants, v]));
     setNewVariant("");
   };
   const addDistractor = () => {
-    const d = newDistractor.trim();
+    const d = pendingDistractor.current.trim();
     if (!d) return;
+    pendingDistractor.current = "";
     onDistractorsChange([...distractors, d]);
     setNewDistractor("");
   };
@@ -1545,8 +1566,9 @@ function BlankCard({
             inputRef={variantRef}
             size="small"
             value={newVariant}
-            onChange={(e) => setNewVariant(e.target.value)}
+            onChange={(e) => typeVariant(e.target.value)}
             placeholder={t("teach.quiz.blankVariantPlaceholder")}
+            onBlur={addVariant}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -1559,9 +1581,7 @@ function BlankCard({
                 endAdornment: (
                   <FormulaAdornment
                     t={t}
-                    onFormula={() =>
-                      onOpenMathEditor(newVariant, setNewVariant, variantRef.current)
-                    }
+                    onFormula={() => onOpenMathEditor(newVariant, typeVariant, variantRef.current)}
                   />
                 ),
               },
@@ -1605,8 +1625,9 @@ function BlankCard({
             inputRef={distractorRef}
             size="small"
             value={newDistractor}
-            onChange={(e) => setNewDistractor(e.target.value)}
+            onChange={(e) => typeDistractor(e.target.value)}
             placeholder={t("teach.quiz.blankDistractorPlaceholder")}
+            onBlur={addDistractor}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -1620,7 +1641,7 @@ function BlankCard({
                   <FormulaAdornment
                     t={t}
                     onFormula={() =>
-                      onOpenMathEditor(newDistractor, setNewDistractor, distractorRef.current)
+                      onOpenMathEditor(newDistractor, typeDistractor, distractorRef.current)
                     }
                   />
                 ),
@@ -2887,9 +2908,17 @@ function QuizEditor({
       if (q1.audioTranscriptReveal !== q2.audioTranscriptReveal) return true;
 
       if (q1.type === "FILL_BLANK") {
+        // Every authored field must be compared here or the Save button stays
+        // disabled and the change is silently unsaveable — which is exactly what
+        // happened when `distractors`/`blankPartial` were added (D-253).
+        if (q1.blankPartial !== q2.blankPartial) return true;
         if (q1.blanks.length !== q2.blanks.length) return true;
         for (let j = 0; j < q1.blanks.length; j++) {
           if (q1.blanks[j].accept !== q2.blanks[j].accept) return true;
+          const d1 = q1.blanks[j].distractors;
+          const d2 = q2.blanks[j].distractors;
+          if (d1.length !== d2.length) return true;
+          for (let k = 0; k < d1.length; k++) if (d1[k] !== d2[k]) return true;
         }
       }
       if (q1.type === "MATCHING") {
