@@ -1,7 +1,9 @@
 # ORDERING question type (drag sentences into the correct sequence) — design
 
 **Date:** 2026-07-25
-**Status:** implemented (D-254); browser walkthrough still pending owner
+**Status:** shipped (D-254). Owner confirmed authoring/save on 2026-07-26 after the
+client-validator fix; the remaining walkthrough items (drag + swap, DevTools check of both serve
+paths, teacher preview, GROUP child, video checkpoint) are not individually confirmed.
 **Decision Log:** D-254
 
 ## 1. Goal
