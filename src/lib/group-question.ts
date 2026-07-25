@@ -40,6 +40,7 @@ export const GROUP_CHILD_TYPES = [
   "FILL_BLANK",
   "MATCHING",
   "CLASSIFICATION",
+  "ORDERING",
 ] as const;
 export type GroupChildType = (typeof GROUP_CHILD_TYPES)[number];
 

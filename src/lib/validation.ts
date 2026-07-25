@@ -4,6 +4,7 @@ import { CHART_KINDS } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { duplicateBlankOptions } from "@/lib/fill-blank-question";
 import { duplicateRightTexts } from "@/lib/matching-question";
+import { duplicateItemTexts } from "@/lib/ordering-question";
 import { TRANSCRIPT_MAX_LEN, TRANSCRIPT_REVEALS } from "@/lib/audio-transcript";
 import { AUDIO_MAX_PLAYS_LIMIT } from "@/lib/quiz-audio-plays";
 import { proctorReportSchema, questionTimesSchema } from "@/lib/quiz-proctor";
@@ -135,6 +136,7 @@ export const QUESTION_TYPES = [
   "MATCHING",
   "CHART",
   "CLASSIFICATION",
+  "ORDERING",
   "GROUP",
 ] as const;
 // How a lesson is marked complete. See `src/lib/lesson-completion.ts` for which
@@ -460,6 +462,26 @@ const classificationDataSchema = z
     });
   });
 
+// ── ORDERING (drag sentences into the correct sequence, D-254) ──
+// Whole config lives in data.ordering: the sentences IN CORRECT ORDER + the partial-credit
+// flag. See src/lib/ordering-question.ts. Grading compares by TEXT at the slot index, so two
+// items may never share a text — hence the duplicate check, which is strict here (unlike
+// MATCHING's, which spares legacy rows: this type has none).
+const orderingDataSchema = z
+  .object({
+    items: z.array(z.string().trim().min(1)).min(2).max(20),
+    partialCredit: z.boolean().default(true),
+  })
+  .superRefine((o, ctx) => {
+    const dupes = duplicateItemTexts(o.items);
+    if (dupes.length)
+      ctx.addIssue({
+        code: "custom",
+        message: `duplicate item text: ${dupes.join(", ")}`,
+        path: ["items"],
+      });
+  });
+
 // The prompt must mark each blank with <1>..<n>, each exactly once.
 function fillBlankMarkersOk(prompt: string, n: number): boolean {
   const nums = [...prompt.matchAll(/<(\d+)>/g)].map((m) => Number(m[1]));
@@ -490,6 +512,7 @@ const leafChildSchema = z
         audioTranscript: audioTranscriptField.optional(),
         audioTranscriptReveal: audioTranscriptRevealField.optional(),
         classification: classificationDataSchema.optional(),
+        ordering: orderingDataSchema.optional(),
       })
       .optional(),
   })
@@ -523,6 +546,15 @@ const leafChildSchema = z
           message: "classification config required",
           path: ["data", "classification"],
         });
+    } else if (child.type === "ORDERING") {
+      // Must sit BEFORE the `options.length < 2` fallback below: an ORDERING child carries
+      // no options, so falling through would report a bogus "needs 2 options" error.
+      if (!child.data?.ordering)
+        ctx.addIssue({
+          code: "custom",
+          message: "ordering config required",
+          path: ["data", "ordering"],
+        });
     } else if (child.options.length < 2) {
       ctx.addIssue({ code: "custom", message: "at least 2 options required", path: ["options"] });
     }
@@ -547,6 +579,7 @@ export const questionDataSchema = z
     audioTranscriptReveal: audioTranscriptRevealField.optional(),
     chart: chartDataSchema.optional(),
     classification: classificationDataSchema.optional(),
+    ordering: orderingDataSchema.optional(),
     group: groupDataSchema.optional(),
   })
   .optional();
@@ -608,6 +641,13 @@ const quizQuestionSchema = z
           code: "custom",
           message: "classification config required",
           path: ["data", "classification"],
+        });
+    } else if (q.type === "ORDERING") {
+      if (!q.data?.ordering)
+        ctx.addIssue({
+          code: "custom",
+          message: "ordering config required",
+          path: ["data", "ordering"],
         });
     } else if (q.type === "GROUP") {
       if (!q.data?.group || q.data.group.children.length < 1)
@@ -679,6 +719,21 @@ export function questionsUseClassification(
       q.type === "CLASSIFICATION" ||
       (q.type === "GROUP" &&
         (q.data?.group?.children ?? []).some((c) => c.type === "CLASSIFICATION")),
+  );
+}
+
+// True when any question is a drag-and-drop ORDERING (top-level or inside a GROUP child) —
+// used to gate saving behind interactive_classification, the SAME key CLASSIFICATION uses
+// (D-254). Deliberately not a new feature key: `getCatalog` builds the feature set from
+// FEATURE_REGISTRY rather than the DB, so a new key with no PlanFeature row on production
+// would resolve to its `false` default and lock out paying Premium teachers.
+export function questionsUseOrdering(
+  questions: { type?: string; data?: { group?: { children?: { type?: string }[] } } | null }[],
+): boolean {
+  return questions.some(
+    (q) =>
+      q.type === "ORDERING" ||
+      (q.type === "GROUP" && (q.data?.group?.children ?? []).some((c) => c.type === "ORDERING")),
   );
 }
 
@@ -760,6 +815,7 @@ const bankQuestionRefine = (
         extraRights?: string[];
         chart?: unknown;
         classification?: unknown;
+        ordering?: unknown;
         group?: { children?: unknown[] };
       }
     | undefined;
@@ -788,6 +844,16 @@ const bankQuestionRefine = (
         code: "custom",
         message: "classification config required",
         path: ["data", "classification"],
+      });
+  } else if (q.type === "ORDERING") {
+    // The bank UI does not offer ORDERING (BankManager filters it out), but the schema is
+    // shared with course backup/restore, so validate it here rather than let a payload-free
+    // ORDERING row through a restore.
+    if (!data?.ordering)
+      ctx.addIssue({
+        code: "custom",
+        message: "ordering config required",
+        path: ["data", "ordering"],
       });
   } else if (q.type === "GROUP") {
     if (!data?.group || (data.group.children ?? []).length < 1)
