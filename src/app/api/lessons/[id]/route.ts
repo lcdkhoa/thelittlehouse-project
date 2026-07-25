@@ -4,6 +4,8 @@ import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 import { lessonUpdateSchema } from "@/lib/validation";
+import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
+import { resolveTranscript } from "@/lib/audio-transcript";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
 
@@ -26,10 +28,19 @@ export async function GET(req: NextRequest, { params }: Params) {
     const lesson = await prisma.lesson.findUnique({ where: { id } });
     if (!lesson) return jsonError(404, "Lesson not found");
 
+    // An AUDIO lesson's transcript follows exactly the same lock rule as the audio
+    // itself (D-251) — otherwise it becomes a way to read a locked lesson's content.
+    const assetTranscripts = gate.lock.locked
+      ? new Map<string, string>()
+      : await loadAssetTranscripts([lesson.audioUrl]);
+
     return jsonOk({
       ...lesson,
       videoUrl: gate.lock.locked ? null : lesson.videoUrl,
       audioUrl: gate.lock.locked ? null : lesson.audioUrl,
+      audioTranscript: gate.lock.locked
+        ? null
+        : resolveTranscript(lesson.audioTranscript, assetTranscripts.get(lesson.audioUrl ?? "")),
     });
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]");

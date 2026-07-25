@@ -34,6 +34,10 @@ vi.mock("@/lib/course-access", () => ({
 
 vi.mock("@/utils/lesson-content", () => ({ deleteLessonContent: vi.fn() }));
 
+// The file-level transcript lookup is server-only + hits Prisma; mock it so each
+// test states plainly what the audio ASSET carries (D-251).
+vi.mock("@/lib/audio-transcript-server", () => ({ loadAssetTranscripts: vi.fn() }));
+
 vi.mock("@/utils/bunny-stream", () => ({ deleteBunnyVideo: vi.fn() }));
 
 import { DELETE, GET, PATCH } from "./route";
@@ -41,13 +45,16 @@ import { AuthError, getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { deleteLessonContent } from "@/utils/lesson-content";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
+import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedRequirePermission = vi.mocked(requirePermission);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLessonContext = vi.mocked(getLessonContext);
 const mockedDeleteLessonContent = vi.mocked(deleteLessonContent);
+
 const mockedDeleteBunnyVideo = vi.mocked(deleteBunnyVideo);
+const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -71,6 +78,8 @@ function openGate(over: Record<string, unknown> = {}) {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  // Default: the audio FILE carries no transcript (D-251).
+  mockedLoadAssetTranscripts.mockResolvedValue(new Map());
 });
 
 describe("GET /api/lessons/[id]", () => {
@@ -83,7 +92,12 @@ describe("GET /api/lessons/[id]", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body).toEqual({ success: true, data: { id: "l1", videoUrl: "https://v/1" } });
+    // audioTranscript is always present for an unlocked lesson (null = none), so
+    // the client can tell "no transcript" from "withheld" (D-251).
+    expect(body).toEqual({
+      success: true,
+      data: { id: "l1", videoUrl: "https://v/1", audioTranscript: null },
+    });
   });
 
   it("withholds videoUrl when the module is locked", async () => {
@@ -294,5 +308,66 @@ describe("DELETE /api/lessons/[id]", () => {
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(403);
     expect(prismaMock.lesson.delete).not.toHaveBeenCalled();
+  });
+});
+
+// D-251: a lesson transcript must follow the SAME lock rule as the audio itself —
+// otherwise it is a back door into a locked module's content.
+describe("GET /api/lessons/[id] — audio transcript (D-251)", () => {
+  const audioLesson = (override: string | null) => ({
+    id: "l1",
+    type: "AUDIO",
+    audioUrl: "https://cdn.example/lesson.mp3",
+    audioTranscript: override,
+  });
+
+  it("returns the lesson override when present", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue(audioLesson("Mine"));
+    mockedLoadAssetTranscripts.mockResolvedValue(
+      new Map([["https://cdn.example/lesson.mp3", "From the file"]]),
+    );
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.audioTranscript).toBe("Mine");
+  });
+
+  it("falls back to the asset transcript", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.lesson.findUnique.mockResolvedValue(audioLesson(null));
+    mockedLoadAssetTranscripts.mockResolvedValue(
+      new Map([["https://cdn.example/lesson.mp3", "From the file"]]),
+    );
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.audioTranscript).toBe("From the file");
+  });
+
+  it("withholds the transcript when the module is locked for a non-owner", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: null } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ lock: { locked: true } }));
+    prismaMock.lesson.findUnique.mockResolvedValue(audioLesson("Mine"));
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.audioTranscript).toBeNull();
+    expect(body.data.audioUrl).toBeNull();
+    expect(JSON.stringify(body)).not.toContain("Mine");
+    // …and no pointless asset lookup is issued for a locked lesson either.
+    expect(mockedLoadAssetTranscripts).not.toHaveBeenCalled();
+  });
+
+  it("still serves it to the owner, whose gate reports the module unlocked", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u-owner", role: "teacher" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: true }));
+    prismaMock.lesson.findUnique.mockResolvedValue(audioLesson("Mine"));
+
+    const body = await (await GET(makeReq(), params)).json();
+
+    expect(body.data.audioTranscript).toBe("Mine");
   });
 });
