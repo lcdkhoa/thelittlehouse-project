@@ -3,6 +3,7 @@ import { APIError } from "better-auth/api";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuthError } from "./auth";
+import { DomainError } from "./domain-error";
 import { FeatureError } from "./entitlements-core";
 import { RateLimitError } from "./rate-limit";
 
@@ -11,19 +12,10 @@ import { RateLimitError } from "./rate-limit";
  * error mapping for the content CRUD routes.
  */
 
-/**
- * A domain rule violation whose `code` is a stable string the client maps to a
- * localized message (e.g. DOWNGRADE_NOT_LOWER). Replaces throwing bare Errors
- * and dispatching on `.message` at the call site.
- */
-export class DomainError extends Error {
-  status: number;
-  constructor(code: string, status = 400) {
-    super(code);
-    this.name = "DomainError";
-    this.status = status;
-  }
-}
+// Defined in its own import-free module so pure libraries can throw it without
+// dragging this file's auth/Prisma chain in; re-exported here so the historical
+// `import { DomainError } from "@/lib/api-helpers"` keeps working.
+export { DomainError };
 
 export function jsonOk<T>(data: T, status = 200) {
   return NextResponse.json({ success: true, data }, { status });

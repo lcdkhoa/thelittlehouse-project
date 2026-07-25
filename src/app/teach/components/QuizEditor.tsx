@@ -48,6 +48,10 @@ import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
+import JsonImportPreviewDialog, {
+  JSON_IMPORT_FILE_ERROR_CODES,
+  type JsonImportReportView,
+} from "@/components/quiz/JsonImportPreviewDialog";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
@@ -2357,6 +2361,13 @@ function QuizEditor({
   >([]);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
 
+  // JSON import (D-248): preview first, then APPEND — unlike the .docx import,
+  // which replaces every question in the builder.
+  const jsonInputRef = useRef<HTMLInputElement | null>(null);
+  const [jsonReport, setJsonReport] = useState<JsonImportReportView | null>(null);
+  const [jsonDraft, setJsonDraft] = useState<WireQuestion[]>([]);
+  const [jsonFileName, setJsonFileName] = useState("");
+
   useEffect(() => {
     let active = true;
     (async () => {
@@ -2705,6 +2716,51 @@ function QuizEditor({
     if (!file) return;
     if (hasContent) setPendingFile(file);
     else void doImport(file);
+  };
+
+  /** Translate a failed-response `error` string: a known code, else generic. */
+  const jsonErrorText = (code: unknown) =>
+    typeof code === "string" && JSON_IMPORT_FILE_ERROR_CODES.has(code)
+      ? t(`teach.quiz.importJson.err.${code}`)
+      : t("teach.quiz.importJson.error");
+
+  const previewJson = async (file: File | null) => {
+    if (!file) return;
+    setImporting(true);
+    setError(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const res = await apiFetch(`/api/lessons/${lessonId}/quiz/import-json`, {
+        method: "POST",
+        body,
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(jsonErrorText(json.error));
+      setJsonFileName(file.name);
+      setJsonDraft(json.data.questions as WireQuestion[]);
+      setJsonReport(json.data as JsonImportReportView);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : t("teach.quiz.importJson.error"));
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  /** Append the reviewed draft — never replace, unlike the .docx import. */
+  const appendJsonDraft = () => {
+    const mapped: Question[] = jsonDraft.map(mapWireQuestion);
+    setQuestions((qs) => {
+      // Same starter rule as addFromBank: an untouched blank quiz is replaced.
+      const isStarter =
+        qs.length === 1 &&
+        qs[0].prompt.trim() === "" &&
+        qs[0].options.every((o) => o.text.trim() === "");
+      return isStarter ? mapped : [...qs, ...mapped];
+    });
+    setJsonReport(null);
+    setJsonDraft([]);
+    snackbar.success(t("teach.quiz.importJson.success", { count: mapped.length }));
   };
 
   // Copy-on-use: map picked bank questions into editor drafts and append them.
@@ -3062,10 +3118,54 @@ function QuizEditor({
                 e.target.value = ""; // allow re-selecting the same file
               }}
             />
+            <ModernButton
+              buttonVariant="secondary"
+              startIcon={canImportDocx ? <UploadIcon size={18} /> : <LockIcon size={18} />}
+              disabled={importing}
+              onClick={() =>
+                canImportDocx
+                  ? jsonInputRef.current?.click()
+                  : openUpgrade(FEATURES.QUIZ_IMPORT_DOCX)
+              }
+            >
+              {t("teach.quiz.importJson.button")}
+            </ModernButton>
+            <input
+              ref={jsonInputRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={(e) => {
+                void previewJson(e.target.files?.[0] ?? null);
+                e.target.value = ""; // allow re-selecting the same file
+              }}
+            />
             <BankPickerDialog
               open={bankOpen}
               onClose={() => setBankOpen(false)}
               onAdd={addFromBank}
+            />
+            <JsonImportPreviewDialog
+              open={jsonReport !== null}
+              fileName={jsonFileName}
+              report={jsonReport}
+              note={
+                jsonReport
+                  ? t("teach.quiz.importJson.appendNote", {
+                      count: jsonReport.validCount,
+                      existing: questions.length,
+                    })
+                  : undefined
+              }
+              // Owner-scoped (D-219): the save path gates quiz_media on the
+              // course OWNER's tier, so a co-teacher must see the owner's lock.
+              mediaWarning={Boolean(jsonReport?.usesMedia) && !canMedia}
+              busy={importing}
+              onCancel={() => {
+                setJsonReport(null);
+                setJsonDraft([]);
+              }}
+              onConfirm={appendJsonDraft}
             />
           </Stack>
 
