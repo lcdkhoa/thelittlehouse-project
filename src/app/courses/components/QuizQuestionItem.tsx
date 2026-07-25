@@ -99,6 +99,14 @@ export interface Question {
   /** Server-counted audio play budget (D-250). Absent/0 ⇒ unlimited, plain player. */
   audioMaxPlays?: number;
   audioPlaysUsed?: number;
+  /**
+   * Transcript of the audio prompt (D-251). The SERVER decides whether we get the
+   * text: `always` arrives here, `after_submit` arrives on the graded result
+   * instead. `null` = audio exists but is not revealed yet; absent = no audio.
+   * There is deliberately no client-side gate — a hidden-but-shipped transcript
+   * would be readable in DevTools.
+   */
+  audioTranscript?: string | null;
 }
 
 export interface QResult {
@@ -122,6 +130,8 @@ export interface QResult {
   };
   // GROUP: per-child grading detail.
   group?: { children: LeafResult[] };
+  /** Transcript revealed with the grade (D-251) — the same channel as `explanation`. */
+  audioTranscript?: string | null;
   explanation: string | null;
 }
 
@@ -418,6 +428,16 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             : undefined
         }
       />
+      {/* Transcript of the audio prompt (D-251). Rendered HERE because this
+          component is the single renderer for every question type on both the
+          full-page runner and the in-video checkpoint (D-183/D-187) — a second
+          transcript renderer is exactly the bug those decisions fixed. There is no
+          gate in this component: the server either sent the text or it didn't.
+          After grading, `r.audioTranscript` supersedes the served value (that is
+          how an `after_submit` transcript arrives at all). */}
+      {q.mediaKind === "AUDIO" ? (
+        <AudioTranscriptBlock text={r?.audioTranscript ?? q.audioTranscript ?? null} t={t} />
+      ) : null}
       {/* spacing only takes effect for MULTIPLE_CHOICE/SINGLE_CHOICE, whose
           option cards map in as this Stack's direct children; every other
           branch renders a single (already-spaced) child, so it's unaffected. */}
@@ -728,5 +748,65 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
     </Paper>
   );
 });
+
+/**
+ * The audio prompt's transcript, collapsed by default so a long listening script
+ * never pushes the question itself off-screen (D-251).
+ *
+ * Purely presentational: it renders whatever text the server chose to send and
+ * nothing when there is none. The reveal decision lives server-side
+ * (`canSeeTranscript`) precisely so this component cannot leak it.
+ *
+ * `whiteSpace: "pre-wrap"` is load-bearing — a transcript's line breaks separate
+ * speakers. Plain text, not MathText: D-186 covers answer fields, and a listening
+ * script carries no LaTeX.
+ */
+function AudioTranscriptBlock({
+  text,
+  t,
+}: {
+  text: string | null;
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  if (!text) return null;
+  return (
+    <Box sx={{ mt: 1 }}>
+      <Box
+        component="button"
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        sx={{
+          border: "none",
+          background: "none",
+          p: 0,
+          cursor: "pointer",
+          font: "inherit",
+          fontWeight: 600,
+          fontSize: 13,
+          color: "primary.main",
+          "&:hover": { textDecoration: "underline" },
+        }}
+      >
+        {t("courses.quiz.transcript")}
+      </Box>
+      <Collapse in={open}>
+        <Box
+          sx={{
+            mt: 0.75,
+            p: 1.5,
+            borderRadius: "12px",
+            bgcolor: "action.hover",
+            whiteSpace: "pre-wrap",
+            fontSize: 14,
+            lineHeight: 1.7,
+          }}
+        >
+          {text}
+        </Box>
+      </Collapse>
+    </Box>
+  );
+}
 
 export default QuizQuestionItem;

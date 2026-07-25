@@ -6,6 +6,8 @@ import type { ShareGuest } from "@/lib/share-access";
 import { computeModuleLock, type ModuleLock } from "@/lib/module-gating";
 import { prisma } from "@/lib/prisma";
 import { bunnySignedHlsUrl } from "@/utils/bunny-stream";
+import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
+import { resolveTranscript } from "@/lib/audio-transcript";
 
 /**
  * Assemble everything the course player needs for one viewer: course meta,
@@ -29,6 +31,12 @@ export interface PlayerLesson {
   videoUrl: string | null;
   bunnyVideoId: string | null;
   audioUrl: string | null;
+  /**
+   * Resolved transcript for an AUDIO lesson (D-251): the per-lesson override, else
+   * the audio FILE's own. Withheld (null) under a module lock, exactly like
+   * `audioUrl` — otherwise it would be a back door into locked content.
+   */
+  audioTranscript: string | null;
   completionRule: string;
   completionThreshold: number | null;
   completionEnforced: boolean;
@@ -164,6 +172,13 @@ export async function getCoursePlayerData(
     progress.forEach((p) => progressByLesson.set(p.lessonId, p.status as LessonStatus));
   }
 
+  // Transcripts for every AUDIO lesson in the course, in ONE query rather than one
+  // per lesson (D-251). Locked modules are filtered out below, not here — the lock
+  // is computed per module inside the map.
+  const assetTranscripts = await loadAssetTranscripts(
+    course.modules.flatMap((m) => m.lessons.map((l) => l.audioUrl)),
+  );
+
   const now = new Date();
   let total = 0;
   let completed = 0;
@@ -211,6 +226,9 @@ export async function getCoursePlayerData(
             : l.videoUrl,
         bunnyVideoId: lock.locked ? null : l.bunnyVideoId,
         audioUrl: lock.locked ? null : l.audioUrl,
+        audioTranscript: lock.locked
+          ? null
+          : resolveTranscript(l.audioTranscript, assetTranscripts.get(l.audioUrl ?? "")),
         completionRule: l.completionRule,
         completionThreshold: l.completionThreshold,
         completionEnforced: l.completionEnforced,
