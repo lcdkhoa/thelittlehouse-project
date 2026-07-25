@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-07-25-fill-blank-dropdown-design.md`
 
+**Progress (branch `feat/fill-blank-dropdown`, inline execution):** Task 1 `d4664c8` · Task 2 `e9cf5fd` · Task 3 `9cd10d5` · Task 4 `38bd8c5` — backend complete, `lint` + `build` green after each. Tasks 5–8 pending.
+
 ## Global Constraints
 
 - **Testing is PAUSED by owner directive (2026-07-25, `CLAUDE.md`).** Do **not** write new tests and do **not** run `npm run test`, `npm run test:coverage` or `npx vitest` — not even the narrow suite for a file you touched. This overrides the TDD steps this plan format normally carries. The only gate is `npm run lint` + `npm run build`, both green.
