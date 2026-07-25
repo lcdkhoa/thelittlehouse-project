@@ -2,13 +2,14 @@
 
 import { Box, Collapse, Fade, Paper, Radio, Stack, Typography } from "@mui/material";
 import React from "react";
+import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import MathText from "@/components/BlockEditor/render/MathText";
 import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartInteractive";
 import PieBuilder from "@/components/quiz/ChartInteractive/PieBuilder";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
-import { CheckCircleIcon, XIcon } from "@/components/icons";
+import { CheckCircleIcon, ChevronIcon, XIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 import { containsMath } from "@/lib/math-answer";
 import { resolveMatchStyle } from "@/lib/matching-question";
@@ -771,25 +772,34 @@ function AudioTranscriptBlock({
   const [open, setOpen] = React.useState(false);
   if (!text) return null;
   return (
-    <Box sx={{ mt: 1 }}>
-      <Box
-        component="button"
-        type="button"
+    <Box sx={{ m: 2 }}>
+      {/* Bordered pill + rotating chevron, NOT bare coloured text: as a plain label
+          it sat between the audio player and the answer rows and read as a caption
+          for them, so learners never tried clicking it. The resting border is what
+          makes it legible as a control. */}
+      <ModernButton
+        buttonVariant="ghost"
+        size="small"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        endIcon={
+          <ChevronIcon
+            size={15}
+            sx={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .18s" }}
+          />
+        }
         sx={{
-          border: "none",
-          background: "none",
-          p: 0,
-          cursor: "pointer",
-          font: "inherit",
-          fontWeight: 600,
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: "999px",
+          px: 1.5,
+          py: 0.25,
           fontSize: 13,
           color: "primary.main",
-          "&:hover": { textDecoration: "underline" },
         }}
       >
         {t("courses.quiz.transcript")}
-      </Box>
+      </ModernButton>
       <Collapse in={open}>
         <Box
           sx={{
