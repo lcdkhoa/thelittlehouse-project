@@ -1157,22 +1157,22 @@ model QuizAttempt {
 // lifetime of that question). Deliberately "" and not NULL: Postgres treats every
 // NULL as distinct in a unique index, so NULL would let upsert create duplicates.
 model QuizAudioPlay {
-  id         String   @id @default(cuid())
+  id         String     @id @default(cuid())
   userId     String
-  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   lessonId   String
-  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  lesson     Lesson     @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   questionId String
-  attemptKey String   @default("")
-  plays      Int      @default(0)
+  attemptKey String     @default("")
+  plays      Int        @default(0)
   // One timestamp per GRANTED play (D-251). Capped on write (see audio-play route):
   // `plays` may run past maxPlays because the route increments before checking the
   // ceiling and never rolls back, so an uncapped array would be a write-amplification
   // hole. Empty for every row written before this column existed — no backfill is
   // possible, so every reader must tolerate an empty array.
   playedAt   DateTime[]
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
 
   @@unique([userId, questionId, attemptKey])
   @@index([lessonId])
