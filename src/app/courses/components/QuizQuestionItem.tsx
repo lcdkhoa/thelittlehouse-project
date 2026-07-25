@@ -34,8 +34,13 @@ import {
   type PublicGroupChild,
   type PublicGroupData,
 } from "@/lib/group-question";
+import {
+  type OrderingData,
+  type PublicOrderingData,
+} from "@/lib/ordering-question";
 import MatchingField from "./MatchingField";
 import ClassificationField from "./ClassificationField";
+import OrderingField from "./OrderingField";
 import ChoiceOptionCard from "./ChoiceOptionCard";
 import {
   FillBlankAnswerKey,
@@ -88,6 +93,12 @@ export interface QuestionData {
   chart?: PublicChartData | ChartData;
   // CLASSIFICATION / GROUP (D-175): learners get the stripped public shape.
   classification?: PublicClassificationData;
+  /**
+   * Learner shape carries the SHUFFLED texts; owner preview carries the authored order (the
+   * quiz GET route returns early for an owner). Both shapes are structurally identical, which
+   * is why one renderer serves both — `OrderingField` shuffles for display either way (D-254).
+   */
+  ordering?: PublicOrderingData | OrderingData;
   group?: PublicGroupData;
 }
 
@@ -132,6 +143,8 @@ export interface QResult {
     categories: { id: string; label: string }[];
     cards: { id: string; categoryId: string }[];
   };
+  // ORDERING answer key: the texts in correct order (slot 1 first).
+  correctOrdering?: string[];
   // GROUP: per-child grading detail.
   group?: { children: LeafResult[] };
   /** Transcript revealed with the grade (D-251) — the same channel as `explanation`. */
@@ -310,6 +323,16 @@ export function unansweredKey(
       ? "courses.quiz.unansweredError"
       : null;
   }
+  if (q.type === "ORDERING") {
+    const items = q.data?.ordering?.items ?? [];
+    // Membership matters, not just non-emptiness: `OrderingField` renders a slot holding a
+    // text that is no longer one of `items` as EMPTY (a stale localStorage answer after the
+    // teacher edited the sentences), so accepting it here would enable Submit while the
+    // learner sees a blank slot.
+    return items.every((_, i) => items.includes(selected[i] ?? ""))
+      ? null
+      : "courses.quiz.unansweredError";
+  }
   if (q.type === "GROUP") {
     for (const child of normalizeGroupChildren(q.data?.group?.children)) {
       const sub = answers[groupAnswerKey(q.id, child.id)] ?? [];
@@ -322,6 +345,10 @@ export function unansweredKey(
       } else if (child.type === "CLASSIFICATION") {
         const total = child.payload.classification?.cards.length ?? 0;
         done = parseClassificationAnswers(sub).size >= total;
+      } else if (child.type === "ORDERING") {
+        const items = child.payload.ordering?.items ?? [];
+        // Membership, not just non-emptiness — see the top-level ORDERING branch above.
+        done = items.every((_, i) => items.includes(sub[i] ?? ""));
       } else {
         done = sub.length > 0;
       }
@@ -563,6 +590,17 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
               disabled={disabled}
               onChange={(vals) => setWhole(q, vals)}
               correctCards={r?.correctClassification?.cards ?? null}
+              t={t}
+            />
+          ) : null
+        ) : q.type === "ORDERING" ? (
+          q.data?.ordering ? (
+            <OrderingField
+              items={q.data.ordering.items}
+              value={selected}
+              disabled={disabled}
+              onChange={(vals) => setWhole(q, vals)}
+              correctOrdering={r?.correctOrdering ?? null}
               t={t}
             />
           ) : null

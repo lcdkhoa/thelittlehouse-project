@@ -152,7 +152,7 @@ interface SubmitResult {
 const EMPTY_ANSWERS: string[] = [];
 
 /** Types whose widgets (drag-and-drop, charts, matching grids) need a wider dialog. */
-const RICH_TYPES = new Set(["MATCHING", "CHART", "CLASSIFICATION", "GROUP"]);
+const RICH_TYPES = new Set(["MATCHING", "CHART", "CLASSIFICATION", "ORDERING", "GROUP"]);
 
 /**
  * One question's answers in wire form: the `:false` markers stripped (a UI-only

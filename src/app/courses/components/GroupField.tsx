@@ -16,6 +16,7 @@ import {
   type FillBlankProps,
 } from "./FillBlankField";
 import MatchingField from "./MatchingField";
+import OrderingField from "./OrderingField";
 
 type Media = { url: string; kind: "IMAGE" | "VIDEO" };
 type Tr = (key: string, values?: Record<string, string | number>) => string;
@@ -201,6 +202,23 @@ function ChildField({
         disabled={disabled}
         onChange={onSelect}
         correctCards={cr?.correctClassification?.cards ?? null}
+        t={t}
+      />
+    );
+  }
+
+  if (child.type === "ORDERING") {
+    const o = p.ordering;
+    if (!o) return null;
+    // The SAME component the top-level question renders — a private copy for children is
+    // exactly the bug D-187 fixed.
+    return (
+      <OrderingField
+        items={o.items}
+        value={selected}
+        disabled={disabled}
+        onChange={onSelect}
+        correctOrdering={cr?.correctOrdering ?? null}
         t={t}
       />
     );
