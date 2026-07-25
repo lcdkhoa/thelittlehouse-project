@@ -34,10 +34,7 @@ import {
   type PublicGroupChild,
   type PublicGroupData,
 } from "@/lib/group-question";
-import {
-  type OrderingData,
-  type PublicOrderingData,
-} from "@/lib/ordering-question";
+import { type OrderingData, type PublicOrderingData } from "@/lib/ordering-question";
 import MatchingField from "./MatchingField";
 import ClassificationField from "./ClassificationField";
 import OrderingField from "./OrderingField";

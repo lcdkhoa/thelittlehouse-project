@@ -2166,6 +2166,7 @@ export const vi = {
         partialCredit: "Tính điểm lẻ cho mỗi vị trí đúng",
         partialCreditHint:
           "Bật: mỗi ô đặt đúng được một phần điểm. Tắt: phải đúng toàn bộ mới có điểm. Lưu ý điểm tính theo vị trí tuyệt đối — xếp đúng thứ tự nhưng lệch cả khối xuống một ô sẽ không được điểm nào.",
+        fixOrdering: "Hãy sửa câu hỏi sắp xếp thứ tự",
         minItemsError: "Cần ít nhất 2 câu.",
         duplicateError:
           "Có câu bị trùng nội dung: {items}. Mỗi câu phải khác nhau, vì bài được chấm theo nội dung câu.",

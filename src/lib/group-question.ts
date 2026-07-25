@@ -7,8 +7,8 @@
  * options live inline in JSON). Each child is a "leaf" question of another type.
  *
  * Supported child (leaf) types: SINGLE_CHOICE, MULTIPLE_CHOICE, FILL_BLANK,
- * MATCHING, CLASSIFICATION. TRUE_FALSE (multi-statement wire) and CHART (heavy
- * interactive) and GROUP (no nesting) are intentionally excluded.
+ * MATCHING, CLASSIFICATION, ORDERING. TRUE_FALSE (multi-statement wire) and CHART
+ * (heavy interactive) and GROUP (no nesting) are intentionally excluded.
  *
  * This module owns:
  *   - the `GroupData` / `GroupChild` payload types (authoring shape, zod-validated
@@ -31,11 +31,7 @@ import {
 import { containsMath } from "@/lib/math-answer";
 import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
-import {
-  stripOrdering,
-  type OrderingData,
-  type PublicOrderingData,
-} from "@/lib/ordering-question";
+import { stripOrdering, type OrderingData, type PublicOrderingData } from "@/lib/ordering-question";
 import { gradeFillBlank, gradeMatchingPairs, gradeOrdering } from "@/lib/quiz-grade-core";
 
 /** Child (leaf) types allowed inside a GROUP. */

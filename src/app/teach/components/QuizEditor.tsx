@@ -64,6 +64,7 @@ import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { splitOutsideMath } from "@/lib/math-answer";
 import { duplicateBlankOptions } from "@/lib/fill-blank-question";
 import { duplicateRightTexts, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
+import { duplicateItemTexts, splitOrderingLines, type OrderingData } from "@/lib/ordering-question";
 import { AUDIO_MAX_PLAYS_LIMIT, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
 import {
   readQuestionTranscript,
@@ -188,6 +189,9 @@ type Question = {
   chart: ChartData;
   // CLASSIFICATION / GROUP config incl. answer keys (D-175).
   classification: ClassificationDraft;
+  // ORDERING config (D-254). The array order IS the answer key; the raw textarea string
+  // stays local to OrderingFields.
+  ordering: OrderingData;
   group: GroupDraft;
   // Stable id when this Question is used as a GROUP child (wire/composite key).
   childId?: string;
@@ -213,6 +217,10 @@ const emptyClassification = (): ClassificationDraft => {
     partialCredit: true,
   };
 };
+
+// ORDERING starts empty: the teacher pastes the whole paragraph into one textarea, one
+// sentence per line, so there is no "add a row" step to seed (D-254).
+const emptyOrdering = (): OrderingData => ({ items: [], partialCredit: true });
 
 // Fields shared by every Question draft (excludes `type`/`group`/`childId`, which
 // each constructor sets — keeps GROUP construction non-recursive).
@@ -240,6 +248,7 @@ const baseQuestionFields = () => ({
   audioTranscriptReveal: "after_submit" as TranscriptReveal,
   chart: emptyChartData(),
   classification: emptyClassification(),
+  ordering: emptyOrdering(),
 });
 
 // A GROUP child: a Question draft with an empty (inert) group of its own.
@@ -300,6 +309,7 @@ type WireQuestion = {
       cards: { id: string; text?: string; categoryId: string }[];
       partialCredit?: boolean;
     };
+    ordering?: { items: string[]; partialCredit?: boolean };
     group?: { stimulus?: string; children: WireQuestion[] };
   } | null;
 };
@@ -360,6 +370,12 @@ function mapWireQuestion(q: WireQuestion): Question {
           partialCredit: q.data.classification.partialCredit ?? true,
         }
       : emptyClassification(),
+    ordering: q.data?.ordering
+      ? {
+          items: [...q.data.ordering.items],
+          partialCredit: q.data.ordering.partialCredit ?? true,
+        }
+      : emptyOrdering(),
     group: q.data?.group
       ? {
           stimulus: q.data.group.stimulus ?? "",
@@ -396,7 +412,9 @@ function serializeChild(c: Question) {
           ? serializeMatching(c)
           : c.type === "CLASSIFICATION"
             ? { classification: serializeClassification(c.classification) }
-            : undefined,
+            : c.type === "ORDERING"
+              ? { ordering: serializeOrdering(c.ordering) }
+              : undefined,
       c,
     ),
   };
@@ -486,6 +504,11 @@ function serializeClassification(c: ClassificationDraft) {
     cards: c.cards.map((x) => ({ id: x.id, text: x.text.trim(), categoryId: x.categoryId })),
     partialCredit: c.partialCredit,
   };
+}
+function serializeOrdering(o: OrderingData) {
+  // Items are already trimmed by splitOrderingLines; trim again so a payload loaded from the
+  // wire and saved untouched is normalised the same way.
+  return { items: o.items.map((s) => s.trim()), partialCredit: o.partialCredit };
 }
 
 /**
@@ -885,6 +908,12 @@ const QuestionEditorItem = memo(
                   onLockedClassify();
                   return;
                 }
+                // ORDERING shares the classification entitlement (D-254), so it shares the
+                // flag and the upsell too — no new feature key means no new gate.
+                if (newType === "ORDERING" && !canClassify) {
+                  onLockedClassify();
+                  return;
+                }
                 if (newType === "GROUP" && !canGroup) {
                   onLockedGroup();
                   return;
@@ -912,6 +941,7 @@ const QuestionEditorItem = memo(
                 const locked =
                   (type === "CHART" && !canChart) ||
                   (type === "CLASSIFICATION" && !canClassify) ||
+                  (type === "ORDERING" && !canClassify) ||
                   (type === "GROUP" && !canGroup);
                 return (
                   <MenuItem key={type} value={type}>
@@ -993,6 +1023,21 @@ const QuestionEditorItem = memo(
                 </ModernAlert>
               ) : null}
               <ClassificationFields
+                q={q}
+                qi={qi}
+                updateQuestion={updateQuestion}
+                t={t}
+                onOpenMathEditor={onOpenMathEditor}
+              />
+            </Box>
+          ) : q.type === "ORDERING" ? (
+            <Box>
+              {errors.ordering ? (
+                <ModernAlert severity="error" sx={{ mb: 1.5 }}>
+                  {errors.ordering}
+                </ModernAlert>
+              ) : null}
+              <OrderingFields
                 q={q}
                 qi={qi}
                 updateQuestion={updateQuestion}
@@ -2216,6 +2261,148 @@ function ClassificationFields({
   );
 }
 
+/**
+ * ORDERING editor (D-254): ONE textarea, one sentence per line, in the correct order.
+ *
+ * Newline is the separator on purpose — the CLASSIFICATION answers field splits on `,`/`;`
+ * and tears a sentence containing a comma in two, which is the defect this type exists to
+ * avoid. There is deliberately no per-slot naming and no second column: the array order IS
+ * the answer key, so the teacher pastes the paragraph once and is done.
+ */
+function OrderingFields({
+  q,
+  qi,
+  updateQuestion,
+  t,
+  onOpenMathEditor,
+}: {
+  q: Question;
+  qi: number;
+  updateQuestion: (qi: number, patch: Partial<Question>) => void;
+  t: TFn;
+  onOpenMathEditor: OpenMathEditor;
+}) {
+  const o = q.ordering;
+  const itemsRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const setO = (patch: Partial<OrderingData>) =>
+    updateQuestion(qi, { ordering: { ...o, ...patch } });
+
+  // Raw textarea text, decoupled from the normalized item list so a trailing newline is not
+  // swallowed while the items are rebuilt each keystroke (same trick as ClassificationFields'
+  // `texts` buffer).
+  const [raw, setRaw] = useState<string | null>(null);
+  const text = raw ?? o.items.join("\n");
+  const setText = (next: string) => {
+    setRaw(next);
+    setO({ items: splitOrderingLines(next) });
+  };
+
+  const dupes = duplicateItemTexts(o.items);
+
+  return (
+    <Box>
+      <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 1 }}>
+        <Typography variant="caption">{t("teach.quiz.ordering.itemsLabel")}</Typography>
+        <ModernHelpTooltip
+          title={t("teach.quiz.ordering.hint")}
+          variant="info"
+          bare
+          ariaLabel={t("teach.quiz.ordering.itemsLabel")}
+        />
+      </Stack>
+
+      <ModernTextField
+        inputRef={(el) => {
+          itemsRef.current = el;
+        }}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={t("teach.quiz.ordering.itemsPlaceholder")}
+        size="small"
+        fullWidth
+        kind="textarea"
+        minRows={5}
+        slotProps={{
+          input: {
+            endAdornment: (
+              <FormulaAdornment
+                t={t}
+                onFormula={() => onOpenMathEditor(text, (val) => setText(val), itemsRef.current)}
+              />
+            ),
+          },
+        }}
+      />
+
+      {/* Each line previews as its own numbered slot, so the teacher sees the answer key the
+          way the learner will have to rebuild it. */}
+      <Stack spacing={0.5} sx={{ mt: 1 }}>
+        {o.items.map((item, i) => (
+          <Stack key={i} direction="row" sx={{ alignItems: "flex-start", gap: 1 }}>
+            <NumberBadge n={i + 1} size={22} sx={{ mt: 0.25, flexShrink: 0 }} />
+            <Typography variant="body2" component="div" sx={{ minWidth: 0 }}>
+              <MathText text={item} />
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+
+      <Typography
+        variant="caption"
+        sx={{ display: "block", mt: 0.5, textAlign: "right", color: "text.secondary" }}
+      >
+        {t("teach.quiz.ordering.itemCount", { count: o.items.length })}
+      </Typography>
+
+      {o.items.length < 2 ? (
+        <ModernAlert severity="warning" sx={{ mt: 1 }}>
+          {t("teach.quiz.ordering.minItemsError")}
+        </ModernAlert>
+      ) : null}
+      {dupes.length ? (
+        <ModernAlert severity="warning" sx={{ mt: 1 }}>
+          {t("teach.quiz.ordering.duplicateError", { items: dupes.join(", ") })}
+        </ModernAlert>
+      ) : null}
+
+      <Box
+        sx={{
+          mt: 1.5,
+          display: "flex",
+          alignItems: "center",
+          gap: 0.5,
+          px: 1.5,
+          py: 0.5,
+          borderRadius: `${tokens.radius.sm}px`,
+          bgcolor: "primary.50",
+        }}
+      >
+        <FormControlLabel
+          sx={{ mr: 0.5 }}
+          control={
+            <Switch
+              size="small"
+              checked={o.partialCredit}
+              onChange={(e) => setO({ partialCredit: e.target.checked })}
+            />
+          }
+          label={
+            <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
+              {t("teach.quiz.ordering.partialCredit")}
+            </Typography>
+          }
+        />
+        <ModernHelpTooltip
+          title={t("teach.quiz.ordering.partialCreditHint")}
+          variant="info"
+          bare
+          ariaLabel={t("teach.quiz.ordering.partialCredit")}
+        />
+      </Box>
+    </Box>
+  );
+}
+
 /** GROUP editor (D-175): shared stimulus + child sub-exercises (nested editors). */
 /**
  * The one SINGLE_CHOICE / MULTIPLE_CHOICE answer editor (D-187) — used by the
@@ -2543,6 +2730,19 @@ function GroupFields({
                 />
               ) : child.type === "CLASSIFICATION" ? (
                 <ClassificationFields
+                  q={child}
+                  qi={ci}
+                  updateQuestion={updateChild}
+                  t={t}
+                  onOpenMathEditor={onOpenMathEditor}
+                />
+              ) : child.type === "ORDERING" ? (
+                // The SAME editor the top-level question uses. Without this arm an ORDERING
+                // child falls into the choice-options `else` below, so the teacher never gets
+                // the sentence field and every save fails validation with "ordering config
+                // required" — and the compiler cannot catch it, because that `else` accepts
+                // any type.
+                <OrderingFields
                   q={child}
                   qi={ci}
                   updateQuestion={updateChild}
@@ -2945,6 +3145,12 @@ function QuizEditor({
       ) {
         return true;
       }
+      // Whole-object compare, like CHART/CLASSIFICATION/GROUP above: a draft field this
+      // function does not know about leaves Save permanently greyed out and the teacher's
+      // change silently unsaveable — the D-253 bug.
+      if (q1.type === "ORDERING" && JSON.stringify(q1.ordering) !== JSON.stringify(q2.ordering)) {
+        return true;
+      }
       if (q1.type === "GROUP" && JSON.stringify(q1.group) !== JSON.stringify(q2.group)) {
         return true;
       }
@@ -2959,6 +3165,14 @@ function QuizEditor({
   // Block saving while any chart question is incomplete (labels/sum/tasks).
   const chartInvalid = questions.some(
     (q) => q.type === "CHART" && chartDraftIssues(q.chart).length > 0,
+  );
+  // Block saving an ordering question the server's zod schema would reject anyway (fewer than
+  // 2 sentences, or two that collide under answerMatches), so the teacher sees the inline
+  // warning instead of a 400.
+  const orderingInvalid = questions.some(
+    (q) =>
+      q.type === "ORDERING" &&
+      (q.ordering.items.length < 2 || duplicateItemTexts(q.ordering.items).length > 0),
   );
 
   useEffect(() => {
@@ -3439,6 +3653,7 @@ function QuizEditor({
               q.type === "MATCHING" ||
               q.type === "CHART" ||
               q.type === "CLASSIFICATION" ||
+              q.type === "ORDERING" ||
               q.type === "GROUP"
                 ? []
                 : q.options.map((o) => ({
@@ -3456,14 +3671,16 @@ function QuizEditor({
                     ? { chart: toWireChart(q.chart) }
                     : q.type === "CLASSIFICATION"
                       ? { classification: serializeClassification(q.classification) }
-                      : q.type === "GROUP"
-                        ? {
-                            group: {
-                              stimulus: q.group.stimulus.trim() || undefined,
-                              children: q.group.children.map(serializeChild),
-                            },
-                          }
-                        : undefined,
+                      : q.type === "ORDERING"
+                        ? { ordering: serializeOrdering(q.ordering) }
+                        : q.type === "GROUP"
+                          ? {
+                              group: {
+                                stimulus: q.group.stimulus.trim() || undefined,
+                                children: q.group.children.map(serializeChild),
+                              },
+                            }
+                          : undefined,
               q,
             ),
           })),
@@ -3501,16 +3718,38 @@ function QuizEditor({
   const saveRef = useRef<(silent?: boolean) => void>(() => {});
   saveRef.current = save;
   useEffect(() => {
-    if (!autosaveEnabled || !dirty || fillInvalid || chartInvalid || saving || loading) return;
+    const blocked = fillInvalid || chartInvalid || orderingInvalid;
+    if (!autosaveEnabled || !dirty || blocked || saving || loading) return;
     const id = setTimeout(() => saveRef.current(true), clampInterval(autosaveIntervalSec) * 1000);
     return () => clearTimeout(id);
-  }, [autosaveEnabled, autosaveIntervalSec, dirty, fillInvalid, chartInvalid, saving, loading]);
+  }, [
+    autosaveEnabled,
+    autosaveIntervalSec,
+    dirty,
+    fillInvalid,
+    chartInvalid,
+    orderingInvalid,
+    saving,
+    loading,
+  ]);
 
-  // Ctrl+S key binding to save quiz
-  const saveStateRef = useRef({ saving, loading, dirty, fillInvalid: fillInvalid || chartInvalid });
+  // Ctrl+S key binding to save quiz. `fillInvalid` here is the packed "any question is
+  // unsaveable" flag, so every invalid-kind must be folded in or Ctrl+S bypasses the guard the
+  // save button enforces.
+  const saveStateRef = useRef({
+    saving,
+    loading,
+    dirty,
+    fillInvalid: fillInvalid || chartInvalid || orderingInvalid,
+  });
   useEffect(() => {
-    saveStateRef.current = { saving, loading, dirty, fillInvalid: fillInvalid || chartInvalid };
-  }, [saving, loading, dirty, fillInvalid, chartInvalid]);
+    saveStateRef.current = {
+      saving,
+      loading,
+      dirty,
+      fillInvalid: fillInvalid || chartInvalid || orderingInvalid,
+    };
+  }, [saving, loading, dirty, fillInvalid, chartInvalid, orderingInvalid]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -3875,7 +4114,9 @@ function QuizEditor({
             <ModernButton
               buttonVariant="primary"
               onClick={() => save()}
-              disabled={saving || loading || !dirty || fillInvalid || chartInvalid}
+              disabled={
+                saving || loading || !dirty || fillInvalid || chartInvalid || orderingInvalid
+              }
             >
               {saving ? t("common.saving") : t("teach.quiz.save")}
             </ModernButton>
@@ -3888,6 +4129,10 @@ function QuizEditor({
         ) : chartInvalid ? (
           <Typography variant="caption" sx={{ color: "warning.dark", fontWeight: 600 }}>
             {t("teach.quiz.chart.fixChart")}
+          </Typography>
+        ) : orderingInvalid ? (
+          <Typography variant="caption" sx={{ color: "warning.dark", fontWeight: 600 }}>
+            {t("teach.quiz.ordering.fixOrdering")}
           </Typography>
         ) : (
           <SaveStatus dirty={dirty} savedAt={savedAt} />

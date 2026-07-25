@@ -50,9 +50,11 @@ import ChartQuestionFields, {
   toWireChart,
 } from "./ChartQuestionFields";
 
-// The bank editor does not yet author CLASSIFICATION/GROUP (D-175) — those are
-// created directly inside a quiz. Hide them from the bank type pickers.
-const BANK_TYPES = QUESTION_TYPES.filter((t) => t !== "CLASSIFICATION" && t !== "GROUP");
+// The bank editor does not yet author CLASSIFICATION/GROUP (D-175) or ORDERING (D-254) —
+// those are created directly inside a quiz. Hide them from the bank type pickers.
+const BANK_TYPES = QUESTION_TYPES.filter(
+  (t) => t !== "CLASSIFICATION" && t !== "GROUP" && t !== "ORDERING",
+);
 
 interface Option {
   text: string;

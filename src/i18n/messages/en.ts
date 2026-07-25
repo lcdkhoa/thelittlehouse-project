@@ -2178,6 +2178,7 @@ export const en: Messages = {
         partialCredit: "Award credit for each correct position",
         partialCreditHint:
           "On: each correctly filled slot earns part of the points. Off: all-or-nothing. Note credit is per absolute position — a correct relative order shifted down by one slot earns nothing.",
+        fixOrdering: "Fix the ordering question",
         minItemsError: "At least 2 sentences are required.",
         duplicateError:
           "These sentences are duplicated: {items}. Each must be unique, because answers are graded by their text.",
