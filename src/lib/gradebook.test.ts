@@ -113,6 +113,7 @@ describe("buildGradebook", () => {
       { userId: "u1", lessonId: "lq", _max: { score: 80 } },
     ]);
     prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.question.findMany.mockResolvedValue([]);
     prismaMock.submission.findMany.mockResolvedValue([
       { userId: "u1", assignmentId: "a1", grade: 45, status: "GRADED" },
     ]);
@@ -120,8 +121,13 @@ describe("buildGradebook", () => {
     const gb = await buildGradebook("c1");
     expect(gb.totalStudents).toBe(1);
     const row = gb.students[0];
-    // A non-proctored quiz carries no report.
-    expect(row.cells.lq).toEqual({ score: 80, integrity: null, questionTimes: null });
+    // A non-proctored quiz with no audio carries no report and an empty listen count.
+    expect(row.cells.lq).toEqual({
+      score: 80,
+      integrity: null,
+      questionTimes: null,
+      audio: { limited: 0, exhausted: 0, exceeded: false },
+    });
     expect(row.cells.la).toEqual({ score: 45, status: "GRADED" });
   });
 
@@ -203,6 +209,7 @@ describe("buildGradebook", () => {
     ]);
     prismaMock.quizAttempt.groupBy.mockResolvedValue([]);
     prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.question.findMany.mockResolvedValue([]);
 
     await buildGradebook("c1");
     expect(prismaMock.submission.findMany).not.toHaveBeenCalled();
@@ -242,9 +249,15 @@ describe("buildGradebook", () => {
     ]);
     prismaMock.quizAttempt.groupBy.mockResolvedValue([]); // never attempted
     prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.question.findMany.mockResolvedValue([]);
 
     const gb = await buildGradebook("c1");
-    expect(gb.students[0].cells.lq).toEqual({ score: null, integrity: null, questionTimes: null });
+    expect(gb.students[0].cells.lq).toEqual({
+      score: null,
+      integrity: null,
+      questionTimes: null,
+      audio: { limited: 0, exhausted: 0, exceeded: false },
+    });
   });
 
   // ── Proctoring reports (D-182) ──
@@ -267,6 +280,7 @@ describe("buildGradebook", () => {
     prismaMock.quizAttempt.groupBy.mockResolvedValue([
       { userId: "u1", lessonId: "lq", _max: { score: 90 } },
     ]);
+    prismaMock.question.findMany.mockResolvedValue([]);
     prismaMock.submission.findMany.mockResolvedValue([]);
   }
 
@@ -304,6 +318,140 @@ describe("buildGradebook", () => {
     expect(cell.score).toBe(90);
     expect(cell.integrity).toBeNull();
     expect(cell.questionTimes).toBeNull();
+  });
+});
+
+// ── Audio listening aggregate (D-251) ──
+describe("buildGradebook — audio listen aggregate", () => {
+  /** One quiz lesson + one assignment lesson, one enrolled learner. */
+  function armAudioCourse() {
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l-quiz",
+        title: "Listening quiz",
+        type: "QUIZ",
+        sortOrder: 0,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: null,
+      },
+      {
+        id: "l-assign",
+        title: "Essay",
+        type: "ASSIGNMENT",
+        sortOrder: 1,
+        module: { sortOrder: 0 },
+        section: null,
+        assignment: { id: "a1", maxPoints: 50 },
+      },
+    ]);
+    prismaMock.enrollment.count.mockResolvedValue(1);
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
+    ]);
+    prismaMock.quizAttempt.groupBy.mockResolvedValue([]);
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.submission.findMany.mockResolvedValue([]);
+  }
+
+  it("counts the limited questions, the exhausted ones, and flags over-limit tries", async () => {
+    armAudioCourse();
+    prismaMock.question.findMany.mockResolvedValue([
+      { id: "q1", data: { audioMaxPlays: 3 }, quiz: { lessonId: "l-quiz" } },
+      { id: "q2", data: { audioMaxPlays: 2 }, quiz: { lessonId: "l-quiz" } },
+    ]);
+    prismaMock.quizAudioPlay.findMany.mockResolvedValue([
+      { userId: "u1", questionId: "q1", plays: 3 }, // exactly used up
+      { userId: "u1", questionId: "q2", plays: 3 }, // kept trying past the budget
+    ]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells["l-quiz"].audio).toEqual({
+      limited: 2,
+      exhausted: 2,
+      exceeded: true,
+    });
+  });
+
+  it("reports zero limited questions when no audio question has a budget", async () => {
+    armAudioCourse();
+    // An unlimited audio question writes no row and is not part of any count.
+    prismaMock.question.findMany.mockResolvedValue([
+      { id: "q1", data: {}, quiz: { lessonId: "l-quiz" } },
+    ]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells["l-quiz"].audio).toEqual({
+      limited: 0,
+      exhausted: 0,
+      exceeded: false,
+    });
+    // No budgeted question ⇒ the counter query is skipped entirely.
+    expect(prismaMock.quizAudioPlay.findMany).not.toHaveBeenCalled();
+  });
+
+  it("counts a question the learner never played as not exhausted", async () => {
+    armAudioCourse();
+    prismaMock.question.findMany.mockResolvedValue([
+      { id: "q1", data: { audioMaxPlays: 3 }, quiz: { lessonId: "l-quiz" } },
+    ]);
+    prismaMock.quizAudioPlay.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells["l-quiz"].audio).toEqual({
+      limited: 1,
+      exhausted: 0,
+      exceeded: false,
+    });
+  });
+
+  it("leaves the audio aggregate off an ASSIGNMENT cell", async () => {
+    armAudioCourse();
+    prismaMock.question.findMany.mockResolvedValue([
+      { id: "q1", data: { audioMaxPlays: 3 }, quiz: { lessonId: "l-quiz" } },
+    ]);
+    prismaMock.quizAudioPlay.findMany.mockResolvedValue([]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells["l-assign"].audio ?? null).toBeNull();
+  });
+
+  it("treats a question as exhausted when ANY attempt reached the budget", async () => {
+    armAudioCourse();
+    prismaMock.question.findMany.mockResolvedValue([
+      { id: "q1", data: { audioMaxPlays: 3 }, quiz: { lessonId: "l-quiz" } },
+    ]);
+    // Two sittings of the same question: one barely used, one used up.
+    prismaMock.quizAudioPlay.findMany.mockResolvedValue([
+      { userId: "u1", questionId: "q1", plays: 1 },
+      { userId: "u1", questionId: "q1", plays: 3 },
+    ]);
+
+    const gb = await buildGradebook("c1");
+    // The question is counted ONCE even though two rows describe it.
+    expect(gb.students[0].cells["l-quiz"].audio).toEqual({
+      limited: 1,
+      exhausted: 1,
+      exceeded: false,
+    });
+  });
+
+  it("does not credit one learner's plays to another", async () => {
+    armAudioCourse();
+    prismaMock.enrollment.findMany.mockResolvedValue([
+      { user: { id: "u1", name: "Alice", email: "a@x.com", image: null } },
+      { user: { id: "u2", name: "Bob", email: "b@x.com", image: null } },
+    ]);
+    prismaMock.question.findMany.mockResolvedValue([
+      { id: "q1", data: { audioMaxPlays: 3 }, quiz: { lessonId: "l-quiz" } },
+    ]);
+    prismaMock.quizAudioPlay.findMany.mockResolvedValue([
+      { userId: "u1", questionId: "q1", plays: 3 },
+    ]);
+
+    const gb = await buildGradebook("c1");
+    expect(gb.students[0].cells["l-quiz"].audio?.exhausted).toBe(1);
+    expect(gb.students[1].cells["l-quiz"].audio?.exhausted).toBe(0);
   });
 });
 
