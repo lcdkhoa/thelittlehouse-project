@@ -80,6 +80,7 @@ export default async function LessonEditorPage({ params }: { params: Promise<{ i
           videoUrl: lesson.videoUrl,
           bunnyVideoId: lesson.bunnyVideoId,
           audioUrl: lesson.audioUrl,
+          audioTranscript: lesson.audioTranscript,
           completionRule: lesson.completionRule,
           completionThreshold: lesson.completionThreshold,
           completionEnforced: lesson.completionEnforced,

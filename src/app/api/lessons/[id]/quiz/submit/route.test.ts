@@ -24,6 +24,10 @@ vi.mock("@/lib/proctor-config", () => ({ getProctorPolicy: vi.fn() }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 
+// The file-level transcript lookup is server-only + hits Prisma; mock it so each
+// test states plainly what the audio ASSET carries (D-251).
+vi.mock("@/lib/audio-transcript-server", () => ({ loadAssetTranscripts: vi.fn() }));
+
 import { POST } from "./route";
 import { getAuthContext } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
@@ -32,6 +36,7 @@ import { checkAndIssueCert } from "@/lib/cert-service";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { verifyShareToken } from "@/lib/share-access";
+import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedVerifyShareToken = vi.mocked(verifyShareToken);
@@ -49,6 +54,7 @@ const mockedRequireWithin = vi.mocked(requireWithin);
 const mockedCheckAndIssueCert = vi.mocked(checkAndIssueCert);
 const mockedGetProctorPolicy = vi.mocked(getProctorPolicy);
 const mockedNotify = vi.mocked(createTransactionalNotification);
+const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
 
 function makeReq(body?: unknown, search = ""): NextRequest {
   const url = `http://localhost/api/lessons/l1/quiz/submit${search}`;
@@ -102,6 +108,8 @@ const legacyQuiz = {
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  // Default: the audio FILE carries no transcript (D-251).
+  mockedLoadAssetTranscripts.mockResolvedValue(new Map());
 });
 
 describe("POST /api/lessons/[id]/quiz/submit", () => {
@@ -592,10 +600,7 @@ describe("POST /api/lessons/[id]/quiz/submit — exam attempts", () => {
     prismaMock.quiz.findUnique.mockResolvedValue(twoQExam);
 
     const res = await POST(
-      makeReq(
-        { answers: { que1: ["o1"] }, servedQuestionIds: ["que1"] },
-        "?preview=1",
-      ),
+      makeReq({ answers: { que1: ["o1"] }, servedQuestionIds: ["que1"] }, "?preview=1"),
       params,
     );
     const body = await res.json();
@@ -746,5 +751,102 @@ describe("POST /api/lessons/[id]/quiz/submit — guest (D-233)", () => {
     expect(guestBody.data.passed).toBe(learnerBody.data.passed);
     // The learner persisted exactly one attempt; the guest persisted none.
     expect(prismaMock.quizAttempt.create).toHaveBeenCalledOnce();
+  });
+});
+
+// D-251: submitting IS the reveal moment for an `after_submit` transcript, so it
+// rides the same channel as `explanation`. Both the learner return and the
+// guest/preview return share one `results` array, so both roles are checked here
+// (D-213) — a guest who can be graded must also get the text.
+describe("POST /api/lessons/[id]/quiz/submit — audio transcript (D-251)", () => {
+  const TEXT = "Woman: Good morning.";
+
+  const audioQuiz = (data: unknown) => ({
+    ...legacyQuiz,
+    questions: [
+      {
+        id: "que1",
+        type: "SINGLE_CHOICE",
+        prompt: "What did you hear?",
+        explanation: "e",
+        points: 1,
+        data,
+        mediaUrl: "https://cdn.example/listening.mp3",
+        mediaKind: "AUDIO",
+        options: [
+          { id: "o1", text: "A", isCorrect: true },
+          { id: "o2", text: "B", isCorrect: false },
+        ],
+      },
+    ],
+  });
+
+  function seedLearner() {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    mockedGetLimit.mockResolvedValue(5);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.enrollment.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.lessonProgress.upsert.mockResolvedValue({});
+    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1" });
+  }
+
+  async function submit() {
+    return (await (await POST(makeReq({ answers: { que1: ["o1"] } }), params)).json()) as {
+      data: { results: { audioTranscript?: string | null }[] };
+    };
+  }
+
+  it("reveals an after_submit transcript in the graded results", async () => {
+    seedLearner();
+    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({ audioTranscript: TEXT }));
+
+    const body = await submit();
+
+    expect(body.data.results[0].audioTranscript).toBe(TEXT);
+  });
+
+  it("reveals it to a guest submitting through a share token", async () => {
+    asUser(null);
+    mockedVerifyShareToken.mockResolvedValue(true);
+    mockedGetProctorPolicy.mockResolvedValue(null);
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, canView: false } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({ audioTranscript: TEXT }));
+
+    const res = await POST(makeReq({ answers: { que1: ["o1"] } }, "?share=tok"), params);
+    const body = await res.json();
+
+    expect(body.data.results[0].audioTranscript).toBe(TEXT);
+  });
+
+  it("falls back to the file-level transcript", async () => {
+    seedLearner();
+    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({}));
+    mockedLoadAssetTranscripts.mockResolvedValue(
+      new Map([["https://cdn.example/listening.mp3", "From the file"]]),
+    );
+
+    const body = await submit();
+
+    expect(body.data.results[0].audioTranscript).toBe("From the file");
+  });
+
+  it("returns null for an audio question with no transcript anywhere", async () => {
+    seedLearner();
+    prismaMock.quiz.findUnique.mockResolvedValue(audioQuiz({}));
+
+    const body = await submit();
+
+    expect(body.data.results[0].audioTranscript).toBeNull();
+  });
+
+  it("omits the field for a question with no audio", async () => {
+    seedLearner();
+    prismaMock.quiz.findUnique.mockResolvedValue(legacyQuiz);
+
+    const body = await submit();
+
+    expect(body.data.results[0].audioTranscript).toBeUndefined();
   });
 });

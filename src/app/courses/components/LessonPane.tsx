@@ -704,6 +704,8 @@ export default function LessonPane({
           onUpdate={(id, patch) => void updateNote(id, patch)}
           onDelete={(id) => void removeNote(id)}
           controls={videoControls}
+          // Already resolved + lock-filtered by the player loader (D-251).
+          transcript={lesson.audioTranscript ?? null}
         />
       ) : null}
 

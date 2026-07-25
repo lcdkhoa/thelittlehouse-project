@@ -2,13 +2,14 @@
 
 import { Box, Collapse, Fade, Paper, Radio, Stack, Typography } from "@mui/material";
 import React from "react";
+import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import NumberBadge from "@/components/NumberBadge";
 import MathText from "@/components/BlockEditor/render/MathText";
 import ChartInteractive, { type ChartPartState } from "@/components/quiz/ChartInteractive";
 import PieBuilder from "@/components/quiz/ChartInteractive/PieBuilder";
 import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
-import { CheckCircleIcon, XIcon } from "@/components/icons";
+import { CheckCircleIcon, ChevronIcon, XIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 import { containsMath } from "@/lib/math-answer";
 import { resolveMatchStyle } from "@/lib/matching-question";
@@ -99,6 +100,14 @@ export interface Question {
   /** Server-counted audio play budget (D-250). Absent/0 ⇒ unlimited, plain player. */
   audioMaxPlays?: number;
   audioPlaysUsed?: number;
+  /**
+   * Transcript of the audio prompt (D-251). The SERVER decides whether we get the
+   * text: `always` arrives here, `after_submit` arrives on the graded result
+   * instead. `null` = audio exists but is not revealed yet; absent = no audio.
+   * There is deliberately no client-side gate — a hidden-but-shipped transcript
+   * would be readable in DevTools.
+   */
+  audioTranscript?: string | null;
 }
 
 export interface QResult {
@@ -122,6 +131,8 @@ export interface QResult {
   };
   // GROUP: per-child grading detail.
   group?: { children: LeafResult[] };
+  /** Transcript revealed with the grade (D-251) — the same channel as `explanation`. */
+  audioTranscript?: string | null;
   explanation: string | null;
 }
 
@@ -418,6 +429,16 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
             : undefined
         }
       />
+      {/* Transcript of the audio prompt (D-251). Rendered HERE because this
+          component is the single renderer for every question type on both the
+          full-page runner and the in-video checkpoint (D-183/D-187) — a second
+          transcript renderer is exactly the bug those decisions fixed. There is no
+          gate in this component: the server either sent the text or it didn't.
+          After grading, `r.audioTranscript` supersedes the served value (that is
+          how an `after_submit` transcript arrives at all). */}
+      {q.mediaKind === "AUDIO" ? (
+        <AudioTranscriptBlock text={r?.audioTranscript ?? q.audioTranscript ?? null} t={t} />
+      ) : null}
       {/* spacing only takes effect for MULTIPLE_CHOICE/SINGLE_CHOICE, whose
           option cards map in as this Stack's direct children; every other
           branch renders a single (already-spaced) child, so it's unaffected. */}
@@ -728,5 +749,74 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
     </Paper>
   );
 });
+
+/**
+ * The audio prompt's transcript, collapsed by default so a long listening script
+ * never pushes the question itself off-screen (D-251).
+ *
+ * Purely presentational: it renders whatever text the server chose to send and
+ * nothing when there is none. The reveal decision lives server-side
+ * (`canSeeTranscript`) precisely so this component cannot leak it.
+ *
+ * `whiteSpace: "pre-wrap"` is load-bearing — a transcript's line breaks separate
+ * speakers. Plain text, not MathText: D-186 covers answer fields, and a listening
+ * script carries no LaTeX.
+ */
+function AudioTranscriptBlock({
+  text,
+  t,
+}: {
+  text: string | null;
+  t: (key: string, values?: Record<string, string | number>) => string;
+}) {
+  const [open, setOpen] = React.useState(false);
+  if (!text) return null;
+  return (
+    <Box sx={{ m: 2 }}>
+      {/* Bordered pill + rotating chevron, NOT bare coloured text: as a plain label
+          it sat between the audio player and the answer rows and read as a caption
+          for them, so learners never tried clicking it. The resting border is what
+          makes it legible as a control. */}
+      <ModernButton
+        buttonVariant="ghost"
+        size="small"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        endIcon={
+          <ChevronIcon
+            size={15}
+            sx={{ transform: open ? "rotate(180deg)" : "none", transition: "transform .18s" }}
+          />
+        }
+        sx={{
+          border: "1px solid",
+          borderColor: "divider",
+          borderRadius: "999px",
+          px: 1.5,
+          py: 0.25,
+          fontSize: 13,
+          color: "primary.main",
+        }}
+      >
+        {t("courses.quiz.transcript")}
+      </ModernButton>
+      <Collapse in={open}>
+        <Box
+          sx={{
+            mt: 0.75,
+            p: 1.5,
+            borderRadius: "12px",
+            bgcolor: "action.hover",
+            whiteSpace: "pre-wrap",
+            fontSize: 14,
+            lineHeight: 1.7,
+          }}
+        >
+          {text}
+        </Box>
+      </Collapse>
+    </Box>
+  );
+}
 
 export default QuizQuestionItem;

@@ -15,6 +15,17 @@
 /** Hard ceiling: past ~10 plays a limit is meaningless, so the UI and API stop there. */
 export const AUDIO_MAX_PLAYS_LIMIT = 10;
 
+/**
+ * Ceiling on the per-play timestamp array (D-251). Two above the max budget so a
+ * teacher who allows 10 plays still sees the whole run plus the first couple of
+ * over-limit attempts. It is a hard requirement, not a nicety: the grant route
+ * increments `plays` BEFORE checking the ceiling and never rolls back, so a learner
+ * hammering the button past exhaustion would otherwise grow this array under only a
+ * 60/min rate limit. `plays` itself stays uncapped — its excess over maxPlays is
+ * the "kept trying after running out" signal the report shows.
+ */
+export const PLAY_TIMELINE_CAP = AUDIO_MAX_PLAYS_LIMIT + 2;
+
 /** Read the configured budget off `Question.data`. Returns 0 when unlimited. */
 export function resolveAudioMaxPlays(data: unknown): number {
   const raw = (data as { audioMaxPlays?: unknown } | null | undefined)?.audioMaxPlays;

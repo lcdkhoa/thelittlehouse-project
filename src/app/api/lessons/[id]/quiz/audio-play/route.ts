@@ -4,7 +4,12 @@ import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { attemptKeyOf, remainingPlays, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
+import {
+  attemptKeyOf,
+  PLAY_TIMELINE_CAP,
+  remainingPlays,
+  resolveAudioMaxPlays,
+} from "@/lib/quiz-audio-plays";
 import { quizAudioPlaySchema } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -83,6 +88,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     // tabs both see "1 play left" and both play. The counter is deliberately NOT
     // rolled back when it overshoots: one claim = one play spent, otherwise
     // spamming claims and discarding them would be a free way past the limit.
+    const now = new Date();
     const row = await prisma.quizAudioPlay.upsert({
       where: {
         userId_questionId_attemptKey: { userId: user.id, questionId: question.id, attemptKey },
@@ -93,10 +99,26 @@ export async function POST(req: NextRequest, { params }: Params) {
         questionId: question.id,
         attemptKey,
         plays: 1,
+        playedAt: [now],
       },
-      update: { plays: { increment: 1 } },
-      select: { plays: true },
+      update: { plays: { increment: 1 }, playedAt: { push: now } },
+      select: { plays: true, playedAt: true },
     });
+
+    // Trim past the cap, keeping the EARLIEST entries — the start of the run is the
+    // informative part, and a learner spamming after exhaustion must not be able to
+    // push the array (or this row's size) without bound. Only fires once the cap is
+    // exceeded, which is rare and already rate-limited. `?? []` because rows written
+    // before this column existed have no timeline and none can be backfilled.
+    const timeline = row.playedAt ?? [];
+    if (timeline.length > PLAY_TIMELINE_CAP) {
+      await prisma.quizAudioPlay.update({
+        where: {
+          userId_questionId_attemptKey: { userId: user.id, questionId: question.id, attemptKey },
+        },
+        data: { playedAt: timeline.slice(0, PLAY_TIMELINE_CAP) },
+      });
+    }
 
     if (row.plays > maxPlays) return jsonError(403, "AUDIO_PLAYS_EXHAUSTED");
 

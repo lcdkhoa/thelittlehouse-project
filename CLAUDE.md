@@ -142,7 +142,22 @@ The "blueprint" doc set is a Vietnamese-language explanation of the system for t
 
 **Update policy (be sparing to save tokens).** Do **not** touch the blueprint docs for routine or small changes. Update them **only when a change is a large/structural technical shift** to a covered area — e.g. a new payment path, a new auth/RBAC model, a new schema for a covered model, or a whole new gated capability class — not for value tweaks, copy edits, a single new feature flag, refactors, or bug fixes. When you do update, change **both** the matching `docs/md/NN-*.md` **and** `docs/html/NN-*.html` in the same change (verify against real code first — grep/read, cite real `file:line`, match existing style; don't guess). The Decision Log in `docs/changelogs.html` — not the blueprint — is the always-update record for decisions; `docs/*.md` and `docs/superpowers/` remain the deeper technical sources.
 
-## Testing (bắt buộc)
+## Testing (ĐANG TẠM DỪNG — xem khung dưới)
+
+> **⏸ TẠM DỪNG TOÀN BỘ VIỆC TEST (owner, 2026-07-25): "tạm thời tắt hết các testing, tập trung
+> vào feature trước."** Trong giai đoạn này:
+>
+> - **KHÔNG viết** test mới cho code feature mới (đã bắt đầu từ D-245, nay mở rộng).
+> - **KHÔNG chạy** `npm run test`, `npm run test:coverage`, `npx vitest` — kể cả suite hẹp của
+>   file vừa sửa — trừ khi owner yêu cầu đích danh.
+> - Cổng chất lượng duy nhất trước khi push: **`npm run build` + `npm run lint`** (đều phải xanh).
+> - Stop hook `npm run --silent test:new-files` đã **bị bỏ khỏi `.claude/settings.json`**; khôi phục
+>   nguyên văn từ git history khi nối lại kỷ luật test.
+> - Ngưỡng bên dưới **KHÔNG bị bãi bỏ, chỉ hoãn**: tuyệt đối không hạ `coverage-baseline.json`
+>   hay floor 90% trong `vitest.config.ts`. Nợ test phải trả sau, không xoá nợ.
+>
+> Toàn bộ phần còn lại của mục này là quy tắc **sẽ áp dụng lại** khi owner ra hiệu — đọc để biết
+> mình đang nợ gì, đừng đọc như việc phải làm ngay.
 
 Mọi thay đổi phải kèm test. **Ngưỡng cho một feature: ~80% coverage trên phần code mới là
 ĐỦ để merge** (không bắt buộc kéo test tới mức `coverage-baseline.json` cho từng feature) —

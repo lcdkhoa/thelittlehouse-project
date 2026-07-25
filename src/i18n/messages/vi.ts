@@ -1043,6 +1043,10 @@ export const vi = {
       correct: "Đúng",
       incorrect: "Sai",
       retake: "Làm lại",
+      // Transcript của audio đề bài (D-251) — server quyết định có gửi text xuống
+      // hay không, nút chỉ đóng/mở phần đã nhận được.
+      transcript: "Transcript",
+      transcriptEmpty: "Bài này chưa có transcript.",
       // Completed-quiz review card (D-220)
       completedTitle: "Bạn đã hoàn thành bài này!",
       completedNotPassed: "Bạn đã làm bài này",
@@ -1290,6 +1294,9 @@ export const vi = {
       title: "Thư viện media",
       subtitle: "Quản lý toàn bộ video, âm thanh và hình ảnh bạn đã tải lên.",
       listTitle: "Tệp media",
+      transcript: "Transcript",
+      transcriptHint:
+        "Chỉ dùng cho file âm thanh. Mọi câu hỏi và bài học dùng file này đều thấy chung transcript, trừ khi được ghi đè riêng.",
       search: "Tìm theo tên",
       filterKind: "Loại",
       allKinds: "Tất cả",
@@ -1815,6 +1822,9 @@ export const vi = {
       audioSource: "Nguồn âm thanh",
       addAudio: "Thêm âm thanh",
       replaceAudio: "Thay âm thanh",
+      audioTranscript: "Transcript của audio",
+      audioTranscriptHint:
+        "Để trống thì dùng transcript của chính file audio. Học sinh xem được trong tab Transcript.",
       audioQuestions: "Câu hỏi chèn trong audio",
       audioQuestionsHint:
         "Tùy chọn. Câu hỏi sẽ tự động bật lên tại mốc thời gian quy định trong audio; học sinh bắt buộc phải trả lời đúng để nghe tiếp.",
@@ -1984,6 +1994,20 @@ export const vi = {
         disclaimer:
           "Đây là các tín hiệu tham khảo, không phải bằng chứng tuyệt đối. Học sinh vẫn có thể sử dụng thiết bị phụ ngoài tầm kiểm soát của hệ thống.",
       },
+      detailTitle: "Chi tiết bài làm",
+      listen: {
+        title: "Lượt nghe audio",
+        chip: "{used}/{total} câu cạn lượt",
+        exceeded: "Có câu đã hết lượt mà vẫn bấm nghe",
+        question: "Câu {index}",
+        plays: "{plays}/{max} lượt",
+        lifetimeScope: "tính trọn đời câu hỏi",
+        attemptScope: "trong một lần làm",
+        noTimeline: "Không có mốc thời gian (dữ liệu cũ)",
+        empty: "Học sinh chưa nghe câu nào",
+        loading: "Đang tải lượt nghe…",
+        loadError: "Không tải được lượt nghe",
+      },
       export: "Xuất dữ liệu CSV",
       empty: "Chưa có học sinh nào ghi danh khóa học này.",
     },
@@ -2077,6 +2101,12 @@ export const vi = {
       audioMaxPlays: "Số lần được nghe",
       audioMaxPlaysHint:
         "0 = nghe không giới hạn. Đặt 1–10 để học viên chỉ được bắt đầu phát đúng số lần đó; hệ thống đếm ở phía server nên tải lại trang hay xoá dữ liệu trình duyệt không làm lại lượt. Tạm dừng rồi phát tiếp trong cùng một lượt không bị tính thêm. Học viên xem qua link chia sẻ và giáo viên xem trước thì không bị giới hạn. Lưu ý: file audio vẫn tải về được, nên đây là rào cản chứ không phải khoá tuyệt đối.",
+      audioTranscript: "Transcript của audio",
+      audioTranscriptHint:
+        "Để trống thì dùng transcript của chính file audio (sửa trong Thư viện đa phương tiện). Nhập ở đây để ghi đè riêng cho câu hỏi này. Audio dán từ link ngoài không nằm trong thư viện, nên phải nhập ngay tại đây.",
+      audioTranscriptReveal: "Khi nào học sinh xem được transcript",
+      audioTranscriptRevealAlways: "Luôn bật",
+      audioTranscriptRevealAfterSubmit: "Sau khi nộp bài",
       explanation: "Giải thích đáp án (sẽ hiển thị sau khi nộp bài)",
       addQuestion: "Thêm câu hỏi mới",
       save: "Lưu bộ câu hỏi",

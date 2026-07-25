@@ -4,6 +4,7 @@ import { z } from "zod";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { logAdminAction } from "@/lib/admin-audit";
 import { requireAuth } from "@/lib/auth";
+import { TRANSCRIPT_MAX_LEN } from "@/lib/audio-transcript";
 import { countUsage, findUsage } from "@/lib/media-usage";
 import { prisma } from "@/lib/prisma";
 import { deleteBunnyVideo } from "@/utils/bunny-stream";
@@ -21,6 +22,8 @@ cloudinary.config({
 const patchSchema = z.object({
   name: z.string().min(1).max(300).optional(),
   description: z.string().max(2000).nullable().optional(),
+  // Transcript of an AUDIO asset (D-251). Free on every plan; null clears it.
+  transcript: z.string().max(TRANSCRIPT_MAX_LEN).nullable().optional(),
 });
 
 const DETAIL_SELECT = {
@@ -33,6 +36,8 @@ const DETAIL_SELECT = {
   providerKey: true,
   name: true,
   description: true,
+  transcript: true,
+  transcriptSource: true,
   sizeBytes: true,
   durationSec: true,
   width: true,
@@ -95,6 +100,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       data: {
         ...(patch.name !== undefined ? { name: patch.name } : {}),
         ...(patch.description !== undefined ? { description: patch.description } : {}),
+        // `transcriptSource` is stamped alongside the text so a future ASR pass can
+        // tell machine output from a human edit without another migration (D-251).
+        ...(patch.transcript !== undefined
+          ? patch.transcript === null || patch.transcript.trim() === ""
+            ? { transcript: null, transcriptSource: null }
+            : { transcript: patch.transcript, transcriptSource: "manual" }
+          : {}),
       },
       select: DETAIL_SELECT,
     });

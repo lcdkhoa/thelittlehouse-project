@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import type { ProctorReport } from "./quiz-proctor";
+import { resolveAudioMaxPlays } from "./quiz-audio-plays";
 
 /**
  * Per-course gradebook builder (Phase 11, D-135). Assembles a students × graded-
@@ -32,6 +33,17 @@ export interface GradebookCell {
    */
   integrity?: ProctorReport | null;
   questionTimes?: Record<string, number> | null;
+  /**
+   * Audio listening summary for a QUIZ cell (D-251). Cheap aggregate only — the
+   * per-play timeline is lazy-loaded by GET /api/courses/[id]/audio-plays, because
+   * embedding timestamps for every student × question would bloat this payload for
+   * the sake of one chip.
+   *
+   * `exhausted` counts a question where ANY row reached the budget, and `exceeded`
+   * is true when any row ran PAST it — the grant route increments before checking
+   * the ceiling, so an over-budget count means the learner kept trying.
+   */
+  audio?: { limited: number; exhausted: number; exceeded: boolean } | null;
 }
 
 export interface GradebookStudent {
@@ -147,6 +159,45 @@ export async function buildGradebook(
     });
   }
 
+  // Audio listening aggregate per (user, lesson) (D-251). Two queries for the whole
+  // page: the questions that HAVE a budget, and the learners' counters.
+  const audioQuestions = quizLessonIds.length
+    ? await prisma.question.findMany({
+        where: { quiz: { lessonId: { in: quizLessonIds } }, mediaKind: "AUDIO" },
+        select: { id: true, data: true, quiz: { select: { lessonId: true } } },
+      })
+    : [];
+  const budgetByQuestion = new Map<string, { lessonId: string; maxPlays: number }>();
+  for (const q of audioQuestions) {
+    const maxPlays = resolveAudioMaxPlays(q.data);
+    // maxPlays 0 = unlimited: the grant route never writes a row for it, so it is
+    // not part of any "3/5 exhausted" count.
+    if (maxPlays > 0) budgetByQuestion.set(q.id, { lessonId: q.quiz.lessonId, maxPlays });
+  }
+
+  const limitedByLesson = new Map<string, number>();
+  for (const { lessonId } of budgetByQuestion.values()) {
+    limitedByLesson.set(lessonId, (limitedByLesson.get(lessonId) ?? 0) + 1);
+  }
+
+  const playRows = budgetByQuestion.size
+    ? await prisma.quizAudioPlay.findMany({
+        where: { userId: { in: studentIds }, questionId: { in: [...budgetByQuestion.keys()] } },
+        select: { userId: true, questionId: true, plays: true },
+      })
+    : [];
+  // Per (user, lesson): which budgeted questions were exhausted, and did any run past.
+  const audioByUserLesson = new Map<string, { exhausted: Set<string>; exceeded: boolean }>();
+  for (const row of playRows) {
+    const budget = budgetByQuestion.get(row.questionId);
+    if (!budget) continue;
+    const key = `${row.userId}:${budget.lessonId}`;
+    const acc = audioByUserLesson.get(key) ?? { exhausted: new Set<string>(), exceeded: false };
+    if (row.plays >= budget.maxPlays) acc.exhausted.add(row.questionId);
+    if (row.plays > budget.maxPlays) acc.exceeded = true;
+    audioByUserLesson.set(key, acc);
+  }
+
   // Submission grade + status per (user, assignment).
   const subs = assignmentIds.length
     ? await prisma.submission.findMany({
@@ -168,10 +219,16 @@ export async function buildGradebook(
       if (item.type === "QUIZ") {
         const score = quizByUserLesson.get(`${u.id}:${item.lessonId}`);
         const report = reportByUserLesson.get(`${u.id}:${item.lessonId}`);
+        const audioAcc = audioByUserLesson.get(`${u.id}:${item.lessonId}`);
         cells[item.lessonId] = {
           score: score ?? null,
           integrity: report?.integrity ?? null,
           questionTimes: report?.questionTimes ?? null,
+          audio: {
+            limited: limitedByLesson.get(item.lessonId) ?? 0,
+            exhausted: audioAcc?.exhausted.size ?? 0,
+            exceeded: audioAcc?.exceeded ?? false,
+          },
         };
       } else {
         const sub = item.assignmentId

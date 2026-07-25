@@ -21,17 +21,23 @@ vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
 vi.mock("@/lib/entitlements", () => ({ getLimit: vi.fn() }));
 vi.mock("@/lib/share-access", () => ({ verifyShareToken: vi.fn() }));
 
+// The file-level transcript lookup is server-only + hits Prisma; mock it so each
+// test states plainly what the audio ASSET carries (D-251).
+vi.mock("@/lib/audio-transcript-server", () => ({ loadAssetTranscripts: vi.fn() }));
+
 import { POST } from "./route";
 import { AuthError, assertLearner, getAuthContext } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { getLimit } from "@/lib/entitlements";
 import { verifyShareToken } from "@/lib/share-access";
+import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
 
 const mockedGetAuthContext = vi.mocked(getAuthContext);
 const mockedAssertLearner = vi.mocked(assertLearner);
 const mockedGetLessonGate = vi.mocked(getLessonGate);
 const mockedGetLimit = vi.mocked(getLimit);
 const mockedVerifyShareToken = vi.mocked(verifyShareToken);
+const mockedLoadAssetTranscripts = vi.mocked(loadAssetTranscripts);
 
 // A logged-in user by default; guest tests override to { user: null }.
 function asUser(user: unknown) {
@@ -93,6 +99,8 @@ beforeEach(() => {
   // lazily-built prisma mock returns `undefined` for an unstubbed call, which would
   // break the .map that builds the per-question budget.
   prismaMock.quizAudioPlay.findMany.mockResolvedValue([]);
+  // Default: the audio FILE carries no transcript (D-251).
+  mockedLoadAssetTranscripts.mockResolvedValue(new Map());
 });
 
 describe("POST /api/lessons/[id]/quiz/start", () => {
@@ -653,5 +661,69 @@ describe("POST /api/lessons/[id]/quiz/start — guest (D-233)", () => {
     const res = await POST(makeReq({}, "?share=tok"), params);
     expect(res.status).toBe(200);
     expect(mockedVerifyShareToken).not.toHaveBeenCalled();
+  });
+});
+
+// D-251 + D-213: the exam draw is a SECOND serve path (the non-exam one lives in
+// ../route.ts) and it must gate the transcript identically. A freshly started
+// attempt holds no result, so `after_submit` reveals nothing here — the text
+// arrives with the graded results instead.
+describe("POST /api/lessons/[id]/quiz/start — audio transcript (D-251)", () => {
+  const TEXT = "Woman: Good morning.";
+
+  const audioExamQuiz = (data: unknown) => ({
+    ...examQuiz,
+    questions: [
+      {
+        id: "que1",
+        type: "SINGLE_CHOICE",
+        prompt: "What did you hear?",
+        points: 1,
+        atSeconds: null,
+        data,
+        mediaUrl: "https://cdn.example/listening.mp3",
+        mediaKind: "AUDIO",
+        options: [{ id: "o1", text: "A" }],
+      },
+    ],
+  });
+
+  async function startWith(data: unknown) {
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    prismaMock.quiz.findUnique.mockResolvedValue(audioExamQuiz(data));
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    mockedGetLimit.mockResolvedValue(3);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    });
+    return (await (await POST(makeReq({}), params)).json()) as {
+      data: { questions: { audioTranscript?: string | null }[] };
+    };
+  }
+
+  it("serves an always transcript in an exam draw", async () => {
+    const body = await startWith({ audioTranscript: TEXT, audioTranscriptReveal: "always" });
+
+    expect(body.data.questions[0].audioTranscript).toBe(TEXT);
+  });
+
+  it("withholds an after_submit transcript from a freshly started attempt", async () => {
+    const body = await startWith({ audioTranscript: TEXT });
+
+    expect(body.data.questions[0].audioTranscript).toBeNull();
+    expect(JSON.stringify(body)).not.toContain("Good morning");
+  });
+
+  it("falls back to the asset transcript in an exam draw", async () => {
+    mockedLoadAssetTranscripts.mockResolvedValue(
+      new Map([["https://cdn.example/listening.mp3", "From the file"]]),
+    );
+
+    const body = await startWith({ audioTranscriptReveal: "always" });
+
+    expect(body.data.questions[0].audioTranscript).toBe("From the file");
   });
 });

@@ -33,6 +33,7 @@ vi.mock("@/lib/rate-limit", () => {
 import { POST } from "./route";
 import { AuthError, assertLearner, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
+import { PLAY_TIMELINE_CAP } from "@/lib/quiz-audio-plays";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedAssertLearner = vi.mocked(assertLearner);
@@ -236,5 +237,78 @@ describe("POST /api/lessons/[id]/quiz/audio-play", () => {
   it("400 on a malformed body", async () => {
     const res = await POST(makeReq({ questionId: "" }), params);
     expect(res.status).toBe(400);
+  });
+});
+
+describe("POST audio-play — play timeline (D-251)", () => {
+  it("appends a timestamp to the row on each granted play", async () => {
+    prismaMock.quizAudioPlay.upsert.mockResolvedValue({
+      plays: 1,
+      playedAt: [new Date()],
+    } as never);
+
+    await POST(makeReq({ questionId: "que1" }), params);
+
+    const arg = prismaMock.quizAudioPlay.upsert.mock.calls[0][0] as {
+      create: { playedAt: Date[] };
+      update: { playedAt: { push: Date } };
+    };
+    expect(arg.create.playedAt).toHaveLength(1);
+    expect(arg.update.playedAt.push).toBeInstanceOf(Date);
+  });
+
+  it("trims the timeline back to the cap, keeping the earliest entries", async () => {
+    const many = Array.from(
+      { length: PLAY_TIMELINE_CAP + 1 },
+      (_, i) => new Date(2026, 0, 1, 0, 0, i),
+    );
+    prismaMock.quizAudioPlay.upsert.mockResolvedValue({
+      plays: many.length,
+      playedAt: many,
+    } as never);
+
+    await POST(makeReq({ questionId: "que1" }), params);
+
+    const arg = prismaMock.quizAudioPlay.update.mock.calls[0][0] as {
+      data: { playedAt: Date[] };
+    };
+    expect(arg.data.playedAt).toHaveLength(PLAY_TIMELINE_CAP);
+    expect(arg.data.playedAt[0]).toEqual(many[0]);
+  });
+
+  it("does not trim when the timeline is within the cap", async () => {
+    prismaMock.quizAudioPlay.upsert.mockResolvedValue({
+      plays: 2,
+      playedAt: [new Date(), new Date()],
+    } as never);
+
+    await POST(makeReq({ questionId: "que1" }), params);
+
+    expect(prismaMock.quizAudioPlay.update).not.toHaveBeenCalled();
+  });
+
+  it("tolerates a legacy row whose timeline column was never written", async () => {
+    prismaMock.quizAudioPlay.upsert.mockResolvedValue({ plays: 1, playedAt: null } as never);
+
+    const res = await POST(makeReq({ questionId: "que1" }), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.quizAudioPlay.update).not.toHaveBeenCalled();
+  });
+
+  it("records nothing for an unlimited question", async () => {
+    prismaMock.question.findFirst.mockResolvedValue({ ...audioQuestion, data: null } as never);
+
+    await POST(makeReq({ questionId: "que1" }), params);
+
+    expect(prismaMock.quizAudioPlay.upsert).not.toHaveBeenCalled();
+  });
+
+  it("records nothing for an owner preview", async () => {
+    mockedGetLessonGate.mockResolvedValue({ ...learnerGate, isOwnerOrAdmin: true } as never);
+
+    await POST(makeReq({ questionId: "que1" }), params);
+
+    expect(prismaMock.quizAudioPlay.upsert).not.toHaveBeenCalled();
   });
 });

@@ -28,12 +28,19 @@ export default function LessonSideRail({
   onUpdate,
   onDelete,
   controls,
+  transcript = null,
 }: {
   notes: LessonNoteDto[];
   onUpdate: (id: string, patch: { body?: string }) => void;
   onDelete: (id: string) => void;
   /** Playback controls (video/audio) — enables seeking to a note's timestamp. */
   controls: PlayerControls | null;
+  /**
+   * Transcript of an AUDIO lesson (D-251), already resolved server-side (per-lesson
+   * override → the audio file's own) and withheld entirely while the module is
+   * locked. null = none, which keeps the tab inert as before.
+   */
+  transcript?: string | null;
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
@@ -49,8 +56,19 @@ export default function LessonSideRail({
   );
 
   const TABS: { key: TabKey; label: string; icon: React.ReactNode; ready: boolean }[] = [
-    { key: "transcript", label: t("courses.notes.transcript"), icon: <TextIcon size={20} />, ready: false },
-    { key: "notes", label: t("courses.notes.fabLabel"), icon: <StickyNoteIcon size={20} />, ready: true },
+    {
+      key: "transcript",
+      label: t("courses.notes.transcript"),
+      icon: <TextIcon size={20} />,
+      // Live only once a transcript exists (D-251); still a placeholder otherwise.
+      ready: !!transcript,
+    },
+    {
+      key: "notes",
+      label: t("courses.notes.fabLabel"),
+      icon: <StickyNoteIcon size={20} />,
+      ready: true,
+    },
     { key: "files", label: t("courses.notes.files"), icon: <FileIcon size={20} />, ready: false },
   ];
 
@@ -139,6 +157,34 @@ export default function LessonSideRail({
                 </Box>
               )}
             </>
+          ) : tab === "transcript" && transcript ? (
+            /* AUDIO lesson transcript (D-251). Read-only text; the server already
+               resolved override-vs-file and withheld it entirely under a module
+               lock, so there is nothing to gate here. `pre-wrap` is load-bearing —
+               the line breaks separate speakers. */
+            <>
+              <Stack
+                direction="row"
+                sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
+              >
+                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                  {t("courses.notes.transcript")}
+                </Typography>
+                <IconButton
+                  size="small"
+                  aria-label={t("common.close")}
+                  onClick={() => setOpen(false)}
+                >
+                  <XIcon size={16} />
+                </IconButton>
+              </Stack>
+              <Typography
+                variant="body2"
+                sx={{ whiteSpace: "pre-wrap", lineHeight: 1.75, color: "text.primary" }}
+              >
+                {transcript}
+              </Typography>
+            </>
           ) : (
             <Box sx={{ textAlign: "center", color: "text.secondary", py: 5, px: 1 }}>
               <Stack direction="row" sx={{ justifyContent: "flex-end", mb: 1 }}>
@@ -153,7 +199,11 @@ export default function LessonSideRail({
               <Typography variant="h6" sx={{ fontSize: "1rem", color: "text.primary", mb: 1 }}>
                 {tab === "transcript" ? t("courses.notes.transcript") : t("courses.notes.files")}
               </Typography>
-              <Typography variant="body2">{t("courses.notes.perLessonType")}</Typography>
+              <Typography variant="body2">
+                {tab === "transcript"
+                  ? t("courses.quiz.transcriptEmpty")
+                  : t("courses.notes.perLessonType")}
+              </Typography>
             </Box>
           )}
         </Box>
@@ -208,7 +258,10 @@ export default function LessonSideRail({
               }}
             >
               {it.icon}
-              <Typography component="span" sx={{ fontSize: 10.5, fontWeight: 600, lineHeight: 1.1 }}>
+              <Typography
+                component="span"
+                sx={{ fontSize: 10.5, fontWeight: 600, lineHeight: 1.1 }}
+              >
                 {it.label}
               </Typography>
             </Box>

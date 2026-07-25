@@ -3,7 +3,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
-vi.mock("@/lib/auth", () => ({ requireAuth: vi.fn() }));
+// `AuthError` is part of the mock because handleApiError does an `instanceof`
+// against it on EVERY error path — without it, a validation (Zod) rejection blows
+// up inside the error handler instead of returning 400.
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError, requireAuth: vi.fn() };
+});
 vi.mock("@/lib/media-usage", () => ({
   countUsage: vi.fn(),
   findUsage: vi.fn().mockResolvedValue([]),
@@ -263,5 +277,103 @@ describe("role gate on GET/PATCH", () => {
     prismaMock.mediaAsset.findUnique.mockResolvedValue(null);
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(404);
+  });
+});
+
+// D-251 + D-213: who may edit an asset transcript is a per-ROLE decision, so the
+// student / other-teacher / owner branches are all covered.
+describe("PATCH /api/media/assets/[id] — transcript (D-251)", () => {
+  function seedOwnAsset() {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({ id: "m1", ownerId: "u1" });
+    prismaMock.mediaAsset.update.mockResolvedValue({
+      id: "m1",
+      name: "Clip",
+      createdAt: new Date("2026-01-01"),
+      updatedAt: new Date("2026-01-02"),
+    });
+  }
+
+  function updateData() {
+    return (prismaMock.mediaAsset.update.mock.calls[0]?.[0] as { data: Record<string, unknown> })
+      .data;
+  }
+
+  it("saves a transcript and stamps the source as manual", async () => {
+    seedOwnAsset();
+
+    const res = await PATCH(makeReq({ transcript: "Woman: Good morning." }), params);
+
+    expect(res.status).toBe(200);
+    expect(updateData()).toMatchObject({
+      transcript: "Woman: Good morning.",
+      transcriptSource: "manual",
+    });
+  });
+
+  it("clears the transcript and its source on null", async () => {
+    seedOwnAsset();
+
+    await PATCH(makeReq({ transcript: null }), params);
+
+    expect(updateData()).toMatchObject({ transcript: null, transcriptSource: null });
+  });
+
+  it("treats a whitespace-only transcript as a clear, not as text", async () => {
+    seedOwnAsset();
+
+    await PATCH(makeReq({ transcript: "   " }), params);
+
+    expect(updateData()).toMatchObject({ transcript: null, transcriptSource: null });
+  });
+
+  it("leaves the transcript untouched by a name-only patch", async () => {
+    seedOwnAsset();
+
+    await PATCH(makeReq({ name: "Clip" }), params);
+
+    expect("transcript" in updateData()).toBe(false);
+  });
+
+  it("rejects a transcript past the ceiling", async () => {
+    seedOwnAsset();
+
+    const res = await PATCH(makeReq({ transcript: "x".repeat(20001) }), params);
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.mediaAsset.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses a student", async () => {
+    mockedAuth.mockResolvedValue({ id: "u1", role: "student", email: "s@x.com" } as never);
+
+    const res = await PATCH(makeReq({ transcript: "x" }), params);
+
+    expect(res.status).toBe(403);
+    expect(prismaMock.mediaAsset.update).not.toHaveBeenCalled();
+  });
+
+  it("404s a teacher editing another teacher's asset", async () => {
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({ id: "m1", ownerId: "other" });
+
+    const res = await PATCH(makeReq({ transcript: "x" }), params);
+
+    expect(res.status).toBe(404);
+    expect(prismaMock.mediaAsset.update).not.toHaveBeenCalled();
+  });
+
+  it("lets an admin edit any asset's transcript (admin bypasses ownership, D-196)", async () => {
+    mockedAuth.mockResolvedValue({ id: "u-admin", role: "admin", email: "a@x.com" } as never);
+    prismaMock.mediaAsset.findUnique.mockResolvedValue({ id: "m1", ownerId: "other" });
+    prismaMock.mediaAsset.update.mockResolvedValue({
+      id: "m1",
+      name: "Clip",
+      createdAt: new Date("2026-01-01"),
+      updatedAt: new Date("2026-01-02"),
+    });
+
+    const res = await PATCH(makeReq({ transcript: "Woman: Good morning." }), params);
+
+    expect(res.status).toBe(200);
+    expect(updateData()).toMatchObject({ transcriptSource: "manual" });
   });
 });

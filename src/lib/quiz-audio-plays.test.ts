@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   attemptKeyOf,
+  AUDIO_MAX_PLAYS_LIMIT,
   hasPlaysLeft,
+  PLAY_TIMELINE_CAP,
   remainingPlays,
   resolveAudioMaxPlays,
 } from "./quiz-audio-plays";
@@ -69,5 +71,11 @@ describe("remainingPlays / hasPlaysLeft", () => {
   it("không trả số âm khi dữ liệu lệch (đã nghe quá trần)", () => {
     expect(remainingPlays(2, 5)).toBe(0);
     expect(hasPlaysLeft(2, 5)).toBe(false);
+  });
+});
+
+describe("PLAY_TIMELINE_CAP", () => {
+  it("chừa chỗ phía trên ngân sách lớn nhất cấu hình được", () => {
+    expect(PLAY_TIMELINE_CAP).toBeGreaterThan(AUDIO_MAX_PLAYS_LIMIT);
   });
 });

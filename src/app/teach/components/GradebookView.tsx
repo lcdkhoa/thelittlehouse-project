@@ -43,11 +43,15 @@ export default function GradebookView({
   const { allowed: canExport } = useFeature(FEATURES.GRADEBOOK_EXPORT);
   const { openUpgrade } = useEntitlements();
 
-  // Proctoring report of whichever cell the teacher clicked (D-182).
+  // Whichever cell the teacher clicked: the proctoring report (D-182) and/or the
+  // audio listening history (D-251). `userId`/`lessonId` ride along because the
+  // dialog fetches the per-play timeline lazily.
   const [detail, setDetail] = useState<{
     studentName: string;
     quizTitle: string;
     cell: GradebookCell;
+    userId: string;
+    lessonId: string;
   } | null>(null);
 
   const columns: ModernTableColumn<GradebookStudent>[] = [
@@ -105,7 +109,36 @@ export default function GradebookView({
               <ModernChip
                 tone={RISK_TONE[cell.integrity.risk]}
                 label={t(`teach.gradebook.integrity.${cell.integrity.risk}`)}
-                onClick={() => setDetail({ studentName: r.user.name, quizTitle: item.title, cell })}
+                onClick={() =>
+                  setDetail({
+                    studentName: r.user.name,
+                    quizTitle: item.title,
+                    cell,
+                    userId: r.user.id,
+                    lessonId: item.lessonId,
+                  })
+                }
+                sx={{ cursor: "pointer" }}
+              />
+            ) : null}
+            {/* Audio listening summary (D-251). Independent of proctoring: a play
+                budget works on every course, proctored or not. */}
+            {item.type === "QUIZ" && (cell.audio?.limited ?? 0) > 0 ? (
+              <ModernChip
+                tone={cell.audio?.exceeded ? "warning" : "neutral"}
+                label={t("teach.gradebook.listen.chip", {
+                  used: cell.audio?.exhausted ?? 0,
+                  total: cell.audio?.limited ?? 0,
+                })}
+                onClick={() =>
+                  setDetail({
+                    studentName: r.user.name,
+                    quizTitle: item.title,
+                    cell,
+                    userId: r.user.id,
+                    lessonId: item.lessonId,
+                  })
+                }
                 sx={{ cursor: "pointer" }}
               />
             ) : null}
@@ -213,6 +246,9 @@ export default function GradebookView({
         studentName={detail?.studentName ?? ""}
         quizTitle={detail?.quizTitle ?? ""}
         cell={detail?.cell ?? null}
+        courseId={courseId}
+        userId={detail?.userId ?? null}
+        lessonId={detail?.lessonId ?? null}
       />
     </Box>
   );

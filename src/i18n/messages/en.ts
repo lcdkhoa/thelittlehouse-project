@@ -1053,6 +1053,10 @@ export const en: Messages = {
       correct: "Correct",
       incorrect: "Incorrect",
       retake: "Retake",
+      // Transcript of the prompt audio (D-251) — the server decides whether the
+      // text is sent at all; the button only expands what was received.
+      transcript: "Transcript",
+      transcriptEmpty: "This lesson has no transcript yet.",
       // Completed-quiz review card (D-220)
       completedTitle: "You've completed this quiz!",
       completedNotPassed: "You've taken this quiz",
@@ -1301,6 +1305,9 @@ export const en: Messages = {
       title: "Media library",
       subtitle: "Manage every video, audio and image you've uploaded.",
       listTitle: "Media files",
+      transcript: "Transcript",
+      transcriptHint:
+        "Audio files only. Every question and lesson using this file shares this transcript unless it overrides it.",
       search: "Search by name",
       filterKind: "Type",
       allKinds: "All",
@@ -1827,6 +1834,9 @@ export const en: Messages = {
       audioSource: "Audio source",
       addAudio: "Add audio",
       replaceAudio: "Replace audio",
+      audioTranscript: "Audio transcript",
+      audioTranscriptHint:
+        "Leave empty to use the audio file's own transcript. Learners read it in the Transcript tab.",
       audioQuestions: "In-audio questions",
       audioQuestionsHint:
         "Optional. Questions with a timestamp pop up at that moment in the audio; the learner must pass them to complete.",
@@ -1997,6 +2007,20 @@ export const en: Messages = {
         disclaimer:
           "These are signals, not proof. A student can use another device without this being recorded.",
       },
+      detailTitle: "Attempt detail",
+      listen: {
+        title: "Audio plays",
+        chip: "{used}/{total} questions exhausted",
+        exceeded: "Kept trying after running out of plays",
+        question: "Question {index}",
+        plays: "{plays}/{max} plays",
+        lifetimeScope: "counted for the question's lifetime",
+        attemptScope: "within one attempt",
+        noTimeline: "No timestamps (legacy data)",
+        empty: "This learner played no audio",
+        loading: "Loading audio plays…",
+        loadError: "Could not load the audio plays",
+      },
       export: "Export CSV",
       empty: "No students are enrolled in this course yet.",
     },
@@ -2090,6 +2114,12 @@ export const en: Messages = {
       audioMaxPlays: "Plays allowed",
       audioMaxPlaysHint:
         "0 = unlimited. Set 1–10 and the learner may only start playback that many times; the count is kept on the server, so reloading the page or clearing browser data does not reset it. Pausing and resuming within one play is free. Share-link visitors and teacher previews are not limited. Note: the audio file can still be downloaded, so this is a deterrent rather than a hard lock.",
+      audioTranscript: "Audio transcript",
+      audioTranscriptHint:
+        "Leave empty to use the audio file's own transcript (edit it in the Media library). Type here to override it for this question only. Audio pasted from an external link is not in the library, so it must be typed here.",
+      audioTranscriptReveal: "When learners may read the transcript",
+      audioTranscriptRevealAlways: "Always visible",
+      audioTranscriptRevealAfterSubmit: "After submitting",
       explanation: "Explanation (shown after submission)",
       addQuestion: "Add question",
       save: "Save quiz",

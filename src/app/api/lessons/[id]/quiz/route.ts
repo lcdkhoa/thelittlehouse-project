@@ -15,6 +15,13 @@ import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
 import { containsMath } from "@/lib/math-answer";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 import { attemptKeyOf, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
+import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
+import {
+  canSeeTranscript,
+  readQuestionTranscript,
+  resolveReveal,
+  resolveTranscript,
+} from "@/lib/audio-transcript";
 import {
   questionsUseChart,
   questionsUseClassification,
@@ -138,6 +145,17 @@ export async function GET(req: NextRequest, { params }: Params) {
       : [];
     const playsByQuestion = new Map(playRows.map((r) => [r.questionId, r.plays]));
 
+    // File-level transcripts for every audio prompt in this quiz, in one query
+    // (D-251). Fetched for guests too: an `always` transcript is public to anyone
+    // who can see the question at all.
+    const assetTranscripts = await loadAssetTranscripts(
+      quiz.questions.filter((q) => q.mediaKind === "AUDIO").map((q) => q.mediaUrl),
+    );
+    // The learner may read an `after_submit` transcript exactly when they can read
+    // the answer key — i.e. when this route rebuilt a reviewable attempt above. A
+    // learner who submitted and FAILED therefore gets neither, matching D-228.
+    const hasSubmitted = lastAttempt !== null;
+
     // Strip the answer key for learners.
     return jsonOk({
       ...responseData,
@@ -153,6 +171,26 @@ export async function GET(req: NextRequest, { params }: Params) {
             ? {
                 audioMaxPlays: resolveAudioMaxPlays(q.data),
                 audioPlaysUsed: playsByQuestion.get(q.id) ?? 0,
+              }
+            : {}),
+          // Transcript (D-251). Hoisted to the top level on purpose: the per-type
+          // strip below REPLACES `data`, so anything nested there would be dropped
+          // for most question types — the same reason audioMaxPlays sits here.
+          // null (not omitted) when audio exists but is not revealed yet, so the
+          // client can tell "no transcript authored" from "not yet".
+          ...(q.mediaKind === "AUDIO"
+            ? {
+                audioTranscript: canSeeTranscript({
+                  reveal: resolveReveal(q.data),
+                  submitted: hasSubmitted,
+                  // The owner/admin path already returned above with `data` intact.
+                  isOwnerOrAdmin: false,
+                })
+                  ? resolveTranscript(
+                      readQuestionTranscript(q.data),
+                      assetTranscripts.get(q.mediaUrl ?? ""),
+                    )
+                  : null,
               }
             : {}),
         };
