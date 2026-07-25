@@ -8,6 +8,8 @@ import { checkAndIssueCert } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { gradeQuestion } from "@/lib/quiz-grade";
+import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
+import { readQuestionTranscript, resolveTranscript } from "@/lib/audio-transcript";
 import { isExamQuiz, parseServed } from "@/lib/quiz-exam";
 import { getProctorPolicy } from "@/lib/proctor-config";
 import { summarizeIntegrity, type ProctorReport } from "@/lib/quiz-proctor";
@@ -85,13 +87,28 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // Per-question grading is shared with the in-video checkpoint route
     // (/quiz/check) so every question type grades identically on both paths.
+    // File-level transcripts for the audio prompts in the graded set (D-251).
+    const assetTranscripts = await loadAssetTranscripts(
+      gradableQuestions.filter((q) => q.mediaKind === "AUDIO").map((q) => q.mediaUrl),
+    );
+
     let totalPoints = 0;
     let earned = 0;
     const results = gradableQuestions.map((q) => {
       totalPoints += q.points;
       const grade = gradeQuestion(q, answers);
       earned += grade.earned;
-      return grade;
+      // Submitting IS the reveal moment, so no reveal check is needed here — this is
+      // the same channel `explanation` uses. Grafted on in the route rather than
+      // inside gradeQuestion, which stays a pure grading lib.
+      if (q.mediaKind !== "AUDIO") return grade;
+      return {
+        ...grade,
+        audioTranscript: resolveTranscript(
+          readQuestionTranscript(q.data),
+          assetTranscripts.get(q.mediaUrl ?? ""),
+        ),
+      };
     });
 
     const score = totalPoints > 0 ? Math.round((earned / totalPoints) * 100) : 0;
