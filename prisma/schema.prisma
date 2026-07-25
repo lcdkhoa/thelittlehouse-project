@@ -753,6 +753,10 @@ model Lesson {
   bunnyVideoId        String?
   // AUDIO lessons: R2 public URL (uploaded) or external direct-file URL (.mp3…).
   audioUrl            String?
+  // Per-lesson override of the audio asset's transcript (D-251). null = use the
+  // asset's. Withheld exactly like audioUrl when the module is locked for a
+  // non-owner — otherwise it becomes a way to read a locked lesson's content.
+  audioTranscript     String?
   // ── Completion criteria (configurable per lesson) ──
   // How the lesson is marked complete. Valid values depend on `type`:
   //   READING:    MANUAL | SCROLL_END | MIN_TIME
@@ -831,6 +835,15 @@ model MediaAsset {
 
   name        String
   description String?
+
+  // Transcript of an AUDIO asset, typed by the teacher (free on every plan, D-251).
+  // Belongs to the FILE: reusing the clip in another question/lesson carries the
+  // transcript with it. A usage may override it (Question.data.audioTranscript,
+  // Lesson.audioTranscript) — `resolveTranscript` in src/lib/audio-transcript.ts
+  // is the ONLY place that precedence is decided.
+  transcript       String?
+  // "manual" today. Reserved for a future ASR pass so adding it needs no migration.
+  transcriptSource String?
 
   sizeBytes   Int?
   durationSec Int?
@@ -1152,6 +1165,12 @@ model QuizAudioPlay {
   questionId String
   attemptKey String   @default("")
   plays      Int      @default(0)
+  // One timestamp per GRANTED play (D-251). Capped on write (see audio-play route):
+  // `plays` may run past maxPlays because the route increments before checking the
+  // ceiling and never rolls back, so an uncapped array would be a write-amplification
+  // hole. Empty for every row written before this column existed — no backfill is
+  // possible, so every reader must tolerate an empty array.
+  playedAt   DateTime[]
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
