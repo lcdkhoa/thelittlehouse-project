@@ -346,6 +346,10 @@ enum QuestionType {
   // Drag-and-drop classification: student drags cards into category bins. Whole
   // config (categories + cards + answer key) lives in Question.data.classification.
   CLASSIFICATION
+  // Drag-and-drop ordering (D-254): student drags shuffled sentences into numbered
+  // slots to rebuild a paragraph. Whole config lives in Question.data.ordering, where
+  // the array order IS the answer key.
+  ORDERING
   // Composite question: one shared stimulus + several heterogeneous sub-exercises.
   // The children (each a leaf question of another type) live in Question.data.group.
   GROUP
