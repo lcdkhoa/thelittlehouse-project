@@ -28,6 +28,39 @@ export function fillBlankCorrect(blanks: GradableBlank[], given: string[]): bool
   return blanks.length > 0 && blanks.every((b, i) => blankMatches(b, given[i] ?? ""));
 }
 
+export interface FillBlankGrade {
+  correct: boolean;
+  earned: number;
+  correctCount: number;
+}
+
+/**
+ * Grade a FILL_BLANK answer. The teacher picks per-gap credit (`blankPartial`) or
+ * all-or-nothing; absent ⇒ all-or-nothing, so a stored question keeps its score
+ * (D-253).
+ *
+ * `correct` stays true only when EVERY blank matches, even with partial credit on —
+ * the same contract `gradeMatchingPairs` has, and what required in-video
+ * checkpoints gate on (`quiz/check` blocks playback on `correct`, not `earned`).
+ */
+export function gradeFillBlank(
+  blanks: GradableBlank[],
+  given: string[],
+  blankPartial: boolean | undefined,
+  points: number,
+): FillBlankGrade {
+  const correctCount = blanks.filter((b, i) => blankMatches(b, given[i] ?? "")).length;
+  const correct = fillBlankCorrect(blanks, given);
+  const earned = blankPartial
+    ? blanks.length
+      ? (points * correctCount) / blanks.length
+      : 0
+    : correct
+      ? points
+      : 0;
+  return { correct, earned, correctCount };
+}
+
 /** The pair fields grading needs (a leaf pair or a top-level pair fits). */
 export interface GradablePair {
   left: string;

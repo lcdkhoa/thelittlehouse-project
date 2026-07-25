@@ -30,7 +30,7 @@ import {
 } from "@/lib/classification-question";
 import { containsMath } from "@/lib/math-answer";
 import { assembleRights, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
-import { fillBlankCorrect, gradeMatchingPairs } from "@/lib/quiz-grade-core";
+import { gradeFillBlank, gradeMatchingPairs } from "@/lib/quiz-grade-core";
 
 /** Child (leaf) types allowed inside a GROUP. */
 export const GROUP_CHILD_TYPES = [
@@ -55,6 +55,8 @@ export interface LeafOption {
 
 export interface LeafBlank {
   accept: string[];
+  /** Wrong answers offered beside the correct one ⇒ dropdown blank (D-253). */
+  distractors?: string[];
 }
 
 export interface LeafPairMedia {
@@ -71,6 +73,8 @@ export interface LeafPair {
 /** Per-type payload for a child, mirroring the top-level `Question.data` shape. */
 export interface LeafData {
   blanks?: LeafBlank[];
+  /** Per-gap credit for a FILL_BLANK child. Absent ⇒ all-or-nothing (D-253). */
+  blankPartial?: boolean;
   pairs?: LeafPair[];
   matchPartial?: boolean;
   /** Distractor answers belonging to no pair (D-249). Text only. */
@@ -226,12 +230,12 @@ export function gradeLeaf(child: GroupChild, given: string[]): LeafResult {
 
   if (child.type === "FILL_BLANK") {
     const blanks = d.blanks ?? [];
-    // Same matcher as a top-level FILL_BLANK (shared, math-aware — D-186/187).
-    const correct = fillBlankCorrect(blanks, given);
+    // Same grader as a top-level FILL_BLANK (shared, math-aware — D-186/187/253).
+    const { correct, earned } = gradeFillBlank(blanks, given, d.blankPartial, child.points);
     return {
       ...base,
       correct,
-      earned: correct ? child.points : 0,
+      earned,
       correctBlanks: blanks.map((b) => b.accept),
     };
   }

@@ -1,7 +1,7 @@
 import { gradeChart, type ChartData, type ChartKind } from "@/lib/chart-question";
 import { gradeClassification, type ClassificationData } from "@/lib/classification-question";
 import { gradeGroup, groupAnswerKey, type GroupData, type LeafResult } from "@/lib/group-question";
-import { fillBlankCorrect, gradeMatchingPairs } from "@/lib/quiz-grade-core";
+import { gradeFillBlank, gradeMatchingPairs } from "@/lib/quiz-grade-core";
 
 /**
  * Pure per-question grading, shared by `/quiz/submit` (grades the whole quiz and
@@ -74,6 +74,7 @@ export function gradeQuestion(
   const given = answers[q.id] ?? [];
   const data = (q.data ?? {}) as {
     blanks?: { accept: string[] }[];
+    blankPartial?: boolean;
     pairs?: { left: string; right: string }[];
     matchPartial?: boolean;
     chart?: ChartData;
@@ -83,14 +84,14 @@ export function gradeQuestion(
 
   // Fill-in-the-blank: every blank must match one of its accepted answers
   // (plain text: case-insensitive + trimmed; math: LaTeX-normalized, D-183).
-  // All-or-nothing for the question's points.
+  // All-or-nothing unless the teacher turned on per-gap credit (D-253).
   if (q.type === "FILL_BLANK") {
     const blanks = data.blanks ?? [];
-    const correct = fillBlankCorrect(blanks, given);
+    const { correct, earned } = gradeFillBlank(blanks, given, data.blankPartial, q.points);
     return {
       questionId: q.id,
       correct,
-      earned: correct ? q.points : 0,
+      earned,
       points: q.points,
       correctOptionIds: [],
       correctBlanks: blanks.map((b) => b.accept),
