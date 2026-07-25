@@ -97,12 +97,32 @@ export function gradeOrdering(
 // slot i correct iff answerMatches(items[i], given[i] ?? "")
 ```
 
+### 3.1 Partial credit is per-slot and absolute-position — and that is harsh on purpose
+
+A learner who gets the relative order perfectly right but shifts everything down by one
+slot scores **0**, not 4/5. This is a real pedagogical cost and it is a **chosen**
+behaviour, not an oversight.
+
+Rejected alternative: score adjacent pairs (how many consecutive pairs are in the right
+relative order — a Kendall-tau-style measure), which forgives a whole-block shift. It was
+rejected because it breaks the meaning `partialCredit` has everywhere else in this
+codebase — per blank (`gradeFillBlank`, `quiz-grade-core.ts:46-62`), per pair
+(`gradeMatchingPairs`, `:90-106`), per card (`gradeClassification`,
+`classification-question.ts:141-154`). All three award credit per **gradable unit placed
+correctly**, and for an ordering task the unit is a slot. A second, cleverer meaning of
+the same checkbox would be a trap for teachers, who cannot see which rule applies.
+
+Mitigation available to the teacher today, no code needed: leave `partialCredit` **off**
+for a strict all-or-nothing task, or keep it on and accept that near-misses score low.
+If teachers report the harshness in practice, adjacent-pair scoring is a self-contained
+follow-up — it changes only `gradeOrdering` and would need its own decision entry.
+
 `splitOrderingLines` splitting on newline is what fixes the comma bug: a `,` inside a
 sentence is now just a character. There is no precedent for line-splitting in the repo
 (`grep` over `src/lib`, `src/app/teach/components`, `src/app/api` for
 `split(/\r?\n/)` → no hits), so this is a new helper — small and pure.
 
-### 3.1 Both shapes keep the field name `items` — and both layers shuffle
+### 3.2 Both shapes keep the field name `items` — and both layers shuffle
 
 `PublicOrderingData` deliberately uses the **same** field name and type as the authoring
 payload. That means the renderer reads `q.data.ordering.items` on both paths and needs no
@@ -118,10 +138,14 @@ either one is a bug:
    hidden-but-shipped transcript would be readable in DevTools"* — there is no such thing
    as a client-side gate on an answer key.
 2. **Client (`OrderingField`, once on mount) — the teacher-preview path.** Owner preview
-   feeds the renderer the **raw authoring payload**, never a stripped one (see the
-   `normalizeData` comments at `QuizQuestionItem.tsx:164-178`), so without a client
-   shuffle a teacher previewing their own question would see the tray already in correct
-   order while a student sees it scrambled — precisely the two-code-paths trap of D-213.
+   feeds the renderer the **raw authoring payload**, never a stripped one: the quiz GET
+   route returns early for the owner —
+   `if (gate.isOwnerOrAdmin) return jsonOk(responseData)` at
+   `src/app/api/lessons/[id]/quiz/route.ts:132`, **before** the per-type strip at `:198`.
+   The `normalizeData` comments at `QuizQuestionItem.tsx:164-178` describe the same split.
+   So without a client shuffle a teacher previewing their own question would see the tray
+   already in correct order while a student sees it scrambled — precisely the
+   two-code-paths trap of D-213.
 
 `MatchingField` already does exactly this and is the pattern to copy: a lazy `useState`
 initialiser shuffles once on mount and stays stable across re-renders
@@ -163,13 +187,19 @@ have nothing in common).
   is the constraint `CLASSIFICATION` deliberately lacks — a bin there renders N cards
   (`ClassificationField.tsx:327`). The 1..N numbering is a UI label rendered from the slot
   index (`NumberBadge`, as used at `QuizQuestionItem.tsx:398`); it is never stored or sent.
-- **Tray order:** shuffled once on mount via a lazy `useState` initialiser, per §3.1.
+- **Tray order:** shuffled once on mount via a lazy `useState` initialiser, per §3.2.
 - **Drop onto an occupied slot = swap.** If the dragged sentence came from slot `j`, the
   displaced sentence moves to slot `j`; if it came from the tray, the displaced sentence
   returns to the tray. Nothing is ever silently lost.
 - **Tap-to-place** (tap sentence, tap slot) alongside HTML5 drag — mandatory for touch,
   and the primary interaction per `ClassificationField.tsx:257-259`.
-- **Tray** = items not currently in any slot, derived from `value`; no separate state.
+- **Tray** = items not currently in any slot, derived from `value`; no separate state. The
+  tray is itself a drop/tap target that **un-places** a sentence, so a learner can always
+  undo — the `onDrop(null)` / `onZoneClick(null)` pair at
+  `ClassificationField.tsx:286-288`. Without it a placed sentence would be stuck.
+- **Locked once graded:** all interaction stops when the question is disabled *or* a
+  result has arrived, matching `interactive = !disabled && !graded`
+  (`ClassificationField.tsx:72-73`).
 - **After grading:** each filled slot self-marks correct/wrong, and every slot the
   learner got wrong (including one left empty) reveals the sentence that belongs there.
   This is required by D-216, and mirrors the `wrongCardReveals` caption at
@@ -214,6 +244,14 @@ Every touch point, derived from where `CLASSIFICATION` appears today.
 - `:130` `QUESTION_TYPES` — add `"ORDERING"`.
 - `:426`-area — new `orderingDataSchema` (`items` min 2 max 20, each `.trim().min(1)`;
   `partialCredit` `.default(true)`; `superRefine` rejects `duplicateItemTexts`).
+  Bounds: 2 is the smallest question that means anything; 20 is a generous ceiling — a
+  paragraph task is typically 5–8 sentences, and nothing breaks above that except the
+  usability of a very long slot column. Compare `cards.min(1).max(60)`
+  (`validation.ts:443-444`), which is looser because a card is a short phrase.
+  **The duplicate check is strict from day one**, unlike `duplicateRightTexts`, which
+  deliberately spares pre-existing duplicate pair rights so teachers can still edit old
+  questions (`matching-question.ts:104-108`). `ORDERING` is a brand-new type with no rows
+  in any database, so there is no legacy data to protect and no reason to be lenient.
 - `:492` `questionDataSchema` and `:549` — add `ordering:` field.
 - `:519` GROUP-child branch and `:605` top-level branch — require the payload when
   `type === "ORDERING"`.
@@ -244,11 +282,8 @@ Every touch point, derived from where `CLASSIFICATION` appears today.
   a second renderer is the bug D-183/D-187 fixed.
 - `GroupField.tsx:193` — render the child through the *same* `OrderingField`.
 - `VideoLessonPlayer.tsx:155` `RICH_TYPES` — add `"ORDERING"` so the checkpoint dialog
-  opens at `maxWidth="md"` (`:1206`).
-- `answersFor` (`VideoLessonPlayer.tsx:163`) needs **no** change: the wire is a plain
-  `string[]` with no `:false` markers, and the `""` empties survive the filter with their
-  indices intact.
-- `QuizRunner` needs no change — `setIndexed` already writes index-keyed answers.
+  opens at `maxWidth="md"` (`:1206`). A two-column drag surface in a `"sm"` dialog would
+  be unusable.
 
 **Editor** (`src/app/teach/components/QuizEditor.tsx`)
 
@@ -293,13 +328,34 @@ Every touch point, derived from where `CLASSIFICATION` appears today.
     loại & sắp xếp thứ tự)"*. i18n only; the DB `Feature.name` column is unused by the UI.
 - `src/app/help/content/quiz.mdx` — document the new type.
 
-**Deliberately unchanged**
+**Verified to need NO change** (checked, so nobody has to re-derive it)
 
-- `BankManager.tsx:55` — add `t !== "ORDERING"` to the filter. The bank does not author
-  CLASSIFICATION/GROUP either.
+- `src/app/api/lessons/[id]/quiz/check/route.ts` — the in-video required-checkpoint
+  grader calls the same `gradeQuestion` (`:44-50`) and special-cases only *choice* types
+  with zero options (`:37-40`). `ORDERING` is not in `CHOICE_TYPES`, so it flows through
+  once the `quiz-grade.ts` dispatch grows.
+- **Course backup / restore** — `course-backup-schema.ts:52` validates the type with
+  `z.enum(QUESTION_TYPES)` and `:57` the payload with `questionDataSchema`. Both are the
+  shared definitions this spec already edits, so backup/restore support arrives for free.
+- **Score pipeline / gradebook** — `submit/route.ts:96-100` sums `grade.earned` and `:114`
+  turns it into a percentage. Fractional credit is already in use by MATCHING partial
+  scoring, so per-slot fractions need nothing new.
+- **`normalizeData`** (`QuizQuestionItem.tsx:155`) — not extended. Like `CLASSIFICATION`
+  (`:557-568`), the ORDERING arm reads `q.data.ordering` directly; §3.2 explains why that
+  is safe for both payload shapes.
+- `VideoLessonPlayer.tsx:163` `answersFor` — the wire is a plain `string[]` with no
+  `:false` markers, and `""` empties survive its filter with indices intact.
+- `QuizRunner` — `setIndexed` already writes index-keyed answers.
+- `quizSubmitSchema` (`validation.ts:702`) — `z.array(z.string())` already permits the
+  `""` an empty slot sends.
+- `questionsUseMedia` (`validation.ts:648`) — no ORDERING arm, since items carry no media.
+
+**Deliberately excluded — and the edit that enforces it**
+
+- `BankManager.tsx:55` — add `t !== "ORDERING"` to the filter, so the type never appears
+  in the question bank. The bank does not author CLASSIFICATION/GROUP either.
 - No per-item media (`OrderingData.items` is `string[]`). This type is for sentences.
 - No separate title above the slots — the question's own `prompt` serves that role.
-- `questionsUseMedia` (`validation.ts:648`) needs no ORDERING arm, since items carry no media.
 
 ## 8. Entitlement
 
@@ -353,9 +409,14 @@ role-aware per D-213 (student serve path vs teacher preview path are different c
 
 - `ordering-question.test.ts` — strip shuffles and drops nothing; duplicate detection via
   `answerMatches`; line split keeps commas and drops blank lines.
-- `gradeOrdering` — all-correct, partial, all-or-nothing, empty slots, math-bearing items.
-- `OrderingField` — swap on occupied slot, tray round-trip, tap-to-place, post-grade
-  reveal for a wrong slot **and** for an empty slot.
+- `gradeOrdering` — all-correct, partial, all-or-nothing, empty slots, math-bearing items,
+  and one test pinning the deliberate harshness of §3.1: a whole-block off-by-one shift
+  scores 0, so nobody later "fixes" it without reading the rationale.
+- `OrderingField` — swap on occupied slot, tray round-trip (place then un-place),
+  tap-to-place, locked after grading, post-grade reveal for a wrong slot **and** for an
+  empty slot.
+- Teacher preview vs student serve produce a tray in the **same** scrambled state
+  (§3.2) — the D-213 regression this design is most likely to reintroduce.
 - Serve routes — the answer key never ships pre-grading, on **both** `quiz` and
   `quiz/start`, and the teacher-preview path renders the same shuffled tray a student sees.
 - Gate — free owner blocked, premium owner allowed, free co-teacher of a premium owner
