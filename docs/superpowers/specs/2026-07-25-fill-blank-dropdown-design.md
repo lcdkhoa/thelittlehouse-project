@@ -189,7 +189,8 @@ data: {
 - `teach.quiz.blankModeTyped`, `teach.quiz.blankModeDropdown` (the state chip, takes a
   `count`)
 - `teach.quiz.blankPartial`, `teach.quiz.blankPartialHint`
-- `courses.quiz.blankSelectLabel` — the learner-facing "Chọn đáp án" placeholder
+- `courses.quiz.blankSelect` — the learner-facing "Chọn đáp án" placeholder (named after the
+  existing `courses.quiz.matchSelect`, which plays the same role for MATCHING)
 
 ## 10. Testing
 
