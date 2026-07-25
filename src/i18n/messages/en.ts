@@ -2090,6 +2090,18 @@ export const en: Messages = {
       addVariant: "Add variant",
       blankMathHint:
         "This answer is a formula, so learners get a math input for this blank. Grading ignores spacing and treats \\frac, \\dfrac and \\tfrac alike, but stays case-sensitive.",
+      blankDistractorsLabel: "Distractors (turns this blank into a dropdown)",
+      blankDistractorsHint:
+        "Leave empty and the learner types the answer. Add one or more distractors and this blank becomes a dropdown the learner picks from. Each blank has its own list. The correct answer is added automatically — don't retype it — and the order is shuffled for learners.",
+      blankDistractorPlaceholder: "Distractor…",
+      addBlankDistractor: "Add distractor",
+      blankModeTyped: "Learner types the answer",
+      blankModeDropdown: "Learner picks from a list ({count} options)",
+      blankPartial: "Score each correct blank",
+      blankPartialHint:
+        "On: each correct blank earns partial credit. Off: all blanks must be correct to earn the question's points.",
+      blankDistractorDuplicate:
+        "A distractor must differ from the correct answer, its variants, and the other distractors.",
       blanksMatch: "{count} blank(s) match the prompt",
       pairsLabel: "Matching pairs",
       pairsHint: "Learners match each left item to its right item. Right items are shuffled.",

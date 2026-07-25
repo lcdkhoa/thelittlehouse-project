@@ -2077,6 +2077,18 @@ export const vi = {
       addVariant: "Thêm biến thể",
       blankMathHint:
         "Đáp án có công thức → học sinh sẽ nhập bằng ô công thức. Khi chấm, hệ thống bỏ qua khoảng trắng và coi \\frac, \\dfrac, \\tfrac là như nhau, nhưng vẫn phân biệt chữ hoa/thường.",
+      blankDistractorsLabel: "Đáp án nhiễu (biến ô trống thành danh sách chọn)",
+      blankDistractorsHint:
+        "Để trống → học sinh tự gõ đáp án. Thêm từ 1 đáp án nhiễu → chỗ trống này thành ô chọn (dropdown), học sinh chọn thay vì gõ. Mỗi chỗ trống có danh sách riêng. Đáp án đúng tự động có trong danh sách, không cần nhập lại; thứ tự được xáo trộn khi làm bài.",
+      blankDistractorPlaceholder: "Đáp án nhiễu…",
+      addBlankDistractor: "Thêm đáp án nhiễu",
+      blankModeTyped: "Học sinh tự gõ",
+      blankModeDropdown: "Học sinh chọn từ danh sách ({count} lựa chọn)",
+      blankPartial: "Tính điểm cho từng chỗ trống đúng",
+      blankPartialHint:
+        "Bật: Mỗi chỗ trống đúng được điểm lẻ của chỗ đó. Tắt: Phải đúng tất cả chỗ trống mới có điểm.",
+      blankDistractorDuplicate:
+        "Đáp án nhiễu không được trùng nội dung với đáp án đúng, biến thể, hoặc với nhau.",
       blanksMatch: "{count} chỗ trống đã khớp với đề bài",
       pairsLabel: "Thiết lập cặp nối",
       pairsHint:
