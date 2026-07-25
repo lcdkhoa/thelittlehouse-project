@@ -63,6 +63,7 @@ import type { ChartData } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { splitOutsideMath } from "@/lib/math-answer";
 import { duplicateRightTexts, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
+import { AUDIO_MAX_PLAYS_LIMIT, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
 import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
 import ChartQuestionFields, {
   chartDraftIssues,
@@ -160,6 +161,10 @@ type Question = {
   // MATCHING distractors: answers belonging to no pair, so there are more answers
   // than rows (APTIS Multiple Matching, D-249). Text only — no media.
   extraRights: string[];
+  // How many times a learner may start playing this question's audio (D-250).
+  // 0 = unlimited. Applies to EVERY type — a choice question with an audio prompt
+  // is the main use case — so it lives outside the MATCHING-only fields.
+  audioMaxPlays: number;
   // How the learner answers a MATCHING question: dot-to-dot or one select per row.
   matchStyle: MatchStyle;
   // Interactive chart config incl. the answer key (CHART type, D-141).
@@ -212,6 +217,7 @@ const baseQuestionFields = () => ({
   matchPartial: true,
   extraRights: [] as string[],
   matchStyle: "connect" as MatchStyle,
+  audioMaxPlays: 0,
   chart: emptyChartData(),
   classification: emptyClassification(),
 });
@@ -264,6 +270,7 @@ type WireQuestion = {
     matchPartial?: boolean;
     extraRights?: string[];
     matchStyle?: MatchStyle;
+    audioMaxPlays?: number;
     chart?: unknown;
     classification?: {
       categories: { id: string; label: string }[];
@@ -308,6 +315,7 @@ function mapWireQuestion(q: WireQuestion): Question {
     matchPartial: q.data?.matchPartial ?? true,
     extraRights: q.data?.extraRights ?? [],
     matchStyle: resolveMatchStyle(q.data?.matchStyle),
+    audioMaxPlays: resolveAudioMaxPlays(q.data),
     chart: q.data?.chart ? normalizeChartData(q.data.chart) : emptyChartData(),
     classification: q.data?.classification
       ? {
@@ -349,7 +357,7 @@ function serializeChild(c: Question) {
           mediaKind: o.media?.kind ?? null,
         }))
       : [],
-    data:
+    data: withAudioBudget(
       c.type === "FILL_BLANK"
         ? { blanks: serializeBlanks(c.blanks) }
         : c.type === "MATCHING"
@@ -357,7 +365,20 @@ function serializeChild(c: Question) {
           : c.type === "CLASSIFICATION"
             ? { classification: serializeClassification(c.classification) }
             : undefined,
+      c.audioMaxPlays,
+    ),
   };
+}
+
+/**
+ * Fold `audioMaxPlays` into a question's `data` regardless of type (D-250) — an
+ * audio prompt on a plain choice question is the main use case, and choice types
+ * otherwise have no `data` at all. Omitted entirely at 0, so a question with no
+ * limit stores exactly what it stored before this feature existed.
+ */
+function withAudioBudget<T extends object | undefined>(data: T, audioMaxPlays: number) {
+  if (audioMaxPlays <= 0) return data;
+  return { ...(data ?? {}), audioMaxPlays };
 }
 
 /**
@@ -721,6 +742,33 @@ const QuestionEditorItem = memo(
               onRemove={() => updateQuestion(qi, { media: null })}
               t={t}
             />
+            {/* Play budget for an audio prompt (D-250). Only meaningful for AUDIO,
+                so it appears with the attachment and disappears with it. */}
+            {q.media?.kind === "AUDIO" ? (
+              <Stack direction="row" sx={{ alignItems: "center", gap: 1, mt: 1 }}>
+                <ModernTextField
+                  label={t("teach.quiz.audioMaxPlays")}
+                  type="number"
+                  size="small"
+                  value={q.audioMaxPlays}
+                  onChange={(e) =>
+                    updateQuestion(qi, {
+                      audioMaxPlays: Math.max(
+                        0,
+                        Math.min(AUDIO_MAX_PLAYS_LIMIT, Number(e.target.value) || 0),
+                      ),
+                    })
+                  }
+                  sx={{ width: 170 }}
+                />
+                <ModernHelpTooltip
+                  title={t("teach.quiz.audioMaxPlaysHint")}
+                  variant="info"
+                  bare
+                  ariaLabel={t("teach.quiz.audioMaxPlays")}
+                />
+              </Stack>
+            ) : null}
           </Box>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
             <ModernTextField
@@ -2592,6 +2640,9 @@ function QuizEditor({
         if (!mediaEq(q1.options[j].media, q2.options[j].media)) return true;
       }
 
+      // Type-independent: an audio prompt can hang off any type (D-250).
+      if (q1.audioMaxPlays !== q2.audioMaxPlays) return true;
+
       if (q1.type === "FILL_BLANK") {
         if (q1.blanks.length !== q2.blanks.length) return true;
         for (let j = 0; j < q1.blanks.length; j++) {
@@ -2821,6 +2872,8 @@ function QuizEditor({
             // imported question never carries distractors (D-249).
             extraRights: [],
             matchStyle: "connect" as MatchStyle,
+            // Importers never carry a play budget; the teacher sets it afterwards.
+            audioMaxPlays: 0,
             chart: emptyChartData(),
             classification: emptyClassification(),
             group: emptyGroup(),
@@ -3103,7 +3156,7 @@ function QuizEditor({
                     mediaUrl: o.media?.url ?? null,
                     mediaKind: o.media?.kind ?? null,
                   })),
-            data:
+            data: withAudioBudget(
               q.type === "FILL_BLANK"
                 ? { blanks: serializeBlanks(q.blanks) }
                 : q.type === "MATCHING"
@@ -3120,6 +3173,8 @@ function QuizEditor({
                             },
                           }
                         : undefined,
+              q.audioMaxPlays,
+            ),
           })),
         }),
       });
