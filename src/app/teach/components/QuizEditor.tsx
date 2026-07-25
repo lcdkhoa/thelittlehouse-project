@@ -1263,6 +1263,11 @@ function childValid(c: Question): boolean {
       c.pairs.length >= 2 && c.pairs.every((p) => p.left.trim() !== "" && p.right.trim() !== "")
     );
   if (c.type === "CLASSIFICATION") return classificationValid(c.classification);
+  // Same rules as the top-level ORDERING branch in save(). Needed for the same reason:
+  // without it an ORDERING child hit the choice fallback below, whose empty-option check
+  // can never pass for this type, so the GROUP could never be saved.
+  if (c.type === "ORDERING")
+    return c.ordering.items.length >= 2 && duplicateItemTexts(c.ordering.items).length === 0;
   return (
     c.options.length >= 2 &&
     c.options.every((o) => o.text.trim() !== "") &&
@@ -1297,6 +1302,10 @@ function hasQuestionContent(q: Question): boolean {
   ) {
     return true;
   }
+  // An ORDERING question's content lives entirely in its sentences, so a teacher who left
+  // the prompt empty would otherwise be told the builder is empty — and the "Replace
+  // questions?" confirm before a docx/JSON import would be skipped, wiping their work.
+  if (q.ordering.items.length > 0) return true;
   if (q.group.stimulus.trim() !== "") return true;
   if (q.group.children.some((c) => hasQuestionContent(c))) return true;
   return false;
@@ -2646,7 +2655,10 @@ function GroupFields({
                   value={child.type}
                   onChange={(e) => {
                     const newType = e.target.value;
-                    if (newType === "CLASSIFICATION" && !canClassify) {
+                    // ORDERING shares the classification entitlement (D-254), so it shares
+                    // the guard. Without it a free-tier teacher could pick the type here and
+                    // only discover the gate as a 403 on save.
+                    if ((newType === "CLASSIFICATION" || newType === "ORDERING") && !canClassify) {
                       onLockedClassify();
                       return;
                     }
@@ -2657,7 +2669,7 @@ function GroupFields({
                 >
                   {GROUP_CHILD_TYPES.map((type) => (
                     <MenuItem key={type} value={type}>
-                      {type === "CLASSIFICATION" && !canClassify ? (
+                      {(type === "CLASSIFICATION" || type === "ORDERING") && !canClassify ? (
                         <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
                           <LockIcon size={15} sx={{ color: "warning.main" }} />
                           {t(`teach.quiz.types.${type}`)}
@@ -3590,6 +3602,24 @@ function QuizEditor({
         } else if (q.type === "CLASSIFICATION") {
           if (!classificationValid(q.classification)) {
             valErrors[`q_${qi}_classification`] = t("teach.quiz.classification.invalid");
+          }
+        } else if (q.type === "ORDERING") {
+          // Mirrors orderingDataSchema (validation.ts): ≥2 sentences, none colliding under
+          // answerMatches. Items reach here already trimmed and non-empty via
+          // splitOrderingLines, so those two rules are the whole contract.
+          //
+          // This branch is what makes the type saveable at all. Without it an ORDERING
+          // question fell through to the choice branch below, which flagged the two
+          // empty-text options every draft carries from baseQuestionFields — errors keyed
+          // `option_*`, which the ORDERING fields block never renders. The teacher got
+          // "save failed, check the fields marked red" with nothing marked red anywhere.
+          const dupes = duplicateItemTexts(q.ordering.items);
+          if (q.ordering.items.length < 2) {
+            valErrors[`q_${qi}_ordering`] = t("teach.quiz.ordering.minItemsError");
+          } else if (dupes.length) {
+            valErrors[`q_${qi}_ordering`] = t("teach.quiz.ordering.duplicateError", {
+              items: dupes.join(", "),
+            });
           }
         } else if (q.type === "GROUP") {
           if (q.group.children.length < 1) {
