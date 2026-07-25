@@ -10,6 +10,7 @@ import {
   adminSetTierSchema,
   adminUpdateUserSchema,
   assignmentSchema,
+  audioPlaysQuerySchema,
   bankListQuerySchema,
   bankQuestionCreateSchema,
   bankQuestionUpdateSchema,
@@ -318,9 +319,9 @@ describe("quizSchema — question type rules", () => {
     ).toBe(false);
   });
   it("rejects a FILL_BLANK question with no blanks at all", () => {
-    expect(ok(quizSchema, { questions: [{ prompt: "The <1>.", type: "FILL_BLANK", data: {} }] })).toBe(
-      false,
-    );
+    expect(
+      ok(quizSchema, { questions: [{ prompt: "The <1>.", type: "FILL_BLANK", data: {} }] }),
+    ).toBe(false);
   });
   it("rejects a GROUP whose FILL_BLANK child has no blanks", () => {
     expect(
@@ -715,7 +716,9 @@ describe("questionsUseMedia / questionsUseChart", () => {
     expect(questionsUseMedia([{ data: { pairs: [{ leftMedia: {} }] } }])).toBe(true);
     expect(questionsUseMedia([{ data: { pairs: [{ rightMedia: {} }] } }])).toBe(true);
     expect(
-      questionsUseMedia([{ data: { classification: { cards: [{ mediaUrl: "https://x/c.png" }] } } }]),
+      questionsUseMedia([
+        { data: { classification: { cards: [{ mediaUrl: "https://x/c.png" }] } } },
+      ]),
     ).toBe(true);
     expect(questionsUseMedia([{ options: [{ text: "a" } as never] }])).toBe(false);
   });
@@ -1392,5 +1395,42 @@ describe("audio validation (D-192)", () => {
     expect(ok(lessonCreateSchema, { title: "x", type: "AUDIO", audioUrl: "not-a-url" })).toBe(
       false,
     );
+  });
+});
+
+describe("questionDataSchema — audio transcript (D-251)", () => {
+  it("accepts a transcript override and an explicit reveal", () => {
+    const parsed = questionDataSchema.parse({
+      audioTranscript: "Woman: Good morning.",
+      audioTranscriptReveal: "always",
+    });
+    expect(parsed?.audioTranscript).toBe("Woman: Good morning.");
+    expect(parsed?.audioTranscriptReveal).toBe("always");
+  });
+
+  it("accepts data with neither field (every pre-existing question)", () => {
+    expect(ok(questionDataSchema, { audioMaxPlays: 3 })).toBe(true);
+  });
+
+  it("rejects an unknown reveal value", () => {
+    expect(ok(questionDataSchema, { audioTranscriptReveal: "on_correct" })).toBe(false);
+  });
+
+  it("rejects a transcript past the shared ceiling", () => {
+    expect(ok(questionDataSchema, { audioTranscript: "x".repeat(20001) })).toBe(false);
+  });
+});
+
+describe("audioPlaysQuerySchema", () => {
+  it("parses a well-formed query", () => {
+    expect(audioPlaysQuerySchema.parse({ userId: "u1", lessonId: "l1" })).toEqual({
+      userId: "u1",
+      lessonId: "l1",
+    });
+  });
+
+  it("rejects a missing or empty userId/lessonId", () => {
+    expect(ok(audioPlaysQuerySchema, { lessonId: "l1" })).toBe(false);
+    expect(ok(audioPlaysQuerySchema, { userId: "", lessonId: "l1" })).toBe(false);
   });
 });

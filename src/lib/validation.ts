@@ -3,6 +3,7 @@ import { THEME_IDS } from "@/themes/registry";
 import { CHART_KINDS } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { duplicateRightTexts } from "@/lib/matching-question";
+import { TRANSCRIPT_MAX_LEN, TRANSCRIPT_REVEALS } from "@/lib/audio-transcript";
 import { AUDIO_MAX_PLAYS_LIMIT } from "@/lib/quiz-audio-plays";
 import { proctorReportSchema, questionTimesSchema } from "@/lib/quiz-proctor";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
@@ -361,6 +362,12 @@ const matchStyleField = z.enum(["connect", "dropdown"]);
 // audio prompt is the main use case — so it lives beside the per-type payloads
 // rather than inside one type's branch.
 const audioMaxPlaysField = z.number().int().min(0).max(AUDIO_MAX_PLAYS_LIMIT);
+// Transcript of a question's audio prompt (D-251). Free on every plan. The text
+// normally lives on the MediaAsset; this is the per-usage override. `reveal`
+// defaults to after_submit at READ time (resolveReveal) rather than here, so an
+// omitted key and an old question behave identically.
+const audioTranscriptField = z.string().trim().max(TRANSCRIPT_MAX_LEN);
+const audioTranscriptRevealField = z.enum(TRANSCRIPT_REVEALS);
 
 /**
  * Rule dùng chung cho cả 3 nhánh refine của MATCHING (question / GROUP child /
@@ -446,6 +453,8 @@ const leafChildSchema = z
         extraRights: extraRightsField.optional(),
         matchStyle: matchStyleField.optional(),
         audioMaxPlays: audioMaxPlaysField.optional(),
+        audioTranscript: audioTranscriptField.optional(),
+        audioTranscriptReveal: audioTranscriptRevealField.optional(),
         classification: classificationDataSchema.optional(),
       })
       .optional(),
@@ -498,6 +507,8 @@ export const questionDataSchema = z
     extraRights: extraRightsField.optional(),
     matchStyle: matchStyleField.optional(),
     audioMaxPlays: audioMaxPlaysField.optional(),
+    audioTranscript: audioTranscriptField.optional(),
+    audioTranscriptReveal: audioTranscriptRevealField.optional(),
     chart: chartDataSchema.optional(),
     classification: classificationDataSchema.optional(),
     group: groupDataSchema.optional(),
@@ -1277,4 +1288,12 @@ export const certRevokeRequestSchema = z.object({
 
 export const certRevokeResolveSchema = z.object({
   action: z.enum(["approve", "reject"]),
+});
+
+// Query for GET /api/courses/[id]/audio-plays (D-251): one learner × one lesson.
+// Deliberately narrow — this route returns per-play timestamps, so it is never a
+// bulk export.
+export const audioPlaysQuerySchema = z.object({
+  userId: z.string().min(1),
+  lessonId: z.string().min(1),
 });
