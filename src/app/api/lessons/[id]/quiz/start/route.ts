@@ -10,6 +10,7 @@ import { RateLimitError } from "@/lib/rate-limit";
 import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { stripGroup, type GroupData } from "@/lib/group-question";
+import { stripOrdering, type OrderingData } from "@/lib/ordering-question";
 import { containsMath } from "@/lib/math-answer";
 import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
@@ -220,6 +221,16 @@ export async function POST(req: NextRequest, { params }: Params) {
           ...base,
           options: [],
           data: d.classification ? { classification: stripClassification(d.classification) } : null,
+        };
+      }
+      if (q.type === "ORDERING") {
+        // Stripping IS shuffling here: the authored order is the whole answer key. This is
+        // the SECOND serve path — missing it would leak the key for every pooled/timed exam.
+        const d = (q.data ?? {}) as { ordering?: OrderingData };
+        return {
+          ...base,
+          options: [],
+          data: d.ordering ? { ordering: stripOrdering(d.ordering) } : null,
         };
       }
       if (q.type === "GROUP") {

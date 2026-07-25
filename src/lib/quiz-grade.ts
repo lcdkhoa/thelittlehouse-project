@@ -1,7 +1,8 @@
 import { gradeChart, type ChartData, type ChartKind } from "@/lib/chart-question";
 import { gradeClassification, type ClassificationData } from "@/lib/classification-question";
 import { gradeGroup, groupAnswerKey, type GroupData, type LeafResult } from "@/lib/group-question";
-import { gradeFillBlank, gradeMatchingPairs } from "@/lib/quiz-grade-core";
+import { type OrderingData } from "@/lib/ordering-question";
+import { gradeFillBlank, gradeMatchingPairs, gradeOrdering } from "@/lib/quiz-grade-core";
 
 /**
  * Pure per-question grading, shared by `/quiz/submit` (grades the whole quiz and
@@ -49,6 +50,8 @@ export interface QuestionGrade {
     categories: { id: string; label: string }[];
     cards: { id: string; categoryId: string }[];
   };
+  /** ORDERING answer key: the texts in correct order (slot 1 first). */
+  correctOrdering?: string[];
   group?: { children: LeafResult[] };
   explanation?: string | null;
 }
@@ -79,6 +82,7 @@ export function gradeQuestion(
     matchPartial?: boolean;
     chart?: ChartData;
     classification?: ClassificationData;
+    ordering?: OrderingData;
     group?: GroupData;
   };
 
@@ -156,6 +160,23 @@ export function gradeQuestion(
     };
   }
 
+  // Ordering (D-254): answers[qid][i] is the TEXT the learner placed in slot i.
+  // Slot-based grading by ABSOLUTE position; partial credit per teacher config.
+  if (q.type === "ORDERING" && data.ordering) {
+    const items = data.ordering.items;
+    const { correct, earned } = gradeOrdering(items, given, data.ordering.partialCredit, q.points);
+    return {
+      questionId: q.id,
+      correct,
+      earned,
+      points: q.points,
+      correctOptionIds: [],
+      // Answer key for the review reveal: the texts in correct order (D-216).
+      correctOrdering: items,
+      explanation: q.explanation,
+    };
+  }
+
   // Group (D-175): a composite of heterogeneous children. Each child's answers
   // live under the composite wire key "<qid>::<childId>"; grade per-child and
   // sum. q.points was stored as Σ child points (see the quiz PUT route), so the
@@ -173,7 +194,7 @@ export function gradeQuestion(
     };
   }
 
-  // A CHART/CLASSIFICATION/GROUP question that reached here is missing its
+  // A CHART/CLASSIFICATION/ORDERING/GROUP question that reached here is missing its
   // required `data` payload (save-time zod validation normally prevents this —
   // see quizQuestionSchema — but corrupted rows, direct DB edits, or a write
   // path that bypasses that schema could still produce one). Falling through to
