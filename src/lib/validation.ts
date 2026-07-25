@@ -2,6 +2,7 @@ import { z } from "zod";
 import { THEME_IDS } from "@/themes/registry";
 import { CHART_KINDS } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
+import { duplicateRightTexts } from "@/lib/matching-question";
 import { proctorReportSchema, questionTimesSchema } from "@/lib/quiz-proctor";
 import { COURSE_ACCENT_KEYS } from "@/configs/course-accents";
 import { ADMIN_AUDIT_ACTIONS } from "@/configs/admin-audit-actions";
@@ -350,6 +351,28 @@ const pairsField = z.array(
     rightMedia: pairMediaSchema,
   }),
 );
+// Đáp án dư (distractor) cho MATCHING: nhiều đáp án hơn số cặp (D-249). Chỉ text —
+// media chỉ tồn tại trên cột phải của một cặp.
+const extraRightsField = z.array(z.string().trim().min(1)).max(20);
+const matchStyleField = z.enum(["connect", "dropdown"]);
+
+/**
+ * Rule dùng chung cho cả 3 nhánh refine của MATCHING (question / GROUP child /
+ * restore): đáp án dư không được trùng nội dung với đáp án đúng hay với nhau —
+ * vì đáp án khớp theo TEXT, trùng nghĩa là distractor thành đáp án đúng (D-249).
+ */
+function refineExtraRights(
+  data: { pairs?: { right: string }[]; extraRights?: string[] } | undefined,
+  ctx: z.RefinementCtx,
+) {
+  const dupes = duplicateRightTexts(data?.pairs ?? [], data?.extraRights);
+  if (dupes.length)
+    ctx.addIssue({
+      code: "custom",
+      message: `duplicate answer text (trùng đáp án): ${dupes.join(", ")}`,
+      path: ["data", "extraRights"],
+    });
+}
 
 // ── CLASSIFICATION (drag-and-drop into bins, D-175) ──
 // Whole config lives in data.classification: categories + cards + the answer key
@@ -414,6 +437,8 @@ const leafChildSchema = z
         blanks: blanksField.optional(),
         pairs: pairsField.optional(),
         matchPartial: z.boolean().optional(),
+        extraRights: extraRightsField.optional(),
+        matchStyle: matchStyleField.optional(),
         classification: classificationDataSchema.optional(),
       })
       .optional(),
@@ -439,6 +464,7 @@ const leafChildSchema = z
           message: "at least 2 pairs required",
           path: ["data", "pairs"],
         });
+      refineExtraRights(child.data, ctx);
     } else if (child.type === "CLASSIFICATION") {
       if (!child.data?.classification)
         ctx.addIssue({
@@ -462,6 +488,8 @@ export const questionDataSchema = z
     blanks: blanksField.optional(),
     pairs: pairsField.optional(),
     matchPartial: z.boolean().optional(),
+    extraRights: extraRightsField.optional(),
+    matchStyle: matchStyleField.optional(),
     chart: chartDataSchema.optional(),
     classification: classificationDataSchema.optional(),
     group: groupDataSchema.optional(),
@@ -510,6 +538,7 @@ const quizQuestionSchema = z
           message: "at least 2 pairs required",
           path: ["data", "pairs"],
         });
+      refineExtraRights(q.data, ctx);
     } else if (q.type === "CHART") {
       if (!q.data?.chart)
         ctx.addIssue({
@@ -663,7 +692,8 @@ const bankQuestionRefine = (
   const data = q.data as
     | {
         blanks?: unknown[];
-        pairs?: unknown[];
+        pairs?: { right: string }[];
+        extraRights?: string[];
         chart?: unknown;
         classification?: unknown;
         group?: { children?: unknown[] };
@@ -683,6 +713,7 @@ const bankQuestionRefine = (
         message: "at least 2 pairs required",
         path: ["data", "pairs"],
       });
+    refineExtraRights(data, ctx);
   } else if (q.type === "CHART") {
     if (!data?.chart)
       ctx.addIssue({ code: "custom", message: "chart config required", path: ["data", "chart"] });
