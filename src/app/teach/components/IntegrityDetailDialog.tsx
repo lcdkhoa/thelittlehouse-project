@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Box, Divider, Stack, Typography } from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernChip from "@/components/ModernChip";
@@ -14,6 +15,21 @@ const TONE: Record<RiskLevel, "success" | "warning" | "error"> = {
   high: "error",
 };
 
+/** One budget row: an exam attempt, or the question's lifetime when attemptKey is "". */
+type AudioPlayEntry = {
+  attemptKey: string;
+  plays: number;
+  exceeded: boolean;
+  playedAt: string[];
+};
+type AudioPlayQuestion = {
+  questionId: string;
+  prompt: string;
+  sortOrder: number;
+  maxPlays: number;
+  entries: AudioPlayEntry[];
+};
+
 /** "1p 20s" / "45s" — durations here are short, so minutes+seconds is enough. */
 export function fmtDuration(ms: number): string {
   const total = Math.round(ms / 1000);
@@ -23,9 +39,15 @@ export function fmtDuration(ms: number): string {
 }
 
 /**
- * The proctoring report for one learner's latest attempt (D-182).
+ * Detail of one learner's attempt at one graded item: the proctoring report
+ * (D-182) and/or their audio listening history (D-251).
  *
- * The disclaimer is not decoration: a teacher acting on this must know it is a
+ * Despite the name it is no longer proctoring-only — a play budget works on every
+ * course, while `integrity` exists only under `CourseProctorConfig`, so the dialog
+ * must open for a listening report alone. The proctoring pieces (risk chip, away
+ * counters, away timeline, disclaimer) stay conditional on an actual report.
+ *
+ * The disclaimer is not decoration: a teacher acting on it must know it is a
  * signal, not proof — a second device leaves no trace here at all.
  */
 export default function IntegrityDetailDialog({
@@ -34,18 +56,58 @@ export default function IntegrityDetailDialog({
   studentName,
   quizTitle,
   cell,
+  courseId,
+  userId,
+  lessonId,
 }: {
   open: boolean;
   onClose: () => void;
   studentName: string;
   quizTitle: string;
   cell: GradebookCell | null;
+  courseId?: string;
+  userId?: string | null;
+  lessonId?: string | null;
 }) {
   const { t, locale } = useTranslation();
   const report = cell?.integrity ?? null;
-  if (!report) return null;
+  const hasListen = (cell?.audio?.limited ?? 0) > 0;
+
+  const [listen, setListen] = useState<AudioPlayQuestion[] | null>(null);
+  const [listenError, setListenError] = useState(false);
+
+  // Lazy: the timeline is only fetched once the teacher actually opens a cell that
+  // has a budgeted audio question — it is deliberately absent from the gradebook
+  // payload (thousands of timestamps for the sake of one chip).
+  useEffect(() => {
+    if (!open || !hasListen || !courseId || !userId || !lessonId) return;
+    let cancelled = false;
+    setListen(null);
+    setListenError(false);
+    void (async () => {
+      try {
+        const res = await fetch(
+          `/api/courses/${courseId}/audio-plays?userId=${encodeURIComponent(userId)}&lessonId=${encodeURIComponent(lessonId)}`,
+        );
+        const body = await res.json();
+        if (cancelled) return;
+        if (!res.ok || !body.success) setListenError(true);
+        else setListen(body.data.questions as AudioPlayQuestion[]);
+      } catch {
+        if (!cancelled) setListenError(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, hasListen, courseId, userId, lessonId]);
+
+  // Nothing to show at all — neither a proctoring report nor a listening budget.
+  if (!report && !hasListen) return null;
 
   const times = Object.entries(cell?.questionTimes ?? {});
+  const fmtTime = (iso: string) =>
+    new Date(iso).toLocaleTimeString(locale === "vi" ? "vi-VN" : "en-US");
 
   return (
     <ModernDialog
@@ -53,66 +115,72 @@ export default function IntegrityDetailDialog({
       onClose={onClose}
       showClose
       maxWidth="sm"
-      title={`${t("teach.gradebook.integrity.title")} — ${studentName}`}
+      title={`${t("teach.gradebook.detailTitle")} — ${studentName}`}
     >
       <Stack spacing={2}>
         <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
           <Typography variant="body2" color="text.secondary">
             {quizTitle}
           </Typography>
-          <ModernChip
-            tone={TONE[report.risk]}
-            label={t(`teach.gradebook.integrity.${report.risk}`)}
-          />
+          {report ? (
+            <ModernChip
+              tone={TONE[report.risk]}
+              label={t(`teach.gradebook.integrity.${report.risk}`)}
+            />
+          ) : null}
         </Stack>
 
-        <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
-          <ModernChip
-            tone="neutral"
-            label={t("teach.gradebook.integrity.away", {
-              count: report.awayCount,
-              duration: fmtDuration(report.awayTotalMs),
-            })}
-          />
-          <ModernChip
-            tone="neutral"
-            label={t("teach.gradebook.integrity.pledges", { count: report.pledgeCount })}
-          />
-          <ModernChip
-            tone="neutral"
-            label={t("teach.gradebook.integrity.copies", { count: report.copyCount })}
-          />
-        </Stack>
-
-        <Divider />
-
-        <Box>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-            {t("teach.gradebook.integrity.timeline")}
-          </Typography>
-          {report.awayEvents.length === 0 ? (
-            <Typography variant="body2" color="text.disabled">
-              {t("teach.gradebook.integrity.noEvents")}
-            </Typography>
-          ) : (
-            <Stack spacing={0.5}>
-              {report.awayEvents.map((e, i) => (
-                <Stack
-                  key={`${e.at}-${i}`}
-                  direction="row"
-                  sx={{ justifyContent: "space-between", gap: 2 }}
-                >
-                  <Typography variant="body2" color="text.secondary">
-                    {new Date(e.at).toLocaleTimeString(locale === "vi" ? "vi-VN" : "en-US")}
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {fmtDuration(e.ms)}
-                  </Typography>
-                </Stack>
-              ))}
+        {report ? (
+          <>
+            <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap" }}>
+              <ModernChip
+                tone="neutral"
+                label={t("teach.gradebook.integrity.away", {
+                  count: report.awayCount,
+                  duration: fmtDuration(report.awayTotalMs),
+                })}
+              />
+              <ModernChip
+                tone="neutral"
+                label={t("teach.gradebook.integrity.pledges", { count: report.pledgeCount })}
+              />
+              <ModernChip
+                tone="neutral"
+                label={t("teach.gradebook.integrity.copies", { count: report.copyCount })}
+              />
             </Stack>
-          )}
-        </Box>
+
+            <Divider />
+
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                {t("teach.gradebook.integrity.timeline")}
+              </Typography>
+              {report.awayEvents.length === 0 ? (
+                <Typography variant="body2" color="text.disabled">
+                  {t("teach.gradebook.integrity.noEvents")}
+                </Typography>
+              ) : (
+                <Stack spacing={0.5}>
+                  {report.awayEvents.map((e, i) => (
+                    <Stack
+                      key={`${e.at}-${i}`}
+                      direction="row"
+                      sx={{ justifyContent: "space-between", gap: 2 }}
+                    >
+                      <Typography variant="body2" color="text.secondary">
+                        {fmtTime(e.at)}
+                      </Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {fmtDuration(e.ms)}
+                      </Typography>
+                    </Stack>
+                  ))}
+                </Stack>
+              )}
+            </Box>
+          </>
+        ) : null}
 
         {times.length > 0 ? (
           <>
@@ -137,7 +205,94 @@ export default function IntegrityDetailDialog({
           </>
         ) : null}
 
-        <ModernAlert severity="info">{t("teach.gradebook.integrity.disclaimer")}</ModernAlert>
+        {hasListen ? (
+          <>
+            <Divider />
+            <Box>
+              <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                {t("teach.gradebook.listen.title")}
+              </Typography>
+              {listenError ? (
+                <Typography variant="body2" color="error.main">
+                  {t("teach.gradebook.listen.loadError")}
+                </Typography>
+              ) : listen === null ? (
+                <Typography variant="body2" color="text.disabled">
+                  {t("teach.gradebook.listen.loading")}
+                </Typography>
+              ) : listen.length === 0 ? (
+                <Typography variant="body2" color="text.disabled">
+                  {t("teach.gradebook.listen.empty")}
+                </Typography>
+              ) : (
+                <Stack spacing={1.5}>
+                  {listen.map((q, i) => (
+                    <Box key={q.questionId}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {t("teach.gradebook.listen.question", { index: i + 1 })}
+                      </Typography>
+                      {q.entries.length === 0 ? (
+                        <Typography variant="caption" color="text.disabled">
+                          {t("teach.gradebook.listen.empty")}
+                        </Typography>
+                      ) : (
+                        q.entries.map((e) => (
+                          <Box key={`${q.questionId}-${e.attemptKey}`} sx={{ mt: 0.5 }}>
+                            <Stack
+                              direction="row"
+                              sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}
+                            >
+                              <Typography
+                                variant="body2"
+                                sx={{
+                                  fontWeight: 700,
+                                  color: e.exceeded ? "warning.main" : undefined,
+                                }}
+                              >
+                                {t("teach.gradebook.listen.plays", {
+                                  plays: e.plays,
+                                  max: q.maxPlays,
+                                })}
+                              </Typography>
+                              {/* An empty attemptKey means the counter spans the
+                                  question's LIFETIME, not one sitting (D-250) —
+                                  saying so stops a teacher misreading the number. */}
+                              <Typography variant="caption" color="text.secondary">
+                                {e.attemptKey
+                                  ? t("teach.gradebook.listen.attemptScope")
+                                  : t("teach.gradebook.listen.lifetimeScope")}
+                              </Typography>
+                            </Stack>
+                            {e.playedAt.length === 0 ? (
+                              <Typography variant="caption" color="text.disabled">
+                                {t("teach.gradebook.listen.noTimeline")}
+                              </Typography>
+                            ) : (
+                              <Typography variant="caption" color="text.secondary">
+                                {e.playedAt.map(fmtTime).join(" · ")}
+                              </Typography>
+                            )}
+                          </Box>
+                        ))
+                      )}
+                    </Box>
+                  ))}
+                </Stack>
+              )}
+              {cell?.audio?.exceeded ? (
+                <Typography variant="caption" color="warning.main" sx={{ display: "block", mt: 1 }}>
+                  {t("teach.gradebook.listen.exceeded")}
+                </Typography>
+              ) : null}
+            </Box>
+          </>
+        ) : null}
+
+        {/* The disclaimer is about PROCTORING signals — it must not appear on a
+            listen-only dialog, where nothing is being inferred about behaviour. */}
+        {report ? (
+          <ModernAlert severity="info">{t("teach.gradebook.integrity.disclaimer")}</ModernAlert>
+        ) : null}
       </Stack>
     </ModernDialog>
   );
