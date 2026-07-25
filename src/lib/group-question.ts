@@ -31,7 +31,12 @@ import {
 import { containsMath } from "@/lib/math-answer";
 import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
-import { gradeFillBlank, gradeMatchingPairs } from "@/lib/quiz-grade-core";
+import {
+  stripOrdering,
+  type OrderingData,
+  type PublicOrderingData,
+} from "@/lib/ordering-question";
+import { gradeFillBlank, gradeMatchingPairs, gradeOrdering } from "@/lib/quiz-grade-core";
 
 /** Child (leaf) types allowed inside a GROUP. */
 export const GROUP_CHILD_TYPES = [
@@ -83,6 +88,7 @@ export interface LeafData {
   extraRights?: string[];
   matchStyle?: MatchStyle;
   classification?: ClassificationData;
+  ordering?: OrderingData;
 }
 
 /** One sub-exercise inside a GROUP — a mini question (no in-video atSeconds). */
@@ -132,6 +138,7 @@ export interface PublicLeafPayload {
   /** How the learner answers a MATCHING child: connect dots or pick in a dropdown. */
   matchStyle?: MatchStyle;
   classification?: PublicClassificationData;
+  ordering?: PublicOrderingData;
 }
 
 export interface PublicGroupChild {
@@ -173,6 +180,10 @@ export function stripLeaf(child: GroupChild): PublicLeafPayload {
   }
   if (child.type === "CLASSIFICATION") {
     return d.classification ? { classification: stripClassification(d.classification) } : {};
+  }
+  if (child.type === "ORDERING") {
+    // Stripping IS shuffling: the authored order is the whole answer key (D-254).
+    return d.ordering ? { ordering: stripOrdering(d.ordering) } : {};
   }
   // Choice types: serve options with an index key, no isCorrect.
   return {
@@ -222,6 +233,8 @@ export interface LeafResult {
   correctBlanks?: string[][];
   correctPairs?: { left: string; right: string }[];
   correctClassification?: { cards: { id: string; categoryId: string }[] } | null;
+  /** ORDERING answer key: the texts in correct order (slot 1 first). */
+  correctOrdering?: string[] | null;
 }
 
 /** Grade one child (leaf) given its wire answers. Pure; returns points + detail. */
@@ -270,6 +283,20 @@ export function gradeLeaf(child: GroupChild, given: string[]): LeafResult {
         cards: c.cards.map((card) => ({ id: card.id, categoryId: card.categoryId })),
       },
     };
+  }
+
+  // ORDERING (D-254): `given[i]` is the TEXT placed in slot i. Same grader as a top-level
+  // ORDERING question (shared, math-aware).
+  //
+  // This branch is load-bearing beyond the feature itself: unlike `gradeQuestion`, which
+  // guards its fall-through with `!isChoiceType`, this function drops straight into the
+  // choice comparison below. An unanswered ORDERING child would hit `correctKeys === []` and
+  // `selected === []`, compare equal, and be awarded FULL points.
+  if (child.type === "ORDERING") {
+    const o = d.ordering;
+    if (!o) return { ...base, correct: false, earned: 0, correctOrdering: null };
+    const { correct, earned } = gradeOrdering(o.items, given, o.partialCredit, child.points);
+    return { ...base, correct, earned, correctOrdering: o.items };
   }
 
   // Choice types: selected index-keys must equal the correct index-key set.
