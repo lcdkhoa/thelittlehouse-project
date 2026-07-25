@@ -128,4 +128,30 @@ describe("MatchingField", () => {
 
     expect(onSet).not.toHaveBeenCalled();
   });
+
+  // D-249: the two columns no longer share one row loop, so a distractor answer
+  // (more answers than rows) actually renders and is connectable.
+  it("renders every answer even when there are more answers than rows", () => {
+    const { getByText, container } = renderField({
+      lefts: ["Speaker A", "Speaker B"],
+      rights: ["watch films", "buy groceries online", "listen to the radio"],
+      value: ["", ""],
+    });
+    expect(getByText("listen to the radio")).toBeInTheDocument();
+    expect(container.querySelectorAll("[data-dot^='L-']")).toHaveLength(2);
+    expect(container.querySelectorAll("[data-dot^='R-']")).toHaveLength(3);
+  });
+
+  it("a distractor answer can be connected (it is just a wrong answer, not a missing one)", () => {
+    const onSet = vi.fn();
+    const { container } = renderField({
+      lefts: ["Speaker A"],
+      rights: ["watch films", "listen to the radio"],
+      value: [""],
+      onSet,
+    });
+    tap(container.querySelector('[data-dot="L-0"]')!);
+    tap(container.querySelector('[data-dot="R-1"]')!);
+    expect(onSet).toHaveBeenCalledWith(0, "listen to the radio");
+  });
 });

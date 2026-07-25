@@ -2,7 +2,6 @@
 
 import { Box, Stack, Typography, alpha, useTheme } from "@mui/material";
 import {
-  Fragment,
   type PointerEvent as ReactPointerEvent,
   useCallback,
   useEffect,
@@ -301,9 +300,9 @@ export default function MatchingField({
 
   const card = (col: Side, index: number, text: string, media: Media | null) => (
     <Box
+      key={`${col}-${index}`}
       sx={{
         position: "relative",
-        height: "100%",
         border: "1px solid",
         borderColor: "divider",
         borderRadius: "12px",
@@ -345,21 +344,23 @@ export default function MatchingField({
       onPointerUp={onPointerUp}
       sx={{ position: "relative", mt: 1, touchAction: dragging.current ? "none" : "auto" }}
     >
+      {/* Two INDEPENDENT columns: the right column may hold more cards than the
+          left one (distractor answers, D-249). They used to share one row loop,
+          which silently dropped every answer past the last left-hand row. */}
       <Box
         sx={{
           display: "grid",
           gridTemplateColumns: "1fr 1fr",
           columnGap: { xs: 5, sm: 8 },
-          rowGap: 1.5,
-          alignItems: "stretch",
+          alignItems: "start",
         }}
       >
-        {lefts.map((left, i) => (
-          <Fragment key={i}>
-            {card("L", i, left, leftsMedia[i] ?? null)}
-            {card("R", i, rights[i] ?? "", rightsMedia[i] ?? null)}
-          </Fragment>
-        ))}
+        <Stack spacing={1.5}>
+          {lefts.map((left, i) => card("L", i, left, leftsMedia[i] ?? null))}
+        </Stack>
+        <Stack spacing={1.5}>
+          {rights.map((right, i) => card("R", i, right, rightsMedia[i] ?? null))}
+        </Stack>
       </Box>
 
       <Box
