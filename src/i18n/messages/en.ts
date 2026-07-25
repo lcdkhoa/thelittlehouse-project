@@ -1126,6 +1126,7 @@ export const en: Messages = {
       unansweredTrueFalseError: "Please select True or False for all sub-statements.",
       fillPlaceholder: "Type your answer",
       blankLabel: "Blank {number}",
+      blankSelect: "Select an answer",
       classifyTapHint: "Tap an answer, then tap a basket to sort it — or drag and drop.",
       classifyUnsorted: "Unsorted",
       classifyTrayEmpty: "All cards sorted",

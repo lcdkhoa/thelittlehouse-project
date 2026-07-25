@@ -1,6 +1,6 @@
 "use client";
 
-import { Box, Stack, Typography } from "@mui/material";
+import { Box, MenuItem, Select, Stack, Typography } from "@mui/material";
 import React, { Fragment } from "react";
 import ModernTextField from "@/components/ModernTextField";
 import MathAnswerField from "@/components/quiz/MathAnswerField";
@@ -52,6 +52,11 @@ export interface FillBlankProps {
   values: string[];
   /** Per blank: does its answer key carry math? → a MathLive input (D-183). */
   mathBlanks?: boolean[];
+  /**
+   * Per blank: the options to pick from, already shuffled server-side. `null` /
+   * absent ⇒ the learner types this blank (D-253). Index-aligned with `values`.
+   */
+  blankOptions?: (string[] | null)[];
   disabled: boolean;
   /** Answer key once graded (also locks the inputs). */
   correctBlanks?: CorrectBlanks;
@@ -59,15 +64,86 @@ export interface FillBlankProps {
   t: Tr;
 }
 
+/**
+ * A blank the learner PICKS instead of types (D-253): the option list arrives
+ * already shuffled from the server, so nothing here may reorder or extend it.
+ * Shared by both layouts below — one dropdown implementation, like every other
+ * per-type field in this module.
+ */
+function BlankSelect({
+  options,
+  value,
+  disabled,
+  state,
+  ariaLabel,
+  minWidth,
+  onChange,
+  t,
+}: {
+  options: string[];
+  value: string;
+  disabled: boolean;
+  state?: "correct" | "wrong";
+  ariaLabel: string;
+  minWidth: number;
+  onChange: (v: string) => void;
+  t: Tr;
+}) {
+  return (
+    <Select
+      size="small"
+      displayEmpty
+      disabled={disabled}
+      // A value the teacher has since removed would make MUI warn about an
+      // out-of-range Select value — fall back to "unanswered" (the same guard
+      // MatchingField's dropdown style uses).
+      value={options.includes(value) ? value : ""}
+      onChange={(e) => onChange(e.target.value)}
+      inputProps={{ "aria-label": ariaLabel }}
+      renderValue={(v) =>
+        v ? (
+          <MathText text={v as string} />
+        ) : (
+          <Box component="span" sx={{ color: "text.secondary" }}>
+            {t("courses.quiz.blankSelect")}
+          </Box>
+        )
+      }
+      sx={{
+        mx: 0.25,
+        minWidth,
+        font: "inherit",
+        fontWeight: state ? 600 : 400,
+        bgcolor: "background.paper",
+        color:
+          state === "correct" ? "success.main" : state === "wrong" ? "error.main" : "text.primary",
+        "& .MuiSelect-select": { py: 0.25, pl: 1 },
+        "& .MuiOutlinedInput-notchedOutline": {
+          borderColor:
+            state === "correct" ? "success.main" : state === "wrong" ? "error.main" : "divider",
+        },
+      }}
+    >
+      {options.map((opt, oi) => (
+        <MenuItem key={oi} value={opt}>
+          <MathText text={opt} />
+        </MenuItem>
+      ))}
+    </Select>
+  );
+}
+
 /** An inline fill-in blank: a small "(n)" marker + an underline input that grows
  *  with its content. Colours green/red once results are in. A blank whose answer
- *  key is a formula gets a math input instead (D-183). */
+ *  key is a formula gets a math input instead (D-183); a blank carrying options
+ *  becomes a dropdown, which wins over the math input (D-253). */
 function InlineBlank({
   n,
   value,
   disabled,
   state,
   math,
+  options,
   onChange,
   t,
 }: {
@@ -76,6 +152,7 @@ function InlineBlank({
   disabled: boolean;
   state?: "correct" | "wrong";
   math: boolean;
+  options: string[] | null;
   onChange: (v: string) => void;
   t: Tr;
 }) {
@@ -98,7 +175,18 @@ function InlineBlank({
       >
         ({n})
       </Box>
-      {math ? (
+      {options ? (
+        <BlankSelect
+          options={options}
+          value={value}
+          disabled={disabled}
+          state={state}
+          ariaLabel={t("courses.quiz.blankLabel", { number: n })}
+          minWidth={132}
+          onChange={onChange}
+          t={t}
+        />
+      ) : math ? (
         <MathAnswerField
           value={value}
           onChange={onChange}
@@ -146,6 +234,7 @@ export function FillBlankPrompt({
   prompt,
   values,
   mathBlanks,
+  blankOptions,
   disabled,
   correctBlanks,
   onSet,
@@ -167,6 +256,7 @@ export function FillBlankPrompt({
             disabled={disabled}
             state={blankState(correctBlanks, bi, value)}
             math={!!mathBlanks?.[bi]}
+            options={blankOptions?.[bi] ?? null}
             onChange={(v) => onSet(bi, v)}
             t={t}
           />
@@ -216,6 +306,7 @@ export function FillBlankStack({
   blankCount,
   values,
   mathBlanks,
+  blankOptions,
   disabled,
   correctBlanks,
   onSet,
@@ -228,12 +319,24 @@ export function FillBlankStack({
         const value = values[bi] ?? "";
         const state = blankState(correctBlanks, bi, value);
         const label = t("courses.quiz.blankLabel", { number: bi + 1 });
+        const options = blankOptions?.[bi] ?? null;
         return (
           <Stack key={bi} direction="row" sx={{ alignItems: "center", gap: 1 }}>
             <Typography variant="body2" sx={{ minWidth: labelMinWidth, color: "text.secondary" }}>
               {label}
             </Typography>
-            {mathBlanks?.[bi] ? (
+            {options ? (
+              <BlankSelect
+                options={options}
+                value={value}
+                disabled={disabled}
+                state={state}
+                ariaLabel={label}
+                minWidth={180}
+                onChange={(v) => onSet(bi, v)}
+                t={t}
+              />
+            ) : mathBlanks?.[bi] ? (
               <MathAnswerField
                 value={value}
                 onChange={(v) => onSet(bi, v)}

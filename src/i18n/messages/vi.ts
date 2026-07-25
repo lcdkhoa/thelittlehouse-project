@@ -1116,6 +1116,7 @@ export const vi = {
       unansweredTrueFalseError: "Vui lòng chọn Đúng hoặc Sai cho tất cả mệnh đề.",
       fillPlaceholder: "Nhập câu trả lời",
       blankLabel: "Ô trống {number}",
+      blankSelect: "Chọn đáp án",
       classifyTapHint:
         "Chạm vào một thẻ đáp án, sau đó chạm vào giỏ để xếp — hoặc dùng thao tác kéo-thả.",
       classifyUnsorted: "Chưa phân loại",

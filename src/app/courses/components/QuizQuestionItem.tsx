@@ -12,6 +12,7 @@ import QuizFieldMedia from "@/components/quiz/QuizFieldMedia";
 import { CheckCircleIcon, ChevronIcon, XIcon } from "@/components/icons";
 import { radius } from "@/styles/brand.config";
 import { containsMath } from "@/lib/math-answer";
+import { assembleBlankOptions, blankIsDropdown } from "@/lib/fill-blank-question";
 import { resolveMatchStyle } from "@/lib/matching-question";
 import {
   encodeChartAnswerPart,
@@ -70,11 +71,13 @@ export interface QuestionData {
   blankCount?: number;
   /** Per blank: is its answer a formula? → the learner gets a math input (D-183). */
   mathBlanks?: boolean[];
+  /** Per blank: shuffled dropdown options; `null` = typed blank (D-253). */
+  blankOptions?: (string[] | null)[];
   lefts?: string[];
   rights?: string[];
   leftsMedia?: (Media | null)[];
   rightsMedia?: (Media | null)[];
-  blanks?: { accept: string[] }[];
+  blanks?: { accept: string[]; distractors?: string[] }[];
   pairs?: { left: string; right: string; leftMedia?: Media | null; rightMedia?: Media | null }[];
   /** MATCHING distractors + answer style (D-249). Owner preview gets the raw
    *  authoring fields; a learner gets `rights` already merged + `matchStyle`. */
@@ -152,8 +155,18 @@ export const fmtPoints = (n: number) => Math.round(n * 100) / 100;
 export function normalizeData(data: QuestionData | null | undefined) {
   const blankCount = data?.blankCount ?? data?.blanks?.length ?? 0;
   // Learner shape carries the flags; owner preview derives them from the answer key.
+  // A dropdown blank needs no math keyboard, so dropdown wins (D-253) — the same
+  // rule the three serve strippers apply.
   const mathBlanks =
-    data?.mathBlanks ?? data?.blanks?.map((b) => b.accept.some(containsMath)) ?? [];
+    data?.mathBlanks ??
+    data?.blanks?.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)) ??
+    [];
+  // Learner shape carries the option list; owner preview receives the raw authoring
+  // `blanks` and must derive it here — otherwise a teacher previewing their own
+  // question sees typed inputs where a student sees dropdowns (the two-code-paths
+  // trap of D-213).
+  const blankOptions =
+    data?.blankOptions ?? data?.blanks?.map((b) => assembleBlankOptions(b)) ?? [];
   const lefts = data?.lefts ?? data?.pairs?.map((p) => p.left) ?? [];
   // Learner shape: `rights` already has the distractors merged in server-side.
   // Owner-preview shape: only the raw `pairs` + `extraRights` arrive, so merge
@@ -175,7 +188,16 @@ export function normalizeData(data: QuestionData | null | undefined) {
         ]
       : []);
   const matchStyle = resolveMatchStyle(data?.matchStyle);
-  return { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia, matchStyle };
+  return {
+    blankCount,
+    mathBlanks,
+    blankOptions,
+    lefts,
+    rights,
+    leftsMedia,
+    rightsMedia,
+    matchStyle,
+  };
 }
 
 /**
@@ -347,14 +369,23 @@ const QuizQuestionItem = React.memo(function QuizQuestionItem({
   attemptId?: string | null;
   shareToken?: string | null;
 }) {
-  const { blankCount, mathBlanks, lefts, rights, leftsMedia, rightsMedia, matchStyle } =
-    normalizeData(q.data);
+  const {
+    blankCount,
+    mathBlanks,
+    blankOptions,
+    lefts,
+    rights,
+    leftsMedia,
+    rightsMedia,
+    matchStyle,
+  } = normalizeData(q.data);
   // Fill-in-the-blank: when the prompt contains <n> markers, render the sentence
   // inline with the blanks in place (e.g. "… <1> …" → "… ⁽¹⁾____ …").
   const hasInlineBlanks = q.type === "FILL_BLANK" && hasBlankMarkers(q.prompt);
   const fillBlankProps = {
     values: selected,
     mathBlanks,
+    blankOptions,
     disabled,
     correctBlanks: r?.correctBlanks,
     onSet: (bi: number, v: string) => setIndexed(q, bi, v),

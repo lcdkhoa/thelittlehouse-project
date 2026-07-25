@@ -88,6 +88,7 @@ export default function GroupField({
         const fillBlankProps = {
           values: selected,
           mathBlanks: child.payload.mathBlanks,
+          blankOptions: child.payload.blankOptions,
           disabled: disabled || !!cr,
           correctBlanks: cr?.correctBlanks,
           onSet: setIndexed,
