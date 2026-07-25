@@ -11,6 +11,7 @@ import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { stripGroup, type GroupData } from "@/lib/group-question";
 import { containsMath } from "@/lib/math-answer";
+import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 import { attemptKeyOf, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
@@ -169,17 +170,19 @@ export async function POST(req: NextRequest, { params }: Params) {
           : {}),
       };
       if (q.type === "FILL_BLANK") {
-        const d = (q.data ?? {}) as { blanks?: { accept: string[] }[] };
+        const d = (q.data ?? {}) as { blanks?: { accept: string[]; distractors?: string[] }[] };
         const blanks = d.blanks ?? [];
         return {
           ...base,
           options: [],
           // Mirror the non-exam GET stripper: a blank whose answer key carries
           // math must be flagged so the learner gets a math input, not a plain
-          // text field (D-183/186). Reveals the answer's *shape*, never content.
+          // text field (D-183/186) — unless it is a dropdown blank, which needs
+          // no keyboard (D-253). Reveals the answer's *shape*, never content.
           data: {
             blankCount: blanks.length,
-            mathBlanks: blanks.map((b) => b.accept.some(containsMath)),
+            mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
+            blankOptions: serveBlankOptions(blanks),
           },
         };
       }

@@ -29,6 +29,7 @@ import {
   type PublicClassificationData,
 } from "@/lib/classification-question";
 import { containsMath } from "@/lib/math-answer";
+import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
 import { gradeFillBlank, gradeMatchingPairs } from "@/lib/quiz-grade-core";
 
@@ -120,6 +121,9 @@ export interface PublicLeafPayload {
   /** Per blank: does its answer key carry math? Drives the learner's math input
    *  (D-183). Only the *shape* of the answer leaks, never its content. */
   mathBlanks?: boolean[];
+  /** Per blank: its dropdown options, already shuffled server-side. `null` = the
+   *  learner types this blank (D-253). */
+  blankOptions?: (string[] | null)[];
   lefts?: string[];
   leftsMedia?: (LeafPairMedia | null)[];
   rights?: string[];
@@ -149,7 +153,9 @@ export function stripLeaf(child: GroupChild): PublicLeafPayload {
     const blanks = d.blanks ?? [];
     return {
       blankCount: blanks.length,
-      mathBlanks: blanks.map((b) => b.accept.some(containsMath)),
+      // A dropdown blank needs no math keyboard, so dropdown wins (D-253).
+      mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
+      blankOptions: serveBlankOptions(blanks),
     };
   }
   if (child.type === "MATCHING") {
