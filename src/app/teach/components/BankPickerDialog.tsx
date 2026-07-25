@@ -38,7 +38,9 @@ export interface BankQuestionFull {
     mediaKind?: string | null;
   }[];
   data?: {
-    blanks?: { accept: string[] }[];
+    /** `distractors` = the dropdown's wrong answers (D-253); copied on use. */
+    blanks?: { accept: string[]; distractors?: string[] }[];
+    blankPartial?: boolean;
     pairs?: { left: string; right: string; leftMedia?: BankMedia; rightMedia?: BankMedia }[];
     matchPartial?: boolean;
     /** MATCHING distractors + answer style (D-249). */

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { THEME_IDS } from "@/themes/registry";
 import { CHART_KINDS } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
+import { duplicateBlankOptions } from "@/lib/fill-blank-question";
 import { duplicateRightTexts } from "@/lib/matching-question";
 import { TRANSCRIPT_MAX_LEN, TRANSCRIPT_REVEALS } from "@/lib/audio-transcript";
 import { AUDIO_MAX_PLAYS_LIMIT } from "@/lib/quiz-audio-plays";
@@ -344,7 +345,18 @@ const chartDataSchema = z
 
 // Extracted field schemas (reused by the top-level question `data` and by GROUP
 // children so the two never drift).
-const blanksField = z.array(z.object({ accept: z.array(z.string().trim().min(1)).min(1) }));
+// FILL_BLANK: `distractors` are WRONG answers offered beside the correct one, so
+// the blank renders as a dropdown instead of a typed input (D-253). Per blank —
+// each gap has its own list. Absent/empty ⇒ typed input, as before.
+const blanksField = z.array(
+  z.object({
+    accept: z.array(z.string().trim().min(1)).min(1),
+    distractors: z.array(z.string().trim().min(1)).max(12).optional(),
+  }),
+);
+// Per-gap credit for FILL_BLANK (D-253). Absent ⇒ all-or-nothing, i.e. every
+// stored question keeps the score it had.
+const blankPartialField = z.boolean();
 const pairsField = z.array(
   z.object({
     left: z.string().trim().min(1),
@@ -385,6 +397,27 @@ function refineExtraRights(
       message: `duplicate answer text (trùng đáp án): ${dupes.join(", ")}`,
       path: ["data", "extraRights"],
     });
+}
+
+/**
+ * Rule shared by all three FILL_BLANK refine branches (question / GROUP child /
+ * bank-restore): a distractor may not duplicate an accepted answer or another
+ * distractor of the same blank — options are matched by TEXT, so a duplicate would
+ * turn a distractor into a correct answer (D-253).
+ */
+function refineBlankDistractors(
+  data: { blanks?: { accept: string[]; distractors?: string[] }[] } | undefined,
+  ctx: z.RefinementCtx,
+) {
+  (data?.blanks ?? []).forEach((blank, i) => {
+    const dupes = duplicateBlankOptions(blank);
+    if (dupes.length)
+      ctx.addIssue({
+        code: "custom",
+        message: `duplicate answer text (trùng đáp án): ${dupes.join(", ")}`,
+        path: ["data", "blanks", i, "distractors"],
+      });
+  });
 }
 
 // ── CLASSIFICATION (drag-and-drop into bins, D-175) ──
@@ -448,6 +481,7 @@ const leafChildSchema = z
     data: z
       .object({
         blanks: blanksField.optional(),
+        blankPartial: blankPartialField.optional(),
         pairs: pairsField.optional(),
         matchPartial: z.boolean().optional(),
         extraRights: extraRightsField.optional(),
@@ -473,6 +507,7 @@ const leafChildSchema = z
           message: "prompt must contain markers <1>..<n> matching the blanks, each once",
           path: ["prompt"],
         });
+      refineBlankDistractors(child.data, ctx);
     } else if (child.type === "MATCHING") {
       if (!child.data?.pairs || child.data.pairs.length < 2)
         ctx.addIssue({
@@ -502,6 +537,7 @@ const groupDataSchema = z.object({
 export const questionDataSchema = z
   .object({
     blanks: blanksField.optional(),
+    blankPartial: blankPartialField.optional(),
     pairs: pairsField.optional(),
     matchPartial: z.boolean().optional(),
     extraRights: extraRightsField.optional(),
@@ -550,6 +586,7 @@ const quizQuestionSchema = z
             path: ["prompt"],
           });
       }
+      refineBlankDistractors(q.data, ctx);
     } else if (q.type === "MATCHING") {
       if (!q.data?.pairs || q.data.pairs.length < 2)
         ctx.addIssue({
@@ -718,7 +755,7 @@ const bankQuestionRefine = (
 ) => {
   const data = q.data as
     | {
-        blanks?: unknown[];
+        blanks?: { accept: string[]; distractors?: string[] }[];
         pairs?: { right: string }[];
         extraRights?: string[];
         chart?: unknown;
@@ -733,6 +770,7 @@ const bankQuestionRefine = (
         message: "at least 1 blank required",
         path: ["data", "blanks"],
       });
+    refineBlankDistractors(data, ctx);
   } else if (q.type === "MATCHING") {
     if (!data?.pairs || data.pairs.length < 2)
       ctx.addIssue({

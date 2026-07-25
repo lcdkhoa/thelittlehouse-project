@@ -62,6 +62,7 @@ import { QUESTION_TYPES } from "@/lib/validation";
 import type { ChartData } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { splitOutsideMath } from "@/lib/math-answer";
+import { duplicateBlankOptions } from "@/lib/fill-blank-question";
 import { duplicateRightTexts, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
 import { AUDIO_MAX_PLAYS_LIMIT, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
 import {
@@ -86,7 +87,9 @@ type Option = { text: string; isCorrect: boolean; media: Media | null };
 // FILL_BLANK: one blank per entry; `accept` holds accepted answers joined by "|".
 // Dictation (D-192) is just a FILL_BLANK whose prompt carries an AUDIO attachment —
 // no separate question type; the shared QuizQuestionItem renders the prompt audio.
-type Blank = { accept: string };
+// `distractors` are the WRONG answers offered beside the correct one; any entry
+// flips this blank to a dropdown for the learner (D-253). Empty ⇒ typed input.
+type Blank = { accept: string; distractors: string[] };
 type Pair = { left: string; right: string; leftMedia: Media | null; rightMedia: Media | null };
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
@@ -163,6 +166,9 @@ type Question = {
   options: Option[];
   blanks: Blank[];
   pairs: Pair[];
+  // Per-gap credit for FILL_BLANK (D-253). Default off, so a stored question keeps
+  // the score it had and there is no old-vs-new split in the editor.
+  blankPartial: boolean;
   matchPartial: boolean;
   // MATCHING distractors: answers belonging to no pair, so there are more answers
   // than rows (APTIS Multiple Matching, D-249). Text only — no media.
@@ -220,11 +226,12 @@ const baseQuestionFields = () => ({
     { text: "", isCorrect: true, media: null },
     { text: "", isCorrect: false, media: null },
   ] as Option[],
-  blanks: [{ accept: "" }] as Blank[],
+  blanks: [{ accept: "", distractors: [] }] as Blank[],
   pairs: [
     { left: "", right: "", leftMedia: null, rightMedia: null },
     { left: "", right: "", leftMedia: null, rightMedia: null },
   ] as Pair[],
+  blankPartial: false,
   matchPartial: true,
   extraRights: [] as string[],
   matchStyle: "connect" as MatchStyle,
@@ -278,7 +285,8 @@ type WireQuestion = {
     mediaKind?: string | null;
   }[];
   data?: {
-    blanks?: { accept: string[] }[];
+    blanks?: { accept: string[]; distractors?: string[] }[];
+    blankPartial?: boolean;
     pairs?: { left: string; right: string; leftMedia?: Media | null; rightMedia?: Media | null }[];
     matchPartial?: boolean;
     extraRights?: string[];
@@ -316,8 +324,11 @@ function mapWireQuestion(q: WireQuestion): Question {
         }))
       : base.options,
     blanks: q.data?.blanks?.length
-      ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
-      : [{ accept: "" }],
+      ? q.data.blanks.map((b) => ({
+          accept: b.accept.join("|"),
+          distractors: b.distractors ?? [],
+        }))
+      : [{ accept: "", distractors: [] }],
     pairs:
       q.data?.pairs && q.data.pairs.length >= 2
         ? q.data.pairs.map((p) => ({
@@ -327,6 +338,8 @@ function mapWireQuestion(q: WireQuestion): Question {
             rightMedia: p.rightMedia ?? null,
           }))
         : base.pairs,
+    // Absent ⇒ all-or-nothing, so a stored question keeps its score (D-253).
+    blankPartial: q.data?.blankPartial ?? false,
     matchPartial: q.data?.matchPartial ?? true,
     extraRights: q.data?.extraRights ?? [],
     matchStyle: resolveMatchStyle(q.data?.matchStyle),
@@ -378,7 +391,7 @@ function serializeChild(c: Question) {
       : [],
     data: withAudioSettings(
       c.type === "FILL_BLANK"
-        ? { blanks: serializeBlanks(c.blanks) }
+        ? serializeFillBlank(c)
         : c.type === "MATCHING"
           ? serializeMatching(c)
           : c.type === "CLASSIFICATION"
@@ -434,13 +447,28 @@ function serializeExtraRights(list: string[]) {
 
 function serializeBlanks(blanks: Blank[]) {
   return blanks
-    .map((b) => ({
-      accept: b.accept
-        .split("|")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    }))
+    .map((b) => {
+      const distractors = b.distractors.map((d) => d.trim()).filter(Boolean);
+      return {
+        accept: b.accept
+          .split("|")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        // Omitted entirely when empty, so a typed blank stores exactly what it
+        // stored before this feature existed (D-253).
+        ...(distractors.length ? { distractors } : {}),
+      };
+    })
     .filter((b) => b.accept.length > 0);
+}
+
+/** The FILL_BLANK `data` payload, shared by the top-level question and a GROUP
+ *  child so the two can never drift. `blankPartial` is omitted unless on. */
+function serializeFillBlank(q: Question) {
+  return {
+    blanks: serializeBlanks(q.blanks),
+    ...(q.blankPartial ? { blankPartial: true } : {}),
+  };
 }
 function serializePairs(pairs: Pair[]) {
   return pairs
@@ -1253,8 +1281,12 @@ function FillBlankFields({
   // The prompt must contain markers <1>..<n> (n = number of blanks), each once.
   const invalid = !fillBlankValid(q);
   const markerCount = blankMarkers(q.prompt).length;
+  // Spread the existing blank — replacing it wholesale would wipe its distractors
+  // the moment the teacher edits the answer (D-253).
   const setAccept = (bi: number, accept: string) =>
-    updateQuestion(qi, { blanks: q.blanks.map((x, j) => (j === bi ? { accept } : x)) });
+    updateQuestion(qi, { blanks: q.blanks.map((x, j) => (j === bi ? { ...x, accept } : x)) });
+  const setDistractors = (bi: number, distractors: string[]) =>
+    updateQuestion(qi, { blanks: q.blanks.map((x, j) => (j === bi ? { ...x, distractors } : x)) });
   return (
     <Box>
       <Stack
@@ -1290,7 +1322,9 @@ function FillBlankFields({
             key={bi}
             number={bi + 1}
             accept={b.accept}
+            distractors={b.distractors}
             onChange={(accept) => setAccept(bi, accept)}
+            onDistractorsChange={(next) => setDistractors(bi, next)}
             onRemove={() => updateQuestion(qi, { blanks: q.blanks.filter((_, j) => j !== bi) })}
             canRemove={q.blanks.length > 1}
             error={errors[`blank_${bi}`]}
@@ -1303,12 +1337,50 @@ function FillBlankFields({
             buttonVariant="ghost"
             size="small"
             startIcon={<PlusIcon size={16} />}
-            onClick={() => updateQuestion(qi, { blanks: [...q.blanks, { accept: "" }] })}
+            onClick={() =>
+              updateQuestion(qi, { blanks: [...q.blanks, { accept: "", distractors: [] }] })
+            }
           >
             {t("teach.quiz.addBlank")}
           </ModernButton>
         </Box>
       </Stack>
+      {/* Per-gap credit (D-253). Default off, so a stored question keeps its score. */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 0.5,
+          px: 1.5,
+          py: 0.5,
+          mt: 1.5,
+          width: "fit-content",
+          borderRadius: `${tokens.radius.sm}px`,
+          bgcolor: "primary.50",
+        }}
+      >
+        <FormControlLabel
+          sx={{ mr: 0.5 }}
+          control={
+            <Switch
+              size="small"
+              checked={q.blankPartial}
+              onChange={(e) => updateQuestion(qi, { blankPartial: e.target.checked })}
+            />
+          }
+          label={
+            <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
+              {t("teach.quiz.blankPartial")}
+            </Typography>
+          }
+        />
+        <ModernHelpTooltip
+          title={t("teach.quiz.blankPartialHint")}
+          variant="info"
+          bare
+          ariaLabel={t("teach.quiz.blankPartial")}
+        />
+      </Box>
     </Box>
   );
 }
@@ -1321,7 +1393,9 @@ function FillBlankFields({
 function BlankCard({
   number,
   accept,
+  distractors,
   onChange,
+  onDistractorsChange,
   onRemove,
   canRemove,
   error,
@@ -1330,7 +1404,9 @@ function BlankCard({
 }: {
   number: number;
   accept: string;
+  distractors: string[];
   onChange: (accept: string) => void;
+  onDistractorsChange: (next: string[]) => void;
   onRemove: () => void;
   canRemove: boolean;
   error?: string;
@@ -1338,20 +1414,58 @@ function BlankCard({
   t: TFn;
 }) {
   const [newVariant, setNewVariant] = useState("");
+  const [newDistractor, setNewDistractor] = useState("");
   const primaryRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const variantRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const distractorRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const segments = accept.split("|");
   /* v8 ignore next -- String.split always returns >=1 element, so segments[0]
      is never nullish; this only guards the type checker. */
   const primary = segments[0] ?? "";
   const variants = segments.slice(1);
   const join = (p: string, vs: string[]) => [p, ...vs].join("|");
+  /**
+   * A chip-list input commits on Enter, on the "add" button, AND on blur — text
+   * left sitting in the box used to be dropped by `save()` without a warning,
+   * because only the committed chips live in the question (D-253 follow-up).
+   *
+   * The pending value is mirrored in a ref so the blur→click sequence of the add
+   * button cannot commit it twice: blur clears the ref synchronously, and the
+   * click that follows reads an empty ref and no-ops.
+   */
+  const pendingVariant = useRef("");
+  const pendingDistractor = useRef("");
+  const typeVariant = (v: string) => {
+    pendingVariant.current = v;
+    setNewVariant(v);
+  };
+  const typeDistractor = (v: string) => {
+    pendingDistractor.current = v;
+    setNewDistractor(v);
+  };
   const addVariant = () => {
-    const v = newVariant.trim();
+    const v = pendingVariant.current.trim();
     if (!v) return;
+    pendingVariant.current = "";
     onChange(join(primary, [...variants, v]));
     setNewVariant("");
   };
+  const addDistractor = () => {
+    const d = pendingDistractor.current.trim();
+    if (!d) return;
+    pendingDistractor.current = "";
+    onDistractorsChange([...distractors, d]);
+    setNewDistractor("");
+  };
+  // Live feedback for the rule validation enforces server-side: options are matched
+  // by TEXT, so a distractor equal to an accepted answer would silently become a
+  // second correct answer (D-253).
+  const distractorError = duplicateBlankOptions({
+    accept: segments.map((s) => s.trim()).filter(Boolean),
+    distractors,
+  }).length
+    ? t("teach.quiz.blankDistractorDuplicate")
+    : "";
   return (
     <Box
       sx={{
@@ -1365,11 +1479,24 @@ function BlankCard({
       }}
     >
       <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 1 }}>
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap" }}>
           <NumberBadge n={number} />
           <Typography variant="body2" sx={{ fontWeight: 600 }}>
             {t("teach.quiz.blankLabel", { number })}
           </Typography>
+          {/* Dropdown-ness is inferred from the data (D-253), so the consequence
+              must be visible without hovering anything: say which input the
+              learner will actually get. `count` includes the correct answer,
+              which the server merges into the list. */}
+          <ModernChip
+            size="small"
+            tone={distractors.length ? "info" : "neutral"}
+            label={
+              distractors.length
+                ? t("teach.quiz.blankModeDropdown", { count: distractors.length + 1 })
+                : t("teach.quiz.blankModeTyped")
+            }
+          />
         </Stack>
         <IconButton size="small" color="error" disabled={!canRemove} onClick={onRemove}>
           <TrashIcon size={18} />
@@ -1439,8 +1566,9 @@ function BlankCard({
             inputRef={variantRef}
             size="small"
             value={newVariant}
-            onChange={(e) => setNewVariant(e.target.value)}
+            onChange={(e) => typeVariant(e.target.value)}
             placeholder={t("teach.quiz.blankVariantPlaceholder")}
+            onBlur={addVariant}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
@@ -1453,9 +1581,7 @@ function BlankCard({
                 endAdornment: (
                   <FormulaAdornment
                     t={t}
-                    onFormula={() =>
-                      onOpenMathEditor(newVariant, setNewVariant, variantRef.current)
-                    }
+                    onFormula={() => onOpenMathEditor(newVariant, typeVariant, variantRef.current)}
                   />
                 ),
               },
@@ -1470,6 +1596,72 @@ function BlankCard({
             {t("teach.quiz.addVariant")}
           </ModernButton>
         </Stack>
+      </Box>
+      {/* Distractors: WRONG answers offered beside the correct one. Any entry flips
+          this blank to a dropdown for the learner — inferred, no style switch, so
+          one question can mix typed and picked blanks (D-253). */}
+      <Box>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, mb: 0.5 }}>
+          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+            {t("teach.quiz.blankDistractorsLabel")}
+          </Typography>
+          <ModernHelpTooltip
+            title={t("teach.quiz.blankDistractorsHint")}
+            variant="info"
+            bare
+            ariaLabel={t("teach.quiz.blankDistractorsLabel")}
+          />
+        </Stack>
+        <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75, alignItems: "center" }}>
+          {distractors.map((d, di) => (
+            <ModernChip
+              key={di}
+              size="small"
+              label={hasMath(d) ? <MathText text={d} /> : d}
+              onDelete={() => onDistractorsChange(distractors.filter((_, j) => j !== di))}
+            />
+          ))}
+          <ModernTextField
+            inputRef={distractorRef}
+            size="small"
+            value={newDistractor}
+            onChange={(e) => typeDistractor(e.target.value)}
+            placeholder={t("teach.quiz.blankDistractorPlaceholder")}
+            onBlur={addDistractor}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addDistractor();
+              }
+            }}
+            sx={{ width: 200 }}
+            slotProps={{
+              input: {
+                endAdornment: (
+                  <FormulaAdornment
+                    t={t}
+                    onFormula={() =>
+                      onOpenMathEditor(newDistractor, typeDistractor, distractorRef.current)
+                    }
+                  />
+                ),
+              },
+            }}
+          />
+          <ModernButton
+            buttonVariant="ghost"
+            size="small"
+            startIcon={<PlusIcon size={16} />}
+            onClick={addDistractor}
+          >
+            {t("teach.quiz.addBlankDistractor")}
+          </ModernButton>
+        </Stack>
+        {distractorError ? (
+          <Typography variant="caption" sx={{ display: "block", mt: 0.5, color: "error.main" }}>
+            {distractorError}
+          </Typography>
+        ) : null}
       </Box>
     </Box>
   );
@@ -2716,9 +2908,17 @@ function QuizEditor({
       if (q1.audioTranscriptReveal !== q2.audioTranscriptReveal) return true;
 
       if (q1.type === "FILL_BLANK") {
+        // Every authored field must be compared here or the Save button stays
+        // disabled and the change is silently unsaveable — which is exactly what
+        // happened when `distractors`/`blankPartial` were added (D-253).
+        if (q1.blankPartial !== q2.blankPartial) return true;
         if (q1.blanks.length !== q2.blanks.length) return true;
         for (let j = 0; j < q1.blanks.length; j++) {
           if (q1.blanks[j].accept !== q2.blanks[j].accept) return true;
+          const d1 = q1.blanks[j].distractors;
+          const d2 = q2.blanks[j].distractors;
+          if (d1.length !== d2.length) return true;
+          for (let k = 0; k < d1.length; k++) if (d1[k] !== d2[k]) return true;
         }
       }
       if (q1.type === "MATCHING") {
@@ -2933,12 +3133,16 @@ function QuizEditor({
             // FILL_BLANK carries its blanks in `data`; map them into the editor's
             // "|"-joined accepted-answers rows (matching the load() mapping).
             blanks: q.data?.blanks?.length
-              ? q.data.blanks.map((b) => ({ accept: b.accept.join("|") }))
-              : [{ accept: "" }],
+              ? q.data.blanks.map((b) => ({ accept: b.accept.join("|"), distractors: [] }))
+              : [{ accept: "", distractors: [] }],
             pairs: [
               { left: "", right: "", leftMedia: null, rightMedia: null },
               { left: "", right: "", leftMedia: null, rightMedia: null },
             ],
+            // Neither importer has a syntax for distractors, so an imported blank
+            // is always typed and scored all-or-nothing; the teacher adds the
+            // dropdown options afterwards (D-253).
+            blankPartial: false,
             matchPartial: true,
             // The .docx/JSON importers do not produce MATCHING questions, so an
             // imported question never carries distractors (D-249).
@@ -3119,6 +3323,18 @@ function QuizEditor({
           q.blanks.forEach((b, bi) => {
             if (b.accept.trim() === "") {
               valErrors[`q_${qi}_blank_${bi}`] = t("teach.quiz.validation.blankRequired");
+            } else if (
+              duplicateBlankOptions({
+                accept: b.accept
+                  .split("|")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+                distractors: b.distractors,
+              }).length
+            ) {
+              // Mirrors the server refine — a distractor equal to an accepted answer
+              // would grade as correct (D-253).
+              valErrors[`q_${qi}_blank_${bi}`] = t("teach.quiz.blankDistractorDuplicate");
             }
           });
         } else if (q.type === "MATCHING") {
@@ -3233,7 +3449,7 @@ function QuizEditor({
                   })),
             data: withAudioSettings(
               q.type === "FILL_BLANK"
-                ? { blanks: serializeBlanks(q.blanks) }
+                ? serializeFillBlank(q)
                 : q.type === "MATCHING"
                   ? serializeMatching(q)
                   : q.type === "CHART"

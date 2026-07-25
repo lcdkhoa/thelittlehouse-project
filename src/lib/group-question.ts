@@ -29,8 +29,9 @@ import {
   type PublicClassificationData,
 } from "@/lib/classification-question";
 import { containsMath } from "@/lib/math-answer";
+import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
-import { fillBlankCorrect, gradeMatchingPairs } from "@/lib/quiz-grade-core";
+import { gradeFillBlank, gradeMatchingPairs } from "@/lib/quiz-grade-core";
 
 /** Child (leaf) types allowed inside a GROUP. */
 export const GROUP_CHILD_TYPES = [
@@ -55,6 +56,8 @@ export interface LeafOption {
 
 export interface LeafBlank {
   accept: string[];
+  /** Wrong answers offered beside the correct one ⇒ dropdown blank (D-253). */
+  distractors?: string[];
 }
 
 export interface LeafPairMedia {
@@ -71,6 +74,8 @@ export interface LeafPair {
 /** Per-type payload for a child, mirroring the top-level `Question.data` shape. */
 export interface LeafData {
   blanks?: LeafBlank[];
+  /** Per-gap credit for a FILL_BLANK child. Absent ⇒ all-or-nothing (D-253). */
+  blankPartial?: boolean;
   pairs?: LeafPair[];
   matchPartial?: boolean;
   /** Distractor answers belonging to no pair (D-249). Text only. */
@@ -116,6 +121,9 @@ export interface PublicLeafPayload {
   /** Per blank: does its answer key carry math? Drives the learner's math input
    *  (D-183). Only the *shape* of the answer leaks, never its content. */
   mathBlanks?: boolean[];
+  /** Per blank: its dropdown options, already shuffled server-side. `null` = the
+   *  learner types this blank (D-253). */
+  blankOptions?: (string[] | null)[];
   lefts?: string[];
   leftsMedia?: (LeafPairMedia | null)[];
   rights?: string[];
@@ -145,7 +153,9 @@ export function stripLeaf(child: GroupChild): PublicLeafPayload {
     const blanks = d.blanks ?? [];
     return {
       blankCount: blanks.length,
-      mathBlanks: blanks.map((b) => b.accept.some(containsMath)),
+      // A dropdown blank needs no math keyboard, so dropdown wins (D-253).
+      mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
+      blankOptions: serveBlankOptions(blanks),
     };
   }
   if (child.type === "MATCHING") {
@@ -226,12 +236,12 @@ export function gradeLeaf(child: GroupChild, given: string[]): LeafResult {
 
   if (child.type === "FILL_BLANK") {
     const blanks = d.blanks ?? [];
-    // Same matcher as a top-level FILL_BLANK (shared, math-aware — D-186/187).
-    const correct = fillBlankCorrect(blanks, given);
+    // Same grader as a top-level FILL_BLANK (shared, math-aware — D-186/187/253).
+    const { correct, earned } = gradeFillBlank(blanks, given, d.blankPartial, child.points);
     return {
       ...base,
       correct,
-      earned: correct ? child.points : 0,
+      earned,
       correctBlanks: blanks.map((b) => b.accept),
     };
   }

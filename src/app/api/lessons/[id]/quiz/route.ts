@@ -13,6 +13,7 @@ import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
 import { containsMath } from "@/lib/math-answer";
+import { blankIsDropdown, serveBlankOptions } from "@/lib/fill-blank-question";
 import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 import { attemptKeyOf, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
 import { loadAssetTranscripts } from "@/lib/audio-transcript-server";
@@ -197,7 +198,7 @@ export async function GET(req: NextRequest, { params }: Params) {
         // Strip the answer key from `data` per type so learners can't read it.
         type PairMedia = { url: string; kind: "IMAGE" | "VIDEO" } | null;
         const d = (q.data ?? {}) as {
-          blanks?: { accept: string[] }[];
+          blanks?: { accept: string[]; distractors?: string[] }[];
           pairs?: { left: string; right: string; leftMedia?: PairMedia; rightMedia?: PairMedia }[];
           extraRights?: string[];
           matchStyle?: string;
@@ -213,7 +214,11 @@ export async function GET(req: NextRequest, { params }: Params) {
               blankCount: blanks.length,
               // Which blanks expect a formula → the learner gets a math input
               // there (D-183). Reveals the answer's *shape*, never its content.
-              mathBlanks: blanks.map((b) => b.accept.some(containsMath)),
+              // A dropdown blank needs no keyboard at all, so dropdown wins (D-253).
+              mathBlanks: blanks.map((b) => !blankIsDropdown(b) && b.accept.some(containsMath)),
+              // The option list per blank, shuffled server-side so the correct
+              // answer is not identifiable by position (D-253). null = typed blank.
+              blankOptions: serveBlankOptions(blanks),
             },
           };
         }

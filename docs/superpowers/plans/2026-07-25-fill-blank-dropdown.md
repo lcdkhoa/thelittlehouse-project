@@ -10,6 +10,15 @@
 
 **Spec:** `docs/superpowers/specs/2026-07-25-fill-blank-dropdown-design.md`
 
+**Progress (branch `feat/fill-blank-dropdown`, inline execution):** Task 1 `d4664c8` · Task 2 `e9cf5fd` · Task 3 `9cd10d5` · Task 4 `38bd8c5` · Task 5 `cb38f76` · Task 6 `ec887b3` (+ `60ca370` bank-picker type) — **all code complete**, `lint` + `build` green after each. Tasks 7 (manual pass) and 8 (close-out) pending.
+
+Two deliberate deviations from the steps below, both narrowing duplication rather than adding scope:
+
+- Task 5 renders the dropdown through **one** shared `BlankSelect` component instead of repeating the `Select` block in `InlineBlank` and `FillBlankStack` — the D-187 "one renderer per type" rule applied to the new branch.
+- Task 6 serializes through a new `serializeFillBlank(q)` helper (mirroring the existing `serializeMatching`) instead of spreading `blankPartial` inline at both call sites, so the top-level question and a GROUP child cannot drift.
+
+**Known limitation, pre-existing and out of scope:** `BankManager`'s edit dialog only sends `data` for CHART questions, so blanks — and therefore distractors — are not editable directly in the question bank. Bank FILL_BLANK questions come from `.docx` import, and copy-on-use into a quiz preserves distractors (`addFromBank` → `mapWireQuestion`).
+
 ## Global Constraints
 
 - **Testing is PAUSED by owner directive (2026-07-25, `CLAUDE.md`).** Do **not** write new tests and do **not** run `npm run test`, `npm run test:coverage` or `npx vitest` — not even the narrow suite for a file you touched. This overrides the TDD steps this plan format normally carries. The only gate is `npm run lint` + `npm run build`, both green.
@@ -1259,6 +1268,24 @@ git commit -m "docs: record D-253 fill-blank dropdown + distractors"
 
 ---
 
+## Defects found in the Task 7 pass (fixed in `9f633cf`)
+
+Both were client-side, both introduced by this plan's Task 6, and both are worth remembering
+because they recur with **any** new authored field:
+
+1. **`isDirty` compares fields by hand** (`QuizEditor.tsx` ~L2889). `distractors` and
+   `blankPartial` were not compared, so adding a distractor left the Save button disabled and the
+   status read "already in sync" — the change was literally unsaveable. GROUP children were safe
+   because they are compared with `JSON.stringify(q1.group)`.
+2. **A chip-list input only commits on Enter or its "add" button.** `save()` never reads the box,
+   so text typed and left there was discarded without warning. Fixed by committing on blur, with
+   the pending value mirrored in a ref so the blur→click sequence of the add button cannot commit
+   twice. The pre-existing "accepted variants" field had the same defect and got the same fix.
+
+Deliberately **not** done: splitting a distractor on commas. `splitOutsideMath` exists, but
+Vietnamese uses a comma as the decimal separator, so "1,5" must stay one answer. Typing "a,b,c"
+therefore yields one chip, by design.
+
 ## Debt this feature owes when testing resumes
 
 Testing is paused, so this is recorded rather than done (see the spec §10 and `CLAUDE.md`):
@@ -1267,3 +1294,4 @@ Testing is paused, so this is recorded rather than done (see the spec §10 and `
 - `gradeFillBlank` — partial vs all-or-nothing, and `correct === false` while `earned > 0`.
 - Both serve paths compared against each other (student exam vs teacher preview) proving `blankOptions` is served and `mathBlanks` suppressed identically — the D-213 standard.
 - A GROUP-child fill-blank dropdown, and the editor's inferred state chip flipping with the distractor list.
+- **The two Task 7 defects above** — a red test each, per the normal bug-fix rule (`CLAUDE.md`): one asserting the Save button enables after adding a distractor / toggling `blankPartial`, one asserting text left in the distractor box survives a save. Neither could be written while testing is paused.
