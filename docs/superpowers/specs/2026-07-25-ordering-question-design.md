@@ -1,8 +1,8 @@
 # ORDERING question type (drag sentences into the correct sequence) — design
 
 **Date:** 2026-07-25
-**Status:** approved design, not yet implemented
-**Decision Log:** D-254 (to be appended at close-out)
+**Status:** implemented (D-254); browser walkthrough still pending owner
+**Decision Log:** D-254
 
 ## 1. Goal
 
