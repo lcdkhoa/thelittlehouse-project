@@ -21,9 +21,20 @@ export type MatchStyle = "connect" | "dropdown";
 
 export const MATCH_STYLES = ["connect", "dropdown"] as const satisfies readonly MatchStyle[];
 
+/**
+ * Media on a pair's side. Deliberately `IMAGE | VIDEO` to match every existing
+ * type for the same value (`MediaKind` in classification-question.ts, `Media` in
+ * MatchingField, and the `PairMedia` casts in both quiz serve routes).
+ *
+ * Known pre-existing mismatch, NOT introduced here: zod's `pairMediaSchema` allows
+ * `MEDIA_KINDS` (which includes AUDIO) and the editor offers an audio picker for a
+ * pair, so an AUDIO pair attachment can reach the DB and `QuizFieldMedia` does
+ * render it. Widening the type belongs to its own change (it ripples into
+ * CLASSIFICATION), not to this one.
+ */
 export interface MatchingPairMedia {
   url: string;
-  kind: "IMAGE" | "VIDEO" | "AUDIO";
+  kind: "IMAGE" | "VIDEO";
 }
 
 export interface MatchingPair {

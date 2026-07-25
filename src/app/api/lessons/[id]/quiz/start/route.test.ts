@@ -302,6 +302,67 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     expect(d.rightsMedia).toEqual([{ url: "https://img/r1.png", kind: "IMAGE" }]);
   });
 
+  // D-249 + D-213: a real (exam) attempt and the teacher's GET walk DIFFERENT code
+  // paths, so the distractor answers must be proven on THIS path too — that split is
+  // exactly how the D-213 missing-image bug survived its tests.
+  it("serves MATCHING distractors + matchStyle to a student's exam attempt", async () => {
+    mockedAssertLearner.mockImplementation(() => {});
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    mockedGetLimit.mockResolvedValue(3);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...examQuiz,
+      questions: [
+        {
+          id: "qmatch",
+          type: "MATCHING",
+          prompt: "Four speakers",
+          points: 1,
+          atSeconds: null,
+          data: {
+            pairs: [
+              { left: "Speaker A", right: "watch films" },
+              { left: "Speaker B", right: "buy groceries online" },
+            ],
+            extraRights: ["listen to the radio", "complete assignments"],
+            matchStyle: "dropdown",
+          },
+          options: [],
+        },
+      ],
+    } as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" } as never);
+
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+
+    const d = body.data.questions[0].data as {
+      lefts: string[];
+      rights: string[];
+      rightsMedia: unknown[];
+      matchStyle: string;
+      pairs?: unknown;
+    };
+    // 2 rows, 4 answers: two of them are distractors that match no row.
+    expect(d.lefts).toEqual(["Speaker A", "Speaker B"]);
+    expect([...d.rights].sort()).toEqual([
+      "buy groceries online",
+      "complete assignments",
+      "listen to the radio",
+      "watch films",
+    ]);
+    expect(d.rightsMedia).toHaveLength(4);
+    expect(d.matchStyle).toBe("dropdown");
+    // The answer key never ships to a learner.
+    expect(d.pairs).toBeUndefined();
+  });
+
   it("strips CHART/CLASSIFICATION to their public projection and yields null for a data-less GROUP", async () => {
     const interactiveQuiz = {
       ...examQuiz,
@@ -337,7 +398,15 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
           options: [],
         },
         // GROUP with no group payload → served data is null (false ternary branch).
-        { id: "qgroup", type: "GROUP", prompt: "grp", points: 1, atSeconds: null, data: null, options: [] },
+        {
+          id: "qgroup",
+          type: "GROUP",
+          prompt: "grp",
+          points: 1,
+          atSeconds: null,
+          data: null,
+          options: [],
+        },
       ],
     };
     mockedAssertLearner.mockImplementation(() => {});
@@ -347,13 +416,14 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     mockedGetLimit.mockResolvedValue(3);
     prismaMock.quizAttempt.count.mockResolvedValue(0);
-    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1", startedAt: new Date("2026-01-01") });
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    });
 
     const res = await POST(makeReq({}), params);
     const body = await res.json();
-    const qs = Object.fromEntries(
-      body.data.questions.map((x: { id: string }) => [x.id, x]),
-    );
+    const qs = Object.fromEntries(body.data.questions.map((x: { id: string }) => [x.id, x]));
 
     expect(qs.qchart.data.chart.partCount).toBe(1);
     expect(qs.qclass.data.classification.categories).toHaveLength(1);
@@ -394,7 +464,10 @@ describe("POST /api/lessons/[id]/quiz/start — preview (D-227)", () => {
     prismaMock.quiz.findUnique.mockResolvedValue(examQuiz);
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.quizAttempt.count.mockResolvedValue(0);
-    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1", startedAt: new Date("2026-01-01") });
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    });
 
     const res = await POST(makeReq({}, "?preview=1"), params);
     const body = await res.json();
@@ -412,7 +485,10 @@ describe("POST /api/lessons/[id]/quiz/start — gate & sparse-data branches", ()
     mockedGetLimit.mockResolvedValue(3);
     prismaMock.quizAttempt.count.mockResolvedValue(0);
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
-    prismaMock.quizAttempt.create.mockResolvedValue({ id: "a1", startedAt: new Date("2026-01-01") });
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    });
   });
 
   it("404 when the lesson gate is missing", async () => {
@@ -440,12 +516,44 @@ describe("POST /api/lessons/[id]/quiz/start — gate & sparse-data branches", ()
       ...examQuiz,
       questions: [
         // No `data` → blanks default to [] (blankCount 0, mathBlanks []).
-        { id: "qfill", type: "FILL_BLANK", prompt: "x", points: 1, atSeconds: null, data: null, options: [] },
+        {
+          id: "qfill",
+          type: "FILL_BLANK",
+          prompt: "x",
+          points: 1,
+          atSeconds: null,
+          data: null,
+          options: [],
+        },
         // No pairs → empty lefts/rights arrays.
-        { id: "qmatch", type: "MATCHING", prompt: "m", points: 1, atSeconds: null, data: null, options: [] },
+        {
+          id: "qmatch",
+          type: "MATCHING",
+          prompt: "m",
+          points: 1,
+          atSeconds: null,
+          data: null,
+          options: [],
+        },
         // No chart / classification payload → data null.
-        { id: "qchart", type: "CHART", prompt: "c", points: 1, atSeconds: null, data: null, options: [] },
-        { id: "qclass", type: "CLASSIFICATION", prompt: "k", points: 1, atSeconds: null, data: null, options: [] },
+        {
+          id: "qchart",
+          type: "CHART",
+          prompt: "c",
+          points: 1,
+          atSeconds: null,
+          data: null,
+          options: [],
+        },
+        {
+          id: "qclass",
+          type: "CLASSIFICATION",
+          prompt: "k",
+          points: 1,
+          atSeconds: null,
+          data: null,
+          options: [],
+        },
         // GROUP WITH a payload → stripGroup runs (the non-null ternary arm).
         {
           id: "qgroup",

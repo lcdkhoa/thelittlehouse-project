@@ -13,6 +13,7 @@ import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { groupPoints, stripGroup, type GroupData } from "@/lib/group-question";
 import { containsMath } from "@/lib/math-answer";
+import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 import {
   questionsUseChart,
   questionsUseClassification,
@@ -136,6 +137,8 @@ export async function GET(req: NextRequest, { params }: Params) {
         const d = (q.data ?? {}) as {
           blanks?: { accept: string[] }[];
           pairs?: { left: string; right: string; leftMedia?: PairMedia; rightMedia?: PairMedia }[];
+          extraRights?: string[];
+          matchStyle?: string;
           chart?: ChartData;
           classification?: ClassificationData;
           group?: GroupData;
@@ -168,17 +171,17 @@ export async function GET(req: NextRequest, { params }: Params) {
         }
         if (q.type === "MATCHING") {
           const pairs = d.pairs ?? [];
-          // Shuffle right side as (text + its media) units so media stays attached.
-          const rights = shuffle(
-            pairs.map((p) => ({ text: p.right, media: p.rightMedia ?? null })),
-          );
+          // Right column = the pairs' answers + any distractor (D-249), shuffled as
+          // (text + its media) units so media stays attached to its own text.
+          const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
           return {
             ...base,
             data: {
               lefts: pairs.map((p) => p.left),
               leftsMedia: pairs.map((p) => p.leftMedia ?? null),
-              rights: rights.map((r) => r.text),
-              rightsMedia: rights.map((r) => r.media),
+              rights,
+              rightsMedia,
+              matchStyle: resolveMatchStyle(d.matchStyle),
             },
           };
         }
@@ -188,16 +191,6 @@ export async function GET(req: NextRequest, { params }: Params) {
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]/quiz");
   }
-}
-
-/** Fisher–Yates shuffle (used to randomise matching answer options). */
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
 }
 
 // ─── PUT /api/lessons/[id]/quiz ───────────────────────────────────────────────

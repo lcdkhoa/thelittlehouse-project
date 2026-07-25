@@ -11,6 +11,7 @@ import { stripChart, type ChartData } from "@/lib/chart-question";
 import { stripClassification, type ClassificationData } from "@/lib/classification-question";
 import { stripGroup, type GroupData } from "@/lib/group-question";
 import { containsMath } from "@/lib/math-answer";
+import { assembleRights, resolveMatchStyle } from "@/lib/matching-question";
 import { drawServed, isExamQuiz, type ServedEntry } from "@/lib/quiz-exam";
 
 export const runtime = "nodejs";
@@ -139,19 +140,23 @@ export async function POST(req: NextRequest, { params }: Params) {
         type PairMedia = { url: string; kind: "IMAGE" | "VIDEO" } | null;
         const d = (q.data ?? {}) as {
           pairs?: { left: string; right: string; leftMedia?: PairMedia; rightMedia?: PairMedia }[];
+          extraRights?: string[];
+          matchStyle?: string;
         };
         const pairs = d.pairs ?? [];
-        // Carry the quiz_media attachments (D-140) — the client re-shuffles the
-        // right column, so serving in authored order is fine, but dropping the
-        // media made image/video matching questions unanswerable in an exam.
+        // Right column = the pairs' answers + any distractor (D-249). Carry the
+        // quiz_media attachments (D-140) too: dropping the media made image/video
+        // matching questions unanswerable in an exam.
+        const { rights, rightsMedia } = assembleRights(pairs, d.extraRights);
         return {
           ...base,
           options: [],
           data: {
             lefts: pairs.map((p) => p.left),
             leftsMedia: pairs.map((p) => p.leftMedia ?? null),
-            rights: pairs.map((p) => p.right),
-            rightsMedia: pairs.map((p) => p.rightMedia ?? null),
+            rights,
+            rightsMedia,
+            matchStyle: resolveMatchStyle(d.matchStyle),
           },
         };
       }
