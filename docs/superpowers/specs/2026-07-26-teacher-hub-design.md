@@ -199,7 +199,10 @@ một cú trượt chuột với thao tác xem bài.
 `GradebookView` di cư nguyên trạng. **Thay đổi hành vi duy nhất:** ô điểm trở thành `<button>`.
 
 - Ô của bài **tự luận** → mở ngăn kéo chấm của đúng (học sinh × bài) đó.
-- Ô của **trắc nghiệm** → mở bài thi đã chấm (đáp án + báo cáo liêm chính).
+- Ô của **trắc nghiệm** → mở `IntegrityDetailDialog` sẵn có (báo cáo liêm chính + lượt nghe + thời
+  gian từng câu). **Không** mở "bài thi đã chấm": đã kiểm tra, **màn hình đó chưa tồn tại** — không có
+  route `attempts/[id]` nào, `QuizAttempt` chỉ được đọc trong `buildGradebook` và luồng nộp bài. Dựng
+  màn xem lại bài trắc nghiệm của học sinh là việc riêng, hoãn sang đợt 2.
 - Chip 🎧 lượt nghe và chip rủi ro giữ nguyên, không đụng.
 - Dòng chú thích dưới bảng: "Bấm vào bất kỳ ô điểm nào để mở bài làm của em đó".
 
@@ -230,6 +233,8 @@ Mọi trang gọi `isCourseTeacher(user.id, courseId)` + admin bypass, đúng kh
   (chỉ có `DiscussionMessage` theo bài và thông báo theo khóa). Bỏ nút khỏi bản hiện thực.
 - Nút **"Mời học viên"** ở tab Học sinh: nối vào luồng mời sẵn có (`/api/courses/[id]/invites`); nếu
   không dùng lại được gọn thì hoãn sang đợt 2 chứ không viết luồng mời mới.
+- **Màn xem lại bài trắc nghiệm đã nộp của một học sinh** (đáp án em đó chọn vs đáp án đúng): chưa
+  từng tồn tại trong hệ thống, không dựng ở đợt 1.
 - Mục (c) quiz điểm thấp và (f) học sinh ngừng học: đã loại, không làm.
 - Danh sách "ai chưa nộp" ở tầng 1: cố ý chỉ để con số; danh sách tên ở tầng 2.
 
