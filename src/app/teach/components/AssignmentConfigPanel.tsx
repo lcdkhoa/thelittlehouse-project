@@ -14,7 +14,13 @@ import {
 } from "@mui/material";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ExternalLinkIcon, LockIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import { ChevronIcon, ExternalLinkIcon, LockIcon, PlusIcon, TrashIcon } from "@/components/icons";
+import {
+  MAX_ASSIGNMENT_QUESTIONS,
+  parseQuestions,
+  questionPointsSum,
+  type AssignmentQuestion,
+} from "@/lib/assignment-questions";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
@@ -41,6 +47,8 @@ interface AssignmentConfig {
   maxFileSizeMB: number;
   maxFiles: number;
   rubric: { criteria: Criterion[] } | null;
+  /** Writing questions (D-256). Empty = the legacy single free-form box. */
+  questions: AssignmentQuestion[];
 }
 
 const DEFAULT_CONFIG: AssignmentConfig = {
@@ -51,6 +59,7 @@ const DEFAULT_CONFIG: AssignmentConfig = {
   maxFileSizeMB: 10,
   maxFiles: 3,
   rubric: null,
+  questions: [],
 };
 
 /**
@@ -94,6 +103,7 @@ export default function AssignmentConfigPanel({
               maxFileSizeMB: a.maxFileSizeMB,
               maxFiles: a.maxFiles,
               rubric: a.rubric ?? null,
+              questions: parseQuestions(a.questions) ?? [],
             }
           : DEFAULT_CONFIG;
         setCfg(next);
@@ -120,6 +130,14 @@ export default function AssignmentConfigPanel({
   const rubricValid = !cfg.rubric || rubricSum === cfg.maxPoints;
   const hasFile = cfg.submissionTypes.includes("FILE");
 
+  // Writing questions (D-256). They replace the rubric as the grading breakdown,
+  // so their points must add up to the assignment's max exactly the same way.
+  const hasQuestions = cfg.questions.length > 0;
+  const questionSum = questionPointsSum(cfg.questions);
+  const questionsValid = !hasQuestions || questionSum === cfg.maxPoints;
+  const questionIds = cfg.questions.map((q) => q.id);
+  const questionIdsUnique = new Set(questionIds).size === questionIds.length;
+
   const save = async () => {
     if (cfg.rubric && !rubricValid) {
       setError(t("teach.assignment.rubricSumError", { max: cfg.maxPoints }));
@@ -127,6 +145,16 @@ export default function AssignmentConfigPanel({
     }
     if (cfg.submissionTypes.length === 0) {
       setError(t("teach.assignment.pickAtLeastOne"));
+      return;
+    }
+    if (hasQuestions && !questionsValid) {
+      setError(t("teach.assignment.questionSumError", { max: cfg.maxPoints }));
+      return;
+    }
+    if (hasQuestions && cfg.questions.some((q) => !q.prompt.trim())) {
+      // The server rejects a blank prompt anyway; catching it here points at the
+      // real problem instead of surfacing a raw zod message.
+      setError(t("teach.assignment.questionPromptRequired"));
       return;
     }
     setBusy(true);
@@ -138,6 +166,8 @@ export default function AssignmentConfigPanel({
         body: JSON.stringify({
           ...cfg,
           dueAt: cfg.dueAt ? new Date(cfg.dueAt).toISOString() : null,
+          // null (not []) clears the questions server-side.
+          questions: cfg.questions.length ? cfg.questions : null,
         }),
       });
       const json = await res.json();
@@ -150,6 +180,7 @@ export default function AssignmentConfigPanel({
         maxFileSizeMB: json.data.maxFileSizeMB,
         maxFiles: json.data.maxFiles,
         rubric: json.data.rubric ?? null,
+        questions: parseQuestions(json.data.questions) ?? [],
       };
       setCfg(saved);
       setInitial(JSON.stringify(saved));
@@ -170,6 +201,46 @@ export default function AssignmentConfigPanel({
       const criteria = c.rubric.criteria.map((cr, idx) => (idx === i ? { ...cr, ...p } : cr));
       return { ...c, rubric: { criteria } };
     });
+  };
+
+  const addQuestion = () =>
+    setCfg((c) => ({
+      ...c,
+      questions: [
+        ...c.questions,
+        {
+          // The id must never change once students have answered — it keys their
+          // work in R2 and their per-question score.
+          id: crypto.randomUUID(),
+          prompt: "",
+          inputKind: "LONG" as const,
+          maxPoints: 0,
+        },
+      ],
+    }));
+
+  const patchQuestion = (i: number, p: Partial<AssignmentQuestion>) =>
+    setCfg((c) => ({
+      ...c,
+      questions: c.questions.map((q, idx) => (idx === i ? { ...q, ...p } : q)),
+    }));
+
+  const removeQuestion = (i: number) =>
+    setCfg((c) => ({ ...c, questions: c.questions.filter((_, idx) => idx !== i) }));
+
+  const moveQuestion = (i: number, dir: -1 | 1) =>
+    setCfg((c) => {
+      const j = i + dir;
+      if (j < 0 || j >= c.questions.length) return c;
+      const questions = [...c.questions];
+      [questions[i], questions[j]] = [questions[j], questions[i]];
+      return { ...c, questions };
+    });
+
+  /** Empty input → clear the limit rather than storing 0/NaN. */
+  const numOrUndefined = (raw: string) => {
+    const n = Number(raw);
+    return raw.trim() === "" || Number.isNaN(n) ? undefined : Math.max(0, n);
   };
 
   return (
@@ -276,119 +347,305 @@ export default function AssignmentConfigPanel({
 
         <Divider />
 
-        {/* Rubric — premium+ (grading_rubric). */}
+        {/* Writing questions (D-256) — each one becomes its own answer box for
+            the student, and its own score box for the teacher. */}
         <Box>
-          <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 0.5 }}>
-            <Typography variant="subtitle2">{t("teach.assignment.rubric")}</Typography>
-            {canRubric ? (
-              <FormControlLabel
-                sx={{ ml: 1 }}
-                control={
-                  <Switch
-                    size="small"
-                    checked={!!cfg.rubric}
-                    onChange={(e) =>
-                      patch({
-                        rubric: e.target.checked
-                          ? { criteria: [{ title: "", maxPoints: cfg.maxPoints }] }
-                          : null,
-                      })
-                    }
-                  />
-                }
-                label={t("teach.assignment.enableRubric")}
-              />
-            ) : (
-              <ModernButton
-                size="small"
-                buttonVariant="ghost"
-                startIcon={<LockIcon size={16} />}
-                onClick={() => openUpgrade(FEATURES.GRADING_RUBRIC)}
-                sx={{ color: "text.secondary" }}
-              >
-                {t("teach.assignment.rubricLocked")}
-              </ModernButton>
-            )}
-          </Stack>
+          <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+            {t("teach.assignment.questionsTitle")}
+          </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-            {t("teach.assignment.rubricHint")}
+            {t("teach.assignment.questionsHint")}
           </Typography>
 
-          {canRubric && cfg.rubric ? (
-            <Stack spacing={1.5}>
-              {cfg.rubric.criteria.map((cr, i) => (
-                <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+          <Stack spacing={2}>
+            {cfg.questions.map((q, i) => (
+              <Paper
+                key={q.id}
+                variant="outlined"
+                sx={{ p: 2, borderRadius: `${tokens.radius.md}px` }}
+              >
+                <Stack
+                  direction="row"
+                  sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
+                >
+                  <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                    {t("teach.assignment.questionIndex", { index: i + 1 })}
+                  </Typography>
+                  <Stack direction="row" spacing={0.5}>
+                    <IconButton
+                      size="small"
+                      aria-label={t("teach.assignment.moveUp")}
+                      disabled={i === 0}
+                      onClick={() => moveQuestion(i, -1)}
+                    >
+                      <ChevronIcon size={18} sx={{ transform: "rotate(90deg)" }} />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      aria-label={t("teach.assignment.moveDown")}
+                      disabled={i === cfg.questions.length - 1}
+                      onClick={() => moveQuestion(i, 1)}
+                    >
+                      <ChevronIcon size={18} sx={{ transform: "rotate(-90deg)" }} />
+                    </IconButton>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      aria-label={t("teach.assignment.removeQuestion")}
+                      onClick={() => removeQuestion(i)}
+                    >
+                      <TrashIcon size={18} />
+                    </IconButton>
+                  </Stack>
+                </Stack>
+
+                <FieldLabel label={t("teach.assignment.questionPrompt")} required />
+                <ModernTextField
+                  fullWidth
+                  multiline
+                  minRows={2}
+                  value={q.prompt}
+                  onChange={(e) => patchQuestion(i, { prompt: e.target.value })}
+                />
+
+                <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mt: 1.5 }}>
+                  <Box>
+                    <FieldLabel label={t("teach.assignment.questionInputKind")} />
+                    <ToggleButtonGroup
+                      exclusive
+                      size="small"
+                      color="primary"
+                      value={q.inputKind}
+                      onChange={(_, v: AssignmentQuestion["inputKind"] | null) =>
+                        v ? patchQuestion(i, { inputKind: v }) : undefined
+                      }
+                    >
+                      <ToggleButton value="SHORT">
+                        {t("teach.assignment.inputKindShort")}
+                      </ToggleButton>
+                      <ToggleButton value="LONG">
+                        {t("teach.assignment.inputKindLong")}
+                      </ToggleButton>
+                    </ToggleButtonGroup>
+                  </Box>
+                  <Box sx={{ width: 110 }}>
+                    <FieldLabel label={t("teach.assignment.minWords")} />
+                    <ModernTextField
+                      type="number"
+                      fullWidth
+                      value={q.minWords ?? ""}
+                      onChange={(e) =>
+                        patchQuestion(i, { minWords: numOrUndefined(e.target.value) })
+                      }
+                    />
+                  </Box>
+                  <Box sx={{ width: 110 }}>
+                    <FieldLabel label={t("teach.assignment.maxWords")} />
+                    <ModernTextField
+                      type="number"
+                      fullWidth
+                      value={q.maxWords ?? ""}
+                      onChange={(e) =>
+                        patchQuestion(i, { maxWords: numOrUndefined(e.target.value) })
+                      }
+                    />
+                  </Box>
+                  <Box sx={{ width: 110 }}>
+                    <FieldLabel label={t("teach.assignment.questionPoints")} required />
+                    <ModernTextField
+                      type="number"
+                      fullWidth
+                      value={q.maxPoints}
+                      onChange={(e) =>
+                        patchQuestion(i, { maxPoints: Math.max(0, Number(e.target.value) || 0) })
+                      }
+                    />
+                  </Box>
+                </Stack>
+
+                <Box sx={{ mt: 1.5 }}>
+                  <FieldLabel label={t("teach.assignment.questionSample")} />
                   <ModernTextField
-                    placeholder={t("teach.assignment.criterionTitle")}
-                    value={cr.title}
-                    onChange={(e) => updateCriterion(i, { title: e.target.value })}
-                    sx={{ flex: 2 }}
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    placeholder={t("teach.assignment.questionSamplePlaceholder")}
+                    value={q.sample ?? ""}
+                    onChange={(e) => patchQuestion(i, { sample: e.target.value || undefined })}
                   />
+                </Box>
+                <Box sx={{ mt: 1.5 }}>
+                  <FieldLabel label={t("teach.assignment.questionExplanation")} />
                   <ModernTextField
-                    placeholder={t("teach.assignment.criterionDesc")}
-                    value={cr.description ?? ""}
-                    onChange={(e) => updateCriterion(i, { description: e.target.value })}
-                    sx={{ flex: 3 }}
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    value={q.explanation ?? ""}
+                    onChange={(e) => patchQuestion(i, { explanation: e.target.value || undefined })}
                   />
-                  <ModernTextField
-                    type="number"
-                    placeholder={t("teach.assignment.criterionPoints")}
-                    value={cr.maxPoints}
-                    onChange={(e) => updateCriterion(i, { maxPoints: Number(e.target.value) })}
-                    sx={{ width: 96 }}
-                  />
-                  <IconButton
-                    aria-label="remove"
+                </Box>
+              </Paper>
+            ))}
+          </Stack>
+
+          <Stack
+            direction="row"
+            sx={{ alignItems: "center", justifyContent: "space-between", mt: 1.5, gap: 1 }}
+          >
+            <ModernButton
+              size="small"
+              buttonVariant="ghost"
+              startIcon={<PlusIcon size={18} />}
+              disabled={cfg.questions.length >= MAX_ASSIGNMENT_QUESTIONS}
+              onClick={addQuestion}
+            >
+              {t("teach.assignment.addQuestion")}
+            </ModernButton>
+            {hasQuestions ? (
+              <Typography
+                variant="caption"
+                sx={{ color: questionsValid ? "text.secondary" : "error.main", fontWeight: 600 }}
+              >
+                {t("teach.assignment.questionSum", { sum: questionSum, max: cfg.maxPoints })}
+              </Typography>
+            ) : null}
+          </Stack>
+
+          {!questionIdsUnique ? (
+            <ModernAlert severity="error" sx={{ mt: 1.5 }}>
+              {t("teach.assignment.duplicateQuestionIds")}
+            </ModernAlert>
+          ) : null}
+        </Box>
+
+        <Divider />
+
+        {/* Rubric — premium+ (grading_rubric). Hidden once the assignment has
+            questions: they already ARE the grading breakdown, and the server
+            rejects a payload carrying both. */}
+        {hasQuestions ? (
+          <ModernAlert severity="info">{t("teach.assignment.rubricHiddenByQuestions")}</ModernAlert>
+        ) : (
+          <Box>
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 0.5 }}>
+              <Typography variant="subtitle2">{t("teach.assignment.rubric")}</Typography>
+              {canRubric ? (
+                <FormControlLabel
+                  sx={{ ml: 1 }}
+                  control={
+                    <Switch
+                      size="small"
+                      checked={!!cfg.rubric}
+                      onChange={(e) =>
+                        patch({
+                          rubric: e.target.checked
+                            ? { criteria: [{ title: "", maxPoints: cfg.maxPoints }] }
+                            : null,
+                        })
+                      }
+                    />
+                  }
+                  label={t("teach.assignment.enableRubric")}
+                />
+              ) : (
+                <ModernButton
+                  size="small"
+                  buttonVariant="ghost"
+                  startIcon={<LockIcon size={16} />}
+                  onClick={() => openUpgrade(FEATURES.GRADING_RUBRIC)}
+                  sx={{ color: "text.secondary" }}
+                >
+                  {t("teach.assignment.rubricLocked")}
+                </ModernButton>
+              )}
+            </Stack>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              {t("teach.assignment.rubricHint")}
+            </Typography>
+
+            {canRubric && cfg.rubric ? (
+              <Stack spacing={1.5}>
+                {cfg.rubric.criteria.map((cr, i) => (
+                  <Stack key={i} direction="row" spacing={1} sx={{ alignItems: "flex-start" }}>
+                    <ModernTextField
+                      placeholder={t("teach.assignment.criterionTitle")}
+                      value={cr.title}
+                      onChange={(e) => updateCriterion(i, { title: e.target.value })}
+                      sx={{ flex: 2 }}
+                    />
+                    <ModernTextField
+                      placeholder={t("teach.assignment.criterionDesc")}
+                      value={cr.description ?? ""}
+                      onChange={(e) => updateCriterion(i, { description: e.target.value })}
+                      sx={{ flex: 3 }}
+                    />
+                    <ModernTextField
+                      type="number"
+                      placeholder={t("teach.assignment.criterionPoints")}
+                      value={cr.maxPoints}
+                      onChange={(e) => updateCriterion(i, { maxPoints: Number(e.target.value) })}
+                      sx={{ width: 96 }}
+                    />
+                    <IconButton
+                      aria-label="remove"
+                      onClick={() =>
+                        setCfg((c) => {
+                          /* v8 ignore next -- defensive: this button only renders inside the
+                           cfg.rubric-truthy block, so c.rubric is always set here. */
+                          if (!c.rubric) return c;
+                          return {
+                            ...c,
+                            rubric: { criteria: c.rubric.criteria.filter((_, idx) => idx !== i) },
+                          };
+                        })
+                      }
+                    >
+                      <TrashIcon size={20} />
+                    </IconButton>
+                  </Stack>
+                ))}
+                <Stack
+                  direction="row"
+                  sx={{ alignItems: "center", justifyContent: "space-between" }}
+                >
+                  <ModernButton
+                    size="small"
+                    buttonVariant="ghost"
+                    startIcon={<PlusIcon size={18} />}
                     onClick={() =>
                       setCfg((c) => {
                         /* v8 ignore next -- defensive: this button only renders inside the
-                           cfg.rubric-truthy block, so c.rubric is always set here. */
+                         cfg.rubric-truthy block, so c.rubric is always set here. */
                         if (!c.rubric) return c;
                         return {
                           ...c,
-                          rubric: { criteria: c.rubric.criteria.filter((_, idx) => idx !== i) },
+                          rubric: {
+                            criteria: [...c.rubric.criteria, { title: "", maxPoints: 0 }],
+                          },
                         };
                       })
                     }
                   >
-                    <TrashIcon size={20} />
-                  </IconButton>
+                    {t("teach.assignment.addCriterion")}
+                  </ModernButton>
+                  <Typography
+                    variant="caption"
+                    sx={{ color: rubricValid ? "text.secondary" : "error.main", fontWeight: 600 }}
+                  >
+                    {t("teach.assignment.rubricSum", { sum: rubricSum, max: cfg.maxPoints })}
+                  </Typography>
                 </Stack>
-              ))}
-              <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
-                <ModernButton
-                  size="small"
-                  buttonVariant="ghost"
-                  startIcon={<PlusIcon size={18} />}
-                  onClick={() =>
-                    setCfg((c) => {
-                      /* v8 ignore next -- defensive: this button only renders inside the
-                         cfg.rubric-truthy block, so c.rubric is always set here. */
-                      if (!c.rubric) return c;
-                      return {
-                        ...c,
-                        rubric: {
-                          criteria: [...c.rubric.criteria, { title: "", maxPoints: 0 }],
-                        },
-                      };
-                    })
-                  }
-                >
-                  {t("teach.assignment.addCriterion")}
-                </ModernButton>
-                <Typography
-                  variant="caption"
-                  sx={{ color: rubricValid ? "text.secondary" : "error.main", fontWeight: 600 }}
-                >
-                  {t("teach.assignment.rubricSum", { sum: rubricSum, max: cfg.maxPoints })}
-                </Typography>
               </Stack>
-            </Stack>
-          ) : null}
-        </Box>
+            ) : null}
+          </Box>
+        )}
 
         <Box sx={{ textAlign: "right" }}>
-          <ModernButton buttonVariant="primary" onClick={save} disabled={busy || loading || !dirty}>
+          <ModernButton
+            buttonVariant="primary"
+            onClick={save}
+            disabled={busy || loading || !dirty || !questionsValid || !questionIdsUnique}
+          >
             {t("teach.assignment.save")}
           </ModernButton>
         </Box>
