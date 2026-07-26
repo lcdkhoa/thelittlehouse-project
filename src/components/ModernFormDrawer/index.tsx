@@ -20,6 +20,7 @@ export default function ModernFormDrawer({
   title,
   children,
   footer,
+  headerAction,
   width = 520,
 }: {
   open: boolean;
@@ -27,6 +28,12 @@ export default function ModernFormDrawer({
   title: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
+  /**
+   * Controls sitting left of the close button — e.g. prev/next when the drawer
+   * steps through a list. Stays pinned while the body scrolls, which is the
+   * point: a grader working down a queue must not have to scroll back up.
+   */
+  headerAction?: ReactNode;
   /** Drawer width on sm+ screens (px). Defaults to 520. */
   width?: number;
 }) {
@@ -52,9 +59,12 @@ export default function ModernFormDrawer({
         sx={{ alignItems: "center", justifyContent: "space-between", mb: 2, flexShrink: 0 }}
       >
         <Typography variant="h5">{title}</Typography>
-        <IconButton onClick={onClose}>
-          <Close />
-        </IconButton>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flexShrink: 0 }}>
+          {headerAction}
+          <IconButton onClick={onClose}>
+            <Close />
+          </IconButton>
+        </Stack>
       </Stack>
       <Stack
         spacing={3.5}
