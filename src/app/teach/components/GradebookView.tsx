@@ -54,7 +54,7 @@ export default function GradebookView({
   page,
   pageSize,
   total,
-  cellHrefFn,
+  cellLinkBase,
   embedded = false,
   basePath,
 }: {
@@ -66,11 +66,16 @@ export default function GradebookView({
   pageSize: number;
   total: number;
   /**
-   * Turn each score cell into a link to that (student × item)'s work. Return null
-   * for cells with nowhere to go — quiz cells have no teacher-side attempt review
-   * screen in the system, so linking them would lead to a page that isn't there.
+   * Base URL of the classroom hub's lesson route, e.g.
+   * `/teach/classroom/<courseId>/lessons`. Set it and each ASSIGNMENT score cell
+   * becomes a link to `<base>/<lessonId>?student=<userId>`.
+   *
+   * A plain string rather than a builder function on purpose: this is a Client
+   * Component, and functions cannot cross the server→client boundary. QUIZ cells
+   * are never linked — the system has no teacher-side attempt-review screen, so a
+   * link there would lead to a page that does not exist.
    */
-  cellHrefFn?: (args: { userId: string; item: GradebookItem }) => string | null;
+  cellLinkBase?: string;
   /** Drop the breadcrumb + page title when a parent shell already renders them. */
   embedded?: boolean;
   /** Pagination base path; defaults to the standalone gradebook route. */
@@ -118,7 +123,10 @@ export default function GradebookView({
       align: "center" as const,
       renderFn: (r) => {
         const cell = r.cells[item.lessonId];
-        const href = cellHrefFn?.({ userId: r.user.id, item }) ?? null;
+        const href =
+          cellLinkBase && item.type === "ASSIGNMENT"
+            ? `${cellLinkBase}/${item.lessonId}?student=${r.user.id}`
+            : null;
         if (!cell || cell.score == null) {
           // Distinguish "submitted, awaiting grade" from "nothing yet".
           if (cell?.status === "SUBMITTED" || cell?.status === "RETURNED") {
@@ -300,7 +308,7 @@ export default function GradebookView({
         />
       </Box>
 
-      {cellHrefFn && students.length > 0 ? (
+      {cellLinkBase && students.length > 0 ? (
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
           {t("teach.hub.gradebook.cellHint")}
         </Typography>

@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { getGradingQueueCounts } from "@/lib/teacher-hub";
 import { getT } from "@/i18n/server";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
-import ModernButton from "@/components/ModernButton";
 import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import { PencilIcon } from "@/components/icons";
+import HubLinkButton from "../components/HubLinkButton";
 import { requireClassroomAccess } from "./access";
 import ClassroomTabs from "./components/ClassroomTabs";
 
@@ -63,14 +62,9 @@ export default async function ClassroomCourseLayout({
         title={course.title}
         subtitle={t("teach.hub.courseMeta", { students, modules, lessons })}
         action={
-          <ModernButton
-            component={Link}
-            href={`/teach/courses/${course.id}`}
-            buttonVariant="secondary"
-            startIcon={<PencilIcon size={18} />}
-          >
+          <HubLinkButton href={`/teach/courses/${course.id}`} startIcon={<PencilIcon size={18} />}>
             {t("teach.hub.overview.authorContent")}
-          </ModernButton>
+          </HubLinkButton>
         }
         sx={{ mb: 2 }}
       />

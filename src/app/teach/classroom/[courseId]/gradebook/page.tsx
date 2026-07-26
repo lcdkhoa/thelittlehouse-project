@@ -39,11 +39,7 @@ export default async function ClassroomGradebookPage({
       total={gb.totalStudents}
       embedded
       basePath={`/teach/classroom/${courseId}/gradebook`}
-      cellHrefFn={({ userId, item }) =>
-        item.type === "ASSIGNMENT"
-          ? `/teach/classroom/${courseId}/lessons/${item.lessonId}?student=${userId}`
-          : null
-      }
+      cellLinkBase={`/teach/classroom/${courseId}/lessons`}
     />
   );
 }

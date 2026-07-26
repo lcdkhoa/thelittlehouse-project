@@ -1,14 +1,13 @@
-import Link from "next/link";
 import { Box } from "@mui/material";
 import { getCourseProgress } from "@/lib/course-progress";
 import { buildGradebook } from "@/lib/gradebook";
 import { getGradingQueue, getGradingQueueCounts } from "@/lib/teacher-hub";
 import { getT } from "@/i18n/server";
 import { prisma } from "@/lib/prisma";
-import ModernButton from "@/components/ModernButton";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { ChartBarIcon, ClipboardCheckIcon, GradeIcon, SproutIcon } from "@/components/icons";
 import GradingQueue from "../components/GradingQueue";
+import HubLinkButton from "../components/HubLinkButton";
 import { requireClassroomAccess } from "./access";
 import FallingBehindPanel, { type BehindRow } from "./components/FallingBehindPanel";
 import ModuleProgressPanel from "./components/ModuleProgressPanel";
@@ -180,14 +179,13 @@ export default async function ClassroomOverviewPage({
                     borderColor: "divider",
                   }}
                 >
-                  <ModernButton
-                    component={Link}
+                  <HubLinkButton
                     href={`/teach/classroom/${courseId}/lessons`}
                     buttonVariant="ghost"
                     size="small"
                   >
                     {t("teach.hub.overview.toLessonsTab")}
-                  </ModernButton>
+                  </HubLinkButton>
                 </Box>
               ) : null
             }
