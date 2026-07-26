@@ -2889,6 +2889,15 @@ function QuizEditor({
   onPassingScoreChange,
   maxAttempts = null,
   onMaxAttemptsChange,
+  timeLimitMin: timeLimitMinProp,
+  onTimeLimitMinChange,
+  poolSize: poolSizeProp,
+  onPoolSizeChange,
+  shuffleQuestions: shuffleQuestionsProp,
+  onShuffleQuestionsChange,
+  shuffleOptions: shuffleOptionsProp,
+  onShuffleOptionsChange,
+  onExamValidationErrors,
   onRequiredChange,
   autosaveEnabled = true,
   autosaveIntervalSec = AUTOSAVE_DEFAULT_INTERVAL,
@@ -2920,6 +2929,21 @@ function QuizEditor({
    */
   maxAttempts?: number | null;
   onMaxAttemptsChange?: (v: number | null) => void;
+  /**
+   * Exam settings (D-259), owned by the parent lesson-config drawer for QUIZ
+   * lessons. QuizEditor loads them, seeds the parent, validates + persists on
+   * save — no inline UI of its own when the parent provides the setters.
+   */
+  timeLimitMin?: string;
+  onTimeLimitMinChange?: (v: string) => void;
+  poolSize?: string;
+  onPoolSizeChange?: (v: string) => void;
+  shuffleQuestions?: boolean;
+  onShuffleQuestionsChange?: (v: boolean) => void;
+  shuffleOptions?: boolean;
+  onShuffleOptionsChange?: (v: boolean) => void;
+  /** Surfaces exam-field validation errors so the parent can open the drawer. */
+  onExamValidationErrors?: (errors: { timeLimit?: string; poolSize?: string }) => void;
   /**
    * Reports whether the quiz currently requires correct answers (and is
    * enabled at all) — the lesson editor locks completionEnforced ON while a
@@ -2989,10 +3013,37 @@ function QuizEditor({
   const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
   const [bankOpen, setBankOpen] = useState(false);
   // Exam settings (non-video quizzes). Time limit is free; pool/shuffle gated.
-  const [timeLimitMin, setTimeLimitMin] = useState("");
-  const [poolSize, setPoolSize] = useState("");
-  const [shuffleQuestions, setShuffleQuestions] = useState(false);
-  const [shuffleOptions, setShuffleOptions] = useState(false);
+  // When the parent owns them (lesson-config drawer, D-259), these are controlled;
+  // otherwise they stay internal (videoMode / standalone tests).
+  const [internalTimeLimitMin, setInternalTimeLimitMin] = useState("");
+  const [internalPoolSize, setInternalPoolSize] = useState("");
+  const [internalShuffleQuestions, setInternalShuffleQuestions] = useState(false);
+  const [internalShuffleOptions, setInternalShuffleOptions] = useState(false);
+  const examControlled = onTimeLimitMinChange != null;
+  const timeLimitMin = examControlled ? (timeLimitMinProp ?? "") : internalTimeLimitMin;
+  const poolSize = examControlled ? (poolSizeProp ?? "") : internalPoolSize;
+  const shuffleQuestions = examControlled
+    ? (shuffleQuestionsProp ?? false)
+    : internalShuffleQuestions;
+  const shuffleOptions = examControlled ? (shuffleOptionsProp ?? false) : internalShuffleOptions;
+  const setTimeLimitMin = (v: string) => {
+    if (onTimeLimitMinChange) onTimeLimitMinChange(v);
+    else setInternalTimeLimitMin(v);
+    clearValidationError("timeLimit");
+  };
+  const setPoolSize = (v: string) => {
+    if (onPoolSizeChange) onPoolSizeChange(v);
+    else setInternalPoolSize(v);
+    clearValidationError("poolSize");
+  };
+  const setShuffleQuestions = (v: boolean) => {
+    if (onShuffleQuestionsChange) onShuffleQuestionsChange(v);
+    else setInternalShuffleQuestions(v);
+  };
+  const setShuffleOptions = (v: boolean) => {
+    if (onShuffleOptionsChange) onShuffleOptionsChange(v);
+    else setInternalShuffleOptions(v);
+  };
   // Master switch (video lessons only): whether this video uses in-video
   // questions at all. QUIZ lessons are always "on" (the quiz IS the lesson).
   // Default off for video until we load an existing quiz with questions, so a
@@ -3147,6 +3198,8 @@ function QuizEditor({
           setShuffleOptions(loadedShuffleO);
           // Seed the parent-owned attempt cap once from the loaded quiz (D-226).
           onMaxAttemptsChange?.(loadedMaxAttempts);
+          // Seed parent-owned exam settings (D-259) — setters above already
+          // forward when controlled; no extra call needed.
           setInitialData({
             passingScore: loadedScore,
             required: loadedRequired,
@@ -3773,12 +3826,21 @@ function QuizEditor({
           }
           return next;
         });
+        // Exam fields live in the lesson-config drawer (D-259) — surface them so
+        // the parent can open the drawer and paint the inputs.
+        if (valErrors.timeLimit || valErrors.poolSize) {
+          onExamValidationErrors?.({
+            timeLimit: valErrors.timeLimit,
+            poolSize: valErrors.poolSize,
+          });
+        }
         setError(t("teach.quiz.validation.failedAlert"));
         setSaving(false);
         return;
       }
 
       setValidationErrors({});
+      onExamValidationErrors?.({});
 
       const res = await fetch(`/api/lessons/${lessonId}/quiz`, {
         method: "PUT",
@@ -4060,9 +4122,10 @@ function QuizEditor({
             </ModernAlert>
           ) : null}
 
-          {/* Exam settings (quiz lessons only): time limit is free; pool + shuffle
-              are premium (quiz_random_pool). */}
-          {!videoMode ? (
+          {/* Exam settings moved to the lesson-config drawer (D-259). When the
+              parent does not own them (standalone / tests), keep a compact
+              fallback so save/validation still has inputs to drive. */}
+          {!videoMode && !examControlled ? (
             <Paper variant="outlined" sx={{ p: 2, borderRadius: `${tokens.radius.md}px` }}>
               <Typography
                 component="span"
@@ -4086,10 +4149,7 @@ function QuizEditor({
                       size="small"
                       label={t("teach.quiz.exam.timeLimit")}
                       value={timeLimitMin}
-                      onChange={(e) => {
-                        setTimeLimitMin(e.target.value);
-                        clearValidationError("timeLimit");
-                      }}
+                      onChange={(e) => setTimeLimitMin(e.target.value)}
                       error={!!validationErrors.timeLimit}
                       helperText={validationErrors.timeLimit}
                       slotProps={{
@@ -4118,10 +4178,7 @@ function QuizEditor({
                       size="small"
                       label={t("teach.quiz.exam.poolSize")}
                       value={poolSize}
-                      onChange={(e) => {
-                        setPoolSize(e.target.value);
-                        clearValidationError("poolSize");
-                      }}
+                      onChange={(e) => setPoolSize(e.target.value)}
                       error={!!validationErrors.poolSize}
                       helperText={validationErrors.poolSize}
                       disabled={!canRandomPool}

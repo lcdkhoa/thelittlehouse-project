@@ -85,7 +85,7 @@ function okFetch() {
 }
 
 const openDetails = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole("button", { name: /lesson details/i }));
+  user.click(screen.getByRole("button", { name: /lesson configuration/i }));
 
 const lastPatchBody = (fetchMock: ReturnType<typeof vi.fn>) => {
   const call = [...fetchMock.mock.calls]
@@ -111,7 +111,7 @@ describe("LessonEditor — VIDEO metadata", () => {
     );
     await openDetails(user);
     fireEvent.change(screen.getByDisplayValue("10"), { target: { value: "25" } });
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
 
@@ -154,7 +154,7 @@ describe("LessonEditor — VIDEO metadata", () => {
       }),
     );
     // No bunnyVideoId → the status route is never hit.
-    await screen.findByRole("button", { name: /lesson details/i });
+    await screen.findByRole("button", { name: /lesson configuration/i });
     expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/status"));
   });
 });
@@ -168,7 +168,7 @@ describe("LessonEditor — AUDIO metadata", () => {
     );
     await openDetails(user);
     fireEvent.change(screen.getByDisplayValue("5"), { target: { value: "6" } });
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
 
@@ -189,7 +189,7 @@ describe("LessonEditor — validation guards (D-199)", () => {
     fireEvent.change(screen.getByDisplayValue("10"), { target: { value: "0" } });
     // Inline validation error, not a generic toast; Save is disabled.
     expect(
-      screen.getByRole("button", { name: /save lesson details/i }),
+      screen.getByRole("button", { name: /save lesson configuration/i }),
     ).toBeDisabled();
   });
 });

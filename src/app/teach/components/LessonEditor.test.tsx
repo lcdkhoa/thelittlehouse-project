@@ -203,8 +203,8 @@ describe("LessonEditor video duration (D-197)", () => {
     renderEditor(
       lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
     );
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     expect(save).toBeDisabled();
     await user.click(screen.getByRole("switch", { name: /auto from video length/i }));
     expect(save).toBeDisabled();
@@ -218,11 +218,11 @@ describe("LessonEditor video duration (D-197)", () => {
     renderEditor(
       lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 20 }),
     );
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     expect(screen.getByDisplayValue("20")).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: /auto from video length/i }));
     expect(await screen.findByDisplayValue("4")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeEnabled();
   });
 
   it("does not nag about unsaved changes when only auto-duration filled the value", async () => {
@@ -234,8 +234,8 @@ describe("LessonEditor video duration (D-197)", () => {
     await screen.findByText("4:10"); // the Bunny length has landed
 
     // The computed value is worth saving, so Save is live…
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
-    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
+    expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: /^close$/i }));
     // The drawer's exit transition unmounts asynchronously; wait it out so the
     // breadcrumb behind it is no longer aria-hidden by the (still-closing) modal.
@@ -252,7 +252,7 @@ describe("LessonEditor video duration (D-197)", () => {
     renderEditor(
       lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
     );
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     // A stored estimate (estimatedMinutes: 4) starts auto-duration OFF (D-197),
     // so the field is already editable — no switch toggle needed here.
     const minutesField = screen.getByDisplayValue("4");
@@ -311,12 +311,12 @@ describe("LessonEditor type switch keeps the upload (D-199)", () => {
     renderEditor(
       lessonFixture({ type: "VIDEO", videoUrl: HLS, bunnyVideoId: "g", estimatedMinutes: 4 }),
     );
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
 
     // Switch the lesson type VIDEO → Reading (the type select is the first one).
     await user.click(screen.getAllByRole("combobox")[0]);
     await user.click(await screen.findByRole("option", { name: "Reading" }));
-    await user.click(screen.getByRole("button", { name: /save lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /save lesson configuration/i }));
 
     const patch = fetchMock.mock.calls.find(
       (c) => (c[1] as RequestInit | undefined)?.method === "PATCH",
@@ -336,9 +336,9 @@ describe("LessonEditor header (Batch D)", () => {
     expect(screen.getByText("Reading")).toBeInTheDocument();
   });
 
-  it("opens the lesson details drawer from the Details control", async () => {
+  it("opens the lesson configuration drawer from the Details control", async () => {
     renderEditor();
-    const details = screen.getByRole("button", { name: /lesson details/i });
+    const details = screen.getByRole("button", { name: /lesson configuration/i });
     expect(details).toHaveAttribute("data-variant", "secondary");
     await userEvent.click(details);
     expect(screen.getByText("Basics")).toBeInTheDocument();
@@ -361,15 +361,15 @@ describe("LessonEditor header (Batch D)", () => {
 describe("LessonEditor drawer footer (Batch D)", () => {
   it("shows a disabled primary Save control when nothing changed", async () => {
     renderEditor();
-    await userEvent.click(screen.getByRole("button", { name: /lesson details/i }));
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    await userEvent.click(screen.getByRole("button", { name: /lesson configuration/i }));
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     expect(save).toBeDisabled();
     expect(save).toHaveAttribute("data-variant", "primary");
   });
 
   it("opens the delete confirm dialog from the drawer footer", async () => {
     renderEditor();
-    await userEvent.click(screen.getByRole("button", { name: /lesson details/i }));
+    await userEvent.click(screen.getByRole("button", { name: /lesson configuration/i }));
     await userEvent.click(screen.getByRole("button", { name: /delete lesson/i }));
     expect(screen.getByText("Confirm deletion")).toBeInTheDocument();
   });
@@ -404,7 +404,7 @@ describe("LessonEditor content editor by type", () => {
 describe("LessonEditor max-attempts dropdown (D-226)", () => {
   async function openQuizDrawer() {
     renderEditor(lessonFixture({ type: "QUIZ" }));
-    await userEvent.click(screen.getByRole("button", { name: /lesson details/i }));
+    await userEvent.click(screen.getByRole("button", { name: /lesson configuration/i }));
   }
 
   // The teacher-set attempt cap lives in the completion section for QUIZ lessons,
@@ -431,7 +431,7 @@ describe("LessonEditor max-attempts dropdown (D-226)", () => {
 
   it("does not show the max-attempts control for a non-quiz lesson", async () => {
     renderEditor(lessonFixture({ type: "READING" }));
-    await userEvent.click(screen.getByRole("button", { name: /lesson details/i }));
+    await userEvent.click(screen.getByRole("button", { name: /lesson configuration/i }));
     expect(screen.queryByText("Max attempts")).not.toBeInTheDocument();
   });
 });
@@ -458,11 +458,11 @@ describe("LessonEditor metadata save flow", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderEditor();
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const titleInput = screen.getByDisplayValue("Reading lesson");
     await user.clear(titleInput);
     await user.type(titleInput, "New title");
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     expect(save).toBeEnabled();
     await user.click(save);
     await waitFor(() =>
@@ -482,7 +482,7 @@ describe("LessonEditor metadata save flow", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderEditor();
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     await user.click(screen.getByRole("button", { name: /delete lesson/i }));
     await user.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() =>
@@ -504,7 +504,7 @@ describe("LessonEditor autosave preference", () => {
   it("shows the autosave interval control once autosave is switched on", async () => {
     const user = userEvent.setup();
     renderEditor();
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const toggle = screen.getByRole("switch", { name: /autosave changes/i });
     expect(toggle).not.toBeChecked();
     expect(screen.queryByText("Save every")).not.toBeInTheDocument();
@@ -516,7 +516,7 @@ describe("LessonEditor autosave preference", () => {
   it("hides the interval control once autosave is toggled back off", async () => {
     const user = userEvent.setup();
     renderEditor();
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
     const toggle = screen.getByRole("switch", { name: /autosave changes/i });
     await user.click(toggle);
     expect(toggle).toBeChecked();
@@ -537,8 +537,8 @@ describe("LessonEditor passing score ownership (D-199)", () => {
       vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) })),
     );
     renderEditor(lessonFixture({ type: "QUIZ" }));
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     expect(save).toBeDisabled();
 
     // The score field mirrors the quiz's value, but editing it is the quiz
@@ -557,13 +557,13 @@ describe("LessonEditor numeric validation (D-199)", () => {
   it("blocks Save and marks the field when the duration isn't a positive integer", async () => {
     const user = userEvent.setup();
     renderEditor(lessonFixture({ type: "READING", estimatedMinutes: 10 }));
-    await user.click(screen.getByRole("button", { name: /lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
 
     const minutesField = screen.getByDisplayValue("10");
     await user.clear(minutesField);
     await user.type(minutesField, "0");
 
     expect(screen.getByText("Enter a whole number greater than 0.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeDisabled();
   });
 });

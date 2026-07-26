@@ -1821,7 +1821,7 @@ export const en: Messages = {
       saveError: "Failed to save.",
       saved: "Lesson saved.",
       editTitle: "Edit lesson",
-      details: "Lesson details",
+      details: "Lesson configuration",
       section: "Sub-module",
       noSection: "No sub-module (ungrouped)",
       estimatedMinutes: "Duration (minutes)",
@@ -1835,7 +1835,7 @@ export const en: Messages = {
       sourceLink: "External link",
       copyUrl: "Copy link",
       urlCopied: "Link copied",
-      saveMeta: "Save lesson details",
+      saveMeta: "Save lesson configuration",
       autosave: {
         title: "Autosave",
         toggle: "Autosave changes",
@@ -2436,6 +2436,7 @@ export const en: Messages = {
         shuffleQuestions: "Shuffle question order",
         shuffleOptions: "Shuffle option order",
         locked: "Upgrade to shuffle & draw random questions",
+        savedWithQuiz: "Saved with the quiz below.",
       },
       fromBank: {
         button: "Add from bank",

@@ -7,6 +7,7 @@ import {
   Fab,
   FormControlLabel,
   IconButton,
+  InputAdornment,
   MenuItem,
   Stack,
   Switch,
@@ -62,6 +63,7 @@ import {
   writeAutosavePref,
 } from "@/lib/autosave-pref";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
+import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { TRANSCRIPT_MAX_LEN } from "@/lib/audio-transcript";
 import { FEATURES } from "@/configs/features";
 import {
@@ -199,6 +201,24 @@ export default function LessonEditor({
       setMaxAttempts(Number(mode));
     }
   }, []);
+  // Exam settings (D-259) — owned here so they live in the lesson-config drawer
+  // next to completion criteria. QuizEditor loads + persists them with the quiz.
+  const [timeLimitMin, setTimeLimitMin] = useState("");
+  const [poolSize, setPoolSize] = useState("");
+  const [shuffleQuestions, setShuffleQuestions] = useState(false);
+  const [shuffleOptions, setShuffleOptions] = useState(false);
+  const [examValidationErrors, setExamValidationErrors] = useState<{
+    timeLimit?: string;
+    poolSize?: string;
+  }>({});
+  const canRandomPool = useOwnerFeature(FEATURES.QUIZ_RANDOM_POOL);
+  const handleExamValidationErrors = useCallback(
+    (errors: { timeLimit?: string; poolSize?: string }) => {
+      setExamValidationErrors(errors);
+      if (errors.timeLimit || errors.poolSize) setInfoOpen(true);
+    },
+    [],
+  );
   // A required quiz forces completionEnforced ON (D-143) — the switch locks
   // and the local state follows, mirroring the server clamp on save.
   const [quizRequired, setQuizRequired] = useState(false);
@@ -1114,66 +1134,98 @@ export default function LessonEditor({
           </Box>
         </DrawerSection>
 
-        {/* Autosave — per-user preference; applies to every lesson type (all now
-            have a content editor, including DISCUSSION's intro body). */}
-        {
-          <DrawerSection title={t("teach.lesson.autosave.title")}>
+        {/* Exam settings — QUIZ lessons only (D-259). Saved with the quiz. */}
+        {type === "QUIZ" ? (
+          <DrawerSection title={t("teach.quiz.exam.title")}>
+            <Box>
+              <FieldLabel
+                label={t("teach.quiz.exam.timeLimit")}
+                hint={t("teach.quiz.exam.timeLimitHint")}
+              />
+              <ModernTextField
+                type="number"
+                value={timeLimitMin}
+                onChange={(e) => {
+                  setTimeLimitMin(e.target.value);
+                  setExamValidationErrors((prev) => {
+                    if (!prev.timeLimit) return prev;
+                    const next = { ...prev };
+                    delete next.timeLimit;
+                    return next;
+                  });
+                }}
+                error={!!examValidationErrors.timeLimit}
+                helperText={examValidationErrors.timeLimit}
+                slotProps={{
+                  input: {
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        {t("teach.quiz.exam.timeLimitUnit")}
+                      </InputAdornment>
+                    ),
+                  },
+                }}
+                sx={{ width: 200 }}
+              />
+            </Box>
+            <Box>
+              <FieldLabel
+                label={t("teach.quiz.exam.poolSize")}
+                hint={t("teach.quiz.exam.poolSizeHint")}
+              />
+              <ModernTextField
+                type="number"
+                value={poolSize}
+                onChange={(e) => {
+                  setPoolSize(e.target.value);
+                  setExamValidationErrors((prev) => {
+                    if (!prev.poolSize) return prev;
+                    const next = { ...prev };
+                    delete next.poolSize;
+                    return next;
+                  });
+                }}
+                error={!!examValidationErrors.poolSize}
+                helperText={examValidationErrors.poolSize}
+                disabled={!canRandomPool}
+                sx={{ width: 200 }}
+              />
+            </Box>
             <FormControlLabel
               control={
                 <Switch
-                  checked={autosaveOn}
-                  disabled={!canAutosave}
-                  onChange={(e) => updateAutosave({ enabled: e.target.checked })}
+                  checked={shuffleQuestions}
+                  disabled={!canRandomPool}
+                  onChange={(e) => setShuffleQuestions(e.target.checked)}
                 />
               }
-              label={
-                <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
-                  {t("teach.lesson.autosave.toggle")}
-                  <ModernHelpTooltip
-                    title={t("teach.lesson.autosave.toggleHint")}
-                    variant="info"
-                    bare
-                    ariaLabel={t("teach.lesson.autosave.toggle")}
-                  />
-                </Stack>
-              }
+              label={t("teach.quiz.exam.shuffleQuestions")}
             />
-            {!canAutosave ? (
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={shuffleOptions}
+                  disabled={!canRandomPool}
+                  onChange={(e) => setShuffleOptions(e.target.checked)}
+                />
+              }
+              label={t("teach.quiz.exam.shuffleOptions")}
+            />
+            {!canRandomPool ? (
               <Stack
                 direction="row"
                 sx={{ alignItems: "center", gap: 0.5, cursor: "pointer", color: "text.secondary" }}
-                onClick={() => openUpgrade(FEATURES.AUTOSAVE)}
+                onClick={() => openUpgrade(FEATURES.QUIZ_RANDOM_POOL)}
               >
                 <LockIcon size={16} />
-                <Typography variant="body2">{t("teach.lesson.autosave.lockedHint")}</Typography>
+                <Typography variant="body2">{t("teach.quiz.exam.locked")}</Typography>
               </Stack>
-            ) : autosaveOn ? (
-              <Box>
-                <FieldLabel label={t("teach.lesson.autosave.interval")} />
-                <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-                  <ModernTextField
-                    type="number"
-                    value={autosave.intervalSec}
-                    onChange={(e) =>
-                      updateAutosave({ intervalSec: clampInterval(Number(e.target.value)) })
-                    }
-                    slotProps={{
-                      htmlInput: { min: AUTOSAVE_MIN_INTERVAL, max: AUTOSAVE_MAX_INTERVAL },
-                    }}
-                    sx={{ width: 120 }}
-                  />
-                  <Typography variant="body2" color="text.secondary">
-                    {t("teach.lesson.autosave.intervalUnit")}
-                  </Typography>
-                </Stack>
-              </Box>
-            ) : (
-              <Typography variant="body2" color="text.secondary">
-                {t("teach.lesson.autosave.off")}
-              </Typography>
-            )}
+            ) : null}
+            <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+              {t("teach.quiz.exam.savedWithQuiz")}
+            </Typography>
           </DrawerSection>
-        }
+        ) : null}
 
         {/* Completion criteria — disabled for optional lessons. */}
         <DrawerSection title={t("teach.lesson.completion.title")}>
@@ -1347,6 +1399,65 @@ export default function LessonEditor({
             </>
           )}
         </DrawerSection>
+
+        {/* Autosave — per-user preference; applies to every lesson type (all now
+            have a content editor, including DISCUSSION's intro body). */}
+        <DrawerSection title={t("teach.lesson.autosave.title")}>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={autosaveOn}
+                disabled={!canAutosave}
+                onChange={(e) => updateAutosave({ enabled: e.target.checked })}
+              />
+            }
+            label={
+              <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
+                {t("teach.lesson.autosave.toggle")}
+                <ModernHelpTooltip
+                  title={t("teach.lesson.autosave.toggleHint")}
+                  variant="info"
+                  bare
+                  ariaLabel={t("teach.lesson.autosave.toggle")}
+                />
+              </Stack>
+            }
+          />
+          {!canAutosave ? (
+            <Stack
+              direction="row"
+              sx={{ alignItems: "center", gap: 0.5, cursor: "pointer", color: "text.secondary" }}
+              onClick={() => openUpgrade(FEATURES.AUTOSAVE)}
+            >
+              <LockIcon size={16} />
+              <Typography variant="body2">{t("teach.lesson.autosave.lockedHint")}</Typography>
+            </Stack>
+          ) : autosaveOn ? (
+            <Box>
+              <FieldLabel label={t("teach.lesson.autosave.interval")} />
+              <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
+                <ModernTextField
+                  type="number"
+                  value={autosave.intervalSec}
+                  onChange={(e) =>
+                    updateAutosave({ intervalSec: clampInterval(Number(e.target.value)) })
+                  }
+                  slotProps={{
+                    htmlInput: { min: AUTOSAVE_MIN_INTERVAL, max: AUTOSAVE_MAX_INTERVAL },
+                  }}
+                  sx={{ width: 120 }}
+                />
+                <Typography variant="body2" color="text.secondary">
+                  {t("teach.lesson.autosave.intervalUnit")}
+                </Typography>
+              </Stack>
+            </Box>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              {t("teach.lesson.autosave.off")}
+            </Typography>
+          )}
+        </DrawerSection>
       </ModernFormDrawer>
 
       <ModernDialog
@@ -1433,6 +1544,15 @@ export default function LessonEditor({
             onPassingScoreChange={setPassingScore}
             maxAttempts={maxAttempts}
             onMaxAttemptsChange={seedMaxAttempts}
+            timeLimitMin={timeLimitMin}
+            onTimeLimitMinChange={setTimeLimitMin}
+            poolSize={poolSize}
+            onPoolSizeChange={setPoolSize}
+            shuffleQuestions={shuffleQuestions}
+            onShuffleQuestionsChange={setShuffleQuestions}
+            shuffleOptions={shuffleOptions}
+            onShuffleOptionsChange={setShuffleOptions}
+            onExamValidationErrors={handleExamValidationErrors}
             onRequiredChange={handleQuizRequired}
             autosaveEnabled={autosaveOn}
             autosaveIntervalSec={autosave.intervalSec}

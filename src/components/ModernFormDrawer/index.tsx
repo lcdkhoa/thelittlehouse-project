@@ -67,7 +67,7 @@ export default function ModernFormDrawer({
         </Stack>
       </Stack>
       <Stack
-        spacing={3.5}
+        spacing={0}
         sx={{ flex: 1, overflowY: "auto", overflowX: "hidden", pt: 1, px: 0.5, pr: 1.5 }}
       >
         {children}
@@ -81,14 +81,29 @@ export default function ModernFormDrawer({
   );
 }
 
-/** A titled group of fields inside a form drawer (breaks long forms into parts). */
+/** A titled group of fields inside a form drawer (breaks long forms into parts).
+ *  Eyebrow uses secondary.dark (earth/son brown) so section titles scan easily;
+ *  a divider separates groups — omitted on the last section. */
 export function DrawerSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Box>
+    <Box
+      sx={{
+        pb: 3.5,
+        borderBottom: "1px solid",
+        borderColor: "divider",
+        "&:not(:first-child)": { pt: 3.5 },
+        "&:last-child": { borderBottom: "none", pb: 0 },
+      }}
+    >
       <Typography
         variant="overline"
-        color="text.secondary"
-        sx={{ letterSpacing: ".1em", fontWeight: 700, display: "block", mb: 1.5 }}
+        sx={{
+          letterSpacing: ".1em",
+          fontWeight: 700,
+          display: "block",
+          mb: 1.5,
+          color: "secondary.dark",
+        }}
       >
         {title}
       </Typography>

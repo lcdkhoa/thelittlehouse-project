@@ -130,7 +130,7 @@ function okFetch() {
 }
 
 function openDetails() {
-  fireEvent.click(screen.getByRole("button", { name: /lesson details/i }));
+  fireEvent.click(screen.getByRole("button", { name: /lesson configuration/i }));
 }
 
 beforeEach(() => {
@@ -604,7 +604,7 @@ describe("LessonEditor — save failures where the request succeeds but the API 
     renderEditor();
     openDetails();
     fireEvent.change(screen.getByDisplayValue("Reading lesson"), { target: { value: "New" } });
-    fireEvent.click(screen.getByRole("button", { name: /save lesson details/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save lesson configuration/i }));
     expect(await screen.findByText("Meta rejected")).toBeInTheDocument();
   });
 
@@ -646,7 +646,7 @@ describe("LessonEditor — generic fallback messages (no server error field)", (
     renderEditor();
     openDetails();
     fireEvent.change(screen.getByDisplayValue("Reading lesson"), { target: { value: "New" } });
-    fireEvent.click(screen.getByRole("button", { name: /save lesson details/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save lesson configuration/i }));
     expect(await screen.findByText("Failed to save.")).toBeInTheDocument();
   });
 
@@ -690,7 +690,7 @@ describe("LessonEditor — generic fallback messages (no server error field)", (
     renderEditor();
     openDetails();
     fireEvent.change(screen.getByDisplayValue("Reading lesson"), { target: { value: "New" } });
-    fireEvent.click(screen.getByRole("button", { name: /save lesson details/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save lesson configuration/i }));
     expect(await screen.findByText("Something went wrong.")).toBeInTheDocument();
   });
 
@@ -740,7 +740,7 @@ describe("LessonEditor — saveMeta omits an empty media url as null, not empty 
     renderEditor(lessonFixture({ type: "VIDEO", videoUrl: null }));
     openDetails();
     fireEvent.change(screen.getByDisplayValue("Reading lesson"), { target: { value: "Renamed" } });
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -753,7 +753,7 @@ describe("LessonEditor — saveMeta omits an empty media url as null, not empty 
     renderEditor(lessonFixture({ type: "AUDIO", audioUrl: null }));
     openDetails();
     fireEvent.change(screen.getByDisplayValue("Reading lesson"), { target: { value: "Renamed" } });
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -792,7 +792,7 @@ describe("LessonEditor — completion threshold persisted through media-change s
     fireEvent.click(await screen.findByRole("option", { name: "Stay a minimum time" }));
     const threshold = await screen.findByPlaceholderText("30");
     fireEvent.change(threshold, { target: { value: "45" } });
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -1064,7 +1064,7 @@ describe("LessonEditor — error banner dismiss", () => {
     openDetails();
     const titleInput = screen.getByDisplayValue("Reading lesson");
     fireEvent.change(titleInput, { target: { value: "Renamed" } });
-    fireEvent.click(screen.getByRole("button", { name: /save lesson details/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save lesson configuration/i }));
     await screen.findByText("Save failed hard");
     // The drawer stays open on a failed save, so the top-level alert (rendered
     // behind it) sits under an aria-hidden ancestor — query by attribute, not role.
@@ -1099,7 +1099,7 @@ describe("LessonEditor — sub-module (section) reassignment", () => {
     // [0] = lesson type, [1] = sub-module, [2] = completion rule.
     fireEvent.mouseDown(combos[1]);
     fireEvent.click(await screen.findByRole("option", { name: "Sub B" }));
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     fireEvent.click(save);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());

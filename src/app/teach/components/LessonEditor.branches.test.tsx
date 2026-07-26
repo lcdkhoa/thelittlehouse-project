@@ -93,7 +93,7 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 async function openDetails(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: /lesson details/i }));
+  await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
 }
 
 describe("LessonEditor — completion criteria save", () => {
@@ -106,7 +106,7 @@ describe("LessonEditor — completion criteria save", () => {
     const combos = screen.getAllByRole("combobox");
     fireEvent.mouseDown(combos[1]);
     fireEvent.click(await screen.findByRole("option", { name: "Scroll to the end" }));
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
     await waitFor(() =>
@@ -128,7 +128,7 @@ describe("LessonEditor — completion criteria save", () => {
     const threshold = await screen.findByPlaceholderText("30");
     await user.type(threshold, "0");
     expect(screen.getByText("Enter a whole number greater than 0.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /save lesson details/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /save lesson configuration/i })).toBeDisabled();
   });
 
   it("saves the completionEnforced toggle", async () => {
@@ -138,7 +138,7 @@ describe("LessonEditor — completion criteria save", () => {
     await openDetails(user);
     // Not-yet-enforced → the switch label reads the "soft" text.
     await user.click(screen.getByRole("switch", { name: "Optional (can complete anytime)" }));
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -154,7 +154,7 @@ describe("LessonEditor — optional toggle", () => {
     renderEditor();
     await openDetails(user);
     await user.click(screen.getByRole("switch", { name: "Optional" }));
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
@@ -176,7 +176,7 @@ describe("LessonEditor — save error", () => {
     const titleInput = screen.getByDisplayValue("Reading lesson");
     await user.clear(titleInput);
     await user.type(titleInput, "Renamed");
-    await user.click(screen.getByRole("button", { name: /save lesson details/i }));
+    await user.click(screen.getByRole("button", { name: /save lesson configuration/i }));
     expect(await screen.findByText("Save failed hard")).toBeInTheDocument();
   });
 });

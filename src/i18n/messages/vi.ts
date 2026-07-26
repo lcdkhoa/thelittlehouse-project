@@ -1809,7 +1809,7 @@ export const vi = {
       saveError: "Không thể lưu thay đổi.",
       saved: "Đã lưu bài học thành công.",
       editTitle: "Chỉnh sửa bài học",
-      details: "Chi tiết bài học",
+      details: "Cấu hình bài học",
       section: "Thuộc nhóm",
       noSection: "Không thuộc nhóm nào (độc lập)",
       estimatedMinutes: "Thời lượng (phút)",
@@ -1823,7 +1823,7 @@ export const vi = {
       sourceLink: "Liên kết ngoài",
       copyUrl: "Sao chép đường dẫn",
       urlCopied: "Đã sao chép đường dẫn",
-      saveMeta: "Lưu chi tiết bài học",
+      saveMeta: "Lưu cấu hình bài học",
       autosave: {
         title: "Tự động lưu",
         toggle: "Bật lưu tự động",
@@ -2415,7 +2415,7 @@ export const vi = {
       true: "Đúng",
       false: "Sai",
       exam: {
-        title: "Cấu hình Đề thi",
+        title: "Cấu hình đề thi",
         timeLimit: "Thời gian làm bài",
         timeLimitUnit: "phút",
         timeLimitHint: "Để trống = Không tính giờ. Hệ thống tự động thu bài khi hết thời gian.",
@@ -2425,6 +2425,7 @@ export const vi = {
         shuffleQuestions: "Đảo vị trí câu hỏi",
         shuffleOptions: "Đảo vị trí các phương án",
         locked: "Nâng cấp lên gói trả phí để sử dụng Trộn & Rút đề ngẫu nhiên",
+        savedWithQuiz: "Được lưu cùng bài trắc nghiệm bên dưới.",
       },
       fromBank: {
         button: "Thêm từ Ngân hàng",

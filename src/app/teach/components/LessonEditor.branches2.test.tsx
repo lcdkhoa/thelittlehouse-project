@@ -91,7 +91,7 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 async function openDetails(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: /lesson details/i }));
+  await user.click(screen.getByRole("button", { name: /lesson configuration/i }));
 }
 
 describe("LessonEditor — estimated minutes", () => {
@@ -103,7 +103,7 @@ describe("LessonEditor — estimated minutes", () => {
     const minutes = screen.getByDisplayValue("10");
     await user.clear(minutes);
     await user.type(minutes, "25");
-    const save = screen.getByRole("button", { name: /save lesson details/i });
+    const save = screen.getByRole("button", { name: /save lesson configuration/i });
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
