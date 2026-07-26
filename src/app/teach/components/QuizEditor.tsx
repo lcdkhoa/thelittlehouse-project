@@ -58,6 +58,7 @@ import JsonImportPreviewDialog, {
   JSON_IMPORT_FILE_ERROR_CODES,
   type JsonImportReportView,
 } from "@/components/quiz/JsonImportPreviewDialog";
+import { useRouter } from "nextjs-toploader/app";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
@@ -68,6 +69,7 @@ import { QUESTION_TYPES } from "@/lib/validation";
 import type { ChartData } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { splitOutsideMath } from "@/lib/math-answer";
+import { isOwnershipLost } from "@/utils/ownership-lost";
 import { duplicateBlankOptions } from "@/lib/fill-blank-question";
 import { duplicateRightTexts, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
 import { duplicateItemTexts, splitOrderingLines, type OrderingData } from "@/lib/ordering-question";
@@ -1230,11 +1232,7 @@ const QuestionEditorItem = memo(
               <PencilIcon size={18} />
             </IconButton>
           </Tooltip>
-          <IconButton
-            size="small"
-            color="error"
-            onClick={() => deleteQuestion(qi)}
-          >
+          <IconButton size="small" color="error" onClick={() => deleteQuestion(qi)}>
             <TrashIcon size={18} />
           </IconButton>
           <IconButton
@@ -2915,6 +2913,7 @@ function QuizEditor({
   onRequiredChange?: (required: boolean) => void;
 }) {
   const snackbar = useSnackbar();
+  const router = useRouter();
   const { t } = useTranslation();
   const { allowed: canImportDocx } = useFeature(FEATURES.QUIZ_IMPORT_DOCX);
   // These five gate on the course OWNER's tier, never the acting author's
@@ -3891,6 +3890,14 @@ function QuizEditor({
       });
       setSavedAt(new Date().toLocaleTimeString());
     } catch (e) {
+      // A transfer may have landed while this tab was open (D-263): the writer
+      // is no longer the owner, so every save fails. Say so once and re-render
+      // from the server instead of letting the user retry into the same wall.
+      if (isOwnershipLost(e)) {
+        snackbar.error(t("teach.classroom.ownerTransfer.ownershipChanged"));
+        router.refresh();
+        return;
+      }
       setError(e instanceof Error ? e.message : t("teach.quiz.saveErrorShort"));
     } finally {
       if (!silent) setSaving(false);
@@ -4313,12 +4320,8 @@ function QuizEditor({
                     onLockedMedia={onLockedMedia}
                     onOpenMediaPicker={handleOpenMediaPicker}
                     errors={qErrors}
-                    onRequestChangeType={() =>
-                      setTypeDialog({ scope: "top", mode: "change", qi })
-                    }
-                    onRequestAddChild={() =>
-                      setTypeDialog({ scope: "child", mode: "create", qi })
-                    }
+                    onRequestChangeType={() => setTypeDialog({ scope: "top", mode: "change", qi })}
+                    onRequestAddChild={() => setTypeDialog({ scope: "child", mode: "create", qi })}
                     onRequestChangeChildType={(ci) =>
                       setTypeDialog({ scope: "child", mode: "change", qi, ci })
                     }
@@ -4458,9 +4461,8 @@ function QuizEditor({
             typeDialog.mode === "create"
               ? lastCreatedType
               : typeDialog.scope === "top"
-                ? questions[typeDialog.qi]?.type ?? "SINGLE_CHOICE"
-                : questions[typeDialog.qi]?.group.children[typeDialog.ci]?.type ??
-                  "SINGLE_CHOICE"
+                ? (questions[typeDialog.qi]?.type ?? "SINGLE_CHOICE")
+                : (questions[typeDialog.qi]?.group.children[typeDialog.ci]?.type ?? "SINGLE_CHOICE")
           }
           isLocked={(type) => {
             if (typeDialog.scope === "child") {
@@ -4489,9 +4491,7 @@ function QuizEditor({
             }
             if (typeDialog.scope === "top" && typeDialog.mode === "change") {
               const qi = typeDialog.qi;
-              setQuestions((qs) =>
-                qs.map((q, i) => (i === qi ? applyQuestionType(q, type) : q)),
-              );
+              setQuestions((qs) => qs.map((q, i) => (i === qi ? applyQuestionType(q, type) : q)));
               return;
             }
             if (typeDialog.scope === "child" && typeDialog.mode === "create") {

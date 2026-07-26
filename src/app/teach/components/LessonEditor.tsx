@@ -37,6 +37,7 @@ import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
+import { isOwnershipLost } from "@/utils/ownership-lost";
 import QualityMenu from "@/app/courses/components/QualityMenu";
 import BlockEditor from "@/components/BlockEditor/BlockEditor";
 import LoadingOverlay from "@/components/LoadingOverlay";
@@ -148,6 +149,20 @@ export default function LessonEditor({
   const [sectionId, setSectionId] = useState(lesson.sectionId ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * A transfer may have landed while this tab was open (D-263): the writer is no
+   * longer the owner, so every save fails. Say so once and re-render from the
+   * server instead of letting the user retry into the same wall.
+   */
+  const reportSaveError = (e: unknown) => {
+    if (isOwnershipLost(e)) {
+      snackbar.error(t("teach.classroom.ownerTransfer.ownershipChanged"));
+      router.refresh();
+      return;
+    }
+    setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+  };
   // Metadata now lives in a right-side drawer (mirrors the Course details
   // drawer) so the content editor gets the full working area.
   const [infoOpen, setInfoOpen] = useState(false);
@@ -501,7 +516,7 @@ export default function LessonEditor({
       // Navigate back to the course; this component then unmounts.
       router.push(`/teach/courses/${lesson.courseId}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+      reportSaveError(e);
       setBusy(false);
     }
   };
@@ -637,7 +652,7 @@ export default function LessonEditor({
       setInfoOpen(false);
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+      reportSaveError(e);
     } finally {
       setBusy(false);
     }
@@ -699,7 +714,7 @@ export default function LessonEditor({
       snackbar.success(t("teach.lesson.saved"));
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+      reportSaveError(e);
     } finally {
       setBusy(false);
     }
@@ -764,7 +779,7 @@ export default function LessonEditor({
       snackbar.success(t("teach.lesson.saved"));
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : t("teach.common.genericError"));
+      reportSaveError(e);
     } finally {
       setBusy(false);
     }

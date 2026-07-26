@@ -101,6 +101,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { LESSON_TYPES, COURSE_LEVELS } from "@/lib/validation";
+import { isOwnershipLost } from "@/utils/ownership-lost";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import type { SafeCourseDetail } from "@/utils/get-course";
 import type { LessonReadiness } from "@/utils/get-course-readiness";
@@ -210,6 +211,14 @@ export default function CourseEditor({
       if (successMsg) snackbar.success(successMsg);
       router.refresh();
     } catch (e) {
+      // A transfer may have landed while this tab was open (D-263): the writer
+      // is no longer the owner, so every save fails. Say so once and re-render
+      // from the server instead of letting the user retry into the same wall.
+      if (isOwnershipLost(e)) {
+        snackbar.error(t("teach.classroom.ownerTransfer.ownershipChanged"));
+        router.refresh();
+        return;
+      }
       setError(e instanceof Error && e.message ? e.message : t("teach.common.requestFailed"));
     } finally {
       setBusy(false);
