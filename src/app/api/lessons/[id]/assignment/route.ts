@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { parseQuestions, questionPointsSum, stripQuestionHints } from "@/lib/assignment-questions";
 import { getAuthContext, requirePermission } from "@/lib/auth";
 import { getLessonContext, getLessonGate } from "@/lib/course-access";
 import { requireFeatureForTier } from "@/lib/entitlements";
@@ -26,7 +27,16 @@ export async function GET(req: NextRequest, { params }: Params) {
     if (gate.lock.locked && !gate.isOwnerOrAdmin) return jsonError(403, "This module is locked");
 
     const assignment = await prisma.assignment.findUnique({ where: { lessonId: id } });
-    return jsonOk(assignment);
+    if (!assignment) return jsonOk(null);
+    // The config (rubric included) is deliberately visible to learners — but the
+    // per-question answer key is NOT, and this route hands back the whole row, so
+    // it has to be stripped right here (D-256). Sample answers travel by their own
+    // route instead: GET /api/lessons/[id]/assignment/hints.
+    if (gate.isOwnerOrAdmin) return jsonOk(assignment);
+    return jsonOk({
+      ...assignment,
+      questions: stripQuestionHints(parseQuestions(assignment.questions)),
+    });
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]/assignment");
   }
@@ -56,6 +66,25 @@ export async function PUT(req: NextRequest, { params }: Params) {
       }
     }
 
+    const questions = data.questions?.length ? data.questions : null;
+    if (questions) {
+      // The questions ARE the grading criteria (D-256) — two competing point
+      // breakdowns on one assignment can only disagree, so they are exclusive.
+      if (data.rubric) {
+        return jsonError(400, "An assignment cannot have both questions and a rubric");
+      }
+      const sum = questionPointsSum(questions);
+      if (sum !== data.maxPoints) {
+        return jsonError(400, "Question points must sum to the assignment's max points");
+      }
+      const ids = questions.map((q) => q.id);
+      if (new Set(ids).size !== ids.length) {
+        // Duplicate ids would make two questions overwrite each other's answer
+        // body in R2 and each other's score.
+        return jsonError(400, "Question ids must be unique");
+      }
+    }
+
     const rubric = data.rubric ? (data.rubric as Prisma.InputJsonValue) : Prisma.JsonNull;
     const values = {
       maxPoints: data.maxPoints,
@@ -65,6 +94,7 @@ export async function PUT(req: NextRequest, { params }: Params) {
       maxFileSizeMB: data.maxFileSizeMB,
       maxFiles: data.maxFiles,
       rubric,
+      questions: questions ? (questions as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
     };
     const assignment = await prisma.assignment.upsert({
       where: { lessonId: id },

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { THEME_IDS } from "@/themes/registry";
+import { ASSIGNMENT_INPUT_KINDS, MAX_ASSIGNMENT_QUESTIONS } from "@/lib/assignment-questions";
 import { CHART_KINDS } from "@/lib/chart-question";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { duplicateBlankOptions } from "@/lib/fill-blank-question";
@@ -910,6 +911,24 @@ const rubricSchema = z.object({
     .max(20),
 });
 
+// One writing question inside an assignment (D-256). `id` is client-generated and
+// must stay stable: it keys the answer body in R2 AND the per-question score.
+const assignmentQuestionSchema = z
+  .object({
+    id: z.string().trim().min(1).max(64),
+    prompt: z.string().trim().min(1, "question prompt is required").max(2000),
+    inputKind: z.enum(ASSIGNMENT_INPUT_KINDS),
+    minWords: z.number().int().min(0).max(10000).optional(),
+    maxWords: z.number().int().min(1).max(10000).optional(),
+    maxPoints: z.number().int().min(0).max(100000),
+    sample: z.string().trim().max(5000).optional(),
+    explanation: z.string().trim().max(5000).optional(),
+  })
+  .refine((q) => q.minWords == null || q.maxWords == null || q.minWords <= q.maxWords, {
+    message: "minWords must not exceed maxWords",
+    path: ["minWords"],
+  });
+
 // PUT /api/lessons/[id]/assignment — teacher creates/updates the config. rubric
 // null clears it (never gated); a non-null rubric is plan-gated (grading_rubric).
 export const assignmentSchema = z.object({
@@ -920,6 +939,11 @@ export const assignmentSchema = z.object({
   maxFileSizeMB: z.number().int().min(1).max(100).default(10),
   maxFiles: z.number().int().min(1).max(20).default(3),
   rubric: rubricSchema.nullable().optional(),
+  // null/[] clears the questions (back to a single free-form box). The
+  // cross-field rules — Σ maxPoints and mutual exclusion with `rubric` — live in
+  // the ROUTE on purpose: course-backup-schema.ts calls assignmentSchema.extend()
+  // and a `.refine()` here would turn this into a ZodEffects and break it.
+  questions: z.array(assignmentQuestionSchema).max(MAX_ASSIGNMENT_QUESTIONS).nullable().optional(),
 });
 
 // R2 object descriptor for a submitted file attachment (returned by the upload route).

@@ -255,6 +255,7 @@ export async function restoreCourseBackup(
               maxFileSizeMB: a.maxFileSizeMB,
               maxFiles: a.maxFiles,
               rubric: a.rubric ? (a.rubric as Prisma.InputJsonValue) : Prisma.JsonNull,
+              questions: a.questions ? (a.questions as Prisma.InputJsonValue) : Prisma.JsonNull,
             };
             await tx.assignment.upsert({
               where: { lessonId: lesson.id },
