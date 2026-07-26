@@ -4,6 +4,7 @@ import {
   Box,
   Checkbox,
   CircularProgress,
+  Collapse,
   Divider,
   FormControlLabel,
   IconButton,
@@ -25,6 +26,7 @@ import {
   UploadIcon,
   PlusIcon,
   LockIcon,
+  ChevronIcon,
   TrashIcon,
   CalculatorIcon,
   ImageIcon,
@@ -670,14 +672,37 @@ function MediaThumb({ media, onRemove, t }: { media: Media | null; onRemove: () 
   );
 }
 
-const QuestionEditorItem = memo(
+/**
+ * Everything below a question card's header. Split out of QuestionEditorItem so a
+ * collapsed card mounts nothing but its header: with dozens of questions the field
+ * trees (textareas, option rows, math previews) are what make the page heavy.
+ */
+type QuestionBodyProps = {
+  q: Question;
+  qi: number;
+  videoMode: boolean;
+  updateQuestion: (qi: number, patch: Partial<Question>) => void;
+  setOption: (qi: number, oi: number, patch: Partial<Option>) => void;
+  t: TFn;
+  onOpenMathEditor: OpenMathEditor;
+  canMedia: boolean;
+  onLockedMedia: () => void;
+  onOpenMediaPicker: OpenMediaPicker;
+  canChart: boolean;
+  onLockedChart: () => void;
+  canClassify: boolean;
+  onLockedClassify: () => void;
+  canGroup: boolean;
+  onLockedGroup: () => void;
+  errors: Record<string, string>;
+};
+
+const QuestionEditorBody = memo(
   ({
     q,
     qi,
-    totalQuestions,
     videoMode,
     updateQuestion,
-    deleteQuestion,
     setOption,
     t,
     onOpenMathEditor,
@@ -690,33 +715,8 @@ const QuestionEditorItem = memo(
     onLockedClassify,
     canGroup,
     onLockedGroup,
-    errors = {},
-  }: {
-    q: Question;
-    qi: number;
-    totalQuestions: number;
-    videoMode: boolean;
-    updateQuestion: (qi: number, patch: Partial<Question>) => void;
-    deleteQuestion: (qi: number) => void;
-    setOption: (qi: number, oi: number, patch: Partial<Option>) => void;
-    t: (key: string, params?: Record<string, string | number>) => string;
-    onOpenMathEditor: (
-      currentValue: string,
-      onConfirm: (newValue: string) => void,
-      inputElement: HTMLTextAreaElement | HTMLInputElement | null,
-    ) => void;
-    canMedia: boolean;
-    onLockedMedia: () => void;
-    onOpenMediaPicker: OpenMediaPicker;
-    canChart: boolean;
-    onLockedChart: () => void;
-    canClassify: boolean;
-    onLockedClassify: () => void;
-    canGroup: boolean;
-    onLockedGroup: () => void;
-    errors?: Record<string, string>;
-  }) => {
-    const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
+    errors,
+  }: QuestionBodyProps) => {
     const promptRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
     const explanationRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
     const optionRefs = useRef<Record<number, HTMLTextAreaElement | HTMLInputElement | null>>({});
@@ -740,6 +740,453 @@ const QuestionEditorItem = memo(
       />
     );
     return (
+      <Stack spacing={1.5}>
+        <Box>
+          <ModernTextField
+            inputRef={promptRef}
+            label={t("teach.quiz.prompt")}
+            value={q.prompt}
+            onChange={(e) => updateQuestion(qi, { prompt: e.target.value })}
+            required
+            fullWidth
+            kind="textarea"
+            minRows={2}
+            error={!!errors.prompt}
+            helperText={errors.prompt}
+            slotProps={{
+              input: {
+                endAdornment: (
+                  <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.5 }}>
+                    {fieldInsert(
+                      q.prompt,
+                      (val) => updateQuestion(qi, { prompt: val }),
+                      () => promptRef.current,
+                      (m) => updateQuestion(qi, { media: m }),
+                    )}
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+          <MathPreview text={q.prompt} />
+          <MediaThumb media={q.media} onRemove={() => updateQuestion(qi, { media: null })} t={t} />
+          {/* Play budget for an audio prompt (D-250). Only meaningful for AUDIO,
+                so it appears with the attachment and disappears with it. */}
+          {q.media?.kind === "AUDIO" ? (
+            <Stack direction="row" sx={{ alignItems: "center", gap: 1, mt: 1 }}>
+              <ModernTextField
+                label={t("teach.quiz.audioMaxPlays")}
+                type="number"
+                size="small"
+                value={q.audioMaxPlays}
+                onChange={(e) =>
+                  updateQuestion(qi, {
+                    audioMaxPlays: Math.max(
+                      0,
+                      Math.min(AUDIO_MAX_PLAYS_LIMIT, Number(e.target.value) || 0),
+                    ),
+                  })
+                }
+                sx={{ width: 170 }}
+              />
+              <ModernHelpTooltip
+                title={t("teach.quiz.audioMaxPlaysHint")}
+                variant="info"
+                bare
+                ariaLabel={t("teach.quiz.audioMaxPlays")}
+              />
+            </Stack>
+          ) : null}
+          {/* Transcript of the audio prompt + when the learner may read it
+                (D-251). Free on every plan, so no padlock. Appears with the audio
+                attachment and disappears with it, like the play budget above. */}
+          {q.media?.kind === "AUDIO" ? (
+            <>
+              <ModernTextField
+                label={t("teach.quiz.audioTranscript")}
+                multiline
+                minRows={3}
+                size="small"
+                fullWidth
+                value={q.audioTranscript}
+                onChange={(e) =>
+                  updateQuestion(qi, {
+                    audioTranscript: e.target.value.slice(0, TRANSCRIPT_MAX_LEN),
+                  })
+                }
+                helperText={t("teach.quiz.audioTranscriptHint")}
+                sx={{ mt: 1 }}
+              />
+              <ModernTextField
+                select
+                label={t("teach.quiz.audioTranscriptReveal")}
+                size="small"
+                value={q.audioTranscriptReveal}
+                onChange={(e) =>
+                  updateQuestion(qi, {
+                    audioTranscriptReveal: e.target.value as TranscriptReveal,
+                  })
+                }
+                sx={{ mt: 1, width: 280 }}
+              >
+                <MenuItem value="always">{t("teach.quiz.audioTranscriptRevealAlways")}</MenuItem>
+                <MenuItem value="after_submit">
+                  {t("teach.quiz.audioTranscriptRevealAfterSubmit")}
+                </MenuItem>
+              </ModernTextField>
+            </>
+          ) : null}
+        </Box>
+        <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+          <ModernTextField
+            select
+            label={t("teach.quiz.questionType")}
+            value={q.type}
+            onChange={(e) => {
+              const newType = e.target.value;
+              // Premium/Ultra types (interactive_chart / interactive_classification
+              // / question_groups): block the switch and open the upgrade modal.
+              if (newType === "CHART" && !canChart) {
+                onLockedChart();
+                return;
+              }
+              if (newType === "CLASSIFICATION" && !canClassify) {
+                onLockedClassify();
+                return;
+              }
+              // ORDERING shares the classification entitlement (D-254), so it shares the
+              // flag and the upsell too — no new feature key means no new gate.
+              if (newType === "ORDERING" && !canClassify) {
+                onLockedClassify();
+                return;
+              }
+              if (newType === "GROUP" && !canGroup) {
+                onLockedGroup();
+                return;
+              }
+              const patch: Partial<Question> = { type: newType };
+              if (newType === "TRUE_FALSE") {
+                patch.options = [
+                  { text: "", isCorrect: true, media: null },
+                  { text: "", isCorrect: false, media: null },
+                ];
+              } else if (q.type === "TRUE_FALSE") {
+                patch.options = [
+                  { text: "", isCorrect: true, media: null },
+                  { text: "", isCorrect: false, media: null },
+                ];
+              }
+              // A GROUP must have at least one child to be editable/valid.
+              if (newType === "GROUP" && q.group.children.length === 0) patch.group = emptyGroup();
+              updateQuestion(qi, patch);
+            }}
+            sx={{ minWidth: 180 }}
+          >
+            {QUESTION_TYPES.map((type) => {
+              const locked =
+                (type === "CHART" && !canChart) ||
+                (type === "CLASSIFICATION" && !canClassify) ||
+                (type === "ORDERING" && !canClassify) ||
+                (type === "GROUP" && !canGroup);
+              return (
+                <MenuItem key={type} value={type}>
+                  {locked ? (
+                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
+                      <LockIcon size={15} sx={{ color: "warning.main" }} />
+                      {t(`teach.quiz.types.${type}`)}
+                    </Stack>
+                  ) : (
+                    t(`teach.quiz.types.${type}`)
+                  )}
+                </MenuItem>
+              );
+            })}
+          </ModernTextField>
+          <ModernTextField
+            label={t("teach.quiz.points")}
+            type="number"
+            value={q.points}
+            onChange={(e) => updateQuestion(qi, { points: Math.max(1, Number(e.target.value)) })}
+            sx={{ width: 120 }}
+          />
+          {videoMode ? (
+            <ModernTextField
+              label={t("teach.quiz.atSeconds")}
+              type="number"
+              value={q.atSeconds}
+              onChange={(e) => updateQuestion(qi, { atSeconds: e.target.value })}
+              placeholder={t("teach.quiz.atSecondsPlaceholder")}
+              sx={{ width: 160 }}
+            />
+          ) : null}
+        </Stack>
+
+        {q.type === "FILL_BLANK" ? (
+          <FillBlankFields
+            q={q}
+            qi={qi}
+            updateQuestion={updateQuestion}
+            t={t}
+            onOpenMathEditor={onOpenMathEditor}
+            errors={errors}
+          />
+        ) : q.type === "CHART" ? (
+          <Box>
+            {/* v8 ignore start -- `errors.chart` can never be set: chartInvalid
+                  (identical chartDraftIssues check) already disables every path to
+                  save() before the internal validation that would set it can run
+                  (see the matching v8-ignore in save()). */}
+            {errors.chart ? (
+              <ModernAlert severity="error" sx={{ mb: 1.5 }}>
+                {errors.chart}
+              </ModernAlert>
+            ) : null}
+            {/* v8 ignore stop */}
+            <ChartQuestionFields
+              chart={q.chart}
+              onChange={(chart) => updateQuestion(qi, { chart })}
+              t={t}
+            />
+          </Box>
+        ) : q.type === "MATCHING" ? (
+          <MatchingFields
+            q={q}
+            qi={qi}
+            updateQuestion={updateQuestion}
+            t={t}
+            onOpenMathEditor={onOpenMathEditor}
+            canMedia={canMedia}
+            onLockedMedia={onLockedMedia}
+            onOpenMediaPicker={onOpenMediaPicker}
+            errors={errors}
+          />
+        ) : q.type === "CLASSIFICATION" ? (
+          <Box>
+            {errors.classification ? (
+              <ModernAlert severity="error" sx={{ mb: 1.5 }}>
+                {errors.classification}
+              </ModernAlert>
+            ) : null}
+            <ClassificationFields
+              q={q}
+              qi={qi}
+              updateQuestion={updateQuestion}
+              t={t}
+              onOpenMathEditor={onOpenMathEditor}
+            />
+          </Box>
+        ) : q.type === "ORDERING" ? (
+          <Box>
+            {errors.ordering ? (
+              <ModernAlert severity="error" sx={{ mb: 1.5 }}>
+                {errors.ordering}
+              </ModernAlert>
+            ) : null}
+            <OrderingFields
+              q={q}
+              qi={qi}
+              updateQuestion={updateQuestion}
+              t={t}
+              onOpenMathEditor={onOpenMathEditor}
+            />
+          </Box>
+        ) : q.type === "GROUP" ? (
+          <Box>
+            {errors.group ? (
+              <ModernAlert severity="error" sx={{ mb: 1.5 }}>
+                {errors.group}
+              </ModernAlert>
+            ) : null}
+            <GroupFields
+              q={q}
+              qi={qi}
+              updateQuestion={updateQuestion}
+              t={t}
+              canClassify={canClassify}
+              onLockedClassify={onLockedClassify}
+              onOpenMathEditor={onOpenMathEditor}
+              canMedia={canMedia}
+              onLockedMedia={onLockedMedia}
+              onOpenMediaPicker={onOpenMediaPicker}
+            />
+          </Box>
+        ) : (
+          <>
+            <Divider textAlign="left">
+              <Typography variant="caption">
+                {q.type === "MULTIPLE_CHOICE"
+                  ? t("teach.quiz.optionsLabelMulti")
+                  : t("teach.quiz.optionsLabelSingle")}
+              </Typography>
+            </Divider>
+            {errors.correct ? (
+              <Typography variant="caption" color="error.main" sx={{ mt: 0.5, display: "block" }}>
+                {errors.correct}
+              </Typography>
+            ) : null}
+            {errors.options ? (
+              <Typography variant="caption" color="error.main" sx={{ mt: 0.5, display: "block" }}>
+                {errors.options}
+              </Typography>
+            ) : null}
+            {q.type === "TRUE_FALSE" ? (
+              <Stack spacing={1.5} sx={{ py: 1 }}>
+                {q.options.map((o, oi) => (
+                  <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
+                    <ModernTextField
+                      select
+                      value={o.isCorrect ? "true" : "false"}
+                      onChange={(e) => setOption(qi, oi, { isCorrect: e.target.value === "true" })}
+                      sx={{ minWidth: 100 }}
+                      size="small"
+                    >
+                      <MenuItem value="true">{t("teach.quiz.true")}</MenuItem>
+                      <MenuItem value="false">{t("teach.quiz.false")}</MenuItem>
+                    </ModernTextField>
+                    <Box sx={{ flex: 1 }}>
+                      <ModernTextField
+                        inputRef={(el) => {
+                          optionRefs.current[oi] = el;
+                        }}
+                        value={o.text}
+                        onChange={(e) => setOption(qi, oi, { text: e.target.value })}
+                        placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
+                        required
+                        fullWidth
+                        size="small"
+                        kind="textarea"
+                        minRows={1}
+                        error={!!errors[`option_${oi}`]}
+                        helperText={errors[`option_${oi}`]}
+                        slotProps={{
+                          input: {
+                            endAdornment: (
+                              <InputAdornment
+                                position="end"
+                                sx={{ alignSelf: "flex-start", mt: 0.25 }}
+                              >
+                                {fieldInsert(
+                                  o.text,
+                                  (val) => setOption(qi, oi, { text: val }),
+                                  () => optionRefs.current[oi],
+                                  (m) => setOption(qi, oi, { media: m }),
+                                )}
+                              </InputAdornment>
+                            ),
+                          },
+                        }}
+                      />
+                      <MathPreview text={o.text} />
+                      <MediaThumb
+                        media={o.media}
+                        onRemove={() => setOption(qi, oi, { media: null })}
+                        t={t}
+                      />
+                    </Box>
+                    <IconButton
+                      size="small"
+                      color="error"
+                      disabled={q.options.length <= 1}
+                      onClick={() =>
+                        updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
+                      }
+                    >
+                      <TrashIcon size={18} />
+                    </IconButton>
+                  </Stack>
+                ))}
+                <Box>
+                  <ModernButton
+                    buttonVariant="ghost"
+                    size="small"
+                    startIcon={<PlusIcon size={16} />}
+                    onClick={() =>
+                      updateQuestion(qi, {
+                        options: [...q.options, { text: "", isCorrect: false, media: null }],
+                      })
+                    }
+                  >
+                    {t("teach.quiz.addOption")}
+                  </ModernButton>
+                </Box>
+              </Stack>
+            ) : (
+              <ChoiceOptionsFields
+                options={q.options}
+                multiple={q.type === "MULTIPLE_CHOICE"}
+                onChange={(options) => updateQuestion(qi, { options })}
+                t={t}
+                onOpenMathEditor={onOpenMathEditor}
+                canMedia={canMedia}
+                onLockedMedia={onLockedMedia}
+                onOpenMediaPicker={onOpenMediaPicker}
+                errors={errors}
+              />
+            )}
+          </>
+        )}
+
+        <Box>
+          <ModernTextField
+            inputRef={explanationRef}
+            label={t("teach.quiz.explanation")}
+            value={q.explanation}
+            onChange={(e) => updateQuestion(qi, { explanation: e.target.value })}
+            fullWidth
+            kind="textarea"
+            minRows={1}
+            slotProps={{
+              input: {
+                endAdornment: (
+                  <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.5 }}>
+                    {fieldInsert(
+                      q.explanation,
+                      (val) => updateQuestion(qi, { explanation: val }),
+                      () => explanationRef.current,
+                      // Explanation has no media slot (formula-only).
+                      () => {},
+                      false,
+                    )}
+                  </InputAdornment>
+                ),
+              },
+            }}
+          />
+          <MathPreview text={q.explanation} />
+        </Box>
+      </Stack>
+    );
+  },
+);
+QuestionEditorBody.displayName = "QuestionEditorBody";
+
+/**
+ * One question card. Collapsed by default (D-258): a quiz easily holds dozens of
+ * questions, and rendering every field of every one at once both slows the page
+ * down and buries the teacher. The header keeps enough context — number, type,
+ * a one-line prompt preview and a "needs fixing" flag — to work while collapsed.
+ */
+const QuestionEditorItem = memo(
+  ({
+    totalQuestions,
+    deleteQuestion,
+    expanded,
+    onToggleExpanded,
+    needsFix,
+    ...body
+  }: QuestionBodyProps & {
+    totalQuestions: number;
+    deleteQuestion: (qi: number) => void;
+    expanded: boolean;
+    onToggleExpanded: (qi: number) => void;
+    /** The question is incomplete or was rejected by the last save. */
+    needsFix: boolean;
+  }) => {
+    const { q, qi, t } = body;
+    const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
+    const preview = q.prompt.trim();
+    const toggle = () => onToggleExpanded(qi);
+    return (
       <Paper
         variant="outlined"
         sx={{
@@ -760,9 +1207,21 @@ const QuestionEditorItem = memo(
           },
         }}
       >
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, mb: 1.5 }}>
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1.25, mb: expanded ? 1.5 : 0 }}>
           <QuestionTypeIcon type={q.type} size={34} />
-          <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box
+            role="button"
+            tabIndex={0}
+            aria-expanded={expanded}
+            onClick={toggle}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                toggle();
+              }
+            }}
+            sx={{ flex: 1, minWidth: 0, cursor: "pointer" }}
+          >
             <Typography
               component="span"
               sx={{
@@ -780,7 +1239,19 @@ const QuestionEditorItem = memo(
             <Typography variant="subtitle2" sx={{ fontWeight: 700, color: `${meta.palette}.main` }}>
               {t(`teach.quiz.types.${q.type}`)}
             </Typography>
+            {!expanded ? (
+              <Typography
+                variant="body2"
+                noWrap
+                sx={{ color: preview ? "text.secondary" : "text.disabled" }}
+              >
+                {preview || t("teach.quiz.promptEmpty")}
+              </Typography>
+            ) : null}
           </Box>
+          {!expanded && needsFix ? (
+            <ModernChip tone="warning" label={t("teach.quiz.needsFix")} />
+          ) : null}
           <IconButton
             size="small"
             color="error"
@@ -789,429 +1260,25 @@ const QuestionEditorItem = memo(
           >
             <TrashIcon size={18} />
           </IconButton>
+          <IconButton
+            size="small"
+            aria-label={
+              expanded ? t("teach.quiz.collapseQuestion") : t("teach.quiz.expandQuestion")
+            }
+            onClick={toggle}
+          >
+            <ChevronIcon
+              size={18}
+              sx={{
+                transition: "transform 150ms",
+                transform: expanded ? "rotate(180deg)" : "none",
+              }}
+            />
+          </IconButton>
         </Stack>
-        <Stack spacing={1.5}>
-          <Box>
-            <ModernTextField
-              inputRef={promptRef}
-              label={t("teach.quiz.prompt")}
-              value={q.prompt}
-              onChange={(e) => updateQuestion(qi, { prompt: e.target.value })}
-              required
-              fullWidth
-              kind="textarea"
-              minRows={2}
-              error={!!errors.prompt}
-              helperText={errors.prompt}
-              slotProps={{
-                input: {
-                  endAdornment: (
-                    <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.5 }}>
-                      {fieldInsert(
-                        q.prompt,
-                        (val) => updateQuestion(qi, { prompt: val }),
-                        () => promptRef.current,
-                        (m) => updateQuestion(qi, { media: m }),
-                      )}
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-            <MathPreview text={q.prompt} />
-            <MediaThumb
-              media={q.media}
-              onRemove={() => updateQuestion(qi, { media: null })}
-              t={t}
-            />
-            {/* Play budget for an audio prompt (D-250). Only meaningful for AUDIO,
-                so it appears with the attachment and disappears with it. */}
-            {q.media?.kind === "AUDIO" ? (
-              <Stack direction="row" sx={{ alignItems: "center", gap: 1, mt: 1 }}>
-                <ModernTextField
-                  label={t("teach.quiz.audioMaxPlays")}
-                  type="number"
-                  size="small"
-                  value={q.audioMaxPlays}
-                  onChange={(e) =>
-                    updateQuestion(qi, {
-                      audioMaxPlays: Math.max(
-                        0,
-                        Math.min(AUDIO_MAX_PLAYS_LIMIT, Number(e.target.value) || 0),
-                      ),
-                    })
-                  }
-                  sx={{ width: 170 }}
-                />
-                <ModernHelpTooltip
-                  title={t("teach.quiz.audioMaxPlaysHint")}
-                  variant="info"
-                  bare
-                  ariaLabel={t("teach.quiz.audioMaxPlays")}
-                />
-              </Stack>
-            ) : null}
-            {/* Transcript of the audio prompt + when the learner may read it
-                (D-251). Free on every plan, so no padlock. Appears with the audio
-                attachment and disappears with it, like the play budget above. */}
-            {q.media?.kind === "AUDIO" ? (
-              <>
-                <ModernTextField
-                  label={t("teach.quiz.audioTranscript")}
-                  multiline
-                  minRows={3}
-                  size="small"
-                  fullWidth
-                  value={q.audioTranscript}
-                  onChange={(e) =>
-                    updateQuestion(qi, {
-                      audioTranscript: e.target.value.slice(0, TRANSCRIPT_MAX_LEN),
-                    })
-                  }
-                  helperText={t("teach.quiz.audioTranscriptHint")}
-                  sx={{ mt: 1 }}
-                />
-                <ModernTextField
-                  select
-                  label={t("teach.quiz.audioTranscriptReveal")}
-                  size="small"
-                  value={q.audioTranscriptReveal}
-                  onChange={(e) =>
-                    updateQuestion(qi, {
-                      audioTranscriptReveal: e.target.value as TranscriptReveal,
-                    })
-                  }
-                  sx={{ mt: 1, width: 280 }}
-                >
-                  <MenuItem value="always">{t("teach.quiz.audioTranscriptRevealAlways")}</MenuItem>
-                  <MenuItem value="after_submit">
-                    {t("teach.quiz.audioTranscriptRevealAfterSubmit")}
-                  </MenuItem>
-                </ModernTextField>
-              </>
-            ) : null}
-          </Box>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-            <ModernTextField
-              select
-              label={t("teach.quiz.questionType")}
-              value={q.type}
-              onChange={(e) => {
-                const newType = e.target.value;
-                // Premium/Ultra types (interactive_chart / interactive_classification
-                // / question_groups): block the switch and open the upgrade modal.
-                if (newType === "CHART" && !canChart) {
-                  onLockedChart();
-                  return;
-                }
-                if (newType === "CLASSIFICATION" && !canClassify) {
-                  onLockedClassify();
-                  return;
-                }
-                // ORDERING shares the classification entitlement (D-254), so it shares the
-                // flag and the upsell too — no new feature key means no new gate.
-                if (newType === "ORDERING" && !canClassify) {
-                  onLockedClassify();
-                  return;
-                }
-                if (newType === "GROUP" && !canGroup) {
-                  onLockedGroup();
-                  return;
-                }
-                const patch: Partial<Question> = { type: newType };
-                if (newType === "TRUE_FALSE") {
-                  patch.options = [
-                    { text: "", isCorrect: true, media: null },
-                    { text: "", isCorrect: false, media: null },
-                  ];
-                } else if (q.type === "TRUE_FALSE") {
-                  patch.options = [
-                    { text: "", isCorrect: true, media: null },
-                    { text: "", isCorrect: false, media: null },
-                  ];
-                }
-                // A GROUP must have at least one child to be editable/valid.
-                if (newType === "GROUP" && q.group.children.length === 0)
-                  patch.group = emptyGroup();
-                updateQuestion(qi, patch);
-              }}
-              sx={{ minWidth: 180 }}
-            >
-              {QUESTION_TYPES.map((type) => {
-                const locked =
-                  (type === "CHART" && !canChart) ||
-                  (type === "CLASSIFICATION" && !canClassify) ||
-                  (type === "ORDERING" && !canClassify) ||
-                  (type === "GROUP" && !canGroup);
-                return (
-                  <MenuItem key={type} value={type}>
-                    {locked ? (
-                      <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-                        <LockIcon size={15} sx={{ color: "warning.main" }} />
-                        {t(`teach.quiz.types.${type}`)}
-                      </Stack>
-                    ) : (
-                      t(`teach.quiz.types.${type}`)
-                    )}
-                  </MenuItem>
-                );
-              })}
-            </ModernTextField>
-            <ModernTextField
-              label={t("teach.quiz.points")}
-              type="number"
-              value={q.points}
-              onChange={(e) => updateQuestion(qi, { points: Math.max(1, Number(e.target.value)) })}
-              sx={{ width: 120 }}
-            />
-            {videoMode ? (
-              <ModernTextField
-                label={t("teach.quiz.atSeconds")}
-                type="number"
-                value={q.atSeconds}
-                onChange={(e) => updateQuestion(qi, { atSeconds: e.target.value })}
-                placeholder={t("teach.quiz.atSecondsPlaceholder")}
-                sx={{ width: 160 }}
-              />
-            ) : null}
-          </Stack>
-
-          {q.type === "FILL_BLANK" ? (
-            <FillBlankFields
-              q={q}
-              qi={qi}
-              updateQuestion={updateQuestion}
-              t={t}
-              onOpenMathEditor={onOpenMathEditor}
-              errors={errors}
-            />
-          ) : q.type === "CHART" ? (
-            <Box>
-              {/* v8 ignore start -- `errors.chart` can never be set: chartInvalid
-                  (identical chartDraftIssues check) already disables every path to
-                  save() before the internal validation that would set it can run
-                  (see the matching v8-ignore in save()). */}
-              {errors.chart ? (
-                <ModernAlert severity="error" sx={{ mb: 1.5 }}>
-                  {errors.chart}
-                </ModernAlert>
-              ) : null}
-              {/* v8 ignore stop */}
-              <ChartQuestionFields
-                chart={q.chart}
-                onChange={(chart) => updateQuestion(qi, { chart })}
-                t={t}
-              />
-            </Box>
-          ) : q.type === "MATCHING" ? (
-            <MatchingFields
-              q={q}
-              qi={qi}
-              updateQuestion={updateQuestion}
-              t={t}
-              onOpenMathEditor={onOpenMathEditor}
-              canMedia={canMedia}
-              onLockedMedia={onLockedMedia}
-              onOpenMediaPicker={onOpenMediaPicker}
-              errors={errors}
-            />
-          ) : q.type === "CLASSIFICATION" ? (
-            <Box>
-              {errors.classification ? (
-                <ModernAlert severity="error" sx={{ mb: 1.5 }}>
-                  {errors.classification}
-                </ModernAlert>
-              ) : null}
-              <ClassificationFields
-                q={q}
-                qi={qi}
-                updateQuestion={updateQuestion}
-                t={t}
-                onOpenMathEditor={onOpenMathEditor}
-              />
-            </Box>
-          ) : q.type === "ORDERING" ? (
-            <Box>
-              {errors.ordering ? (
-                <ModernAlert severity="error" sx={{ mb: 1.5 }}>
-                  {errors.ordering}
-                </ModernAlert>
-              ) : null}
-              <OrderingFields
-                q={q}
-                qi={qi}
-                updateQuestion={updateQuestion}
-                t={t}
-                onOpenMathEditor={onOpenMathEditor}
-              />
-            </Box>
-          ) : q.type === "GROUP" ? (
-            <Box>
-              {errors.group ? (
-                <ModernAlert severity="error" sx={{ mb: 1.5 }}>
-                  {errors.group}
-                </ModernAlert>
-              ) : null}
-              <GroupFields
-                q={q}
-                qi={qi}
-                updateQuestion={updateQuestion}
-                t={t}
-                canClassify={canClassify}
-                onLockedClassify={onLockedClassify}
-                onOpenMathEditor={onOpenMathEditor}
-                canMedia={canMedia}
-                onLockedMedia={onLockedMedia}
-                onOpenMediaPicker={onOpenMediaPicker}
-              />
-            </Box>
-          ) : (
-            <>
-              <Divider textAlign="left">
-                <Typography variant="caption">
-                  {q.type === "MULTIPLE_CHOICE"
-                    ? t("teach.quiz.optionsLabelMulti")
-                    : t("teach.quiz.optionsLabelSingle")}
-                </Typography>
-              </Divider>
-              {errors.correct ? (
-                <Typography variant="caption" color="error.main" sx={{ mt: 0.5, display: "block" }}>
-                  {errors.correct}
-                </Typography>
-              ) : null}
-              {errors.options ? (
-                <Typography variant="caption" color="error.main" sx={{ mt: 0.5, display: "block" }}>
-                  {errors.options}
-                </Typography>
-              ) : null}
-              {q.type === "TRUE_FALSE" ? (
-                <Stack spacing={1.5} sx={{ py: 1 }}>
-                  {q.options.map((o, oi) => (
-                    <Stack key={oi} direction="row" sx={{ alignItems: "center", gap: 1.5 }}>
-                      <ModernTextField
-                        select
-                        value={o.isCorrect ? "true" : "false"}
-                        onChange={(e) =>
-                          setOption(qi, oi, { isCorrect: e.target.value === "true" })
-                        }
-                        sx={{ minWidth: 100 }}
-                        size="small"
-                      >
-                        <MenuItem value="true">{t("teach.quiz.true")}</MenuItem>
-                        <MenuItem value="false">{t("teach.quiz.false")}</MenuItem>
-                      </ModernTextField>
-                      <Box sx={{ flex: 1 }}>
-                        <ModernTextField
-                          inputRef={(el) => {
-                            optionRefs.current[oi] = el;
-                          }}
-                          value={o.text}
-                          onChange={(e) => setOption(qi, oi, { text: e.target.value })}
-                          placeholder={t("teach.quiz.optionPlaceholder", { number: oi + 1 })}
-                          required
-                          fullWidth
-                          size="small"
-                          kind="textarea"
-                          minRows={1}
-                          error={!!errors[`option_${oi}`]}
-                          helperText={errors[`option_${oi}`]}
-                          slotProps={{
-                            input: {
-                              endAdornment: (
-                                <InputAdornment
-                                  position="end"
-                                  sx={{ alignSelf: "flex-start", mt: 0.25 }}
-                                >
-                                  {fieldInsert(
-                                    o.text,
-                                    (val) => setOption(qi, oi, { text: val }),
-                                    () => optionRefs.current[oi],
-                                    (m) => setOption(qi, oi, { media: m }),
-                                  )}
-                                </InputAdornment>
-                              ),
-                            },
-                          }}
-                        />
-                        <MathPreview text={o.text} />
-                        <MediaThumb
-                          media={o.media}
-                          onRemove={() => setOption(qi, oi, { media: null })}
-                          t={t}
-                        />
-                      </Box>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        disabled={q.options.length <= 1}
-                        onClick={() =>
-                          updateQuestion(qi, { options: q.options.filter((_, j) => j !== oi) })
-                        }
-                      >
-                        <TrashIcon size={18} />
-                      </IconButton>
-                    </Stack>
-                  ))}
-                  <Box>
-                    <ModernButton
-                      buttonVariant="ghost"
-                      size="small"
-                      startIcon={<PlusIcon size={16} />}
-                      onClick={() =>
-                        updateQuestion(qi, {
-                          options: [...q.options, { text: "", isCorrect: false, media: null }],
-                        })
-                      }
-                    >
-                      {t("teach.quiz.addOption")}
-                    </ModernButton>
-                  </Box>
-                </Stack>
-              ) : (
-                <ChoiceOptionsFields
-                  options={q.options}
-                  multiple={q.type === "MULTIPLE_CHOICE"}
-                  onChange={(options) => updateQuestion(qi, { options })}
-                  t={t}
-                  onOpenMathEditor={onOpenMathEditor}
-                  canMedia={canMedia}
-                  onLockedMedia={onLockedMedia}
-                  onOpenMediaPicker={onOpenMediaPicker}
-                  errors={errors}
-                />
-              )}
-            </>
-          )}
-
-          <Box>
-            <ModernTextField
-              inputRef={explanationRef}
-              label={t("teach.quiz.explanation")}
-              value={q.explanation}
-              onChange={(e) => updateQuestion(qi, { explanation: e.target.value })}
-              fullWidth
-              kind="textarea"
-              minRows={1}
-              slotProps={{
-                input: {
-                  endAdornment: (
-                    <InputAdornment position="end" sx={{ alignSelf: "flex-start", mt: 0.5 }}>
-                      {fieldInsert(
-                        q.explanation,
-                        (val) => updateQuestion(qi, { explanation: val }),
-                        () => explanationRef.current,
-                        // Explanation has no media slot (formula-only).
-                        () => {},
-                        false,
-                      )}
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-            <MathPreview text={q.explanation} />
-          </Box>
-        </Stack>
+        <Collapse in={expanded} mountOnEnter unmountOnExit>
+          <QuestionEditorBody {...body} />
+        </Collapse>
       </Paper>
     );
   },
@@ -1238,6 +1305,19 @@ function fillBlankValid(q: Question): boolean {
   if (nums.length !== n) return false;
   const sorted = [...nums].sort((a, b) => a - b);
   return sorted.every((v, i) => v === i + 1);
+}
+
+/**
+ * Per-question mirror of the three save blockers (fill-blank markers, chart draft,
+ * ordering items). A collapsed card hides the inline warning, so it needs to flag
+ * on its own header that this is the question standing between Save and the teacher.
+ */
+function questionBlocksSave(q: Question): boolean {
+  if (q.type === "FILL_BLANK") return !fillBlankValid(q);
+  if (q.type === "CHART") return chartDraftIssues(q.chart).length > 0;
+  if (q.type === "ORDERING")
+    return q.ordering.items.length < 2 || duplicateItemTexts(q.ordering.items).length > 0;
+  return false;
 }
 
 /** A CLASSIFICATION draft is valid: ≥2 labelled categories, ≥1 card, every card
@@ -2874,6 +2954,18 @@ function QuizEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  // Indices of the question cards the teacher has opened. Starts empty, so a
+  // freshly-opened lesson shows a compact list instead of every field at once
+  // (D-258). Index-keyed like the cards themselves — deleteQuestion re-maps it.
+  const [expandedQuestions, setExpandedQuestions] = useState<Set<number>>(() => new Set());
+
+  const toggleQuestion = useCallback((qi: number) => {
+    setExpandedQuestions((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(qi)) next.add(qi);
+      return next;
+    });
+  }, []);
 
   const clearValidationError = useCallback((key: string) => {
     setValidationErrors((prev) => {
@@ -3014,6 +3106,7 @@ function QuizEditor({
           let loadedRequired = true;
           let loadedEnabled = !videoMode;
           let loadedQuestions = [emptyQuestion()];
+          let hasSavedQuestions = false;
           let loadedTimeLimit = "";
           let loadedPool = "";
           let loadedShuffleQ = false;
@@ -3032,6 +3125,7 @@ function QuizEditor({
             loadedMaxAttempts = json.data.maxAttempts ?? null;
             if (videoMode) loadedEnabled = (json.data.questions?.length ?? 0) > 0;
             loadedQuestions = (json.data.questions as WireQuestion[]).map(mapWireQuestion);
+            hasSavedQuestions = loadedQuestions.length > 0;
 
             if (loadedQuestions.length === 0) {
               loadedQuestions = [emptyQuestion()];
@@ -3042,6 +3136,11 @@ function QuizEditor({
           setRequired(loadedRequired);
           if (videoMode) setEnabled(loadedEnabled);
           setQuestions(loadedQuestions);
+          // Collapsing by default only helps when there is content to hide. A lesson
+          // with nothing saved yet shows a single blank starter card, and closing it
+          // leaves the teacher facing an empty shell with no obvious next step — so
+          // that one opens.
+          if (!hasSavedQuestions) setExpandedQuestions(new Set([0]));
           setTimeLimitMin(loadedTimeLimit);
           setPoolSize(loadedPool);
           setShuffleQuestions(loadedShuffleQ);
@@ -3280,6 +3379,15 @@ function QuizEditor({
 
   const deleteQuestion = useCallback((qi: number) => {
     setQuestions((qs) => qs.filter((_, i) => i !== qi));
+    // Expanded cards are tracked by index, so everything after the removed one shifts.
+    setExpandedQuestions((prev) => {
+      const next = new Set<number>();
+      for (const i of prev) {
+        if (i < qi) next.add(i);
+        else if (i > qi) next.add(i - 1);
+      }
+      return next;
+    });
     // Re-index/clear validation errors for deleted question or just clear all
     setValidationErrors({});
   }, []);
@@ -3386,6 +3494,7 @@ function QuizEditor({
         );
 
         setQuestions(imported.length > 0 ? imported : [emptyQuestion()]);
+        setExpandedQuestions(new Set());
         setWarnings(json.data.warnings ?? []);
         snackbar.success(t("teach.quiz.import.success", { count: imported.length }));
       } catch (e) {
@@ -3443,6 +3552,9 @@ function QuizEditor({
         qs[0].options.every((o) => o.text.trim() === "");
       return isStarter ? mapped : [...qs, ...mapped];
     });
+    // A starter replacement shifts every index, and an import is exactly the moment
+    // a wall of open cards would overwhelm — collapse the list either way.
+    setExpandedQuestions(new Set());
     setJsonReport(null);
     setJsonDraft([]);
     snackbar.success(t("teach.quiz.importJson.success", { count: mapped.length }));
@@ -3464,6 +3576,7 @@ function QuizEditor({
           qs[0].options.every((o) => o.text.trim() === "");
         return isStarter ? mapped : [...qs, ...mapped];
       });
+      setExpandedQuestions(new Set());
       snackbar.success(t("teach.quiz.fromBank.added", { count: mapped.length }));
     },
     [snackbar, t],
@@ -3650,6 +3763,16 @@ function QuizEditor({
         // still mid-edit. Highlighting is reserved for the manual Save action.
         if (silent) return;
         setValidationErrors(valErrors);
+        // Every field error is painted inside a card body, so a rejected save must
+        // open the offending cards or the teacher sees only the red banner.
+        setExpandedQuestions((prev) => {
+          const next = new Set(prev);
+          for (const key of Object.keys(valErrors)) {
+            const match = /^q_(\d+)_/.exec(key);
+            if (match) next.add(Number(match[1]));
+          }
+          return next;
+        });
         setError(t("teach.quiz.validation.failedAlert"));
         setSaving(false);
         return;
@@ -4080,6 +4203,32 @@ function QuizEditor({
             />
           ) : null}
 
+          <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+              {t("teach.quiz.questionCount", { count: questions.length })}
+            </Typography>
+            <ModernHelpTooltip
+              title={t("teach.quiz.collapsedHint")}
+              variant="help"
+              ariaLabel={t("teach.quiz.questionCount", { count: questions.length })}
+            />
+            <Box sx={{ flex: 1 }} />
+            <ModernButton
+              buttonVariant="ghost"
+              size="small"
+              onClick={() => setExpandedQuestions(new Set(questions.map((_, i) => i)))}
+            >
+              {t("teach.quiz.expandAll")}
+            </ModernButton>
+            <ModernButton
+              buttonVariant="ghost"
+              size="small"
+              onClick={() => setExpandedQuestions(new Set())}
+            >
+              {t("teach.quiz.collapseAll")}
+            </ModernButton>
+          </Stack>
+
           {questions.map((q, qi) => {
             const qErrors = Object.entries(validationErrors)
               .filter(([key]) => key.startsWith(`q_${qi}_`))
@@ -4096,6 +4245,9 @@ function QuizEditor({
                 key={qi}
                 q={q}
                 qi={qi}
+                expanded={expandedQuestions.has(qi)}
+                onToggleExpanded={toggleQuestion}
+                needsFix={questionBlocksSave(q) || Object.keys(qErrors).length > 0}
                 totalQuestions={questions.length}
                 videoMode={videoMode}
                 updateQuestion={updateQuestion}
@@ -4121,7 +4273,12 @@ function QuizEditor({
             <ModernButton
               buttonVariant="ghost"
               startIcon={<PlusIcon size={18} />}
-              onClick={() => setQuestions((qs) => [...qs, emptyQuestion()])}
+              onClick={() => {
+                // A card the teacher just asked for opens straight away — collapsing
+                // by default is about the questions that were already there.
+                setExpandedQuestions((prev) => new Set(prev).add(questions.length));
+                setQuestions((qs) => [...qs, emptyQuestion()]);
+              }}
             >
               {t("teach.quiz.addQuestion")}
             </ModernButton>
