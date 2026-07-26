@@ -384,3 +384,151 @@ export async function getCourseLessonStats(courseId: string): Promise<LessonStat
     };
   });
 }
+
+export interface StudentItemRow {
+  lessonId: string;
+  title: string;
+  type: "QUIZ" | "ASSIGNMENT";
+  max: number;
+  score: number | null;
+  /**
+   * GRADED/SUBMITTED/RETURNED đọc từ bài nộp; MISSING = đã quá hạn mà không có gì;
+   * LOCKED = chưa tới lượt / chưa mở (hiển thị là "Chưa mở", KHÔNG phải "Chưa nộp").
+   */
+  status: "GRADED" | "SUBMITTED" | "RETURNED" | "MISSING" | "LOCKED";
+}
+
+export interface StudentModuleRow {
+  moduleId: string;
+  title: string;
+  totalLessons: number;
+  completedLessons: number;
+  /** Module đang bị khoá bằng mật khẩu hoặc lịch mở. */
+  locked: boolean;
+  state: "DONE" | "CURRENT" | "AHEAD";
+}
+
+export interface StudentDetail {
+  user: { id: string; name: string; email: string; image: string | null };
+  enrolledAt: Date;
+  completed: number;
+  totalLessons: number;
+  avgPercent: number | null;
+  pendingForTeacher: number;
+  overdueMissing: number;
+  items: StudentItemRow[];
+  modules: StudentModuleRow[];
+}
+
+/**
+ * Toàn cảnh một học sinh TRONG PHẠM VI MỘT KHÓA.
+ *
+ * Riêng tư: mọi truy vấn đều khoá theo `courseId`, nên hoạt động của em đó ở lớp
+ * của giáo viên khác không bao giờ lọt sang đây.
+ *
+ * Trả null khi em đó không ghi danh khóa này — trang gọi phải `notFound()`.
+ */
+export async function getStudentDetail(
+  courseId: string,
+  userId: string,
+): Promise<StudentDetail | null> {
+  const enrollment = await prisma.enrollment.findFirst({
+    where: { courseId, userId },
+    select: {
+      enrolledAt: true,
+      user: { select: { id: true, name: true, email: true, image: true } },
+    },
+  });
+  if (!enrollment) return null;
+
+  const [gb, stats, modules] = await Promise.all([
+    buildGradebook(courseId, { userIds: [userId] }),
+    getCourseLessonStats(courseId),
+    prisma.module.findMany({
+      where: { courseId },
+      orderBy: { sortOrder: "asc" },
+      select: {
+        id: true,
+        title: true,
+        // Ba cách khoá một module trong schema (prisma/schema.prisma:723-726).
+        passwordHash: true,
+        availableFrom: true,
+        availableUntil: true,
+        lessons: { select: { id: true } },
+      },
+    }),
+  ]);
+
+  const cells = gb.students[0]?.cells ?? {};
+  const dueByLesson = new Map(stats.map((s) => [s.lessonId, s.dueAt]));
+  const lessonIds = modules.flatMap((m) => m.lessons.map((l) => l.id));
+  const done = new Set(
+    (
+      await prisma.lessonProgress.findMany({
+        where: { status: "COMPLETED", userId, lessonId: { in: lessonIds } },
+        select: { lessonId: true },
+      })
+    ).map((r) => r.lessonId),
+  );
+
+  const now = new Date();
+  let currentSeen = false;
+  const moduleRows: StudentModuleRow[] = modules.map((m) => {
+    const total = m.lessons.length;
+    const completedLessons = m.lessons.filter((l) => done.has(l.id)).length;
+    const locked =
+      !!m.passwordHash ||
+      (!!m.availableFrom && m.availableFrom > now) ||
+      (!!m.availableUntil && m.availableUntil < now);
+    let state: StudentModuleRow["state"];
+    if (total > 0 && completedLessons === total) state = "DONE";
+    else if (!currentSeen) {
+      state = "CURRENT";
+      currentSeen = true;
+    } else state = "AHEAD";
+    return { moduleId: m.id, title: m.title, totalLessons: total, completedLessons, locked, state };
+  });
+
+  const items: StudentItemRow[] = gb.items.map((it) => {
+    const cell = cells[it.lessonId];
+    const due = dueByLesson.get(it.lessonId) ?? null;
+    let status: StudentItemRow["status"];
+    if (cell?.status === "SUBMITTED") status = "SUBMITTED";
+    else if (cell?.status === "RETURNED") status = "RETURNED";
+    else if (cell?.score != null) status = "GRADED";
+    else if (due && due < now) status = "MISSING";
+    else status = "LOCKED";
+    return {
+      lessonId: it.lessonId,
+      title: it.title,
+      type: it.type,
+      max: it.max,
+      score: cell?.score ?? null,
+      status,
+    };
+  });
+
+  // Quy về % TRƯỚC rồi mới trung bình: quiz chấm theo phần trăm còn bài tập theo
+  // điểm số trên thang riêng, cộng thẳng hai thang sẽ ra số vô nghĩa.
+  const pcts = items
+    .map((i) => (i.score != null && i.max > 0 ? (i.score / i.max) * 100 : null))
+    .filter((v): v is number => v != null);
+
+  return {
+    user: {
+      id: enrollment.user.id,
+      name: enrollment.user.name?.trim() || enrollment.user.email,
+      email: enrollment.user.email,
+      image: enrollment.user.image,
+    },
+    enrolledAt: enrollment.enrolledAt,
+    completed: done.size,
+    totalLessons: lessonIds.length,
+    avgPercent: pcts.length ? Math.round(pcts.reduce((s, v) => s + v, 0) / pcts.length) : null,
+    pendingForTeacher: items.filter((i) => i.status === "SUBMITTED" || i.status === "RETURNED")
+      .length,
+    overdueMissing: items.filter((i) => i.status === "MISSING").length,
+    items,
+    modules: moduleRows,
+  };
+}
