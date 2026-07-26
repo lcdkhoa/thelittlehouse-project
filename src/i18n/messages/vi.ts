@@ -2333,6 +2333,56 @@ export const vi = {
         ORDERING: "Sắp xếp thứ tự kéo-thả",
         GROUP: "Câu hỏi nhóm (Chùm câu hỏi)",
       },
+      typeGroups: {
+        choose: {
+          label: "Chọn đáp án",
+          hint: "Học sinh chọn / đánh dấu trong danh sách",
+        },
+        type: {
+          label: "Gõ chữ",
+          hint: "Học sinh nhập văn bản / công thức",
+        },
+        pair: {
+          label: "Ghép nối",
+          hint: "Nối cặp trái ↔ phải",
+        },
+        drag: {
+          label: "Kéo-thả",
+          hint: "Di chuyển thẻ vào chỗ đúng",
+        },
+        visual: {
+          label: "Tương tác hình",
+          hint: "Chỉnh giá trị / nhãn trên biểu đồ",
+        },
+        structure: {
+          label: "Cấu trúc đề",
+          hint: "Chứa nhiều câu con",
+        },
+      },
+      typeDesc: {
+        SINGLE_CHOICE: "Chọn đúng một đáp án trong danh sách.",
+        MULTIPLE_CHOICE: "Chọn một hoặc nhiều đáp án đúng.",
+        TRUE_FALSE: "Đánh giá từng mệnh đề là Đúng hoặc Sai.",
+        FILL_BLANK: "Điền từ / công thức vào chỗ trống trong đề.",
+        MATCHING: "Nối từng mục bên trái với đáp án bên phải.",
+        CHART: "Hoàn thành biểu đồ (giá trị và/hoặc nhãn).",
+        CLASSIFICATION: "Kéo từng thẻ vào đúng nhóm phân loại.",
+        ORDERING: "Sắp xếp các câu theo thứ tự đúng.",
+        GROUP: "Một kích thích chung kèm nhiều câu con dị loại.",
+      },
+      typeDialog: {
+        createTitle: "Thêm câu hỏi",
+        changeTitle: "Đổi loại câu hỏi",
+        chooseType: "Chọn thể loại câu hỏi",
+        createHint: "Loại câu hỏi quyết định cách soạn đáp án và cách học sinh trả lời. Bạn vẫn có thể đổi lại sau.",
+        changeHint: "Đổi loại có thể đặt lại một số trường đáp án (ví dụ Đúng/Sai). Kiểm tra lại trước khi lưu.",
+        createSubmit: "Thêm câu hỏi",
+        changeSubmit: "Đổi loại",
+        changeType: "Đổi loại câu hỏi",
+      },
+      emptyQuestionsTitle: "Chưa có câu hỏi",
+      emptyQuestionsBody: "Thêm câu hỏi đầu tiên để bắt đầu soạn đề. Chọn thể loại phù hợp với nội dung bạn muốn kiểm tra.",
+      emptyQuestionsCta: "Thêm câu hỏi đầu tiên",
       classification: {
         categoriesLabel: "Nhóm phân loại",
         hint: "Học sinh phân loại đáp án bằng cách kéo thả vào đúng nhóm. Một nhóm chứa thể được nhiều đáp án.",
@@ -2516,6 +2566,7 @@ export const vi = {
         },
       },
       validation: {
+        atLeastOneQuestion: "Cần ít nhất một câu hỏi trước khi lưu.",
         promptRequired: "Không được để trống Đề bài.",
         optionRequired: "Không được để trống Phương án.",
         blankRequired: "Cần cung cấp từ khóa đáp án.",

@@ -2346,6 +2346,59 @@ export const en: Messages = {
         ORDERING: "Ordering (drag into sequence)",
         GROUP: "Question group (multiple sub-exercises)",
       },
+      typeGroups: {
+        choose: {
+          label: "Choose an answer",
+          hint: "Learner picks / marks from a list",
+        },
+        type: {
+          label: "Type an answer",
+          hint: "Learner types text / formulas",
+        },
+        pair: {
+          label: "Match pairs",
+          hint: "Connect left ↔ right",
+        },
+        drag: {
+          label: "Drag and drop",
+          hint: "Move cards into place",
+        },
+        visual: {
+          label: "Interactive visual",
+          hint: "Set values / labels on a chart",
+        },
+        structure: {
+          label: "Question structure",
+          hint: "Container for several sub-questions",
+        },
+      },
+      typeDesc: {
+        SINGLE_CHOICE: "Pick exactly one correct option from the list.",
+        MULTIPLE_CHOICE: "Pick one or more correct options.",
+        TRUE_FALSE: "Mark each statement as True or False.",
+        FILL_BLANK: "Fill words / formulas into blanks in the prompt.",
+        MATCHING: "Connect each left item with the matching right answer.",
+        CHART: "Complete a chart (values and/or labels).",
+        CLASSIFICATION: "Drag each card into the correct category.",
+        ORDERING: "Put the sentences back in the correct order.",
+        GROUP: "One shared stimulus with several mixed sub-questions.",
+      },
+      typeDialog: {
+        createTitle: "Add question",
+        changeTitle: "Change question type",
+        chooseType: "Choose a question type",
+        createHint:
+          "The type decides how you author answers and how learners respond. You can change it later.",
+        changeHint:
+          "Changing type may reset some answer fields (e.g. True/False). Review before saving.",
+        createSubmit: "Add question",
+        changeSubmit: "Change type",
+        changeType: "Change question type",
+      },
+      emptyQuestionsTitle: "No questions yet",
+      emptyQuestionsBody:
+        "Add your first question to start building the quiz. Pick the type that matches what you want to assess.",
+      emptyQuestionsCta: "Add the first question",
       classification: {
         categoriesLabel: "Categories (bins)",
         hint: "Learners drag each answer into the correct category. A category can hold many answers.",
@@ -2524,6 +2577,7 @@ export const en: Messages = {
         },
       },
       validation: {
+        atLeastOneQuestion: "Add at least one question before saving.",
         promptRequired: "Question prompt is required.",
         optionRequired: "Option text is required.",
         blankRequired: "Answer keyword is required.",

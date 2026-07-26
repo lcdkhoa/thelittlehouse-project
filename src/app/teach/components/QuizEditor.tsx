@@ -33,6 +33,8 @@ import {
   VideoIcon,
   XIcon,
   CheckIcon,
+  PencilIcon,
+  StackIcon,
 } from "@/components/icons";
 import { tokens } from "@/styles/color";
 import AudiotrackOutlinedIcon from "@mui/icons-material/AudiotrackOutlined";
@@ -45,6 +47,8 @@ import ModernDialog from "@/components/ModernDialog";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import SaveStatus from "@/components/SaveStatus";
 import { QUESTION_TYPE_META, QuestionTypeIcon } from "@/components/quiz/questionTypeMeta";
+import QuestionTypeDialog from "@/components/quiz/QuestionTypeDialog";
+import ModernEmptyState from "@/components/ModernEmptyState";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
@@ -267,6 +271,40 @@ const emptyQuestion = (): Question => ({
   type: "SINGLE_CHOICE",
   group: emptyGroup(),
 });
+
+/** Apply a question-type switch, preserving TRUE_FALSE / GROUP init side-effects. */
+function applyQuestionType(q: Question, newType: string): Question {
+  let next: Question = { ...q, type: newType };
+  if (newType === "TRUE_FALSE") {
+    next = {
+      ...next,
+      options: [
+        { text: "", isCorrect: true, media: null },
+        { text: "", isCorrect: false, media: null },
+      ],
+    };
+  } else if (q.type === "TRUE_FALSE") {
+    next = {
+      ...next,
+      options: [
+        { text: "", isCorrect: true, media: null },
+        { text: "", isCorrect: false, media: null },
+      ],
+    };
+  }
+  if (newType === "GROUP" && next.group.children.length === 0) {
+    next = { ...next, group: emptyGroup() };
+  }
+  return next;
+}
+
+function createQuestionOfType(type: string): Question {
+  return applyQuestionType(emptyQuestion(), type);
+}
+
+function createChildOfType(type: string): Question {
+  return applyQuestionType(emptyChild(), type);
+}
 
 /** Read a stored media pair (flat url+kind, or a nested object) into `Media | null`. */
 function toMedia(url?: string | null, kind?: string | null): Media | null {
@@ -688,13 +726,9 @@ type QuestionBodyProps = {
   canMedia: boolean;
   onLockedMedia: () => void;
   onOpenMediaPicker: OpenMediaPicker;
-  canChart: boolean;
-  onLockedChart: () => void;
-  canClassify: boolean;
-  onLockedClassify: () => void;
-  canGroup: boolean;
-  onLockedGroup: () => void;
   errors: Record<string, string>;
+  onRequestAddChild: () => void;
+  onRequestChangeChildType: (ci: number) => void;
 };
 
 const QuestionEditorBody = memo(
@@ -709,13 +743,9 @@ const QuestionEditorBody = memo(
     canMedia,
     onLockedMedia,
     onOpenMediaPicker,
-    canChart,
-    onLockedChart,
-    canClassify,
-    onLockedClassify,
-    canGroup,
-    onLockedGroup,
     errors,
+    onRequestAddChild,
+    onRequestChangeChildType,
   }: QuestionBodyProps) => {
     const promptRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
     const explanationRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
@@ -839,70 +869,6 @@ const QuestionEditorBody = memo(
         </Box>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
           <ModernTextField
-            select
-            label={t("teach.quiz.questionType")}
-            value={q.type}
-            onChange={(e) => {
-              const newType = e.target.value;
-              // Premium/Ultra types (interactive_chart / interactive_classification
-              // / question_groups): block the switch and open the upgrade modal.
-              if (newType === "CHART" && !canChart) {
-                onLockedChart();
-                return;
-              }
-              if (newType === "CLASSIFICATION" && !canClassify) {
-                onLockedClassify();
-                return;
-              }
-              // ORDERING shares the classification entitlement (D-254), so it shares the
-              // flag and the upsell too — no new feature key means no new gate.
-              if (newType === "ORDERING" && !canClassify) {
-                onLockedClassify();
-                return;
-              }
-              if (newType === "GROUP" && !canGroup) {
-                onLockedGroup();
-                return;
-              }
-              const patch: Partial<Question> = { type: newType };
-              if (newType === "TRUE_FALSE") {
-                patch.options = [
-                  { text: "", isCorrect: true, media: null },
-                  { text: "", isCorrect: false, media: null },
-                ];
-              } else if (q.type === "TRUE_FALSE") {
-                patch.options = [
-                  { text: "", isCorrect: true, media: null },
-                  { text: "", isCorrect: false, media: null },
-                ];
-              }
-              // A GROUP must have at least one child to be editable/valid.
-              if (newType === "GROUP" && q.group.children.length === 0) patch.group = emptyGroup();
-              updateQuestion(qi, patch);
-            }}
-            sx={{ minWidth: 180 }}
-          >
-            {QUESTION_TYPES.map((type) => {
-              const locked =
-                (type === "CHART" && !canChart) ||
-                (type === "CLASSIFICATION" && !canClassify) ||
-                (type === "ORDERING" && !canClassify) ||
-                (type === "GROUP" && !canGroup);
-              return (
-                <MenuItem key={type} value={type}>
-                  {locked ? (
-                    <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-                      <LockIcon size={15} sx={{ color: "warning.main" }} />
-                      {t(`teach.quiz.types.${type}`)}
-                    </Stack>
-                  ) : (
-                    t(`teach.quiz.types.${type}`)
-                  )}
-                </MenuItem>
-              );
-            })}
-          </ModernTextField>
-          <ModernTextField
             label={t("teach.quiz.points")}
             type="number"
             value={q.points}
@@ -1002,12 +968,12 @@ const QuestionEditorBody = memo(
               qi={qi}
               updateQuestion={updateQuestion}
               t={t}
-              canClassify={canClassify}
-              onLockedClassify={onLockedClassify}
               onOpenMathEditor={onOpenMathEditor}
               canMedia={canMedia}
               onLockedMedia={onLockedMedia}
               onOpenMediaPicker={onOpenMediaPicker}
+              onRequestAddChild={onRequestAddChild}
+              onRequestChangeChildType={onRequestChangeChildType}
             />
           </Box>
         ) : (
@@ -1168,19 +1134,19 @@ QuestionEditorBody.displayName = "QuestionEditorBody";
  */
 const QuestionEditorItem = memo(
   ({
-    totalQuestions,
     deleteQuestion,
     expanded,
     onToggleExpanded,
     needsFix,
+    onRequestChangeType,
     ...body
   }: QuestionBodyProps & {
-    totalQuestions: number;
     deleteQuestion: (qi: number) => void;
     expanded: boolean;
     onToggleExpanded: (qi: number) => void;
     /** The question is incomplete or was rejected by the last save. */
     needsFix: boolean;
+    onRequestChangeType: () => void;
   }) => {
     const { q, qi, t } = body;
     const meta = QUESTION_TYPE_META[q.type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
@@ -1252,10 +1218,21 @@ const QuestionEditorItem = memo(
           {!expanded && needsFix ? (
             <ModernChip tone="warning" label={t("teach.quiz.needsFix")} />
           ) : null}
+          <Tooltip title={t("teach.quiz.typeDialog.changeType")} arrow>
+            <IconButton
+              size="small"
+              aria-label={t("teach.quiz.typeDialog.changeType")}
+              onClick={(e) => {
+                e.stopPropagation();
+                onRequestChangeType();
+              }}
+            >
+              <PencilIcon size={18} />
+            </IconButton>
+          </Tooltip>
           <IconButton
             size="small"
             color="error"
-            disabled={totalQuestions === 1}
             onClick={() => deleteQuestion(qi)}
           >
             <TrashIcon size={18} />
@@ -2633,19 +2610,17 @@ function GroupFields({
   qi,
   updateQuestion,
   t,
-  canClassify,
-  onLockedClassify,
   onOpenMathEditor,
   canMedia,
   onLockedMedia,
   onOpenMediaPicker,
+  onRequestAddChild,
+  onRequestChangeChildType,
 }: {
   q: Question;
   qi: number;
   updateQuestion: (qi: number, patch: Partial<Question>) => void;
   t: TFn;
-  canClassify: boolean;
-  onLockedClassify: () => void;
   onOpenMathEditor: (
     currentValue: string,
     onConfirm: (newValue: string) => void,
@@ -2654,6 +2629,8 @@ function GroupFields({
   canMedia: boolean;
   onLockedMedia: () => void;
   onOpenMediaPicker: OpenMediaPicker;
+  onRequestAddChild: () => void;
+  onRequestChangeChildType: (ci: number) => void;
 }) {
   const g = q.group;
   const setG = (patch: Partial<GroupDraft>) => updateQuestion(qi, { group: { ...g, ...patch } });
@@ -2717,7 +2694,24 @@ function GroupFields({
                 <NumberBadge n={ci + 1} />
                 <Typography variant="body2" sx={{ fontWeight: 700, flex: 1 }}>
                   {t("teach.quiz.group.subExercise", { number: ci + 1 })}
+                  <Typography
+                    component="span"
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ ml: 1, fontWeight: 600 }}
+                  >
+                    · {t(`teach.quiz.types.${child.type}`)}
+                  </Typography>
                 </Typography>
+                <Tooltip title={t("teach.quiz.typeDialog.changeType")} arrow>
+                  <IconButton
+                    size="small"
+                    aria-label={t("teach.quiz.typeDialog.changeType")}
+                    onClick={() => onRequestChangeChildType(ci)}
+                  >
+                    <PencilIcon size={18} />
+                  </IconButton>
+                </Tooltip>
                 <IconButton
                   size="small"
                   color="error"
@@ -2729,37 +2723,6 @@ function GroupFields({
               </Stack>
 
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-                <ModernTextField
-                  select
-                  label={t("teach.quiz.questionType")}
-                  value={child.type}
-                  onChange={(e) => {
-                    const newType = e.target.value;
-                    // ORDERING shares the classification entitlement (D-254), so it shares
-                    // the guard. Without it a free-tier teacher could pick the type here and
-                    // only discover the gate as a 403 on save.
-                    if ((newType === "CLASSIFICATION" || newType === "ORDERING") && !canClassify) {
-                      onLockedClassify();
-                      return;
-                    }
-                    updateChild(ci, { type: newType });
-                  }}
-                  size="small"
-                  sx={{ minWidth: 170 }}
-                >
-                  {GROUP_CHILD_TYPES.map((type) => (
-                    <MenuItem key={type} value={type}>
-                      {(type === "CLASSIFICATION" || type === "ORDERING") && !canClassify ? (
-                        <Stack direction="row" sx={{ alignItems: "center", gap: 0.75 }}>
-                          <LockIcon size={15} sx={{ color: "warning.main" }} />
-                          {t(`teach.quiz.types.${type}`)}
-                        </Stack>
-                      ) : (
-                        t(`teach.quiz.types.${type}`)
-                      )}
-                    </MenuItem>
-                  ))}
-                </ModernTextField>
                 <ModernTextField
                   label={t("teach.quiz.points")}
                   type="number"
@@ -2868,7 +2831,7 @@ function GroupFields({
             buttonVariant="ghost"
             size="small"
             startIcon={<PlusIcon size={16} />}
-            onClick={() => setG({ children: [...g.children, emptyChild()] })}
+            onClick={onRequestAddChild}
           >
             {t("teach.quiz.group.addChild")}
           </ModernButton>
@@ -3010,7 +2973,15 @@ function QuizEditor({
     else setInternalScore(clamped);
   };
   const [required, setRequired] = useState(true);
-  const [questions, setQuestions] = useState<Question[]>([emptyQuestion()]);
+  const [questions, setQuestions] = useState<Question[]>([]);
+  // Last type the teacher created — preselects the create dialog (session only).
+  const [lastCreatedType, setLastCreatedType] = useState("SINGLE_CHOICE");
+  type TypeDialogTarget =
+    | { scope: "top"; mode: "create" }
+    | { scope: "top"; mode: "change"; qi: number }
+    | { scope: "child"; mode: "create"; qi: number }
+    | { scope: "child"; mode: "change"; qi: number; ci: number };
+  const [typeDialog, setTypeDialog] = useState<TypeDialogTarget | null>(null);
   const [bankOpen, setBankOpen] = useState(false);
   // Exam settings (non-video quizzes). Time limit is free; pool/shuffle gated.
   // When the parent owns them (lesson-config drawer, D-259), these are controlled;
@@ -3156,7 +3127,7 @@ function QuizEditor({
           let loadedScore = 70;
           let loadedRequired = true;
           let loadedEnabled = !videoMode;
-          let loadedQuestions = [emptyQuestion()];
+          let loadedQuestions: Question[] = [];
           let hasSavedQuestions = false;
           let loadedTimeLimit = "";
           let loadedPool = "";
@@ -3177,21 +3148,15 @@ function QuizEditor({
             if (videoMode) loadedEnabled = (json.data.questions?.length ?? 0) > 0;
             loadedQuestions = (json.data.questions as WireQuestion[]).map(mapWireQuestion);
             hasSavedQuestions = loadedQuestions.length > 0;
-
-            if (loadedQuestions.length === 0) {
-              loadedQuestions = [emptyQuestion()];
-            }
           }
 
           setPassingScore(loadedScore);
           setRequired(loadedRequired);
           if (videoMode) setEnabled(loadedEnabled);
           setQuestions(loadedQuestions);
-          // Collapsing by default only helps when there is content to hide. A lesson
-          // with nothing saved yet shows a single blank starter card, and closing it
-          // leaves the teacher facing an empty shell with no obvious next step — so
-          // that one opens.
-          if (!hasSavedQuestions) setExpandedQuestions(new Set([0]));
+          // Empty quizzes stay empty (ModernEmptyState). Only expand when there is
+          // something to show — and keep them collapsed by default (D-258).
+          if (!hasSavedQuestions) setExpandedQuestions(new Set());
           setTimeLimitMin(loadedTimeLimit);
           setPoolSize(loadedPool);
           setShuffleQuestions(loadedShuffleQ);
@@ -3600,9 +3565,10 @@ function QuizEditor({
     setQuestions((qs) => {
       // Same starter rule as addFromBank: an untouched blank quiz is replaced.
       const isStarter =
-        qs.length === 1 &&
-        qs[0].prompt.trim() === "" &&
-        qs[0].options.every((o) => o.text.trim() === "");
+        qs.length === 0 ||
+        (qs.length === 1 &&
+          qs[0].prompt.trim() === "" &&
+          qs[0].options.every((o) => o.text.trim() === ""));
       return isStarter ? mapped : [...qs, ...mapped];
     });
     // A starter replacement shifts every index, and an import is exactly the moment
@@ -3624,9 +3590,10 @@ function QuizEditor({
       // Replace a single empty starter question; otherwise append.
       setQuestions((qs) => {
         const isStarter =
-          qs.length === 1 &&
-          qs[0].prompt.trim() === "" &&
-          qs[0].options.every((o) => o.text.trim() === "");
+          qs.length === 0 ||
+          (qs.length === 1 &&
+            qs[0].prompt.trim() === "" &&
+            qs[0].options.every((o) => o.text.trim() === ""));
         return isStarter ? mapped : [...qs, ...mapped];
       });
       setExpandedQuestions(new Set());
@@ -3663,6 +3630,10 @@ function QuizEditor({
 
       // CLIENT-SIDE VALIDATION
       const valErrors: Record<string, string> = {};
+
+      if (questions.length === 0) {
+        valErrors.questions = t("teach.quiz.validation.atLeastOneQuestion");
+      }
 
       if (!videoMode) {
         if (timeLimitMin !== "") {
@@ -4270,76 +4241,102 @@ function QuizEditor({
               ariaLabel={t("teach.quiz.questionCount", { count: questions.length })}
             />
             <Box sx={{ flex: 1 }} />
-            <ModernButton
-              buttonVariant="ghost"
-              size="small"
-              onClick={() => setExpandedQuestions(new Set(questions.map((_, i) => i)))}
-            >
-              {t("teach.quiz.expandAll")}
-            </ModernButton>
-            <ModernButton
-              buttonVariant="ghost"
-              size="small"
-              onClick={() => setExpandedQuestions(new Set())}
-            >
-              {t("teach.quiz.collapseAll")}
-            </ModernButton>
+            {questions.length > 0 ? (
+              <>
+                <ModernButton
+                  buttonVariant="ghost"
+                  size="small"
+                  onClick={() => setExpandedQuestions(new Set(questions.map((_, i) => i)))}
+                >
+                  {t("teach.quiz.expandAll")}
+                </ModernButton>
+                <ModernButton
+                  buttonVariant="ghost"
+                  size="small"
+                  onClick={() => setExpandedQuestions(new Set())}
+                >
+                  {t("teach.quiz.collapseAll")}
+                </ModernButton>
+              </>
+            ) : null}
           </Stack>
 
-          {questions.map((q, qi) => {
-            const qErrors = Object.entries(validationErrors)
-              .filter(([key]) => key.startsWith(`q_${qi}_`))
-              .reduce(
-                (acc, [key, val]) => {
-                  acc[key.substring(`q_${qi}_`.length)] = val;
-                  return acc;
-                },
-                {} as Record<string, string>,
-              );
+          {validationErrors.questions ? (
+            <ModernAlert severity="error" sx={{ mb: 1.5 }}>
+              {validationErrors.questions}
+            </ModernAlert>
+          ) : null}
 
-            return (
-              <QuestionEditorItem
-                key={qi}
-                q={q}
-                qi={qi}
-                expanded={expandedQuestions.has(qi)}
-                onToggleExpanded={toggleQuestion}
-                needsFix={questionBlocksSave(q) || Object.keys(qErrors).length > 0}
-                totalQuestions={questions.length}
-                videoMode={videoMode}
-                updateQuestion={updateQuestion}
-                deleteQuestion={deleteQuestion}
-                setOption={setOption}
-                t={t}
-                onOpenMathEditor={handleOpenMathEditor}
-                canMedia={canMedia}
-                onLockedMedia={onLockedMedia}
-                onOpenMediaPicker={handleOpenMediaPicker}
-                canChart={canChart}
-                onLockedChart={onLockedChart}
-                canClassify={canClassify}
-                onLockedClassify={onLockedClassify}
-                canGroup={canGroup}
-                onLockedGroup={onLockedGroup}
-                errors={qErrors}
-              />
-            );
-          })}
+          {questions.length === 0 ? (
+            <ModernEmptyState
+              icon={<StackIcon size={38} />}
+              title={t("teach.quiz.emptyQuestionsTitle")}
+              description={t("teach.quiz.emptyQuestionsBody")}
+              action={
+                <ModernButton
+                  buttonVariant="primary"
+                  startIcon={<PlusIcon size={18} />}
+                  onClick={() => setTypeDialog({ scope: "top", mode: "create" })}
+                >
+                  {t("teach.quiz.emptyQuestionsCta")}
+                </ModernButton>
+              }
+            />
+          ) : (
+            <>
+              {questions.map((q, qi) => {
+                const qErrors = Object.entries(validationErrors)
+                  .filter(([key]) => key.startsWith(`q_${qi}_`))
+                  .reduce(
+                    (acc, [key, val]) => {
+                      acc[key.substring(`q_${qi}_`.length)] = val;
+                      return acc;
+                    },
+                    {} as Record<string, string>,
+                  );
 
-          <Box>
-            <ModernButton
-              buttonVariant="ghost"
-              startIcon={<PlusIcon size={18} />}
-              onClick={() => {
-                // A card the teacher just asked for opens straight away — collapsing
-                // by default is about the questions that were already there.
-                setExpandedQuestions((prev) => new Set(prev).add(questions.length));
-                setQuestions((qs) => [...qs, emptyQuestion()]);
-              }}
-            >
-              {t("teach.quiz.addQuestion")}
-            </ModernButton>
-          </Box>
+                return (
+                  <QuestionEditorItem
+                    key={qi}
+                    q={q}
+                    qi={qi}
+                    expanded={expandedQuestions.has(qi)}
+                    onToggleExpanded={toggleQuestion}
+                    needsFix={questionBlocksSave(q) || Object.keys(qErrors).length > 0}
+                    videoMode={videoMode}
+                    updateQuestion={updateQuestion}
+                    deleteQuestion={deleteQuestion}
+                    setOption={setOption}
+                    t={t}
+                    onOpenMathEditor={handleOpenMathEditor}
+                    canMedia={canMedia}
+                    onLockedMedia={onLockedMedia}
+                    onOpenMediaPicker={handleOpenMediaPicker}
+                    errors={qErrors}
+                    onRequestChangeType={() =>
+                      setTypeDialog({ scope: "top", mode: "change", qi })
+                    }
+                    onRequestAddChild={() =>
+                      setTypeDialog({ scope: "child", mode: "create", qi })
+                    }
+                    onRequestChangeChildType={(ci) =>
+                      setTypeDialog({ scope: "child", mode: "change", qi, ci })
+                    }
+                  />
+                );
+              })}
+
+              <Box>
+                <ModernButton
+                  buttonVariant="ghost"
+                  startIcon={<PlusIcon size={18} />}
+                  onClick={() => setTypeDialog({ scope: "top", mode: "create" })}
+                >
+                  {t("teach.quiz.addQuestion")}
+                </ModernButton>
+              </Box>
+            </>
+          )}
         </>
       ) : null}
 
@@ -4359,7 +4356,13 @@ function QuizEditor({
               buttonVariant="primary"
               onClick={() => save()}
               disabled={
-                saving || loading || !dirty || fillInvalid || chartInvalid || orderingInvalid
+                saving ||
+                loading ||
+                !dirty ||
+                fillInvalid ||
+                chartInvalid ||
+                orderingInvalid ||
+                (questions.length === 0 && !(videoMode && !enabled))
               }
             >
               {saving ? t("common.saving") : t("teach.quiz.save")}
@@ -4442,6 +4445,89 @@ function QuizEditor({
           onSelect={({ url }) => {
             mediaTarget?.onPick(url);
             setMediaTarget(null);
+          }}
+        />
+      ) : null}
+
+      {typeDialog ? (
+        <QuestionTypeDialog
+          open
+          mode={typeDialog.mode}
+          allowedTypes={typeDialog.scope === "child" ? GROUP_CHILD_TYPES : QUESTION_TYPES}
+          initialType={
+            typeDialog.mode === "create"
+              ? lastCreatedType
+              : typeDialog.scope === "top"
+                ? questions[typeDialog.qi]?.type ?? "SINGLE_CHOICE"
+                : questions[typeDialog.qi]?.group.children[typeDialog.ci]?.type ??
+                  "SINGLE_CHOICE"
+          }
+          isLocked={(type) => {
+            if (typeDialog.scope === "child") {
+              return (type === "CLASSIFICATION" || type === "ORDERING") && !canClassify;
+            }
+            return (
+              (type === "CHART" && !canChart) ||
+              (type === "CLASSIFICATION" && !canClassify) ||
+              (type === "ORDERING" && !canClassify) ||
+              (type === "GROUP" && !canGroup)
+            );
+          }}
+          onLocked={(type) => {
+            if (type === "CHART") onLockedChart();
+            else if (type === "CLASSIFICATION" || type === "ORDERING") onLockedClassify();
+            else if (type === "GROUP") onLockedGroup();
+          }}
+          onClose={() => setTypeDialog(null)}
+          onConfirm={(type) => {
+            if (typeDialog.scope === "top" && typeDialog.mode === "create") {
+              setLastCreatedType(type);
+              setExpandedQuestions((prev) => new Set(prev).add(questions.length));
+              setQuestions((qs) => [...qs, createQuestionOfType(type)]);
+              clearValidationError("questions");
+              return;
+            }
+            if (typeDialog.scope === "top" && typeDialog.mode === "change") {
+              const qi = typeDialog.qi;
+              setQuestions((qs) =>
+                qs.map((q, i) => (i === qi ? applyQuestionType(q, type) : q)),
+              );
+              return;
+            }
+            if (typeDialog.scope === "child" && typeDialog.mode === "create") {
+              const qi = typeDialog.qi;
+              setLastCreatedType(type);
+              setQuestions((qs) =>
+                qs.map((q, i) => {
+                  if (i !== qi) return q;
+                  return {
+                    ...q,
+                    group: {
+                      ...q.group,
+                      children: [...q.group.children, createChildOfType(type)],
+                    },
+                  };
+                }),
+              );
+              return;
+            }
+            if (typeDialog.scope === "child" && typeDialog.mode === "change") {
+              const { qi, ci } = typeDialog;
+              setQuestions((qs) =>
+                qs.map((q, i) => {
+                  if (i !== qi) return q;
+                  return {
+                    ...q,
+                    group: {
+                      ...q.group,
+                      children: q.group.children.map((c, j) =>
+                        j === ci ? applyQuestionType(c, type) : c,
+                      ),
+                    },
+                  };
+                }),
+              );
+            }
           }}
         />
       ) : null}
