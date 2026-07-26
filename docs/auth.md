@@ -107,6 +107,13 @@ Capability matrix (enforced server-side):
     when the call flows through the Better Auth Next handler (`nextCookies`). The UI records `impersonate.start`
     via `POST /api/admin/audit` first (while still admin), then swaps the session; `<ImpersonationBanner>` (global)
     offers "stop".
+- **`Course.ownerId` is no longer immutable (D-263).** It has exactly one write path: the owner-transfer
+  flow (`POST /api/courses/[id]/transfer` → `POST /api/owner-transfers/[id]/respond`), owner-only with the
+  usual admin bypass on the send side, and **invitee-only with no admin bypass** on the accept side (an
+  admin must not accept a course into someone else's account and quota). Consequence for every
+  owner-tier gate (`requireFeatureForTier`, `useOwnerFeature`): its answer changes the moment ownership
+  changes — a course that could issue certificates yesterday may not today. The transfer preflight
+  (`src/lib/owner-transfer-core.ts`) is what makes that change visible before it happens.
 - **Course visibility (D-41).** `Course.visibility` (DRAFT/PRIVATE/PUBLIC) replaces `published`. PRIVATE is
   invite-only — `canViewCourse`/`getCourseViewAccess`/`getLessonGate` in `src/lib/course-access.ts` grant access to
   owner/admin, an invited email (`CourseInvite`), or an enrolled learner; everyone else gets 404.
