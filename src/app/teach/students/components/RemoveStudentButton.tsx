@@ -19,11 +19,21 @@ export default function RemoveStudentButton({
   studentId,
   studentName,
   courseTitle,
+  redirectTo,
+  label,
 }: {
   courseId: string;
   studentId: string;
   studentName: string;
   courseTitle: string;
+  /**
+   * Where to go after a successful removal. Omit on a roster (the default
+   * `router.refresh()` just drops the row); pass the roster URL when the button
+   * lives on the student's OWN page, which would 404 on refresh.
+   */
+  redirectTo?: string;
+  /** Render as a labelled text button instead of the compact icon-only one. */
+  label?: string;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -41,7 +51,8 @@ export default function RemoveStudentButton({
       if (res.ok) {
         snackbar.success(t("teach.students.removeSuccess"));
         setOpen(false);
-        router.refresh();
+        if (redirectTo) router.push(redirectTo);
+        else router.refresh();
         return;
       }
       snackbar.error(t("teach.students.removeFailed"));
@@ -54,11 +65,22 @@ export default function RemoveStudentButton({
 
   return (
     <>
-      <Tooltip title={t("teach.students.remove")}>
-        <IconButton size="small" color="error" onClick={() => setOpen(true)}>
-          <UserMinusIcon size={18} />
-        </IconButton>
-      </Tooltip>
+      {label ? (
+        <Button
+          size="small"
+          color="error"
+          startIcon={<UserMinusIcon size={18} />}
+          onClick={() => setOpen(true)}
+        >
+          {label}
+        </Button>
+      ) : (
+        <Tooltip title={t("teach.students.remove")}>
+          <IconButton size="small" color="error" onClick={() => setOpen(true)}>
+            <UserMinusIcon size={18} />
+          </IconButton>
+        </Tooltip>
+      )}
       <ModernDialog
         open={open}
         onClose={pending ? () => {} : () => setOpen(false)}

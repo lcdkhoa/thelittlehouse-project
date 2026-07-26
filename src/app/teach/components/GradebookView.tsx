@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Avatar, Box, Stack, Typography } from "@mui/material";
 import { DownloadIcon, LockIcon } from "@/components/icons";
 import ModernButton from "@/components/ModernButton";
@@ -22,6 +23,29 @@ const RISK_TONE: Record<RiskLevel, "success" | "warning" | "error"> = {
   high: "error",
 };
 
+/** Vùng bấm quanh con số điểm, dẫn tới bài làm của đúng (học sinh × bài) đó. */
+function CellLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <Box
+      component={Link}
+      href={href}
+      sx={{
+        display: "inline-flex",
+        alignItems: "center",
+        px: 0.75,
+        py: 0.25,
+        borderRadius: `${tokens.radius.xs}px`,
+        color: "inherit",
+        textDecoration: "none",
+        "&:hover": { backgroundColor: "action.hover" },
+        "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main" },
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
 export default function GradebookView({
   courseId,
   courseTitle,
@@ -30,6 +54,9 @@ export default function GradebookView({
   page,
   pageSize,
   total,
+  cellLinkBase,
+  embedded = false,
+  basePath,
 }: {
   courseId: string;
   courseTitle: string;
@@ -38,6 +65,21 @@ export default function GradebookView({
   page: number;
   pageSize: number;
   total: number;
+  /**
+   * Base URL of the classroom hub's lesson route, e.g.
+   * `/teach/classroom/<courseId>/lessons`. Set it and each ASSIGNMENT score cell
+   * becomes a link to `<base>/<lessonId>?student=<userId>`.
+   *
+   * A plain string rather than a builder function on purpose: this is a Client
+   * Component, and functions cannot cross the server→client boundary. QUIZ cells
+   * are never linked — the system has no teacher-side attempt-review screen, so a
+   * link there would lead to a page that does not exist.
+   */
+  cellLinkBase?: string;
+  /** Drop the breadcrumb + page title when a parent shell already renders them. */
+  embedded?: boolean;
+  /** Pagination base path; defaults to the standalone gradebook route. */
+  basePath?: string;
 }) {
   const { t } = useTranslation();
   const { allowed: canExport } = useFeature(FEATURES.GRADEBOOK_EXPORT);
@@ -81,12 +123,17 @@ export default function GradebookView({
       align: "center" as const,
       renderFn: (r) => {
         const cell = r.cells[item.lessonId];
+        const href =
+          cellLinkBase && item.type === "ASSIGNMENT"
+            ? `${cellLinkBase}/${item.lessonId}?student=${r.user.id}`
+            : null;
         if (!cell || cell.score == null) {
           // Distinguish "submitted, awaiting grade" from "nothing yet".
           if (cell?.status === "SUBMITTED" || cell?.status === "RETURNED") {
-            return (
+            const chip = (
               <ModernChip tone="warning" label={t(`teach.submissions.status${cell.status}`)} />
             );
+            return href ? <CellLink href={href}>{chip}</CellLink> : chip;
           }
           return (
             <Typography variant="body2" color="text.disabled">
@@ -96,14 +143,20 @@ export default function GradebookView({
         }
         const pct = item.max > 0 ? (cell.score / item.max) * 100 : 0;
         const color = pct >= 70 ? "success.main" : pct >= 50 ? "warning.main" : "error.main";
+        const score = (
+          <Typography variant="body2" sx={{ fontWeight: 700, color }}>
+            {cell.score}
+            <Typography component="span" variant="caption" color="text.secondary">
+              /{item.max}
+            </Typography>
+          </Typography>
+        );
         return (
           <Stack spacing={0.5} sx={{ alignItems: "center" }}>
-            <Typography variant="body2" sx={{ fontWeight: 700, color }}>
-              {cell.score}
-              <Typography component="span" variant="caption" color="text.secondary">
-                /{item.max}
-              </Typography>
-            </Typography>
+            {/* Chỉ CON SỐ được bọc link. Hai chip dưới đây có onClick riêng mở
+                dialog — bọc chúng vào link nữa thì một cú bấm vừa mở dialog vừa
+                nhảy trang. */}
+            {href ? <CellLink href={href}>{score}</CellLink> : score}
             {/* Proctoring verdict for this sitting (D-182); absent = not proctored. */}
             {cell.integrity ? (
               <ModernChip
@@ -175,35 +228,50 @@ export default function GradebookView({
 
   return (
     <Box
-      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
+      sx={
+        embedded
+          ? undefined
+          : {
+              maxWidth: tokens.layout.wide,
+              mx: "auto",
+              px: { xs: 2, md: 3 },
+              py: { xs: 3, md: 5 },
+            }
+      }
     >
-      <ModernBreadcrumb
-        items={[
-          { label: t("teach.title"), href: "/teach" },
-          { label: courseTitle, href: `/teach/courses/${courseId}` },
-          { label: t("teach.gradebook.title") },
-        ]}
-        sx={{ mb: 1.5 }}
-      />
+      {embedded ? null : (
+        <ModernBreadcrumb
+          items={[
+            { label: t("teach.title"), href: "/teach" },
+            { label: courseTitle, href: `/teach/courses/${courseId}` },
+            { label: t("teach.gradebook.title") },
+          ]}
+          sx={{ mb: 1.5 }}
+        />
+      )}
       <Stack
         direction={{ xs: "column", sm: "row" }}
         sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 1.5, mb: 3 }}
       >
         <Box>
-          <Typography
-            component="span"
-            sx={{
-              display: "block",
-              fontSize: 11,
-              fontWeight: 700,
-              textTransform: "uppercase",
-              letterSpacing: "0.1em",
-              color: "secondary.dark",
-            }}
-          >
-            {t("teach.gradebook.eyebrow")}
-          </Typography>
-          <Typography variant="h4">{t("teach.gradebook.title")}</Typography>
+          {embedded ? null : (
+            <>
+              <Typography
+                component="span"
+                sx={{
+                  display: "block",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.1em",
+                  color: "secondary.dark",
+                }}
+              >
+                {t("teach.gradebook.eyebrow")}
+              </Typography>
+              <Typography variant="h4">{t("teach.gradebook.title")}</Typography>
+            </>
+          )}
           <Typography variant="body2" color="text.secondary">
             {t("teach.gradebook.subtitle")}
           </Typography>
@@ -234,11 +302,17 @@ export default function GradebookView({
           page={page}
           pageSize={pageSize}
           total={total}
-          basePath={`/teach/courses/${courseId}/gradebook`}
+          basePath={basePath ?? `/teach/courses/${courseId}/gradebook`}
           emptyMessage={t("teach.gradebook.empty")}
           stickyHeader
         />
       </Box>
+
+      {cellLinkBase && students.length > 0 ? (
+        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
+          {t("teach.hub.gradebook.cellHint")}
+        </Typography>
+      ) : null}
 
       <IntegrityDetailDialog
         open={!!detail}

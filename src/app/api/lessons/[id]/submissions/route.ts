@@ -12,6 +12,7 @@ import {
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
+import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import {
   getSubmissionFileUrl,
@@ -191,6 +192,39 @@ export async function POST(req: NextRequest, { params }: Params) {
     });
 
     await checkAndIssueCert(user.id, gate.courseId);
+
+    // Ping the teaching team's bell. Without this the grading queue only works
+    // when a teacher thinks to go look — exactly the gap that made written
+    // assignments (D-256) a bottleneck. Best-effort and OUTSIDE the transaction:
+    // a notification failure must never undo a student's submission. Server-side
+    // copy is a Vietnamese literal, as elsewhere (cert-service, quiz submit).
+    try {
+      const [lesson, coTeachers] = await Promise.all([
+        prisma.lesson.findUnique({ where: { id }, select: { title: true } }),
+        prisma.courseTeacher.findMany({
+          where: { courseId: gate.courseId, status: "ACCEPTED" },
+          select: { userId: true },
+        }),
+      ]);
+      const recipients = [...new Set([gate.ownerId, ...coTeachers.map((c) => c.userId)])].filter(
+        (uid): uid is string => !!uid,
+      );
+      // `AuthUser` chỉ mang email — giống thông báo bên quiz submit.
+      await Promise.all(
+        recipients.map((userId) =>
+          createTransactionalNotification({
+            userId,
+            title: "Có bài nộp mới cần chấm",
+            body: `${user.email} vừa nộp bài "${lesson?.title ?? ""}".`,
+            ctaUrl: `/teach/classroom/${gate.courseId}/lessons/${id}`,
+            icon: "Assignment",
+            data: { courseId: gate.courseId, lessonId: id, userId: user.id },
+          }),
+        ),
+      );
+    } catch {
+      // swallowed — see above
+    }
 
     return jsonOk({ ok: true }, 201);
   } catch (error) {

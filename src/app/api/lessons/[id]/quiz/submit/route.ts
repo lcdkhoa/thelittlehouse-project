@@ -268,7 +268,7 @@ export async function POST(req: NextRequest, { params }: Params) {
           userId: gate.ownerId,
           title: "Bài kiểm tra có dấu hiệu bất thường",
           body: `${user.email} vừa nộp một bài kiểm tra với ${report.awayCount} lần rời màn hình và ${report.copyCount} lần sao chép.`,
-          ctaUrl: `/teach/courses/${gate.courseId}/gradebook`,
+          ctaUrl: `/teach/classroom/${gate.courseId}/gradebook`,
           icon: "WarningAmber",
           data: { courseId: gate.courseId, lessonId: id, userId: user.id },
         });

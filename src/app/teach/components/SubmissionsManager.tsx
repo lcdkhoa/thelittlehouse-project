@@ -1,10 +1,18 @@
 "use client";
 
-import { Avatar, Box, Divider, Link as MuiLink, Stack, Typography } from "@mui/material";
+import {
+  Avatar,
+  Box,
+  Divider,
+  IconButton,
+  Link as MuiLink,
+  Stack,
+  Typography,
+} from "@mui/material";
 import { format } from "date-fns";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
-import { PaperclipIcon, DownloadIcon } from "@/components/icons";
+import { ChevronIcon, PaperclipIcon, DownloadIcon } from "@/components/icons";
 import GroupCard from "@/components/GroupCard";
 import {
   orphanAnswerIds,
@@ -136,6 +144,11 @@ export default function SubmissionsManager({
   maxPoints,
   rubric,
   questions = null,
+  embedded = false,
+  heading,
+  initialSubmissionId = null,
+  initialStudentId = null,
+  enrolledCount = null,
 }: {
   lessonId: string;
   lessonTitle: string;
@@ -146,6 +159,21 @@ export default function SubmissionsManager({
    * samples are the reference used while grading. null = the legacy single box.
    */
   questions?: AssignmentQuestion[] | null;
+  /**
+   * Render inside a shell that already provides the page frame — the classroom
+   * hub's course layout (breadcrumb + course title + tabs). Drops this component's
+   * own breadcrumb and outer width/padding so the two don't stack; the standalone
+   * `/teach/lessons/[id]/submissions` page leaves it off and is unchanged.
+   */
+  embedded?: boolean;
+  /** Heading text. Defaults to "Bài nộp"; embedded callers pass the lesson title. */
+  heading?: string;
+  /** Open this submission's grading drawer once the list has loaded. */
+  initialSubmissionId?: string | null;
+  /** Same, but addressed by student — used when arriving from a gradebook cell. */
+  initialStudentId?: string | null;
+  /** Enrolled learners, for the "x/y submitted" heading. null hides the heading. */
+  enrolledCount?: number | null;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -153,6 +181,9 @@ export default function SubmissionsManager({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Deep-link is a one-shot: reopening the drawer on every reload of `rows`
+  // (which `load()` does after each save) would trap the grader on one student.
+  const autoOpened = useRef(false);
 
   // Grading drawer state.
   const [active, setActive] = useState<Detail | null>(null);
@@ -215,6 +246,33 @@ export default function SubmissionsManager({
     } catch {
       setError(t("teach.common.genericError"));
     }
+  };
+
+  // Lối vào từ hàng đợi / ô sổ điểm chỉ đích danh một bài — mở sẵn ngăn kéo đó.
+  useEffect(() => {
+    if (autoOpened.current || loading || rows.length === 0) return;
+    if (!initialSubmissionId && !initialStudentId) return;
+    const target = initialSubmissionId
+      ? rows.find((r) => r.id === initialSubmissionId)
+      : rows.find((r) => r.user.id === initialStudentId);
+    // Đánh dấu kể cả khi không tìm thấy (bài đã bị xoá, học sinh rời lớp): nếu
+    // không thì mỗi lần `load()` chạy lại sẽ thử mở lại một lần nữa.
+    autoOpened.current = true;
+    if (target) void openGrade(target);
+    // `openGrade` được tạo mới mỗi lần render nên không đưa vào deps được; hiệu
+    // ứng này vốn chỉ chạy đúng một lần và đã tự chặn bằng `autoOpened`.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, rows, initialSubmissionId, initialStudentId]);
+
+  const ungradedCount = rows.filter(
+    (r) => r.status === "SUBMITTED" || r.status === "RETURNED",
+  ).length;
+
+  /** Bài liền trước/sau trong đúng danh sách đang hiện. Không vòng lại đầu. */
+  const activeIndex = active ? rows.findIndex((r) => r.id === active.id) : -1;
+  const goRelative = (delta: -1 | 1) => {
+    const next = rows[activeIndex + delta];
+    if (next) void openGrade(next);
   };
 
   const grade_ = async (status: "GRADED" | "RETURNED") => {
@@ -316,22 +374,61 @@ export default function SubmissionsManager({
 
   return (
     <Box
-      sx={{ maxWidth: tokens.layout.wide, mx: "auto", px: { xs: 2, md: 3 }, py: { xs: 3, md: 5 } }}
+      sx={
+        embedded
+          ? undefined
+          : {
+              maxWidth: tokens.layout.wide,
+              mx: "auto",
+              px: { xs: 2, md: 3 },
+              py: { xs: 3, md: 5 },
+            }
+      }
     >
-      <ModernBreadcrumb
-        items={[
-          { label: t("teach.title"), href: "/teach" },
-          { label: lessonTitle, href: `/teach/lessons/${lessonId}` },
-          { label: t("teach.submissions.title") },
-        ]}
-        sx={{ mb: 1.5 }}
-      />
-      <Typography variant="h4" sx={{ mb: 0.5 }}>
-        {t("teach.submissions.title")}
+      {embedded ? null : (
+        <ModernBreadcrumb
+          items={[
+            { label: t("teach.title"), href: "/teach" },
+            { label: lessonTitle, href: `/teach/lessons/${lessonId}` },
+            { label: t("teach.submissions.title") },
+          ]}
+          sx={{ mb: 1.5 }}
+        />
+      )}
+      <Typography variant={embedded ? "h5" : "h4"} sx={{ mb: 0.5 }}>
+        {heading ?? t("teach.submissions.title")}
       </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: enrolledCount == null ? 3 : 1 }}>
         {t("teach.submissions.subtitle")}
       </Typography>
+      {enrolledCount != null ? (
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1, flexWrap: "wrap", mb: 3 }}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {t("teach.hub.submissions.heading", {
+              submitted: rows.length,
+              total: enrolledCount,
+            })}
+          </Typography>
+          {ungradedCount > 0 ? (
+            <ModernChip
+              size="small"
+              tone="warning"
+              label={t("teach.hub.submissions.ungradedChip", { count: ungradedCount })}
+            />
+          ) : null}
+          {/* Chỉ nói "chưa nộp" khi con số dương: enrolledCount có thể nhỏ hơn số
+              bài nộp nếu học sinh rời lớp sau khi đã nộp. */}
+          {enrolledCount - rows.length > 0 ? (
+            <ModernChip
+              size="small"
+              tone="neutral"
+              label={t("teach.hub.submissions.missingChip", {
+                count: enrolledCount - rows.length,
+              })}
+            />
+          ) : null}
+        </Stack>
+      ) : null}
 
       {error ? (
         <ModernAlert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
@@ -354,6 +451,28 @@ export default function SubmissionsManager({
         open={!!active}
         onClose={() => setActive(null)}
         title={t("teach.submissions.drawerTitle")}
+        headerAction={
+          // Chấm liên tiếp nhiều bài mà phải đóng/mở lại ngăn kéo từng em là chỗ
+          // tốn thời gian nhất của công việc này.
+          <>
+            <IconButton
+              size="small"
+              aria-label={t("teach.hub.submissions.prev")}
+              disabled={busy || activeIndex <= 0}
+              onClick={() => goRelative(-1)}
+            >
+              <ChevronIcon size={18} sx={{ transform: "rotate(180deg)" }} />
+            </IconButton>
+            <IconButton
+              size="small"
+              aria-label={t("teach.hub.submissions.next")}
+              disabled={busy || activeIndex < 0 || activeIndex >= rows.length - 1}
+              onClick={() => goRelative(1)}
+            >
+              <ChevronIcon size={18} />
+            </IconButton>
+          </>
+        }
         footer={
           <Stack direction="row" spacing={1.5} sx={{ justifyContent: "flex-end" }}>
             <ModernButton buttonVariant="straw" onClick={() => grade_("RETURNED")} disabled={busy}>

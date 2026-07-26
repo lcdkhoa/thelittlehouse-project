@@ -69,9 +69,12 @@ const DEFAULT_CONFIG: AssignmentConfig = {
  * reports its dirty state to the parent editor so the leave-guard fires.
  */
 export default function AssignmentConfigPanel({
+  courseId,
   lessonId,
   onDirtyChange,
 }: {
+  /** Needed to link into the classroom hub, which is course-scoped. */
+  courseId: string;
   lessonId: string;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
@@ -262,7 +265,7 @@ export default function AssignmentConfigPanel({
         <Typography variant="h6">{t("teach.assignment.configTitle")}</Typography>
         <ModernButton
           component={Link}
-          href={`/teach/lessons/${lessonId}/submissions`}
+          href={`/teach/classroom/${courseId}/lessons/${lessonId}`}
           size="small"
           buttonVariant="secondary"
           endIcon={<ExternalLinkIcon size={18} />}

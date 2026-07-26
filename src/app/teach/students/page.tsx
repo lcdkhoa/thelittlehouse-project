@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
 import { getCurrentUser } from "@/lib/auth";
+import { getCourseProgress } from "@/lib/course-progress";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
@@ -23,10 +24,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // Teacher student roster — server-side search + filter + pagination (the list
 // standard, docs/design_philosophy.md §7.2). PRIVACY: a teacher only ever sees
-// enrollments/progress for courses they OWN; every query is scoped by the
-// course owner and progress is read only for lessons inside those courses, so a
-// learner's activity in another teacher's course can never leak. Admins see all
-// (consistent with the teach dashboard).
+// enrollments/progress for courses they TEACH (own, or co-teach with an ACCEPTED
+// invite); every query is scoped by that set and progress is read only for lessons
+// inside those courses, so a learner's activity in another teacher's course can
+// never leak. Admins see all (consistent with the teach dashboard).
 export default async function TeachStudentsPage({ searchParams }: { searchParams: SearchParams }) {
   const user = await getCurrentUser();
   const t = await getT();
@@ -36,8 +37,19 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
   const courseFilter = sp.course ?? "";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
-  // Owner scope shared by the filter options and the roster query.
-  const ownerScope: Prisma.CourseWhereInput = user?.role === "admin" ? {} : { ownerId: user?.id };
+  // Teaching scope shared by the filter options and the roster query. Mirrors the
+  // teach dashboard (`teach/page.tsx`): an ACCEPTED co-teacher teaches the course,
+  // so they must see its roster too — scoping to `ownerId` alone left them with an
+  // empty page while they could still grade the same students' work.
+  const ownerScope: Prisma.CourseWhereInput =
+    user?.role === "admin"
+      ? {}
+      : {
+          OR: [
+            { ownerId: user?.id },
+            { teachers: { some: { userId: user?.id, status: "ACCEPTED" } } },
+          ],
+        };
 
   const courseOptions = await prisma.course.findMany({
     where: ownerScope,
@@ -72,47 +84,40 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
         id: true,
         lastLessonId: true,
         user: { select: { id: true, name: true, email: true } },
-        course: {
-          select: {
-            id: true,
-            title: true,
-            modules: {
-              orderBy: { sortOrder: "asc" },
-              select: {
-                lessons: { orderBy: { sortOrder: "asc" }, select: { id: true, title: true } },
-              },
-            },
-          },
-        },
+        course: { select: { id: true, title: true } },
       },
     }),
     prisma.enrollment.count({ where }),
   ]);
 
-  // Completed lessons for just this page's learners, scoped to their courses.
-  const userIds = [...new Set(enrollments.map((e) => e.user.id))];
-  const pageCourseIds = [...new Set(enrollments.map((e) => e.course.id))];
-  const completedRows = userIds.length
-    ? await prisma.lessonProgress.findMany({
-        where: {
-          status: "COMPLETED",
-          userId: { in: userIds },
-          lesson: { module: { courseId: { in: pageCourseIds } } },
-        },
-        select: { userId: true, lessonId: true },
+  // Tiến độ đọc qua lib dùng chung (`src/lib/course-progress.ts`) — cùng một phép
+  // đếm với khu quản lý tập trung, không còn bản sao riêng ở trang này. Mỗi khóa
+  // chỉ tính cho đúng những học viên có mặt trên trang hiện tại, không kéo cả lớp.
+  const usersByCourse = new Map<string, string[]>();
+  for (const e of enrollments) {
+    usersByCourse.set(e.course.id, [...(usersByCourse.get(e.course.id) ?? []), e.user.id]);
+  }
+  const progressByCourse = new Map(
+    await Promise.all(
+      [...usersByCourse.entries()].map(
+        async ([cid, uids]) => [cid, await getCourseProgress(cid, uids)] as const,
+      ),
+    ),
+  );
+
+  // Tên bài đang học: đọc riêng vì `lastLessonId` có thể trỏ tới bài bất kỳ trong khóa.
+  const pageCourseIds = [...usersByCourse.keys()];
+  const lessonTitles = pageCourseIds.length
+    ? await prisma.lesson.findMany({
+        where: { module: { courseId: { in: pageCourseIds } } },
+        select: { id: true, title: true },
       })
     : [];
-  const completedByUser = new Map<string, Set<string>>();
-  for (const r of completedRows) {
-    const set = completedByUser.get(r.userId) ?? new Set<string>();
-    set.add(r.lessonId);
-    completedByUser.set(r.userId, set);
-  }
+  const titleById = new Map(lessonTitles.map((l) => [l.id, l.title]));
 
   const rows = enrollments.map((e) => {
-    const lessons = e.course.modules.flatMap((m) => m.lessons);
-    const titleById = new Map(lessons.map((l) => [l.id, l.title]));
-    const done = completedByUser.get(e.user.id);
+    const prog = progressByCourse.get(e.course.id);
+    const mine = prog?.byUser.get(e.user.id);
     return {
       id: e.id,
       userId: e.user.id,
@@ -121,8 +126,8 @@ export default async function TeachStudentsPage({ searchParams }: { searchParams
       email: e.user.email,
       courseTitle: e.course.title,
       currentLesson: e.lastLessonId ? (titleById.get(e.lastLessonId) ?? null) : null,
-      completed: done ? lessons.filter((l) => done.has(l.id)).length : 0,
-      total: lessons.length,
+      completed: mine?.completed ?? 0,
+      total: prog?.totalLessons ?? 0,
     };
   });
 
