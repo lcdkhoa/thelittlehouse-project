@@ -2184,7 +2184,7 @@ export const vi = {
         moduleAhead: "Chưa tới",
         moduleLocked: "Khóa",
         moduleSub: "{completed}/{total} bài",
-        notEnrolled: "Học viên này không thuộc lớp.",
+        removeFromClass: "Gỡ khỏi lớp",
       },
       gradebook: {
         cellHint: "Bấm vào bất kỳ ô điểm nào để mở bài làm của em đó",

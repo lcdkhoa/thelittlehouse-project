@@ -3,6 +3,7 @@
 import { Avatar, Box, LinearProgress, Stack, Typography } from "@mui/material";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable from "@/components/ModernTable";
@@ -133,12 +134,35 @@ export default function RosterTable({ courseId, rows }: { courseId: string; rows
           </Typography>
         ),
     },
+    {
+      key: "action",
+      title: "",
+      align: "right",
+      // Cả dòng bấm được là tiện ích cho chuột; nút này mới là control thật để
+      // người dùng bàn phím và trình đọc màn hình đi vào được trang của em đó.
+      renderFn: (r) => (
+        <ModernButton
+          size="small"
+          buttonVariant="ghost"
+          onClick={(e) => {
+            e.stopPropagation();
+            router.push(`/teach/classroom/${courseId}/students/${r.userId}`);
+          }}
+        >
+          {t("teach.hub.roster.view")}
+        </ModernButton>
+      ),
+    },
   ];
 
   return (
     <ModernPanel
       title={t("teach.hub.roster.title")}
       count={rows.length || undefined}
+      action={
+        // Chỉ nói rõ bảng đang xếp theo thứ tự nào — không phải nút đổi thứ tự.
+        <ModernChip size="small" tone="neutral" label={t("teach.hub.roster.sortLowest")} />
+      }
       toolbar={
         <ModernTextField
           kind="search"

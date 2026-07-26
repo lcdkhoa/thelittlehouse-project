@@ -2197,7 +2197,7 @@ export const en: Messages = {
         moduleAhead: "Not reached",
         moduleLocked: "Locked",
         moduleSub: "{completed}/{total} lessons",
-        notEnrolled: "This student is not in the class.",
+        removeFromClass: "Unenroll",
       },
       gradebook: {
         cellHint: "Click any score to open that student's work",
