@@ -1,6 +1,14 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import {
+  answerHasContent,
+  buildAnswersPayload,
+  orphanAnswerIds,
+  parseQuestions,
+  readAnswers,
+  stripQuestionHints,
+} from "@/lib/assignment-questions";
 import { assertLearner, AuthError, requireAuth } from "@/lib/auth";
 import { getLessonGate } from "@/lib/course-access";
 import { checkAndIssueCert } from "@/lib/cert-service";
@@ -43,17 +51,32 @@ export async function GET(req: NextRequest, { params }: Params) {
       return jsonOk({ role: "teacher", assignment, submissions });
     }
 
+    // The learner-facing config must never carry the answer key (D-256).
+    const questions = parseQuestions(assignment.questions);
+    const publicAssignment = { ...assignment, questions: stripQuestionHints(questions) };
+
     const submission = await prisma.submission.findUnique({
       where: { assignmentId_userId: { assignmentId: assignment.id, userId: user.id } },
     });
-    if (!submission) return jsonOk({ role: "student", assignment, submission: null });
+    if (!submission)
+      return jsonOk({ role: "student", assignment: publicAssignment, submission: null });
 
     const content = await readSubmissionContent(gate.courseId, assignment.id, user.id);
+    const { legacyDoc, answers } = readAnswers(content);
     const attachments = await withAttachmentUrls(submission.attachments);
     return jsonOk({
       role: "student",
-      assignment,
-      submission: { ...submission, content, attachments },
+      assignment: publicAssignment,
+      submission: {
+        ...submission,
+        // `content` keeps its old meaning: the single free-form body. A
+        // multi-question submission reads `answers` instead.
+        content: legacyDoc,
+        answers,
+        // Work whose question the teacher has since deleted — surfaced, never dropped.
+        orphanAnswers: orphanAnswerIds(questions, answers),
+        attachments,
+      },
     });
   } catch (error) {
     return handleApiError(error, "GET /api/lessons/[id]/submissions");
@@ -93,7 +116,24 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (attachments.length > assignment.maxFiles) {
       return jsonError(400, `At most ${assignment.maxFiles} file(s) allowed`);
     }
-    const hasText = allowsText && !isEmptyContent(data.content);
+    const questions = parseQuestions(assignment.questions);
+    // With questions, "has text" means at least ONE question was answered (D-256).
+    // Only ids that currently exist are kept, so a client cannot stuff arbitrary
+    // keys into the R2 body.
+    let body: unknown = null;
+    let hasText = false;
+    if (questions) {
+      const incoming = data.answers ?? {};
+      const kept: Record<string, unknown> = {};
+      for (const q of questions) {
+        if (incoming[q.id] !== undefined) kept[q.id] = incoming[q.id];
+      }
+      hasText = allowsText && questions.some((q) => answerHasContent(kept[q.id]));
+      body = buildAnswersPayload(kept);
+    } else {
+      hasText = allowsText && !isEmptyContent(data.content);
+      body = hasText ? data.content : null;
+    }
     if (!hasText && attachments.length === 0) {
       return jsonError(400, "Provide written text or at least one file");
     }
@@ -108,12 +148,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     // Persist the text body in R2 (source of truth for existence = the DB row).
-    await writeSubmissionContent(
-      gate.courseId,
-      assignment.id,
-      user.id,
-      hasText ? data.content : null,
-    );
+    await writeSubmissionContent(gate.courseId, assignment.id, user.id, body);
 
     const attachmentsJson =
       attachments.length > 0 ? (attachments as unknown as Prisma.InputJsonValue) : Prisma.JsonNull;

@@ -959,6 +959,10 @@ const attachmentSchema = z.object({
 // assignment's submissionTypes is enforced in the route.
 export const submissionCreateSchema = z.object({
   content: z.unknown().optional(),
+  // Multi-question assignments (D-256) post a map keyed by question id. A value is
+  // a plain STRING for a SHORT question and a Tiptap doc for a LONG one — the
+  // union has to stay open here or a valid short answer 400s for no visible reason.
+  answers: z.record(z.string().trim().min(1).max(64), z.unknown()).optional(),
   attachments: z.array(attachmentSchema).default([]),
 });
 

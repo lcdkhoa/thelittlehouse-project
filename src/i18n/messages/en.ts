@@ -1201,6 +1201,10 @@ export const en: Messages = {
     assignment: {
       signInToSubmit: "Sign in to submit the assignment.",
       previewNote: "Preview mode — students submit their work here.",
+      wordCount: "Words {count}/{max}",
+      wordCountMin: "Words {count} (min {min})",
+      noAnswer: "(not answered)",
+      orphanAnswers: "Questions your teacher removed (your work is kept)",
       notConfigured: "Your teacher hasn't set this assignment up yet, so you can't submit.",
       notConfiguredTeacher:
         "This assignment isn't configured yet. Open the lesson editor and save the assignment settings so students can submit.",

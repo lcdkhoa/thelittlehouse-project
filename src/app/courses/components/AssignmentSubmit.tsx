@@ -28,7 +28,9 @@ import {
 } from "@/components/icons";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { useTranslation } from "@/contexts/LocaleContext";
+import type { PublicAssignmentQuestion } from "@/lib/assignment-questions";
 import { tokens } from "@/styles/color";
+import AssignmentQuestionField from "./AssignmentQuestionField";
 import SubmissionEditor from "./SubmissionEditor";
 
 interface Attachment {
@@ -46,13 +48,20 @@ interface AssignmentConfig {
   maxFileSizeMB: number;
   maxFiles: number;
   rubric: { criteria: { title: string; maxPoints: number }[] } | null;
+  /** Writing questions, answer key already stripped server-side (D-256). */
+  questions: PublicAssignmentQuestion[] | null;
 }
 interface Submission {
   status: "SUBMITTED" | "GRADED" | "RETURNED";
   grade: number | null;
   feedback: string | null;
-  rubricScores: { title: string; score: number }[] | null;
+  rubricScores: { title: string; score: number; questionId?: string }[] | null;
+  /** Legacy single free-form body. null on a multi-question submission. */
   content: unknown;
+  /** Per-question answers keyed by question id (D-256). */
+  answers?: Record<string, unknown>;
+  /** Ids of answers whose question the teacher deleted — still shown, never dropped. */
+  orphanAnswers?: string[];
   attachments: Attachment[] | null;
   submittedAt: string;
 }
@@ -78,6 +87,7 @@ export default function AssignmentSubmit({
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [editing, setEditing] = useState(false);
   const [content, setContent] = useState<unknown>(null);
+  const [answers, setAnswers] = useState<Record<string, unknown>>({});
   const [files, setFiles] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -96,6 +106,7 @@ export default function AssignmentSubmit({
         setEditing(true);
       } else {
         setContent(sub.content ?? null);
+        setAnswers(sub.answers ?? {});
         setFiles(sub.attachments ?? []);
         setEditing(false);
       }
@@ -170,6 +181,8 @@ export default function AssignmentSubmit({
   const closed = overdue && !assignment.allowLate;
   const allowsText = assignment.submissionTypes.includes("TEXT");
   const allowsFile = assignment.submissionTypes.includes("FILE");
+  const questions = assignment.questions ?? [];
+  const hasQuestions = questions.length > 0;
   const graded = submission?.status === "GRADED";
   const canEdit = !graded && !closed;
 
@@ -208,7 +221,10 @@ export default function AssignmentSubmit({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          content: allowsText ? content : undefined,
+          // A multi-question assignment posts `answers`; the legacy single box
+          // still posts `content`. Sending both would be ambiguous server-side.
+          content: allowsText && !hasQuestions ? content : undefined,
+          answers: allowsText && hasQuestions ? answers : undefined,
           attachments: allowsFile ? files : [],
         }),
       });
@@ -267,7 +283,19 @@ export default function AssignmentSubmit({
       {/* Submission form */}
       {editing && (canEdit || !submission) && !closed ? (
         <GroupCard label={t("courses.assignment.yourWork")} sx={{ gap: 2 }}>
-          {allowsText ? <SubmissionEditor initialContent={content} onChange={setContent} /> : null}
+          {allowsText && hasQuestions ? (
+            questions.map((q, i) => (
+              <AssignmentQuestionField
+                key={q.id}
+                question={q}
+                index={i}
+                value={answers[q.id]}
+                onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))}
+              />
+            ))
+          ) : allowsText ? (
+            <SubmissionEditor initialContent={content} onChange={setContent} />
+          ) : null}
 
           {allowsFile ? (
             <Box>
@@ -412,7 +440,35 @@ function StatusCard({
       ) : null}
 
       {/* Submitted work (read-only) */}
-      {!isEmptyDoc(submission.content) ? (
+      {assignment.questions?.length ? (
+        <Box sx={{ mt: 1.5 }}>
+          <Divider sx={{ mb: 1.5 }} />
+          <Box sx={{ maxWidth: 720 }}>
+            {assignment.questions.map((q, i) => (
+              <Box key={q.id} sx={{ mb: 2 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+                  {i + 1}. {q.prompt}
+                </Typography>
+                <SubmittedAnswer value={submission.answers?.[q.id]} t={t} />
+              </Box>
+            ))}
+            {/* The teacher deleted these questions after the student answered.
+                Showing them is the whole point — never silently drop work. */}
+            {submission.orphanAnswers?.length ? (
+              <Box sx={{ mt: 2 }}>
+                <Typography variant="caption" sx={{ fontWeight: 700, color: "warning.main" }}>
+                  {t("courses.assignment.orphanAnswers")}
+                </Typography>
+                {submission.orphanAnswers.map((id) => (
+                  <Box key={id} sx={{ mt: 0.5 }}>
+                    <SubmittedAnswer value={submission.answers?.[id]} t={t} />
+                  </Box>
+                ))}
+              </Box>
+            ) : null}
+          </Box>
+        </Box>
+      ) : !isEmptyDoc(submission.content) ? (
         <Box sx={{ mt: 1.5 }}>
           <Divider sx={{ mb: 1.5 }} />
           <Box sx={{ maxWidth: 720, display: "flow-root" }}>{renderDoc(submission.content)}</Box>
@@ -440,6 +496,29 @@ function StatusCard({
         </Box>
       ) : null}
     </Paper>
+  );
+}
+
+/** One submitted answer, read-only — a plain string (SHORT) or a doc (LONG). */
+function SubmittedAnswer({ value, t }: { value: unknown; t: TFn }) {
+  if (typeof value === "string") {
+    return value.trim() ? (
+      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+        {value}
+      </Typography>
+    ) : (
+      <Typography variant="body2" color="text.secondary">
+        {t("courses.assignment.noAnswer")}
+      </Typography>
+    );
+  }
+  if (value != null && !isEmptyDoc(value)) {
+    return <Box sx={{ display: "flow-root" }}>{renderDoc(value)}</Box>;
+  }
+  return (
+    <Typography variant="body2" color="text.secondary">
+      {t("courses.assignment.noAnswer")}
+    </Typography>
   );
 }
 
