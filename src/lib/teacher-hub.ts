@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { parseQuestions } from "./assignment-questions";
+import { buildGradebook } from "./gradebook";
 import { prisma } from "./prisma";
 import type { ProctorReport } from "./quiz-proctor";
 
@@ -298,4 +299,88 @@ export async function getAttentionItems(
   );
   overdue.sort((x, y) => (x.dueAt?.getTime() ?? 0) - (y.dueAt?.getTime() ?? 0));
   return [...integrity, ...overdue];
+}
+
+export interface LessonStat {
+  lessonId: string;
+  assignmentId: string | null;
+  title: string;
+  type: "QUIZ" | "ASSIGNMENT";
+  /** 100 với quiz (thang phần trăm), maxPoints với bài tập. */
+  max: number;
+  moduleTitle: string;
+  questionCount: number;
+  /** Số học sinh đã nộp / đã có điểm. */
+  submitted: number;
+  totalStudents: number;
+  /** Chỉ ASSIGNMENT: số bài SUBMITTED/RETURNED. QUIZ luôn 0 — máy chấm. */
+  ungraded: number;
+  /**
+   * null = bài không đặt hạn, hoặc hạn chưa tới. Cột hiển thị phải để TRỐNG khi
+   * null chứ không hiện 0 — số 0 hàm ý "ai cũng nộp rồi", một lời nói dối.
+   */
+  missing: number | null;
+  avgPercent: number | null;
+  dueAt: Date | null;
+  /** Số học sinh có lượt thi bị chấm rủi ro cao (D-182). */
+  highRisk: number;
+}
+
+/**
+ * Thống kê từng hạng mục chấm điểm của MỘT khóa.
+ *
+ * Ở đây dùng `buildGradebook` một lần cho cả khóa (không phân trang): chấp nhận
+ * được vì đã khoanh vào một lớp, và giữ được đúng một nguồn sự thật cho điểm —
+ * "đã nộp" hay "điểm trung bình" ở tab này không bao giờ lệch với sổ điểm. Cấm
+ * gọi hàm này theo vòng lặp qua nhiều khóa ở tầng 1.
+ */
+export async function getCourseLessonStats(courseId: string): Promise<LessonStat[]> {
+  const [gb, meta] = await Promise.all([
+    buildGradebook(courseId),
+    prisma.lesson.findMany({
+      where: { module: { courseId }, type: { in: ["QUIZ", "ASSIGNMENT"] } },
+      select: {
+        id: true,
+        module: { select: { title: true } },
+        assignment: { select: { dueAt: true, questions: true } },
+      },
+    }),
+  ]);
+  const metaById = new Map(meta.map((m) => [m.id, m]));
+  const now = Date.now();
+
+  return gb.items.map((item) => {
+    const m = metaById.get(item.lessonId);
+    const cells = gb.students.map((s) => s.cells[item.lessonId]);
+
+    const submitted = cells.filter((c) => c && (c.score != null || c.status != null)).length;
+    const ungraded =
+      item.type === "ASSIGNMENT"
+        ? cells.filter((c) => c?.status === "SUBMITTED" || c?.status === "RETURNED").length
+        : 0;
+    const scored = cells
+      .map((c) => (c?.score != null && item.max > 0 ? (c.score / item.max) * 100 : null))
+      .filter((v): v is number => v != null);
+    const dueAt = m?.assignment?.dueAt ?? null;
+
+    return {
+      lessonId: item.lessonId,
+      assignmentId: item.assignmentId,
+      title: item.title,
+      type: item.type,
+      max: item.max,
+      moduleTitle: m?.module.title ?? "",
+      questionCount: parseQuestions(m?.assignment?.questions)?.length ?? 0,
+      submitted,
+      totalStudents: gb.totalStudents,
+      ungraded,
+      // Clamp ≥ 0: học sinh rời lớp sau khi đã nộp làm hiệu số này âm.
+      missing: dueAt && dueAt.getTime() < now ? Math.max(0, gb.totalStudents - submitted) : null,
+      avgPercent: scored.length
+        ? Math.round(scored.reduce((s, v) => s + v, 0) / scored.length)
+        : null,
+      dueAt,
+      highRisk: cells.filter((c) => c?.integrity?.risk === "high").length,
+    };
+  });
 }
