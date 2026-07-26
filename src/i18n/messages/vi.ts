@@ -1998,6 +1998,10 @@ export const vi = {
       drawerTitle: "Chấm bài tập",
       work: "Bài làm của học sinh",
       noText: "(Không có nội dung tự luận)",
+      sampleForGrading: "Đáp án gợi ý (chỉ giáo viên thấy)",
+      orphanAnswer: "Câu hỏi đã bị xóa — bài làm của học sinh vẫn được giữ lại",
+      pointsDrift:
+        "Tổng điểm các câu không còn khớp điểm tối đa của bài. Điểm đã chấm không bị thay đổi — hãy kiểm tra lại phần cấu hình câu hỏi.",
       attachments: "Tệp đính kèm",
       download: "Tải về",
       gradeField: "Điểm (Tối đa: {max})",

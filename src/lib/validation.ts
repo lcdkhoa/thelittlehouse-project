@@ -977,7 +977,16 @@ export const gradebookQuerySchema = z.object({
 export const submissionGradeSchema = z.object({
   grade: z.number().int().min(0),
   rubricScores: z
-    .array(z.object({ title: z.string().trim().min(1), score: z.number().int().min(0) }))
+    .array(
+      z.object({
+        title: z.string().trim().min(1),
+        score: z.number().int().min(0),
+        // Per-question scores match on id, not title (D-256): two questions with
+        // the same prompt text would otherwise overwrite each other's score.
+        // Optional so existing rubric payloads stay valid.
+        questionId: z.string().trim().min(1).max(64).optional(),
+      }),
+    )
     .optional(),
   feedback: z.string().trim().max(5000).nullable().optional(),
   status: z.enum(["GRADED", "RETURNED"]).default("GRADED"),

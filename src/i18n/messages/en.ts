@@ -2010,6 +2010,10 @@ export const en: Messages = {
       drawerTitle: "Grade submission",
       work: "Student's work",
       noText: "(No written text)",
+      sampleForGrading: "Sample answer (teachers only)",
+      orphanAnswer: "Question was deleted — the student's work is kept",
+      pointsDrift:
+        "The question points no longer add up to the assignment's max. Grades already given are untouched — check the question settings.",
       attachments: "Attachments",
       download: "Download",
       gradeField: "Grade ({max} max)",

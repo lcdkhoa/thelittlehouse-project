@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { parseQuestions } from "@/lib/assignment-questions";
 import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import SubmissionsManager from "../../../components/SubmissionsManager";
@@ -22,7 +23,7 @@ export default async function SubmissionsPage({ params }: { params: Promise<{ id
       title: true,
       type: true,
       module: { select: { course: { select: { id: true, ownerId: true } } } },
-      assignment: { select: { maxPoints: true, rubric: true } },
+      assignment: { select: { maxPoints: true, rubric: true, questions: true } },
     },
   });
   if (!lesson) notFound();
@@ -32,6 +33,9 @@ export default async function SubmissionsPage({ params }: { params: Promise<{ id
   if (!allowed) notFound();
 
   const rubric = (lesson.assignment?.rubric as { criteria: RubricCriterion[] } | null) ?? null;
+  // Teacher-side, so the sample answers stay on: they are the reference used
+  // while grading (D-256).
+  const questions = parseQuestions(lesson.assignment?.questions);
 
   return (
     <SubmissionsManager
@@ -39,6 +43,7 @@ export default async function SubmissionsPage({ params }: { params: Promise<{ id
       lessonTitle={lesson.title}
       maxPoints={lesson.assignment?.maxPoints ?? 100}
       rubric={rubric}
+      questions={questions}
     />
   );
 }
