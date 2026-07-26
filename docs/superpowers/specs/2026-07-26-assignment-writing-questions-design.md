@@ -141,7 +141,7 @@ Ghi chú: lesson đổi từ `ASSIGNMENT` sang type khác thì **giữ** row `As
 | 7 | Đếm số từ: dán HTML, xuống dòng, dấu câu, tiếng Việt có dấu | Một hàm đếm **duy nhất**, có test riêng. Chỉ dùng để hiển thị ⇒ không ảnh hưởng điểm |
 | 8 | Câu ngắn lưu chuỗi, câu dài lưu doc | Zod union nhận cả hai; nếu không sẽ 400 mà không rõ lý do |
 | 9 | Bài cũ (một ô tự do), `questions` rỗng | Đi **nguyên** đường cũ: một `SubmissionEditor`, rubric bình thường |
-| 10 | Sao lưu / phục hồi khóa học | `backupAssignmentSchema` dùng lại `assignmentSchema` (`course-backup-schema.ts:77`) nên field mới tự vào snapshot — **kiểm chứng bằng test**, không tin suy luận |
+| 10 | Sao lưu / phục hồi khóa học | **Đã kiểm chứng và giả định ban đầu là SAI:** chỉ `backupAssignmentSchema` tự thừa hưởng (`course-backup-schema.ts:77`), còn `course-backup-export.ts:87-96` **và** `course-backup-restore.ts:250-258` đều liệt kê từng cột ⇒ phải thêm `questions` vào **cả hai**, nếu không phục hồi khóa học sẽ xóa sạch cấu hình câu hỏi mà không báo gì |
 | 11 | Ô sổ điểm | `max` vẫn là `Assignment.maxPoints` (`gradebook.ts:22`) — không đổi |
 | 12 | Hoàn thành bài học | Nộp bài = hoàn thành, không đổi (`SUBMIT_ASSIGNMENT`, D-135) |
 
