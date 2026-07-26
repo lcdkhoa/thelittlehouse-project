@@ -440,3 +440,68 @@ export function adminOrderAutoActivatedEmail(
     text: `Đơn hàng ${order.orderCode} đã TỰ ĐỘNG kích hoạt qua webhook VietQR.\nKhách hàng: ${user.email}\nSố tiền: ${order.amount.toLocaleString("vi-VN")} ₫\nGói: ${order.planKey}\nĐối chiếu sao kê và xem chi tiết tại: ${adminUrl}`,
   };
 }
+
+/**
+ * Ownership-transfer invite (D-263). Unlike the co-teacher invite (bell only),
+ * a transfer is irreversible, so it also leaves a trace outside the app.
+ * Brand is the RECIPIENT's, so the link host matches where they signed up.
+ */
+export function ownerTransferInviteEmail(
+  to: string,
+  input: { courseTitle: string; fromName: string; url: string; expiresAt: Date },
+  brand: BrandConfig = getBrand(),
+): EmailMessage {
+  const course = escapeHtml(input.courseTitle);
+  const from = escapeHtml(input.fromName);
+  const deadline = input.expiresAt.toLocaleDateString("vi-VN");
+  return {
+    to,
+    subject: `[${brand.email.name}] Lời mời nhận quyền sở hữu khóa học "${input.courseTitle}"`,
+    html: layout({
+      heading: "Lời mời nhận quyền sở hữu khóa học",
+      intro: `<strong>${from}</strong> muốn chuyển quyền sở hữu khóa học <strong>${course}</strong> cho bạn. Hãy xem kỹ những thay đổi sẽ xảy ra trước khi đồng ý — sau khi nhận, khóa học thuộc về bạn và các tính năng của khóa sẽ được tính theo gói của bạn. Lời mời hết hạn ngày ${deadline}.`,
+      cta: { label: "Xem lời mời", url: input.url },
+      outro: "Nếu bạn không mong đợi lời mời này, hãy bỏ qua email — lời mời sẽ tự hết hạn.",
+      footnote: `© ${brand.email.name}`,
+      fallbackLabel: "Hoặc mở liên kết này:",
+      brandName: brand.email.name,
+      brandPrimary: brand.ramps.primary[600],
+    }),
+    text: `${input.fromName} muốn chuyển quyền sở hữu khóa học "${input.courseTitle}" cho bạn. Xem lời mời: ${input.url} (hết hạn ${deadline})`,
+  };
+}
+
+/** Result of a transfer, sent to the OUTGOING owner. */
+export function ownerTransferResultEmail(
+  to: string,
+  input: { courseTitle: string; toName: string; accepted: boolean; keepAsCoTeacher: boolean },
+  brand: BrandConfig = getBrand(),
+): EmailMessage {
+  const course = escapeHtml(input.courseTitle);
+  const who = escapeHtml(input.toName);
+  const heading = input.accepted
+    ? "Khóa học đã được chuyển giao"
+    : "Lời mời chuyển giao bị từ chối";
+  const intro = input.accepted
+    ? `<strong>${who}</strong> đã nhận quyền sở hữu khóa học <strong>${course}</strong>. ${
+        input.keepAsCoTeacher
+          ? "Bạn vẫn ở lại khóa học với vai trò trợ giảng."
+          : "Bạn không còn quyền truy cập khóa học này."
+      }`
+    : `<strong>${who}</strong> đã từ chối nhận quyền sở hữu khóa học <strong>${course}</strong>. Khóa học vẫn thuộc về bạn.`;
+  return {
+    to,
+    subject: `[${brand.email.name}] ${heading}: "${input.courseTitle}"`,
+    html: layout({
+      heading,
+      intro,
+      outro: input.accepted
+        ? "Lưu ý: ảnh bạn đã tải lên vẫn nằm trong thư viện của bạn — nếu xoá, ảnh trong bài học của khóa sẽ hỏng."
+        : "Bạn có thể gửi lại lời mời cho một giáo viên khác bất cứ lúc nào.",
+      footnote: `© ${brand.email.name}`,
+      brandName: brand.email.name,
+      brandPrimary: brand.ramps.primary[600],
+    }),
+    text: `${heading}: "${input.courseTitle}" — ${input.toName}`,
+  };
+}
