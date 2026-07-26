@@ -7,8 +7,10 @@ import { useTranslation } from "@/contexts/LocaleContext";
 const ICON_SIZE = 16;
 
 /** Teacher area sub-nav. Mirrors AdminNav: binds the shared SectionNav to the
- *  /teach area + its i18n labels. Today only "Khoá học" (course/lesson
- *  management); a "Học viên" (students) tab will be added when that page lands. */
+ *  /teach area + its i18n labels. "Khoá học" is where content is AUTHORED;
+ *  "Lớp học" (`/teach/classroom`) is where a class is MANAGED — grading queue,
+ *  progress, roster, gradebook. The old standalone "Học viên" tab was folded into
+ *  the classroom hub; `/teach/students` still resolves but has no entry point. */
 export default function TeachNav() {
   const { t } = useTranslation();
 
@@ -18,6 +20,11 @@ export default function TeachNav() {
       items={[
         { href: "/teach", label: t("teach.nav.courses"), icon: <BookOpenIcon size={ICON_SIZE} /> },
         {
+          href: "/teach/classroom",
+          label: t("teach.hub.navLabel"),
+          icon: <UsersIcon size={ICON_SIZE} />,
+        },
+        {
           href: "/teach/questions",
           label: t("teach.bank.link"),
           icon: <ClipboardCheckIcon size={ICON_SIZE} />,
@@ -26,11 +33,6 @@ export default function TeachNav() {
           href: "/teach/multimedia",
           label: t("teach.nav.media"),
           icon: <ImageIcon size={ICON_SIZE} />,
-        },
-        {
-          href: "/teach/students",
-          label: t("teach.nav.students"),
-          icon: <UsersIcon size={ICON_SIZE} />,
         },
       ]}
     />
