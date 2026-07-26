@@ -1588,7 +1588,11 @@ export default function LessonEditor({
               autosaveIntervalSec={autosave.intervalSec}
             />
           </Box>
-          <AssignmentConfigPanel lessonId={lesson.id} onDirtyChange={setConfigDirty} />
+          <AssignmentConfigPanel
+            courseId={lesson.courseId}
+            lessonId={lesson.id}
+            onDirtyChange={setConfigDirty}
+          />
         </Stack>
       ) : /* v8 ignore stop */ null}
 

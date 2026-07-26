@@ -717,7 +717,7 @@ export default function CourseEditor({
           <Divider orientation="vertical" flexItem sx={{ mx: 0.5, my: 0.5 }} />
           <ModernButton
             component={Link}
-            href={`/teach/courses/${course.id}/gradebook`}
+            href={`/teach/classroom/${course.id}/gradebook`}
             buttonVariant="ghost"
             size="small"
             startIcon={<ChartBarIcon size={18} />}
