@@ -1190,6 +1190,9 @@ export const vi = {
     assignment: {
       signInToSubmit: "Đăng nhập để nộp bài tập.",
       previewNote: "Chế độ xem trước — học sinh sẽ thực hiện nộp bài tại đây.",
+      notConfigured: "Bài tập này chưa được giáo viên cấu hình nên chưa thể nộp bài.",
+      notConfiguredTeacher:
+        "Bài tập chưa được cấu hình. Mở trang soạn bài và lưu phần cấu hình bài tập để học sinh nộp được bài.",
       dueAt: "Hạn nộp: {date}",
       noDueDate: "Không giới hạn thời gian nộp.",
       overdue: "Đã quá hạn nộp bài.",

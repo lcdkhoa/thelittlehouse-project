@@ -38,6 +38,18 @@ export async function POST(req: NextRequest, { params }: Params) {
     }
 
     const created = await prisma.lesson.create({ data: { ...data, moduleId } });
+
+    // An ASSIGNMENT lesson with no Assignment row makes the player hide the whole
+    // submit form without a word — the GET route returns `assignment: null` and
+    // the client used to render nothing (D-255). Create the default config now so
+    // that state is unreachable; the teacher edits it in the config panel after.
+    if (created.type === "ASSIGNMENT") {
+      await prisma.assignment.upsert({
+        where: { lessonId: created.id },
+        update: {},
+        create: { lessonId: created.id },
+      });
+    }
     return jsonOk(created, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/modules/[id]/lessons");

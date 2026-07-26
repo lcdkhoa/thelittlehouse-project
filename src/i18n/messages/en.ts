@@ -1201,6 +1201,9 @@ export const en: Messages = {
     assignment: {
       signInToSubmit: "Sign in to submit the assignment.",
       previewNote: "Preview mode — students submit their work here.",
+      notConfigured: "Your teacher hasn't set this assignment up yet, so you can't submit.",
+      notConfiguredTeacher:
+        "This assignment isn't configured yet. Open the lesson editor and save the assignment settings so students can submit.",
       dueAt: "Due: {date}",
       noDueDate: "No due date.",
       overdue: "The due date has passed.",

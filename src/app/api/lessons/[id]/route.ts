@@ -88,6 +88,19 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     const updated = await prisma.lesson.update({ where: { id }, data });
 
+    // A lesson that becomes an ASSIGNMENT needs its config row, or the player
+    // hides the submit form silently (D-255). Read the type off the updated row,
+    // not `data.type` — see the `.partial()` note above. Never delete the row
+    // when a lesson leaves ASSIGNMENT: switching back would lose the config (and
+    // the row is what Submission cascades from).
+    if (updated.type === "ASSIGNMENT") {
+      await prisma.assignment.upsert({
+        where: { lessonId: id },
+        update: {},
+        create: { lessonId: id },
+      });
+    }
+
     if (existing?.bunnyVideoId && existing.bunnyVideoId !== data.bunnyVideoId) {
       // A video can be reused across lessons (D-193 reuse); only clean it up
       // from Bunny when no other lesson still references it.

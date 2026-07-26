@@ -136,14 +136,24 @@ export default function AssignmentSubmit({
     );
   }
   if (!assignment) {
-    // A load failure never populates `assignment` — surface the error instead
-    // of silently rendering nothing (bug: the error alert below is otherwise
-    // unreachable because this guard returns first).
-    return error ? (
-      <ModernAlert severity="error" sx={{ mt: 2 }}>
-        {error}
+    // Never render nothing here. Either the load failed, or the lesson has no
+    // Assignment row at all — a teacher who never opened the config panel. That
+    // second case used to `return null`, so the student saw the instructions and
+    // then blank space, and the teacher had no idea a step was missing (D-255).
+    if (error) {
+      return (
+        <ModernAlert severity="error" sx={{ mt: 2 }}>
+          {error}
+        </ModernAlert>
+      );
+    }
+    return (
+      <ModernAlert severity={role === "teacher" ? "warning" : "info"} sx={{ mt: 2 }}>
+        {role === "teacher"
+          ? t("courses.assignment.notConfiguredTeacher")
+          : t("courses.assignment.notConfigured")}
       </ModernAlert>
-    ) : null;
+    );
   }
   // Owner/admin viewing their own course player — no submission form.
   if (role === "teacher") {
