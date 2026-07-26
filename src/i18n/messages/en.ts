@@ -2091,7 +2091,7 @@ export const en: Messages = {
         title: "To grade",
         oldestFirst: "Oldest first",
         empty: "Nothing is waiting to be graded.",
-        viewAll: "See all {count} items",
+        viewAll: "Showing the {shown} oldest of {count} items",
         grade: "Grade",
         view: "View",
         questions: "{count} questions",

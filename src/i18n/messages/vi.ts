@@ -2078,7 +2078,7 @@ export const vi = {
         title: "Cần chấm",
         oldestFirst: "Cũ nhất trước",
         empty: "Không còn bài nào chờ chấm.",
-        viewAll: "Xem cả {count} mục",
+        viewAll: "Đang hiện {shown} mục cũ nhất trong tổng {count} việc",
         grade: "Chấm",
         view: "Xem",
         questions: "{count} câu hỏi",
