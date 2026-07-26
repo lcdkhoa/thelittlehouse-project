@@ -1201,6 +1201,10 @@ export const en: Messages = {
     assignment: {
       signInToSubmit: "Sign in to submit the assignment.",
       previewNote: "Preview mode — students submit their work here.",
+      hintsTab: "Hints",
+      hintsLocked: "Submit your work to unlock the sample answers and explanations.",
+      hintsSampleLabel: "Sample answer",
+      hintsExplanationLabel: "Explanation",
       wordCount: "Words {count}/{max}",
       wordCountMin: "Words {count} (min {min})",
       noAnswer: "(not answered)",

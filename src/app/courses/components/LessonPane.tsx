@@ -706,6 +706,10 @@ export default function LessonPane({
           controls={videoControls}
           // Already resolved + lock-filtered by the player loader (D-251).
           transcript={lesson.audioTranscript ?? null}
+          // Sample answers for a writing assignment (D-256). The rail is already
+          // off for guests and for preview (see `notesEnabled`), so the hints tab
+          // cannot appear on either path.
+          hintsLessonId={lesson.type === "ASSIGNMENT" ? lesson.id : null}
         />
       ) : null}
 

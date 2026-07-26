@@ -1190,6 +1190,10 @@ export const vi = {
     assignment: {
       signInToSubmit: "Đăng nhập để nộp bài tập.",
       previewNote: "Chế độ xem trước — học sinh sẽ thực hiện nộp bài tại đây.",
+      hintsTab: "Gợi ý",
+      hintsLocked: "Nộp bài xong bạn sẽ xem được đáp án gợi ý và giải thích.",
+      hintsSampleLabel: "Đáp án gợi ý",
+      hintsExplanationLabel: "Giải thích",
       wordCount: "Số từ {count}/{max}",
       wordCountMin: "Số từ {count} (tối thiểu {min})",
       noAnswer: "(chưa trả lời)",
