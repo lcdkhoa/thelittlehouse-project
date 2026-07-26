@@ -3,15 +3,35 @@
 import { Box, Collapse, IconButton, Stack, Typography } from "@mui/material";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
-import { ExternalLinkIcon, FileIcon, StickyNoteIcon, TextIcon, XIcon } from "@/components/icons";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ExternalLinkIcon,
+  FileIcon,
+  LightbulbIcon,
+  StickyNoteIcon,
+  TextIcon,
+  XIcon,
+} from "@/components/icons";
+import ModernAlert from "@/components/ModernAlert";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 import type { PlayerControls } from "./VideoLessonPlayer";
 import NoteCard from "./notes/NoteCard";
 import type { LessonNoteDto } from "./notes/useLessonNotes";
 
-type TabKey = "notes" | "transcript" | "files";
+type TabKey = "notes" | "transcript" | "files" | "hints";
+
+/** Sample answers for an ASSIGNMENT lesson, as served by the hints route (D-256). */
+interface HintsPayload {
+  available: boolean;
+  locked: boolean;
+  hints: {
+    questionId: string;
+    prompt: string;
+    sample: string | null;
+    explanation: string | null;
+  }[];
+}
 
 /**
  * The course player's right side rail (D-221/D-222). A vertical icon strip + a
@@ -29,6 +49,7 @@ export default function LessonSideRail({
   onDelete,
   controls,
   transcript = null,
+  hintsLessonId = null,
 }: {
   notes: LessonNoteDto[];
   onUpdate: (id: string, patch: { body?: string }) => void;
@@ -41,10 +62,38 @@ export default function LessonSideRail({
    * locked. null = none, which keeps the tab inert as before.
    */
   transcript?: string | null;
+  /**
+   * Lesson id when this is an ASSIGNMENT with sample answers to offer (D-256);
+   * null for every other lesson type, which keeps the Hints tab out of the strip.
+   * The rail fetches the hints itself — the server decides whether the contents
+   * come with them.
+   */
+  hintsLessonId?: string | null;
 }) {
   const { t } = useTranslation();
   const pathname = usePathname();
   const [tab, setTab] = useState<TabKey>("notes");
+  const [hints, setHints] = useState<HintsPayload | null>(null);
+
+  useEffect(() => {
+    if (!hintsLessonId) {
+      setHints(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/lessons/${hintsLessonId}/assignment/hints`);
+        const json = await res.json();
+        if (!cancelled && res.ok && json.success) setHints(json.data);
+      } catch {
+        // No hints, no tab. Nothing here is worth interrupting a learner over.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hintsLessonId]);
   // Closed by default (D-224): the rail starts as just the icon strip; clicking
   // a strip icon opens it, clicking the active icon (or the X) closes it again.
   const [open, setOpen] = useState(false);
@@ -56,6 +105,15 @@ export default function LessonSideRail({
   );
 
   const TABS: { key: TabKey; label: string; icon: React.ReactNode; ready: boolean }[] = [
+    {
+      key: "hints",
+      label: t("courses.assignment.hintsTab"),
+      icon: <LightbulbIcon size={20} />,
+      // Live as soon as the assignment HAS hints, even while they are still
+      // locked — the panel then explains that submitting unlocks them, which is
+      // more useful than a tab that silently isn't there.
+      ready: !!hints?.available,
+    },
     {
       key: "transcript",
       label: t("courses.notes.transcript"),
@@ -155,6 +213,66 @@ export default function LessonSideRail({
                     {t("courses.notes.sidebarEmpty")}
                   </Typography>
                 </Box>
+              )}
+            </>
+          ) : tab === "hints" && hints?.available ? (
+            /* Sample answers (D-256). The server withholds the contents until the
+               hints unlock, so `hints.hints` is simply empty while locked —
+               there is no client-side secret to guard here. */
+            <>
+              <Stack
+                direction="row"
+                sx={{ alignItems: "center", justifyContent: "space-between", mb: 1 }}
+              >
+                <Typography variant="h6" sx={{ fontSize: "1rem" }}>
+                  {t("courses.assignment.hintsTab")}
+                </Typography>
+                <IconButton
+                  size="small"
+                  aria-label={t("common.close")}
+                  onClick={() => setOpen(false)}
+                >
+                  <XIcon size={16} />
+                </IconButton>
+              </Stack>
+              {hints.locked ? (
+                <ModernAlert severity="info">{t("courses.assignment.hintsLocked")}</ModernAlert>
+              ) : (
+                <Stack sx={{ gap: 2 }}>
+                  {hints.hints.map((h) => (
+                    <Box key={h.questionId}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+                        {h.prompt}
+                      </Typography>
+                      {h.sample ? (
+                        <Box sx={{ mb: 0.75 }}>
+                          <Typography
+                            variant="caption"
+                            sx={{ fontWeight: 700, color: "text.secondary" }}
+                          >
+                            {t("courses.assignment.hintsSampleLabel")}
+                          </Typography>
+                          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+                            {h.sample}
+                          </Typography>
+                        </Box>
+                      ) : null}
+                      {h.explanation ? (
+                        <Box>
+                          <Typography
+                            variant="caption"
+                            sx={{ fontWeight: 700, color: "text.secondary" }}
+                          >
+                            {t("courses.assignment.hintsExplanationLabel")}
+                          </Typography>
+                          <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+                            {h.explanation}
+                          </Typography>
+                        </Box>
+                      ) : null}
+                    </Box>
+                  ))}
+                </Stack>
               )}
             </>
           ) : tab === "transcript" && transcript ? (

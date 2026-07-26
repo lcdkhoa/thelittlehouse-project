@@ -5,6 +5,13 @@ import { format } from "date-fns";
 import { useCallback, useEffect, useState } from "react";
 import { isEmptyDoc, renderDoc } from "@/components/BlockEditor/render/renderDoc";
 import { PaperclipIcon, DownloadIcon } from "@/components/icons";
+import GroupCard from "@/components/GroupCard";
+import {
+  orphanAnswerIds,
+  questionPointsSum,
+  readAnswers,
+  type AssignmentQuestion,
+} from "@/lib/assignment-questions";
 import LoadingOverlay from "@/components/LoadingOverlay";
 import ModernAlert from "@/components/ModernAlert";
 import ModernBreadcrumb from "@/components/ModernBreadcrumb";
@@ -39,9 +46,82 @@ interface Row {
 }
 interface Detail extends Row {
   feedback: string | null;
-  rubricScores: { title: string; score: number }[] | null;
+  rubricScores: { title: string; score: number; questionId?: string }[] | null;
   content: unknown;
   attachments: Attachment[];
+}
+
+type TFn = (key: string, params?: Record<string, string | number>) => string;
+
+/** One submitted answer, read-only — a plain string (SHORT) or a doc (LONG). */
+function AnswerBody({ value, t }: { value: unknown; t: TFn }) {
+  if (typeof value === "string") {
+    return value.trim() ? (
+      <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+        {value}
+      </Typography>
+    ) : (
+      <Typography variant="body2" color="text.secondary">
+        {t("teach.submissions.noText")}
+      </Typography>
+    );
+  }
+  if (value != null && !isEmptyDoc(value)) {
+    return <Box sx={{ display: "flow-root", fontSize: "0.95rem" }}>{renderDoc(value)}</Box>;
+  }
+  return (
+    <Typography variant="body2" color="text.secondary">
+      {t("teach.submissions.noText")}
+    </Typography>
+  );
+}
+
+/**
+ * A multi-question submission laid out question by question, each with the
+ * teacher's own sample answer beside it for reference (D-256).
+ *
+ * Answers whose question has since been deleted are listed at the end rather
+ * than dropped — that work is the student's, and losing it silently is the worst
+ * outcome available here.
+ */
+function GradedAnswers({
+  questions,
+  content,
+  t,
+}: {
+  questions: AssignmentQuestion[];
+  content: unknown;
+  t: TFn;
+}) {
+  const { answers } = readAnswers(content);
+  const orphans = orphanAnswerIds(questions, answers);
+  return (
+    <>
+      {questions.map((q, i) => (
+        <Box key={q.id} sx={{ mb: 2.5 }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
+            {i + 1}. {q.prompt} ({q.maxPoints})
+          </Typography>
+          <AnswerBody value={answers[q.id]} t={t} />
+          {q.sample || q.explanation ? (
+            <GroupCard label={t("teach.submissions.sampleForGrading")} sx={{ mt: 1 }}>
+              <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
+                {[q.sample, q.explanation].filter(Boolean).join("\n\n")}
+              </Typography>
+            </GroupCard>
+          ) : null}
+        </Box>
+      ))}
+      {orphans.map((id) => (
+        <Box key={id} sx={{ mb: 2 }}>
+          <Typography variant="caption" sx={{ fontWeight: 700, color: "warning.main" }}>
+            {t("teach.submissions.orphanAnswer")}
+          </Typography>
+          <AnswerBody value={answers[id]} t={t} />
+        </Box>
+      ))}
+    </>
+  );
 }
 
 const STATUS_COLOR: Record<Row["status"], "info" | "success" | "warning"> = {
@@ -55,11 +135,17 @@ export default function SubmissionsManager({
   lessonTitle,
   maxPoints,
   rubric,
+  questions = null,
 }: {
   lessonId: string;
   lessonTitle: string;
   maxPoints: number;
   rubric: { criteria: RubricCriterion[] } | null;
+  /**
+   * Writing questions with their sample answers (D-256). Teacher-side only — the
+   * samples are the reference used while grading. null = the legacy single box.
+   */
+  questions?: AssignmentQuestion[] | null;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
@@ -91,9 +177,14 @@ export default function SubmissionsManager({
     void load();
   }, [load]);
 
-  // With a rubric the grade is the sum of per-criterion scores (kept in sync).
+  // With a rubric — or with per-question scoring (D-256) — the grade is the sum
+  // of the per-item scores (kept in sync).
+  const hasQuestions = !!questions?.length;
   const rubricSum = scores.reduce((s, v) => s + (v || 0), 0);
-  const effectiveGrade = rubric ? rubricSum : grade;
+  const effectiveGrade = rubric || hasQuestions ? rubricSum : grade;
+  // The teacher changed a question's max points after grading. Never rewrite a
+  // grade that has already been given — just say the totals no longer line up.
+  const pointsDrift = hasQuestions && questionPointsSum(questions) !== maxPoints;
 
   const openGrade = async (row: Row) => {
     setError(null);
@@ -105,7 +196,17 @@ export default function SubmissionsManager({
       setActive(detail);
       setGrade(detail.grade ?? 0);
       setFeedback(detail.feedback ?? "");
-      if (rubric) {
+      if (questions?.length) {
+        // Match on questionId; fall back to the prompt only for rows graded
+        // before ids were stored (D-256).
+        const byId = new Map(
+          (detail.rubricScores ?? [])
+            .filter((r) => r.questionId)
+            .map((r) => [r.questionId, r.score]),
+        );
+        const byTitle = new Map((detail.rubricScores ?? []).map((r) => [r.title, r.score]));
+        setScores(questions.map((q) => byId.get(q.id) ?? byTitle.get(q.prompt) ?? 0));
+      } else if (rubric) {
         const byTitle = new Map((detail.rubricScores ?? []).map((r) => [r.title, r.score]));
         setScores(rubric.criteria.map((c) => byTitle.get(c.title) ?? 0));
       } else {
@@ -126,7 +227,14 @@ export default function SubmissionsManager({
         feedback: feedback || null,
         status,
       };
-      if (rubric) {
+      if (questions?.length) {
+        body.rubricScores = questions.map((q, i) => ({
+          questionId: q.id,
+          // `title` is kept for human-readable history; matching is by id.
+          title: q.prompt.slice(0, 200),
+          score: scores[i] ?? 0,
+        }));
+      } else if (rubric) {
         body.rubricScores = rubric.criteria.map((c, i) => ({
           title: c.title,
           score: scores[i] ?? 0,
@@ -269,7 +377,9 @@ export default function SubmissionsManager({
                   {active.user.name}
                 </Typography>
               </Stack>
-              {isEmptyDoc(active.content) ? (
+              {questions?.length ? (
+                <GradedAnswers questions={questions} content={active.content} t={t} />
+              ) : isEmptyDoc(active.content) ? (
                 <Typography variant="body2" color="text.secondary">
                   {t("teach.submissions.noText")}
                 </Typography>
@@ -325,7 +435,35 @@ export default function SubmissionsManager({
             <Divider />
 
             <DrawerSection title={t("teach.submissions.grade")}>
-              {rubric ? (
+              {questions?.length ? (
+                <Stack spacing={1.5}>
+                  {questions.map((q, i) => (
+                    <Box key={q.id}>
+                      <FieldLabel label={`${i + 1}. ${q.prompt.slice(0, 80)} (${q.maxPoints})`} />
+                      <ModernTextField
+                        type="number"
+                        value={scores[i] ?? 0}
+                        onChange={(e) =>
+                          setScores((s) => {
+                            const next = [...s];
+                            next[i] = Math.max(0, Math.min(q.maxPoints, Number(e.target.value)));
+                            return next;
+                          })
+                        }
+                        sx={{ width: 120 }}
+                      />
+                    </Box>
+                  ))}
+                  <Typography variant="subtitle2">
+                    {t("teach.submissions.gradeField", { max: maxPoints })}: {effectiveGrade}
+                  </Typography>
+                  {pointsDrift ? (
+                    <ModernAlert severity="warning">
+                      {t("teach.submissions.pointsDrift")}
+                    </ModernAlert>
+                  ) : null}
+                </Stack>
+              ) : rubric ? (
                 <Stack spacing={1.5}>
                   {rubric.criteria.map((c, i) => (
                     <Box key={i}>

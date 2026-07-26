@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
+import { parseQuestions } from "@/lib/assignment-questions";
 import { isCourseTeacher, requireAuth, requirePermission } from "@/lib/auth";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
@@ -24,6 +25,7 @@ async function loadSubmission(id: string) {
           id: true,
           maxPoints: true,
           rubric: true,
+          questions: true,
           lesson: {
             select: {
               id: true,
@@ -87,13 +89,30 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       return jsonError(400, `Grade cannot exceed ${sub.assignment.maxPoints}`);
     }
 
-    // Rubric scores (when the assignment has a rubric) must sum to the grade.
+    // Per-item scores must sum to the grade. This column also carries the
+    // per-QUESTION scores of a writing assignment (D-256), whose `rubric` is
+    // always null — gating the write on `hasRubric` alone would have swallowed
+    // every per-question score without a word.
     const hasRubric = sub.assignment.rubric != null;
+    const questions = parseQuestions(sub.assignment.questions);
+    const hasQuestions = !!questions?.length;
     let rubricScores: Prisma.InputJsonValue | typeof Prisma.JsonNull = Prisma.JsonNull;
-    if (hasRubric && data.rubricScores) {
+    if ((hasRubric || hasQuestions) && data.rubricScores) {
       const sum = data.rubricScores.reduce((acc, r) => acc + r.score, 0);
       if (sum !== data.grade) {
         return jsonError(400, "Rubric scores must sum to the total grade");
+      }
+      if (hasQuestions) {
+        // Refuse a score for an unknown question, and refuse one above that
+        // question's own maximum — either would push the total past maxPoints.
+        const byId = new Map(questions.map((q) => [q.id, q]));
+        for (const r of data.rubricScores) {
+          const q = r.questionId ? byId.get(r.questionId) : undefined;
+          if (!q) return jsonError(400, "Unknown questionId in scores");
+          if (r.score > q.maxPoints) {
+            return jsonError(400, "Score exceeds the question's max points");
+          }
+        }
       }
       rubricScores = data.rubricScores as unknown as Prisma.InputJsonValue;
     }

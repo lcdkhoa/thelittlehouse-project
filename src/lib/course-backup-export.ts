@@ -94,6 +94,9 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
                   maxFileSizeMB: true,
                   maxFiles: true,
                   rubric: true,
+                  // Explicit select: a new column does NOT ride along for free, and
+                  // a snapshot missing this would wipe the questions on restore.
+                  questions: true,
                 },
               },
             },
