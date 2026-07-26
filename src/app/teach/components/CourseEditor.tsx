@@ -108,6 +108,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import AnnouncementsManager from "./classroom/AnnouncementsManager";
 import CoTeachersManager from "./classroom/CoTeachersManager";
 import LiveSessionsPanel from "./classroom/LiveSessionsPanel";
+import OwnerTransferPanel from "./classroom/OwnerTransferPanel";
 
 async function api(path: string, method: string, body?: unknown) {
   const res = await fetch(path, {
@@ -1227,7 +1228,22 @@ export default function CourseEditor({
 
         <Box sx={{ mt: 2 }}>
           {classroomTab === 0 && <AnnouncementsManager courseId={course.id} />}
-          {classroomTab === 1 && <CoTeachersManager courseId={course.id} isOwner={isOwner} />}
+          {classroomTab === 1 && (
+            <Stack spacing={3}>
+              <CoTeachersManager courseId={course.id} isOwner={isOwner} />
+              {isOwner ? (
+                <>
+                  <Divider />
+                  <Box>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
+                      {t("teach.classroom.ownerTransfer.title")}
+                    </Typography>
+                    <OwnerTransferPanel courseId={course.id} isOwner={isOwner} />
+                  </Box>
+                </>
+              ) : null}
+            </Stack>
+          )}
           {classroomTab === 2 && <LiveSessionsPanel courseId={course.id} isTeacher={true} />}
         </Box>
       </ModernFormDrawer>
