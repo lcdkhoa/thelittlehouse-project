@@ -80,6 +80,9 @@ model User {
   // Phase 13b: co-teaching (trợ giảng) memberships + invites I sent.
   coTeaching             CourseTeacher[]         @relation("CoTeacherMember")
   coTeacherInvites       CourseTeacher[]         @relation("CoTeacherInviter")
+  // Ownership handovers I initiated / was offered (D-263).
+  ownerTransfersSent     CourseOwnerTransfer[]   @relation("OwnerTransferFrom")
+  ownerTransfersReceived CourseOwnerTransfer[]   @relation("OwnerTransferTo")
   // Phase 13c: live sessions I created.
   liveSessions           LiveSession[]
   // Notes & highlights the learner took while studying (D-145).
@@ -445,55 +448,56 @@ model CourseSeries {
 }
 
 model Course {
-  id            String               @id @default(cuid())
-  slug          String               @unique
-  title         String
-  excerpt       String
-  description   String?
+  id             String                @id @default(cuid())
+  slug           String                @unique
+  title          String
+  excerpt        String
+  description    String?
   // "Bạn sẽ học được gì" bullets on the overview page (D-147); empty = hidden.
-  outcomes      String[]             @default([])
-  coverImage    String?
+  outcomes       String[]              @default([])
+  coverImage     String?
   // Focal point for the cover image as a CSS background/object-position
   // ("x% y%"), set via the editor's drag-to-reposition control. null = center.
-  coverPosition String?
+  coverPosition  String?
   // Subject classification (lĩnh vực). FK to the controlled `Category` table; null = uncategorized.
   // Replaces the old free-text `category` string (see Decision Log D-96).
-  categoryId    String?
-  category      Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryId     String?
+  category       Category?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   // Level / target audience (cấp học) — orthogonal axis to `category`.
-  level         CourseLevel          @default(MOI_CAP)
-  tags          String[]             @default([])
+  level          CourseLevel           @default(MOI_CAP)
+  tags           String[]              @default([])
   // Per-course brand accent chosen by the teacher (plan-gated: customize_appearance).
   // One of the whitelisted keys in src/configs/course-accents.ts; null = brand default.
-  accentKey     String?
-  visibility    Visibility           @default(DRAFT)
+  accentKey      String?
+  visibility     Visibility            @default(DRAFT)
   // Guest-mode share link (D-233): null = share off; a value = "anyone with link"
   // grants anonymous guest access to the player, INDEPENDENT of visibility.
-  shareToken    String?              @unique
-  sortOrder     Int                  @default(0)
+  shareToken     String?               @unique
+  sortOrder      Int                   @default(0)
   // Series membership (D-147). Assignment is owner-only; order sorts the
   // series' "Khóa học" tab.
-  seriesId      String?
-  series        CourseSeries?        @relation(fields: [seriesId], references: [id], onDelete: SetNull)
-  seriesOrder   Int                  @default(0)
-  ownerId       String?
-  owner         User?                @relation(fields: [ownerId], references: [id], onDelete: SetNull)
-  modules       Module[]
-  enrollments   Enrollment[]
-  invites       CourseInvite[]
-  settings      CourseSetting[]
-  certConfig    CourseCertConfig?
-  proctorConfig CourseProctorConfig?
-  certificates  Certificate[]
-  favorites     CourseFavorite[]
+  seriesId       String?
+  series         CourseSeries?         @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  seriesOrder    Int                   @default(0)
+  ownerId        String?
+  owner          User?                 @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  modules        Module[]
+  enrollments    Enrollment[]
+  invites        CourseInvite[]
+  settings       CourseSetting[]
+  certConfig     CourseCertConfig?
+  proctorConfig  CourseProctorConfig?
+  certificates   Certificate[]
+  favorites      CourseFavorite[]
   // Phase 13: class & communication.
-  notifications Notification[]
-  teachers      CourseTeacher[]
-  liveSessions  LiveSession[]
-  lessonNotes   LessonNote[]
-  mediaAssets   MediaAsset[]
-  createdAt     DateTime             @default(now())
-  updatedAt     DateTime             @updatedAt
+  notifications  Notification[]
+  teachers       CourseTeacher[]
+  ownerTransfers CourseOwnerTransfer[]
+  liveSessions   LiveSession[]
+  lessonNotes    LessonNote[]
+  mediaAssets    MediaAsset[]
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
 
   @@index([ownerId])
   @@index([categoryId])
@@ -1329,6 +1333,17 @@ enum TeacherInviteStatus {
   @@schema("littlehouse")
 }
 
+// Lifecycle of a course ownership handover (D-263).
+enum OwnerTransferStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+  EXPIRED
+
+  @@schema("littlehouse")
+}
+
 // A co-teacher membership on a course (Phase 13b). The course OWNER stays the
 // single `Course.ownerId`; accepted co-teachers gain team authoring rights via
 // `isCourseTeacher` (src/lib/auth.ts) but never owner-only powers (delete
@@ -1349,6 +1364,41 @@ model CourseTeacher {
   @@unique([courseId, userId])
   @@index([userId])
   @@map("course_teachers")
+  @@schema("littlehouse")
+}
+
+// A pending/settled handover of Course.ownerId from one teacher to another
+// (D-263). Two-step by design: the recipient must accept, so nobody can be
+// forced to hold a course (and its quota/storage) against their will.
+// At most one PENDING row per course — enforced by a partial unique index that
+// Prisma cannot express (see the migration SQL), which also removes the need
+// for pessimistic locking on concurrent accepts.
+model CourseOwnerTransfer {
+  id         String @id @default(cuid())
+  courseId   String
+  course     Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // The owner AT INVITE TIME. Accepting re-checks that Course.ownerId still
+  // equals this — otherwise a second, concurrent transfer already landed.
+  fromUserId String
+  from       User   @relation("OwnerTransferFrom", fields: [fromUserId], references: [id], onDelete: Cascade)
+  toUserId   String
+  to         User   @relation("OwnerTransferTo", fields: [toUserId], references: [id], onDelete: Cascade)
+
+  status          OwnerTransferStatus @default(PENDING)
+  // The old owner's choice, made when sending: stay on as an ACCEPTED
+  // co-teacher, or lose all access. Also decides whether the guest share
+  // token is cleared on accept.
+  keepAsCoTeacher Boolean             @default(true)
+  message         String?
+  expiresAt       DateTime
+  respondedAt     DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([courseId, status])
+  @@index([toUserId, status])
+  @@index([fromUserId])
+  @@map("course_owner_transfers")
   @@schema("littlehouse")
 }
 
