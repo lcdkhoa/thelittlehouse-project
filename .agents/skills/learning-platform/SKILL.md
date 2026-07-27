@@ -1,0 +1,68 @@
+---
+name: learning-platform
+description: Load before any work on the Learning Platform redesign (Coursera-style course platform, block WYSIWYG authoring, auth/RBAC, course player, module configs). Use when implementing or changing courses, modules, lessons, the editor, the player, auth, progress, quizzes, discussions, or module gating. Keeps work aligned with the design docs and decision log.
+---
+
+# Learning Platform — consistency & tracing
+
+This project is migrating the Learning module from a flat MDX-notes blog into a **Coursera-style
+course platform** with **Google-Docs-style block authoring**, **auth + RBAC**, and configurable
+module gating. Stay consistent with the design — do not improvise architecture.
+
+## Always do first
+
+1. **Read the north star:** `docs/learning-platform-redesign.md` (vision, hierarchy, storage split,
+   phasing, conventions). The **Decision Log** is a separate page — `docs/changelogs.html` (open in a
+   browser; data in its `DECISIONS[]` array, one object per line). **Don't read the whole file**
+   (~100k tokens): `grep` a specific `D-###` or `Read` the last ~20 lines for recent context.
+2. **For auth/RBAC work** also read `docs/auth.md`.
+3. **For UI** apply `docs/design_philosophy.md` (Lumen tokens) — never hardcode colors/sizes.
+4. Check the current phase in §7 of the north star. Work the **current phase**; don't jump ahead.
+
+## Core decisions (do not silently contradict — see `docs/changelogs.html` for full list)
+
+- Hierarchy: **Course → Module → Lesson item** (3 levels). "Module 1.1/1.2" = two lessons, not a 4th level.
+- Authoring: **block-based WYSIWYG = Tiptap v3** (`src/components/BlockEditor/`), content stored as
+  **ProseMirror JSON in R2**. Shared renderer `renderDoc` (JSON→React). Teacher UI under `/teach`.
+  The old raw-MDX CodeMirror editor + `/learning` module are **retired/deleted** (Phase 4) — gone, not legacy.
+- Storage split: **Postgres = metadata/config**, **R2 = lesson bodies (JSON)**, Cloudinary = images.
+- Auth: **Better Auth** + Prisma adapter; roles **admin > teacher > student**; pick role at signup;
+  email verification required; **email via the `src/lib/email/` adapter** (never call a provider SDK
+  directly); Redis = **Upstash**.
+- Module gating (**server-enforced**): password (blur + unlock), scheduled release, progress, prerequisites.
+- QR login + device limits = **Phase 6, deferred** — only lay groundwork, don't build the flow now.
+
+## Non-negotiable conventions
+
+- Writes route through `requirePermission(req, action, resource, opts)` (`src/lib/auth.ts`).
+- API responses use `jsonOk`/`jsonError` + `handleApiError` (`src/lib/api-helpers.ts`); validate input
+  with zod (`src/lib/validation.ts`). DB routes set `runtime="nodejs"` + `dynamic="force-dynamic"`.
+- Prisma tables use `@@schema("littlehouse")`. After schema edits: `npm run db:generate` + a migration.
+  Destructive migrations are hand-authored (see AGENTS.md). The live schema is `littlehouse`
+  (AGENTS.md's "mayguy" is stale).
+- Server-only modules import `"server-only"`. Path alias `@/*` → `src/*`.
+- **Reuse shared components — don't duplicate.** Before adding a new component under `src/components/`,
+  search it for one with the same/similar role (e.g. the `Modern*` primitives). Use it if it fits; if it's
+  almost-right, **extend it (add a prop) and ask the user first** — never fork a near-duplicate.
+- MUI 9: use `sx` (no system props), `Drawer` → `slotProps.paper`, `Outlined` icons.
+- Keep `npm run lint` and `npm run build` green before finishing.
+
+## When you make or change a decision
+
+**Append to the Decision Log (`docs/changelogs.html`)** — add a `D-<n>` object at the end of the
+`DECISIONS[]` array by `Edit`ing the `];` tail (no full read needed; the page sorts newest-first by ID);
+never edit history; to reverse a decision add a superseding entry (`"reverses": true`). Update the relevant design doc (`auth.md` for auth, the north star
+otherwise) in the same change so docs never drift from code. If you complete a phase, update §7's status.
+
+## Map of truth
+
+| Topic                                    | Source                                                                      |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| Vision, hierarchy, phasing               | `docs/learning-platform-redesign.md`                                        |
+| Decision Log (D-01 → D-207)              | `docs/changelogs.html`                                                       |
+| Auth, RBAC, schema, email adapter, env   | `docs/auth.md`                                                              |
+| Design tokens (Lumen)                    | `docs/design_philosophy.md`                                                 |
+| Block editor (Tiptap)                    | `src/components/BlockEditor/` + renderer `render/renderDoc.tsx`             |
+| Teacher authoring UI                     | `src/app/teach/`                                                            |
+| Course player                            | `src/app/courses/`                                                          |
+| Env setup                                | `docs/ENV_SETUP.md` (`docs/MDX_EDITOR.md` describes the removed MDX editor) |
