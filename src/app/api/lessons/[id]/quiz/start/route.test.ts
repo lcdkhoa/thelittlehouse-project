@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
@@ -101,6 +101,10 @@ beforeEach(() => {
   prismaMock.quizAudioPlay.findMany.mockResolvedValue([]);
   // Default: the audio FILE carries no transcript (D-251).
   mockedLoadAssetTranscripts.mockResolvedValue(new Map());
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("POST /api/lessons/[id]/quiz/start", () => {
@@ -317,6 +321,51 @@ describe("POST /api/lessons/[id]/quiz/start", () => {
   // D-249 + D-213: a real (exam) attempt and the teacher's GET walk DIFFERENT code
   // paths, so the distractor answers must be proven on THIS path too — that split is
   // exactly how the D-213 missing-image bug survived its tests.
+  it("shuffles ORDERING items for a student's exam attempt without leaking authored order", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    mockedAssertLearner.mockImplementation(() => {});
+    asUser({ id: "u-stu", role: "student" });
+    mockedGetLessonGate.mockResolvedValue(gate as never);
+    mockedGetLimit.mockResolvedValue(3);
+    prismaMock.quizAttempt.count.mockResolvedValue(0);
+    prismaMock.quizAttempt.create.mockResolvedValue({
+      id: "a1",
+      startedAt: new Date("2026-01-01"),
+    } as never);
+    prismaMock.quiz.findUnique.mockResolvedValue({
+      ...examQuiz,
+      questions: [
+        {
+          id: "qord",
+          type: "ORDERING",
+          prompt: "Order the steps",
+          points: 2,
+          atSeconds: null,
+          data: {
+            ordering: {
+              items: ["alpha", "beta", "gamma"],
+              partialCredit: true,
+            },
+          },
+          options: [],
+        },
+      ],
+    } as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" } as never);
+
+    const res = await POST(makeReq({}), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+
+    const ordering = body.data.questions[0].data.ordering as {
+      items: string[];
+      partialCredit: boolean;
+    };
+    expect(ordering.partialCredit).toBe(true);
+    expect([...ordering.items].sort()).toEqual(["alpha", "beta", "gamma"]);
+    expect(ordering.items).toEqual(["beta", "gamma", "alpha"]);
+  });
+
   it("serves MATCHING distractors + matchStyle to a student's exam attempt", async () => {
     mockedAssertLearner.mockImplementation(() => {});
     asUser({ id: "u-stu", role: "student" });

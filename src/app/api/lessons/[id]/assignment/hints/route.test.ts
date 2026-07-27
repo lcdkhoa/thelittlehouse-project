@@ -1,0 +1,175 @@
+import type { NextRequest } from "next/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock, resetPrismaMock } from "../../../../../../../test/prisma-mock";
+
+/**
+ * GET /api/lessons/[id]/assignment/hints — sample answers + explanations for
+ * multi-question writing assignments. Gated on module unlock and hint-unlock rules.
+ */
+
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+vi.mock("@/lib/auth", () => {
+  class AuthError extends Error {
+    constructor(
+      public status: 401 | 403,
+      message: string,
+    ) {
+      super(message);
+      this.name = "AuthError";
+    }
+  }
+  return { AuthError, requireAuth: vi.fn() };
+});
+
+vi.mock("@/lib/course-access", () => ({ getLessonGate: vi.fn() }));
+
+import { GET } from "./route";
+import { requireAuth } from "@/lib/auth";
+import { getLessonGate } from "@/lib/course-access";
+
+const mockedRequireAuth = vi.mocked(requireAuth);
+const mockedGetLessonGate = vi.mocked(getLessonGate);
+
+const params = { params: Promise.resolve({ id: "l1" }) };
+
+const sampleQuestions = [
+  { id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 5, sample: "secret", explanation: "why" },
+];
+
+function makeReq(): NextRequest {
+  return { headers: new Headers() } as unknown as NextRequest;
+}
+
+function openGate(over: Record<string, unknown> = {}) {
+  return {
+    courseId: "c1",
+    ownerId: "u-owner",
+    canView: true,
+    isOwnerOrAdmin: false,
+    lock: { locked: false },
+    ...over,
+  } as never;
+}
+
+function assignment(over: Record<string, unknown> = {}) {
+  return {
+    id: "a1",
+    lessonId: "l1",
+    questions: sampleQuestions,
+    dueAt: null,
+    allowLate: true,
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  resetPrismaMock();
+  vi.clearAllMocks();
+  mockedRequireAuth.mockResolvedValue({ id: "u-student" } as never);
+});
+
+describe("GET /api/lessons/[id]/assignment/hints", () => {
+  it("locks hints for a student with no submission while due is open", async () => {
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toEqual({ available: true, locked: true, hints: [] });
+  });
+
+  it("unlocks hints for a student who has submitted", async () => {
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+    prismaMock.submission.findUnique.mockResolvedValue({ id: "s1" });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data).toEqual({
+      available: true,
+      locked: false,
+      hints: [
+        {
+          questionId: "q1",
+          prompt: "P",
+          sample: "secret",
+          explanation: "why",
+        },
+      ],
+    });
+  });
+
+  it("unlocks for teacher/owner without a submission lookup", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-teacher" } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: true }));
+    prismaMock.assignment.findUnique.mockResolvedValue(assignment());
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.locked).toBe(false);
+    expect(body.data.hints[0]).toMatchObject({ sample: "secret", explanation: "why" });
+    expect(prismaMock.submission.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("returns unavailable when there is no assignment or no hint-bearing questions", async () => {
+    mockedGetLessonGate.mockResolvedValue(openGate());
+
+    prismaMock.assignment.findUnique.mockResolvedValue(null);
+    let res = await GET(makeReq(), params);
+    let body = await res.json();
+    expect(body.data).toEqual({ available: false, locked: true, hints: [] });
+
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({
+        questions: [{ id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 5 }],
+      }),
+    );
+    res = await GET(makeReq(), params);
+    body = await res.json();
+    expect(body.data).toEqual({ available: false, locked: true, hints: [] });
+  });
+
+  it("returns 403 when the module is locked for a non-owner", async () => {
+    mockedGetLessonGate.mockResolvedValue(
+      openGate({ isOwnerOrAdmin: false, lock: { locked: true } }),
+    );
+
+    const res = await GET(makeReq(), params);
+    expect(res.status).toBe(403);
+  });
+
+  it("returns 404 when the gate is missing or canView is false", async () => {
+    mockedGetLessonGate.mockResolvedValue(null);
+
+    let res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+
+    mockedGetLessonGate.mockResolvedValue(openGate({ canView: false }));
+    res = await GET(makeReq(), params);
+    expect(res.status).toBe(404);
+  });
+
+  it("unlocks for a student without submission when submissions are permanently closed", async () => {
+    mockedGetLessonGate.mockResolvedValue(openGate());
+    const pastDue = new Date("2020-01-01T00:00:00.000Z");
+    prismaMock.assignment.findUnique.mockResolvedValue(
+      assignment({ dueAt: pastDue, allowLate: false }),
+    );
+    prismaMock.submission.findUnique.mockResolvedValue(null);
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.locked).toBe(false);
+    expect(body.data.hints[0]).toMatchObject({ sample: "secret", explanation: "why" });
+  });
+});

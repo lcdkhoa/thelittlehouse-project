@@ -103,6 +103,7 @@ export default defineConfig({
             "src/lib/**/*.test.ts",
             "src/utils/**/*.test.ts",
             "src/app/api/**/*.test.ts",
+            "src/app/teach/**/*.test.ts", // server-only teach guards (e.g. classroom access)
             "src/configs/**/*.test.ts",
             "src/themes/**/*.test.ts",
             "src/styles/**/*.test.ts",

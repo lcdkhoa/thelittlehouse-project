@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   gradeGroup,
   gradeLeaf,
@@ -118,6 +118,18 @@ const mediaChoiceChild: GroupChild = {
     { text: "A", isCorrect: false, mediaUrl: "https://x/a.png", mediaKind: "IMAGE" },
     { text: "B", isCorrect: true, mediaUrl: "https://x/b.png" },
   ],
+};
+const orderingChild: GroupChild = {
+  id: "ch12",
+  type: "ORDERING",
+  prompt: "Order the steps",
+  points: 2,
+  data: {
+    ordering: {
+      items: ["step one", "step two", "step three"],
+      partialCredit: false,
+    },
+  },
 };
 // A points value missing at runtime despite the type (imperfect authored JSON).
 const noPointsChild: GroupChild = {
@@ -317,6 +329,20 @@ describe("stripGroup", () => {
       { key: "0", text: "A", mediaUrl: "https://x/a.png", mediaKind: "IMAGE" },
       { key: "1", text: "B", mediaUrl: "https://x/b.png", mediaKind: null },
     ]);
+  });
+
+  it("shuffles an ORDERING child via stripLeaf without leaking authored order (D-254)", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const authored = orderingChild.data!.ordering!.items;
+    const pub = stripLeaf(orderingChild);
+    expect(pub.ordering?.partialCredit).toBe(false);
+    expect([...pub.ordering!.items].sort()).toEqual([...authored].sort());
+    expect(pub.ordering!.items).toEqual(["step two", "step three", "step one"]);
+    expect(pub.ordering!.items).not.toEqual(authored);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 });
 

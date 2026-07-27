@@ -36,12 +36,14 @@ import { GET } from "./route";
 import { requireAuth } from "@/lib/auth";
 import { acceptOwnerTransfer, evaluateForCourse } from "@/lib/owner-transfer";
 import { createCourseAnnouncement, createTransactionalNotification } from "@/lib/notifications";
+import { logAdminAction } from "@/lib/admin-audit";
 
 const mockedAuth = vi.mocked(requireAuth);
 const mockedAccept = vi.mocked(acceptOwnerTransfer);
 const mockedEvaluate = vi.mocked(evaluateForCourse);
 const mockedAnnounce = vi.mocked(createCourseAnnouncement);
 const mockedNotify = vi.mocked(createTransactionalNotification);
+const mockedAudit = vi.mocked(logAdminAction);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -192,12 +194,19 @@ describe("POST /api/owner-transfers/[id]/respond", () => {
     expect(mockedAccept).not.toHaveBeenCalled();
   });
 
-  it("declines and notifies the previous owner", async () => {
+  it("declines, notifies the previous owner, and audits the decline", async () => {
     prismaMock.courseOwnerTransfer.update.mockResolvedValue({});
     const res = await POST(makeReq({ action: "decline" }), params);
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual({ status: "DECLINED" });
     expect(mockedNotify).toHaveBeenCalledOnce();
+    expect(mockedAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "course.transfer.decline",
+        resource: "course",
+        targetId: "c1",
+      }),
+    );
     expect(mockedAccept).not.toHaveBeenCalled();
   });
 
@@ -236,5 +245,17 @@ describe("POST /api/owner-transfers/[id]/respond", () => {
     const body = await res.json();
     expect(res.status).toBe(409);
     expect(body.error).toBe("TRANSFER_BLOCKED");
+  });
+
+  it("maps OWNER_CHANGED from acceptOwnerTransfer", async () => {
+    mockedAccept.mockResolvedValue({
+      ok: false,
+      status: 409,
+      code: "OWNER_CHANGED",
+    });
+    const res = await POST(makeReq({ action: "accept" }), params);
+    const body = await res.json();
+    expect(res.status).toBe(409);
+    expect(body.error).toBe("OWNER_CHANGED");
   });
 });

@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
@@ -253,6 +253,120 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(body.error).toBe("This module is locked");
   });
 
+  // D-254 + D-253: ORDERING shuffle and FILL_BLANK dropdown options are separate
+  // serve paths from the generic per-type strip — prove them explicitly here.
+  describe("ORDERING serve (D-254)", () => {
+    const orderingQuiz = {
+      id: "q1",
+      lessonId: "l1",
+      passingScore: 70,
+      required: true,
+      questions: [
+        {
+          id: "ord",
+          type: "ORDERING",
+          prompt: "Order these",
+          explanation: "e",
+          points: 3,
+          options: [],
+          data: {
+            ordering: {
+              items: ["first", "second", "third"],
+              partialCredit: true,
+            },
+          },
+        },
+      ],
+    };
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("shuffles items for a learner without leaking the authored order", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(orderingQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+      const ord = body.data.questions[0];
+
+      expect(ord.data.ordering.partialCredit).toBe(true);
+      expect([...ord.data.ordering.items].sort()).toEqual(["first", "second", "third"]);
+      // Fisher–Yates with random=0 → a known non-identity permutation for n≥3.
+      expect(ord.data.ordering.items).toEqual(["second", "third", "first"]);
+      expect(ord.explanation).toBeNull();
+    });
+
+    it("keeps authored order for the owner preview (early return before strip)", async () => {
+      mockedGetAuthContext.mockResolvedValue({
+        user: { id: "u-teacher", role: "teacher" },
+      } as never);
+      mockedGetLessonGate.mockResolvedValue(ownerGate as never);
+      prismaMock.quiz.findUnique.mockResolvedValue(orderingQuiz);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+
+      expect(body.data.questions[0].data.ordering.items).toEqual(["first", "second", "third"]);
+      expect(body.data.questions[0].data.ordering.partialCredit).toBe(true);
+    });
+  });
+
+  describe("FILL_BLANK dropdown serve (D-253)", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it("serves blankOptions with accept[0] plus distractors, not distractors alone", async () => {
+      vi.spyOn(Math, "random").mockReturnValue(0);
+      mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
+      mockedGetLessonGate.mockResolvedValue(learnerGate as never);
+      prismaMock.lessonProgress.findUnique.mockResolvedValue(null);
+      prismaMock.quiz.findUnique.mockResolvedValue({
+        id: "q1",
+        lessonId: "l1",
+        passingScore: 70,
+        required: true,
+        questions: [
+          {
+            id: "fb",
+            type: "FILL_BLANK",
+            prompt: "Pick <1> or type <2>",
+            explanation: "e",
+            points: 2,
+            options: [],
+            data: {
+              blanks: [
+                { accept: ["correct"], distractors: ["wrong1", "wrong2"] },
+                { accept: ["typed-only"] },
+              ],
+            },
+          },
+        ],
+      });
+
+      const res = await GET(makeReq(), params);
+      const body = await res.json();
+      const fb = body.data.questions[0];
+
+      expect(fb.data.blankCount).toBe(2);
+      // Dropdown blank: primary accept merged with distractors (same multiset).
+      expect([...fb.data.blankOptions[0]].sort()).toEqual(["correct", "wrong1", "wrong2"]);
+      expect(fb.data.blankOptions[0]).toContain("correct");
+      expect(fb.data.blankOptions[0]).not.toEqual(["wrong1", "wrong2"]);
+      // Shuffled server-side so the correct answer is not stuck at index 0.
+      expect(fb.data.blankOptions[0]).toEqual(["wrong1", "wrong2", "correct"]);
+      // Typed blank with no distractors → null (free text).
+      expect(fb.data.blankOptions[1]).toBeNull();
+      expect(fb.data.mathBlanks).toEqual([false, false]);
+    });
+  });
+
   it("strips each question type correctly for a learner (per-type answer-key removal)", async () => {
     mockedGetAuthContext.mockResolvedValue({ user: { id: "u-stu", role: "student" } } as never);
     mockedGetLessonGate.mockResolvedValue(learnerGate as never);
@@ -339,7 +453,7 @@ describe("GET /api/lessons/[id]/quiz", () => {
     const q = Object.fromEntries(body.data.questions.map((x: { id: string }) => [x.id, x]));
 
     // FILL_BLANK: count + which blanks want a formula, never the answers themselves.
-    expect(q.fb.data).toEqual({ blankCount: 2, mathBlanks: [false, true] });
+    expect(q.fb.data).toEqual({ blankCount: 2, mathBlanks: [false, true], blankOptions: [null, null] });
     expect(q.fb.explanation).toBeNull();
 
     // MATCHING: lefts keep order + media; rights are shuffled but same multiset.
@@ -421,7 +535,7 @@ describe("GET /api/lessons/[id]/quiz", () => {
     expect(res.status).toBe(200);
     const q = Object.fromEntries(body.data.questions.map((x: { id: string }) => [x.id, x]));
 
-    expect(q.fb2.data).toEqual({ blankCount: 0, mathBlanks: [] });
+    expect(q.fb2.data).toEqual({ blankCount: 0, mathBlanks: [], blankOptions: [] });
     // matchStyle is always served (D-249); absent in `data` ⇒ the legacy "connect".
     expect(q.mt2.data).toEqual({
       lefts: [],

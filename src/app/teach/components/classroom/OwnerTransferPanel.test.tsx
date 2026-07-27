@@ -162,6 +162,33 @@ describe("OwnerTransferPanel invite form", () => {
     });
   });
 
+  it("previews with keepAsCoTeacher false when Leave is selected", async () => {
+    const user = userEvent.setup();
+    apiClientMock
+      .mockResolvedValueOnce({
+        pending: null,
+        cooldown: { blocked: false, availableAt: null },
+      })
+      .mockResolvedValueOnce({
+        blockers: [],
+        warnings: [],
+        effects: [],
+      });
+
+    renderPanel();
+    await waitFor(() => expect(apiClientMock).toHaveBeenCalled());
+    await user.click(screen.getByLabelText("I leave the course entirely"));
+    await user.type(screen.getByLabelText("Recipient teacher's email"), "t2@x.com");
+    await user.tab();
+
+    await waitFor(() => {
+      expect(apiClientMock).toHaveBeenCalledWith("/api/courses/c1/transfer/preview", "POST", {
+        email: "t2@x.com",
+        keepAsCoTeacher: false,
+      });
+    });
+  });
+
   it("enables Send after a clean preview and opens the confirm dialog", async () => {
     const user = userEvent.setup();
     apiClientMock

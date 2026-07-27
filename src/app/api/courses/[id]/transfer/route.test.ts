@@ -23,7 +23,15 @@ vi.mock("@/lib/owner-transfer", () => ({
   evaluateForCourse: vi.fn(),
 }));
 
-vi.mock("@/lib/rate-limit", () => ({ enforceRateLimit: vi.fn() }));
+vi.mock("@/lib/rate-limit", () => {
+  class RateLimitError extends Error {
+    constructor(message = "Too many requests") {
+      super(message);
+      this.name = "RateLimitError";
+    }
+  }
+  return { enforceRateLimit: vi.fn(), RateLimitError };
+});
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 vi.mock("@/lib/admin-audit", () => ({ logAdminAction: vi.fn() }));
 vi.mock("@/lib/email", () => ({ sendEmail: vi.fn() }));
@@ -33,7 +41,7 @@ vi.mock("@/brands/registry", () => ({ getBrand: vi.fn(() => ({ id: "nha-nho" }))
 import { DELETE, GET, POST } from "./route";
 import { AuthError, requirePermission } from "@/lib/auth";
 import { evaluateForCourse, getCooldown, resolveRecipient } from "@/lib/owner-transfer";
-import { enforceRateLimit } from "@/lib/rate-limit";
+import { enforceRateLimit, RateLimitError } from "@/lib/rate-limit";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { sendEmail } from "@/lib/email";
 
@@ -157,6 +165,11 @@ describe("POST /api/courses/[id]/transfer", () => {
     expect(res.status).toBe(201);
     expect(body.data.id).toBe("tr1");
     expect(body.data.warnings).toEqual([{ code: "IMAGES_STAY_WITH_OLD_OWNER" }]);
+    expect(mockedRateLimit).toHaveBeenCalledWith("c1", {
+      name: "course-owner-transfer",
+      limit: 5,
+      windowSec: 86_400,
+    });
     expect(prismaMock.courseOwnerTransfer.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -245,6 +258,13 @@ describe("POST /api/courses/[id]/transfer", () => {
     const res = await POST(makeReq({ email: "t2@x.com", keepAsCoTeacher: true }), params);
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("TRANSFER_BLOCKED");
+    expect(prismaMock.courseOwnerTransfer.create).not.toHaveBeenCalled();
+  });
+
+  it("returns 429 when the per-course rate limit is exceeded", async () => {
+    mockedRateLimit.mockRejectedValue(new RateLimitError());
+    const res = await POST(makeReq({ email: "t2@x.com", keepAsCoTeacher: true }), params);
+    expect(res.status).toBe(429);
     expect(prismaMock.courseOwnerTransfer.create).not.toHaveBeenCalled();
   });
 

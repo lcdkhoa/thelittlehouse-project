@@ -13,6 +13,7 @@ vi.mock("@/lib/subscription-core", () => ({
 }));
 
 import { FEATURES } from "@/configs/features";
+import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
 import { getLimitForTier, hasFeatureForTier } from "@/lib/entitlements";
 import {
   acceptOwnerTransfer,
@@ -183,32 +184,64 @@ describe("evaluateForCourse / collectAdvancedContent (C-10b)", () => {
   });
 });
 
+const ownerAppearanceRow = {
+  bgType: "color",
+  bgColor: "#ffeedd",
+  bgImage: null,
+  fontScale: 120,
+  contentWidth: "wide",
+  focusMode: true,
+  hideWidgets: true,
+};
+
 function stubCollectFactsBasics(over?: {
   visibility?: "DRAFT" | "PRIVATE" | "PUBLIC";
   enrollmentCount?: number;
   certEnabled?: boolean;
+  certHasIssuer?: boolean;
   shareToken?: string | null;
   keepAsCoTeacher?: boolean;
+  ownerSettings?: typeof ownerAppearanceRow | null;
 }) {
+  const certIssuer = over?.certHasIssuer ?? over?.certEnabled ?? false;
   prismaMock.course.findUnique.mockResolvedValue({
     visibility: over?.visibility ?? "PUBLIC",
     seriesId: null,
     shareToken: over?.shareToken === undefined ? null : over.shareToken,
     ownerId: "u-owner",
     owner: { themePreset: null },
-    certConfig: over?.certEnabled
-      ? { enabled: true, issuerName: "Old", issuerTitle: null, signatureKey: null, logoKey: null }
-      : null,
+    certConfig:
+      over?.certEnabled || certIssuer
+        ? {
+            enabled: over?.certEnabled ?? false,
+            issuerName: certIssuer ? "Old Owner" : null,
+            issuerTitle: certIssuer ? "Teacher" : null,
+            signatureKey: certIssuer ? "sig-key" : null,
+            logoKey: certIssuer ? "logo-key" : null,
+          }
+        : null,
   });
   prismaMock.enrollment.count.mockResolvedValue(over?.enrollmentCount ?? 0);
   prismaMock.courseTeacher.count.mockResolvedValue(0);
   prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 0 } });
   prismaMock.module.count.mockResolvedValue(0);
-  prismaMock.courseSetting.findUnique.mockResolvedValue(null);
+  const settings =
+    over?.ownerSettings === undefined ? null : over.ownerSettings;
+  prismaMock.courseSetting.findUnique.mockResolvedValue(settings);
   prismaMock.course.count.mockResolvedValue(0);
   prismaMock.courseTeacher.findUnique.mockResolvedValue(null);
   prismaMock.quiz.count.mockResolvedValue(0);
   prismaMock.question.count.mockResolvedValue(0);
+}
+
+function stubAcceptSuccessMocks() {
+  prismaMock.course.update.mockResolvedValue({});
+  prismaMock.mediaAsset.updateMany.mockResolvedValue({ count: 0 });
+  prismaMock.courseSetting.upsert.mockResolvedValue({});
+  prismaMock.courseCertConfig.updateMany.mockResolvedValue({ count: 0 });
+  prismaMock.courseTeacher.deleteMany.mockResolvedValue({ count: 0 });
+  prismaMock.courseOwnerTransfer.update.mockResolvedValue({});
+  prismaMock.adminAuditLog.create.mockResolvedValue({});
 }
 
 describe("acceptOwnerTransfer", () => {
@@ -393,5 +426,137 @@ describe("acceptOwnerTransfer", () => {
         }),
       }),
     );
+  });
+
+  it("copies appearance settings from the old owner to the new owner", async () => {
+    prismaMock.courseOwnerTransfer.findUnique.mockResolvedValue(pendingRow());
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "t2",
+      role: "teacher",
+      banned: false,
+      tier: "premium",
+      tierExpiresAt: null,
+      themePreset: null,
+    });
+    stubCollectFactsBasics({ ownerSettings: ownerAppearanceRow });
+    stubAcceptSuccessMocks();
+
+    await acceptOwnerTransfer("tr1", actor);
+
+    const look = courseDefaultsFromOwner(normalizeCourseSettings(ownerAppearanceRow));
+    const appearance = {
+      bgType: look.bgType,
+      bgColor: look.bgColor,
+      bgImage: look.bgImage,
+      fontScale: look.fontScale,
+      contentWidth: look.contentWidth,
+    };
+    expect(prismaMock.courseSetting.upsert).toHaveBeenCalledWith({
+      where: { userId_courseId: { userId: "t2", courseId: "c1" } },
+      create: { userId: "t2", courseId: "c1", ...appearance },
+      update: appearance,
+    });
+    expect(prismaMock.courseSetting.upsert.mock.calls[0][0].create).not.toHaveProperty(
+      "focusMode",
+    );
+  });
+
+  it("clears cert issuer and disables when recipient lacks course_certificate", async () => {
+    prismaMock.courseOwnerTransfer.findUnique.mockResolvedValue(pendingRow());
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "t2",
+      role: "teacher",
+      banned: false,
+      tier: "free",
+      tierExpiresAt: null,
+      themePreset: null,
+    });
+    stubCollectFactsBasics({ certEnabled: true, enrollmentCount: 0 });
+    mockedHasFeature.mockImplementation(async (_tier, key) => key !== FEATURES.COURSE_CERTIFICATE);
+    stubAcceptSuccessMocks();
+
+    await acceptOwnerTransfer("tr1", actor);
+
+    expect(prismaMock.courseCertConfig.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1" },
+      data: {
+        issuerName: null,
+        issuerTitle: null,
+        signatureKey: null,
+        logoKey: null,
+        enabled: false,
+      },
+    });
+  });
+
+  it("clears cert issuer but keeps enabled when recipient has course_certificate", async () => {
+    prismaMock.courseOwnerTransfer.findUnique.mockResolvedValue(pendingRow());
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "t2",
+      role: "teacher",
+      banned: false,
+      tier: "premium",
+      tierExpiresAt: null,
+      themePreset: null,
+    });
+    stubCollectFactsBasics({ certEnabled: true, enrollmentCount: 0 });
+    mockedHasFeature.mockResolvedValue(true);
+    stubAcceptSuccessMocks();
+
+    await acceptOwnerTransfer("tr1", actor);
+
+    expect(prismaMock.courseCertConfig.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1" },
+      data: {
+        issuerName: null,
+        issuerTitle: null,
+        signatureKey: null,
+        logoKey: null,
+      },
+    });
+    expect(prismaMock.courseCertConfig.updateMany.mock.calls[0][0].data).not.toHaveProperty(
+      "enabled",
+    );
+  });
+
+  it("deletes the recipient's CourseTeacher row before promoting them", async () => {
+    prismaMock.courseOwnerTransfer.findUnique.mockResolvedValue(pendingRow());
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "t2",
+      role: "teacher",
+      banned: false,
+      tier: "premium",
+      tierExpiresAt: null,
+      themePreset: null,
+    });
+    stubCollectFactsBasics();
+    stubAcceptSuccessMocks();
+
+    await acceptOwnerTransfer("tr1", actor);
+
+    expect(prismaMock.courseTeacher.deleteMany).toHaveBeenCalledWith({
+      where: { courseId: "c1", userId: "t2" },
+    });
+  });
+
+  it("marks the transfer ACCEPTED with respondedAt", async () => {
+    prismaMock.courseOwnerTransfer.findUnique.mockResolvedValue(pendingRow());
+    prismaMock.user.findUnique.mockResolvedValue({
+      id: "t2",
+      role: "teacher",
+      banned: false,
+      tier: "premium",
+      tierExpiresAt: null,
+      themePreset: null,
+    });
+    stubCollectFactsBasics();
+    stubAcceptSuccessMocks();
+
+    await acceptOwnerTransfer("tr1", actor);
+
+    expect(prismaMock.courseOwnerTransfer.update).toHaveBeenCalledWith({
+      where: { id: "tr1" },
+      data: { status: "ACCEPTED", respondedAt: expect.any(Date) },
+    });
   });
 });

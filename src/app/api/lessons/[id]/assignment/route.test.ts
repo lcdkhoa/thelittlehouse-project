@@ -76,7 +76,7 @@ describe("GET /api/lessons/[id]/assignment", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(body).toEqual({ success: true, data: { id: "a1", maxPoints: 100 } });
+    expect(body).toEqual({ success: true, data: { id: "a1", maxPoints: 100, questions: null } });
   });
 
   it("returns 403 when locked for a non-owner", async () => {
@@ -87,6 +87,35 @@ describe("GET /api/lessons/[id]/assignment", () => {
 
     const res = await GET(makeReq(), params);
     expect(res.status).toBe(403);
+  });
+
+  it("strips sample and explanation from questions for a student", async () => {
+    mockedGetAuthContext.mockResolvedValue({ user: { id: "u", role: "student" } } as never);
+    mockedGetLessonGate.mockResolvedValue(openGate({ isOwnerOrAdmin: false }));
+    prismaMock.assignment.findUnique.mockResolvedValue({
+      id: "a1",
+      maxPoints: 5,
+      questions: [
+        {
+          id: "q1",
+          prompt: "P",
+          inputKind: "SHORT",
+          maxPoints: 5,
+          sample: "secret",
+          explanation: "why",
+        },
+      ],
+    });
+
+    const res = await GET(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.questions).toEqual([
+      { id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 5 },
+    ]);
+    expect(body.data.questions[0]).not.toHaveProperty("sample");
+    expect(body.data.questions[0]).not.toHaveProperty("explanation");
   });
 });
 
@@ -145,6 +174,24 @@ describe("PUT /api/lessons/[id]/assignment", () => {
 
     const res = await PUT(makeReq({ maxPoints: 100, submissionTypes: [] }), params);
     expect(res.status).toBe(400);
+  });
+
+  it("returns 400 when both questions and a rubric are provided", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1", ownerTier: "premium" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+
+    const res = await PUT(
+      makeReq({
+        maxPoints: 5,
+        submissionTypes: ["TEXT"],
+        questions: [{ id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 5 }],
+        rubric: { criteria: [{ title: "Clarity", maxPoints: 5 }] },
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(400);
+    expect(prismaMock.assignment.upsert).not.toHaveBeenCalled();
   });
 
   it("maps an AuthError from requirePermission to 403", async () => {
