@@ -10,8 +10,11 @@ vi.mock("./gradebook", () => ({
 import { buildGradebook } from "./gradebook";
 import {
   getAttentionItems,
+  getCourseLessonStats,
   getGradingQueue,
   getGradingQueueCounts,
+  getPendingCountByCourse,
+  getStudentDetail,
   teacherCourseScope,
 } from "./teacher-hub";
 
@@ -283,4 +286,320 @@ describe("getAttentionItems", () => {
     expect(items[1]?.lessonId).toBe("l-old");
     expect(items[2]?.lessonId).toBe("l-new");
   });
+
+  it("skips overdue when every enrolled student has already submitted (missing clamp to 0)", async () => {
+    prismaMock.quizAttempt.findMany.mockResolvedValue([]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      {
+        id: "a1",
+        dueAt: new Date("2020-01-01"),
+        _count: { submissions: 10 },
+        lesson: {
+          id: "l1",
+          title: "Done",
+          module: { course: { id: "c1", title: "C" } },
+        },
+      },
+    ]);
+    // More submissions than enrollments (student left after submitting) → missing=0, skip.
+    prismaMock.enrollment.groupBy.mockResolvedValue([{ courseId: "c1", _count: { _all: 5 } }]);
+
+    expect(await getAttentionItems(teacher)).toEqual([]);
+  });
 });
+
+describe("getPendingCountByCourse", () => {
+  it("returns empty Map without assignment lookup when groupBy is empty", async () => {
+    prismaMock.submission.groupBy.mockResolvedValue([]);
+
+    const out = await getPendingCountByCourse(teacher);
+
+    expect(out.size).toBe(0);
+    expect(prismaMock.assignment.findMany).not.toHaveBeenCalled();
+  });
+
+  it("sums pending submissions per course and skips orphan assignmentIds", async () => {
+    prismaMock.submission.groupBy.mockResolvedValue([
+      { assignmentId: "a1", _count: { _all: 2 } },
+      { assignmentId: "a2", _count: { _all: 3 } },
+      { assignmentId: "ghost", _count: { _all: 9 } },
+    ]);
+    prismaMock.assignment.findMany.mockResolvedValue([
+      { id: "a1", lesson: { module: { courseId: "c1" } } },
+      { id: "a2", lesson: { module: { courseId: "c1" } } },
+      // ghost intentionally missing → skipped
+    ]);
+
+    const out = await getPendingCountByCourse(admin);
+
+    expect(out.get("c1")).toBe(5);
+    expect(out.has("ghost")).toBe(false);
+    expect(prismaMock.submission.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          assignment: { lesson: { module: { course: {} } } }, // admin scope
+        }),
+      }),
+    );
+  });
+});
+
+describe("getCourseLessonStats", () => {
+  it("maps gradebook cells: QUIZ ungraded=0, ASSIGNMENT ungraded counts SUBMITTED/RETURNED", async () => {
+    mockedBuildGradebook.mockResolvedValue({
+      items: [
+        { lessonId: "lq", assignmentId: null, title: "Quiz", type: "QUIZ", max: 100 },
+        { lessonId: "la", assignmentId: "as1", title: "Essay", type: "ASSIGNMENT", max: 20 },
+      ],
+      totalStudents: 2,
+      students: [
+        {
+          user: { id: "u1", name: "A", email: "a@x", image: null },
+          cells: {
+            lq: { score: 80, integrity: { risk: "high", awayCount: 1, copyCount: 0 } },
+            la: { score: null, status: "SUBMITTED" },
+          },
+        },
+        {
+          user: { id: "u2", name: "B", email: "b@x", image: null },
+          cells: {
+            lq: { score: 40 },
+            la: { score: 10, status: "GRADED" },
+          },
+        },
+      ],
+    });
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "lq",
+        module: { title: "M1" },
+        assignment: null,
+      },
+      {
+        id: "la",
+        module: { title: "M2" },
+        assignment: {
+          dueAt: new Date("2099-01-01"), // not overdue → missing null
+          questions: [{ id: "q1", prompt: "P", inputKind: "SHORT", maxPoints: 10 }],
+        },
+      },
+    ]);
+
+    const stats = await getCourseLessonStats("c1");
+
+    expect(stats).toHaveLength(2);
+    expect(stats[0]).toMatchObject({
+      lessonId: "lq",
+      type: "QUIZ",
+      ungraded: 0,
+      submitted: 2,
+      highRisk: 1,
+      avgPercent: 60, // (80+40)/2
+      missing: null,
+      questionCount: 0,
+      moduleTitle: "M1",
+    });
+    expect(stats[1]).toMatchObject({
+      lessonId: "la",
+      type: "ASSIGNMENT",
+      ungraded: 1,
+      submitted: 2, // SUBMITTED counts as submitted even without score
+      missing: null,
+      questionCount: 1,
+      avgPercent: 50, // only u2 scored 10/20
+    });
+  });
+
+  it("overdue missing is clamped ≥0 and null when dueAt absent", async () => {
+    mockedBuildGradebook.mockResolvedValue({
+      items: [
+        { lessonId: "l1", assignmentId: "a1", title: "HW", type: "ASSIGNMENT", max: 10 },
+        { lessonId: "l2", assignmentId: "a2", title: "Open", type: "ASSIGNMENT", max: 10 },
+      ],
+      totalStudents: 2,
+      students: [
+        {
+          user: { id: "u1", name: "A", email: "a", image: null },
+          cells: { l1: { score: 5, status: "GRADED" }, l2: {} },
+        },
+        {
+          user: { id: "u2", name: "B", email: "b", image: null },
+          cells: { l1: { score: 5, status: "GRADED" }, l2: {} },
+        },
+      ],
+    });
+    prismaMock.lesson.findMany.mockResolvedValue([
+      {
+        id: "l1",
+        module: { title: "M" },
+        // More submitted than totalStudents after someone left — clamp to 0.
+        assignment: { dueAt: new Date("2020-01-01"), questions: null },
+      },
+      {
+        id: "l2",
+        module: { title: "M" },
+        assignment: { dueAt: null, questions: null },
+      },
+    ]);
+
+    const stats = await getCourseLessonStats("c1");
+
+    expect(stats[0]?.missing).toBe(0); // 2 students - 2 submitted
+    expect(stats[1]?.missing).toBeNull();
+  });
+
+  it("avgPercent is null when no scored cells; moduleTitle falls back to empty string", async () => {
+    mockedBuildGradebook.mockResolvedValue({
+      items: [{ lessonId: "lx", assignmentId: null, title: "Orphan", type: "QUIZ", max: 100 }],
+      totalStudents: 1,
+      students: [
+        {
+          user: { id: "u1", name: "A", email: "a", image: null },
+          cells: { lx: { score: null } },
+        },
+      ],
+    });
+    prismaMock.lesson.findMany.mockResolvedValue([]); // meta missing
+
+    const [row] = await getCourseLessonStats("c1");
+    expect(row).toMatchObject({ avgPercent: null, moduleTitle: "", highRisk: 0 });
+  });
+});
+
+describe("getStudentDetail", () => {
+  it("returns null when the student is not enrolled in the course", async () => {
+    prismaMock.enrollment.findFirst.mockResolvedValue(null);
+    expect(await getStudentDetail("c1", "u1")).toBeNull();
+    expect(mockedBuildGradebook).not.toHaveBeenCalled();
+  });
+
+  it("maps statuses: SUBMITTED/RETURNED/GRADED/MISSING/LOCKED and falls name back to email", async () => {
+    const past = new Date("2020-01-01");
+    const future = new Date("2099-01-01");
+    prismaMock.enrollment.findFirst.mockResolvedValue({
+      enrolledAt: new Date("2026-01-01"),
+      user: { id: "u1", name: "   ", email: "stu@x.com", image: null },
+    });
+    // Called twice in parallel (getStudentDetail + getCourseLessonStats) — same payload.
+    mockedBuildGradebook.mockResolvedValue({
+      items: [
+        { lessonId: "s", assignmentId: "a", title: "Sub", type: "ASSIGNMENT", max: 10 },
+        { lessonId: "r", assignmentId: "a", title: "Ret", type: "ASSIGNMENT", max: 10 },
+        { lessonId: "g", assignmentId: null, title: "Quiz", type: "QUIZ", max: 100 },
+        { lessonId: "m", assignmentId: "a", title: "Miss", type: "ASSIGNMENT", max: 10 },
+        { lessonId: "k", assignmentId: "a", title: "Lock", type: "ASSIGNMENT", max: 10 },
+      ],
+      totalStudents: 1,
+      students: [
+        {
+          user: { id: "u1", name: " ", email: "stu@x.com", image: null },
+          cells: {
+            s: { score: null, status: "SUBMITTED" },
+            r: { score: null, status: "RETURNED" },
+            g: { score: 90 },
+          },
+        },
+      ],
+    });
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { id: "s", module: { title: "M" }, assignment: { dueAt: past, questions: null } },
+      { id: "r", module: { title: "M" }, assignment: { dueAt: past, questions: null } },
+      { id: "g", module: { title: "M" }, assignment: null },
+      { id: "m", module: { title: "M" }, assignment: { dueAt: past, questions: null } },
+      { id: "k", module: { title: "M" }, assignment: { dueAt: future, questions: null } },
+    ]);
+    prismaMock.module.findMany.mockResolvedValue([
+      {
+        id: "mod1",
+        title: "Done mod",
+        passwordHash: null,
+        availableFrom: null,
+        availableUntil: null,
+        lessons: [{ id: "l-done" }],
+      },
+      {
+        id: "mod2",
+        title: "Current mod",
+        passwordHash: "x",
+        availableFrom: null,
+        availableUntil: null,
+        lessons: [{ id: "l-cur" }],
+      },
+      {
+        id: "mod3",
+        title: "Ahead empty",
+        passwordHash: null,
+        availableFrom: future,
+        availableUntil: null,
+        lessons: [],
+      },
+    ]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([{ lessonId: "l-done" }]);
+
+    const detail = await getStudentDetail("c1", "u1");
+
+    expect(detail).not.toBeNull();
+    expect(detail!.user.name).toBe("stu@x.com");
+    expect(detail!.items.map((i) => i.status)).toEqual([
+      "SUBMITTED",
+      "RETURNED",
+      "GRADED",
+      "MISSING",
+      "LOCKED",
+    ]);
+    expect(detail!.pendingForTeacher).toBe(2);
+    expect(detail!.overdueMissing).toBe(1);
+    expect(detail!.avgPercent).toBe(90);
+    expect(detail!.completed).toBe(1);
+    expect(detail!.modules).toEqual([
+      expect.objectContaining({
+        moduleId: "mod1",
+        state: "DONE",
+        locked: false,
+        completedLessons: 1,
+      }),
+      expect.objectContaining({
+        moduleId: "mod2",
+        state: "CURRENT",
+        locked: true,
+        completedLessons: 0,
+      }),
+      expect.objectContaining({
+        moduleId: "mod3",
+        state: "AHEAD",
+        locked: true,
+        totalLessons: 0,
+      }),
+    ]);
+    // Empty module (0 lessons) must NOT be DONE even though completed===total.
+    expect(detail!.modules[2]?.state).not.toBe("DONE");
+  });
+
+  it("avgPercent is null when the student has no scored items", async () => {
+    prismaMock.enrollment.findFirst.mockResolvedValue({
+      enrolledAt: new Date(),
+      user: { id: "u1", name: "Ann", email: "a@x", image: "/a.png" },
+    });
+    const emptyGb = {
+      items: [{ lessonId: "l1", assignmentId: null, title: "Q", type: "QUIZ" as const, max: 100 }],
+      totalStudents: 1,
+      students: [
+        {
+          user: { id: "u1", name: "Ann", email: "a@x", image: "/a.png" },
+          cells: {},
+        },
+      ],
+    };
+    mockedBuildGradebook.mockResolvedValue(emptyGb);
+    prismaMock.lesson.findMany.mockResolvedValue([
+      { id: "l1", module: { title: "M" }, assignment: null },
+    ]);
+    prismaMock.module.findMany.mockResolvedValue([]);
+    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
+
+    const detail = await getStudentDetail("c1", "u1");
+    expect(detail?.avgPercent).toBeNull();
+    expect(detail?.user.name).toBe("Ann");
+  });
+});
+

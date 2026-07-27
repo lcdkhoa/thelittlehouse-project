@@ -117,6 +117,9 @@ export default function OrderingField({
       // returns to the tray (it is no longer in `slots`, so `trayItems` picks it up).
       if (from >= 0) next[from] = displaced;
     }
+    // Avoid spurious parent updates when a tray-bubble click "places" a still-unplaced
+    // sentence back onto the tray (identical wire value).
+    if (next.every((v, i) => v === slots[i])) return;
     onChange(next);
   };
 
@@ -189,7 +192,13 @@ export default function OrderingField({
       <Box
         draggable={interactive}
         onDragStart={(e: DragEvent) => e.dataTransfer.setData("text/plain", text)}
-        onClick={() => onItemClick(text)}
+        onClick={(e) => {
+          // Sentence chips sit inside slot/tray drop zones. Without stopPropagation a
+          // tap-to-select (or tap-to-deselect) also fires the zone's onClick and races
+          // the selection — deselect-then-place-on-tray, or re-place into the same slot.
+          e.stopPropagation();
+          onItemClick(text);
+        }}
         sx={{
           display: "flex",
           alignItems: "flex-start",

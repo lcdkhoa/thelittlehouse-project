@@ -1,0 +1,210 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import type { ReactNode } from "react";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { renderWithProviders } from "../../../../test/render";
+import { SnackbarProvider } from "@/contexts/SnackbarContext";
+import PlanFormDialog, { type PlanData } from "./PlanFormDialog";
+
+const withSnackbar = (node: ReactNode) => <SnackbarProvider>{node}</SnackbarProvider>;
+
+function plan(overrides: Partial<PlanData> = {}): PlanData {
+  return {
+    id: "p1",
+    key: "premium",
+    name: "Premium",
+    rank: 1,
+    description: "Full access",
+    monthlyAmount: 99000,
+    badge: "Popular",
+    order: 2,
+    isActive: true,
+    ...overrides,
+  };
+}
+
+function renderDialog(props: Partial<Parameters<typeof PlanFormDialog>[0]> = {}) {
+  const onClose = props.onClose ?? vi.fn();
+  const onSaved = props.onSaved ?? vi.fn();
+  const utils = renderWithProviders(
+    withSnackbar(
+      <PlanFormDialog
+        open={props.open ?? true}
+        initial={props.initial ?? null}
+        onClose={onClose}
+        onSaved={onSaved}
+      />,
+    ),
+  );
+  return { ...utils, onClose, onSaved };
+}
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => ({ ok: true, json: async () => ({ success: true, data: {} }) })),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+describe("PlanFormDialog", () => {
+  it("renders create mode with an empty form and keeps Save disabled until key + name are set", async () => {
+    renderDialog();
+    expect(screen.getByText("Add plan")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^key$/i)).toHaveValue("");
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    const u = userEvent.setup();
+    await u.type(screen.getByLabelText(/^name$/i), "Ultra");
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+
+    await u.type(screen.getByLabelText(/^key$/i), "ultra");
+    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  });
+
+  it("seeds edit mode from initial row and disables the key field", async () => {
+    renderDialog({ initial: plan() });
+    expect(screen.getByText("Edit plan")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^key$/i)).toHaveValue("premium");
+    expect(screen.getByLabelText(/^key$/i)).toBeDisabled();
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue("Premium");
+    expect(screen.getByLabelText(/^rank$/i)).toHaveValue(1);
+    expect(screen.getByLabelText(/monthly price/i)).toHaveValue(99000);
+    expect(screen.getByLabelText(/^badge$/i)).toHaveValue("Popular");
+    expect(screen.getByLabelText(/^description$/i)).toHaveValue("Full access");
+    expect(screen.getByLabelText(/^order$/i)).toHaveValue(2);
+    expect(screen.getByRole("switch", { name: /active/i })).toBeChecked();
+  });
+
+  it("shows an empty price when monthlyAmount is null on edit", () => {
+    renderDialog({ initial: plan({ monthlyAmount: null }) });
+    expect(screen.getByLabelText(/monthly price/i)).toHaveValue(null);
+  });
+
+  it("POSTs a new plan with every editable field after onChange handlers run", async () => {
+    const u = userEvent.setup();
+    const { onClose, onSaved } = renderDialog();
+
+    await u.type(screen.getByLabelText(/^key$/i), "ultra");
+    await u.type(screen.getByLabelText(/^name$/i), "Ultra");
+    await u.clear(screen.getByLabelText(/^rank$/i));
+    await u.type(screen.getByLabelText(/^rank$/i), "3");
+    await u.type(screen.getByLabelText(/monthly price/i), "199000");
+    await u.type(screen.getByLabelText(/^badge$/i), "Best");
+    await u.type(screen.getByLabelText(/^description$/i), "All features");
+    await u.clear(screen.getByLabelText(/^order$/i));
+    await u.type(screen.getByLabelText(/^order$/i), "5");
+    await u.click(screen.getByRole("switch", { name: /active/i }));
+
+    await u.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c) => c[0] === "/api/admin/plans",
+      );
+      expect(call).toBeTruthy();
+      expect(call![1]).toEqual(
+        expect.objectContaining({
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+      expect(JSON.parse(call![1].body)).toEqual({
+        key: "ultra",
+        name: "Ultra",
+        rank: 3,
+        monthlyAmount: 199000,
+        badge: "Best",
+        description: "All features",
+        order: 5,
+        isActive: false,
+      });
+    });
+    expect(onSaved).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalled();
+    expect(screen.getByText("Saved")).toBeInTheDocument();
+  });
+
+  it("PATCHes an existing plan and maps blank optional strings to null", async () => {
+    const u = userEvent.setup();
+    const { onSaved } = renderDialog({ initial: plan() });
+
+    await u.clear(screen.getByLabelText(/^badge$/i));
+    await u.clear(screen.getByLabelText(/^description$/i));
+    await u.clear(screen.getByLabelText(/monthly price/i));
+    await u.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      const call = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+        (c) => c[0] === "/api/admin/plans/p1",
+      );
+      expect(call).toBeTruthy();
+      expect(call![1].method).toBe("PATCH");
+      expect(JSON.parse(call![1].body)).toEqual({
+        name: "Premium",
+        rank: 1,
+        monthlyAmount: null,
+        badge: null,
+        description: null,
+        order: 2,
+        isActive: true,
+      });
+    });
+    expect(onSaved).toHaveBeenCalled();
+  });
+
+  it("shows a save-failed snackbar when the API returns a non-ok response", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false });
+    const u = userEvent.setup();
+    const { onClose, onSaved } = renderDialog({ initial: plan() });
+
+    await u.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("shows a save-failed snackbar when fetch throws", async () => {
+    (fetch as unknown as ReturnType<typeof vi.fn>).mockRejectedValue(new Error("network"));
+    const u = userEvent.setup();
+    renderDialog({ initial: plan() });
+
+    await u.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(screen.getByText("Save failed")).toBeInTheDocument());
+  });
+
+  it("calls onClose from Cancel without saving", async () => {
+    const u = userEvent.setup();
+    const { onClose, onSaved } = renderDialog({ initial: plan() });
+
+    await u.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(onClose).toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("resets the form when reopened for create after an edit session", async () => {
+    const u = userEvent.setup();
+    const { rerender } = renderDialog({ initial: plan() });
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue("Premium");
+
+    rerender(
+      withSnackbar(
+        <PlanFormDialog open initial={null} onClose={vi.fn()} onSaved={vi.fn()} />,
+      ),
+    );
+
+    expect(await screen.findByText("Add plan")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^name$/i)).toHaveValue("");
+    expect(screen.getByLabelText(/^key$/i)).toHaveValue("");
+    expect(screen.getByLabelText(/^key$/i)).toBeEnabled();
+  });
+});
