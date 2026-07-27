@@ -153,6 +153,12 @@ and the 2026-07-02 audit remediation (D-116).
 | **14. AI-assisted authoring**       | Draft-only AI generation (quiz from reading lesson, lesson summary) via server-only `src/lib/ai/` + Anthropic API; monthly quota `ai_generations_per_month` 0/10/100 (`AiUsage` counter, `requireWithin`), kill-switch + rate limits. Spec: `docs/superpowers/specs/2026-07-04-phase-14-ai-authoring.md`. See **D-135**.                                                                                                        | **planned**     |
 | **15. Course overview & series**    | Coursera-style overview (landing) page at `/courses/[slug]` (hero + Enroll CTA, stat card, About/Content/Courses tabs, instructor card, Q&A placeholder); player moved to `/courses/[slug]/learn`; PUBLIC-course overview + `/instructor/[id]` profile are anonymous-accessible (middleware allowlist + loader RBAC); `CourseSeries` light (owner-only shelf of related courses); `Course.outcomes`, `User.bio`. See **D-147**. | **done**        |
 
+Beyond the numbered phases, the platform also ships **course ownership transfer** (owner-only, two-step
+invite → accept, D-263): the recipient's account quotas hard-block the handover while per-course capacity
+only warns, and the whole handover commits in one transaction. The invite UI lives in the course
+**Settings** drawer (D-264), not Classroom. Spec:
+`docs/superpowers/specs/2026-07-26-owner-transfer-design.md`.
+
 > **Phases 1–13 and 15 are complete.** Phase 14 (AI-assisted authoring, D-135) is specced and
 > planned. The platform features: Better Auth + QR login + device/subscription gating · Course→Module→Lesson · Tiptap block editor with rich text, math, and custom nodes · Coursera-style player with gating & settings · quizzes & threaded discussions · assignments (text/file submissions, teacher grading + rubric) & per-course gradebook · notifications bell & preference management · automatic certificate generation · VietQR manual payment (MoMo/VNPay adapters dormant, D-114) & subscription billing life-cycle.
 

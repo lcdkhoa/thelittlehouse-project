@@ -1111,6 +1111,25 @@ export const teacherInviteRespondSchema = z.object({
   action: z.enum(["accept", "decline"]),
 });
 
+// Course ownership transfer (D-263). The invitee must resolve to an existing,
+// verified, non-banned teacher — checked in the route, not here.
+export const ownerTransferPreviewSchema = z.object({
+  email: z.string().trim().toLowerCase().email("A valid email is required").max(254),
+  keepAsCoTeacher: z.boolean().default(true),
+});
+
+export const ownerTransferCreateSchema = z.object({
+  email: z.string().trim().toLowerCase().email("A valid email is required").max(254),
+  keepAsCoTeacher: z.boolean(),
+  message: z.string().trim().max(500).optional(),
+});
+
+// Kept separate from teacherInviteRespondSchema on purpose: the two flows are
+// expected to diverge (a transfer response may later carry extra confirmation).
+export const ownerTransferRespondSchema = z.object({
+  action: z.enum(["accept", "decline"]),
+});
+
 // Live session (13c). https-only join URL; startsAt must be in the future (checked
 // in the route against `now`). durationMinutes bounded to a sane range.
 export const liveSessionSchema = z.object({

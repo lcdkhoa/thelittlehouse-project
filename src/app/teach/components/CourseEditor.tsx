@@ -101,6 +101,7 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
 import { useTranslation, useLocale } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { LESSON_TYPES, COURSE_LEVELS } from "@/lib/validation";
+import { isOwnershipLost } from "@/utils/ownership-lost";
 import { resolveLocale, type LocalizedString } from "@/utils/resolve-locale";
 import type { SafeCourseDetail } from "@/utils/get-course";
 import type { LessonReadiness } from "@/utils/get-course-readiness";
@@ -108,6 +109,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import AnnouncementsManager from "./classroom/AnnouncementsManager";
 import CoTeachersManager from "./classroom/CoTeachersManager";
 import LiveSessionsPanel from "./classroom/LiveSessionsPanel";
+import OwnerTransferPanel from "./classroom/OwnerTransferPanel";
 
 async function api(path: string, method: string, body?: unknown) {
   const res = await fetch(path, {
@@ -209,6 +211,14 @@ export default function CourseEditor({
       if (successMsg) snackbar.success(successMsg);
       router.refresh();
     } catch (e) {
+      // A transfer may have landed while this tab was open (D-263): the writer
+      // is no longer the owner, so every save fails. Say so once and re-render
+      // from the server instead of letting the user retry into the same wall.
+      if (isOwnershipLost(e)) {
+        snackbar.error(t("teach.classroom.ownerTransfer.ownershipChanged"));
+        router.refresh();
+        return;
+      }
       setError(e instanceof Error && e.message ? e.message : t("teach.common.requestFailed"));
     } finally {
       setBusy(false);
@@ -1038,41 +1048,6 @@ export default function CourseEditor({
           </Box>
         </DrawerSection>
 
-        {/* Visibility */}
-        <DrawerSection title={t("teach.course.sectionVisibility")}>
-          <FieldLabel
-            label={t("teach.visibility.choose")}
-            hint={t("teach.fields.tips.visibility")}
-          />
-          <Box sx={meta.visibility !== course.visibility ? dirtyContainerSx : undefined}>
-            <VisibilitySelector
-              value={meta.visibility}
-              onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
-              disabled={!isOwner}
-            />
-          </Box>
-          {meta.visibility === "PRIVATE" && isOwner ? (
-            <Box sx={{ mt: 2 }}>
-              <InvitesManager courseId={course.id} />
-            </Box>
-          ) : null}
-          {isOwner ? (
-            <Box sx={{ mt: 2 }}>
-              <Button variant="outlined" onClick={() => setShareOpen(true)}>
-                {t("teach.share.button")}
-              </Button>
-              <ShareCourseDialog
-                open={shareOpen}
-                onClose={() => setShareOpen(false)}
-                courseId={course.id}
-                courseSlug={course.slug}
-                courseTitle={course.title}
-                initialShareToken={initialShareToken ?? null}
-              />
-            </Box>
-          ) : null}
-        </DrawerSection>
-
         {/* Series (chuyên đề) membership — owner-only (D-147) */}
         {isOwner ? (
           <DrawerSection title={t("teach.series.title")}>
@@ -1134,6 +1109,48 @@ export default function CourseEditor({
             />
           </Box>
         </DrawerSection>
+
+        {/* Visibility — access control sits with ownership (D-264) */}
+        <DrawerSection title={t("teach.course.sectionVisibility")}>
+          <FieldLabel
+            label={t("teach.visibility.choose")}
+            hint={t("teach.fields.tips.visibility")}
+          />
+          <Box sx={meta.visibility !== course.visibility ? dirtyContainerSx : undefined}>
+            <VisibilitySelector
+              value={meta.visibility}
+              onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
+              disabled={!isOwner}
+            />
+          </Box>
+          {meta.visibility === "PRIVATE" && isOwner ? (
+            <Box sx={{ mt: 2 }}>
+              <InvitesManager courseId={course.id} />
+            </Box>
+          ) : null}
+          {isOwner ? (
+            <Box sx={{ mt: 2 }}>
+              <Button variant="outlined" onClick={() => setShareOpen(true)}>
+                {t("teach.share.button")}
+              </Button>
+              <ShareCourseDialog
+                open={shareOpen}
+                onClose={() => setShareOpen(false)}
+                courseId={course.id}
+                courseSlug={course.slug}
+                courseTitle={course.title}
+                initialShareToken={initialShareToken ?? null}
+              />
+            </Box>
+          ) : null}
+        </DrawerSection>
+
+        {/* Ownership handover — course-level setting, not classroom ops (D-264) */}
+        {isOwner ? (
+          <DrawerSection title={t("teach.classroom.ownerTransfer.title")}>
+            <OwnerTransferPanel courseId={course.id} isOwner={isOwner} />
+          </DrawerSection>
+        ) : null}
       </ModernFormDrawer>
 
       {/* ── Certificate settings drawer ── */}
