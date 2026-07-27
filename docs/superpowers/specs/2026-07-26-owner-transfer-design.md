@@ -172,13 +172,13 @@ export function evaluateTransfer(facts: TransferFacts): {
 
 `TransferFacts` gồm: visibility của khóa, số học viên đang ghi danh, số trợ giảng (PENDING + ACCEPTED),
 tổng `sizeBytes` của `MediaAsset` thuộc khóa, có `CourseCertConfig.enabled` hay không, có module đang
-khóa hay không, có câu hỏi thuộc loại nâng cao hay không (media / CHART / CLASSIFICATION / GROUP /
+khóa hay không, có câu hỏi thuộc loại nâng cao hay không (media / CHART / CLASSIFICATION **hoặc ORDERING** / GROUP /
 random pool), `keepAsCoTeacher`, người nhận có đang là trợ giảng hay không, khóa có `shareToken` hay
 không; cộng với hạn mức đã resolve của người nhận (`max_private_courses`, `storage_max_mb`,
 `max_students_per_course`, `co_teachers_per_course`) và các cờ boolean (`course_certificate`,
-`quiz_media`, `interactive_chart`, `interactive_classification`, `question_groups`,
-`quiz_random_pool`, `module_access_lock`, `customize_appearance`) cùng số khóa PRIVATE người nhận đang
-có và dung lượng họ đang dùng.
+`quiz_media`, `interactive_chart`, `interactive_classification` [áp cả ORDERING — cùng key D-254],
+`question_groups`, `quiz_random_pool`, `module_access_lock`, `customize_appearance`) cùng số khóa
+PRIVATE người nhận đang có và dung lượng họ đang dùng.
 
 Việc thu thập facts (Prisma) nằm ở `src/lib/owner-transfer.ts` (`"server-only"`), tách khỏi lõi thuần
 để lõi test được không cần DB.
@@ -216,7 +216,7 @@ Người nhận phải thấy danh sách cụ thể (có số liệu thật, kh�
 | `STUDENT_CAP_BELOW_CURRENT` | Lớp đang có N học viên, hạn mức của anh là M → học viên hiện tại giữ nguyên, không nhận thêm được |
 | `COTEACHER_OVER_LIMIT` | Khóa đang có K trợ giảng (kể cả owner cũ nếu họ ở lại), hạn mức của anh là L → giữ nguyên, **không mời thêm được ai**, và ai bị xoá là mất chỗ vĩnh viễn |
 | `IMAGES_STAY_WITH_OLD_OWNER` | Ảnh đã chèn trong bài học vẫn nằm trong thư viện của giáo viên cũ — nếu họ xoá ảnh khỏi thư viện, ảnh trong khóa sẽ hỏng (§7.1) |
-| `QUIZ_ADVANCED_READONLY` | Câu hỏi có ảnh / biểu đồ / phân loại / nhóm / random pool sẽ **chỉ đọc** — học viên vẫn làm được nhưng anh không lưu sửa được |
+| `QUIZ_ADVANCED_READONLY` | Câu hỏi có ảnh / biểu đồ / phân loại **hoặc sắp xếp (ORDERING)** / nhóm / random pool sẽ **chỉ đọc** — học viên vẫn làm được nhưng anh không lưu sửa được |
 | `MODULE_LOCK_READONLY` | Module đang khóa mật khẩu hoặc hẹn giờ: chỉ đọc |
 | `APPEARANCE_CHANGE` | Giao diện/skin của khóa sẽ đổi theo tài khoản của anh |
 

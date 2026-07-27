@@ -5,6 +5,7 @@ import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-s
 import { getLimitForTier, hasFeatureForTier } from "@/lib/entitlements";
 import {
   evaluateTransfer,
+  INTERACTIVE_CLASSIFICATION_TYPES,
   TRANSFER_COOLDOWN_MS,
   type CourseAdvancedContent,
   type TransferEvaluation,
@@ -254,7 +255,10 @@ async function collectAdvancedContent(db: Db, courseId: string): Promise<CourseA
       },
     }),
     db.question.count({ where: { ...questionWhere, type: "CHART" } }),
-    db.question.count({ where: { ...questionWhere, type: "CLASSIFICATION" } }),
+    // ORDERING shares FEATURES.INTERACTIVE_CLASSIFICATION with CLASSIFICATION (D-254 / D-265).
+    db.question.count({
+      where: { ...questionWhere, type: { in: [...INTERACTIVE_CLASSIFICATION_TYPES] } },
+    }),
     db.question.count({ where: { ...questionWhere, type: "GROUP" } }),
     db.quiz.count({
       where: {

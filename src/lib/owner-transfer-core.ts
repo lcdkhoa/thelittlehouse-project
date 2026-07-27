@@ -52,10 +52,19 @@ export interface TransferEvaluation {
   effects: TransferEffectCode[];
 }
 
+/**
+ * Question types gated by FEATURES.INTERACTIVE_CLASSIFICATION.
+ * ORDERING reuses that key (D-254) — transfer must warn on it the same way as
+ * CLASSIFICATION, or a free recipient inherits editable-looking content they
+ * cannot save (C-10b / D-265).
+ */
+export const INTERACTIVE_CLASSIFICATION_TYPES = ["CLASSIFICATION", "ORDERING"] as const;
+
 /** Which advanced authoring capabilities a course's saved content already uses. */
 export interface CourseAdvancedContent {
   quizMedia: boolean;
   interactiveChart: boolean;
+  /** True when the course has CLASSIFICATION and/or ORDERING questions. */
   interactiveClassification: boolean;
   questionGroups: boolean;
   quizRandomPool: boolean;
