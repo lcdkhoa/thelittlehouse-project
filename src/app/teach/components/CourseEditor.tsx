@@ -1048,41 +1048,6 @@ export default function CourseEditor({
           </Box>
         </DrawerSection>
 
-        {/* Visibility */}
-        <DrawerSection title={t("teach.course.sectionVisibility")}>
-          <FieldLabel
-            label={t("teach.visibility.choose")}
-            hint={t("teach.fields.tips.visibility")}
-          />
-          <Box sx={meta.visibility !== course.visibility ? dirtyContainerSx : undefined}>
-            <VisibilitySelector
-              value={meta.visibility}
-              onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
-              disabled={!isOwner}
-            />
-          </Box>
-          {meta.visibility === "PRIVATE" && isOwner ? (
-            <Box sx={{ mt: 2 }}>
-              <InvitesManager courseId={course.id} />
-            </Box>
-          ) : null}
-          {isOwner ? (
-            <Box sx={{ mt: 2 }}>
-              <Button variant="outlined" onClick={() => setShareOpen(true)}>
-                {t("teach.share.button")}
-              </Button>
-              <ShareCourseDialog
-                open={shareOpen}
-                onClose={() => setShareOpen(false)}
-                courseId={course.id}
-                courseSlug={course.slug}
-                courseTitle={course.title}
-                initialShareToken={initialShareToken ?? null}
-              />
-            </Box>
-          ) : null}
-        </DrawerSection>
-
         {/* Series (chuyên đề) membership — owner-only (D-147) */}
         {isOwner ? (
           <DrawerSection title={t("teach.series.title")}>
@@ -1144,6 +1109,48 @@ export default function CourseEditor({
             />
           </Box>
         </DrawerSection>
+
+        {/* Visibility — access control sits with ownership (D-264) */}
+        <DrawerSection title={t("teach.course.sectionVisibility")}>
+          <FieldLabel
+            label={t("teach.visibility.choose")}
+            hint={t("teach.fields.tips.visibility")}
+          />
+          <Box sx={meta.visibility !== course.visibility ? dirtyContainerSx : undefined}>
+            <VisibilitySelector
+              value={meta.visibility}
+              onChange={(v) => setMeta((m) => ({ ...m, visibility: v }))}
+              disabled={!isOwner}
+            />
+          </Box>
+          {meta.visibility === "PRIVATE" && isOwner ? (
+            <Box sx={{ mt: 2 }}>
+              <InvitesManager courseId={course.id} />
+            </Box>
+          ) : null}
+          {isOwner ? (
+            <Box sx={{ mt: 2 }}>
+              <Button variant="outlined" onClick={() => setShareOpen(true)}>
+                {t("teach.share.button")}
+              </Button>
+              <ShareCourseDialog
+                open={shareOpen}
+                onClose={() => setShareOpen(false)}
+                courseId={course.id}
+                courseSlug={course.slug}
+                courseTitle={course.title}
+                initialShareToken={initialShareToken ?? null}
+              />
+            </Box>
+          ) : null}
+        </DrawerSection>
+
+        {/* Ownership handover — course-level setting, not classroom ops (D-264) */}
+        {isOwner ? (
+          <DrawerSection title={t("teach.classroom.ownerTransfer.title")}>
+            <OwnerTransferPanel courseId={course.id} isOwner={isOwner} />
+          </DrawerSection>
+        ) : null}
       </ModernFormDrawer>
 
       {/* ── Certificate settings drawer ── */}
@@ -1237,22 +1244,7 @@ export default function CourseEditor({
 
         <Box sx={{ mt: 2 }}>
           {classroomTab === 0 && <AnnouncementsManager courseId={course.id} />}
-          {classroomTab === 1 && (
-            <Stack spacing={3}>
-              <CoTeachersManager courseId={course.id} isOwner={isOwner} />
-              {isOwner ? (
-                <>
-                  <Divider />
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 1 }}>
-                      {t("teach.classroom.ownerTransfer.title")}
-                    </Typography>
-                    <OwnerTransferPanel courseId={course.id} isOwner={isOwner} />
-                  </Box>
-                </>
-              ) : null}
-            </Stack>
-          )}
+          {classroomTab === 1 && <CoTeachersManager courseId={course.id} isOwner={isOwner} />}
           {classroomTab === 2 && <LiveSessionsPanel courseId={course.id} isTeacher={true} />}
         </Box>
       </ModernFormDrawer>

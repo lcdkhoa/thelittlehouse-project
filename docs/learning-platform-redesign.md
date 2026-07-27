@@ -155,7 +155,8 @@ and the 2026-07-02 audit remediation (D-116).
 
 Beyond the numbered phases, the platform also ships **course ownership transfer** (owner-only, two-step
 invite → accept, D-263): the recipient's account quotas hard-block the handover while per-course capacity
-only warns, and the whole handover commits in one transaction. Spec:
+only warns, and the whole handover commits in one transaction. The invite UI lives in the course
+**Settings** drawer (D-264), not Classroom. Spec:
 `docs/superpowers/specs/2026-07-26-owner-transfer-design.md`.
 
 > **Phases 1–13 and 15 are complete.** Phase 14 (AI-assisted authoring, D-135) is specced and

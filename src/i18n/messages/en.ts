@@ -1565,7 +1565,7 @@ export const en: Messages = {
       studentsCount: "{n} learners",
       updatedOn: "Updated {date}",
       preview: "Preview as learner",
-      info: "Course details",
+      info: "Course settings",
       settings: "Settings",
       publish: "Publish",
       published: "Published",

@@ -446,11 +446,11 @@ owner cũ; `createCourseAnnouncement` cho học viên nếu `visibility !== "DRA
 ## 9. Giao diện
 
 **Panel gửi — `src/app/teach/components/classroom/OwnerTransferPanel.tsx`**, mount trong
-`CourseEditor` ở tab Classroom, ngay dưới `CoTeachersManager`, **owner-only** (dùng đúng cờ `isOwner`
-sẵn có ở `src/app/teach/components/CourseEditor.tsx:358`). Nội dung: ô email → gọi preview → hiện
-blockers (đỏ, chặn nút gửi) và warnings (vàng) và effects (trung tính) → radio "Ở lại làm trợ giảng" /
-"Rời hẳn khỏi khóa" → ô ghi chú → nút gửi mở hộp xác nhận. Khi đã có PENDING: hiện người nhận + thời
-điểm hết hạn + nút huỷ, ẩn form.
+drawer **Cài đặt khóa học** của `CourseEditor` (sau section giao diện), **owner-only** (dùng đúng
+cờ `isOwner` sẵn có). Không đặt trong tab Classroom — chuyển quyền là cài đặt cấp khóa, không phải
+vận hành lớp (D-264). Nội dung: ô email → gọi preview → hiện blockers (đỏ, chặn nút gửi) và warnings
+(vàng) và effects (trung tính) → radio "Ở lại làm trợ giảng" / "Rời hẳn khỏi khóa" → ô ghi chú → nút
+gửi mở hộp xác nhận. Khi đã có PENDING: hiện người nhận + thời điểm hết hạn + nút huỷ, ẩn form.
 
 Dùng đúng bộ primitive mà `CoTeachersManager` đang dùng, không thêm cái mới: `ModernTextField`,
 `ModernButton`, `ModernAlert`, `ModernChip`, và `ModernDialog` **kèm prop `footer`** cho hộp xác nhận

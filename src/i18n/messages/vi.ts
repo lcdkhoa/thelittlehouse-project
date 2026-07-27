@@ -1552,7 +1552,7 @@ export const vi = {
       studentsCount: "{n} học sinh",
       updatedOn: "Cập nhật vào {date}",
       preview: "Xem thử với góc nhìn học sinh",
-      info: "Chi tiết khóa học",
+      info: "Cài đặt cho khóa học",
       settings: "Cài đặt",
       publish: "Xuất bản",
       published: "Đã xuất bản",
