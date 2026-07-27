@@ -254,18 +254,22 @@ describe("AssignmentConfigPanel — branch coverage", () => {
     });
   });
 
-  it("clears a previously-set due date via the picker's Clear action", async () => {
-    const u = userEvent.setup();
-    renderPanel();
-    await screen.findByText("Assignment settings");
+  it(
+    "clears a previously-set due date via the picker's Clear action",
+    async () => {
+      const u = userEvent.setup();
+      renderPanel();
+      await screen.findByText("Assignment settings");
 
-    await u.click(screen.getByRole("button", { name: /pick date & time/i }));
-    await u.click(await screen.findByRole("button", { name: "Now" }));
-    // Still the same popover session — click Clear directly (no re-open needed).
-    await u.click(screen.getByRole("button", { name: "Clear" }));
-    await u.click(screen.getByRole("button", { name: "Done" }));
-    expect(await screen.findByText("Pick date & time")).toBeInTheDocument();
-  });
+      await u.click(screen.getByRole("button", { name: /pick date & time/i }));
+      await u.click(await screen.findByRole("button", { name: "Now" }));
+      // Still the same popover session — click Clear directly (no re-open needed).
+      await u.click(screen.getByRole("button", { name: "Clear" }));
+      await u.click(screen.getByRole("button", { name: "Done" }));
+      expect(await screen.findByText("Pick date & time")).toBeInTheDocument();
+    },
+    60_000,
+  );
 
   // ── rubric switch off ────────────────────────────────────────────────────
 

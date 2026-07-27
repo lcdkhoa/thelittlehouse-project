@@ -4,6 +4,9 @@ import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
+import {
+  ensureStarterQuestion,
+} from "./quizEditorTestUtils";
 
 /**
  * Branch coverage for QuizEditor's always-visible per-quiz controls: explanation
@@ -57,7 +60,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("QuizEditor — explanation field", () => {
   it("edits the question explanation", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const explanation = screen.getByLabelText(/explanation/i);
     fireEvent.change(explanation, { target: { value: "Because 2+2=4" } });
     expect(explanation).toHaveValue("Because 2+2=4");
@@ -67,7 +70,7 @@ describe("QuizEditor — explanation field", () => {
 describe("QuizEditor — passing score", () => {
   it("edits the passing score", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const score = screen.getByRole("spinbutton", { name: /passing score/i });
     fireEvent.change(score, { target: { value: "60" } });
     expect(score).toHaveValue(60);
@@ -77,7 +80,7 @@ describe("QuizEditor — passing score", () => {
 describe("QuizEditor — exam shuffle switches", () => {
   it("toggles shuffle-question and shuffle-option order", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const shuffleQ = screen.getByRole("switch", { name: /shuffle question order/i });
     const shuffleO = screen.getByRole("switch", { name: /shuffle option order/i });
     fireEvent.click(shuffleQ);
@@ -92,7 +95,7 @@ describe("QuizEditor — exam shuffle switches", () => {
 describe("QuizEditor — mark a choice correct", () => {
   it("selects the correct option via its radio", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const radios = screen.getAllByRole("radio");
     // The first question's options each expose a "correct" radio; pick the second.
     fireEvent.click(radios[1]);

@@ -130,7 +130,7 @@ describe("CourseEditor — metadata save (multi-field)", () => {
     // keeps this fast enough to never time out under full-suite load.
     renderEditor(courseFixture({ ownerId: null, excerpt: "old ex", description: "old desc" }));
     await user.click(screen.getByRole("button", { name: "Settings" }));
-    await screen.findByRole("heading", { name: "Course details" });
+    await screen.findByRole("heading", { name: "Course settings" });
 
     fireEvent.change(screen.getByDisplayValue("old ex"), { target: { value: "A quick summary" } });
     fireEvent.change(screen.getByDisplayValue("old desc"), {
@@ -157,7 +157,7 @@ describe("CourseEditor — metadata save (multi-field)", () => {
     const user = userEvent.setup();
     renderEditor(courseFixture({ ownerId: null }));
     await user.click(screen.getByRole("button", { name: "Settings" }));
-    const drawer = await screen.findByRole("heading", { name: "Course details" });
+    const drawer = await screen.findByRole("heading", { name: "Course settings" });
     const panel = drawer.closest("[role='dialog']") as HTMLElement;
 
     fireEvent.click(within(panel).getByRole("button", { name: "Add outcome" }));

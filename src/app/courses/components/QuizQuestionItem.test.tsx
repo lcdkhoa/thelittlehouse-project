@@ -201,6 +201,7 @@ describe("QuizQuestionItem — pure helpers", () => {
     expect(out).toEqual({
       blankCount: 0,
       mathBlanks: [],
+      blankOptions: [],
       lefts: [],
       rights: [],
       leftsMedia: [],

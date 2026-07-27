@@ -4,7 +4,7 @@ import { fireEvent, renderWithProviders, screen, userEvent, waitFor } from "../.
 import MediaSourceDialog from "./MediaSourceDialog";
 
 // The library picker fetches its own list on mount — stub it to a plain button
-// so the "Your uploads" tab renders without a network call.
+// so the "From library" tab renders without a network call.
 vi.mock("./MediaLibraryPicker", () => ({
   default: ({ onPick }: { onPick: (v: unknown) => void }) => (
     <button
@@ -132,6 +132,7 @@ describe("MediaSourceDialog encoding poll (D-199)", () => {
       url: "https://vz-x.b-cdn.net/g/playlist.m3u8",
       bunnyVideoId: "g",
       durationSec: 250,
+      assetId: null,
     });
     expect(onClose).toHaveBeenCalled();
   });
@@ -231,7 +232,7 @@ describe("MediaSourceDialog library tab (D-195, video only)", () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();
     renderDialog({ onSelect, onClose });
-    fireEvent.click(screen.getByRole("button", { name: "Your uploads" }));
+    fireEvent.click(screen.getByRole("button", { name: "From library" }));
     fireEvent.click(screen.getByRole("button", { name: "pick-library-video" }));
 
     expect(onSelect).toHaveBeenCalledWith({
@@ -242,9 +243,9 @@ describe("MediaSourceDialog library tab (D-195, video only)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("audio has no library tab", () => {
+  it("audio also exposes the library tab (D-246)", () => {
     renderDialog({ mediaType: "audio" });
-    expect(screen.queryByRole("button", { name: "Your uploads" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "From library" })).toBeInTheDocument();
   });
 });
 
@@ -305,9 +306,7 @@ describe("MediaSourceDialog audio upload (D-192)", () => {
       target: { files: [new File(["x"], "a.mp3", { type: "audio/mpeg" })] },
     });
 
-    await waitFor(() =>
-      expect(screen.getByText("Couldn't upload the audio. Please try again.")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText("Upload failed")).toBeInTheDocument());
     // The dialog is usable again, not stuck in a busy state.
     expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
   });
@@ -380,6 +379,7 @@ describe("MediaSourceDialog encoding poll — extra branches", () => {
       url: "https://vz-x.b-cdn.net/g/playlist.m3u8",
       bunnyVideoId: "g",
       durationSec: null,
+      assetId: null,
     });
   });
 
@@ -482,9 +482,7 @@ describe("MediaSourceDialog — error fallback text when the server omits `error
     fireEvent.change(input, {
       target: { files: [new File(["x"], "a.mp3", { type: "audio/mpeg" })] },
     });
-    await waitFor(() =>
-      expect(screen.getByText("Couldn't upload the audio. Please try again.")).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(screen.getByText("Upload failed")).toBeInTheDocument());
   });
 });
 

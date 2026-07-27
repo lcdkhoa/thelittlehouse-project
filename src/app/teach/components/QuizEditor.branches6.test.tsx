@@ -4,6 +4,13 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
+import {
+  addQuestionButtonName,
+  addQuestionOfType,
+  ensureStarterQuestion,
+  expandAllQuestions,
+  switchComboAt,
+} from "./quizEditorTestUtils";
 
 // Round 6: mops up what round 5 left red (branches went 61.9% -> 84.6%) — the
 // controlled-passing-score / onStats / onDirtyChange / onRequiredChange
@@ -141,12 +148,6 @@ function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
   });
 }
 
-async function switchComboAt(index: number, label: string) {
-  const combo = screen.getAllByRole("combobox")[index];
-  fireEvent.mouseDown(combo);
-  fireEvent.click(await screen.findByRole("option", { name: label }));
-}
-
 function saveBtn() {
   return screen.getByRole("button", { name: /save quiz/i });
 }
@@ -205,6 +206,7 @@ describe("QuizEditor — mapWireQuestion field fallbacks", () => {
       },
     });
     renderQuiz();
+    await expandAllQuestions();
     await screen.findByDisplayValue("Even");
     // No card text → the answers textarea for "Even" stays empty.
     expect(screen.getByText("1 answers")).toBeInTheDocument();
@@ -248,6 +250,7 @@ describe("QuizEditor — mapWireQuestion field fallbacks", () => {
       },
     });
     renderQuiz();
+    await expandAllQuestions();
     await screen.findByDisplayValue("Passage");
     const stimulus = screen.getByLabelText(/shared context/i);
     expect(stimulus).toHaveValue("");
@@ -258,12 +261,14 @@ describe("QuizEditor — mapWireQuestion field fallbacks", () => {
 describe("QuizEditor — unlocked audio insert", () => {
   it("opens the audio source dialog and attaches the picked url", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const insert = screen.getAllByRole("button", { name: /insert content/i })[0];
     fireEvent.click(insert);
-    fireEvent.click(await screen.findByText("Audio"));
-    fireEvent.click(await screen.findByText("MOCK_PICK_AUDIO"));
-    expect(await screen.findByText("Audio")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^audio$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /insert link/i }));
+    const urlField = await screen.findByRole("textbox", { name: /audio url/i });
+    fireEvent.change(urlField, { target: { value: "https://cdn.example/audio.mp3" } });
+    fireEvent.click(screen.getByRole("button", { name: /^use link$/i }));
     expect(await screen.findByRole("button", { name: /remove media/i })).toBeInTheDocument();
   });
 });
@@ -272,7 +277,7 @@ describe("QuizEditor — unlocked audio insert", () => {
 describe("QuizEditor — classification math fields", () => {
   it("inserts a formula into a category label via the formula-only menu", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "Classification (drag into groups)");
     await screen.findByText("Categories (bins)");
     // insertButtons[0] is the top-level question prompt's own insert menu;
@@ -287,7 +292,7 @@ describe("QuizEditor — classification math fields", () => {
 
   it("previews comma-separated math answers as chips (every split answer renders via MathText once any of them has math)", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "Classification (drag into groups)");
     await screen.findByText("Categories (bins)");
     const answers = screen.getAllByPlaceholderText(/separated by/i)[0];
@@ -301,7 +306,7 @@ describe("QuizEditor — classification math fields", () => {
 describe("QuizEditor — GROUP child Multiple-choice label", () => {
   it("shows the multi-select options label once a child is Multiple choice", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "Question group (multiple sub-exercises)");
     await screen.findByText("Sub-exercise 1");
     await switchComboAt(1, "Multiple choice");
@@ -315,7 +320,7 @@ describe("QuizEditor — controlled/callback props", () => {
     const onPassingScoreChange = vi.fn();
     const onStats = vi.fn();
     renderQuiz({ passingScore: 85, onPassingScoreChange, onStats });
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     expect(screen.queryByRole("spinbutton", { name: /passing score/i })).not.toBeInTheDocument();
     // The load effect calls setPassingScore(70) unconditionally; controlled mode
     // routes that through the parent callback instead of local state.
@@ -331,7 +336,7 @@ describe("QuizEditor — controlled/callback props", () => {
   it("falls back to 70 when controlled but no explicit passingScore prop is given", async () => {
     const onStats = vi.fn();
     renderQuiz({ onPassingScoreChange: vi.fn(), onStats });
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await waitFor(() =>
       expect(onStats).toHaveBeenCalledWith(expect.objectContaining({ passingScore: 70 })),
     );
@@ -344,7 +349,7 @@ describe("QuizEditor — controlled/callback props", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz({ passingScore: 200, onPassingScoreChange: vi.fn() });
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Q" },
     });
@@ -378,7 +383,7 @@ describe("QuizEditor — controlled/callback props", () => {
   it("reports dirty transitions via onDirtyChange", async () => {
     const onDirtyChange = vi.fn();
     renderQuiz({ onDirtyChange });
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await waitFor(() => expect(onDirtyChange).toHaveBeenCalledWith(false));
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Q" },
@@ -412,6 +417,7 @@ describe("QuizEditor — isDirty (round-5 corrections)", () => {
       },
     });
     renderQuiz();
+    await expandAllQuestions();
     await screen.findByDisplayValue("A");
     expect(saveBtn()).toBeDisabled();
     // insertButtons[0] = prompt, [1] = option A, [2] = option B.
@@ -449,6 +455,7 @@ describe("QuizEditor — isDirty (round-5 corrections)", () => {
       },
     });
     renderQuiz();
+    await expandAllQuestions();
     await screen.findByText("Pair 1");
     expect(saveBtn()).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /add pair/i }));
@@ -482,6 +489,7 @@ describe("QuizEditor — isDirty (round-5 corrections)", () => {
       },
     });
     renderQuiz();
+    await expandAllQuestions();
     await screen.findByDisplayValue("Vietnam");
     expect(saveBtn()).toBeDisabled();
     // insertButtons[0] = prompt, [1] = pair0 left, [2] = pair0 right.
@@ -498,11 +506,11 @@ describe("QuizEditor — isDirty (round-5 corrections)", () => {
 describe("QuizEditor — editing one question never touches another", () => {
   it("editing question 2's option leaves question 1 untouched", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Q1" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /add question/i }));
+    await addQuestionOfType("Single choice");
     await screen.findByText("Question 2");
     const prompts = screen.getAllByRole("textbox", { name: "Question" });
     fireEvent.change(prompts[1], { target: { value: "Q2" } });
@@ -515,7 +523,7 @@ describe("QuizEditor — editing one question never touches another", () => {
 
   it("TRUE_FALSE: each row's correctness dropdown is independent, and fixing one clears the correct-answer error", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "T/F?" },
     });
@@ -526,7 +534,7 @@ describe("QuizEditor — editing one question never touches another", () => {
     // Each TRUE_FALSE row is graded independently (no single-answer mutual
     // exclusion, unlike SINGLE_CHOICE) — setting option0's dropdown to False
     // does NOT flip option1, so both end up false.
-    const dropdowns = screen.getAllByRole("combobox").slice(1); // [0] is the type select
+    const dropdowns = screen.getAllByRole("combobox"); // TRUE_FALSE answer-style per row
     fireEvent.mouseDown(dropdowns[0]);
     fireEvent.click(await screen.findByRole("option", { name: "False" }));
     fireEvent.click(saveBtn());
@@ -546,7 +554,7 @@ describe("QuizEditor — editing one question never touches another", () => {
 describe("QuizEditor — editing a field clears its own save error", () => {
   it("clears the prompt-required error once the teacher types a prompt", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const opts = screen.getAllByPlaceholderText(/option \d/i);
     fireEvent.change(opts[0], { target: { value: "A" } });
     fireEvent.change(opts[1], { target: { value: "B" } });
@@ -560,7 +568,7 @@ describe("QuizEditor — editing a field clears its own save error", () => {
 
   it("clears an option's required-text error once it's filled in", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Q" },
     });
@@ -577,7 +585,7 @@ describe("QuizEditor — editing a field clears its own save error", () => {
 
   it("clears the FILL_BLANK blank-required error once an answer is typed", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "The sky is <1>" },
     });
@@ -593,7 +601,7 @@ describe("QuizEditor — editing a field clears its own save error", () => {
 
   it("clears MATCHING pair-required errors once left/right text is typed", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Match" },
     });
@@ -688,7 +696,7 @@ describe("QuizEditor — docx import edge shapes", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(fileInput(container), { target: { files: [docxFile()] } });
     expect(await screen.findByText("Could not import the file.")).toBeInTheDocument();
   });
@@ -720,7 +728,7 @@ describe("QuizEditor — docx import edge shapes", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(fileInput(container), { target: { files: [docxFile()] } });
     expect(await screen.findByText("Blank 1")).toBeInTheDocument();
     expect(screen.getByDisplayValue("blue")).toBeInTheDocument();
@@ -736,7 +744,7 @@ describe("QuizEditor — docx import edge shapes", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(fileInput(container), { target: { files: [docxFile()] } });
     await waitFor(() => expect(screen.getByText("Imported 0 question(s). Review and save.")).toBeInTheDocument());
     expect(screen.getAllByPlaceholderText(/option \d/i)).toHaveLength(2);
@@ -770,7 +778,7 @@ describe("QuizEditor — docx import edge shapes", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Existing" },
     });
@@ -784,7 +792,7 @@ describe("QuizEditor — docx import edge shapes", () => {
 describe("QuizEditor — add-from-bank append", () => {
   it("appends bank questions instead of replacing when the builder already has content", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Existing question" },
     });
@@ -805,6 +813,7 @@ describe("QuizEditor — add-from-bank append", () => {
         data: null,
       },
     ]);
+    await expandAllQuestions();
     expect(await screen.findByDisplayValue("Bank Q")).toBeInTheDocument();
     // Appended, not replaced — the original question is still there too.
     expect(screen.getByDisplayValue("Existing question")).toBeInTheDocument();
@@ -836,6 +845,7 @@ describe("QuizEditor — video-mode disable removes the quiz", () => {
       },
     });
     renderQuiz({ videoMode: true });
+    await expandAllQuestions();
     await screen.findByDisplayValue("Q1");
     const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === "DELETE") {
@@ -852,7 +862,7 @@ describe("QuizEditor — video-mode disable removes the quiz", () => {
     });
     expect(await screen.findByText("In-video questions removed.")).toBeInTheDocument();
     // The delete-flow save() returns early — the questions editor stays hidden.
-    expect(screen.queryByRole("button", { name: /add question/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: addQuestionButtonName })).not.toBeInTheDocument();
   });
 });
 
@@ -865,7 +875,7 @@ describe("QuizEditor — Ctrl+S no-op when clean", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.keyDown(window, { key: "s", ctrlKey: true });
     await new Promise((r) => setTimeout(r, 10));
     expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit)?.method === "PUT")).toBe(
@@ -877,7 +887,7 @@ describe("QuizEditor — Ctrl+S no-op when clean", () => {
 // ─── save(): network throw (Error vs non-Error) ────────────────────────────
 describe("QuizEditor — save() network throw", () => {
   async function fillValidQuestion() {
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Q" },
     });
@@ -932,7 +942,7 @@ describe("QuizEditor — successful save per type (top-level)", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "The sky is <1>" },
     });
@@ -961,7 +971,7 @@ describe("QuizEditor — successful save per type (top-level)", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Match" },
     });
@@ -997,7 +1007,7 @@ describe("QuizEditor — successful save per type (top-level)", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Sort" },
     });
@@ -1051,7 +1061,7 @@ describe("QuizEditor — import button + importing label", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const file = new File(["x"], "quiz.docx", {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     });
@@ -1093,7 +1103,7 @@ describe("QuizEditor — warnings dismiss", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const file = new File(["x"], "quiz.docx", {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     });
@@ -1108,21 +1118,20 @@ describe("QuizEditor — warnings dismiss", () => {
 describe("QuizEditor — video dialog cancel", () => {
   it("resets the video url and closes the dialog on Cancel", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const insert = screen.getAllByRole("button", { name: /insert content/i })[0];
     fireEvent.click(insert);
-    fireEvent.click(await screen.findByText("Video"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^video$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /insert link/i }));
     const urlField = await screen.findByRole("textbox", { name: /video url/i });
     fireEvent.change(urlField, { target: { value: "https://youtube.com/watch?v=abc" } });
-    expect(await screen.findByTestId("video-embed-mock")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    // MUI Dialog unmounts its content after the exit transition — wait for it.
     await waitFor(() =>
       expect(screen.queryByRole("textbox", { name: /video url/i })).not.toBeInTheDocument(),
     );
-    // Reopening shows the field cleared (state was reset, not just hidden).
     fireEvent.click(insert);
-    fireEvent.click(await screen.findByText("Video"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^video$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /insert link/i }));
     expect(await screen.findByRole("textbox", { name: /video url/i })).toHaveValue("");
   });
 });

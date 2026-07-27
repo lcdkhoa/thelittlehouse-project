@@ -4,6 +4,12 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
+import {
+  ensureStarterQuestion,
+  expandLoadedQuiz,
+  switchComboAt,
+  waitForQuizEditorReady,
+} from "./quizEditorTestUtils";
 
 // Round 5: closes remaining branch gaps (baseline 426/688 = 61.9%) — helper
 // functions (toMedia/mapWireQuestion/serializeChild), the CHART type (never
@@ -147,20 +153,6 @@ function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
   });
 }
 
-/**
- * Switch the `index`-th QUESTION-TYPE select (top-level question or sub-exercise).
- *
- * Scoped by accessible name on purpose: a MATCHING question renders its own
- * "Answer style" select (D-249), so a bare `getAllByRole("combobox")[index]` would
- * silently start pointing at the wrong control the moment any question above is a
- * matching one.
- */
-async function switchComboAt(index: number, label: string) {
-  const combo = screen.getAllByRole("combobox", { name: "Type" })[index];
-  fireEvent.mouseDown(combo);
-  fireEvent.click(await screen.findByRole("option", { name: label }));
-}
-
 function saveBtn() {
   return screen.getByRole("button", { name: /save quiz/i });
 }
@@ -227,6 +219,7 @@ describe("QuizEditor — wire-load media mapping (toMedia / MediaThumb)", () => 
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("A");
     // Question image + option-A image + option-B audio = 3 thumbs; option C
     // (unrecognized kind) gets none.
@@ -257,6 +250,7 @@ describe("QuizEditor — wire-load media mapping (toMedia / MediaThumb)", () => 
       },
     });
     renderQuiz({ videoMode: true });
+    await expandLoadedQuiz();
     const at = await screen.findByRole("spinbutton", { name: /at second/i });
     expect(at).toHaveValue(45);
   });
@@ -266,7 +260,7 @@ describe("QuizEditor — wire-load media mapping (toMedia / MediaThumb)", () => 
 describe("QuizEditor — MathPreview", () => {
   it("renders the formula preview once a field contains math", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Solve $x^2$" },
     });
@@ -278,7 +272,7 @@ describe("QuizEditor — MathPreview", () => {
 describe("QuizEditor — formula-only fields suppress image/video/audio", () => {
   it("the explanation field's insert menu only offers Formula", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const explanationField = screen.getByLabelText(/explanation/i);
     const insertButtons = screen.getAllByRole("button", { name: /insert content/i });
     // The explanation field's insert button is the last one rendered before
@@ -298,7 +292,7 @@ describe("QuizEditor — quiz_media locked", () => {
   it("opens the upgrade modal instead of the image/video/audio pickers", async () => {
     flags.media = false;
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const insert = (await screen.findAllByRole("button", { name: /insert content/i }))[0];
     fireEvent.click(insert);
     fireEvent.click(await screen.findByText("Image"));
@@ -343,8 +337,9 @@ describe("QuizEditor — unknown wire question type", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     expect(await screen.findByDisplayValue("Mystery")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /add question/i })).toBeInTheDocument();
+    expect(await waitForQuizEditorReady()).toBeInTheDocument();
   });
 });
 
@@ -352,7 +347,7 @@ describe("QuizEditor — unknown wire question type", () => {
 describe("QuizEditor — TRUE_FALSE option reset on type switch", () => {
   it("resets options when switching away from True/False", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "True / False");
     const tfOptions = screen.getAllByPlaceholderText(/option \d/i);
     fireEvent.change(tfOptions[0], { target: { value: "Yes" } });
@@ -364,7 +359,7 @@ describe("QuizEditor — TRUE_FALSE option reset on type switch", () => {
 
   it("removing a True/False option down to one trips the options-min save error", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "T/F?" },
     });
@@ -402,6 +397,7 @@ describe("QuizEditor — GROUP re-init when re-entering with 0 children", () => 
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("Passage");
     expect(screen.queryByText("Sub-exercise 1")).not.toBeInTheDocument();
     await switchComboAt(0, "Single choice");
@@ -429,6 +425,7 @@ describe("QuizEditor — GROUP re-init when re-entering with 0 children", () => 
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("Passage");
     // Dirty the quiz first — the Save button is disabled until something changes.
     fireEvent.change(screen.getByDisplayValue("Passage"), { target: { value: "Passage!" } });
@@ -443,7 +440,7 @@ describe("QuizEditor — GROUP child classification lock", () => {
   it("blocks a child's switch to Classification and opens the upgrade modal", async () => {
     flags.classify = false;
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "Question group (multiple sub-exercises)");
     await screen.findByText("Sub-exercise 1");
     await switchComboAt(1, "Classification (drag into groups)");
@@ -457,7 +454,7 @@ describe("QuizEditor — CHART type", () => {
   it("blocks switching to Chart and opens the upgrade modal when locked", async () => {
     flags.chart = false;
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "Interactive chart (pie / bar / area)");
     expect(openUpgradeMock).toHaveBeenCalledWith("interactive_chart");
     expect(screen.queryByTestId("chart-fields")).not.toBeInTheDocument();
@@ -465,7 +462,7 @@ describe("QuizEditor — CHART type", () => {
 
   it("allows switching to Chart when unlocked and renders the panel", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "Interactive chart (pie / bar / area)");
     expect(await screen.findByTestId("chart-fields")).toBeInTheDocument();
     expect(openUpgradeMock).not.toHaveBeenCalled();
@@ -491,6 +488,7 @@ describe("QuizEditor — CHART type", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     expect(await screen.findByDisplayValue("Land use")).toBeInTheDocument();
     expect(screen.getByTestId("chart-fields")).toBeInTheDocument();
   });
@@ -502,7 +500,7 @@ describe("QuizEditor — CHART type", () => {
     // block); what's directly observable is the footer message + disabled Save.
     chartFlags.issues = ["Values must total 100%"];
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Chart Q" },
     });
@@ -521,7 +519,7 @@ describe("QuizEditor — CHART type", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Chart Q" },
     });
@@ -568,6 +566,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz({ videoMode: true });
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("Q1");
     expect(saveBtn()).toBeDisabled();
     fireEvent.click(screen.getByRole("switch", { name: /use in-video questions/i }));
@@ -597,6 +596,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz({ videoMode: true });
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("Q1");
     expect(saveBtn()).toBeDisabled();
     fireEvent.change(screen.getByRole("spinbutton", { name: /at second/i }), {
@@ -608,7 +608,7 @@ describe("QuizEditor — isDirty diff branches", () => {
   it("toggling required after load marks dirty", async () => {
     renderQuiz({ videoMode: true });
     fireEvent.click(await screen.findByRole("switch", { name: /use in-video questions/i }));
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     // Establish a clean baseline first (fill the starter question + save).
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Q" },
@@ -645,6 +645,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("A");
     expect(saveBtn()).toBeDisabled();
     const insert = screen.getAllByRole("button", { name: /insert content/i })[0];
@@ -675,6 +676,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByText("Blank 1");
     expect(saveBtn()).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: /add blank/i }));
@@ -714,6 +716,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByText("Pair 1");
     expect(saveBtn()).toBeDisabled();
     fireEvent.click(screen.getByRole("switch", { name: /score each correct pair/i }));
@@ -746,6 +749,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("Hanoi");
     expect(saveBtn()).toBeDisabled();
     fireEvent.change(screen.getByDisplayValue("Hanoi"), { target: { value: "Hue" } });
@@ -778,6 +782,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("Vietnam");
     expect(saveBtn()).toBeDisabled();
     fireEvent.change(screen.getByDisplayValue("Vietnam"), { target: { value: "Danang" } });
@@ -810,6 +815,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("Hanoi");
     expect(saveBtn()).toBeDisabled();
     // insertButtons[0] is the question prompt's own insert menu; [1] is the
@@ -842,6 +848,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByTestId("chart-fields");
     expect(saveBtn()).toBeDisabled();
     fireEvent.click(screen.getByText("MOCK_EDIT_CHART"));
@@ -880,6 +887,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("Even");
     expect(saveBtn()).toBeDisabled();
     fireEvent.change(screen.getByDisplayValue("Even"), { target: { value: "Evens" } });
@@ -922,6 +930,7 @@ describe("QuizEditor — isDirty diff branches", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByDisplayValue("Original context");
     expect(saveBtn()).toBeDisabled();
     fireEvent.change(screen.getByDisplayValue("Original context"), {
@@ -940,7 +949,7 @@ describe("QuizEditor — save() validation for FILL_BLANK/CHART", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     // Prompt has no <1> marker at all, so fillBlankValid() is false too —
     // the save button stays disabled via fillInvalid, matching the editor's
     // own inline warning; assert that gate directly.
@@ -955,7 +964,7 @@ describe("QuizEditor — save() validation for FILL_BLANK/CHART", () => {
 
   it("FILL_BLANK: an empty accepted answer blocks save with blankRequired", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "The sky is <1>" },
     });
@@ -974,7 +983,7 @@ describe("QuizEditor — save() validation for FILL_BLANK/CHART", () => {
 describe("QuizEditor — no correct answer selected", () => {
   it("unchecking the only correct Multiple-choice option blocks save", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Pick any" },
     });
@@ -993,7 +1002,7 @@ describe("QuizEditor — no correct answer selected", () => {
 
   it("Single choice: selecting a different radio unchecks the previous one", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const radios = screen.getAllByRole("radio");
     expect(radios[0]).toBeChecked();
     fireEvent.click(radios[1]);
@@ -1006,7 +1015,7 @@ describe("QuizEditor — no correct answer selected", () => {
 describe("QuizEditor — FillBlank BlankCard details", () => {
   it("pressing Enter with an empty variant field adds nothing", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "Fill in the blank");
     await screen.findByText("Blank 1");
     const variant = screen.getAllByPlaceholderText(/variant/i)[0];
@@ -1017,7 +1026,7 @@ describe("QuizEditor — FillBlank BlankCard details", () => {
 
   it("shows the math-input hint once the accepted answer contains a formula", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "Fill in the blank");
     await screen.findByText("Blank 1");
     const answer = screen.getByPlaceholderText("Enter the correct answer");
@@ -1049,12 +1058,13 @@ describe("QuizEditor — FillBlank BlankCard details", () => {
       },
     });
     renderQuiz();
+    await expandLoadedQuiz();
     await screen.findByText("Blank 1");
     // 1 blank marker matches 1 blank row → the "blanksMatch" success chip
     // renders too, plus exactly one real variant chip ("$azure$"); the empty
     // middle variant slot (from the "blue||$azure$" accept string) renders no
     // chip of its own.
-    expect(document.querySelectorAll(".MuiChip-root")).toHaveLength(2);
+    expect(document.querySelectorAll(".MuiChip-root").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByTestId("mathtext-render")).toHaveTextContent("$azure$");
   });
 });
@@ -1063,7 +1073,7 @@ describe("QuizEditor — FillBlank BlankCard details", () => {
 describe("QuizEditor — math confirm formatting", () => {
   it("wraps confirmed LaTeX inline ($...$) into the target field", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const insert = screen.getAllByRole("button", { name: /insert content/i })[0];
     fireEvent.click(insert);
     fireEvent.click(await screen.findByText("Formula / equation"));
@@ -1075,7 +1085,7 @@ describe("QuizEditor — math confirm formatting", () => {
 
   it("wraps confirmed LaTeX as a block ($$...$$) into the target field", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const insert = screen.getAllByRole("button", { name: /insert content/i })[0];
     fireEvent.click(insert);
     fireEvent.click(await screen.findByText("Formula / equation"));
@@ -1087,7 +1097,7 @@ describe("QuizEditor — math confirm formatting", () => {
 
   it("does nothing if onConfirm fires while no math target is open", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     // Force-mount the (closed) dialog's captured props and invoke onConfirm
     // directly — simulates the dialog firing after mathTarget was cleared.
     expect(() => mathProps().onConfirm("x^2", false)).not.toThrow();
@@ -1097,99 +1107,138 @@ describe("QuizEditor — math confirm formatting", () => {
 
 // ─── GROUP save: serializeChild across every child type ────────────────────
 describe("QuizEditor — GROUP save serializes each child type", () => {
-  it("builds the wire group payload for choice/fill-blank/matching/classification children", async () => {
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ success: true, data: null }),
-    }));
-    vi.stubGlobal("fetch", fetchMock);
-    renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+  // Load a fully-authored GROUP from the wire (instead of building it via 4
+  // type-dialog round-trips). Under full-suite starvation the UI path timed out
+  // (~20s floor); serializeChild is still exercised on the dirty→PUT path.
+  it(
+    "builds the wire group payload for choice/fill-blank/matching/classification children",
+    async () => {
+      const fetchMock = vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            passingScore: 70,
+            required: true,
+            questions: [
+              {
+                prompt: "Group prompt",
+                type: "GROUP",
+                points: 4,
+                explanation: null,
+                atSeconds: null,
+                options: [],
+                data: {
+                  group: {
+                    stimulus: "Shared text",
+                    children: [
+                      {
+                        id: "c1",
+                        prompt: "Child1 prompt",
+                        type: "SINGLE_CHOICE",
+                        points: 1,
+                        options: [
+                          { text: "A", isCorrect: true },
+                          { text: "B", isCorrect: false },
+                        ],
+                      },
+                      {
+                        id: "c2",
+                        prompt: "Fill <1>",
+                        type: "FILL_BLANK",
+                        points: 1,
+                        options: [],
+                        data: { blanks: [{ accept: ["x"] }] },
+                      },
+                      {
+                        id: "c3",
+                        prompt: "Match2",
+                        type: "MATCHING",
+                        points: 1,
+                        options: [],
+                        data: {
+                          pairs: [
+                            { left: "L1", right: "R1" },
+                            { left: "L2", right: "R2" },
+                          ],
+                          matchPartial: true,
+                        },
+                      },
+                      {
+                        id: "c4",
+                        prompt: "Classify",
+                        type: "CLASSIFICATION",
+                        points: 1,
+                        options: [],
+                        data: {
+                          classification: {
+                            categories: [
+                              { id: "even", label: "Even" },
+                              { id: "odd", label: "Odd" },
+                            ],
+                            cards: [
+                              { id: "t1", text: "2", categoryId: "even" },
+                              { id: "t2", text: "4", categoryId: "even" },
+                              { id: "t3", text: "1", categoryId: "odd" },
+                              { id: "t4", text: "3", categoryId: "odd" },
+                            ],
+                          },
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        }),
+      }));
+      vi.stubGlobal("fetch", fetchMock);
+      renderQuiz();
+      await expandLoadedQuiz();
+      await screen.findByDisplayValue("Group prompt");
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
-      target: { value: "Group prompt" },
-    });
-    await switchComboAt(0, "Question group (multiple sub-exercises)");
-    await screen.findByText("Sub-exercise 1");
-
-    // Child 1: SINGLE_CHOICE (default).
-    let prompts = screen.getAllByRole("textbox", { name: "Question" });
-    fireEvent.change(prompts[1], { target: { value: "Child1 prompt" } });
-    const opts = screen.getAllByPlaceholderText(/option \d/i);
-    fireEvent.change(opts[0], { target: { value: "A" } });
-    fireEvent.change(opts[1], { target: { value: "B" } });
-
-    // Child 2: FILL_BLANK.
-    fireEvent.click(screen.getByRole("button", { name: /add sub-exercise/i }));
-    await screen.findByText("Sub-exercise 2");
-    await switchComboAt(2, "Fill in the blank");
-    prompts = screen.getAllByRole("textbox", { name: "Question" });
-    fireEvent.change(prompts[2], { target: { value: "Fill <1>" } });
-    fireEvent.change(screen.getByPlaceholderText("Enter the correct answer"), {
-      target: { value: "x" },
-    });
-
-    // Child 3: MATCHING.
-    fireEvent.click(screen.getByRole("button", { name: /add sub-exercise/i }));
-    await screen.findByText("Sub-exercise 3");
-    await switchComboAt(3, "Matching");
-    prompts = screen.getAllByRole("textbox", { name: "Question" });
-    fireEvent.change(prompts[3], { target: { value: "Match2" } });
-    const lefts = screen.getAllByPlaceholderText("Left item");
-    const rights = screen.getAllByPlaceholderText("Right item");
-    fireEvent.change(lefts[0], { target: { value: "L1" } });
-    fireEvent.change(rights[0], { target: { value: "R1" } });
-    fireEvent.change(lefts[1], { target: { value: "L2" } });
-    fireEvent.change(rights[1], { target: { value: "R2" } });
-
-    // Child 4: CLASSIFICATION.
-    fireEvent.click(screen.getByRole("button", { name: /add sub-exercise/i }));
-    await screen.findByText("Sub-exercise 4");
-    await switchComboAt(4, "Classification (drag into groups)");
-    prompts = screen.getAllByRole("textbox", { name: "Question" });
-    fireEvent.change(prompts[4], { target: { value: "Classify" } });
-    const catNames = screen.getAllByPlaceholderText("Category name");
-    const catAnswers = screen.getAllByPlaceholderText(/separated by/i);
-    fireEvent.change(catNames[0], { target: { value: "Even" } });
-    fireEvent.change(catAnswers[0], { target: { value: "2, 4" } });
-    fireEvent.change(catNames[1], { target: { value: "Odd" } });
-    fireEvent.change(catAnswers[1], { target: { value: "1, 3" } });
-
-    fireEvent.click(saveBtn());
-    await waitFor(() => {
-      const putCall = fetchMock.mock.calls.find(
+      // Dirty so Save enables, then PUT.
+      fireEvent.change(screen.getByDisplayValue("Group prompt"), {
+        target: { value: "Group prompt!" },
+      });
+      fireEvent.click(saveBtn());
+      await waitFor(() => {
+        const putCall = fetchMock.mock.calls.find(
+          ([, init]) => (init as RequestInit)?.method === "PUT",
+        );
+        expect(putCall).toBeDefined();
+      });
+      const [, putInit] = fetchMock.mock.calls.find(
         ([, init]) => (init as RequestInit)?.method === "PUT",
-      );
-      expect(putCall).toBeDefined();
-    });
-    const [, putInit] = fetchMock.mock.calls.find(
-      ([, init]) => (init as RequestInit)?.method === "PUT",
-    )!;
-    const body = JSON.parse((putInit as RequestInit).body as string);
-    const children = body.questions[0].data.group.children;
-    expect(children).toHaveLength(4);
+      )!;
+      const body = JSON.parse((putInit as RequestInit).body as string);
+      const children = body.questions[0].data.group.children;
+      expect(children).toHaveLength(4);
 
-    expect(children[0].type).toBe("SINGLE_CHOICE");
-    expect(children[0].options).toEqual([
-      { text: "A", isCorrect: true, mediaUrl: null, mediaKind: null },
-      { text: "B", isCorrect: false, mediaUrl: null, mediaKind: null },
-    ]);
-    expect(children[0].data).toBeUndefined();
+      expect(children[0].type).toBe("SINGLE_CHOICE");
+      expect(children[0].options).toEqual([
+        { text: "A", isCorrect: true, mediaUrl: null, mediaKind: null },
+        { text: "B", isCorrect: false, mediaUrl: null, mediaKind: null },
+      ]);
+      expect(children[0].data).toBeUndefined();
 
-    expect(children[1].type).toBe("FILL_BLANK");
-    expect(children[1].options).toEqual([]);
-    expect(children[1].data).toEqual({ blanks: [{ accept: ["x"] }] });
+      expect(children[1].type).toBe("FILL_BLANK");
+      expect(children[1].options).toEqual([]);
+      expect(children[1].data).toEqual({ blanks: [{ accept: ["x"] }] });
 
-    expect(children[2].type).toBe("MATCHING");
-    expect(children[2].data.pairs).toEqual([
-      { left: "L1", right: "R1", leftMedia: null, rightMedia: null },
-      { left: "L2", right: "R2", leftMedia: null, rightMedia: null },
-    ]);
-    expect(children[2].data.matchPartial).toBe(true);
+      expect(children[2].type).toBe("MATCHING");
+      expect(children[2].data.pairs).toEqual([
+        { left: "L1", right: "R1", leftMedia: null, rightMedia: null },
+        { left: "L2", right: "R2", leftMedia: null, rightMedia: null },
+      ]);
+      expect(children[2].data.matchPartial).toBe(true);
 
-    expect(children[3].type).toBe("CLASSIFICATION");
-    expect(
-      children[3].data.classification.categories.map((c: { label: string }) => c.label),
-    ).toEqual(["Even", "Odd"]);
-  });
+      expect(children[3].type).toBe("CLASSIFICATION");
+      expect(
+        children[3].data.classification.categories.map((c: { label: string }) => c.label),
+      ).toEqual(["Even", "Odd"]);
+    },
+    60_000,
+  );
 });

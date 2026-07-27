@@ -5,6 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
+import {
+  ensureStarterQuestion,
+  expandLoadedQuiz,
+  switchType,
+} from "./quizEditorTestUtils";
 
 // `useRouter` comes from nextjs-toploader/app (not next/navigation).
 vi.mock("nextjs-toploader/app", () => ({
@@ -96,12 +101,6 @@ function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
   });
 }
 
-async function switchType(label: string) {
-  const combo = screen.getAllByRole("combobox")[0];
-  fireEvent.mouseDown(combo);
-  fireEvent.click(await screen.findByRole("option", { name: label }));
-}
-
 beforeEach(() => {
   flags.importDocx = true;
   flags.randomPool = true;
@@ -131,7 +130,7 @@ describe("QuizEditor exam-settings validation", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
 
     const timeField = screen.getByRole("spinbutton", { name: /time limit/i });
     await user.type(timeField, "1.5");
@@ -146,7 +145,7 @@ describe("QuizEditor exam-settings validation", () => {
   it("rejects a pool size larger than the question count", async () => {
     const user = userEvent.setup();
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
 
     const pool = screen.getByRole("spinbutton", { name: /questions drawn per attempt/i });
     await user.type(pool, "5");
@@ -160,7 +159,7 @@ describe("QuizEditor exam-settings validation", () => {
   it("rejects a positive-but-zero pool size", async () => {
     const user = userEvent.setup();
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const pool = screen.getByRole("spinbutton", { name: /questions drawn per attempt/i });
     await user.type(pool, "0");
     await user.click(screen.getByRole("button", { name: /save quiz/i }));
@@ -172,7 +171,7 @@ describe("QuizEditor exam-settings validation", () => {
     // UI — but a fractional value still trips the !Number.isInteger arm.
     const user = userEvent.setup();
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const score = screen.getByRole("spinbutton", { name: /passing score/i });
     fireEvent.change(score, { target: { value: "50.5" } });
     await user.click(screen.getByRole("button", { name: /save quiz/i }));
@@ -184,7 +183,7 @@ describe("QuizEditor per-type save validation", () => {
   it("MATCHING: flags empty left/right items", async () => {
     const user = userEvent.setup();
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await user.type(screen.getByRole("textbox", { name: "Question" }), "Match capitals");
     await switchType("Matching");
     await screen.findByText("Pair 1");
@@ -204,7 +203,7 @@ describe("QuizEditor per-type save validation", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await user.type(screen.getByRole("textbox", { name: "Question" }), "Sort things");
     await switchType("Classification (drag into groups)");
     await screen.findByText("Categories (bins)");
@@ -217,26 +216,67 @@ describe("QuizEditor per-type save validation", () => {
     );
   });
 
-  it("GROUP: blocks save when the default child is incomplete", async () => {
-    const user = userEvent.setup();
-    const fetchMock = vi.fn(async () => ({
-      ok: true,
-      json: async () => ({ success: true, data: null }),
-    }));
-    vi.stubGlobal("fetch", fetchMock);
-    renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
-    await user.type(screen.getByRole("textbox", { name: "Question" }), "Read then answer");
-    await switchType("Question group (multiple sub-exercises)");
-    await screen.findByText("Sub-exercise 1");
-    await user.click(screen.getByRole("button", { name: /save quiz/i }));
-    expect(
-      await screen.findByText("Validation failed. Please check the marked fields."),
-    ).toBeInTheDocument();
-    expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit)?.method === "PUT")).toBe(
-      false,
-    );
-  });
+  it(
+    "GROUP: blocks save when the default child is incomplete",
+    async () => {
+      // Wire-load a GROUP with one empty SINGLE_CHOICE child — avoids type-dialog
+      // round-trips that starve under full-suite + v8 coverage.
+      const fetchMock = vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          success: true,
+          data: {
+            passingScore: 70,
+            required: true,
+            questions: [
+              {
+                prompt: "Read then answer",
+                type: "GROUP",
+                points: 1,
+                explanation: null,
+                atSeconds: null,
+                options: [],
+                data: {
+                  group: {
+                    stimulus: "",
+                    children: [
+                      {
+                        id: "c1",
+                        prompt: "",
+                        type: "SINGLE_CHOICE",
+                        points: 1,
+                        options: [
+                          { text: "", isCorrect: false },
+                          { text: "", isCorrect: false },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+            ],
+          },
+        }),
+      }));
+      vi.stubGlobal("fetch", fetchMock);
+      renderQuiz();
+      await expandLoadedQuiz();
+      await screen.findByDisplayValue("Read then answer");
+
+      // Dirty so Save enables.
+      fireEvent.change(screen.getByDisplayValue("Read then answer"), {
+        target: { value: "Read then answer!" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: /save quiz/i }));
+      expect(
+        await screen.findByText("Validation failed. Please check the marked fields."),
+      ).toBeInTheDocument();
+      expect(fetchMock.mock.calls.some(([, init]) => (init as RequestInit)?.method === "PUT")).toBe(
+        false,
+      );
+    },
+    60_000,
+  );
 });
 
 describe("QuizEditor save error surfacing", () => {
@@ -250,7 +290,7 @@ describe("QuizEditor save error surfacing", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await user.type(screen.getByRole("textbox", { name: "Question" }), "2 + 2 = ?");
     const opts = screen.getAllByPlaceholderText(/option \d/i);
     await user.type(opts[0], "4");
@@ -296,7 +336,7 @@ describe("QuizEditor docx import", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
 
     const file = new File(["x"], "quiz.docx", {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -317,7 +357,7 @@ describe("QuizEditor docx import", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
 
     const file = new File(["x"], "quiz.docx", {
       type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -330,7 +370,7 @@ describe("QuizEditor docx import", () => {
   it("asks to confirm a replace when the builder already has content", async () => {
     const user = userEvent.setup();
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     // Give the starter question content so `hasContent` is true.
     await user.type(screen.getByRole("textbox", { name: "Question" }), "Existing question");
 
@@ -356,7 +396,7 @@ describe("QuizEditor docx import", () => {
 describe("QuizEditor add-from-bank", () => {
   it("appends mapped bank questions and toasts the count", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     // The starter question is empty → adding replaces it with the bank rows.
     const picked = [
       {
@@ -400,7 +440,7 @@ describe("QuizEditor add/remove options", () => {
   it("adds a third option and then removes it", async () => {
     const user = userEvent.setup();
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await user.click(screen.getByRole("button", { name: /add option/i }));
     let opts = screen.getAllByPlaceholderText(/option \d/i);
     expect(opts).toHaveLength(3);

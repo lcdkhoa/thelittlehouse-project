@@ -561,8 +561,8 @@ describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
     expect(screen.queryByRole("button", { name: "Quiz proctoring" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Backup & Restore" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Classroom" }));
-    const dialog = (await screen.findByRole("heading", { name: "Classroom" })).closest(
+    fireEvent.click(screen.getByRole("button", { name: "Announcements & co-teachers" }));
+    const dialog = (await screen.findByRole("heading", { name: "Announcements & co-teachers" })).closest(
       "[role='dialog']",
     ) as HTMLElement;
     fireEvent.click(within(dialog).getByRole("button", { name: "Co-teachers" }));
@@ -574,8 +574,8 @@ describe("CourseEditor — role matrix (owner / co-teacher / admin)", () => {
 describe("CourseEditor — classroom tabs", () => {
   it("switches between announcements / co-teachers / live-sessions tabs", async () => {
     renderEditor(courseFixture({ ownerId: null }));
-    fireEvent.click(screen.getByRole("button", { name: "Classroom" }));
-    const dialog = (await screen.findByRole("heading", { name: "Classroom" })).closest(
+    fireEvent.click(screen.getByRole("button", { name: "Announcements & co-teachers" }));
+    const dialog = (await screen.findByRole("heading", { name: "Announcements & co-teachers" })).closest(
       "[role='dialog']",
     ) as HTMLElement;
     expect(within(dialog).getByTestId("announcements-stub")).toBeInTheDocument();
@@ -637,34 +637,47 @@ describe("CourseEditor — summary stats & readiness edge cases", () => {
 
 // ── Breadcrumb dirty-leave guard ─────────────────────────────────────────────
 describe("CourseEditor — breadcrumb leave guard", () => {
+  function myCoursesCrumb() {
+    return within(screen.getByRole("navigation", { name: "breadcrumb" })).getByRole("button", {
+      name: "My courses",
+    });
+  }
+
   it("navigates straight to /teach when there are no unsaved changes", () => {
     renderEditor(courseFixture({ ownerId: null }));
-    fireEvent.click(screen.getByRole("button", { name: "My courses" }));
+    fireEvent.click(myCoursesCrumb());
     expect(routerMock.push).toHaveBeenCalledWith("/teach");
   });
 
   it("opens a confirm-leave dialog and shows the dirty badge when changes are unsaved", async () => {
     okFetch([]);
+    const user = userEvent.setup();
     renderEditor(courseFixture({ ownerId: null, title: "Đại số 10" }));
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
-    fireEvent.change(screen.getByDisplayValue("Đại số 10"), { target: { value: "Đại số 11" } });
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("heading", { name: "Course details" })).not.toBeInTheDocument(),
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    const drawer = await screen.findByRole("dialog");
+    const titleField = within(drawer).getByDisplayValue("Đại số 10");
+    await user.clear(titleField);
+    await user.type(titleField, "Đại số 11");
+    const closeBtn = within(drawer).getByRole("button", { name: "Close" });
+    await waitFor(() => expect(closeBtn).toBeEnabled());
+    await user.click(closeBtn);
+    await waitFor(
+      () => expect(screen.queryByRole("heading", { name: "Course settings" })).not.toBeInTheDocument(),
+      { timeout: 5000 },
     );
-    fireEvent.click(screen.getByRole("button", { name: "My courses" }));
+    await user.click(myCoursesCrumb());
     expect(await screen.findByText("Unsaved changes")).toBeInTheDocument();
     expect(routerMock.push).not.toHaveBeenCalledWith("/teach");
     // Dismiss the confirm dialog (background is aria-hidden while the modal is
     // open) so the badge on the Settings action — now visible since
     // hasAttemptedLeave flipped true — can be queried.
-    fireEvent.click(screen.getByRole("button", { name: "Stay" }));
+    await user.click(screen.getByRole("button", { name: "Stay" }));
     await waitFor(() => expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument());
     // Its accessible name becomes "Settings1" once the badge text is appended.
     expect(within(screen.getByRole("button", { name: /settings/i })).getByText("1")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "My courses" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
+    await user.click(myCoursesCrumb());
+    await user.click(await screen.findByRole("button", { name: "Leave" }));
     expect(routerMock.push).toHaveBeenCalledWith("/teach");
   });
 });
@@ -1026,19 +1039,30 @@ describe("CourseEditor — InvitesManager (private-course invite allowlist)", ()
   }
 
   it("shows the loading state synchronously, then the empty state once the GET resolves", async () => {
-    let resolveGet!: (v: unknown) => void;
-    const fetchMock = vi.fn(
-      () =>
-        new Promise((resolve) => {
-          resolveGet = resolve;
-        }),
-    );
+    let resolveInvites!: (v: unknown) => void;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes("/invites")) {
+        return new Promise((resolve) => {
+          resolveInvites = resolve;
+        });
+      }
+      if (String(url).includes("/transfer")) {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            data: { pending: null, cooldown: { blocked: false, availableAt: null } },
+          }),
+        };
+      }
+      return { ok: true, json: async () => ({ success: true, data: [] }) };
+    });
     vi.stubGlobal("fetch", fetchMock);
     renderPrivateOwnerCourse();
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(await screen.findByText("Loading…")).toBeInTheDocument();
     await act(async () => {
-      resolveGet({ ok: true, json: async () => ({ success: true, data: [] }) });
+      resolveInvites({ ok: true, json: async () => ({ success: true, data: [] }) });
     });
     expect(await screen.findByText("No one invited yet.")).toBeInTheDocument();
   });

@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
+import {
+  attachVideoLink,
+  ensureStarterQuestion,
+  switchType,
+} from "./quizEditorTestUtils";
 
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
@@ -49,11 +54,6 @@ function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
   });
 }
 
-async function switchType(label: string) {
-  const combo = screen.getAllByRole("combobox")[0];
-  fireEvent.mouseDown(combo);
-  fireEvent.click(await screen.findByRole("option", { name: label }));
-}
 
 beforeEach(() => {
   openUpgradeMock.mockClear();
@@ -69,7 +69,7 @@ describe("QuizEditor — matching editing", () => {
   it("adds a third pair and toggles partial-credit scoring", async () => {
     const user = userEvent.setup();
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchType("Matching");
     await screen.findByText("Pair 1");
     await user.click(screen.getByRole("button", { name: /add pair/i }));
@@ -81,10 +81,10 @@ describe("QuizEditor — matching editing", () => {
 });
 
 describe("QuizEditor — classification editing", () => {
-  it("adds a category and accepts comma-separated answers", async () => {
+  it("adds a category and accepts comma-separated answers", { timeout: 60_000 }, async () => {
     const user = userEvent.setup();
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchType("Classification (drag into groups)");
     await screen.findByText("Categories (bins)");
     await user.click(screen.getByRole("button", { name: /add category/i }));
@@ -101,7 +101,7 @@ describe("QuizEditor — fill-blank editing", () => {
   it("adds a blank and a variant chip", async () => {
     const user = userEvent.setup();
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchType("Fill in the blank");
     await screen.findByText("Blank 1");
     await user.click(screen.getByRole("button", { name: /add blank/i }));
@@ -117,14 +117,15 @@ describe("QuizEditor — group editing", () => {
   it("adds a second sub-exercise and switches its child type", async () => {
     const user = userEvent.setup();
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchType("Question group (multiple sub-exercises)");
     await screen.findByText("Sub-exercise 1");
     await user.click(screen.getByRole("button", { name: /add sub-exercise/i }));
+    const childDialog = await screen.findByRole("dialog");
+    await user.click(within(childDialog).getByRole("button", { name: /^add question$/i }));
     expect(await screen.findByText("Sub-exercise 2")).toBeInTheDocument();
-    // The child type comboboxes now exist (top-level group + 2 children).
-    const combos = screen.getAllByRole("combobox");
-    expect(combos.length).toBeGreaterThanOrEqual(3);
+    const changeTypeBtns = screen.getAllByRole("button", { name: /change question type/i });
+    expect(changeTypeBtns.length).toBeGreaterThanOrEqual(3);
   });
 });
 
@@ -133,19 +134,11 @@ describe("QuizEditor — video media attach", () => {
   // slow enough to time out under full-suite CPU load — fireEvent.change is instant.
   it("attaches a pasted video URL to the question prompt", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
-    const insert = (await screen.findAllByRole("button", { name: /insert/i }))[0];
+    await ensureStarterQuestion();
+    const insert = (await screen.findAllByRole("button", { name: /insert content/i }))[0];
     fireEvent.click(insert);
-    fireEvent.click(await screen.findByText("Video"));
-    // The real video-attach dialog opens. Its Insert button is disabled until the
-    // URL matches the http(s) regex — exercising that enable/disable branch.
-    const urlField = await screen.findByRole("textbox", { name: /video url/i });
-    const insertVideo = screen.getByRole("button", { name: "Insert video" });
-    expect(insertVideo).toBeDisabled();
-    fireEvent.change(urlField, { target: { value: "https://youtube.com/watch?v=abc123" } });
-    await waitFor(() => expect(insertVideo).toBeEnabled());
-    fireEvent.click(insertVideo);
-    // onPick attaches the media to the prompt → a Remove-media control appears.
+    fireEvent.click(await screen.findByRole("menuitem", { name: /^video$/i }));
+    await attachVideoLink("https://youtube.com/watch?v=abc123");
     expect(await screen.findByRole("button", { name: /remove media/i })).toBeInTheDocument();
   });
 });
@@ -159,7 +152,7 @@ describe("QuizEditor — keyboard save", () => {
     }));
     vi.stubGlobal("fetch", fetchMock);
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await user.type(screen.getByRole("textbox", { name: "Question" }), "2 + 2 = ?");
     const opts = screen.getAllByPlaceholderText(/option \d/i);
     await user.type(opts[0], "4");

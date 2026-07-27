@@ -582,8 +582,9 @@ describe("QuizRunner — real setIndexed/setByKey flow (FILL_BLANK + CLASSIFICAT
         data: fillBlankAndClassificationQuiz(),
       }),
     });
+    const user = userEvent.setup();
     renderRunner({ durationMinutes: 5 });
-    fireEvent.click(await screen.findByRole("button", { name: "Start Quiz" }));
+    await user.click(await screen.findByRole("button", { name: "Start Quiz" }));
     await screen.findByLabelText("blank 1");
     fireEvent.change(screen.getByLabelText("blank 1"), { target: { value: "30" } });
     fireEvent.click(screen.getByText("Card A"));

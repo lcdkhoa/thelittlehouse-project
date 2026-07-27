@@ -108,11 +108,17 @@ describe("POST /api/media/video/create", () => {
     expect(assertStorageWithin).not.toHaveBeenCalled();
   });
 
-  it("requires courseId for a non-admin", async () => {
+  it("allows a library-page upload without courseId, resolving caps on the actor's tier (D-246)", async () => {
+    mockedAuth.mockResolvedValueOnce({ id: "u1", role: "teacher", tier: "premium" } as never);
     const res = await POST(
       req({ title: "L1", size: 10 * 1024 * 1024, sourceHeight: 1080, courseId: null }),
     );
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(200);
+    expect(prisma.course.findUnique).not.toHaveBeenCalled();
+    expect(getLimitForTier).toHaveBeenCalledWith("premium", "video_upload_max_mb");
+    expect(assertStorageWithin).toHaveBeenCalledWith(
+      expect.objectContaining({ ownerId: "u1", ownerTier: "premium", addBytes: 10 * 1024 * 1024 }),
+    );
   });
 
   it("404s when the course doesn't exist", async () => {

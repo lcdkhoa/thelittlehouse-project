@@ -4,6 +4,10 @@ import { fireEvent, screen } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
+import {
+  ensureStarterQuestion,
+  switchComboAt,
+} from "./quizEditorTestUtils";
 
 // Two bugs fixed here:
 //
@@ -116,12 +120,6 @@ function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
   });
 }
 
-async function switchComboAt(index: number, label: string) {
-  const combo = screen.getAllByRole("combobox")[index];
-  fireEvent.mouseDown(combo);
-  fireEvent.click(await screen.findByRole("option", { name: label }));
-}
-
 function saveBtn() {
   return screen.getByRole("button", { name: /save quiz/i });
 }
@@ -151,7 +149,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("QuizEditor — CLASSIFICATION save-error self-clears on edit", () => {
   it("clears the stale classification error the moment any classification field is edited", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Sort" },
     });
@@ -182,7 +180,7 @@ describe("QuizEditor — CLASSIFICATION save-error self-clears on edit", () => {
 describe("QuizEditor — GROUP save-error self-clears on edit", () => {
   it("clears the stale group error the moment a child field is edited", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.change(screen.getByRole("textbox", { name: "Question" }), {
       target: { value: "Passage" },
     });
@@ -228,7 +226,7 @@ describe("QuizEditor — docx import content-detection (hasContent)", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchComboAt(0, "Matching");
     await screen.findByText("Pair 1");
 
@@ -277,7 +275,7 @@ describe("QuizEditor — docx import content-detection (hasContent)", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { container } = renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
 
     fireEvent.change(fileInput(container), { target: { files: [docxFile()] } });
     expect(await screen.findByDisplayValue("Imported")).toBeInTheDocument();

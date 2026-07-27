@@ -100,16 +100,16 @@ describe("CourseEditor action bar (Batch B)", () => {
   it("renders the structural + external action entry points", () => {
     renderEditor(courseFixture({ ownerId: null }));
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Classroom" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Announcements & co-teachers" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Gradebook" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Preview" })).toBeInTheDocument();
   });
 
   it("opens the course details drawer from the Settings action", async () => {
     renderEditor(courseFixture({ ownerId: null }));
-    expect(screen.queryByRole("heading", { name: "Course details" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Course settings" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Settings" }));
-    expect(await screen.findByRole("heading", { name: "Course details" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Course settings" })).toBeInTheDocument();
   });
 });
 

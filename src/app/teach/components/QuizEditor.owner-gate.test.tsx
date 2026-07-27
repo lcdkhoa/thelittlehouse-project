@@ -1,12 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import { EntitlementProvider } from "@/contexts/EntitlementContext";
 import { OwnerEntitlementProvider } from "@/contexts/OwnerEntitlementContext";
 import type { EntitlementSnapshot } from "@/lib/entitlements-core";
 import QuizEditor from "./QuizEditor";
+import {
+  ensureStarterQuestion,
+  switchType,
+} from "./quizEditorTestUtils";
 
 /**
  * BUG #5 (D-203 follow-up): QuizEditor's media/chart/classification/group/
@@ -70,12 +74,6 @@ function renderQuiz(actorValues: Record<string, boolean>, ownerValues: Record<st
   );
 }
 
-async function switchType(label: string) {
-  const combo = screen.getAllByRole("combobox")[0];
-  fireEvent.mouseDown(combo);
-  fireEvent.click(await screen.findByRole("option", { name: label }));
-}
-
 beforeEach(() => {
   vi.stubGlobal(
     "fetch",
@@ -87,22 +85,26 @@ afterEach(() => vi.unstubAllGlobals());
 describe("QuizEditor — owner-tier gating (D-203/BUG#5 co-teacher mismatch)", () => {
   it("QUESTION_GROUPS: locks GROUP when the owner snapshot lacks it, even though the actor has it", async () => {
     renderQuiz({ question_groups: true }, { question_groups: false });
-    await screen.findByRole("button", { name: /add question/i });
-    await switchType("Question group (multiple sub-exercises)");
-    // The switch must be blocked — still on the default single-choice editor.
+    await ensureStarterQuestion();
+    fireEvent.click(screen.getAllByRole("button", { name: /change question type/i })[0]);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("radio", { name: /question group \(multiple sub-exercises\)/i }),
+    );
+    expect(await screen.findByText("Upgrade to unlock")).toBeInTheDocument();
     expect(screen.queryByText("Sub-exercise 1")).not.toBeInTheDocument();
   });
 
   it("QUESTION_GROUPS: unlocks GROUP when the owner snapshot has it, even though the actor lacks it", async () => {
     renderQuiz({ question_groups: false }, { question_groups: true });
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchType("Question group (multiple sub-exercises)");
     expect(await screen.findByText("Sub-exercise 1")).toBeInTheDocument();
   });
 
   it("QUIZ_MEDIA: inserting an image opens the upgrade prompt when the owner snapshot lacks it, even though the actor has it", async () => {
     renderQuiz({ quiz_media: true }, { quiz_media: false });
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.click(screen.getAllByRole("button", { name: "Insert content" })[0]);
     fireEvent.click(await screen.findByText("Image"));
     // Media is locked (owner lacks it, even though the actor has it) — clicking
@@ -112,7 +114,7 @@ describe("QuizEditor — owner-tier gating (D-203/BUG#5 co-teacher mismatch)", (
 
   it("QUIZ_MEDIA: inserting an image does NOT open the upgrade prompt when the owner snapshot has it, even though the actor lacks it", async () => {
     renderQuiz({ quiz_media: false }, { quiz_media: true });
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     fireEvent.click(screen.getAllByRole("button", { name: "Insert content" })[0]);
     fireEvent.click(await screen.findByText("Image"));
     // Media is unlocked (owner has it, even though the actor lacks it) — no

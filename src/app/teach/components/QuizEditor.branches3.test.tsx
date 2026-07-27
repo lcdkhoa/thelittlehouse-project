@@ -1,9 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { renderWithProviders } from "../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import QuizEditor from "./QuizEditor";
+import {
+  addQuestionButtonName,
+  ensureStarterQuestion,
+  switchType,
+  waitForQuizEditorReady,
+} from "./quizEditorTestUtils";
 
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
@@ -58,12 +64,6 @@ function renderQuiz(props: Partial<Parameters<typeof QuizEditor>[0]> = {}) {
   });
 }
 
-async function switchType(label: string) {
-  const combo = screen.getAllByRole("combobox")[0];
-  fireEvent.mouseDown(combo);
-  fireEvent.click(await screen.findByRole("option", { name: label }));
-}
-
 function deleteIcons() {
   return Array.from(document.querySelectorAll(".MuiIconButton-colorError")) as HTMLElement[];
 }
@@ -81,7 +81,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe("QuizEditor — points field", () => {
   it("edits a question's points", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const points = screen.getByRole("spinbutton", { name: /points/i });
     fireEvent.change(points, { target: { value: "5" } });
     expect(points).toHaveValue(5);
@@ -91,7 +91,7 @@ describe("QuizEditor — points field", () => {
 describe("QuizEditor — matching remove pair", () => {
   it("removes an added pair back down to two", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchType("Matching");
     await screen.findByText("Pair 1");
     fireEvent.click(screen.getByRole("button", { name: /add pair/i }));
@@ -106,7 +106,7 @@ describe("QuizEditor — matching remove pair", () => {
 describe("QuizEditor — classification remove category", () => {
   it("adds then removes a category", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchType("Classification (drag into groups)");
     await screen.findByText("Categories (bins)");
     fireEvent.click(screen.getByRole("button", { name: /add category/i }));
@@ -121,7 +121,7 @@ describe("QuizEditor — classification remove category", () => {
 describe("QuizEditor — fill-blank remove variant", () => {
   it("adds a variant chip then deletes it", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchType("Fill in the blank");
     await screen.findByText("Blank 1");
     const variant = screen.getAllByPlaceholderText(/variant/i)[0];
@@ -139,10 +139,12 @@ describe("QuizEditor — fill-blank remove variant", () => {
 describe("QuizEditor — group remove sub-exercise", () => {
   it("adds then removes a sub-exercise", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     await switchType("Question group (multiple sub-exercises)");
     await screen.findByText("Sub-exercise 1");
     fireEvent.click(screen.getByRole("button", { name: /add sub-exercise/i }));
+    const childDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(childDialog).getByRole("button", { name: /^add question$/i }));
     await screen.findByText("Sub-exercise 2");
     const dels = deleteIcons().filter((b) => !(b as HTMLButtonElement).disabled);
     fireEvent.click(dels[dels.length - 1]);
@@ -153,7 +155,7 @@ describe("QuizEditor — group remove sub-exercise", () => {
 describe("QuizEditor — image media attach + remove", () => {
   it("attaches a picked image to the prompt and then removes it", async () => {
     renderQuiz();
-    await screen.findByRole("button", { name: /add question/i });
+    await ensureStarterQuestion();
     const insert = (await screen.findAllByRole("button", { name: /insert/i }))[0];
     fireEvent.click(insert);
     fireEvent.click(await screen.findByText("Image"));
@@ -171,8 +173,8 @@ describe("QuizEditor — video-mode master switch", () => {
     renderQuiz({ videoMode: true });
     // Video mode starts opted-out → questions hidden until the switch is on.
     const useQuiz = await screen.findByRole("switch");
-    expect(screen.queryByRole("button", { name: /add question/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: addQuestionButtonName })).toBeNull();
     fireEvent.click(useQuiz);
-    expect(await screen.findByRole("button", { name: /add question/i })).toBeInTheDocument();
+    expect(await waitForQuizEditorReady()).toBeInTheDocument();
   });
 });

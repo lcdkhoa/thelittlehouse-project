@@ -63,14 +63,16 @@ describe("AssignmentSubmit — branch coverage", () => {
     expect(await screen.findByText("Could not submit.")).toBeInTheDocument();
   });
 
-  it("renders nothing when the assignment payload is missing", async () => {
+  it("shows a not-configured alert when the assignment payload is missing (D-255)", async () => {
     (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
       jsonResponse({ success: true, data: { role: "student", submission: null } }),
     );
-    const { container } = renderWithProviders(
-      <AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />,
-    );
-    await waitFor(() => expect(container).toBeEmptyDOMElement());
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
+    expect(
+      await screen.findByText(
+        "Your teacher hasn't set this assignment up yet, so you can't submit.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("falls back to an empty file list when a loaded submission omits attachments", async () => {

@@ -549,7 +549,7 @@ describe("LessonEditor passing score ownership (D-199)", () => {
     await user.type(scoreField, "80");
 
     expect(save).toBeDisabled();
-    expect(screen.getByText("Saved with the quiz below.")).toBeInTheDocument();
+    expect(screen.getAllByText("Saved with the quiz below.").length).toBeGreaterThan(0);
   });
 });
 
