@@ -12,6 +12,7 @@ import { encodeChartAnswerPart } from "@/lib/chart-question";
 import { groupAnswerKey } from "@/lib/group-question";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { attachHls, isHlsUrl } from "@/utils/attach-hls";
+import { apiFetch } from "@/lib/api-fetch";
 import QuizQuestionItem, {
   initialChartParts,
   normalizeGroupChildren,
@@ -270,6 +271,9 @@ export default function VideoLessonPlayer({
   const resultRef = useRef(result);
   const answersRef = useRef(answers);
   const watchedFired = useRef(false);
+  // Removes the one-shot bandwidth-metering `play` listener (D-272) when the
+  // media effect tears down before the user ever pressed play.
+  const playMeterCleanupRef = useRef<(() => void) | null>(null);
   const quizPassedRef = useRef(quizPassed);
 
   // Anti-seek tracking (D-143): furthest continuously watched position, the
@@ -694,6 +698,21 @@ export default function VideoLessonPlayer({
             if (hls) hls.destroy();
           },
         };
+        // Bandwidth metering (D-272). Fires ONCE per mount, on the first real
+        // `play`, and only for HLS — that is the Bunny-hosted case we actually
+        // pay egress for; a YouTube/Vimeo embed costs us nothing. Guests are
+        // skipped because the endpoint requires a session. Fire-and-forget:
+        // metering must never disturb playback, so errors are swallowed.
+        if (kind === "hls" && isAuthenticated && !isGuest) {
+          const onFirstPlay = () => {
+            v.removeEventListener("play", onFirstPlay);
+            void apiFetch(`/api/lessons/${lessonId}/video-play`, { method: "POST" }).catch(
+              () => {},
+            );
+          };
+          v.addEventListener("play", onFirstPlay);
+          playMeterCleanupRef.current = () => v.removeEventListener("play", onFirstPlay);
+        }
         onControllerReadyRef.current?.(controllerRef.current);
         startPolling();
       }
@@ -773,12 +792,14 @@ export default function VideoLessonPlayer({
     return () => {
       cancelled = true;
       if (interval) clearInterval(interval);
+      playMeterCleanupRef.current?.();
+      playMeterCleanupRef.current = null;
       controllerRef.current?.destroy();
       controllerRef.current = null;
       onControllerReadyRef.current?.(null);
       setHlsInstance(null);
     };
-  }, [kind, url]);
+  }, [kind, url, lessonId, isAuthenticated, isGuest]);
 
   // Answer-state helpers matching QuizQuestionItem's contract (same semantics as
   // QuizRunner's, minus the localStorage draft — a checkpoint is answered in place).

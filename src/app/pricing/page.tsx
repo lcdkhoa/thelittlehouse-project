@@ -14,6 +14,7 @@ import PricingTable from "./PricingTable";
 import { effectiveTier } from "@/lib/subscription-core";
 import { resolveCheckoutDiscount } from "@/lib/discounts";
 import { featureDef } from "@/configs/features";
+import { BILLING_INTERVALS } from "@/lib/validation";
 
 export interface PricingPromo {
   name: string;
@@ -68,31 +69,36 @@ export default async function PricingPage({
   const now = new Date();
   const currentPlanKey = user ? effectiveTier(user.tier, user.tierExpiresAt, now) : "free";
 
-  // Best auto-applied campaign per plan on its monthly price (D-160). User-aware
-  // when signed in (per-user caps honored); anonymous visitors see the headline
-  // promo. Paid plans only — the free tier has nothing to discount.
+  // Best auto-applied campaign per plan PER INTERVAL (D-160/D-272). Resolved for
+  // every purchasable term, not just MONTH: a campaign may be scoped to certain
+  // intervals (Discount.intervals), so reusing the monthly quote on the yearly
+  // card would advertise a discount checkout then refuses to honour. Keyed
+  // `planKey:interval`. User-aware when signed in (per-user caps honored);
+  // anonymous visitors see the headline promo. Paid plans only.
   const promos: Record<string, PricingPromo> = {};
   await Promise.all(
-    plans.map(async (p) => {
-      const monthlyAmount = p.prices.find((pr) => pr.interval === "MONTH")?.amount ?? 0;
-      if (monthlyAmount <= 0) return;
-      const quote = await resolveCheckoutDiscount({
-        userId: user?.id ?? null,
-        planKey: p.key,
-        interval: "MONTH",
-        amount: monthlyAmount,
-      });
-      if (quote && quote.discount.kind === "AUTO") {
-        promos[p.key] = {
-          name: quote.discount.name,
-          type: quote.discount.type as "PERCENT" | "FIXED",
-          value: quote.discount.value,
-          discountAmount: quote.discountAmount,
-          finalAmount: quote.finalAmount,
-          endsAt: quote.discount.endsAt ? quote.discount.endsAt.toISOString() : null,
-        };
-      }
-    }),
+    plans.flatMap((p) =>
+      BILLING_INTERVALS.map(async (interval) => {
+        const amount = p.prices.find((pr) => pr.interval === interval)?.amount ?? 0;
+        if (amount <= 0) return;
+        const quote = await resolveCheckoutDiscount({
+          userId: user?.id ?? null,
+          planKey: p.key,
+          interval,
+          amount,
+        });
+        if (quote && quote.discount.kind === "AUTO") {
+          promos[`${p.key}:${interval}`] = {
+            name: quote.discount.name,
+            type: quote.discount.type as "PERCENT" | "FIXED",
+            value: quote.discount.value,
+            discountAmount: quote.discountAmount,
+            finalAmount: quote.finalAmount,
+            endsAt: quote.discount.endsAt ? quote.discount.endsAt.toISOString() : null,
+          };
+        }
+      }),
+    ),
   );
 
   return (

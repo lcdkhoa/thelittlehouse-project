@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import CheckIcon from "@mui/icons-material/Check";
 import RemoveIcon from "@mui/icons-material/Remove";
@@ -14,13 +15,24 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  ToggleButton,
+  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { formatVnd } from "@/utils/format";
 import CampaignBadge from "@/components/CampaignBadge";
+import { BILLING_INTERVALS } from "@/lib/validation";
 import type { PricingPromo } from "./page";
+
+type BillingInterval = (typeof BILLING_INTERVALS)[number];
+
+/** Months billed up-front per term — used to show the per-month equivalent. */
+const MONTHS_IN_TERM: Record<BillingInterval, number> = { MONTH: 1, QUARTER: 3, YEAR: 12 };
+
+/** Headline saving vs paying monthly. Display only; real prices come from the DB. */
+const SAVING_PCT: Record<BillingInterval, number> = { MONTH: 0, QUARTER: 10, YEAR: 20 };
 
 interface PlanCol {
   id: string;
@@ -63,11 +75,52 @@ export default function PricingTable({
   const router = useRouter();
   const cells = new Set(enabledCells);
   const currentRank = plans.find((p) => p.key === currentPlanKey)?.rank ?? 0;
+  const [interval, setInterval] = useState<BillingInterval>("MONTH");
 
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
 
+  // Only offer terms that actually have a price row on some paid plan — a term
+  // seeded for one plan but not another must not render an empty card.
+  const availableIntervals = BILLING_INTERVALS.filter((iv) =>
+    plans.some((p) => p.prices.some((pr) => pr.interval === iv && pr.amount > 0)),
+  );
+
   return (
     <Box sx={{ width: "100%", mx: "auto" }}>
+      {availableIntervals.length > 1 && (
+        <Box sx={{ display: "flex", justifyContent: "center", mb: 4 }}>
+          <ToggleButtonGroup
+            exclusive
+            value={interval}
+            onChange={(_e, v: BillingInterval | null) => v && setInterval(v)}
+            aria-label={t("pricing.billingTerm")}
+            sx={{
+              borderRadius: `${tokens.radius.sm}px`,
+              "& .MuiToggleButton-root": {
+                textTransform: "none",
+                fontWeight: 600,
+                px: 2.5,
+                py: 1,
+              },
+            }}
+          >
+            {availableIntervals.map((iv) => (
+              <ToggleButton key={iv} value={iv} aria-label={t(`pricing.interval.${iv}`)}>
+                {t(`pricing.interval.${iv}`)}
+                {SAVING_PCT[iv] > 0 && (
+                  <Chip
+                    component="span"
+                    size="small"
+                    label={`−${SAVING_PCT[iv]}%`}
+                    color="success"
+                    sx={{ ml: 1, height: 20, fontWeight: 700, pointerEvents: "none" }}
+                  />
+                )}
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+        </Box>
+      )}
       {/* 3 cards side-by-side */}
       <Box
         sx={{
@@ -79,11 +132,15 @@ export default function PricingTable({
       >
         {plans.map((p) => {
           const isHighlighted = p.key === highlightKey;
-          const monthlyPrice = p.prices.find((pr) => pr.interval === "MONTH")?.amount ?? null;
+          // Price for the selected term. A paid plan missing this term's row
+          // falls back to its monthly price rather than rendering "Free".
+          const termPrice =
+            p.prices.find((pr) => pr.interval === interval)?.amount ??
+            p.prices.find((pr) => pr.interval === "MONTH")?.amount ??
+            null;
           const targetRank = p.rank;
-          // Auto-applied campaign for this plan (D-160): struck original +
-          // discounted price + a campaign badge.
-          const promo = monthlyPrice ? promos[p.key] : undefined;
+          // Auto-applied campaign for this plan AND term (D-160/D-272).
+          const promo = termPrice ? promos[`${p.key}:${interval}`] : undefined;
           const promoLabel = promo
             ? promo.type === "PERCENT"
               ? `−${promo.value}%`
@@ -162,7 +219,7 @@ export default function PricingTable({
 
                 {/* Price */}
                 <Box sx={{ mb: 4 }}>
-                  {monthlyPrice == null || monthlyPrice === 0 ? (
+                  {termPrice == null || termPrice === 0 ? (
                     <Box sx={{ display: "flex", alignItems: "baseline", gap: 0.5 }}>
                       <Typography
                         variant="h3"
@@ -188,7 +245,7 @@ export default function PricingTable({
                               fontFamily: "var(--font-body)",
                             }}
                           >
-                            {monthlyPrice.toLocaleString(bcp47)}
+                            {termPrice.toLocaleString(bcp47)}
                           </Typography>
                         )}
                         <Typography
@@ -199,7 +256,7 @@ export default function PricingTable({
                             color: "text.primary",
                           }}
                         >
-                          {(promo ? promo.finalAmount : monthlyPrice).toLocaleString(bcp47)}
+                          {(promo ? promo.finalAmount : termPrice).toLocaleString(bcp47)}
                         </Typography>
                         <Typography
                           variant="body1"
@@ -209,9 +266,20 @@ export default function PricingTable({
                             fontFamily: "var(--font-body)",
                           }}
                         >
-                          {t("pricing.currencySymbol")} {t("pricing.perMonth")}
+                          {t("pricing.currencySymbol")} {t(`pricing.per.${interval}`)}
                         </Typography>
                       </Box>
+                      {/* Per-month equivalent — the comparable number across
+                          terms. Rounded, so it is labelled "≈". */}
+                      {interval !== "MONTH" && (
+                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                          {t("pricing.perMonthEquivalent", {
+                            amount: Math.round(
+                              (promo ? promo.finalAmount : termPrice) / MONTHS_IN_TERM[interval],
+                            ).toLocaleString(bcp47),
+                          })}
+                        </Typography>
+                      )}
                       {promo && (
                         <CampaignBadge
                           name={promo.name}
@@ -261,7 +329,7 @@ export default function PricingTable({
                   <Button
                     variant={isHighlighted ? "contained" : "outlined"}
                     fullWidth
-                    onClick={() => router.push(`/upgrade?plan=${p.key}`)}
+                    onClick={() => router.push(`/upgrade?plan=${p.key}&interval=${interval}`)}
                     sx={{
                       borderRadius: `${tokens.radius.sm}px`,
                       py: 1.2,

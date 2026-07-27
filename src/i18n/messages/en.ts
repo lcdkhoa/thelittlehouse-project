@@ -727,6 +727,7 @@ export const en: Messages = {
       scopeHint: "Select nothing to apply to all.",
       fIntervals: "Applies to billing intervals",
       intervalMonth: "Monthly",
+      intervalQuarter: "Quarterly",
       intervalYear: "Yearly",
       fStartsAt: "Starts",
       fEndsAt: "Ends",
@@ -1321,6 +1322,16 @@ export const en: Messages = {
   teach: {
     title: "Teaching",
     nav: { courses: "Courses", students: "Students", media: "Media library" },
+    usage: {
+      title: "Usage",
+      subtitle: "Period {period}",
+      panelTitle: "Your plan allowances",
+      activeHint: "Students with at least one learning activity in the last 30 days.",
+      bandwidthHint: "Estimated video your students watched this month.",
+      storageHint: "Total size of the video, audio and images you have uploaded.",
+      estimateNote:
+        "Bandwidth is an ESTIMATE (duration × video quality), not a provider measurement, and usually reads higher than reality. Going over only shows a warning — your students keep watching normally.",
+    },
     media: {
       eyebrow: "Media",
       title: "Media library",
@@ -2775,6 +2786,18 @@ export const en: Messages = {
     currentFree: "Current Plan",
     startFree: "Start for free",
     unlimited: "unlimited",
+    billingTerm: "Billing term",
+    interval: {
+      MONTH: "Monthly",
+      QUARTER: "Quarterly",
+      YEAR: "Yearly",
+    },
+    per: {
+      MONTH: "/ month",
+      QUARTER: "/ quarter",
+      YEAR: "/ year",
+    },
+    perMonthEquivalent: "≈ {amount}₫ per month",
   },
   subscription: {
     locked: "Premium feature",
@@ -2801,6 +2824,7 @@ export const en: Messages = {
       rich_editor_math: "Advanced content (math / symbols / color)",
       device_limit: "Simultaneous device logins",
       max_students_per_course: "Max students per course",
+      max_active_students: "Active students (account-wide)",
       max_private_courses: "Private courses",
       module_access_lock: "Module access lock (password / schedule)",
       autosave: "Autosave while editing",
@@ -2826,6 +2850,7 @@ export const en: Messages = {
       video_upload_max_mb: "Max size per uploaded video file",
       video_upload_max_resolution: "Max upload resolution",
       storage_max_mb: "Total media storage",
+      bandwidth_gb_per_month: "Video bandwidth per month",
     },
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
     // an English key, never display text — always render it through here.
@@ -2837,6 +2862,7 @@ export const en: Messages = {
       question: "questions",
       student: "students",
       MB: "MB",
+      GB: "GB",
     },
     gate: {
       privateCourse: "Upgrade to make a course Private",

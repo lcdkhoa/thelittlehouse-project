@@ -36,6 +36,8 @@ export interface AutoDiscount {
 export interface UpgradeFormProps {
   planKey: string;
   planName: string;
+  /** Billing term being purchased (D-272). Defaults to MONTH for older callers. */
+  interval?: string;
   amount: number;
   autoDiscount?: AutoDiscount | null;
   prorationPreview: ProrationPreview | null;
@@ -45,6 +47,7 @@ export interface UpgradeFormProps {
 export default function UpgradeForm({
   planKey,
   planName,
+  interval = "MONTH",
   amount,
   autoDiscount = null,
   prorationPreview,
@@ -132,7 +135,7 @@ export default function UpgradeForm({
       const res = await apiFetch("/api/payments/discounts/validate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code, planKey, interval: "MONTH" }),
+        body: JSON.stringify({ code, planKey, interval }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error("invalid");
@@ -160,7 +163,7 @@ export default function UpgradeForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           planKey,
-          interval: "MONTH",
+          interval,
           provider,
           ...(applied ? { discountCode: applied.code } : {}),
         }),

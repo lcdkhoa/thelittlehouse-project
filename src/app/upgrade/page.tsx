@@ -11,8 +11,11 @@ import PageContainer from "@/components/PageContainer";
 import PageHeader from "@/components/PageHeader";
 import UpgradeForm from "./UpgradeForm";
 import { getPlanContext } from "@/lib/subscription";
-import { effectiveTier, computeGrant, computeDowngrade } from "@/lib/subscription-core";
+import { effectiveTier, computeGrant, computeDowngrade, TERM_DAYS } from "@/lib/subscription-core";
 import { resolveCheckoutDiscount } from "@/lib/discounts";
+import { BILLING_INTERVALS } from "@/lib/validation";
+
+type BillingInterval = (typeof BILLING_INTERVALS)[number];
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,21 +27,30 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function UpgradePage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string }>;
+  searchParams: Promise<{ plan?: string; interval?: string }>;
 }) {
   // Billing surfaces are hidden on white-label brands (D-154, brand hygiene).
   if (!(await getRequestBrand()).flags.billing) redirect("/courses");
 
   const t = await getT();
-  const { plan: planKey } = await searchParams;
+  const { plan: planKey, interval: rawInterval } = await searchParams;
 
   if (!planKey) {
     redirect("/pricing");
   }
 
+  // Billing term (D-272). Anything unrecognised falls back to MONTH rather than
+  // erroring — a stale/hand-edited link must not 500 the purchase funnel.
+  const interval: BillingInterval = (BILLING_INTERVALS as readonly string[]).includes(
+    rawInterval ?? "",
+  )
+    ? (rawInterval as BillingInterval)
+    : "MONTH";
+
   const user = await getCurrentUser();
   if (!user) {
-    redirect(`/login?next=${encodeURIComponent(`/upgrade?plan=${planKey}`)}`);
+    const next = `/upgrade?plan=${planKey}&interval=${interval}`;
+    redirect(`/login?next=${encodeURIComponent(next)}`);
   }
 
   const targetPlan = await prisma.plan.findUnique({
@@ -60,7 +72,14 @@ export default async function UpgradePage({
 
   let prorationPreview = null;
 
+  // Two different prices, deliberately:
+  //  · targetMonthlyPrice — the MONTH row, the canonical unit ALL proration math
+  //    is expressed in (see subscription-core: the /30 daily rate cancels in the
+  //    ratio). Never substitute the term price here or bonus days come out wrong.
+  //  · chargeAmount — what the buyer actually pays for the chosen term.
   const targetMonthlyPrice = targetPlan.prices.find((pr) => pr.interval === "MONTH")?.amount ?? 0;
+  const chargeAmount =
+    targetPlan.prices.find((pr) => pr.interval === interval)?.amount ?? targetMonthlyPrice;
 
   if (isDowngrade) {
     // Downgrade calculations
@@ -106,14 +125,14 @@ export default async function UpgradePage({
       currentMonthly: curMonthlyPrice || null,
       purchasedTier: planKey,
       purchasedMonthly: targetMonthlyPrice,
-      interval: "MONTH",
+      interval,
       ranks,
     });
 
     // Calculate new expiry and bonus days (if any)
     const diffMs = preview.expiresAt.getTime() - now.getTime();
     const totalDays = diffMs <= 0 ? 0 : Math.floor(diffMs / 86400000);
-    const purchasedDays = 30; // MONTH is 30 days
+    const purchasedDays = TERM_DAYS[interval] ?? 30;
     const bonusDays = Math.max(0, totalDays - purchasedDays);
 
     prorationPreview = {
@@ -129,12 +148,12 @@ export default async function UpgradePage({
   // form; checkout re-resolves best-for-buyer, so this is display-only. Skipped
   // for downgrades (no purchase). User-aware, so per-user caps are honored here.
   let autoDiscount = null;
-  if (!isDowngrade && targetMonthlyPrice > 0) {
+  if (!isDowngrade && chargeAmount > 0) {
     const quote = await resolveCheckoutDiscount({
       userId: user.id,
       planKey,
-      interval: "MONTH",
-      amount: targetMonthlyPrice,
+      interval,
+      amount: chargeAmount,
     });
     if (quote && quote.discount.kind === "AUTO") {
       autoDiscount = {
@@ -163,7 +182,8 @@ export default async function UpgradePage({
       <UpgradeForm
         planKey={planKey}
         planName={targetPlan.name}
-        amount={targetMonthlyPrice}
+        interval={interval}
+        amount={chargeAmount}
         autoDiscount={autoDiscount}
         prorationPreview={prorationPreview}
         currentExpiresAt={user.tierExpiresAt ? user.tierExpiresAt.toISOString() : null}

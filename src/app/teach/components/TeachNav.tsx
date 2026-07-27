@@ -1,7 +1,13 @@
 "use client";
 
 import SectionNav from "@/components/SectionNav";
-import { BookOpenIcon, ClipboardCheckIcon, ImageIcon, UsersIcon } from "@/components/icons";
+import {
+  BookOpenIcon,
+  ChartBarIcon,
+  ClipboardCheckIcon,
+  ImageIcon,
+  UsersIcon,
+} from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 const ICON_SIZE = 16;
@@ -33,6 +39,13 @@ export default function TeachNav() {
           href: "/teach/multimedia",
           label: t("teach.nav.media"),
           icon: <ImageIcon size={ICON_SIZE} />,
+        },
+        {
+          // Metered allowances are only fair if the teacher can see the meter
+          // (D-272 P1.3) — so this is a permanent nav entry, not a deep link.
+          href: "/teach/usage",
+          label: t("teach.usage.title"),
+          icon: <ChartBarIcon size={ICON_SIZE} />,
         },
       ]}
     />

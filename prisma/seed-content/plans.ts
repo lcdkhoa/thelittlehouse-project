@@ -15,7 +15,7 @@ export const SEED_PLANS = [
     key: "premium",
     name: "Gói Nâng Cao",
     rank: 1,
-    priceAmount: 99000,
+    priceAmount: 179000,
     badge: "Phổ biến",
     order: 1,
     isActive: true,
@@ -25,7 +25,7 @@ export const SEED_PLANS = [
     key: "ultra",
     name: "Gói Cao Cấp",
     rank: 2,
-    priceAmount: 199000,
+    priceAmount: 529000,
     badge: "Tốt nhất",
     order: 2,
     isActive: true,
@@ -63,6 +63,26 @@ export const SEED_FEATURES = [
     valueType: "number",
     enumOptions: [] as string[],
     unit: "học sinh",
+  },
+  {
+    key: "max_active_students",
+    name: "Số học sinh hoạt động (toàn tài khoản)",
+    category: "Giảng dạy",
+    icon: "GroupsOutlined",
+    order: 3,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "học sinh",
+  },
+  {
+    key: "bandwidth_gb_per_month",
+    name: "Băng thông xem video mỗi tháng",
+    category: "Soạn thảo",
+    icon: "CloudOutlined",
+    order: 29,
+    valueType: "number",
+    enumOptions: [] as string[],
+    unit: "GB",
   },
   {
     key: "autosave",
@@ -301,7 +321,7 @@ export const SEED_FEATURES = [
     icon: "HighQualityOutlined",
     order: 27,
     valueType: "enum",
-    enumOptions: ["1080p", "4k"] as string[],
+    enumOptions: ["1080p", "1440p"] as string[],
     unit: null,
   },
   {
@@ -316,61 +336,91 @@ export const SEED_FEATURES = [
   },
 ] as const;
 
-/** Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }. */
+/**
+ * Explicit matrix. boolean → { enabled }. number/enum → { enabled, value }.
+ *
+ * D-272 repricing. Fences sit where real cost or real revenue is (active
+ * students, bandwidth, storage, co-teachers) and are loosened where marginal
+ * cost is zero (questions, assignments, courses) — a cheap fence only adds
+ * friction without protecting anything. Values mirror §6 of
+ * docs/html/pricing-analysis-2026-07-27.html; the Enterprise column there is
+ * NOT seeded (no 4th plan yet — sold by contract, see the TODO in D-272).
+ */
 export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; value?: string }>> = {
   free: {
     device_limit: { enabled: true, value: "1" },
-    max_students_per_course: { enabled: true, value: "25" },
-    max_private_courses: { enabled: true, value: "0" },
-    max_assignments_per_course: { enabled: true, value: "2" },
-    question_bank_size: { enabled: true, value: "50" },
+    max_students_per_course: { enabled: true, value: "15" },
+    max_active_students: { enabled: true, value: "15" },
+    max_private_courses: { enabled: true, value: "1" },
+    max_assignments_per_course: { enabled: true, value: "3" },
+    question_bank_size: { enabled: true, value: "150" },
     co_teachers_per_course: { enabled: true, value: "0" },
-    audio_upload_max_mb: { enabled: true, value: "10" },
+    audio_upload_max_mb: { enabled: true, value: "20" },
     video_upload_max_mb: { enabled: true, value: "0" },
-    video_upload_max_resolution: { enabled: true, value: "1080p" },
-    storage_max_mb: { enabled: true, value: "200" },
+    // Free cannot upload video at all (0 MB), so the resolution cell is left
+    // DISABLED rather than given a value — an enabled "1080p" would advertise a
+    // capability the size cap already denies.
+    video_upload_max_resolution: { enabled: false },
+    storage_max_mb: { enabled: true, value: "500" },
+    bandwidth_gb_per_month: { enabled: true, value: "5" },
   },
   premium: {
     rich_editor_math: { enabled: true },
-    device_limit: { enabled: true, value: "5" },
-    max_students_per_course: { enabled: true, value: "200" },
+    device_limit: { enabled: true, value: "3" },
+    max_students_per_course: { enabled: true, value: "60" },
+    max_active_students: { enabled: true, value: "60" },
     autosave: { enabled: true },
     quiz_import_docx: { enabled: true },
-    max_private_courses: { enabled: true, value: "30" },
+    max_private_courses: { enabled: true, value: "10" },
     module_access_lock: { enabled: true },
     customize_appearance: { enabled: true },
-    max_assignments_per_course: { enabled: true, value: "20" },
+    max_assignments_per_course: { enabled: true, value: "40" },
     grading_rubric: { enabled: true },
-    question_bank_size: { enabled: true, value: "500" },
+    question_bank_size: { enabled: true, value: "2000" },
     quiz_random_pool: { enabled: true },
+    // Owner decision 2026-07-28: Premium keeps 1 co-teacher, Ultra 5 — i.e. the
+    // levels already running in production. This deliberately DROPS the §5.4
+    // idea of using co-teachers as the fence that pushes scale onto the higher
+    // tier (which proposed 0 / 3), because the tier it was meant to push toward
+    // (Enterprise) does not exist yet and cutting an entitlement people already
+    // have buys nothing.
     co_teachers_per_course: { enabled: true, value: "1" },
     live_sessions: { enabled: true },
     quiz_media: { enabled: true },
     interactive_classification: { enabled: true },
     question_groups: { enabled: true },
-    quiz_proctoring: { enabled: true },
-    audio_upload_max_mb: { enabled: true, value: "50" },
-    video_upload_max_mb: { enabled: true, value: "500" },
+    // Both were switched on for Premium by hand in /admin/plans, outside the
+    // seed. Owner confirmed on 2026-07-28 to KEEP them (D-273), so they are
+    // written down here rather than left as silent drift that the next seed
+    // would revert. They are authoring quality, not scale — consistent with
+    // "Premium gets the full authoring toolkit" (§6).
+    interactive_chart: { enabled: true },
+    announcement_email: { enabled: true },
+    audio_upload_max_mb: { enabled: true, value: "100" },
+    video_upload_max_mb: { enabled: true, value: "1500" },
     video_upload_max_resolution: { enabled: true, value: "1080p" },
-    storage_max_mb: { enabled: true, value: "5000" },
+    storage_max_mb: { enabled: true, value: "10000" },
+    bandwidth_gb_per_month: { enabled: true, value: "60" },
   },
   ultra: {
     rich_editor_math: { enabled: true },
-    device_limit: { enabled: true, value: "10" },
-    max_students_per_course: { enabled: true, value: "999999" },
+    device_limit: { enabled: true, value: "3" },
+    max_students_per_course: { enabled: true, value: "200" },
+    max_active_students: { enabled: true, value: "200" },
     autosave: { enabled: true },
     quiz_import_docx: { enabled: true },
     priority_support: { enabled: true },
-    max_private_courses: { enabled: true, value: "999999" },
+    max_private_courses: { enabled: true, value: "40" },
     module_access_lock: { enabled: true },
     customize_appearance: { enabled: true },
     course_certificate: { enabled: true },
-    max_assignments_per_course: { enabled: true, value: "1000" },
+    max_assignments_per_course: { enabled: true, value: "999999" },
     grading_rubric: { enabled: true },
     gradebook_export: { enabled: true },
-    question_bank_size: { enabled: true, value: "5000" },
+    question_bank_size: { enabled: true, value: "20000" },
     quiz_random_pool: { enabled: true },
     announcement_email: { enabled: true },
+    // See the Premium cell: owner set 1 / 5, not §5.4's 0 / 3.
     co_teachers_per_course: { enabled: true, value: "5" },
     live_sessions: { enabled: true },
     quiz_media: { enabled: true },
@@ -380,16 +430,30 @@ export const SEED_MATRIX: Record<string, Record<string, { enabled: boolean; valu
     quiz_proctoring: { enabled: true },
     course_backup_restore: { enabled: true },
     audio_upload_max_mb: { enabled: true, value: "200" },
-    video_upload_max_mb: { enabled: true, value: "2000" },
-    video_upload_max_resolution: { enabled: true, value: "4k" },
-    storage_max_mb: { enabled: true, value: "50000" },
+    video_upload_max_mb: { enabled: true, value: "5000" },
+    // 4K left the consumer tiers (P0.4): ~234.000₫ to encode one 60-minute
+    // lecture is more than a month's subscription.
+    video_upload_max_resolution: { enabled: true, value: "1440p" },
+    storage_max_mb: { enabled: true, value: "60000" },
+    bandwidth_gb_per_month: { enabled: true, value: "300" },
   },
 };
 
-/** Purchasable prices per plan per interval (VND). Yearly ≈ 20% off (10 months). */
-export const SEED_PLAN_PRICES: { planKey: string; interval: "MONTH" | "YEAR"; amount: number }[] = [
-  { planKey: "premium", interval: "MONTH", amount: 99000 },
-  { planKey: "premium", interval: "YEAR", amount: 990000 }, // 99k × 10
-  { planKey: "ultra", interval: "MONTH", amount: 199000 },
-  { planKey: "ultra", interval: "YEAR", amount: 1990000 }, // 199k × 10
+/**
+ * Purchasable prices per plan per interval (VND), D-272.
+ * Monthly is canonical; QUARTER ≈ −10%, YEAR ≈ −20%, both rounded down to a
+ * whole 1.000₫. Proration math derives everything from the MONTH row, so the
+ * MONTH price for a plan must always exist (see subscription-core.ts).
+ */
+export const SEED_PLAN_PRICES: {
+  planKey: string;
+  interval: "MONTH" | "QUARTER" | "YEAR";
+  amount: number;
+}[] = [
+  { planKey: "premium", interval: "MONTH", amount: 179000 },
+  { planKey: "premium", interval: "QUARTER", amount: 483000 }, // 179k × 3 × 0,9
+  { planKey: "premium", interval: "YEAR", amount: 1718000 }, // 179k × 12 × 0,8
+  { planKey: "ultra", interval: "MONTH", amount: 529000 },
+  { planKey: "ultra", interval: "QUARTER", amount: 1428000 }, // 529k × 3 × 0,9
+  { planKey: "ultra", interval: "YEAR", amount: 5078000 }, // 529k × 12 × 0,8
 ];

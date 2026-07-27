@@ -192,7 +192,6 @@ describe("PlanFormDialog", () => {
   });
 
   it("resets the form when reopened for create after an edit session", async () => {
-    const u = userEvent.setup();
     const { rerender } = renderDialog({ initial: plan() });
     expect(screen.getByLabelText(/^name$/i)).toHaveValue("Premium");
 

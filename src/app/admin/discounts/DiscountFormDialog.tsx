@@ -10,6 +10,14 @@ import ModernTextField from "@/components/ModernTextField";
 import ModernToggle from "@/components/ModernToggle";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { BILLING_INTERVALS } from "@/lib/validation";
+
+/** Interval → the i18n suffix under `admin.discounts.interval*`. */
+const INTERVAL_LABEL_KEY: Record<(typeof BILLING_INTERVALS)[number], string> = {
+  MONTH: "Month",
+  QUARTER: "Quarter",
+  YEAR: "Year",
+};
 
 export interface PlanOption {
   key: string;
@@ -265,10 +273,10 @@ export default function DiscountFormDialog({
             {t("admin.discounts.fIntervals")}
           </Typography>
           <Stack direction="row" spacing={1}>
-            {(["MONTH", "YEAR"] as const).map((i) => (
+            {BILLING_INTERVALS.map((i) => (
               <ModernChip
                 key={i}
-                label={t(`admin.discounts.interval${i === "MONTH" ? "Month" : "Year"}`)}
+                label={t(`admin.discounts.interval${INTERVAL_LABEL_KEY[i]}`)}
                 tone={form.intervals.includes(i) ? "brand" : "neutral"}
                 onClick={() => setForm({ ...form, intervals: toggle(form.intervals, i) })}
               />

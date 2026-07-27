@@ -720,6 +720,7 @@ export const vi = {
       scopeHint: "Bỏ trống để áp dụng cho tất cả.",
       fIntervals: "Áp dụng cho chu kỳ",
       intervalMonth: "Theo tháng",
+      intervalQuarter: "Theo quý",
       intervalYear: "Theo năm",
       fStartsAt: "Bắt đầu",
       fEndsAt: "Kết thúc",
@@ -1310,6 +1311,16 @@ export const vi = {
   teach: {
     title: "Giảng dạy",
     nav: { courses: "Khóa học", students: "Học sinh", media: "Thư viện media" },
+    usage: {
+      title: "Mức sử dụng",
+      subtitle: "Kỳ {period}",
+      panelTitle: "Hạn mức gói của bạn",
+      activeHint: "Học sinh có ít nhất một hoạt động học trong 30 ngày gần nhất.",
+      bandwidthHint: "Ước tính lượng video học sinh đã xem trong tháng này.",
+      storageHint: "Tổng dung lượng video, âm thanh và hình ảnh bạn đã tải lên.",
+      estimateNote:
+        "Băng thông là số ƯỚC TÍNH (thời lượng × chất lượng video), không phải số đo từ nhà cung cấp, và thường cao hơn thực tế. Vượt hạn mức chỉ hiện cảnh báo — học sinh của bạn vẫn xem bài bình thường.",
+    },
     media: {
       eyebrow: "Media",
       title: "Thư viện media",
@@ -2766,6 +2777,18 @@ export const vi = {
     currentFree: "Gói cơ bản hiện tại",
     startFree: "Trải nghiệm miễn phí",
     unlimited: "không giới hạn",
+    billingTerm: "Kỳ hạn thanh toán",
+    interval: {
+      MONTH: "Theo tháng",
+      QUARTER: "Theo quý",
+      YEAR: "Theo năm",
+    },
+    per: {
+      MONTH: "/ tháng",
+      QUARTER: "/ quý",
+      YEAR: "/ năm",
+    },
+    perMonthEquivalent: "≈ {amount}₫ mỗi tháng",
   },
   subscription: {
     locked: "Tính năng Nâng cao",
@@ -2792,6 +2815,7 @@ export const vi = {
       rich_editor_math: "Trình soạn thảo nâng cao (công thức toán / ký hiệu / phối màu)",
       device_limit: "Số lượng thiết bị truy cập đồng thời",
       max_students_per_course: "Quy mô học sinh tối đa mỗi khóa",
+      max_active_students: "Số học sinh đang hoạt động (toàn tài khoản)",
       max_private_courses: "Số lượng khóa học cấp quyền riêng tư",
       module_access_lock: "Khóa chương (mật mã / cài đặt lịch mở khóa)",
       autosave: "Tính năng tự động lưu bài đang soạn",
@@ -2817,6 +2841,7 @@ export const vi = {
       video_upload_max_mb: "Dung lượng tối đa mỗi file video tải lên",
       video_upload_max_resolution: "Độ phân giải tối đa khi tải video lên",
       storage_max_mb: "Tổng dung lượng lưu trữ media",
+      bandwidth_gb_per_month: "Băng thông xem video mỗi tháng",
     } satisfies Record<FeatureKey, string>,
     // Units for numeric features (FEATURE_REGISTRY `unit`). The registry value is
     // an English key, never display text — always render it through here.
@@ -2828,6 +2853,7 @@ export const vi = {
       question: "câu",
       student: "học sinh",
       MB: "MB",
+      GB: "GB",
     } satisfies Record<FeatureUnit, string>,
     gate: {
       privateCourse: "Nâng cấp để khóa học chỉ dành cho Khách mời (Chế độ Riêng tư)",

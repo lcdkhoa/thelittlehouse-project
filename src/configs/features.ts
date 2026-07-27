@@ -62,10 +62,24 @@ export const FEATURE_REGISTRY = {
     unit: "device",
     category: FeatureCategory.Account,
   },
+  // Max enrolled students in ONE course. Set equal to max_active_students so
+  // splitting a class across courses can't dodge the account-level cap (D-272).
   max_students_per_course: {
     key: "max_students_per_course",
     type: "number",
-    default: 30,
+    default: 15,
+    unit: "student",
+    category: FeatureCategory.Teaching,
+  },
+  // ── D-272: the account-level pricing axis ──
+  // Max DISTINCT students with at least one learning activity in the last 30
+  // days, counted across ALL courses an owner owns. This — not course count —
+  // is what correlates with the teacher's revenue (D-269). Enforced on enroll,
+  // resolved on the course OWNER's tier. See src/lib/usage-metering.ts.
+  max_active_students: {
+    key: "max_active_students",
+    type: "number",
+    default: 15,
     unit: "student",
     category: FeatureCategory.Teaching,
   },
@@ -75,7 +89,7 @@ export const FEATURE_REGISTRY = {
   max_private_courses: {
     key: "max_private_courses",
     type: "number",
-    default: 0,
+    default: 1,
     unit: "course",
     category: FeatureCategory.Teaching,
   },
@@ -136,7 +150,7 @@ export const FEATURE_REGISTRY = {
   max_assignments_per_course: {
     key: "max_assignments_per_course",
     type: "number",
-    default: 2,
+    default: 3,
     unit: "assignment",
     category: FeatureCategory.Teaching,
   },
@@ -161,7 +175,7 @@ export const FEATURE_REGISTRY = {
   question_bank_size: {
     key: "question_bank_size",
     type: "number",
-    default: 50,
+    default: 150,
     unit: "question",
     category: FeatureCategory.Authoring,
   },
@@ -255,7 +269,7 @@ export const FEATURE_REGISTRY = {
   audio_upload_max_mb: {
     key: "audio_upload_max_mb",
     type: "number",
-    default: 10,
+    default: 20,
     unit: "MB",
     category: FeatureCategory.Authoring,
   },
@@ -269,24 +283,48 @@ export const FEATURE_REGISTRY = {
     unit: "MB",
     category: FeatureCategory.Authoring,
   },
-  // Highest resolution a teacher may upload (D-193). "4k" is the paid capability
-  // (Bunny premium encode $0.15/min). Enforced on the source height at upload.
-  // Resolved on the course-OWNER tier.
+  // Highest resolution a teacher may upload (D-193). Enforced on the source
+  // height at upload, resolved on the course-OWNER tier.
+  //
+  // D-273: 4K was REMOVED from the platform entirely, not merely moved to a
+  // higher tier. Encoding one 60-minute lecture at 4K costs ~234.000₫ — more
+  // than a whole month's subscription — and this is a teaching platform, not a
+  // cinema: 1440p is past the point where lesson content gains anything, and a
+  // teacher who genuinely wants 4K can host it on YouTube and embed it (which
+  // costs us no egress at all).
+  //
+  // The upload gate compares PIXEL HEIGHT, not this string — see
+  // maxSourceHeight() in src/lib/video-resolution.ts. Adding an option here
+  // without adding it there makes the new tier silently unusable.
   video_upload_max_resolution: {
     key: "video_upload_max_resolution",
     type: "enum",
     default: "1080p",
-    options: ["1080p", "4k"] as const,
+    options: ["1080p", "1440p"] as const,
     category: FeatureCategory.Authoring,
   },
   // Total storage (MB) a teacher's uploaded media (video+audio+image) may occupy
   // across Bunny/R2/Cloudinary (D-198). Summed from MediaAsset.sizeBytes on the
-  // OWNER's tier; enforced at every upload route. free 200 / premium 5000 / ultra 50000.
+  // OWNER's tier; enforced at every upload route. free 500 / premium 10000 / ultra 60000
+  // (D-269 P0.1 — raised from 200/5000/50000; the DB had no rows at all, so every tier
+  // silently fail-closed to this default. Default mirrors the free baseline).
   storage_max_mb: {
     key: "storage_max_mb",
     type: "number",
-    default: 200,
+    default: 500,
     unit: "MB",
+    category: FeatureCategory.Authoring,
+  },
+  // ── D-272: the single largest variable cost ──
+  // Estimated video-delivery volume (GB) attributed to an owner in a calendar
+  // month. WARN-ONLY by design: the figure is an in-app estimate (watch time ×
+  // bitrate), not a provider invoice, so it must never hard-block playback for
+  // students who did nothing wrong. See src/lib/usage-metering.ts.
+  bandwidth_gb_per_month: {
+    key: "bandwidth_gb_per_month",
+    type: "number",
+    default: 5,
+    unit: "GB",
     category: FeatureCategory.Authoring,
   },
 } as const satisfies Record<string, FeatureDef>;

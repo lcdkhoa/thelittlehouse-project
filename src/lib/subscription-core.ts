@@ -6,7 +6,14 @@
  */
 
 export const DAY_MS = 86_400_000;
-export const TERM_DAYS: Record<string, number> = { MONTH: 30, YEAR: 365 };
+/**
+ * Purchasable term lengths in days. QUARTER = 90 (3 × the canonical 30-day
+ * month) added in D-272. computeGrant reads TERM_DAYS[interval] and throws on
+ * an unknown key, so a new purchasable interval MUST be added here as well as
+ * to the zod enums in validation.ts — otherwise checkout validates but the IPN
+ * that fulfils the order throws.
+ */
+export const TERM_DAYS: Record<string, number> = { MONTH: 30, QUARTER: 90, YEAR: 365 };
 
 export interface GrantInput {
   now: Date;

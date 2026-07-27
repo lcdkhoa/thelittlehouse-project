@@ -92,6 +92,8 @@ model User {
   // Uploaded media assets (D-198): owned (quota) vs merely uploaded.
   mediaAssetsOwned       MediaAsset[]            @relation("MediaAssetOwner")
   mediaAssetsUploaded    MediaAsset[]            @relation("MediaAssetUploader")
+  // Monthly estimated video bandwidth attributed to me as a course owner (D-272).
+  usageCounters          OwnerUsage[]
   createdAt              DateTime                @default(now())
   updatedAt              DateTime                @updatedAt
 
@@ -1448,5 +1450,39 @@ model DeviceLoginRequest {
   updatedAt    DateTime @updatedAt
 
   @@map("device_login_requests")
+  @@schema("littlehouse")
+}
+
+/// Per-owner, per-month usage counters behind the D-272 pricing axes.
+///
+/// One row per (owner, calendar month). It holds the metered bandwidth estimate
+/// AND the "already warned at this level" markers for both metered axes, so a
+/// threshold notifies once a month instead of once per event. Active-student
+/// counts are NOT stored here — they are a live 30-day query (see
+/// countActiveStudents); only the notification watermark lives here.
+model OwnerUsage {
+  id      String @id @default(cuid())
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  /// Calendar month, "YYYY-MM" in UTC. Compared as a string, never parsed.
+  period  String
+
+  /// Estimated bytes of video delivered. The provider (Bunny) only reports
+  /// library-wide totals, so this is metered in-app: each play START adds an
+  /// estimate for the whole clip (duration x bitrate). It therefore OVER-counts
+  /// — a student who watches 10 seconds is billed the full clip — deliberately,
+  /// because the figure guards a margin and erring high is the safe direction.
+  /// BigInt: a busy month exceeds Int's 2.1 GB ceiling.
+  bandwidthBytes BigInt @default(0)
+
+  /// Highest warning threshold already sent this month (0 = none, 80, 100).
+  bandwidthNotifiedPct Int @default(0)
+  activeNotifiedPct    Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([ownerId, period])
+  @@map("owner_usage")
   @@schema("littlehouse")
 }

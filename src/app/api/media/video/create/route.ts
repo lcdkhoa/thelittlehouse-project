@@ -7,6 +7,7 @@ import { getFeatureValueForTier, getLimitForTier } from "@/lib/entitlements";
 import { effectiveTier } from "@/lib/subscription-core";
 import { createMediaAsset, resolveOwnerId } from "@/lib/media-assets";
 import { assertStorageWithin } from "@/lib/media-storage";
+import { maxSourceHeight, resolutionLabel } from "@/lib/video-resolution";
 import { bunnyHlsUrl, createBunnyVideo, signTusUpload } from "@/utils/bunny-stream";
 
 export const runtime = "nodejs";
@@ -31,11 +32,16 @@ export async function POST(req: NextRequest) {
     const { title, size, sourceHeight, courseId } = bodySchema.parse(await req.json());
 
     let capMb: number;
-    let allow4k: boolean;
+    // Tallest source height this plan may upload. Derived from the resolved
+    // enum by maxSourceHeight() — never a hardcoded `=== "4k"` (D-272): with
+    // three brackets (1080p/1440p/4k) an equality check would reject exactly
+    // the resolution the plan grants.
+    let maxHeight: number;
+    let resolutionValue = "1080p";
     let ownerTier: string | null = null;
     if (user.role === "admin") {
       capMb = Number.MAX_SAFE_INTEGER;
-      allow4k = true;
+      maxHeight = Number.MAX_SAFE_INTEGER;
     } else if (courseId) {
       const course = await prisma.course.findUnique({
         where: { id: courseId },
@@ -46,21 +52,27 @@ export async function POST(req: NextRequest) {
       // flips the column) reads as free, so it can't grant a larger cap / 4k.
       ownerTier = effectiveTier(course.owner?.tier, course.owner?.tierExpiresAt, new Date());
       capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
-      allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
+      resolutionValue = await getFeatureValueForTier(ownerTier, "video_upload_max_resolution");
+      maxHeight = maxSourceHeight(resolutionValue);
     } else {
       // Library-page upload (no course): resolve on the actor's own tier, exactly
       // as audio-upload-url does for a question-bank upload (D-246).
       ownerTier = user.tier;
       capMb = await getLimitForTier(ownerTier, "video_upload_max_mb");
-      allow4k = (await getFeatureValueForTier(ownerTier, "video_upload_max_resolution")) === "4k";
+      resolutionValue = await getFeatureValueForTier(ownerTier, "video_upload_max_resolution");
+      maxHeight = maxSourceHeight(resolutionValue);
     }
 
     if (capMb <= 0) return jsonError(403, "Video upload is not available on your plan");
     if (size > capMb * 1024 * 1024) {
       return jsonError(413, `Video must be ${capMb} MB or smaller on your plan`);
     }
-    if (sourceHeight > 1080 && !allow4k) {
-      return jsonError(403, "4K upload requires a higher plan");
+    // sourceHeight 0 = client could not probe it; don't block on unknown.
+    if (sourceHeight > maxHeight) {
+      return jsonError(
+        403,
+        `Your plan allows video up to ${resolutionLabel(resolutionValue)} — this file is ${sourceHeight}p`,
+      );
     }
 
     // Total-storage quota (D-198), on the course-owner tier; admin bypasses.

@@ -4,6 +4,7 @@ import { assertLearner, requireAuth, requirePermission } from "@/lib/auth";
 import { isCourseComplete } from "@/lib/cert-service";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
+import { claimActiveStudentWarning, countActiveStudents } from "@/lib/usage-metering";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { effectiveTier } from "@/lib/subscription-core";
 import { FEATURES } from "@/configs/features";
@@ -57,6 +58,44 @@ export async function POST(req: NextRequest, { params }: Params) {
           course?.owner?.tierExpiresAt,
           new Date(),
         );
+        // Account-level cap (D-272): distinct students active across ALL the
+        // owner's courses in the last 30 days. This is the pricing axis; the
+        // per-course cap below only stops one class growing unboundedly.
+        // Checked BEFORE the per-course transaction so a full account is
+        // rejected without opening a Serializable transaction.
+        if (course?.ownerId) {
+          const ownerId = course.ownerId;
+          const activeLimit = await getLimitForTier(ownerTier, FEATURES.MAX_ACTIVE_STUDENTS);
+          const activeCount = await countActiveStudents(ownerId);
+
+          // Tell the OWNER they are filling up (D-272 P1.4). Best-effort and
+          // deduped to one notification per threshold per month — a warning
+          // failing must never stop a legitimate enrolment.
+          try {
+            const crossed = await claimActiveStudentWarning(ownerId, activeCount, activeLimit);
+            if (crossed != null) {
+              await createTransactionalNotification({
+                userId: ownerId,
+                title:
+                  crossed >= 100
+                    ? "Bạn đã dùng hết số học sinh của gói"
+                    : "Bạn đã dùng 80% số học sinh của gói",
+                body:
+                  `Hiện có ${activeCount}/${activeLimit} học sinh đang hoạt động (có hoạt động học trong 30 ngày). ` +
+                  `Khi chạm trần, học sinh mới sẽ không ghi danh được vào khóa của bạn.`,
+                ctaUrl: "/teach/usage",
+                icon: "GroupsOutlined",
+              });
+            }
+          } catch (warnErr) {
+            console.error("[enroll] active-student warning failed:", warnErr);
+          }
+
+          if (activeCount >= activeLimit) {
+            return jsonError(403, "This teacher has reached their student capacity");
+          }
+        }
+
         const limit = await getLimitForTier(ownerTier, FEATURES.MAX_STUDENTS_PER_COURSE);
         // Count + create atomically (Serializable) so concurrent first-time
         // enrollments can't push the class past its cap.

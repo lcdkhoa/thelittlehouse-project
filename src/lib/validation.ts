@@ -1161,9 +1161,16 @@ export const deviceApproveSchema = z.object({
 });
 
 // ─── Payments ─────────────────────────────────────────────────────────────────
+/**
+ * Purchasable billing intervals. Must stay in sync with TERM_DAYS in
+ * subscription-core.ts — an interval accepted here but missing there passes
+ * checkout and then throws when the paid order is fulfilled. QUARTER: D-272.
+ */
+export const BILLING_INTERVALS = ["MONTH", "QUARTER", "YEAR"] as const;
+
 export const checkoutSchema = z.object({
   planKey: z.string(),
-  interval: z.enum(["MONTH", "YEAR"]),
+  interval: z.enum(BILLING_INTERVALS),
   provider: z.enum(["MOMO", "VNPAY", "VIETQR"]),
   // Optional discount code (D-153) — server re-resolves and reprices; the
   // client never sends amounts.
@@ -1239,7 +1246,7 @@ const discountBase = z.object({
   maxDiscountAmount: z.number().int().min(1).nullable().optional(),
   minOrderAmount: z.number().int().min(1).nullable().optional(),
   planKeys: z.array(z.string().trim().min(1)).optional(),
-  intervals: z.array(z.enum(["MONTH", "YEAR"])).optional(),
+  intervals: z.array(z.enum(BILLING_INTERVALS)).optional(),
   startsAt: z.coerce.date().nullable().optional(),
   endsAt: z.coerce.date().nullable().optional(),
   maxRedemptions: z.number().int().min(1).nullable().optional(),
@@ -1270,7 +1277,7 @@ export const discountConsistencySchema = z
 export const discountValidatePreviewSchema = z.object({
   code: z.string().trim().min(1).max(64),
   planKey: z.string(),
-  interval: z.enum(["MONTH", "YEAR"]),
+  interval: z.enum(BILLING_INTERVALS),
 });
 
 export const downgradeSchema = z.object({
