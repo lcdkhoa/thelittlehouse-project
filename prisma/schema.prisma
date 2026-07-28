@@ -471,6 +471,13 @@ model Course {
   // Per-course brand accent chosen by the teacher (plan-gated: customize_appearance).
   // One of the whitelisted keys in src/configs/course-accents.ts; null = brand default.
   accentKey      String?
+  // Content background of the player, chosen by the course OWNER (plan-gated:
+  // customize_appearance). Course-level since 2026-07-28 — it used to be a
+  // per-learner CourseSetting field, but the look of a course belongs to the
+  // teacher, not the viewer.
+  bgType         String                @default("none") // "none" | "color" | "image"
+  bgColor        String?
+  bgImage        String?
   visibility     Visibility            @default(DRAFT)
   // Guest-mode share link (D-233): null = share off; a value = "anyone with link"
   // grants anonymous guest access to the player, INDEPENDENT of visibility.
@@ -607,9 +614,6 @@ model CourseSetting {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   courseId     String
   course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  bgType       String   @default("none") // "none" | "color" | "image"
-  bgColor      String?
-  bgImage      String?
   fontScale    Int      @default(100) // percent, 80–160
   contentWidth String   @default("comfortable") // "narrow" | "comfortable" | "wide"
   focusMode    Boolean  @default(false)

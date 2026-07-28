@@ -1,7 +1,11 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { FEATURES } from "@/configs/features";
-import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
+import {
+  courseDefaultsFromOwner,
+  normalizeCourseBackground,
+  normalizeCourseSettings,
+} from "@/lib/course-settings";
 import { getLimitForTier, hasFeatureForTier } from "@/lib/entitlements";
 import {
   evaluateTransfer,
@@ -111,6 +115,7 @@ export async function collectFacts(
       seriesId: true,
       shareToken: true,
       ownerId: true,
+      bgType: true,
       owner: { select: { themePreset: true } },
       certConfig: {
         select: {
@@ -200,8 +205,6 @@ export async function collectFacts(
     hasFeatureForTier(tier, FEATURES.QUIZ_RANDOM_POOL),
   ]);
 
-  const ownerDefaults = courseDefaultsFromOwner(normalizeCourseSettings(ownerSettingRow));
-
   return {
     course: {
       visibility: course.visibility,
@@ -220,7 +223,9 @@ export async function collectFacts(
       hasModuleLock: moduleLockCount > 0,
       advanced,
       ownerHasSettings: ownerSettingRow != null,
-      ownerBgType: ownerDefaults.bgType,
+      // The background lives on the course itself since 2026-07-28 — no longer
+      // read off the outgoing owner's settings row.
+      ownerBgType: normalizeCourseBackground(course).bgType,
       ownerThemePreset: course.owner?.themePreset ?? null,
     },
     recipient: {
@@ -374,18 +379,17 @@ export async function acceptOwnerTransfer(
       data: { ownerId: row.toUserId },
     });
 
-    // The owner's row IS the course default look, so the appearance fields must
+    // The owner's row IS the course default reading look, so those fields must
     // follow the ownership or every learner who never customized sees the course
-    // reset. focusMode/hideWidgets stay personal and are not copied.
+    // reset. focusMode/hideWidgets stay personal and are not copied. The content
+    // background is NOT here since 2026-07-28 — it lives on `Course`, so it
+    // follows the course by itself.
     const ownerSettings = await tx.courseSetting.findUnique({
       where: { userId_courseId: { userId: row.fromUserId, courseId: row.courseId } },
     });
     if (ownerSettings) {
       const look = courseDefaultsFromOwner(normalizeCourseSettings(ownerSettings));
       const appearance = {
-        bgType: look.bgType,
-        bgColor: look.bgColor,
-        bgImage: look.bgImage,
         fontScale: look.fontScale,
         contentWidth: look.contentWidth,
       };

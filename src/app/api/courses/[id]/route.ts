@@ -47,6 +47,9 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ownerId: true,
         visibility: true,
         accentKey: true,
+        bgType: true,
+        bgColor: true,
+        bgImage: true,
         seriesId: true,
         seriesOrder: true,
         owner: { select: { tier: true, tierExpiresAt: true } },
@@ -65,10 +68,16 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const changingVisibility =
       data.visibility !== undefined && data.visibility !== existing.visibility;
     const changingAccent = data.accentKey !== undefined && data.accentKey !== existing.accentKey;
+    // The content background is course branding just like the accent — the owner
+    // sets the look every learner sees, so a co-teacher must not change it.
+    const changingBg =
+      (data.bgType !== undefined && data.bgType !== existing.bgType) ||
+      (data.bgColor !== undefined && (data.bgColor ?? null) !== existing.bgColor) ||
+      (data.bgImage !== undefined && (data.bgImage ?? null) !== existing.bgImage);
     const changingSeries =
       (data.seriesId !== undefined && (data.seriesId ?? null) !== existing.seriesId) ||
       (data.seriesOrder !== undefined && data.seriesOrder !== existing.seriesOrder);
-    if (changingVisibility || changingAccent || changingSeries) {
+    if (changingVisibility || changingAccent || changingBg || changingSeries) {
       await requirePermission(req, "update", "course", { courseId: id, requireOwner: true });
     }
 
@@ -109,6 +118,15 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // same umbrella as the player background — D-121). Clearing (null) and
     // saves that don't touch the accent are never gated.
     if (data.accentKey != null && data.accentKey !== existing.accentKey) {
+      await requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE);
+    }
+
+    // Gate TURNING ON a content background (customize_appearance, same umbrella
+    // as the accent — D-152). The check is on the actor's plan, which IS the
+    // owner's here: the block above already restricts this change to the owner
+    // (admin bypasses both). Going back to "none" is never gated, so an owner
+    // whose plan lapsed can always switch it off.
+    if (changingBg && (data.bgType ?? existing.bgType) !== "none") {
       await requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE);
     }
 

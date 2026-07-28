@@ -1,10 +1,7 @@
 import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requireAuth } from "@/lib/auth";
-import { FEATURES } from "@/configs/features";
 import { courseDefaultsFromOwner, normalizeCourseSettings } from "@/lib/course-settings";
-import { requireFeatureForTier } from "@/lib/entitlements";
-import { effectiveTier } from "@/lib/subscription-core";
 import { prisma } from "@/lib/prisma";
 import { courseSettingSchema } from "@/lib/validation";
 
@@ -38,31 +35,15 @@ export async function PUT(req: NextRequest, { params }: Params) {
 
     const course = await prisma.course.findUnique({
       where: { id: courseId },
-      select: {
-        id: true,
-        ownerId: true,
-        owner: { select: { tier: true, tierExpiresAt: true } },
-      },
+      select: { id: true, ownerId: true },
     });
     if (!course) return jsonError(404, "Course not found");
 
     const data = courseSettingSchema.parse(await req.json());
 
-    // A custom content background (color/image) is a gated capability
-    // (customize_appearance) resolved on the course OWNER's effective tier —
-    // a premium+ teacher unlocks it for every learner in their course; learners
-    // are never upsold for it themselves (D-152). Admin requesters bypass.
-    // "none" and the other reading prefs stay free.
-    if ((data.bgType && data.bgType !== "none") || data.bgColor || data.bgImage) {
-      if (user.role !== "admin") {
-        const ownerTier = effectiveTier(
-          course.owner?.tier,
-          course.owner?.tierExpiresAt,
-          new Date(),
-        );
-        await requireFeatureForTier(ownerTier, FEATURES.CUSTOMIZE_APPEARANCE);
-      }
-    }
+    // Nothing here is plan-gated: these are free personal reading prefs. The one
+    // gated bit of the player look — the content background — moved onto the
+    // course itself on 2026-07-28 and is written through PATCH /api/courses/[id].
 
     // Seed a new personal row from the course default (the owner's appearance) so
     // a learner's first change keeps inheriting the author's look for the fields

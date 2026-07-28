@@ -94,6 +94,12 @@ const courseCreateShape = {
   // Per-course brand accent (whitelist only — see src/configs/course-accents.ts).
   // Setting a non-null value is plan-gated (customize_appearance); null clears.
   accentKey: z.enum(COURSE_ACCENT_KEYS).nullable().optional(),
+  // Player content background (D-152 umbrella). Course-level since 2026-07-28:
+  // owner-only in the PATCH route, and setting a non-"none" type is plan-gated
+  // (customize_appearance). Going back to "none" is always free.
+  bgType: z.enum(["none", "color", "image"]).optional(),
+  bgColor: z.string().trim().max(64).nullable().optional(),
+  bgImage: z.string().trim().url().nullable().optional(),
   // "Bạn sẽ học được gì" bullets on the overview page (D-147); empty = hidden.
   outcomes: z.array(z.string().trim().min(1).max(300)).max(12).default([]),
   // Series membership (D-147). Owner-only in the PATCH route; null unassigns.
@@ -246,10 +252,9 @@ export const moduleUnlockSchema = z.object({
 
 // ─── Player: per-course viewing settings ──────────────────────────────────────
 // All optional → PUT can send only changed fields; server merges with defaults.
+// Reading prefs only — the content background is a COURSE property (see
+// courseCreateShape), never a learner preference.
 export const courseSettingSchema = z.object({
-  bgType: z.enum(["none", "color", "image"]).optional(),
-  bgColor: z.string().trim().max(64).nullable().optional(),
-  bgImage: z.string().trim().url().nullable().optional(),
   fontScale: z.number().int().min(80).max(160).optional(),
   contentWidth: z.enum(["narrow", "comfortable", "wide"]).optional(),
   focusMode: z.boolean().optional(),

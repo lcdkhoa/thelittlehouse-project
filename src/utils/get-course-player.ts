@@ -76,6 +76,10 @@ export interface CoursePlayerData {
     ownerId: string | null;
     /** Teacher-chosen accent (whitelist key) — re-skins the player chrome. */
     accentKey: string | null;
+    /** Teacher-chosen content background (course-level since 2026-07-28). */
+    bgType: string;
+    bgColor: string | null;
+    bgImage: string | null;
   };
   isOwnerOrAdmin: boolean;
   enrolled: boolean;
@@ -273,6 +277,9 @@ export async function getCoursePlayerData(
       visibility: course.visibility,
       ownerId: course.ownerId,
       accentKey: course.accentKey,
+      bgType: course.bgType,
+      bgColor: course.bgColor,
+      bgImage: course.bgImage,
     },
     isOwnerOrAdmin,
     enrolled,
