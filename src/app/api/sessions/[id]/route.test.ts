@@ -157,9 +157,10 @@ describe("PATCH /api/sessions/[id]", () => {
     expect(body).toEqual({ success: true, data: { id: "sess1" } });
     expect(prismaMock.liveSession.update).toHaveBeenCalledWith({
       where: { id: "sess1" },
-      // durationMinutes always resolves via the schema's `.default(60)`, even
-      // when omitted from the request body — it can never stay undefined.
-      data: { note: null, durationMinutes: 60 },
+      // An omitted durationMinutes stays omitted: the schema's `.default(60)`
+      // belongs to create only, so editing the note can't quietly reset a
+      // 90-minute session to 60 (D-279).
+      data: { note: null },
     });
     // Reminder body/ctaUrl fall back to the session's own title + course id.
     expect(mockedUpsertReminder).toHaveBeenCalledWith(

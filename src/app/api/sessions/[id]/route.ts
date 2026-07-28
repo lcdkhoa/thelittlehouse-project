@@ -60,10 +60,6 @@ export async function PATCH(req: NextRequest, { params }: Params) {
         ...(updates.url !== undefined ? { url: updates.url } : {}),
         ...(updates.note !== undefined ? { note: updates.note ?? null } : {}),
         ...(updates.startsAt !== undefined ? { startsAt: updates.startsAt } : {}),
-        /* v8 ignore next -- liveSessionUpdateSchema's durationMinutes carries
-           `.default(60)`, so zod always fills it in on parse; this field can
-           never actually be `undefined` post-parse, making the `: {}` branch
-           unreachable through any real request. */
         ...(updates.durationMinutes !== undefined
           ? { durationMinutes: updates.durationMinutes }
           : {}),

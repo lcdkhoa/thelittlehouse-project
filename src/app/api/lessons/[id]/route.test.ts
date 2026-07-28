@@ -146,6 +146,21 @@ describe("PATCH /api/lessons/[id]", () => {
     });
   });
 
+  // The parsed body goes straight into `prisma.lesson.update`, so anything the
+  // schema invents is written. `lessonUpdateSchema` used to carry the create
+  // defaults through `.partial()` (D-279), which made a title-only PATCH from
+  // any caller rewrite `type` to READING — silently turning a VIDEO lesson into
+  // a reading one — and `optional` back to false.
+  it("writes only the fields the caller sent, leaving type and optional untouched", async () => {
+    mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
+    mockedRequirePermission.mockResolvedValue({} as never);
+    prismaMock.lesson.update.mockResolvedValue({ id: "l1", type: "VIDEO", title: "New" });
+
+    await PATCH(makeReq({ title: "New" }), params);
+
+    expect(prismaMock.lesson.update.mock.calls[0][0].data).toEqual({ title: "New" });
+  });
+
   it("deletes the previous Bunny video when bunnyVideoId is replaced", async () => {
     mockedGetLessonContext.mockResolvedValue({ courseId: "c1" } as never);
     mockedRequirePermission.mockResolvedValue({} as never);

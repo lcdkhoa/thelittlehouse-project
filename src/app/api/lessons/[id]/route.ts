@@ -55,8 +55,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     if (!ctx) return jsonError(404, "Lesson not found");
 
     await requirePermission(req, "update", "lesson", { courseId: ctx.courseId });
-    const rawBody = (await req.json()) as Record<string, unknown>;
-    const data = lessonUpdateSchema.parse(rawBody);
+    const data = lessonUpdateSchema.parse(await req.json());
 
     // A required quiz forces completionEnforced=true (D-143): refuse to lower
     // it here while the quiz stays required, mirroring the quiz PUT clamp.
@@ -77,10 +76,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     // A PATCH that switches the lesson *away* from VIDEO is never a replace
     // either: the upload stays on Bunny (and attached to the row) so switching
     // back restores it, and it stays listable in the reuse library (D-199).
-    // Checked against the raw body, not `data`: the schema's `type` field
-    // carries `.default("READING")`, so `.partial()` still fills it in even
-    // when the caller omitted the key — `data.type` is never `undefined`.
-    const leavingVideo = "type" in rawBody && data.type !== "VIDEO";
+    const leavingVideo = data.type !== undefined && data.type !== "VIDEO";
     const existing =
       data.bunnyVideoId !== undefined && !leavingVideo
         ? await prisma.lesson.findUnique({ where: { id }, select: { bunnyVideoId: true } })
@@ -89,8 +85,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const updated = await prisma.lesson.update({ where: { id }, data });
 
     // A lesson that becomes an ASSIGNMENT needs its config row, or the player
-    // hides the submit form silently (D-255). Read the type off the updated row,
-    // not `data.type` — see the `.partial()` note above. Never delete the row
+    // hides the submit form silently (D-255). Read the type off the updated row
+    // rather than `data.type`, which is absent on a PATCH that doesn't touch the
+    // type — this way an ASSIGNMENT lesson missing its row still gets one on any
+    // edit, not only on the one that set the type. Never delete the row
     // when a lesson leaves ASSIGNMENT: switching back would lose the config (and
     // the row is what Submission cascades from).
     if (updated.type === "ASSIGNMENT") {

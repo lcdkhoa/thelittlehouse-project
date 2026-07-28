@@ -254,7 +254,10 @@ const lessonCreateShape = {
   completionEnforced: z.boolean().optional(),
 };
 export const lessonCreateSchema = z.object(lessonCreateShape);
-export const lessonUpdateSchema = z.object(lessonCreateShape).partial();
+// PATCH: `type`/`optional` carry create defaults — see `withoutDefaults`. Left
+// in, a title-only PATCH rewrote `type` to READING and turned a VIDEO lesson
+// into a reading one.
+export const lessonUpdateSchema = z.object(withoutDefaults(lessonCreateShape)).partial();
 
 // Lesson reading body (opaque block JSON; block schema lands in Phase 4).
 export const lessonContentSchema = z.object({
@@ -1192,7 +1195,11 @@ export const liveSessionSchema = z.object({
   durationMinutes: z.coerce.number().int().min(5).max(600).optional().default(60),
 });
 
-export const liveSessionUpdateSchema = liveSessionSchema.partial();
+// `durationMinutes` defaults to 60 on create; see `withoutDefaults` for why a
+// PATCH must not inherit that.
+export const liveSessionUpdateSchema = z
+  .object(withoutDefaults(liveSessionSchema.shape))
+  .partial();
 
 // Inbox query (cursor pagination). unreadOnly trims to actionable items.
 export const notificationQuerySchema = z.object({

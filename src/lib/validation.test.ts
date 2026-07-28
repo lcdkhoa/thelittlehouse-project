@@ -37,6 +37,7 @@ import {
   gradebookQuerySchema,
   lessonContentSchema,
   lessonCreateSchema,
+  lessonUpdateSchema,
   lessonNoteCreateSchema,
   lessonNoteUpdateSchema,
   lessonProgressSchema,
@@ -123,6 +124,43 @@ describe("courseCreateSchema", () => {
   it("courseUpdateSchema is fully partial", () => {
     expect(ok(courseUpdateSchema, {})).toBe(true);
     expect(ok(courseUpdateSchema, { title: "New" })).toBe(true);
+  });
+});
+
+/**
+ * An update schema built from a create shape must not carry the create
+ * defaults: `.partial()` does NOT strip `.default()`, so zod fills an absent
+ * field in anyway, and the routes pass the parsed object straight to
+ * `prisma.*.update` — a default there is a silent overwrite of data the caller
+ * never mentioned. See `withoutDefaults` in validation.ts (D-279).
+ */
+describe("update schemas inject no defaults", () => {
+  it("a title-only course PATCH writes the title and nothing else", () => {
+    // The regression this guards: `visibility` defaulting to DRAFT here
+    // unpublishes a live course; tags/outcomes default to [] and wipe them.
+    expect(courseUpdateSchema.parse({ title: "New" })).toEqual({ title: "New" });
+    expect(courseUpdateSchema.parse({})).toEqual({});
+  });
+
+  it("a title-only lesson PATCH does not reset the lesson's type", () => {
+    // `type` defaulting to READING here turns a VIDEO/AUDIO/QUIZ lesson into a
+    // reading lesson, and `optional` defaulting to false makes an optional
+    // lesson required again.
+    expect(lessonUpdateSchema.parse({ title: "New" })).toEqual({ title: "New" });
+    expect(lessonUpdateSchema.parse({})).toEqual({});
+  });
+
+  it("a title-only live-session PATCH does not reset its duration", () => {
+    expect(liveSessionUpdateSchema.parse({ title: "Standup" })).toEqual({ title: "Standup" });
+  });
+
+  // The create schemas must keep their defaults — POST relies on them.
+  it("leaves the create schemas' defaults alone", () => {
+    const lesson = lessonCreateSchema.parse({ title: "L" });
+    expect(lesson.type).toBe("READING");
+    expect(lesson.optional).toBe(false);
+    expect(liveSessionSchema.parse({ title: "S", url: "https://x.com", startsAt: "2026-08-01" }))
+      .toHaveProperty("durationMinutes", 60);
   });
 });
 
