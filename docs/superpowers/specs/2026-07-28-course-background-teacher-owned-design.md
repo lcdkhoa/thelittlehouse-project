@@ -84,15 +84,25 @@ Là **state trong `meta`** của `CourseEditor`, lưu chung khi bấm "Lưu chi 
 
 Ô nào lệch so với giá trị đã lưu thì bọc `dirtyContainerSx` như ô accent đang làm.
 
-### Gate `customize_appearance`
+### Quyền & gate `customize_appearance`
 
-- **Server** (`PATCH /api/courses/[id]`): kiểm theo **tier của CHỦ khóa** bằng `requireFeatureForTier`
-  (admin bỏ qua), và **chỉ chặn khi đặt nền khác `none`**. Hạ về `none` không bao giờ bị chặn, để chủ
-  khóa xuống hạng vẫn tắt được nền — cùng nguyên tắc với `module_access_lock` và `quiz_proctoring`.
-- **Client**: `useOwnerFeature` từ `OwnerEntitlementContext` (D-219), **không** phải `useFeature`, kèm
-  badge `ModernPremiumFeature`; bấm khi khóa thì mở modal nâng cấp.
-- Lệch có chủ ý: ô accent ngay bên cạnh vẫn gate theo **actor** (`useFeature`) đúng như CLAUDE.md ghi.
-  Chỉ khác nhau với trợ giảng có hạng khác chủ khóa; không mở rộng phạm vi sang accent trong lần này.
+Nền nội dung là **owner-only**, đúng như ô accent ngay bên cạnh (`route.ts` hiện có khối
+"Owner-only settings: re-scoping (visibility), re-branding (accent) or re-shelving (series)" —
+trợ giảng bị 403). Quyết định của owner ngày 2026-07-28: nền là thương hiệu khóa học, không phải
+nội dung soạn thảo.
+
+Hệ quả làm mọi thứ đơn giản hơn: vì người sửa **luôn là chủ khóa** (hoặc admin), tier của actor
+bằng tier của owner, nên **không cần** `requireFeatureForTier`/`useOwnerFeature`:
+
+- **Server** (`PATCH /api/courses/[id]`):
+  - thêm `changingBg` vào khối owner-only sẵn có → trợ giảng đổi nền bị 403;
+  - `requireFeature(req, FEATURES.CUSTOMIZE_APPEARANCE)` (actor, admin bỏ qua) **chỉ khi** đặt nền
+    khác `none`. Hạ về `none` không bao giờ bị chặn, để chủ khóa xuống hạng vẫn tắt được nền —
+    cùng nguyên tắc với `module_access_lock` và `quiz_proctoring`.
+- **Client**: `useFeature(FEATURES.CUSTOMIZE_APPEARANCE)` + badge `ModernPremiumFeature`, y hệt
+  `CourseAccentPicker`; bấm khi khóa thì mở modal nâng cấp. Với trợ giảng thì ẩn cả ô (như series).
+- `saveMeta` gửi 3 field **không điều kiện** giống `accentKey`: server chỉ chặn khi giá trị **đổi**,
+  nên trợ giảng gửi lại giá trị cũ không bị 403 — đây là hành vi sẵn có của accent, giữ nguyên.
 
 ## 3. Phía học viên & player
 
