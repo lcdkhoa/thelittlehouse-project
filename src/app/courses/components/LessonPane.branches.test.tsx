@@ -152,27 +152,18 @@ describe("LessonPane — background + floating card branches", () => {
   });
 
   // The custom content background moved to the player ground (PlayerShell body
-  // row, D-243) so it sits behind rail + content + notes — it's asserted in
-  // PlayerShell.test now; LessonPane's own ground no longer carries it. The card
-  // treatment is still asserted here.
+  // row, D-243) and then off CourseSettings entirely (2026-07-28) — LessonPane
+  // can no longer be handed one, so there is nothing to assert here. It is
+  // covered in PlayerShell.test via the `courseBg` prop. The card treatment is
+  // still asserted below.
   function cardOf(container: HTMLElement) {
     return container.querySelector('[data-testid="lesson-card"]') as HTMLElement;
   }
 
-  it("no longer paints the custom background on its own ground (moved to the shell, D-243)", () => {
-    const { container } = renderPane(
-      <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
-      { ...DEFAULT_COURSE_SETTINGS, bgType: "color", bgColor: "rgb(10, 20, 30)" },
-    );
-    const ground = container.querySelector('[data-testid="lesson-ground"]') as HTMLElement;
-    // The pane's ground is transparent now — the shell paints the background.
-    expect(getComputedStyle(ground).backgroundColor).not.toBe("rgb(10, 20, 30)");
-  });
-
   it("always wraps the lesson in a shadowless card, even with no background set", () => {
     const { container } = renderPane(
       <LessonPane {...BASE_PROPS} lesson={makeLesson()} module={makeModule()} />,
-      { ...DEFAULT_COURSE_SETTINGS }, // bgType: "none"
+      { ...DEFAULT_COURSE_SETTINGS },
     );
     const card = cardOf(container);
     // The card is always present now (previously only when a bg image was set)…

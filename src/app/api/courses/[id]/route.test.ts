@@ -136,16 +136,8 @@ describe("PATCH /api/courses/[id]", () => {
       where: { ownerId: "u-teacher", visibility: "PRIVATE", id: { not: "c1" } },
     });
     // …and the limit is resolved on the OWNER's effective tier with that count.
-    expect(mockedEffectiveTier).toHaveBeenCalledWith(
-      "premium",
-      expect.any(Date),
-      expect.any(Date),
-    );
-    expect(mockedRequireWithinForTier).toHaveBeenCalledWith(
-      "premium",
-      expect.any(String),
-      3,
-    );
+    expect(mockedEffectiveTier).toHaveBeenCalledWith("premium", expect.any(Date), expect.any(Date));
+    expect(mockedRequireWithinForTier).toHaveBeenCalledWith("premium", expect.any(String), 3);
   });
 
   it("skips the private-course gate entirely for an admin requester", async () => {
@@ -184,6 +176,100 @@ describe("PATCH /api/courses/[id]", () => {
 
     expect(res.status).toBe(200);
     expect(mockedRequireFeature).toHaveBeenCalledOnce();
+  });
+
+  // The content background moved off the per-learner CourseSetting row onto the
+  // course (2026-07-28). It is owner-only branding like the accent, and turning
+  // it ON is plan-gated while clearing it never is.
+  describe("content background", () => {
+    const bgCourse = (over: Record<string, unknown> = {}) => ({
+      ownerId: "u-teacher",
+      visibility: "PUBLIC",
+      accentKey: null,
+      bgType: "none",
+      bgColor: null,
+      bgImage: null,
+      seriesId: null,
+      seriesOrder: 0,
+      ...over,
+    });
+
+    it("re-checks ownership before letting the background change", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(bgCourse());
+      mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+      prismaMock.course.update.mockResolvedValue({ id: "c1" });
+
+      await PATCH(makeReq({ bgType: "color", bgColor: "#ffffff" }), params);
+
+      // second call is the owner-only re-check (requireOwner: true)
+      expect(mockedRequirePermission).toHaveBeenCalledTimes(2);
+      expect(mockedRequirePermission.mock.calls[1][3]).toMatchObject({ requireOwner: true });
+    });
+
+    it("403s a co-teacher who tries to repaint the course", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(bgCourse());
+      // base write passes (co-teachers may edit metadata), the owner-only
+      // re-check is what rejects them
+      mockedRequirePermission
+        .mockResolvedValueOnce({ user: { id: "u-coteacher", role: "teacher" } } as never)
+        .mockRejectedValueOnce(new AuthError(403, "Owner only"));
+
+      const res = await PATCH(makeReq({ bgType: "color", bgColor: "#ffffff" }), params);
+
+      expect(res.status).toBe(403);
+      expect(prismaMock.course.update).not.toHaveBeenCalled();
+    });
+
+    it("gates turning a background ON through customize_appearance", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(bgCourse());
+      mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+      mockedRequireFeature.mockRejectedValue(new AuthError(403, "Forbidden"));
+
+      const res = await PATCH(makeReq({ bgType: "image", bgImage: "https://x/b.png" }), params);
+
+      expect(res.status).toBe(403);
+      expect(prismaMock.course.update).not.toHaveBeenCalled();
+    });
+
+    it("never gates clearing it, so a lapsed plan can still switch it off", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(
+        bgCourse({ bgType: "color", bgColor: "#fff" }),
+      );
+      mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+      prismaMock.course.update.mockResolvedValue({ id: "c1" });
+
+      const res = await PATCH(makeReq({ bgType: "none" }), params);
+
+      expect(res.status).toBe(200);
+      expect(mockedRequireFeature).not.toHaveBeenCalled();
+    });
+
+    it("leaves a save that re-sends the unchanged background ungated", async () => {
+      prismaMock.course.findUnique.mockResolvedValue(
+        bgCourse({ bgType: "color", bgColor: "#fff" }),
+      );
+      mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+      prismaMock.course.update.mockResolvedValue({ id: "c1" });
+
+      // CourseEditor always sends all three fields — an unrelated title edit
+      // must not trip the gate (or a co-teacher's every save would 403).
+      // `visibility` is sent too because zod's .default("DRAFT") injects it
+      // whenever it is omitted, which would itself trip the owner re-check.
+      const res = await PATCH(
+        makeReq({
+          title: "New",
+          visibility: "PUBLIC",
+          bgType: "color",
+          bgColor: "#fff",
+          bgImage: null,
+        }),
+        params,
+      );
+
+      expect(res.status).toBe(200);
+      expect(mockedRequireFeature).not.toHaveBeenCalled();
+      expect(mockedRequirePermission).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("shelves the course into a series the actor owns", async () => {

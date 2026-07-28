@@ -54,16 +54,20 @@ describe("resolvePlayerChrome", () => {
     expect(prismaMock.courseSetting.findUnique).toHaveBeenCalledTimes(1);
   });
 
-  it("gates background customization on the owner's tier for a normal learner", async () => {
+  // The background is no longer resolved here — it is a column on `Course`
+  // (2026-07-28). What still hangs off the owner's tier is the theme skin.
+  it("falls back to the host skin when the owner's tier cannot use a custom one", async () => {
     hasFeatureForTier.mockResolvedValue(false);
     const chrome = await resolvePlayerChrome("c1", "owner-1", { id: "s", role: "student" });
-    expect(chrome.canCustomizeBg).toBe(false);
+    expect(chrome).not.toHaveProperty("canCustomizeBg");
+    expect(chrome.skinId).toBeTruthy();
   });
 
-  it("lets an admin customize the background even when the owner's tier can't", async () => {
+  it("does not let an admin viewer override the owner-tier skin resolution", async () => {
     hasFeatureForTier.mockResolvedValue(false);
-    const chrome = await resolvePlayerChrome("c1", "owner-1", { id: "a", role: "admin" });
-    expect(chrome.canCustomizeBg).toBe(true);
+    const asStudent = await resolvePlayerChrome("c1", "owner-1", { id: "s", role: "student" });
+    const asAdmin = await resolvePlayerChrome("c1", "owner-1", { id: "a", role: "admin" });
+    expect(asAdmin.skinId).toBe(asStudent.skinId);
   });
 
   it("returns settings for a course with no owner without hitting the user table", async () => {

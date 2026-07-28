@@ -198,9 +198,20 @@ describe("lessonContentSchema / lessonProgressSchema / moduleUnlockSchema", () =
 
 describe("courseSettingSchema", () => {
   it("bounds fontScale and validates enums", () => {
-    expect(ok(courseSettingSchema, { fontScale: 100, bgType: "color" })).toBe(true);
+    expect(ok(courseSettingSchema, { fontScale: 100, contentWidth: "wide" })).toBe(true);
     expect(ok(courseSettingSchema, { fontScale: 200 })).toBe(false);
-    expect(ok(courseSettingSchema, { bgType: "gradient" })).toBe(false);
+    expect(ok(courseSettingSchema, { contentWidth: "gigantic" })).toBe(false);
+  });
+});
+
+// The content background is a COURSE field (2026-07-28), not a learner setting.
+describe("course background fields", () => {
+  it("validates bgType/bgColor/bgImage on the course schema", () => {
+    expect(ok(courseUpdateSchema, { bgType: "color", bgColor: "#ffffff" })).toBe(true);
+    expect(ok(courseUpdateSchema, { bgType: "none", bgColor: null, bgImage: null })).toBe(true);
+    expect(ok(courseUpdateSchema, { bgType: "gradient" })).toBe(false);
+    expect(ok(courseUpdateSchema, { bgImage: "not-a-url" })).toBe(false);
+    expect(ok(courseUpdateSchema, { bgImage: "https://cdn.example.com/b.png" })).toBe(true);
   });
 });
 

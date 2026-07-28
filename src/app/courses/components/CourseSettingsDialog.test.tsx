@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { renderWithProviders as renderBase } from "../../../../test/render";
@@ -7,17 +7,7 @@ import { CourseSettingsProvider } from "@/contexts/CourseSettingsContext";
 import CourseSettingsDialog from "./CourseSettingsDialog";
 import { DEFAULT_COURSE_SETTINGS, type CourseSettings } from "@/lib/course-settings";
 
-// ImagePickerDialog is a large media-upload component with its own coverage
-// story — stub it here so this suite stays focused on CourseSettingsDialog's
-// own toggle/slider/background logic.
-vi.mock("@/components/Media/ImagePickerDialog", () => ({
-  default: ({ open, onSelect }: { open: boolean; onSelect: (img: { url: string }) => void }) =>
-    open ? (
-      <button onClick={() => onSelect({ url: "https://x/picked.png" })}>pick-image</button>
-    ) : null,
-}));
-
-function renderDialog(opts: { canCustomizeBg?: boolean; initial?: Partial<CourseSettings> } = {}) {
+function renderDialog(opts: { initial?: Partial<CourseSettings> } = {}) {
   const settings = { ...DEFAULT_COURSE_SETTINGS, ...opts.initial };
   return renderBase(
     (
@@ -26,84 +16,28 @@ function renderDialog(opts: { canCustomizeBg?: boolean; initial?: Partial<Course
         initial={settings}
         resetDefaults={DEFAULT_COURSE_SETTINGS}
       >
-        <CourseSettingsDialog open onClose={vi.fn()} canCustomizeBg={opts.canCustomizeBg} />
+        <CourseSettingsDialog open onClose={vi.fn()} />
       </CourseSettingsProvider>
     ) as ReactElement,
   );
 }
 
-describe("CourseSettingsDialog — background section gating", () => {
-  it("hides the background section entirely when canCustomizeBg is false", () => {
-    renderDialog({ canCustomizeBg: false });
+// The content background moved to the course itself (2026-07-28) — a learner
+// has no say in it any more, and their dialog must not offer it at all. Its
+// controls now live in CourseBackgroundPicker (see that suite).
+describe("CourseSettingsDialog — the background is not a learner setting", () => {
+  it("never renders the background section", () => {
+    renderDialog();
     expect(screen.queryByText("Content background")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Color" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Image" })).not.toBeInTheDocument();
   });
 
-  it("shows the background section when canCustomizeBg is true", () => {
-    renderDialog({ canCustomizeBg: true });
-    expect(screen.getByText("Content background")).toBeInTheDocument();
-  });
-});
-
-describe("CourseSettingsDialog — background type toggles", () => {
-  it("switches to color, defaulting to the first swatch when no color is set yet", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
-    const u = userEvent.setup();
-    renderDialog({ canCustomizeBg: true });
-    await u.click(screen.getByRole("button", { name: "Color" }));
-    expect(screen.getByRole("button", { name: /pick a color/i })).toBeInTheDocument();
-    vi.unstubAllGlobals();
-  });
-
-  it("switching to image with no bgImage yet opens the picker instead of committing", async () => {
-    const u = userEvent.setup();
-    renderDialog({ canCustomizeBg: true });
-    await u.click(screen.getByRole("button", { name: "Image" }));
-    expect(screen.getByRole("button", { name: "pick-image" })).toBeInTheDocument();
-  });
-
-  it("switching to image when a bgImage already exists commits directly (no picker)", async () => {
-    const u = userEvent.setup();
-    renderDialog({ canCustomizeBg: true, initial: { bgImage: "https://x/bg.png" } });
-    await u.click(screen.getByRole("button", { name: "Image" }));
-    expect(screen.queryByRole("button", { name: "pick-image" })).not.toBeInTheDocument();
-    // The preview <img> has alt="" (decorative), so it carries the "presentation"
-    // role, not "img" — query by tag instead.
-    expect(document.querySelector("img")).toHaveAttribute("src", "https://x/bg.png");
-  });
-
-  it("picking an image via the dialog commits bgType:image + the picked URL", async () => {
-    const u = userEvent.setup();
-    renderDialog({ canCustomizeBg: true });
-    await u.click(screen.getByRole("button", { name: "Image" }));
-    await u.click(screen.getByRole("button", { name: "pick-image" }));
-    await waitFor(() =>
-      expect(document.querySelector("img")).toHaveAttribute("src", "https://x/picked.png"),
-    );
-  });
-
-  it("shows 'Change image' label when a bgImage already exists, 'Choose image' otherwise", async () => {
-    const u = userEvent.setup();
-    renderDialog({ canCustomizeBg: true, initial: { bgImage: "https://x/bg.png" } });
-    await u.click(screen.getByRole("button", { name: "Image" }));
-    expect(screen.getByRole("button", { name: "Change image" })).toBeInTheDocument();
-  });
-
-  it("switching to None clears the background sub-controls", async () => {
-    const u = userEvent.setup();
-    renderDialog({ canCustomizeBg: true, initial: { bgType: "color", bgColor: "#111111" } });
-    expect(screen.getByRole("button", { name: /pick a color/i })).toBeInTheDocument();
-    await u.click(screen.getByRole("button", { name: "None" }));
-    expect(screen.queryByRole("button", { name: /pick a color/i })).not.toBeInTheDocument();
-  });
-
-  it("clicking a swatch commits that color", async () => {
-    const u = userEvent.setup();
-    renderDialog({ canCustomizeBg: true, initial: { bgType: "color", bgColor: "#111111" } });
-    const swatches = screen.getAllByRole("button").filter((b) => !b.textContent);
-    expect(swatches.length).toBeGreaterThan(0);
-    await u.click(swatches[0]);
-    // No throw / still on the color panel — commit path exercised.
-    expect(screen.getByRole("button", { name: /pick a color/i })).toBeInTheDocument();
+  it("only offers language, type size, width and the two layout toggles", () => {
+    renderDialog();
+    expect(screen.getByText("Language")).toBeInTheDocument();
+    expect(screen.getByText("Reading font size")).toBeInTheDocument();
+    expect(screen.getByText("Content width")).toBeInTheDocument();
   });
 });
 

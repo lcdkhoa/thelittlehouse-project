@@ -3,10 +3,13 @@ import {
   CONTENT_WIDTH_PX,
   CONTENT_WIDTH_LG_PX,
   CONTENT_WIDTH_XL_PX,
+  DEFAULT_COURSE_BACKGROUND,
   DEFAULT_COURSE_SETTINGS,
   contentWidthSx,
+  courseBackgroundSx,
   courseDefaultsFromOwner,
   hoverScrollbarSx,
+  normalizeCourseBackground,
   normalizeCourseSettings,
   type CourseSettings,
 } from "./course-settings";
@@ -20,23 +23,6 @@ describe("normalizeCourseSettings", () => {
     expect(fromUndef).toEqual(DEFAULT_COURSE_SETTINGS);
     // must be a copy, not the shared constant (caller may mutate)
     expect(fromNull).not.toBe(DEFAULT_COURSE_SETTINGS);
-  });
-
-  it("passes through valid bgType values and rejects unknown ones to 'none'", () => {
-    expect(normalizeCourseSettings({ bgType: "color" }).bgType).toBe("color");
-    expect(normalizeCourseSettings({ bgType: "image" }).bgType).toBe("image");
-    expect(normalizeCourseSettings({ bgType: "none" }).bgType).toBe("none");
-    expect(normalizeCourseSettings({ bgType: "wallpaper" }).bgType).toBe("none");
-    expect(normalizeCourseSettings({ bgType: null }).bgType).toBe("none");
-  });
-
-  it("coerces bgColor/bgImage to null when absent", () => {
-    const s = normalizeCourseSettings({ bgColor: "#fff", bgImage: "http://x/y.png" });
-    expect(s.bgColor).toBe("#fff");
-    expect(s.bgImage).toBe("http://x/y.png");
-    const empty = normalizeCourseSettings({});
-    expect(empty.bgColor).toBeNull();
-    expect(empty.bgImage).toBeNull();
   });
 
   it("keeps a numeric fontScale but falls back to the default for non-numbers", () => {
@@ -67,22 +53,70 @@ describe("normalizeCourseSettings", () => {
   });
 });
 
+// The background moved off CourseSetting onto the course itself (2026-07-28) —
+// these are the same coercions, now on their own type.
+describe("normalizeCourseBackground", () => {
+  it("returns a fresh copy of the defaults for a null/undefined row", () => {
+    const fromNull = normalizeCourseBackground(null);
+    expect(fromNull).toEqual(DEFAULT_COURSE_BACKGROUND);
+    expect(fromNull).not.toBe(DEFAULT_COURSE_BACKGROUND);
+    expect(normalizeCourseBackground(undefined)).toEqual(DEFAULT_COURSE_BACKGROUND);
+  });
+
+  it("passes through valid bgType values and rejects unknown ones to 'none'", () => {
+    expect(normalizeCourseBackground({ bgType: "color" }).bgType).toBe("color");
+    expect(normalizeCourseBackground({ bgType: "image" }).bgType).toBe("image");
+    expect(normalizeCourseBackground({ bgType: "none" }).bgType).toBe("none");
+    expect(normalizeCourseBackground({ bgType: "wallpaper" }).bgType).toBe("none");
+    expect(normalizeCourseBackground({ bgType: null }).bgType).toBe("none");
+  });
+
+  it("coerces bgColor/bgImage to null when absent", () => {
+    const s = normalizeCourseBackground({ bgColor: "#fff", bgImage: "http://x/y.png" });
+    expect(s.bgColor).toBe("#fff");
+    expect(s.bgImage).toBe("http://x/y.png");
+    const empty = normalizeCourseBackground({});
+    expect(empty.bgColor).toBeNull();
+    expect(empty.bgImage).toBeNull();
+  });
+});
+
+describe("courseBackgroundSx", () => {
+  it("paints a solid colour only when both the type and the colour are set", () => {
+    expect(courseBackgroundSx({ bgType: "color", bgColor: "#abc", bgImage: null })).toEqual({
+      bgcolor: "#abc",
+    });
+    // type says colour but nothing was picked → fall through to no ground
+    expect(courseBackgroundSx({ bgType: "color", bgColor: null, bgImage: null })).toEqual({});
+  });
+
+  it("paints a fixed cover image only when both the type and the URL are set", () => {
+    const sx = courseBackgroundSx({ bgType: "image", bgColor: null, bgImage: "http://x/b.png" });
+    expect(sx).toMatchObject({
+      backgroundImage: "url(http://x/b.png)",
+      backgroundSize: "cover",
+      backgroundAttachment: "fixed",
+    });
+    expect(courseBackgroundSx({ bgType: "image", bgColor: "#abc", bgImage: null })).toEqual({});
+  });
+
+  it("returns an empty sx for 'none' so the neutral page ground shows through", () => {
+    expect(
+      courseBackgroundSx({ bgType: "none", bgColor: "#abc", bgImage: "http://x/b.png" }),
+    ).toEqual({});
+  });
+});
+
 describe("courseDefaultsFromOwner", () => {
-  it("inherits appearance fields but resets the personal layout toggles", () => {
+  it("inherits the reading fields but resets the personal layout toggles", () => {
     const owner: CourseSettings = {
-      bgType: "image",
-      bgColor: "#123456",
-      bgImage: "http://x/bg.png",
       fontScale: 130,
       contentWidth: "wide",
       focusMode: true,
       hideWidgets: true,
     };
     const derived = courseDefaultsFromOwner(owner);
-    // appearance inherited
-    expect(derived.bgType).toBe("image");
-    expect(derived.bgColor).toBe("#123456");
-    expect(derived.bgImage).toBe("http://x/bg.png");
+    // reading prefs inherited
     expect(derived.fontScale).toBe(130);
     expect(derived.contentWidth).toBe("wide");
     // layout toggles reset to the personal defaults, never inherited

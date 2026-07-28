@@ -190,7 +190,7 @@ describe("PlayerShell — custom background scope (D-243)", () => {
     renderWithProviders(
       <PlayerShell
         {...baseProps}
-        initialSettings={{ ...settings, bgType: "color", bgColor: "rgb(10, 20, 30)" }}
+        courseBg={{ bgType: "color", bgColor: "rgb(10, 20, 30)", bgImage: null }}
       />,
     );
     const ground = screen.getByTestId("player-ground");
@@ -204,7 +204,7 @@ describe("PlayerShell — custom background scope (D-243)", () => {
     renderWithProviders(
       <PlayerShell
         {...baseProps}
-        initialSettings={{ ...settings, bgType: "image", bgImage: "https://cdn.example.com/bg.jpg" }}
+        courseBg={{ bgType: "image", bgColor: null, bgImage: "https://cdn.example.com/bg.jpg" }}
       />,
     );
     expect(getComputedStyle(screen.getByTestId("player-ground")).backgroundImage).toContain(
@@ -212,7 +212,7 @@ describe("PlayerShell — custom background scope (D-243)", () => {
     );
   });
 
-  it("uses the neutral ground (no custom image) when bgType is none", () => {
+  it("uses the neutral ground (no custom image) when the course sets no background", () => {
     renderWithProviders(<PlayerShell {...baseProps} />);
     expect(getComputedStyle(screen.getByTestId("player-ground")).backgroundImage).toBe("none");
   });

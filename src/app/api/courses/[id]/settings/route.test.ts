@@ -3,9 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../test/prisma-mock";
 
 /**
- * Tests for /api/courses/[id]/settings (GET / PUT). The owner-tier
- * customize_appearance gate, DB, and auth are mocked; the pure
- * course-settings + subscription-core helpers and zod validation run for real.
+ * Tests for /api/courses/[id]/settings (GET / PUT). DB and auth are mocked; the
+ * pure course-settings helpers and zod validation run for real.
+ *
+ * Nothing here is plan-gated any more: the content background moved onto the
+ * course itself (2026-07-28) and is written through PATCH /api/courses/[id].
  */
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
@@ -23,14 +25,10 @@ vi.mock("@/lib/auth", () => {
   return { AuthError, requireAuth: vi.fn() };
 });
 
-vi.mock("@/lib/entitlements", () => ({ requireFeatureForTier: vi.fn() }));
-
 import { GET, PUT } from "./route";
 import { AuthError, requireAuth } from "@/lib/auth";
-import { requireFeatureForTier } from "@/lib/entitlements";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
-const mockedRequireFeatureForTier = vi.mocked(requireFeatureForTier);
 
 function makeReq(body?: unknown): NextRequest {
   return { headers: new Headers(), json: async () => body } as unknown as NextRequest;
@@ -52,7 +50,9 @@ describe("GET /api/courses/[id]/settings", () => {
 
     expect(res.status).toBe(200);
     expect(body.success).toBe(true);
-    expect(body.data).toMatchObject({ bgType: "none", fontScale: 100 });
+    expect(body.data).toMatchObject({ fontScale: 100, contentWidth: "comfortable" });
+    // The background is not a learner setting any more — never served from here.
+    expect(body.data).not.toHaveProperty("bgType");
   });
 
   it("maps an AuthError (401) from requireAuth", async () => {
@@ -65,11 +65,7 @@ describe("GET /api/courses/[id]/settings", () => {
 describe("PUT /api/courses/[id]/settings", () => {
   it("upserts settings that need no gate and returns 200", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student" } as never);
-    prismaMock.course.findUnique.mockResolvedValue({
-      id: "c1",
-      ownerId: "u1",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
+    prismaMock.course.findUnique.mockResolvedValue({ id: "c1", ownerId: "u1" });
     prismaMock.courseSetting.upsert.mockResolvedValue({ fontScale: 120 });
 
     const res = await PUT(makeReq({ fontScale: 120 }), params);
@@ -77,40 +73,29 @@ describe("PUT /api/courses/[id]/settings", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.fontScale).toBe(120);
-    expect(mockedRequireFeatureForTier).not.toHaveBeenCalled();
     expect(prismaMock.courseSetting.upsert).toHaveBeenCalledOnce();
   });
 
-  it("gates a custom background on the OWNER's tier (customize_appearance)", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "learner", role: "student" } as never);
-    prismaMock.course.findUnique.mockResolvedValue({
-      id: "c1",
-      ownerId: "owner1",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
-    mockedRequireFeatureForTier.mockRejectedValue(new AuthError(403, "Forbidden"));
-
-    const res = await PUT(makeReq({ bgType: "color", bgColor: "#fff" }), params);
-
-    expect(res.status).toBe(403);
-    expect(mockedRequireFeatureForTier).toHaveBeenCalledOnce();
-    expect(prismaMock.courseSetting.upsert).not.toHaveBeenCalled();
-  });
-
-  it("lets an admin bypass the customize_appearance gate", async () => {
-    mockedRequireAuth.mockResolvedValue({ id: "admin1", role: "admin" } as never);
-    prismaMock.course.findUnique.mockResolvedValue({
-      id: "c1",
-      ownerId: "owner1",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
+  // A learner used to be able to paint their own background through here. Since
+  // 2026-07-28 the field belongs to the course, so the endpoint must silently
+  // drop it (zod strips it) instead of writing a per-learner override — for the
+  // learner AND for the owner, who now edits it in /teach.
+  it.each([
+    ["a learner", { id: "learner", role: "student" }],
+    ["the course owner", { id: "owner1", role: "teacher" }],
+    ["an admin", { id: "admin1", role: "admin" }],
+  ])("ignores a background sent by %s", async (_who, actor) => {
+    mockedRequireAuth.mockResolvedValue(actor as never);
+    prismaMock.course.findUnique.mockResolvedValue({ id: "c1", ownerId: "owner1" });
     prismaMock.courseSetting.findUnique.mockResolvedValue(null);
-    prismaMock.courseSetting.upsert.mockResolvedValue({ bgType: "color", bgColor: "#fff" });
+    prismaMock.courseSetting.upsert.mockResolvedValue({ fontScale: 100 });
 
-    const res = await PUT(makeReq({ bgType: "color", bgColor: "#fff" }), params);
+    const res = await PUT(makeReq({ bgType: "color", bgColor: "#fff", fontScale: 110 }), params);
 
     expect(res.status).toBe(200);
-    expect(mockedRequireFeatureForTier).not.toHaveBeenCalled();
+    const call = prismaMock.courseSetting.upsert.mock.calls[0][0];
+    expect(call.update).toEqual({ fontScale: 110 });
+    expect(call.create).not.toHaveProperty("bgType");
   });
 
   it("returns 404 when the course does not exist", async () => {
@@ -123,11 +108,7 @@ describe("PUT /api/courses/[id]/settings", () => {
 
   it("returns 400 on an out-of-range fontScale (zod validation)", async () => {
     mockedRequireAuth.mockResolvedValue({ id: "u1", role: "student" } as never);
-    prismaMock.course.findUnique.mockResolvedValue({
-      id: "c1",
-      ownerId: "u1",
-      owner: { tier: "free", tierExpiresAt: null },
-    });
+    prismaMock.course.findUnique.mockResolvedValue({ id: "c1", ownerId: "u1" });
 
     const res = await PUT(makeReq({ fontScale: 999 }), params);
     expect(res.status).toBe(400);
