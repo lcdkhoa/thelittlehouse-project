@@ -52,33 +52,48 @@ export default function LessonInstructions({
           width: "100%",
           textAlign: "left",
           border: 0,
-          // Tinted band, so the header reads as a distinct strip of *information*
-          // rather than as the first line of the lesson content. Pine (not lake)
-          // to stay on the same accent GroupCard uses for section labels — the
-          // player shouldn't carry two competing "this is a section" hues.
-          bgcolor: "primary.50",
+          // Header sits on the panel's own white; the pine tint is spent on the
+          // hover state instead of a permanent band. The badge below carries the
+          // "this is information" signal, so the strip stays quiet next to the
+          // lesson content it introduces.
+          bgcolor: "transparent",
           cursor: "pointer",
           px: 2,
-          py: 1.25,
+          py: 1.5,
           font: "inherit",
           color: "text.primary",
-          "&:hover": { bgcolor: "primary.100" },
+          "&:hover": { bgcolor: "primary.50" },
         }}
       >
-        <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-          {/* No `title` → IconBase renders it aria-hidden. Deliberate: the label
-              beside it already names the panel, so an accessible name here would
-              only be announced twice. */}
-          <InfoIcon size={18} sx={{ color: "primary.main", flexShrink: 0 }} />
+        <Stack direction="row" sx={{ alignItems: "center", gap: 1.125 }}>
+          {/* Rounded-square badge, the marker shape the design review settled on.
+              No `title` on the icon → IconBase renders it aria-hidden, which is
+              deliberate: the label beside it already names the panel, so an
+              accessible name here would only be announced twice. */}
+          <Box
+            sx={{
+              flexShrink: 0,
+              width: 22,
+              height: 22,
+              borderRadius: "6px",
+              display: "grid",
+              placeItems: "center",
+              bgcolor: "primary.100",
+              color: "primary.700",
+            }}
+          >
+            <InfoIcon size={14} />
+          </Box>
           <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>
             {title}
           </Typography>
+          {/* ChevronIcon points down at rest, so collapsed = down, open = up. */}
           <ChevronIcon
             size={18}
             sx={{
               color: "text.secondary",
               transition: "transform 160ms",
-              transform: open ? "none" : "rotate(-90deg)",
+              transform: open ? "rotate(180deg)" : "none",
               "@media (prefers-reduced-motion: reduce)": { transition: "none" },
             }}
           />
