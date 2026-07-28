@@ -820,8 +820,8 @@ function LessonBody({
   // are siblings in the same fragment, and a bare `lessonId` on both is a
   // duplicate key among siblings — React warns and reconciliation is undefined.
   const mediaInstructions = !isEmptyDoc(content) ? (
-    <LessonInstructions key={`instructions-${lessonId}`}>
-      <Box ref={bodyRef}>{renderDoc(content)}</Box>
+    <LessonInstructions key={`instructions-${lessonId}`} bodyRef={bodyRef}>
+      {renderDoc(content)}
     </LessonInstructions>
   ) : null;
 

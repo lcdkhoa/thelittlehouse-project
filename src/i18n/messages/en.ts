@@ -1013,7 +1013,7 @@ export const en: Messages = {
       noVideoSource: "This video lesson has no video source yet.",
       noAudioSource: "This audio lesson has no audio source yet.",
       readingComingSoon: "Reading content will be available soon.",
-      instructionsTitle: "Prompt / Instructions",
+      instructionsTitle: "Lesson information",
       prevItem: "Previous item",
       nextItem: "Next item",
       progressCount: "{completed}/{total} learning items",
