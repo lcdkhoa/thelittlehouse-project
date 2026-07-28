@@ -16,7 +16,9 @@ const ICON_SIZE = 16;
  *  /teach area + its i18n labels. "Khoá học" is where content is AUTHORED;
  *  "Lớp học" (`/teach/classroom`) is where a class is MANAGED — grading queue,
  *  progress, roster, gradebook. The old standalone "Học viên" tab was folded into
- *  the classroom hub; `/teach/students` still resolves but has no entry point. */
+ *  the classroom hub: its one capability the hub lacked — finding a student by
+ *  name/email ACROSS classes — is now the search box on `/teach/classroom`, and
+ *  `/teach/students` is a redirect kept only for old bookmarks (D-283). */
 export default function TeachNav() {
   const { t } = useTranslation();
 

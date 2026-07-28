@@ -3,7 +3,7 @@ import { Avatar, Box, Stack, Typography } from "@mui/material";
 import { format } from "date-fns";
 import { getStudentDetail } from "@/lib/teacher-hub";
 import { getT } from "@/i18n/server";
-import RemoveStudentButton from "@/app/teach/students/components/RemoveStudentButton";
+import RemoveStudentButton from "../RemoveStudentButton";
 import StatStrip, { Stat } from "@/components/StatStrip";
 import { ChartBarIcon, ClipboardCheckIcon, ClockIcon, GradeIcon } from "@/components/icons";
 import { requireClassroomAccess } from "../../access";

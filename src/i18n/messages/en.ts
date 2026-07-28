@@ -2192,6 +2192,14 @@ export const en: Messages = {
       courseMeta: "{students} students · {modules} modules · {lessons} lessons",
       filterByCourse: "Filter by course",
       allCourses: "All classes",
+      studentSearch: {
+        placeholder: "Find a student (name or email)…",
+        resultsTitle: 'Students matching "{query}"',
+        empty: 'No student matches "{query}" in the classes you teach.',
+        currentLesson: "On: {lesson}",
+        progress: "{completed}/{total} lessons",
+        view: "View",
+      },
       stats: {
         toGrade: "Waiting to be graded",
         returned: "Awaiting resubmission",

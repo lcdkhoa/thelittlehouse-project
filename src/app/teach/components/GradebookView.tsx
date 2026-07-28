@@ -78,8 +78,13 @@ export default function GradebookView({
   cellLinkBase?: string;
   /** Drop the breadcrumb + page title when a parent shell already renders them. */
   embedded?: boolean;
-  /** Pagination base path; defaults to the standalone gradebook route. */
-  basePath?: string;
+  /**
+   * Pagination base path. BẮT BUỘC từ D-283: mặc định cũ trỏ về
+   * `/teach/courses/[id]/gradebook`, nay chỉ còn là trang chuyển hướng — một
+   * caller quên truyền sẽ tạo link phân trang đi vòng qua redirect và rụng mất
+   * `?page=`. Bắt buộc khai để trình biên dịch chặn thay vì để nó hỏng âm thầm.
+   */
+  basePath: string;
 }) {
   const { t } = useTranslation();
   const { allowed: canExport } = useFeature(FEATURES.GRADEBOOK_EXPORT);
@@ -302,7 +307,7 @@ export default function GradebookView({
           page={page}
           pageSize={pageSize}
           total={total}
-          basePath={basePath ?? `/teach/courses/${courseId}/gradebook`}
+          basePath={basePath}
           emptyMessage={t("teach.gradebook.empty")}
           stickyHeader
         />

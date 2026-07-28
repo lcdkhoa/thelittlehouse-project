@@ -1,45 +1,23 @@
-import { notFound } from "next/navigation";
-import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
-import { buildGradebook } from "@/lib/gradebook";
-import { prisma } from "@/lib/prisma";
-import GradebookView from "../../../components/GradebookView";
+import { redirect } from "next/navigation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const PAGE_SIZE = 20;
-
-export default async function GradebookPage({
+/**
+ * Chuyển hướng cũ → mới (D-283). Sổ điểm nay là một tab của khu quản lý lớp
+ * (`/teach/classroom/[courseId]/gradebook`) — cùng `GradebookView`, cùng
+ * `buildGradebook`, chỉ khác chỗ đặt và có thêm thanh tab của lớp.
+ *
+ * Đường cũ dùng CHÍNH `courseId` nên ánh xạ thẳng 1-1. Trang này đã không còn
+ * lối vào nào trong sản phẩm từ D-257 (`CourseEditor` trỏ vào bản classroom);
+ * giữ lại dưới dạng chuyển hướng cho các bookmark cũ. Chốt quyền nằm ở trang
+ * đích (`requireClassroomAccess`).
+ */
+export default async function LegacyGradebookRedirect({
   params,
-  searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ page?: string }>;
 }) {
   const { id } = await params;
-  const { page: pageParam } = await searchParams;
-  const user = await getCurrentUser();
-  const course = await prisma.course.findUnique({
-    where: { id },
-    select: { id: true, title: true, ownerId: true },
-  });
-  if (!course) notFound();
-
-  const allowed = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
-  if (!allowed) notFound();
-
-  const page = Math.max(1, Number(pageParam) || 1);
-  const gb = await buildGradebook(id, { skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE });
-
-  return (
-    <GradebookView
-      courseId={id}
-      courseTitle={course.title}
-      items={gb.items}
-      students={gb.students}
-      page={page}
-      pageSize={PAGE_SIZE}
-      total={gb.totalStudents}
-    />
-  );
+  redirect(`/teach/classroom/${id}/gradebook`);
 }

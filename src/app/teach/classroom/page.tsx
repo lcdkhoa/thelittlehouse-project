@@ -7,6 +7,7 @@ import {
   getGradingQueue,
   getGradingQueueCounts,
   getPendingCountByCourse,
+  searchStudents,
   teacherCourseScope,
 } from "@/lib/teacher-hub";
 import { getT } from "@/i18n/server";
@@ -20,6 +21,8 @@ import AttentionPanel from "./components/AttentionPanel";
 import CourseFilter from "./components/CourseFilter";
 import CourseGrid from "./components/CourseGrid";
 import GradingQueue from "./components/GradingQueue";
+import StudentResults from "./components/StudentResults";
+import StudentSearch from "./components/StudentSearch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ClassroomHubPage({
   searchParams,
 }: {
-  searchParams: Promise<{ course?: string }>;
+  searchParams: Promise<{ course?: string; q?: string }>;
 }) {
   const user = await getCurrentUser();
   const t = await getT();
@@ -49,6 +52,7 @@ export default async function ClassroomHubPage({
 
   const sp = await searchParams;
   const courseId = sp.course && sp.course !== "all" ? sp.course : undefined;
+  const query = (sp.q ?? "").trim();
 
   const courses = await prisma.course.findMany({
     where: teacherCourseScope(user),
@@ -57,7 +61,7 @@ export default async function ClassroomHubPage({
   });
   const courseIds = courses.map((c) => c.id);
 
-  const [queue, counts, allAttention, progress, pendingByCourse] = await Promise.all([
+  const [queue, counts, allAttention, progress, pendingByCourse, students] = await Promise.all([
     getGradingQueue(user, { courseId, take: QUEUE_PREVIEW }),
     getGradingQueueCounts(user, courseId),
     // Lấy KHÔNG lọc rồi lọc ở JS: lưới lớp vẫn cần cảnh báo của mọi lớp để gắn
@@ -65,6 +69,8 @@ export default async function ClassroomHubPage({
     getAttentionItems(user),
     getCoursesProgressSummary(courseIds),
     getPendingCountByCourse(user),
+    // Không gõ gì thì hàm trả mảng rỗng ngay, không chạm DB.
+    searchStudents(user, { q: query, courseId }),
   ]);
 
   const attention = courseId ? allAttention.filter((a) => a.courseId === courseId) : allAttention;
@@ -85,7 +91,12 @@ export default async function ClassroomHubPage({
         eyebrow={t("teach.hub.eyebrow")}
         title={t("teach.hub.title")}
         subtitle={t("teach.hub.subtitle", { courses: courses.length, students: totalStudents })}
-        action={<CourseFilter courses={courses} current={courseId ?? "all"} />}
+        action={
+          <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1.25 }}>
+            <StudentSearch initialQuery={query} courseId={courseId} />
+            <CourseFilter courses={courses} current={courseId ?? "all"} />
+          </Stack>
+        }
       />
 
       <StatStrip>
@@ -116,6 +127,10 @@ export default async function ClassroomHubPage({
       </StatStrip>
 
       <Stack spacing={2.5}>
+        {/* Đang tra cứu thì kết quả lên đầu — đó là thứ giáo viên vừa hỏi.
+            Phần điều phối bên dưới giữ nguyên, không bị thay thế. */}
+        {query ? <StudentResults rows={students} query={query} /> : null}
+
         <GradingQueue
           total={counts.total}
           items={queue.map((q) => ({

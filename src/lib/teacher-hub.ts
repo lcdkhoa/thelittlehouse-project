@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { parseQuestions } from "./assignment-questions";
+import { getCourseProgress } from "./course-progress";
 import { buildGradebook } from "./gradebook";
 import { prisma } from "./prisma";
 import type { ProctorReport } from "./quiz-proctor";
@@ -531,4 +532,94 @@ export async function getStudentDetail(
     items,
     modules: moduleRows,
   };
+}
+
+/** Một học viên khớp tìm kiếm, kèm lớp mà em đó đang học. */
+export interface StudentSearchRow {
+  userId: string;
+  name: string;
+  email: string;
+  image: string | null;
+  courseId: string;
+  courseTitle: string;
+  currentLesson: string | null;
+  completed: number;
+  totalLessons: number;
+}
+
+/**
+ * Tra cứu học viên theo tên/email trên TOÀN BỘ các lớp giáo viên này quản lý —
+ * khả năng vốn nằm ở trang `/teach/students` cũ, nay gộp vào tầng 1 của hub
+ * (D-283). Đây là thứ tab "Học sinh" của từng lớp không làm được: giáo viên
+ * thường chỉ nhớ tên em, không nhớ em học lớp nào.
+ *
+ * QUYỀN RIÊNG TƯ: mọi truy vấn đều bị chặn bởi `teacherCourseScope`, nên ghi
+ * danh/tiến độ của một học viên ở lớp của giáo viên KHÁC không bao giờ lọt ra.
+ *
+ * Chi phí: có giới hạn `take` và chỉ tính tiến độ cho đúng những em trong trang
+ * kết quả (theo từng lớp), đúng nguyên tắc "tầng 1 chỉ dùng phép đếm rẻ" ở đầu
+ * file — không dựng ma trận sổ điểm.
+ */
+export async function searchStudents(
+  user: HubUser,
+  { q, courseId, take = 20 }: { q: string; courseId?: string; take?: number },
+): Promise<StudentSearchRow[]> {
+  const needle = q.trim();
+  if (!needle) return [];
+
+  const enrollments = await prisma.enrollment.findMany({
+    where: {
+      course: courseFilter(user, courseId),
+      user: {
+        OR: [
+          { name: { contains: needle, mode: "insensitive" } },
+          { email: { contains: needle, mode: "insensitive" } },
+        ],
+      },
+    },
+    orderBy: { enrolledAt: "desc" },
+    take,
+    select: {
+      lastLessonId: true,
+      user: { select: { id: true, name: true, email: true, image: true } },
+      course: { select: { id: true, title: true } },
+    },
+  });
+  if (enrollments.length === 0) return [];
+
+  // Gom theo lớp rồi tính tiến độ một lần cho mỗi lớp, chỉ với các em có mặt
+  // trong kết quả — không kéo cả sĩ số của lớp.
+  const usersByCourse = new Map<string, string[]>();
+  for (const e of enrollments) {
+    usersByCourse.set(e.course.id, [...(usersByCourse.get(e.course.id) ?? []), e.user.id]);
+  }
+  const progressByCourse = new Map(
+    await Promise.all(
+      [...usersByCourse.entries()].map(
+        async ([cid, uids]) => [cid, await getCourseProgress(cid, uids)] as const,
+      ),
+    ),
+  );
+
+  // `lastLessonId` trỏ tới bài bất kỳ trong lớp nên phải đọc tên riêng.
+  const lessons = await prisma.lesson.findMany({
+    where: { module: { courseId: { in: [...usersByCourse.keys()] } } },
+    select: { id: true, title: true },
+  });
+  const titleById = new Map(lessons.map((l) => [l.id, l.title]));
+
+  return enrollments.map((e) => {
+    const prog = progressByCourse.get(e.course.id);
+    return {
+      userId: e.user.id,
+      name: e.user.name?.trim() || e.user.email,
+      email: e.user.email,
+      image: e.user.image,
+      courseId: e.course.id,
+      courseTitle: e.course.title,
+      currentLesson: e.lastLessonId ? (titleById.get(e.lastLessonId) ?? null) : null,
+      completed: prog?.byUser.get(e.user.id)?.completed ?? 0,
+      totalLessons: prog?.totalLessons ?? 0,
+    };
+  });
 }

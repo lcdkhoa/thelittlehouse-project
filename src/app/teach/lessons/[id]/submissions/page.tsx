@@ -1,49 +1,31 @@
-import { notFound } from "next/navigation";
-import { parseQuestions } from "@/lib/assignment-questions";
-import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
+import { notFound, redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import SubmissionsManager from "../../../components/SubmissionsManager";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-interface RubricCriterion {
-  title: string;
-  description?: string;
-  maxPoints: number;
-}
-
-export default async function SubmissionsPage({ params }: { params: Promise<{ id: string }> }) {
+/**
+ * Chuyển hướng cũ → mới (D-283). Màn chấm bài nay sống trong khu quản lý lớp,
+ * tại `/teach/classroom/[courseId]/lessons/[lessonId]`, vốn dùng lại ĐÚNG cùng
+ * một `SubmissionsManager` nhưng còn nhận thêm `?submission=` để hàng đợi chấm
+ * bấm thẳng vào một bài — tức là bản mới bao trùm bản cũ.
+ *
+ * Trang này không còn lối vào nào trong sản phẩm từ D-257, nhưng vẫn giữ lại
+ * dưới dạng chuyển hướng vì giáo viên có thể đã đánh dấu (bookmark) đường cũ.
+ * KHÔNG kiểm tra quyền ở đây: trang đích `requireClassroomAccess` mới là chốt,
+ * và chuyển hướng không tiết lộ gì hơn ngoài việc bài học có tồn tại hay không.
+ */
+export default async function LegacySubmissionsRedirect({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const { id } = await params;
-  const user = await getCurrentUser();
   const lesson = await prisma.lesson.findUnique({
     where: { id },
-    select: {
-      id: true,
-      title: true,
-      type: true,
-      module: { select: { course: { select: { id: true, ownerId: true } } } },
-      assignment: { select: { maxPoints: true, rubric: true, questions: true } },
-    },
+    select: { id: true, module: { select: { courseId: true } } },
   });
   if (!lesson) notFound();
 
-  const allowed =
-    user && (user.role === "admin" || (await isCourseTeacher(user.id, lesson.module.course.id)));
-  if (!allowed) notFound();
-
-  const rubric = (lesson.assignment?.rubric as { criteria: RubricCriterion[] } | null) ?? null;
-  // Teacher-side, so the sample answers stay on: they are the reference used
-  // while grading (D-256).
-  const questions = parseQuestions(lesson.assignment?.questions);
-
-  return (
-    <SubmissionsManager
-      lessonId={lesson.id}
-      lessonTitle={lesson.title}
-      maxPoints={lesson.assignment?.maxPoints ?? 100}
-      rubric={rubric}
-      questions={questions}
-    />
-  );
+  redirect(`/teach/classroom/${lesson.module.courseId}/lessons/${lesson.id}`);
 }

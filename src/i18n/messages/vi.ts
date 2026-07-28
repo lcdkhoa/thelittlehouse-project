@@ -2177,6 +2177,14 @@ export const vi = {
       courseMeta: "{students} học viên · {modules} module · {lessons} bài",
       filterByCourse: "Lọc theo khóa",
       allCourses: "Tất cả các lớp",
+      studentSearch: {
+        placeholder: "Tìm học viên (tên hoặc email)…",
+        resultsTitle: 'Học viên khớp "{query}"',
+        empty: 'Không có học viên nào khớp "{query}" trong các lớp bạn dạy.',
+        currentLesson: "Đang học: {lesson}",
+        progress: "{completed}/{total} bài",
+        view: "Xem",
+      },
       stats: {
         toGrade: "Bài chờ chấm",
         returned: "Chờ nộp lại",
