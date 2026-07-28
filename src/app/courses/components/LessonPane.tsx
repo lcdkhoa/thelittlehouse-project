@@ -815,10 +815,12 @@ function LessonBody({
   // so a long prompt doesn't bury the player (D-276). An empty body renders
   // nothing at all — no panel, no toggle — so lessons authored before this
   // existed look exactly as they did.
-  // `key={lessonId}`: the panel's open state must reset per lesson, see
-  // LessonInstructions.
+  // The key remounts the panel per lesson so its open state resets (see
+  // LessonInstructions). It MUST be prefixed: this element and the player below
+  // are siblings in the same fragment, and a bare `lessonId` on both is a
+  // duplicate key among siblings — React warns and reconciliation is undefined.
   const mediaInstructions = !isEmptyDoc(content) ? (
-    <LessonInstructions key={lessonId}>
+    <LessonInstructions key={`instructions-${lessonId}`}>
       <Box ref={bodyRef}>{renderDoc(content)}</Box>
     </LessonInstructions>
   ) : null;
