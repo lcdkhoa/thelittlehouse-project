@@ -146,8 +146,14 @@ export default function LessonActions({
 
   // Now that mark-complete lives in the pinned footer (D-244), a lesson whose
   // completion criteria isn't met yet shows NO button — it appears only once the
-  // learner is eligible, and stays on permanently once completed. The top-of-page
-  // requirement banner is what explains the "not yet" state.
+  // learner is eligible, and stays on permanently once completed.
+  // HEADS-UP (D-276): the top-of-page requirement banner that used to explain
+  // this "not yet" state is gone for every type. Nothing now tells the learner
+  // why the button is missing — by owner's decision, that explanation is the
+  // teacher's to write in the lesson instructions body. VIDEO/AUDIO/ASSIGNMENT/
+  // DISCUSSION have such a body; READING does not (its body IS the reading), so
+  // an enforced SCROLL_END/MIN_TIME reading is the one case left with no channel
+  // for the explanation. Revisit if learners report confusion there.
   if (locked) return null;
 
   return (

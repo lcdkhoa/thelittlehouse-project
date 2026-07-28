@@ -1003,6 +1003,7 @@ export const vi = {
       noVideoSource: "Bài học video này chưa được liên kết nguồn phát.",
       noAudioSource: "Bài học âm thanh này chưa được liên kết nguồn phát.",
       readingComingSoon: "Nội dung bài đọc sẽ sớm được cập nhật.",
+      instructionsTitle: "Đề bài / Hướng dẫn thực hiện",
       prevItem: "Bài trước",
       nextItem: "Bài tiếp",
       progressCount: "{completed}/{total} nội dung",
@@ -1194,7 +1195,8 @@ export const vi = {
     },
     assignment: {
       signInToSubmit: "Đăng nhập để nộp bài tập.",
-      previewNote: "Chế độ xem trước — học sinh sẽ thực hiện nộp bài tại đây.",
+      previewNote:
+        "Chế độ xem trước — đây đúng là những gì học sinh thấy. Các ô đã bị khoá, bạn không nộp bài từ đây được.",
       hintsTab: "Gợi ý",
       hintsLocked: "Nộp bài xong bạn sẽ xem được đáp án gợi ý và giải thích.",
       hintsSampleLabel: "Đáp án gợi ý",

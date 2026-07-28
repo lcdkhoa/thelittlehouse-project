@@ -117,21 +117,18 @@ export default function AssignmentSubmit({
     }
   }, [lessonId, t]);
 
+  // Preview used to skip the fetch entirely and render a one-line stub, so an
+  // author could never see the questions/deadline/limits they had just written
+  // (D-276). It now loads like any other view and renders the real surface
+  // read-only — same fix D-227 made for quizzes.
   useEffect(() => {
-    if (!isAuthenticated || preview) {
+    if (!isAuthenticated) {
       setLoading(false);
       return;
     }
     void load();
-  }, [isAuthenticated, preview, load]);
+  }, [isAuthenticated, load]);
 
-  if (preview) {
-    return (
-      <ModernAlert severity="info" sx={{ mt: 2 }}>
-        {t("courses.assignment.previewNote")}
-      </ModernAlert>
-    );
-  }
   if (!isAuthenticated) {
     return (
       <ModernAlert severity="info" sx={{ mt: 2 }}>
@@ -166,14 +163,12 @@ export default function AssignmentSubmit({
       </ModernAlert>
     );
   }
-  // Owner/admin viewing their own course player — no submission form.
-  if (role === "teacher") {
-    return (
-      <ModernAlert severity="info" sx={{ mt: 2 }}>
-        {t("courses.assignment.previewNote")}
-      </ModernAlert>
-    );
-  }
+  // Read-only: the author inspecting their own assignment — either through
+  // "Xem trước" (`preview`) or just opening their own course player
+  // (`role === "teacher"`). They see exactly the student's surface, with every
+  // input inert and no submit button. `preview` is kept in the condition rather
+  // than trusting `role` alone so a preview can never post a real submission.
+  const readOnly = preview || role === "teacher";
 
   const now = new Date();
   const due = assignment.dueAt ? new Date(assignment.dueAt) : null;
@@ -243,6 +238,12 @@ export default function AssignmentSubmit({
     <Box sx={{ mt: 3 }}>
       <Divider sx={{ mb: 3 }} />
 
+      {readOnly ? (
+        <ModernAlert severity="info" sx={{ mb: 2 }}>
+          {t("courses.assignment.previewNote")}
+        </ModernAlert>
+      ) : null}
+
       {/* Due date + status header */}
       <Stack direction="row" sx={{ alignItems: "center", flexWrap: "wrap", gap: 1.5, mb: 2 }}>
         <ModernChip
@@ -280,8 +281,13 @@ export default function AssignmentSubmit({
         />
       ) : null}
 
-      {/* Submission form */}
-      {editing && (canEdit || !submission) && !closed ? (
+      {/* Submission form. A read-only viewer gets it whenever there's no
+          submission of their own on show — including past the deadline, where
+          `closed` hides it from a student: an author must still be able to
+          inspect their own questions after the due date. Guarding on
+          `!submission` keeps an admin who somehow *does* have a submission here
+          from seeing the status card and a blank locked form stacked together. */}
+      {(readOnly ? !submission : editing && (canEdit || !submission) && !closed) ? (
         <GroupCard label={t("courses.assignment.yourWork")} sx={{ gap: 2 }}>
           {allowsText && hasQuestions ? (
             questions.map((q, i) => (
@@ -291,10 +297,11 @@ export default function AssignmentSubmit({
                 index={i}
                 value={answers[q.id]}
                 onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))}
+                disabled={readOnly}
               />
             ))
           ) : allowsText ? (
-            <SubmissionEditor initialContent={content} onChange={setContent} />
+            <SubmissionEditor initialContent={content} onChange={setContent} disabled={readOnly} />
           ) : null}
 
           {allowsFile ? (
@@ -302,7 +309,7 @@ export default function AssignmentSubmit({
               <ModernDropzone
                 onFiles={handleFiles}
                 busy={uploading}
-                disabled={uploading || files.length >= assignment.maxFiles}
+                disabled={readOnly || uploading || files.length >= assignment.maxFiles}
                 label={
                   uploading ? t("courses.assignment.uploading") : t("courses.assignment.addFiles")
                 }
@@ -319,15 +326,19 @@ export default function AssignmentSubmit({
             </Box>
           ) : null}
 
-          <Box sx={{ textAlign: "right" }}>
-            <ModernButton onClick={submit} disabled={busy || uploading}>
-              {busy
-                ? t("courses.assignment.submitting")
-                : submission
-                  ? t("courses.assignment.resubmit")
-                  : t("courses.assignment.submit")}
-            </ModernButton>
-          </Box>
+          {/* Hidden, not merely disabled: there is nothing for a read-only
+              viewer to submit, and a greyed button invites a pointless click. */}
+          {readOnly ? null : (
+            <Box sx={{ textAlign: "right" }}>
+              <ModernButton onClick={submit} disabled={busy || uploading}>
+                {busy
+                  ? t("courses.assignment.submitting")
+                  : submission
+                    ? t("courses.assignment.resubmit")
+                    : t("courses.assignment.submit")}
+              </ModernButton>
+            </Box>
+          )}
         </GroupCard>
       ) : null}
     </Box>

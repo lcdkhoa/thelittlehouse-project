@@ -1013,6 +1013,7 @@ export const en: Messages = {
       noVideoSource: "This video lesson has no video source yet.",
       noAudioSource: "This audio lesson has no audio source yet.",
       readingComingSoon: "Reading content will be available soon.",
+      instructionsTitle: "Prompt / Instructions",
       prevItem: "Previous item",
       nextItem: "Next item",
       progressCount: "{completed}/{total} learning items",
@@ -1205,7 +1206,8 @@ export const en: Messages = {
     },
     assignment: {
       signInToSubmit: "Sign in to submit the assignment.",
-      previewNote: "Preview mode — students submit their work here.",
+      previewNote:
+        "Preview — this is exactly what students see. The fields are locked; you can't submit from here.",
       hintsTab: "Hints",
       hintsLocked: "Submit your work to unlock the sample answers and explanations.",
       hintsSampleLabel: "Sample answer",

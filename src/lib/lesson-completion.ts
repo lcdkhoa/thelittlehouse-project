@@ -56,6 +56,12 @@ export function thresholdUnit(rule: string): "percent" | "seconds" | null {
  * The i18n key (+ params) describing what a learner must do to complete a gated
  * lesson — one combined sentence (e.g. watch X% AND answer the questions). The
  * key lives under `courses.actions.*`. Pure so the player can show it anywhere.
+ *
+ * NO RENDERER as of D-276: the player's inline requirement banner was removed
+ * for every lesson type (explaining the task became the teacher's job). Kept —
+ * with its i18n keys and tests — because the decision is about *where* the
+ * sentence appears, not about the mapping being wrong; a future surface (e.g.
+ * a tooltip on the hidden mark-complete button) can pick it straight back up.
  */
 export function completionRequirementHint(
   rule: string,

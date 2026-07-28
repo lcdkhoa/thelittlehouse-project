@@ -30,15 +30,12 @@ import {
   PLAYER_GUTTER,
 } from "@/lib/course-settings";
 import { formatTimestamp } from "@/utils/format-timestamp";
-import {
-  completionRequirementHint,
-  effectiveThreshold,
-  WATCH_END_DEFAULT_PCT,
-} from "@/lib/lesson-completion";
+import { effectiveThreshold, WATCH_END_DEFAULT_PCT } from "@/lib/lesson-completion";
 import type { PlayerLesson, PlayerModule } from "@/utils/get-course-player";
 import ModernSnackbar from "@/components/ModernSnackbar";
 import { useGuestSessionContext } from "@/contexts/GuestSessionContext";
 import AssignmentSubmit from "./AssignmentSubmit";
+import LessonInstructions from "./LessonInstructions";
 import DiscussionThread from "./DiscussionThread";
 import LessonActions from "./LessonActions";
 import LessonSideRail from "./LessonSideRail";
@@ -163,23 +160,17 @@ export default function LessonPane({
   // because this callback was recreated on a parent re-render.
   const handleWatchedEnough = useCallback(() => setCriteriaMet(true), []);
 
-  // Whether the current video is gated by required in-video questions — drives a
-  // single, accurate completion hint next to the mark-complete button.
-  const [videoRequiredQuiz, setVideoRequiredQuiz] = useState(lesson?.hasRequiredQuiz ?? false);
-  const handleRequiredQuizChange = useCallback((v: boolean) => setVideoRequiredQuiz(v), []);
+  // NOTE (D-276): the player used to report back whether a video was gated by
+  // required in-video questions, purely so the requirement banner could say
+  // "watch X% AND answer the questions". That banner is gone, so the whole
+  // signal chain went with it — `VideoLessonPlayer.onRequiredQuizChange` is
+  // optional and is simply no longer passed. Gating itself is unaffected: the
+  // player still blocks on its own required questions.
 
-  const [prevLessonId, setPrevLessonId] = useState(lesson?.id);
-  if (lesson?.id !== prevLessonId) {
-    setPrevLessonId(lesson?.id);
-    setVideoRequiredQuiz(lesson?.hasRequiredQuiz ?? false);
-  }
-
-  // Reset when the lesson changes; MANUAL has nothing to wait for. The quiz flag
-  // resets too (the new video re-reports it once its questions load).
+  // Reset when the lesson changes; MANUAL has nothing to wait for.
   useEffect(() => {
     setCriteriaMet(rule === "MANUAL");
-    setVideoRequiredQuiz(lesson?.hasRequiredQuiz ?? false);
-  }, [lesson?.id, rule, lesson?.hasRequiredQuiz]);
+  }, [lesson?.id, rule]);
 
   // Soft navigation (sidebar / prev / next) reuses this scroll container, so it
   // keeps the previous lesson's scrollTop. Reset to the top on every lesson change
@@ -267,20 +258,12 @@ export default function LessonPane({
   // lessons complete on submit — neither shows a manual mark-complete button.
   const autoComplete = lesson.type === "QUIZ" || lesson.type === "ASSIGNMENT";
 
-  // Show the completion requirement up top (above the player) so the learner
-  // grasps it before watching — only while it's still pending.
-  const isGatedRule = rule === "WATCH_END" || rule === "MIN_TIME" || rule === "SCROLL_END";
-  // QUIZ lessons no longer show a separate inline requirement banner — the
-  // "pass to complete" hint now lives inside the quiz start gate (D-228).
-  const showRequirement =
-    lesson.type === "QUIZ"
-      ? false
-      : enforced && isGatedRule && !criteriaMet && lesson.status !== "COMPLETED";
-  const requirement = completionRequirementHint(
-    rule,
-    effectiveThreshold(rule, lesson.completionThreshold),
-    (lesson.type === "VIDEO" || lesson.type === "AUDIO") && videoRequiredQuiz,
-  );
+  // The inline "watch at least N% / scroll to the end / stay N seconds" banner is
+  // GONE for every lesson type (D-276). D-228 had already dropped it for QUIZ;
+  // the owner extended that to the rest: explaining the task is the teacher's
+  // job now, done in their own words through the lesson instructions body, not a
+  // generated sentence the platform prepends. `criteriaMet` still gates the
+  // mark-complete button exactly as before — only the banner is gone.
 
   return (
     <Box
@@ -498,11 +481,6 @@ export default function LessonPane({
               <LockedView module={module} t={t} />
             ) : (
               <>
-                {showRequirement ? (
-                  <ModernAlert severity="info" sx={{ mb: 2.5 }}>
-                    {t(`courses.actions.${requirement.key}`, requirement.params)}
-                  </ModernAlert>
-                ) : null}
                 <LessonBody
                   type={lesson.type}
                   lessonId={lesson.id}
@@ -518,7 +496,6 @@ export default function LessonPane({
                   watchThresholdPct={watchPct}
                   watchEnforced={rule === "WATCH_END" && enforced}
                   onWatchedEnough={handleWatchedEnough}
-                  onRequiredQuizChange={handleRequiredQuizChange}
                   onControllerReady={handleControllerReady}
                   bodyRef={bodyRef}
                   status={lesson.status}
@@ -773,7 +750,6 @@ function LessonBody({
   watchThresholdPct,
   watchEnforced,
   onWatchedEnough,
-  onRequiredQuizChange,
   onControllerReady,
   bodyRef,
   status,
@@ -802,7 +778,6 @@ function LessonBody({
   /** WATCH_END + enforced — the video player blocks forward seeking (D-143). */
   watchEnforced: boolean;
   onWatchedEnough: () => void;
-  onRequiredQuizChange: (hasRequiredQuiz: boolean) => void;
   /** Playback controls for timestamped notes (D-145). */
   onControllerReady?: (controls: PlayerControls | null) => void;
   /** Attached to the rendered reading body — the highlight anchoring target. */
@@ -836,12 +811,16 @@ function LessonBody({
   }
   // Optional teacher-authored prompt / instructions for media lessons — the same
   // R2 block JSON an ASSIGNMENT stores, rendered ABOVE the player so the learner
-  // reads what to do before watching/listening. An empty body renders nothing,
-  // so lessons authored before this existed look exactly as they did.
+  // reads what to do before watching/listening (D-275), in a collapsible panel
+  // so a long prompt doesn't bury the player (D-276). An empty body renders
+  // nothing at all — no panel, no toggle — so lessons authored before this
+  // existed look exactly as they did.
+  // `key={lessonId}`: the panel's open state must reset per lesson, see
+  // LessonInstructions.
   const mediaInstructions = !isEmptyDoc(content) ? (
-    <Box ref={bodyRef} sx={{ display: "flow-root", mb: 4 }}>
-      {renderDoc(content)}
-    </Box>
+    <LessonInstructions key={lessonId}>
+      <Box ref={bodyRef}>{renderDoc(content)}</Box>
+    </LessonInstructions>
   ) : null;
 
   if (type === "VIDEO") {
@@ -864,7 +843,6 @@ function LessonBody({
             isGuest={isGuest}
             shareToken={shareToken}
             onWatchedEnough={onWatchedEnough}
-            onRequiredQuizChange={onRequiredQuizChange}
             onControllerReady={onControllerReady}
           />
         ) : bunnyVideoId ? (
@@ -899,7 +877,6 @@ function LessonBody({
             isGuest={isGuest}
             shareToken={shareToken}
             onWatchedEnough={onWatchedEnough}
-            onRequiredQuizChange={onRequiredQuizChange}
             onControllerReady={onControllerReady}
           />
         ) : (
