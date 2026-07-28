@@ -170,6 +170,11 @@ export default function LessonEditor({
   const [contentDirty, setContentDirty] = useState(false);
   // ASSIGNMENT config panel dirty state (separate editor from the block body).
   const [configDirty, setConfigDirty] = useState(false);
+  // VIDEO/AUDIO instructions body. Needs its OWN flag: on those screens the
+  // body editor sits next to a QuizEditor that already owns `contentDirty`, and
+  // two producers writing one flag clobber each other (the last "clean" report
+  // would erase the other's unsaved state and silence the leave-confirm dialog).
+  const [instructionsDirty, setInstructionsDirty] = useState(false);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   // Where the leave-confirm dialog navigates to — set by whichever breadcrumb
   // ancestor was clicked while the editor was dirty.
@@ -594,9 +599,10 @@ export default function LessonEditor({
       : null;
   const metaValid = !minutesError && !thresholdError;
 
-  // Either the content editor, the assignment config, or *teacher-made* metadata
-  // edits have unsaved changes → drives the unload/leave guard and the badge.
-  const dirty = contentDirty || configDirty || (metaDirty && userTouchedMeta);
+  // Either the content editor, the assignment config, the video/audio
+  // instructions body, or *teacher-made* metadata edits have unsaved changes →
+  // drives the unload/leave guard and the badge.
+  const dirty = contentDirty || configDirty || instructionsDirty || (metaDirty && userTouchedMeta);
   dirtyRef.current = dirty;
 
   // Breadcrumb navigation with the unsaved-changes guard: dirty → confirm
@@ -784,6 +790,28 @@ export default function LessonEditor({
       setBusy(false);
     }
   };
+
+  // Optional "Prompt / Instructions" body for media lessons — the same R2 block
+  // JSON an ASSIGNMENT stores, shown above the player for learners. Declared
+  // once and rendered by the (mutually exclusive) VIDEO and AUDIO branches.
+  // No `onStats`: the media stat strips show duration/source, never a word
+  // count, so feeding these words in would only be a trap for a future chip.
+  const instructionsBlock = (
+    <Box sx={{ mb: 4 }}>
+      <Typography variant="h5" sx={{ mb: 0.5 }}>
+        {t("teach.lesson.instructionsTitle")}
+      </Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+        {t("teach.lesson.instructionsHint")}
+      </Typography>
+      <BlockEditor
+        lessonId={lesson.id}
+        onDirtyChange={setInstructionsDirty}
+        autosaveEnabled={autosaveOn}
+        autosaveIntervalSec={autosave.intervalSec}
+      />
+    </Box>
+  );
 
   return (
     <Box
@@ -1575,6 +1603,7 @@ export default function LessonEditor({
         </>
       ) : type === "VIDEO" ? (
         <>
+          {instructionsBlock}
           <Box sx={{ mb: 4, maxWidth: 640 }}>
             <Typography variant="h5" sx={{ mb: 1.5 }}>
               {t("teach.lesson.video")}
@@ -1621,6 +1650,7 @@ export default function LessonEditor({
         </>
       ) : type === "AUDIO" ? (
         <>
+          {instructionsBlock}
           <Box sx={{ mb: 4, maxWidth: 640 }}>
             <Typography variant="h5" sx={{ mb: 1.5 }}>
               {t("teach.lesson.audioSource")}

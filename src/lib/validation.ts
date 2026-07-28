@@ -129,6 +129,25 @@ export const LESSON_TYPES = [
   "DISCUSSION",
   "ASSIGNMENT",
 ] as const;
+/** Loại bài học có "thân bài" — block JSON của Tiptap lưu trong R2 tại
+ *  `courses/<courseId>/lessons/<lessonId>.json` (src/utils/lesson-content.ts).
+ *    - READING     → nội dung bài đọc (thân bài LÀ bài học)
+ *    - ASSIGNMENT  → đề bài / hướng dẫn, hiện trên form nộp bài
+ *    - DISCUSSION  → đề dẫn, hiện trên khung chat
+ *    - VIDEO/AUDIO → hướng dẫn thực hiện, hiện trên trình phát
+ *  Tầng lưu trữ và API `/api/lessons/[id]/content` vốn không phân biệt loại bài;
+ *  danh sách này là nơi DUY NHẤT quyết định loại nào được soạn/hiển thị/sao lưu
+ *  thân bài. Thêm loại mới vào đây là đủ — đừng chép điều kiện ra chỗ khác. */
+export const LESSON_TYPES_WITH_BODY = [
+  "READING",
+  "ASSIGNMENT",
+  "DISCUSSION",
+  "VIDEO",
+  "AUDIO",
+] as const;
+export function lessonTypeHasBody(type: string): boolean {
+  return (LESSON_TYPES_WITH_BODY as readonly string[]).includes(type);
+}
 export const QUESTION_TYPES = [
   "SINGLE_CHOICE",
   "MULTIPLE_CHOICE",

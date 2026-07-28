@@ -834,58 +834,78 @@ function LessonBody({
       />
     );
   }
+  // Optional teacher-authored prompt / instructions for media lessons — the same
+  // R2 block JSON an ASSIGNMENT stores, rendered ABOVE the player so the learner
+  // reads what to do before watching/listening. An empty body renders nothing,
+  // so lessons authored before this existed look exactly as they did.
+  const mediaInstructions = !isEmptyDoc(content) ? (
+    <Box ref={bodyRef} sx={{ display: "flow-root", mb: 4 }}>
+      {renderDoc(content)}
+    </Box>
+  ) : null;
+
   if (type === "VIDEO") {
-    return videoUrl ? (
-      // Key per lesson: a soft-nav between two video lessons reuses this slot, so
-      // remount to reset watch tracking / quiz state for the new video.
-      <VideoLessonPlayer
-        key={lessonId}
-        lessonId={lessonId}
-        url={videoUrl}
-        title={title}
-        watchThresholdPct={watchThresholdPct}
-        watchEnforced={watchEnforced}
-        completed={status === "COMPLETED"}
-        isAuthenticated={isAuthenticated}
-        preview={preview}
-        isGuest={isGuest}
-        shareToken={shareToken}
-        onWatchedEnough={onWatchedEnough}
-        onRequiredQuizChange={onRequiredQuizChange}
-        onControllerReady={onControllerReady}
-      />
-    ) : bunnyVideoId ? (
-      // Uploaded to Bunny but the HLS URL isn't persisted yet — the video is
-      // still transcoding (rare: videoUrl is normally set only once encoding
-      // finishes). Defensive, D-193.
-      <EmptyNote text={t("courses.video.processing")} />
-    ) : (
-      <EmptyNote text={t("courses.player.noVideoSource")} />
+    return (
+      <>
+        {mediaInstructions}
+        {videoUrl ? (
+          // Key per lesson: a soft-nav between two video lessons reuses this slot,
+          // so remount to reset watch tracking / quiz state for the new video.
+          <VideoLessonPlayer
+            key={lessonId}
+            lessonId={lessonId}
+            url={videoUrl}
+            title={title}
+            watchThresholdPct={watchThresholdPct}
+            watchEnforced={watchEnforced}
+            completed={status === "COMPLETED"}
+            isAuthenticated={isAuthenticated}
+            preview={preview}
+            isGuest={isGuest}
+            shareToken={shareToken}
+            onWatchedEnough={onWatchedEnough}
+            onRequiredQuizChange={onRequiredQuizChange}
+            onControllerReady={onControllerReady}
+          />
+        ) : bunnyVideoId ? (
+          // Uploaded to Bunny but the HLS URL isn't persisted yet — the video is
+          // still transcoding (rare: videoUrl is normally set only once encoding
+          // finishes). Defensive, D-193.
+          <EmptyNote text={t("courses.video.processing")} />
+        ) : (
+          <EmptyNote text={t("courses.player.noVideoSource")} />
+        )}
+      </>
     );
   }
   if (type === "AUDIO") {
     // Reuses VideoLessonPlayer with mediaTag="audio" — same checkpoint/anti-seek/
     // notes engine over a plain <audio> element (D-192).
-    return audioUrl ? (
-      <VideoLessonPlayer
-        key={lessonId}
-        lessonId={lessonId}
-        url={audioUrl}
-        title={title}
-        mediaTag="audio"
-        watchThresholdPct={watchThresholdPct}
-        watchEnforced={watchEnforced}
-        completed={status === "COMPLETED"}
-        isAuthenticated={isAuthenticated}
-        preview={preview}
-        isGuest={isGuest}
-        shareToken={shareToken}
-        onWatchedEnough={onWatchedEnough}
-        onRequiredQuizChange={onRequiredQuizChange}
-        onControllerReady={onControllerReady}
-      />
-    ) : (
-      <EmptyNote text={t("courses.player.noAudioSource")} />
+    return (
+      <>
+        {mediaInstructions}
+        {audioUrl ? (
+          <VideoLessonPlayer
+            key={lessonId}
+            lessonId={lessonId}
+            url={audioUrl}
+            title={title}
+            mediaTag="audio"
+            watchThresholdPct={watchThresholdPct}
+            watchEnforced={watchEnforced}
+            completed={status === "COMPLETED"}
+            isAuthenticated={isAuthenticated}
+            preview={preview}
+            isGuest={isGuest}
+            shareToken={shareToken}
+            onWatchedEnough={onWatchedEnough}
+            onRequiredQuizChange={onRequiredQuizChange}
+            onControllerReady={onControllerReady}
+          />
+        ) : (
+          <EmptyNote text={t("courses.player.noAudioSource")} />
+        )}
+      </>
     );
   }
   if (type === "QUIZ") {

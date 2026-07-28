@@ -2,6 +2,7 @@ import "server-only";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { deleteLessonContent, writeLessonContent } from "@/utils/lesson-content";
+import { lessonTypeHasBody } from "@/lib/validation";
 import type { CourseBackup, CourseBackupLesson } from "@/lib/course-backup-schema";
 import {
   diffCourseBackup,
@@ -88,7 +89,7 @@ async function fetchRestoreState(courseId: string): Promise<RestoreState> {
 }
 
 function hasReadableBody(lesson: CourseBackupLesson): boolean {
-  return lesson.type === "READING" || lesson.type === "ASSIGNMENT";
+  return lessonTypeHasBody(lesson.type);
 }
 
 /** Compute the diff without writing anything — used by the preview endpoint. */

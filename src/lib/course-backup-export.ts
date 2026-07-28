@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { readLessonContent } from "@/utils/lesson-content";
+import { lessonTypeHasBody } from "@/lib/validation";
 import {
   BACKUP_VERSION,
   type CourseBackup,
@@ -111,10 +112,12 @@ export async function buildCourseBackup(courseId: string): Promise<CourseBackup>
       ...mod,
       lessons: await Promise.all(
         mod.lessons.map(async (lesson): Promise<CourseBackupLesson> => {
-          const content =
-            lesson.type === "READING" || lesson.type === "ASSIGNMENT"
-              ? await readLessonContent(courseId, lesson.id)
-              : undefined;
+          // Every body-carrying type, not just READING/ASSIGNMENT: a DISCUSSION
+          // intro and a VIDEO/AUDIO instructions body live in the same R2 slot
+          // and were silently dropped from snapshots before this.
+          const content = lessonTypeHasBody(lesson.type)
+            ? await readLessonContent(courseId, lesson.id)
+            : undefined;
           return {
             ...lesson,
             ...(content !== undefined ? { content } : {}),

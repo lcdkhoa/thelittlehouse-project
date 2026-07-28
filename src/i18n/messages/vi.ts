@@ -1931,6 +1931,9 @@ export const vi = {
       },
       readingContent: "Nội dung bài học",
       quizContent: "Bộ câu hỏi trắc nghiệm",
+      instructionsTitle: "Đề bài / Hướng dẫn thực hiện",
+      instructionsHint:
+        "Tùy chọn. Mô tả học sinh cần làm gì với nội dung này — phần hướng dẫn hiển thị phía trên trình phát.",
       videoQuestions: "Câu hỏi chèn trong video",
       videoQuestionsHint:
         "Tùy chọn. Câu hỏi sẽ tự động bật lên tại mốc thời gian quy định; học sinh bắt buộc phải trả lời đúng để xem tiếp.",

@@ -1945,6 +1945,9 @@ export const en: Messages = {
       },
       readingContent: "Reading content",
       quizContent: "Quiz questions",
+      instructionsTitle: "Prompt / Instructions",
+      instructionsHint:
+        "Optional. Describe what learners should do with this media — it appears above the player.",
       videoQuestions: "In-video questions",
       videoQuestionsHint:
         "Optional. Questions with a timestamp pop up at that moment in the video (YouTube, Vimeo or uploaded); the learner must pass them to complete.",

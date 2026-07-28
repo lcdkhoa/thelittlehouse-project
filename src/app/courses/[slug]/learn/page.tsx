@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
 import { prisma } from "@/lib/prisma";
 import { resolveShareGuest } from "@/lib/share-access";
+import { lessonTypeHasBody } from "@/lib/validation";
 import {
   getCoursePlayerData,
   type PlayerLesson,
@@ -90,18 +91,13 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
       ? `/courses/${slug}/learn?lesson=${flat[index + 1].lesson.id}${navSuffix}`
       : null;
 
-  // Reading/assignment/discussion body is fetched only when accessible (gating
-  // enforced again server-side). ASSIGNMENT lessons store their instructions and
-  // DISCUSSION lessons store their intro/prompt the same way a READING body is
-  // stored (R2 block JSON), rendered above the submit form / chat frame.
+  // The lesson body is fetched only when accessible (gating enforced again
+  // server-side). Every type in LESSON_TYPES_WITH_BODY stores its body the same
+  // way a READING body is stored (R2 block JSON): ASSIGNMENT instructions,
+  // DISCUSSION intro, VIDEO/AUDIO instructions — rendered above the submit form,
+  // chat frame or player respectively.
   let content: unknown = null;
-  if (
-    current &&
-    (current.lesson.type === "READING" ||
-      current.lesson.type === "ASSIGNMENT" ||
-      current.lesson.type === "DISCUSSION") &&
-    !current.module.lock.locked
-  ) {
+  if (current && lessonTypeHasBody(current.lesson.type) && !current.module.lock.locked) {
     content = await readLessonContent(data.course.id, current.lesson.id);
   }
 
