@@ -16,7 +16,13 @@ import {
 } from "@/contexts/GuestSessionContext";
 import { QuizTimerProvider, useQuizTimer, useQuizTimerSeconds } from "@/contexts/QuizTimerContext";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { type CourseSettings, PLAYER_GUTTER } from "@/lib/course-settings";
+import {
+  type CourseBackground,
+  courseBackgroundSx,
+  type CourseSettings,
+  DEFAULT_COURSE_BACKGROUND,
+  PLAYER_GUTTER,
+} from "@/lib/course-settings";
 import CourseSettingsDialog from "./CourseSettingsDialog";
 import GuestGate from "./GuestGate";
 
@@ -34,7 +40,7 @@ export default function PlayerShell({
   sharePrivate = false,
   initialSettings,
   resetDefaults,
-  canCustomizeBg = false,
+  courseBg = DEFAULT_COURSE_BACKGROUND,
   isGuest = false,
   progress,
   rail,
@@ -49,8 +55,8 @@ export default function PlayerShell({
   sharePrivate?: boolean;
   initialSettings: CourseSettings;
   resetDefaults: CourseSettings;
-  /** Course-level unlock for the content-background settings (owner-tier gate, D-152). */
-  canCustomizeBg?: boolean;
+  /** The course's content background, set by its owner (plan-gated, D-152). */
+  courseBg?: CourseBackground;
   /** Anonymous share-link guest (D-233/237) — hosts the entry gate + guest progress. */
   isGuest?: boolean;
   progress: ReactNode;
@@ -72,7 +78,7 @@ export default function PlayerShell({
             accentKey={accentKey}
             shareTitle={shareTitle}
             sharePrivate={sharePrivate}
-            canCustomizeBg={canCustomizeBg}
+            courseBg={courseBg}
             progress={progress}
             rail={rail}
             pane={pane}
@@ -111,7 +117,7 @@ function Chrome({
   accentKey,
   shareTitle,
   sharePrivate,
-  canCustomizeBg,
+  courseBg,
   progress,
   rail,
   pane,
@@ -119,7 +125,7 @@ function Chrome({
   accentKey: string | null;
   shareTitle?: string;
   sharePrivate?: boolean;
-  canCustomizeBg: boolean;
+  courseBg: CourseBackground;
   progress: ReactNode;
   rail: ReactNode;
   pane: ReactNode;
@@ -207,21 +213,11 @@ function Chrome({
     ? (courseAccentCssVars(accentKey) as React.CSSProperties)
     : undefined;
 
-  // A teacher's custom content background (D-152) now grounds the WHOLE player
-  // body — behind the rail, the lesson card AND the notes rail (D-243) — not
-  // just the content pane. The three cards stay paper and float on top. Empty
-  // when unset, so the neutral `background.body` ground shows through.
-  const groundSx =
-    settings.bgType === "color" && settings.bgColor
-      ? { bgcolor: settings.bgColor }
-      : settings.bgType === "image" && settings.bgImage
-        ? {
-            backgroundImage: `url(${settings.bgImage})`,
-            backgroundSize: "cover",
-            backgroundPosition: "center",
-            backgroundAttachment: "fixed",
-          }
-        : {};
+  // The owner's custom content background (D-152) grounds the WHOLE player body
+  // — behind the rail, the lesson card AND the notes rail (D-243) — not just the
+  // content pane. The three cards stay paper and float on top. Empty when unset,
+  // so the neutral `background.body` ground shows through.
+  const groundSx = courseBackgroundSx(courseBg);
 
   // Quiz countdown chip (+ milestone toast). Rendered in the top bar, and in
   // the floating cluster while focus mode hides the bar — a running countdown
@@ -488,11 +484,7 @@ function Chrome({
         </Drawer>
       ) : null}
 
-      <CourseSettingsDialog
-        open={open}
-        onClose={() => setOpen(false)}
-        canCustomizeBg={canCustomizeBg}
-      />
+      <CourseSettingsDialog open={open} onClose={() => setOpen(false)} />
     </Fragment>
   );
 }

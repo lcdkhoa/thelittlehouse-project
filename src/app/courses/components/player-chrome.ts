@@ -15,24 +15,22 @@ import { resolveSkinId } from "@/themes/registry";
 
 /**
  * The chrome props `PlayerShell` + `SkinThemeProvider` need for the course
- * player (`/learn`), resolved once: viewing settings, owner-tier skin, and the
- * background-customization gate. Kept here rather than inline in the page.
+ * player (`/learn`), resolved once: viewing settings and the owner-tier skin.
+ * Kept here rather than inline in the page. (The content background is NOT
+ * here — it is a column on `Course`, read straight off the player data.)
  */
 export type PlayerChrome = {
   skinId: string;
   initialSettings: CourseSettings;
   resetDefaults: CourseSettings;
-  canCustomizeBg: boolean;
 };
 
 /**
  * Viewing settings resolution (see the inline notes on each step):
- *  - The course "default look" = the owner's own saved settings (appearance
+ *  - The course "default look" = the owner's own saved settings (reading fields
  *    only), inherited by any learner who hasn't customized anything.
  *  - A learner with a personal row uses it; the owner edits the course default
  *    directly (their row IS it).
- *  - Content-background customization is unlocked per COURSE by the owner's plan
- *    (customize_appearance, D-152); admins always see it.
  *  - The owner-tier theme skin (D-181) follows the course, not the viewer (no
  *    admin bypass on the skin).
  */
@@ -68,8 +66,6 @@ export async function resolvePlayerChrome(
     effectiveTier(owner?.tier, owner?.tierExpiresAt, new Date()),
     FEATURES.CUSTOMIZE_APPEARANCE,
   );
-  const canCustomizeBg = user?.role === "admin" || ownerThemeCanUse;
-
   const brand = await getRequestBrand();
   const skinId = resolveSkinId({
     themePreset: owner?.themePreset ?? null,
@@ -80,5 +76,5 @@ export async function resolvePlayerChrome(
   // to the system default (they define the course default).
   const resetDefaults = isCourseOwner ? DEFAULT_COURSE_SETTINGS : courseDefaults;
 
-  return { skinId, initialSettings, resetDefaults, canCustomizeBg };
+  return { skinId, initialSettings, resetDefaults };
 }

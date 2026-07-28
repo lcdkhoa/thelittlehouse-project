@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import SkinThemeProvider from "@/themes/SkinThemeProvider";
 import { getCurrentUser } from "@/lib/auth";
 import { pageTitleFromLabel } from "@/lib/page-metadata";
+import { normalizeCourseBackground } from "@/lib/course-settings";
 import { prisma } from "@/lib/prisma";
 import { resolveShareGuest } from "@/lib/share-access";
 import { lessonTypeHasBody } from "@/lib/validation";
@@ -101,9 +102,9 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     content = await readLessonContent(data.course.id, current.lesson.id);
   }
 
-  // Viewing settings + owner-tier skin + background-customization gate
-  // (see player-chrome.ts).
-  const { skinId, initialSettings, resetDefaults, canCustomizeBg } = await resolvePlayerChrome(
+  // Personal reading settings + owner-tier skin (see player-chrome.ts). The
+  // content background is not here — it is a course column, read off `data`.
+  const { skinId, initialSettings, resetDefaults } = await resolvePlayerChrome(
     data.course.id,
     data.course.ownerId,
     user,
@@ -118,7 +119,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
         sharePrivate={data.course.visibility !== "PUBLIC"}
         initialSettings={initialSettings}
         resetDefaults={resetDefaults}
-        canCustomizeBg={canCustomizeBg}
+        courseBg={normalizeCourseBackground(data.course)}
         isGuest={isGuest}
         progress={
           <GuestAwareProgressBar

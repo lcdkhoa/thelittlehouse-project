@@ -93,7 +93,9 @@ import CourseBackupSettings from "./CourseBackupSettings";
 import CourseAccentPicker from "./CourseAccentPicker";
 import ModernPremiumFeature from "@/components/ModernPremiumFeature";
 import LessonTypeIcon, { LESSON_TYPE_META } from "@/components/LessonTypeIcon";
+import CourseBackgroundPicker from "./CourseBackgroundPicker";
 import type { CourseAccentKey } from "@/configs/course-accents";
+import type { CourseBackground } from "@/lib/course-settings";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useLimit } from "@/contexts/EntitlementContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
@@ -238,6 +240,10 @@ export default function CourseEditor({
     tags: course.tags.join(", "),
     visibility: course.visibility,
     accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
+    // Content background — course-level since 2026-07-28 (owner-only).
+    bgType: (course.bgType ?? "none") as CourseBackground["bgType"],
+    bgColor: course.bgColor ?? null,
+    bgImage: course.bgImage ?? null,
     // "Bạn sẽ học được gì" bullets + series membership (D-147).
     outcomes: (course.outcomes ?? []) as string[],
     seriesId: course.seriesId ?? "",
@@ -283,6 +289,10 @@ export default function CourseEditor({
       tags: course.tags.join(", "),
       visibility: course.visibility,
       accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
+    // Content background — course-level since 2026-07-28 (owner-only).
+    bgType: (course.bgType ?? "none") as CourseBackground["bgType"],
+    bgColor: course.bgColor ?? null,
+    bgImage: course.bgImage ?? null,
       outcomes: (course.outcomes ?? []) as string[],
       seriesId: course.seriesId ?? "",
       seriesOrder: course.seriesOrder ?? 0,
@@ -306,6 +316,13 @@ export default function CourseEditor({
     if (meta.tags !== course.tags.join(", ")) changes.push("tags");
     if (meta.visibility !== course.visibility) changes.push("visibility");
     if (meta.accentKey !== (course.accentKey ?? null)) changes.push("accent");
+    if (
+      meta.bgType !== (course.bgType ?? "none") ||
+      meta.bgColor !== (course.bgColor ?? null) ||
+      meta.bgImage !== (course.bgImage ?? null)
+    ) {
+      changes.push("background");
+    }
     if (JSON.stringify(meta.outcomes) !== JSON.stringify(course.outcomes ?? []))
       changes.push("outcomes");
     if (meta.seriesId !== (course.seriesId ?? "")) changes.push("series");
@@ -355,6 +372,9 @@ export default function CourseEditor({
           .filter(Boolean),
         visibility: meta.visibility,
         accentKey: meta.accentKey,
+        bgType: meta.bgType,
+        bgColor: meta.bgColor,
+        bgImage: meta.bgImage,
         outcomes: meta.outcomes.map((o) => o.trim()).filter(Boolean),
         // Series assignment is owner-only server-side — a co-teacher must not
         // send these fields at all or the whole save 403s.
@@ -1108,6 +1128,31 @@ export default function CourseEditor({
               onChange={(v) => setMeta((m) => ({ ...m, accentKey: v }))}
             />
           </Box>
+
+          {/* Content background — the ground behind the lesson every learner
+              sees. Owner-only server-side, so a co-teacher never sees it. */}
+          {isOwner ? (
+            <Box sx={{ mt: 2.5 }}>
+              <FieldLabel
+                label={t("teach.fields.background.label")}
+                hint={t("teach.fields.tips.background")}
+              />
+              <Box
+                sx={
+                  meta.bgType !== (course.bgType ?? "none") ||
+                  meta.bgColor !== (course.bgColor ?? null) ||
+                  meta.bgImage !== (course.bgImage ?? null)
+                    ? dirtyContainerSx
+                    : undefined
+                }
+              >
+                <CourseBackgroundPicker
+                  value={{ bgType: meta.bgType, bgColor: meta.bgColor, bgImage: meta.bgImage }}
+                  onChange={(v) => setMeta((m) => ({ ...m, ...v }))}
+                />
+              </Box>
+            </Box>
+          ) : null}
         </DrawerSection>
 
         {/* Visibility — access control sits with ownership (D-264) */}
