@@ -25,10 +25,24 @@ describe("AssignmentSubmit", () => {
     vi.restoreAllMocks();
   });
 
-  it("shows a preview note in preview mode without fetching", () => {
-    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated={false} preview />);
-    expect(screen.getByText("Preview mode — students submit their work here.")).toBeInTheDocument();
-    expect(fetch).not.toHaveBeenCalled();
+  // D-276 reversed the old "preview skips the fetch and renders a one-line stub"
+  // behaviour: a preview now loads the real surface read-only. What `preview`
+  // still guarantees is that the surface is inert even when the server answers
+  // with role=student — a preview must never be able to post a real submission.
+  it("renders the real surface read-only in preview mode, with no way to submit", async () => {
+    (fetch as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      jsonResponse({
+        success: true,
+        data: { role: "student", assignment: ASSIGNMENT, submission: null },
+      }),
+    );
+    renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview />);
+    expect(
+      await screen.findByText(
+        "Preview — this is exactly what students see. The fields are locked; you can't submit from here.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
   });
 
   it("shows a sign-in prompt for guests", () => {
@@ -59,8 +73,11 @@ describe("AssignmentSubmit", () => {
     );
     renderWithProviders(<AssignmentSubmit lessonId="lesson-1" isAuthenticated preview={false} />);
     expect(
-      await screen.findByText("Preview mode — students submit their work here."),
+      await screen.findByText(
+        "Preview — this is exactly what students see. The fields are locked; you can't submit from here.",
+      ),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
   });
 
   it("submits text content and reloads the submission state", async () => {

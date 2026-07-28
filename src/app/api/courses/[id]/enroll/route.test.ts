@@ -27,6 +27,15 @@ vi.mock("@/lib/entitlements", () => ({ getLimitForTier: vi.fn() }));
 vi.mock("@/lib/cert-service", () => ({ isCourseComplete: vi.fn() }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 vi.mock("@/lib/subscription-core", () => ({ effectiveTier: vi.fn(() => "free") }));
+// Account-level active-student gate (D-272), added to this route after these
+// tests were written. Stubbed here so the PER-COURSE cap below is what's under
+// test: the real `countActiveStudents` queries `lessonProgress.findMany`, which
+// the bare prisma mock resolves to `undefined` → `.length` threw → every
+// first-time-enrol case 500'd. Defaults put the account well under its cap.
+vi.mock("@/lib/usage-metering", () => ({
+  countActiveStudents: vi.fn(async () => 0),
+  claimActiveStudentWarning: vi.fn(async () => null),
+}));
 
 import { DELETE, POST } from "./route";
 import { AuthError, assertLearner, requireAuth, requirePermission } from "@/lib/auth";

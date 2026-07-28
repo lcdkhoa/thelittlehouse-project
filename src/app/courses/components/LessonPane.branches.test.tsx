@@ -12,8 +12,8 @@ import LessonPane from "./LessonPane";
 /**
  * Residual-branch coverage for LessonPane.tsx, split out from LessonPane.test.tsx
  * so the happy-path suite there stays untouched. Covers: background/carded
- * settings combos, the render-phase prevLessonId/videoRequiredQuiz reset on a
- * soft lesson switch, MIN_TIME/SCROLL_END completion gating (incl. the scroll
+ * settings combos, the completion-state reset on a soft lesson switch,
+ * MIN_TIME/SCROLL_END completion gating (incl. the scroll
  * handler + scroll-to-top FAB), the download-cert no-url branch, the
  * bunny-processing video state, empty-content DISCUSSION/ASSIGNMENT bodies, the
  * generic (non-schedule) locked-module message, and the WATCH_END enforced
@@ -30,8 +30,15 @@ vi.mock("./AssignmentSubmit", () => ({
 vi.mock("./DiscussionThread", () => ({
   default: () => <div data-testid="discussion-thread" />,
 }));
+// Renders `criteriaMet` as visible text, same reason as the VideoLessonPlayer
+// mock below. D-276 deleted the inline "watch N% / scroll to the end / stay Ns"
+// banner, which used to be how these tests observed completion gating; the state
+// itself still exists and still gates mark-complete, and this prop is now the
+// only place it surfaces.
 vi.mock("./LessonActions", () => ({
-  default: () => <div data-testid="lesson-actions" />,
+  default: ({ criteriaMet }: { criteriaMet: boolean }) => (
+    <div data-testid="lesson-actions">{String(criteriaMet)}</div>
+  ),
 }));
 vi.mock("./notes/ReadingAnnotator", () => ({
   default: () => <div data-testid="reading-annotator" />,
@@ -180,7 +187,7 @@ describe("LessonPane — background + floating card branches", () => {
   });
 });
 
-describe("LessonPane — soft lesson switch (render-phase state reset)", () => {
+describe("LessonPane — soft lesson switch (completion-state reset)", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ success: true, data: {} })));
     Element.prototype.scrollTo = vi.fn();
@@ -190,56 +197,55 @@ describe("LessonPane — soft lesson switch (render-phase state reset)", () => {
     vi.restoreAllMocks();
   });
 
-  it("re-derives videoRequiredQuiz from the new lesson when the id changes without unmounting", () => {
-    const lessonA = makeLesson({
-      id: "video-a",
-      type: "VIDEO",
-      videoUrl: "https://cdn.example.com/a.mp4",
-      completionRule: "WATCH_END",
+  // The `videoRequiredQuiz` state this test used to track was deleted with the
+  // requirement banner (D-276) — it existed only to word that sentence. The
+  // completion state that DID survive is `criteriaMet`, and the branch worth
+  // guarding is the same one: a soft switch must re-derive it from the NEW
+  // lesson, not carry the previous lesson's value over.
+  it("re-derives completion gating from the new lesson when the id changes without unmounting", () => {
+    const gated = {
+      type: "VIDEO" as const,
+      completionRule: "WATCH_END" as const,
       completionThreshold: 50,
       completionEnforced: true,
-      hasRequiredQuiz: false,
-    });
+    };
     const { rerender } = renderPane(
-      <LessonPane {...BASE_PROPS} lesson={lessonA} module={makeModule()} />,
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({ id: "video-a", videoUrl: "https://cdn.example.com/a.mp4", ...gated })}
+        module={makeModule()}
+      />,
     );
-    // hasRequiredQuiz=false -> the quiz-inclusive hint variant is not shown.
-    expect(
-      screen.getByText("Watch at least 50% of the video to complete this lesson."),
-    ).toBeInTheDocument();
+    // A gated rule starts unmet — mark-complete stays hidden until it's watched.
+    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("false");
 
-    const lessonB = makeLesson({
-      id: "video-b",
-      type: "VIDEO",
-      videoUrl: "https://cdn.example.com/b.mp4",
-      completionRule: "WATCH_END",
-      completionThreshold: 50,
-      completionEnforced: true,
-      hasRequiredQuiz: true,
-    });
-    rerender(<LessonPane {...BASE_PROPS} lesson={lessonB} module={makeModule()} />);
-    // A different lesson id with hasRequiredQuiz=true immediately (render phase,
-    // before the id-change effect even runs) swaps in the quiz-inclusive hint.
-    expect(
-      screen.getByText(
-        "Watch at least 50% of the video and answer the questions to complete this lesson.",
-      ),
-    ).toBeInTheDocument();
+    rerender(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({
+          id: "video-b",
+          videoUrl: "https://cdn.example.com/b.mp4",
+          type: "VIDEO",
+          completionRule: "MANUAL",
+          completionEnforced: true,
+        })}
+        module={makeModule()}
+      />,
+    );
+    // Switching to a MANUAL lesson without unmounting re-derives to "met" —
+    // MANUAL has nothing to wait for, so the button must be available at once.
+    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("true");
 
-    const lessonC = makeLesson({
-      id: "video-c",
-      type: "VIDEO",
-      videoUrl: "https://cdn.example.com/c.mp4",
-      completionRule: "WATCH_END",
-      completionThreshold: 50,
-      completionEnforced: true,
-      hasRequiredQuiz: undefined,
-    });
-    rerender(<LessonPane {...BASE_PROPS} lesson={lessonC} module={makeModule()} />);
-    // hasRequiredQuiz undefined (nullish) falls back to false again.
-    expect(
-      screen.getByText("Watch at least 50% of the video to complete this lesson."),
-    ).toBeInTheDocument();
+    rerender(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({ id: "video-c", videoUrl: "https://cdn.example.com/c.mp4", ...gated })}
+        module={makeModule()}
+      />,
+    );
+    // …and back to a gated lesson re-arms the gate rather than inheriting "met"
+    // from the MANUAL lesson the learner just left.
+    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("false");
   });
 });
 
@@ -253,7 +259,7 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
     vi.restoreAllMocks();
   });
 
-  it("satisfies MIN_TIME after dwelling for the threshold, hiding the requirement hint", () => {
+  it("satisfies MIN_TIME after dwelling for the threshold, unlocking mark-complete", () => {
     vi.useFakeTimers();
     try {
       renderPane(
@@ -267,15 +273,11 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
           module={makeModule()}
         />,
       );
-      expect(
-        screen.getByText("Spend about 1s more on this lesson to complete it."),
-      ).toBeInTheDocument();
+      expect(screen.getByTestId("lesson-actions")).toHaveTextContent("false");
       act(() => {
         vi.advanceTimersByTime(1000);
       });
-      expect(
-        screen.queryByText("Spend about 1s more on this lesson to complete it."),
-      ).not.toBeInTheDocument();
+      expect(screen.getByTestId("lesson-actions")).toHaveTextContent("true");
     } finally {
       vi.useRealTimers();
     }
@@ -344,15 +346,12 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
     Object.defineProperty(scrollBox, "clientHeight", { value: 100, configurable: true });
     Object.defineProperty(scrollBox, "scrollHeight", { value: 1000, configurable: true });
     fireEvent.scroll(scrollBox);
-    expect(
-      screen.getByText("Read through to the end of the lesson to complete it."),
-    ).toBeInTheDocument();
+    // Scrolled, but nowhere near the bottom — still unmet.
+    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("false");
 
     Object.defineProperty(scrollBox, "scrollTop", { value: 900, configurable: true });
     fireEvent.scroll(scrollBox);
-    expect(
-      screen.queryByText("Read through to the end of the lesson to complete it."),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("true");
   });
 });
 
