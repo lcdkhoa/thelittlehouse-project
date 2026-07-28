@@ -809,26 +809,33 @@ function LessonBody({
       />
     );
   }
-  // Optional teacher-authored prompt / instructions for media lessons — the same
-  // R2 block JSON an ASSIGNMENT stores, rendered ABOVE the player so the learner
-  // reads what to do before watching/listening (D-275), in a collapsible panel
-  // so a long prompt doesn't bury the player (D-276). An empty body renders
+  // The teacher-authored lesson-information body (D-275), in a collapsible panel
+  // above whatever the lesson actually is (D-276) — the player, the submission
+  // form or the chat frame. One helper for all four types so they can't drift
+  // apart in wording, spacing or collapse behaviour. An empty body renders
   // nothing at all — no panel, no toggle — so lessons authored before this
   // existed look exactly as they did.
   // The key remounts the panel per lesson so its open state resets (see
   // LessonInstructions). It MUST be prefixed: this element and the player below
   // are siblings in the same fragment, and a bare `lessonId` on both is a
   // duplicate key among siblings — React warns and reconciliation is undefined.
-  const mediaInstructions = !isEmptyDoc(content) ? (
-    <LessonInstructions key={`instructions-${lessonId}`} bodyRef={bodyRef}>
-      {renderDoc(content)}
-    </LessonInstructions>
-  ) : null;
+  // `flush`: the block underneath already brings its own top margin, so drop the
+  // panel's bottom gap rather than stacking the two.
+  const instructionsPanel = (flush = false) =>
+    !isEmptyDoc(content) ? (
+      <LessonInstructions
+        key={`instructions-${lessonId}`}
+        bodyRef={bodyRef}
+        sx={flush ? { mb: 0 } : undefined}
+      >
+        {renderDoc(content)}
+      </LessonInstructions>
+    ) : null;
 
   if (type === "VIDEO") {
     return (
       <>
-        {mediaInstructions}
+        {instructionsPanel()}
         {videoUrl ? (
           // Key per lesson: a soft-nav between two video lessons reuses this slot,
           // so remount to reset watch tracking / quiz state for the new video.
@@ -863,7 +870,7 @@ function LessonBody({
     // notes engine over a plain <audio> element (D-192).
     return (
       <>
-        {mediaInstructions}
+        {instructionsPanel()}
         {audioUrl ? (
           <VideoLessonPlayer
             key={lessonId}
@@ -905,15 +912,11 @@ function LessonBody({
     );
   }
   if (type === "DISCUSSION") {
-    // Optional teacher-authored intro/prompt (block JSON, like a reading body),
-    // rendered above the chat frame — which stays fully intact below.
+    // Optional teacher-authored intro/prompt, rendered above the chat frame —
+    // which stays fully intact below.
     return (
       <>
-        {!isEmptyDoc(content) ? (
-          <Box ref={bodyRef} sx={{ display: "flow-root", mb: 4 }}>
-            {renderDoc(content)}
-          </Box>
-        ) : null}
+        {instructionsPanel()}
         <DiscussionThread
           lessonId={lessonId}
           currentUserId={currentUserId}
@@ -925,14 +928,11 @@ function LessonBody({
     );
   }
   if (type === "ASSIGNMENT") {
-    // Instructions (the lesson body, like a reading) above the submission form.
+    // Instructions above the submission form. `flush` because AssignmentSubmit
+    // opens with its own `mt` + divider — the two gaps would otherwise stack.
     return (
       <>
-        {!isEmptyDoc(content) ? (
-          <Box ref={bodyRef} sx={{ display: "flow-root" }}>
-            {renderDoc(content)}
-          </Box>
-        ) : null}
+        {instructionsPanel(true)}
         <AssignmentSubmit lessonId={lessonId} isAuthenticated={isAuthenticated} preview={preview} />
       </>
     );

@@ -1,14 +1,14 @@
 "use client";
 
-import { Box, Collapse, Stack, Typography } from "@mui/material";
+import { Box, Collapse, Stack, Typography, type SxProps, type Theme } from "@mui/material";
 import { useState } from "react";
 import { ChevronIcon, InfoIcon } from "@/components/icons";
 import { useTranslation } from "@/contexts/LocaleContext";
-import { PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 
 /**
- * The teacher-authored "Prompt / Instructions" body of a media lesson (D-275),
- * in a collapsible panel above the player (D-276).
+ * The teacher-authored lesson-information body (D-275) in a collapsible panel
+ * above whatever the lesson actually is (D-276): the player for VIDEO/AUDIO, the
+ * submission form for ASSIGNMENT, the chat frame for DISCUSSION.
  *
  * Open by default and NOT persisted: every lesson carries a different prompt, so
  * remembering "collapsed" across lessons would hide the next lesson's
@@ -22,10 +22,14 @@ import { PLAYER_CARD_RADIUS_PX } from "@/lib/course-settings";
 export default function LessonInstructions({
   children,
   bodyRef,
+  sx,
 }: {
   children: React.ReactNode;
   /** Highlight-anchoring target, attached to the rendered body (see D-145). */
   bodyRef?: React.Ref<HTMLDivElement>;
+  /** Merged onto the panel — callers whose next block brings its own top margin
+   *  use this to drop the default bottom gap. */
+  sx?: SxProps<Theme>;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(true);
@@ -33,14 +37,19 @@ export default function LessonInstructions({
 
   return (
     <Box
-      sx={{
-        mb: 4,
-        border: 1,
-        borderColor: "divider",
-        borderRadius: `${PLAYER_CARD_RADIUS_PX}px`,
-        bgcolor: "background.paper",
-        overflow: "hidden",
-      }}
+      sx={[
+        {
+          mb: 4,
+          border: 1,
+          borderColor: "divider",
+          // Tighter than the player's card radius on purpose: this is a slim
+          // strip introducing the lesson, not one of the big content cards.
+          borderRadius: "10px",
+          bgcolor: "background.paper",
+          overflow: "hidden",
+        },
+        ...(Array.isArray(sx) ? sx : sx ? [sx] : []),
+      ]}
     >
       <Box
         component="button"
@@ -53,9 +62,9 @@ export default function LessonInstructions({
           textAlign: "left",
           border: 0,
           // Header sits on the panel's own white; the pine tint is spent on the
-          // hover state instead of a permanent band. The badge below carries the
-          // "this is information" signal, so the strip stays quiet next to the
-          // lesson content it introduces.
+          // hover state instead of a permanent band. The icon and label carry the
+          // "this is information" signal on their own, so the strip stays quiet
+          // next to the lesson content it introduces.
           bgcolor: "transparent",
           cursor: "pointer",
           px: 2,
@@ -66,24 +75,12 @@ export default function LessonInstructions({
         }}
       >
         <Stack direction="row" sx={{ alignItems: "center", gap: 1.125 }}>
-          {/* Rounded-square badge, the marker shape the design review settled on.
-              No `title` on the icon → IconBase renders it aria-hidden, which is
-              deliberate: the label beside it already names the panel, so an
-              accessible name here would only be announced twice. */}
-          <Box
-            sx={{
-              flexShrink: 0,
-              width: 22,
-              height: 22,
-              borderRadius: "6px",
-              display: "grid",
-              placeItems: "center",
-              bgcolor: "primary.100",
-              color: "primary.700",
-            }}
-          >
-            <InfoIcon size={14} />
-          </Box>
+          {/* Bare glyph, no badge — the filled chip read as a button and invited
+              a click of its own, when the whole header is already the control.
+              No `title` → IconBase renders it aria-hidden, which is deliberate:
+              the label beside it already names the panel, so an accessible name
+              here would only be announced twice. */}
+          <InfoIcon size={18} sx={{ color: "primary.main", flexShrink: 0 }} />
           <Typography variant="body2" sx={{ fontWeight: 600, flex: 1 }}>
             {title}
           </Typography>
