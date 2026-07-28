@@ -90,7 +90,7 @@ import {
   fillBlankValid,
   hasQuestionContent,
   mapWireQuestion,
-  mediaEq,
+  questionFingerprint,
   type ClassificationDraft,
   type GroupDraft,
   type Media,
@@ -867,7 +867,6 @@ const QuestionEditorItem = memo(
   },
 );
 QuestionEditorItem.displayName = "QuestionEditorItem";
-
 
 /**
  * Fill-in-the-blank editor (D-167 recompose): one numbered card per blank, each
@@ -2720,73 +2719,16 @@ function QuizEditor({
 
     if (questions.length !== initialData.questions.length) return true;
 
+    // Structural compare of the whole draft, not a hand-written field list.
+    // Both lists that used to live here went stale at least once, and the failure
+    // is silent and total: Save never lights up, so the edit cannot be saved at
+    // all (D-253 for a new field; the per-type branches were the same trap
+    // waiting for question type number ten, D-281).
     for (let i = 0; i < questions.length; i++) {
-      const q1 = questions[i];
-      const q2 = initialData.questions[i];
-      if (q1.prompt !== q2.prompt) return true;
-      if (q1.type !== q2.type) return true;
-      if (q1.points !== q2.points) return true;
-      if (q1.explanation !== q2.explanation) return true;
-      if (videoMode && q1.atSeconds !== q2.atSeconds) return true;
-      if (!mediaEq(q1.media, q2.media)) return true;
-
-      if (q1.options.length !== q2.options.length) return true;
-      for (let j = 0; j < q1.options.length; j++) {
-        if (q1.options[j].text !== q2.options[j].text) return true;
-        if (q1.options[j].isCorrect !== q2.options[j].isCorrect) return true;
-        if (!mediaEq(q1.options[j].media, q2.options[j].media)) return true;
-      }
-
-      // Type-independent: an audio prompt can hang off any type (D-250/D-251).
-      if (q1.audioMaxPlays !== q2.audioMaxPlays) return true;
-      if (q1.audioTranscript !== q2.audioTranscript) return true;
-      if (q1.audioTranscriptReveal !== q2.audioTranscriptReveal) return true;
-
-      if (q1.type === "FILL_BLANK") {
-        // Every authored field must be compared here or the Save button stays
-        // disabled and the change is silently unsaveable — which is exactly what
-        // happened when `distractors`/`blankPartial` were added (D-253).
-        if (q1.blankPartial !== q2.blankPartial) return true;
-        if (q1.blanks.length !== q2.blanks.length) return true;
-        for (let j = 0; j < q1.blanks.length; j++) {
-          if (q1.blanks[j].accept !== q2.blanks[j].accept) return true;
-          const d1 = q1.blanks[j].distractors;
-          const d2 = q2.blanks[j].distractors;
-          if (d1.length !== d2.length) return true;
-          for (let k = 0; k < d1.length; k++) if (d1[k] !== d2[k]) return true;
-        }
-      }
-      if (q1.type === "MATCHING") {
-        if (q1.matchPartial !== q2.matchPartial) return true;
-        if (q1.matchStyle !== q2.matchStyle) return true;
-        if (q1.extraRights.length !== q2.extraRights.length) return true;
-        for (let j = 0; j < q1.extraRights.length; j++) {
-          if (q1.extraRights[j] !== q2.extraRights[j]) return true;
-        }
-        if (q1.pairs.length !== q2.pairs.length) return true;
-        for (let j = 0; j < q1.pairs.length; j++) {
-          if (q1.pairs[j].left !== q2.pairs[j].left) return true;
-          if (q1.pairs[j].right !== q2.pairs[j].right) return true;
-          if (!mediaEq(q1.pairs[j].leftMedia, q2.pairs[j].leftMedia)) return true;
-          if (!mediaEq(q1.pairs[j].rightMedia, q2.pairs[j].rightMedia)) return true;
-        }
-      }
-      if (q1.type === "CHART" && JSON.stringify(q1.chart) !== JSON.stringify(q2.chart)) {
-        return true;
-      }
       if (
-        q1.type === "CLASSIFICATION" &&
-        JSON.stringify(q1.classification) !== JSON.stringify(q2.classification)
+        questionFingerprint(questions[i], videoMode) !==
+        questionFingerprint(initialData.questions[i], videoMode)
       ) {
-        return true;
-      }
-      // Whole-object compare, like CHART/CLASSIFICATION/GROUP above: a draft field this
-      // function does not know about leaves Save permanently greyed out and the teacher's
-      // change silently unsaveable — the D-253 bug.
-      if (q1.type === "ORDERING" && JSON.stringify(q1.ordering) !== JSON.stringify(q2.ordering)) {
-        return true;
-      }
-      if (q1.type === "GROUP" && JSON.stringify(q1.group) !== JSON.stringify(q2.group)) {
         return true;
       }
     }

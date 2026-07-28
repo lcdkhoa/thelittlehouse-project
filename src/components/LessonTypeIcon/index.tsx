@@ -3,7 +3,7 @@
 import { Box } from "@mui/material";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { ComponentType } from "react";
-import { LESSON_TYPES } from "@/lib/validation";
+import type { LessonType } from "@/lib/validation";
 import { radius } from "@/styles/brand.config";
 import {
   BookOpenIcon,
@@ -15,7 +15,10 @@ import {
   type IconProps,
 } from "@/components/icons";
 
-export type LessonType = (typeof LESSON_TYPES)[number];
+// Re-exported so the existing `import { type LessonType } from "@/components/LessonTypeIcon"`
+// call sites keep working; the definition itself lives in @/lib/validation next to
+// LESSON_TYPES, where pure/server code can reach it too (D-282).
+export type { LessonType };
 export type LessonPaletteKey = "primary" | "secondary" | "success" | "error" | "info";
 
 /**

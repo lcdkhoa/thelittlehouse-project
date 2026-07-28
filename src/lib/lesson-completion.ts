@@ -1,4 +1,4 @@
-import type { COMPLETION_RULES } from "./validation";
+import type { COMPLETION_RULES, LessonType } from "./validation";
 
 /**
  * Completion-criteria metadata shared by the teacher editor and the player.
@@ -11,25 +11,32 @@ export type CompletionRule = (typeof COMPLETION_RULES)[number];
 export const WATCH_END_DEFAULT_PCT = 90;
 export const MIN_TIME_DEFAULT_SEC = 30;
 
-/** Rules a teacher may pick for a given lesson type (order = display order). */
+/**
+ * Rules a teacher may pick for a given lesson type (order = display order).
+ *
+ * `Record<LessonType, …>` on purpose: this used to be a `switch` whose `default`
+ * arm returned `["MANUAL"]`, so a NEW lesson type silently offered nothing but
+ * "mark complete by hand" — no error anywhere, just a criteria dropdown quietly
+ * missing its options. Adding a value to `LESSON_TYPES` is now a compile error
+ * here until the new type declares its rules (D-282).
+ */
+const RULES_BY_TYPE: Record<LessonType, CompletionRule[]> = {
+  READING: ["MANUAL", "SCROLL_END", "MIN_TIME"],
+  VIDEO: ["MANUAL", "WATCH_END"],
+  AUDIO: ["MANUAL", "WATCH_END"],
+  // Quiz completion is always "pass the quiz" (Quiz.passingScore) — not a
+  // free choice, so the editor shows the passing-score field instead.
+  QUIZ: ["PASS_QUIZ"],
+  // Assignment completion is always "submit" — a submission existing marks
+  // the lesson complete; grading does not gate completion in v1 (D-135).
+  ASSIGNMENT: ["SUBMIT_ASSIGNMENT"],
+  DISCUSSION: ["MANUAL"],
+};
+
 export function rulesForType(type: string): CompletionRule[] {
-  switch (type) {
-    case "READING":
-      return ["MANUAL", "SCROLL_END", "MIN_TIME"];
-    case "VIDEO":
-    case "AUDIO":
-      return ["MANUAL", "WATCH_END"];
-    case "QUIZ":
-      // Quiz completion is always "pass the quiz" (Quiz.passingScore) — not a
-      // free choice, so the editor shows the passing-score field instead.
-      return ["PASS_QUIZ"];
-    case "ASSIGNMENT":
-      // Assignment completion is always "submit" — a submission existing marks
-      // the lesson complete; grading does not gate completion in v1 (D-135).
-      return ["SUBMIT_ASSIGNMENT"];
-    default:
-      return ["MANUAL"];
-  }
+  // Callers pass a raw string (wire/DB). An unknown one keeps the old defensive
+  // fallback; a KNOWN type can no longer reach it.
+  return RULES_BY_TYPE[type as LessonType] ?? ["MANUAL"];
 }
 
 /** The effective threshold for a rule, falling back to the per-rule default. */

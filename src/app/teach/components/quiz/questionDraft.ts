@@ -12,7 +12,11 @@ import type { ChartData } from "@/lib/chart-question";
 import { resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
 import { type OrderingData } from "@/lib/ordering-question";
 import { resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
-import { readQuestionTranscript, resolveReveal, type TranscriptReveal } from "@/lib/audio-transcript";
+import {
+  readQuestionTranscript,
+  resolveReveal,
+  type TranscriptReveal,
+} from "@/lib/audio-transcript";
 import { toQuestionType, type QuestionType } from "@/lib/validation";
 import { emptyChartData, normalizeChartData } from "../ChartQuestionFields";
 
@@ -27,7 +31,12 @@ export type Option = { text: string; isCorrect: boolean; media: Media | null };
 // `distractors` are the WRONG answers offered beside the correct one; any entry
 // flips this blank to a dropdown for the learner (D-253). Empty ⇒ typed input.
 export type Blank = { accept: string; distractors: string[] };
-export type Pair = { left: string; right: string; leftMedia: Media | null; rightMedia: Media | null };
+export type Pair = {
+  left: string;
+  right: string;
+  leftMedia: Media | null;
+  rightMedia: Media | null;
+};
 
 /** Translator handed to per-type validators so their messages stay i18n-driven. */
 export type TFn = (key: string, params?: Record<string, string | number>) => string;
@@ -192,11 +201,6 @@ export function createChildOfType(type: QuestionType): Question {
 /** Read a stored media pair (flat url+kind, or a nested object) into `Media | null`. */
 export function toMedia(url?: string | null, kind?: string | null): Media | null {
   return url && (kind === "IMAGE" || kind === "VIDEO" || kind === "AUDIO") ? { url, kind } : null;
-}
-
-/** Structural equality for two media slots (used by the dirty check). */
-export function mediaEq(a: Media | null, b: Media | null): boolean {
-  return (a?.url ?? null) === (b?.url ?? null) && (a?.kind ?? null) === (b?.kind ?? null);
 }
 
 // Wire question shape as returned by GET /quiz (owner/authoring view) — also the
@@ -402,6 +406,24 @@ export function serializeOrdering(o: OrderingData) {
   // Items are already trimmed by splitOrderingLines; trim again so a payload loaded from the
   // wire and saved untouched is normalised the same way.
   return { items: o.items.map((s) => s.trim()), partialCredit: o.partialCredit };
+}
+
+/**
+ * A structural fingerprint of a question draft, for the editor's dirty check.
+ *
+ * Compares the WHOLE draft rather than a hand-written field list. Every such
+ * list in this editor has eventually gone stale, and the failure mode is silent
+ * and total: the Save button never lights up, so the teacher's edit cannot be
+ * saved at all. It happened once when `distractors`/`blankPartial` were added
+ * (D-253) and the per-type branches were the same trap waiting for question type
+ * number ten (D-281). A fingerprint covers new fields and new types by
+ * construction — there is nothing left to remember.
+ *
+ * `atSeconds` is the one field whose relevance depends on mode: outside a video
+ * quiz it is never sent, so it must not register as a change.
+ */
+export function questionFingerprint(q: Question, videoMode: boolean): string {
+  return JSON.stringify({ ...q, atSeconds: videoMode ? q.atSeconds : "" });
 }
 
 /** The `<n>` markers a fill-blank prompt carries, in the order they appear. */

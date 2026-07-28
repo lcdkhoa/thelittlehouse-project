@@ -158,6 +158,14 @@ export const LESSON_TYPES = [
   "DISCUSSION",
   "ASSIGNMENT",
 ] as const;
+/**
+ * Nguồn DUY NHẤT cho "có những loại bài học nào". Mọi bảng tra theo loại bài phải
+ * khoá theo union này (`Record<LessonType, …>`) để thêm một loại vào danh sách
+ * trên là **lỗi biên dịch** ở bảng chưa được dạy loại mới — thay vì im lặng rơi
+ * vào nhánh `default` (D-282). Trước đây union này nằm trong một component UI
+ * (`components/LessonTypeIcon`) nên lib thuần/server không dùng được.
+ */
+export type LessonType = (typeof LESSON_TYPES)[number];
 /** Loại bài học có "thân bài" — block JSON của Tiptap lưu trong R2 tại
  *  `courses/<courseId>/lessons/<lessonId>.json` (src/utils/lesson-content.ts).
  *    - READING     → nội dung bài đọc (thân bài LÀ bài học)
@@ -1211,9 +1219,7 @@ export const liveSessionSchema = z.object({
 
 // `durationMinutes` defaults to 60 on create; see `withoutDefaults` for why a
 // PATCH must not inherit that.
-export const liveSessionUpdateSchema = z
-  .object(withoutDefaults(liveSessionSchema.shape))
-  .partial();
+export const liveSessionUpdateSchema = z.object(withoutDefaults(liveSessionSchema.shape)).partial();
 
 // Inbox query (cursor pagination). unreadOnly trims to actionable items.
 export const notificationQuerySchema = z.object({
