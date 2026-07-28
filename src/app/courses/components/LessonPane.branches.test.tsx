@@ -30,14 +30,20 @@ vi.mock("./AssignmentSubmit", () => ({
 vi.mock("./DiscussionThread", () => ({
   default: () => <div data-testid="discussion-thread" />,
 }));
-// Renders `criteriaMet` as visible text, same reason as the VideoLessonPlayer
-// mock below. D-276 deleted the inline "watch N% / scroll to the end / stay Ns"
-// banner, which used to be how these tests observed completion gating; the state
-// itself still exists and still gates mark-complete, and this prop is now the
-// only place it surfaces.
+// Reflects the completion props back as data attributes, same reason as the
+// VideoLessonPlayer mock below. D-276 deleted the inline "watch N% / scroll to
+// the end / stay Ns" banner, which used to be how these tests observed
+// completion gating; the state itself still exists and still gates
+// mark-complete, and these props are now the only place it surfaces.
+// Attributes rather than text: `toHaveTextContent` matches substrings, so
+// "false"/"true" in one string would cross-match.
 vi.mock("./LessonActions", () => ({
-  default: ({ criteriaMet }: { criteriaMet: boolean }) => (
-    <div data-testid="lesson-actions">{String(criteriaMet)}</div>
+  default: ({ criteriaMet, completed }: { criteriaMet: boolean; completed: boolean }) => (
+    <div
+      data-testid="lesson-actions"
+      data-criteria-met={String(criteriaMet)}
+      data-completed={String(completed)}
+    />
   ),
 }));
 vi.mock("./notes/ReadingAnnotator", () => ({
@@ -217,7 +223,7 @@ describe("LessonPane — soft lesson switch (completion-state reset)", () => {
       />,
     );
     // A gated rule starts unmet — mark-complete stays hidden until it's watched.
-    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("false");
+    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
 
     rerender(
       <LessonPane
@@ -234,7 +240,7 @@ describe("LessonPane — soft lesson switch (completion-state reset)", () => {
     );
     // Switching to a MANUAL lesson without unmounting re-derives to "met" —
     // MANUAL has nothing to wait for, so the button must be available at once.
-    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("true");
+    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "true");
 
     rerender(
       <LessonPane
@@ -245,7 +251,7 @@ describe("LessonPane — soft lesson switch (completion-state reset)", () => {
     );
     // …and back to a gated lesson re-arms the gate rather than inheriting "met"
     // from the MANUAL lesson the learner just left.
-    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("false");
+    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
   });
 });
 
@@ -273,17 +279,22 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
           module={makeModule()}
         />,
       );
-      expect(screen.getByTestId("lesson-actions")).toHaveTextContent("false");
+      expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
       act(() => {
         vi.advanceTimersByTime(1000);
       });
-      expect(screen.getByTestId("lesson-actions")).toHaveTextContent("true");
+      expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "true");
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("hides the requirement hint for a gated rule once the lesson is already COMPLETED", () => {
+  // Used to assert the absence of the requirement hint, which D-276 deleted for
+  // every lesson — so it passed without exercising anything. The behaviour it
+  // was really guarding is that re-opening a finished lesson doesn't re-gate it:
+  // the criteria is unmet on a fresh mount (nothing scrolled yet), and it's the
+  // `completed` pass-through that keeps LessonActions unlocked.
+  it("forwards completed=true for an already-COMPLETED lesson, even though its criteria is unmet", () => {
     renderPane(
       <LessonPane
         {...BASE_PROPS}
@@ -296,9 +307,25 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
         module={makeModule()}
       />,
     );
-    expect(
-      screen.queryByText("Read through to the end of the lesson to complete it."),
-    ).not.toBeInTheDocument();
+    const actions = screen.getByTestId("lesson-actions");
+    expect(actions).toHaveAttribute("data-criteria-met", "false");
+    expect(actions).toHaveAttribute("data-completed", "true");
+  });
+
+  it("forwards completed=false for the same lesson when it is not COMPLETED yet", () => {
+    renderPane(
+      <LessonPane
+        {...BASE_PROPS}
+        lesson={makeLesson({
+          type: "READING",
+          completionRule: "SCROLL_END",
+          completionEnforced: true,
+          status: "NOT_STARTED",
+        })}
+        module={makeModule()}
+      />,
+    );
+    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-completed", "false");
   });
 
   it("shows/hides the scroll-to-top FAB as scrollTop crosses the 400px threshold", () => {
@@ -347,11 +374,11 @@ describe("LessonPane — MIN_TIME completion + scroll handling", () => {
     Object.defineProperty(scrollBox, "scrollHeight", { value: 1000, configurable: true });
     fireEvent.scroll(scrollBox);
     // Scrolled, but nowhere near the bottom — still unmet.
-    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("false");
+    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "false");
 
     Object.defineProperty(scrollBox, "scrollTop", { value: 900, configurable: true });
     fireEvent.scroll(scrollBox);
-    expect(screen.getByTestId("lesson-actions")).toHaveTextContent("true");
+    expect(screen.getByTestId("lesson-actions")).toHaveAttribute("data-criteria-met", "true");
   });
 });
 

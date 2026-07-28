@@ -28,10 +28,12 @@ vi.mock("@/lib/cert-service", () => ({ isCourseComplete: vi.fn() }));
 vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 vi.mock("@/lib/subscription-core", () => ({ effectiveTier: vi.fn(() => "free") }));
 // Account-level active-student gate (D-272), added to this route after these
-// tests were written. Stubbed here so the PER-COURSE cap below is what's under
-// test: the real `countActiveStudents` queries `lessonProgress.findMany`, which
-// the bare prisma mock resolves to `undefined` → `.length` threw → every
-// first-time-enrol case 500'd. Defaults put the account well under its cap.
+// tests were written. Stubbed here so the PER-COURSE cap is what the older
+// tests exercise: the real `countActiveStudents` queries `lessonProgress
+// .findMany`, which the bare prisma mock resolves to `undefined` → `.length`
+// threw → every first-time-enrol case 500'd. Defaults put the account well
+// under its cap; the gate itself has its own describe block below (the metering
+// functions are unit-tested in src/lib/usage-metering.test.ts).
 vi.mock("@/lib/usage-metering", () => ({
   countActiveStudents: vi.fn(async () => 0),
   claimActiveStudentWarning: vi.fn(async () => null),
@@ -43,6 +45,9 @@ import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
 import { isCourseComplete } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
+import { claimActiveStudentWarning, countActiveStudents } from "@/lib/usage-metering";
+import { effectiveTier } from "@/lib/subscription-core";
+import { FEATURES } from "@/configs/features";
 
 const mockedRequireAuth = vi.mocked(requireAuth);
 const mockedRequirePermission = vi.mocked(requirePermission);
@@ -51,6 +56,9 @@ const mockedGetAccess = vi.mocked(getCourseViewAccess);
 const mockedGetLimitForTier = vi.mocked(getLimitForTier);
 const mockedIsCourseComplete = vi.mocked(isCourseComplete);
 const mockedNotify = vi.mocked(createTransactionalNotification);
+const mockedCountActive = vi.mocked(countActiveStudents);
+const mockedClaimWarning = vi.mocked(claimActiveStudentWarning);
+const mockedEffectiveTier = vi.mocked(effectiveTier);
 
 const student = { id: "u-student", role: "student", email: "s@x.com" };
 
@@ -120,6 +128,7 @@ describe("POST /api/courses/[id]/enroll", () => {
     expect(res.status).toBe(201);
     expect(prismaMock.enrollment.upsert).toHaveBeenCalledOnce();
     expect(mockedGetLimitForTier).not.toHaveBeenCalled();
+    expect(mockedCountActive).not.toHaveBeenCalled();
   });
 
   it("returns 404 when the viewer cannot see the course", async () => {
@@ -180,7 +189,125 @@ describe("POST /api/courses/[id]/enroll", () => {
 
     expect(res.status).toBe(201);
     expect(mockedGetLimitForTier).not.toHaveBeenCalled();
+    expect(mockedCountActive).not.toHaveBeenCalled();
     expect(prismaMock.enrollment.upsert).toHaveBeenCalledOnce();
+  });
+});
+
+// ── Account-level active-student cap (D-272) ─────────────────────────────────
+// The pricing axis: distinct students active across ALL of the owner's courses
+// in the last 30 days. Resolved on the COURSE OWNER's tier, never the actor's
+// (D-203) — the student can't fix the teacher's plan, so it's a plain 403, not
+// an upsell. Runs BEFORE the per-course transaction.
+describe("POST /api/courses/[id]/enroll — account-level student cap", () => {
+  /** A free owner allows 15 active students; a premium owner 100. */
+  function tieredLimits() {
+    mockedGetLimitForTier.mockImplementation(async (tier: string, key: string) => {
+      if (key === FEATURES.MAX_ACTIVE_STUDENTS) return tier === "premium" ? 100 : 15;
+      return 50; // generous per-course cap, so only the account gate can bite
+    });
+  }
+
+  function firstTimeStudentOn(ownerTier: string, tierExpiresAt: Date | null = null) {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue(null);
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-owner",
+      owner: { tier: ownerTier, tierExpiresAt },
+    });
+    prismaMock.enrollment.count.mockResolvedValue(0);
+    prismaMock.enrollment.create.mockResolvedValue({ id: "e1", courseId: "c1" });
+    tieredLimits();
+  }
+
+  it("refuses a new student once the owner's account is full", async () => {
+    firstTimeStudentOn("free");
+    mockedCountActive.mockResolvedValue(15); // at the free allowance
+
+    const res = await POST(makeReq(), params);
+    const body = await res.json();
+
+    expect(res.status).toBe(403);
+    expect(body.success).toBe(false);
+    expect(prismaMock.enrollment.create).not.toHaveBeenCalled();
+    // Rejected without opening the Serializable per-course transaction.
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("admits the student while the owner still has room", async () => {
+    firstTimeStudentOn("free");
+    mockedCountActive.mockResolvedValue(14);
+
+    const res = await POST(makeReq(), params);
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.enrollment.create).toHaveBeenCalledOnce();
+  });
+
+  // Same actor, same headcount — only the OWNER's plan differs. This is the
+  // actor-vs-owner rule: were the gate read off the student's own tier, both
+  // cases would answer alike.
+  it("is resolved on the owner's tier, not the enrolling student's", async () => {
+    firstTimeStudentOn("premium", new Date("2099-01-01"));
+    mockedEffectiveTier.mockReturnValueOnce("premium");
+    mockedCountActive.mockResolvedValue(50);
+
+    const res = await POST(makeReq(), params);
+
+    expect(res.status).toBe(201);
+    expect(mockedCountActive).toHaveBeenCalledWith("u-owner");
+  });
+
+  // An expired paid tier buys no headroom.
+  it("falls back to the free allowance when the owner's plan has lapsed", async () => {
+    firstTimeStudentOn("premium", new Date("2020-01-01"));
+    mockedEffectiveTier.mockReturnValueOnce("free");
+    mockedCountActive.mockResolvedValue(50);
+
+    const res = await POST(makeReq(), params);
+
+    expect(res.status).toBe(403);
+    expect(prismaMock.enrollment.create).not.toHaveBeenCalled();
+  });
+
+  it("warns the OWNER — not the enrolling student — when a threshold is crossed", async () => {
+    firstTimeStudentOn("free");
+    mockedCountActive.mockResolvedValue(12);
+    mockedClaimWarning.mockResolvedValue(80);
+
+    const res = await POST(makeReq(), params);
+
+    expect(res.status).toBe(201);
+    expect(mockedNotify).toHaveBeenCalledOnce();
+    const notification = mockedNotify.mock.calls[0][0];
+    expect(notification.userId).toBe("u-owner");
+    expect(notification.ctaUrl).toBe("/teach/usage");
+    expect(notification.body).toContain("12/15");
+  });
+
+  it("sends nothing when no new threshold was crossed", async () => {
+    firstTimeStudentOn("free");
+    mockedCountActive.mockResolvedValue(3);
+    mockedClaimWarning.mockResolvedValue(null);
+
+    const res = await POST(makeReq(), params);
+
+    expect(res.status).toBe(201);
+    expect(mockedNotify).not.toHaveBeenCalled();
+  });
+
+  // Best-effort: a failed warning must never cost a student their place.
+  it("still enrolls when the warning path throws", async () => {
+    firstTimeStudentOn("free");
+    mockedCountActive.mockResolvedValue(12);
+    mockedClaimWarning.mockRejectedValue(new Error("usage row locked"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await POST(makeReq(), params);
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.enrollment.create).toHaveBeenCalledOnce();
   });
 });
 
