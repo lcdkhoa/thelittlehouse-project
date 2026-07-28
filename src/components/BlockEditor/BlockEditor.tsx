@@ -186,7 +186,7 @@ function BlockEditor({
       sx={{
         border: "1px solid",
         borderColor: "divider",
-        borderRadius: 3,
+        borderRadius: 1,
         // No overflow:hidden here — it would create a scroll container and break
         // the toolbar's position:sticky. The toolbar/footer round their own
         // corners to match instead.
