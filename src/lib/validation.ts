@@ -22,6 +22,28 @@ import { ADMIN_AUDIT_ACTIONS } from "@/configs/admin-audit-actions";
 
 const tags = z.array(z.string().trim().min(1)).default([]);
 
+/**
+ * Bỏ mọi `.default()` ở tầng ngoài của một shape trước khi `.partial()`.
+ *
+ * BẪY của zod: `.partial()` **không** gỡ default — một field `.default(x)` vắng
+ * mặt trong payload vẫn được zod bơm `x` vào kết quả parse. Với schema PATCH thì
+ * đó là ghi đè âm thầm: một PATCH chỉ đổi `title` cũng kéo theo
+ * `visibility: "DRAFT"` (gỡ xuất bản khóa học), `tags: []`, `outcomes: []`.
+ * Route truyền thẳng data vào `prisma.*.update`, nên default = dữ liệu bị xoá.
+ *
+ * Dùng cho MỌI update schema dựng từ một create shape có `.default()`.
+ */
+type StripDefault<T> = T extends z.ZodDefault<infer Inner> ? Inner : T;
+type StripDefaults<S extends z.ZodRawShape> = { [K in keyof S]: StripDefault<S[K]> };
+function withoutDefaults<S extends z.ZodRawShape>(shape: S): StripDefaults<S> {
+  return Object.fromEntries(
+    Object.entries(shape).map(([key, schema]) => [
+      key,
+      schema instanceof z.ZodDefault ? schema.removeDefault() : schema,
+    ]),
+  ) as StripDefaults<S>;
+}
+
 // Theme skin preference (D-181). `null` clears it (revert to host default) and
 // is never gated; a non-null value must be a known theme id.
 export const updateThemeSchema = z.object({
@@ -107,7 +129,8 @@ const courseCreateShape = {
   seriesOrder: z.number().int().min(0).optional(),
 };
 export const courseCreateSchema = z.object(courseCreateShape);
-export const courseUpdateSchema = z.object(courseCreateShape).partial();
+// PATCH: chỉ những field thực sự gửi lên mới được ghi — xem `withoutDefaults`.
+export const courseUpdateSchema = z.object(withoutDefaults(courseCreateShape)).partial();
 
 // Create a course series (chuyên đề, D-147). Slug is generated server-side
 // from the title; the caller becomes the owner.
