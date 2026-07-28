@@ -188,6 +188,20 @@ export const QUESTION_TYPES = [
   "ORDERING",
   "GROUP",
 ] as const;
+/**
+ * The single source of truth for "what kinds of question exist". Every per-type
+ * table in the authoring stack is keyed by this union (`QUESTION_TYPE_SPECS`,
+ * `QUESTION_TYPE_META`, `QUESTION_TYPE_GROUP_DEFS`), so adding an entry above
+ * turns every table that has not been taught the new type into a COMPILE ERROR
+ * instead of a question that silently refuses to save (D-281).
+ */
+export type QuestionType = (typeof QUESTION_TYPES)[number];
+/** Narrow an untrusted wire/user string to a known type; unknown ⇒ SINGLE_CHOICE. */
+export function toQuestionType(value: string): QuestionType {
+  return (QUESTION_TYPES as readonly string[]).includes(value)
+    ? (value as QuestionType)
+    : "SINGLE_CHOICE";
+}
 // How a lesson is marked complete. See `src/lib/lesson-completion.ts` for which
 // rules apply to which lesson type + per-rule defaults.
 export const COMPLETION_RULES = [

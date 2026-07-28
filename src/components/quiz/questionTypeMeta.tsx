@@ -3,6 +3,7 @@
 import { Box } from "@mui/material";
 import type { ComponentType } from "react";
 import { radius } from "@/styles/brand.config";
+import { toQuestionType, type QuestionType } from "@/lib/validation";
 import {
   RadioDotIcon,
   CheckSquareIcon,
@@ -25,7 +26,7 @@ type QPalette = "primary" | "info" | "secondary" | "success" | "error" | "warnin
  * (the lesson-stats bar chart reads `.palette`); only the icon changed (D-164).
  */
 export const QUESTION_TYPE_META: Record<
-  string,
+  QuestionType,
   { palette: QPalette; Icon: ComponentType<IconProps> }
 > = {
   SINGLE_CHOICE: { palette: "primary", Icon: RadioDotIcon },
@@ -44,7 +45,9 @@ export const QUESTION_TYPE_META: Record<
 
 /** Soft-tinted square holding a question type's icon; tilts on hover (reduced-motion-gated). */
 export function QuestionTypeIcon({ type, size = 34 }: { type: string; size?: number }) {
-  const meta = QUESTION_TYPE_META[type] ?? QUESTION_TYPE_META.SINGLE_CHOICE;
+  // Callers pass raw wire strings; an unknown one falls back to SINGLE_CHOICE
+  // exactly as the old `?? QUESTION_TYPE_META.SINGLE_CHOICE` did.
+  const meta = QUESTION_TYPE_META[toQuestionType(type)];
   const Icon = meta.Icon;
   return (
     <Box

@@ -65,42 +65,50 @@ import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 import { useOwnerFeature } from "@/contexts/OwnerEntitlementContext";
 import { FEATURES } from "@/configs/features";
 import { apiFetch } from "@/lib/api-fetch";
-import { QUESTION_TYPES } from "@/lib/validation";
-import type { ChartData } from "@/lib/chart-question";
+import { QUESTION_TYPES, toQuestionType } from "@/lib/validation";
 import { GROUP_CHILD_TYPES } from "@/lib/group-question";
 import { splitOutsideMath } from "@/lib/math-answer";
 import { isOwnershipLost } from "@/utils/ownership-lost";
 import { duplicateBlankOptions } from "@/lib/fill-blank-question";
-import { duplicateRightTexts, resolveMatchStyle, type MatchStyle } from "@/lib/matching-question";
+import { type MatchStyle } from "@/lib/matching-question";
 import { duplicateItemTexts, splitOrderingLines, type OrderingData } from "@/lib/ordering-question";
-import { AUDIO_MAX_PLAYS_LIMIT, resolveAudioMaxPlays } from "@/lib/quiz-audio-plays";
-import {
-  readQuestionTranscript,
-  resolveReveal,
-  TRANSCRIPT_MAX_LEN,
-  type TranscriptReveal,
-} from "@/lib/audio-transcript";
+import { AUDIO_MAX_PLAYS_LIMIT } from "@/lib/quiz-audio-plays";
+import { TRANSCRIPT_MAX_LEN, type TranscriptReveal } from "@/lib/audio-transcript";
 import BankPickerDialog, { type BankQuestionFull } from "./BankPickerDialog";
-import ChartQuestionFields, {
-  chartDraftIssues,
-  emptyChartData,
-  normalizeChartData,
-  toWireChart,
-} from "./ChartQuestionFields";
-
-// One image/video/audio attachment (quiz_media, D-140; AUDIO added D-192). url =
-// Cloudinary image, YouTube/Vimeo/direct video URL, or R2/direct audio URL; kind
-// drives how the player renders it.
-type Media = { url: string; kind: "IMAGE" | "VIDEO" | "AUDIO" };
-type Option = { text: string; isCorrect: boolean; media: Media | null };
-// FILL_BLANK: one blank per entry; `accept` holds accepted answers joined by "|".
-// Dictation (D-192) is just a FILL_BLANK whose prompt carries an AUDIO attachment —
-// no separate question type; the shared QuizQuestionItem renders the prompt audio.
-// `distractors` are the WRONG answers offered beside the correct one; any entry
-// flips this blank to a dropdown for the learner (D-253). Empty ⇒ typed input.
-type Blank = { accept: string; distractors: string[] };
-type Pair = { left: string; right: string; leftMedia: Media | null; rightMedia: Media | null };
-type TFn = (key: string, params?: Record<string, string | number>) => string;
+import ChartQuestionFields, { emptyChartData } from "./ChartQuestionFields";
+// The draft model + serializers (extracted D-281) and the ONE per-type behaviour
+// table every save/validate/serialize path now reads.
+import {
+  applyQuestionType,
+  blankMarkers,
+  cid,
+  createChildOfType,
+  createQuestionOfType,
+  emptyClassification,
+  emptyGroup,
+  emptyQuestion,
+  fillBlankValid,
+  hasQuestionContent,
+  mapWireQuestion,
+  mediaEq,
+  type ClassificationDraft,
+  type GroupDraft,
+  type Media,
+  type Option,
+  type Pair,
+  type Question,
+  type TFn,
+  type WireQuestion,
+} from "./quiz/questionDraft";
+import {
+  assertChoiceFallback,
+  assertGroupChildFallback,
+  questionBlocksSave,
+  serializeQuestionData,
+  validateQuestion,
+  QUESTION_TYPE_SPECS,
+  type QuestionGateFeature,
+} from "./quiz/questionTypeSpecs";
 
 /** Opens the media picker (image / video-URL / audio-source dialog) for a field. */
 type OpenMediaPicker = (kind: "IMAGE" | "VIDEO" | "AUDIO", onPick: (url: string) => void) => void;
@@ -150,407 +158,6 @@ function MathPreview({ text }: { text: string }) {
       </Box>
     </Box>
   );
-}
-// CLASSIFICATION drafts (D-175): categories (bins) + cards, each card assigned a
-// correct category. Text-only in the editor (media on cards is not authored here).
-type ClassCategory = { id: string; label: string };
-type ClassCard = { id: string; text: string; categoryId: string };
-type ClassificationDraft = {
-  categories: ClassCategory[];
-  cards: ClassCard[];
-  partialCredit: boolean;
-};
-// GROUP draft (D-175): a shared stimulus + child sub-exercises. Each child is a
-// Question draft (its own `group` stays empty — nesting is not allowed).
-type GroupDraft = { stimulus: string; children: Question[] };
-
-type Question = {
-  prompt: string;
-  type: string;
-  points: number;
-  explanation: string;
-  // In-video checkpoint timestamp (seconds). "" = end-of-lesson question.
-  atSeconds: string;
-  media: Media | null;
-  options: Option[];
-  blanks: Blank[];
-  pairs: Pair[];
-  // Per-gap credit for FILL_BLANK (D-253). Default off, so a stored question keeps
-  // the score it had and there is no old-vs-new split in the editor.
-  blankPartial: boolean;
-  matchPartial: boolean;
-  // MATCHING distractors: answers belonging to no pair, so there are more answers
-  // than rows (APTIS Multiple Matching, D-249). Text only — no media.
-  extraRights: string[];
-  // How many times a learner may start playing this question's audio (D-250).
-  // 0 = unlimited. Applies to EVERY type — a choice question with an audio prompt
-  // is the main use case — so it lives outside the MATCHING-only fields.
-  audioMaxPlays: number;
-  // Transcript override + reveal policy for an audio prompt (D-251). Empty string =
-  // no override, i.e. fall back to the audio FILE's own transcript. Free on every
-  // plan, so there is no padlock on these two.
-  audioTranscript: string;
-  audioTranscriptReveal: TranscriptReveal;
-  // How the learner answers a MATCHING question: dot-to-dot or one select per row.
-  matchStyle: MatchStyle;
-  // Interactive chart config incl. the answer key (CHART type, D-141).
-  chart: ChartData;
-  // CLASSIFICATION / GROUP config incl. answer keys (D-175).
-  classification: ClassificationDraft;
-  // ORDERING config (D-254). The array order IS the answer key; the raw textarea string
-  // stays local to OrderingFields.
-  ordering: OrderingData;
-  group: GroupDraft;
-  // Stable id when this Question is used as a GROUP child (wire/composite key).
-  childId?: string;
-};
-
-// Deterministic client id generator (counter-based → stable across SSR/hydrate,
-// and monotonic so newly-added ids never collide within a session). Loaded
-// payloads are re-mapped through fresh ids, so cross-session stability isn't
-// required — category/card/child ids only need internal consistency per payload.
-let _cid = 0;
-const cid = (p = "c"): string => `${p}${_cid++}`;
-
-const emptyClassification = (): ClassificationDraft => {
-  const c1 = cid("cat");
-  const c2 = cid("cat");
-  return {
-    categories: [
-      { id: c1, label: "" },
-      { id: c2, label: "" },
-    ],
-    // Cards are authored per-category via the answers textarea (D-175 UX refresh).
-    cards: [],
-    partialCredit: true,
-  };
-};
-
-// ORDERING starts empty: the teacher pastes the whole paragraph into one textarea, one
-// sentence per line, so there is no "add a row" step to seed (D-254).
-const emptyOrdering = (): OrderingData => ({ items: [], partialCredit: true });
-
-// Fields shared by every Question draft (excludes `type`/`group`/`childId`, which
-// each constructor sets — keeps GROUP construction non-recursive).
-const baseQuestionFields = () => ({
-  prompt: "",
-  points: 1,
-  explanation: "",
-  atSeconds: "",
-  media: null as Media | null,
-  options: [
-    { text: "", isCorrect: true, media: null },
-    { text: "", isCorrect: false, media: null },
-  ] as Option[],
-  blanks: [{ accept: "", distractors: [] }] as Blank[],
-  pairs: [
-    { left: "", right: "", leftMedia: null, rightMedia: null },
-    { left: "", right: "", leftMedia: null, rightMedia: null },
-  ] as Pair[],
-  blankPartial: false,
-  matchPartial: true,
-  extraRights: [] as string[],
-  matchStyle: "connect" as MatchStyle,
-  audioMaxPlays: 0,
-  audioTranscript: "",
-  audioTranscriptReveal: "after_submit" as TranscriptReveal,
-  chart: emptyChartData(),
-  classification: emptyClassification(),
-  ordering: emptyOrdering(),
-});
-
-// A GROUP child: a Question draft with an empty (inert) group of its own.
-const emptyChild = (): Question => ({
-  ...baseQuestionFields(),
-  type: "SINGLE_CHOICE",
-  group: { stimulus: "", children: [] },
-  childId: cid("child"),
-});
-const emptyGroup = (): GroupDraft => ({ stimulus: "", children: [emptyChild()] });
-
-const emptyQuestion = (): Question => ({
-  ...baseQuestionFields(),
-  type: "SINGLE_CHOICE",
-  group: emptyGroup(),
-});
-
-/** Apply a question-type switch, preserving TRUE_FALSE / GROUP init side-effects. */
-function applyQuestionType(q: Question, newType: string): Question {
-  let next: Question = { ...q, type: newType };
-  if (newType === "TRUE_FALSE") {
-    next = {
-      ...next,
-      options: [
-        { text: "", isCorrect: true, media: null },
-        { text: "", isCorrect: false, media: null },
-      ],
-    };
-  } else if (q.type === "TRUE_FALSE") {
-    next = {
-      ...next,
-      options: [
-        { text: "", isCorrect: true, media: null },
-        { text: "", isCorrect: false, media: null },
-      ],
-    };
-  }
-  if (newType === "GROUP" && next.group.children.length === 0) {
-    next = { ...next, group: emptyGroup() };
-  }
-  return next;
-}
-
-function createQuestionOfType(type: string): Question {
-  return applyQuestionType(emptyQuestion(), type);
-}
-
-function createChildOfType(type: string): Question {
-  return applyQuestionType(emptyChild(), type);
-}
-
-/** Read a stored media pair (flat url+kind, or a nested object) into `Media | null`. */
-function toMedia(url?: string | null, kind?: string | null): Media | null {
-  return url && (kind === "IMAGE" || kind === "VIDEO" || kind === "AUDIO") ? { url, kind } : null;
-}
-
-/** Structural equality for two media slots (used by the dirty check). */
-function mediaEq(a: Media | null, b: Media | null): boolean {
-  return (a?.url ?? null) === (b?.url ?? null) && (a?.kind ?? null) === (b?.kind ?? null);
-}
-
-// Wire question shape as returned by GET /quiz (owner/authoring view) — also the
-// shape of a GROUP child. `mapWireQuestion` handles both (children recurse).
-type WireQuestion = {
-  id?: string;
-  prompt: string;
-  type: string;
-  points: number;
-  explanation?: string | null;
-  atSeconds?: number | null;
-  mediaUrl?: string | null;
-  mediaKind?: string | null;
-  options?: {
-    text: string;
-    isCorrect: boolean;
-    mediaUrl?: string | null;
-    mediaKind?: string | null;
-  }[];
-  data?: {
-    blanks?: { accept: string[]; distractors?: string[] }[];
-    blankPartial?: boolean;
-    pairs?: { left: string; right: string; leftMedia?: Media | null; rightMedia?: Media | null }[];
-    matchPartial?: boolean;
-    extraRights?: string[];
-    matchStyle?: MatchStyle;
-    audioMaxPlays?: number;
-    audioTranscript?: string;
-    audioTranscriptReveal?: TranscriptReveal;
-    chart?: unknown;
-    classification?: {
-      categories: { id: string; label: string }[];
-      cards: { id: string; text?: string; categoryId: string }[];
-      partialCredit?: boolean;
-    };
-    ordering?: { items: string[]; partialCredit?: boolean };
-    group?: { stimulus?: string; children: WireQuestion[] };
-  } | null;
-};
-
-/** Map a wire question (or GROUP child) into an editor draft. */
-function mapWireQuestion(q: WireQuestion): Question {
-  const base = baseQuestionFields();
-  return {
-    ...base,
-    type: q.type,
-    prompt: q.prompt,
-    points: q.points,
-    explanation: q.explanation ?? "",
-    atSeconds: q.atSeconds != null ? String(q.atSeconds) : "",
-    media: toMedia(q.mediaUrl, q.mediaKind),
-    childId: q.id ?? cid("child"),
-    options: q.options?.length
-      ? q.options.map((o) => ({
-          text: o.text,
-          isCorrect: Boolean(o.isCorrect),
-          media: toMedia(o.mediaUrl, o.mediaKind),
-        }))
-      : base.options,
-    blanks: q.data?.blanks?.length
-      ? q.data.blanks.map((b) => ({
-          accept: b.accept.join("|"),
-          distractors: b.distractors ?? [],
-        }))
-      : [{ accept: "", distractors: [] }],
-    pairs:
-      q.data?.pairs && q.data.pairs.length >= 2
-        ? q.data.pairs.map((p) => ({
-            left: p.left,
-            right: p.right,
-            leftMedia: p.leftMedia ?? null,
-            rightMedia: p.rightMedia ?? null,
-          }))
-        : base.pairs,
-    // Absent ⇒ all-or-nothing, so a stored question keeps its score (D-253).
-    blankPartial: q.data?.blankPartial ?? false,
-    matchPartial: q.data?.matchPartial ?? true,
-    extraRights: q.data?.extraRights ?? [],
-    matchStyle: resolveMatchStyle(q.data?.matchStyle),
-    audioMaxPlays: resolveAudioMaxPlays(q.data),
-    // Read through the shared resolvers so the editor agrees with the server on
-    // what an absent key means (D-251): no override, and after_submit.
-    audioTranscript: readQuestionTranscript(q.data) ?? "",
-    audioTranscriptReveal: resolveReveal(q.data),
-    chart: q.data?.chart ? normalizeChartData(q.data.chart) : emptyChartData(),
-    classification: q.data?.classification
-      ? {
-          categories: q.data.classification.categories.map((c) => ({ id: c.id, label: c.label })),
-          cards: q.data.classification.cards.map((c) => ({
-            id: c.id,
-            text: c.text ?? "",
-            categoryId: c.categoryId,
-          })),
-          partialCredit: q.data.classification.partialCredit ?? true,
-        }
-      : emptyClassification(),
-    ordering: q.data?.ordering
-      ? {
-          items: [...q.data.ordering.items],
-          partialCredit: q.data.ordering.partialCredit ?? true,
-        }
-      : emptyOrdering(),
-    group: q.data?.group
-      ? {
-          stimulus: q.data.group.stimulus ?? "",
-          children: q.data.group.children.map(mapWireQuestion),
-        }
-      : { stimulus: "", children: [] },
-  };
-}
-
-/** Serialize a GROUP child draft into its wire shape (options inline, no atSeconds). */
-function serializeChild(c: Question) {
-  const isChoice = c.type === "SINGLE_CHOICE" || c.type === "MULTIPLE_CHOICE";
-  return {
-    /* v8 ignore next -- every GROUP child is constructed by emptyChild() or
-       mapWireQuestion, both of which always assign a childId; this fallback
-       guards a shape that can't occur via any authoring path. */
-    id: c.childId ?? cid("child"),
-    type: c.type,
-    prompt: c.prompt,
-    points: c.points,
-    explanation: c.explanation || undefined,
-    options: isChoice
-      ? c.options.map((o) => ({
-          text: o.text,
-          isCorrect: o.isCorrect,
-          mediaUrl: o.media?.url ?? null,
-          mediaKind: o.media?.kind ?? null,
-        }))
-      : [],
-    data: withAudioSettings(
-      c.type === "FILL_BLANK"
-        ? serializeFillBlank(c)
-        : c.type === "MATCHING"
-          ? serializeMatching(c)
-          : c.type === "CLASSIFICATION"
-            ? { classification: serializeClassification(c.classification) }
-            : c.type === "ORDERING"
-              ? { ordering: serializeOrdering(c.ordering) }
-              : undefined,
-      c,
-    ),
-  };
-}
-
-/**
- * Fold the audio settings — play budget (D-250) and transcript + reveal (D-251) —
- * into a question's `data` regardless of type: an audio prompt on a plain choice
- * question is the main use case, and choice types otherwise have no `data` at all.
- *
- * Each key is omitted at its default, so a question that configures none of them
- * stores exactly what it stored before these features existed. In particular an
- * omitted `audioTranscriptReveal` already MEANS after_submit server-side
- * (`resolveReveal`), so writing the default would just bloat every question.
- */
-function withAudioSettings<T extends object | undefined>(
-  data: T,
-  q: Pick<Question, "audioMaxPlays" | "audioTranscript" | "audioTranscriptReveal">,
-) {
-  const extra: Record<string, unknown> = {};
-  if (q.audioMaxPlays > 0) extra.audioMaxPlays = q.audioMaxPlays;
-  const transcript = q.audioTranscript.trim();
-  if (transcript) extra.audioTranscript = transcript;
-  if (q.audioTranscriptReveal === "always") extra.audioTranscriptReveal = "always";
-  if (Object.keys(extra).length === 0) return data;
-  return { ...(data ?? {}), ...extra };
-}
-
-/**
- * The MATCHING `data` payload, shared by the top-level question and a GROUP child
- * so the two can never drift (D-249). `extraRights` is omitted entirely when empty
- * so a question that uses no distractor stores exactly what it stored before.
- */
-function serializeMatching(q: Question) {
-  const extraRights = serializeExtraRights(q.extraRights);
-  return {
-    pairs: serializePairs(q.pairs),
-    matchPartial: q.matchPartial,
-    matchStyle: q.matchStyle,
-    ...(extraRights.length ? { extraRights } : {}),
-  };
-}
-
-/** Trim + drop blank distractor rows the teacher left empty. */
-function serializeExtraRights(list: string[]) {
-  return list.map((r) => r.trim()).filter((r) => r !== "");
-}
-
-function serializeBlanks(blanks: Blank[]) {
-  return blanks
-    .map((b) => {
-      const distractors = b.distractors.map((d) => d.trim()).filter(Boolean);
-      return {
-        accept: b.accept
-          .split("|")
-          .map((s) => s.trim())
-          .filter(Boolean),
-        // Omitted entirely when empty, so a typed blank stores exactly what it
-        // stored before this feature existed (D-253).
-        ...(distractors.length ? { distractors } : {}),
-      };
-    })
-    .filter((b) => b.accept.length > 0);
-}
-
-/** The FILL_BLANK `data` payload, shared by the top-level question and a GROUP
- *  child so the two can never drift. `blankPartial` is omitted unless on. */
-function serializeFillBlank(q: Question) {
-  return {
-    blanks: serializeBlanks(q.blanks),
-    ...(q.blankPartial ? { blankPartial: true } : {}),
-  };
-}
-function serializePairs(pairs: Pair[]) {
-  return pairs
-    .filter((p) => p.left.trim() && p.right.trim())
-    .map((p) => ({
-      left: p.left.trim(),
-      right: p.right.trim(),
-      leftMedia: p.leftMedia ?? null,
-      rightMedia: p.rightMedia ?? null,
-    }));
-}
-function serializeClassification(c: ClassificationDraft) {
-  return {
-    categories: c.categories.map((x) => ({ id: x.id, label: x.label.trim() })),
-    cards: c.cards.map((x) => ({ id: x.id, text: x.text.trim(), categoryId: x.categoryId })),
-    partialCredit: c.partialCredit,
-  };
-}
-function serializeOrdering(o: OrderingData) {
-  // Items are already trimmed by splitOrderingLines; trim again so a payload loaded from the
-  // wire and saved untouched is normalised the same way.
-  return { items: o.items.map((s) => s.trim()), partialCredit: o.partialCredit };
 }
 
 /**
@@ -980,6 +587,7 @@ const QuestionEditorBody = memo(
           </Box>
         ) : (
           <>
+            {assertChoiceFallback(q.type)}
             <Divider textAlign="left">
               <Typography variant="caption">
                 {q.type === "MULTIPLE_CHOICE"
@@ -1260,111 +868,6 @@ const QuestionEditorItem = memo(
 );
 QuestionEditorItem.displayName = "QuestionEditorItem";
 
-/** Markers (<1>, <2>…) found in a fill-blank prompt. */
-function blankMarkers(prompt: string): number[] {
-  return [...prompt.matchAll(/<(\d+)>/g)].map((m) => Number(m[1]));
-}
-
-/**
- * A fill-blank question is valid when its prompt contains exactly the markers
- * <1>..<n> (n = number of blanks), each once — no duplicates, gaps, or mismatch.
- */
-function fillBlankValid(q: Question): boolean {
-  /* v8 ignore next -- every call site (fillInvalid, childValid, FillBlankFields)
-     already guards on `q.type === "FILL_BLANK"` before calling this, so the
-     non-FILL_BLANK early-return never actually fires; kept as a defensive
-     contract for any future caller. */
-  if (q.type !== "FILL_BLANK") return true;
-  const nums = blankMarkers(q.prompt);
-  const n = q.blanks.length;
-  if (nums.length !== n) return false;
-  const sorted = [...nums].sort((a, b) => a - b);
-  return sorted.every((v, i) => v === i + 1);
-}
-
-/**
- * Per-question mirror of the three save blockers (fill-blank markers, chart draft,
- * ordering items). A collapsed card hides the inline warning, so it needs to flag
- * on its own header that this is the question standing between Save and the teacher.
- */
-function questionBlocksSave(q: Question): boolean {
-  if (q.type === "FILL_BLANK") return !fillBlankValid(q);
-  if (q.type === "CHART") return chartDraftIssues(q.chart).length > 0;
-  if (q.type === "ORDERING")
-    return q.ordering.items.length < 2 || duplicateItemTexts(q.ordering.items).length > 0;
-  return false;
-}
-
-/** A CLASSIFICATION draft is valid: ≥2 labelled categories, ≥1 card, every card
- *  has text and points at an existing category. */
-function classificationValid(c: ClassificationDraft): boolean {
-  return (
-    c.categories.length >= 2 &&
-    c.categories.every((x) => x.label.trim() !== "") &&
-    c.cards.length >= 1 &&
-    c.cards.every(
-      (x) => x.text.trim() !== "" && c.categories.some((cat) => cat.id === x.categoryId),
-    )
-  );
-}
-
-/** A GROUP child draft is valid per its type (prompt + type-specific minimums). */
-function childValid(c: Question): boolean {
-  if (c.prompt.trim() === "") return false;
-  if (c.type === "FILL_BLANK")
-    return fillBlankValid(c) && c.blanks.every((b) => b.accept.trim() !== "");
-  if (c.type === "MATCHING")
-    return (
-      c.pairs.length >= 2 && c.pairs.every((p) => p.left.trim() !== "" && p.right.trim() !== "")
-    );
-  if (c.type === "CLASSIFICATION") return classificationValid(c.classification);
-  // Same rules as the top-level ORDERING branch in save(). Needed for the same reason:
-  // without it an ORDERING child hit the choice fallback below, whose empty-option check
-  // can never pass for this type, so the GROUP could never be saved.
-  if (c.type === "ORDERING")
-    return c.ordering.items.length >= 2 && duplicateItemTexts(c.ordering.items).length === 0;
-  return (
-    c.options.length >= 2 &&
-    c.options.every((o) => o.text.trim() !== "") &&
-    c.options.some((o) => o.isCorrect)
-  );
-}
-
-/**
- * True when a Question draft holds any real, teacher-entered content, in any
- * of its type-specific slots — not just `prompt`/`options` (BUG-FIXED: those
- * were the only two `hasContent` used to check, so e.g. a MATCHING question
- * with real pairs but an empty prompt was reported as "empty"). Every draft
- * carries every field regardless of its current `type` (see
- * `baseQuestionFields`), so it's safe to check all of them unconditionally.
- * GROUP recurses into its children (each a Question draft in its own right).
- */
-function hasQuestionContent(q: Question): boolean {
-  if (q.prompt.trim() !== "") return true;
-  if (q.options.some((o) => o.text.trim() !== "")) return true;
-  if (q.blanks.some((b) => b.accept.trim() !== "")) return true;
-  if (q.pairs.some((p) => p.left.trim() !== "" || p.right.trim() !== "")) return true;
-  if (
-    q.classification.cards.length > 0 ||
-    q.classification.categories.some((c) => c.label.trim() !== "")
-  ) {
-    return true;
-  }
-  if (
-    (q.chart?.series ?? []).some((s) => (s.label ?? "").trim() !== "") ||
-    (q.chart?.distractors ?? []).some((d) => d.trim() !== "") ||
-    (q.chart?.title ?? "").trim() !== ""
-  ) {
-    return true;
-  }
-  // An ORDERING question's content lives entirely in its sentences, so a teacher who left
-  // the prompt empty would otherwise be told the builder is empty — and the "Replace
-  // questions?" confirm before a docx/JSON import would be skipped, wiping their work.
-  if (q.ordering.items.length > 0) return true;
-  if (q.group.stimulus.trim() !== "") return true;
-  if (q.group.children.some((c) => hasQuestionContent(c))) return true;
-  return false;
-}
 
 /**
  * Fill-in-the-blank editor (D-167 recompose): one numbered card per blank, each
@@ -2793,8 +2296,8 @@ function GroupFields({
                 // The SAME editor the top-level question uses. Without this arm an ORDERING
                 // child falls into the choice-options `else` below, so the teacher never gets
                 // the sentence field and every save fails validation with "ordering config
-                // required" — and the compiler cannot catch it, because that `else` accepts
-                // any type.
+                // required". Since D-281 the `else` no longer accepts any type: the
+                // assertGroupChildFallback() guard there makes a missing arm a compile error.
                 <OrderingFields
                   q={child}
                   qi={ci}
@@ -2804,6 +2307,7 @@ function GroupFields({
                 />
               ) : (
                 <Stack spacing={1}>
+                  {assertGroupChildFallback(child.type)}
                   <Typography variant="caption" color="text.secondary">
                     {child.type === "MULTIPLE_CHOICE"
                       ? t("teach.quiz.optionsLabelMulti")
@@ -2928,14 +2432,17 @@ function QuizEditor({
   const canChart = useOwnerFeature(FEATURES.INTERACTIVE_CHART);
   const canClassify = useOwnerFeature(FEATURES.INTERACTIVE_CLASSIFICATION);
   const canGroup = useOwnerFeature(FEATURES.QUESTION_GROUPS);
+  // Which gated feature a type needs is declared in QUESTION_TYPE_SPECS; this map
+  // only resolves those keys against the OWNER's tier. `QuestionGateFeature` is
+  // derived from the table, so a type gated on a NEW key fails to compile here
+  // until its entitlement is wired up — instead of quietly rendering unlocked.
+  const questionTypeAllowed: Record<QuestionGateFeature, boolean> = {
+    [FEATURES.INTERACTIVE_CHART]: canChart,
+    [FEATURES.INTERACTIVE_CLASSIFICATION]: canClassify,
+    [FEATURES.QUESTION_GROUPS]: canGroup,
+  };
   const { openUpgrade } = useEntitlements();
   const onLockedMedia = useCallback(() => openUpgrade(FEATURES.QUIZ_MEDIA), [openUpgrade]);
-  const onLockedChart = useCallback(() => openUpgrade(FEATURES.INTERACTIVE_CHART), [openUpgrade]);
-  const onLockedClassify = useCallback(
-    () => openUpgrade(FEATURES.INTERACTIVE_CLASSIFICATION),
-    [openUpgrade],
-  );
-  const onLockedGroup = useCallback(() => openUpgrade(FEATURES.QUESTION_GROUPS), [openUpgrade]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -3288,20 +2795,16 @@ function QuizEditor({
   };
 
   const dirty = isDirty();
-  // Block saving while any fill-blank question has mismatched <n> markers.
-  const fillInvalid = questions.some((q) => q.type === "FILL_BLANK" && !fillBlankValid(q));
-  // Block saving while any chart question is incomplete (labels/sum/tasks).
-  const chartInvalid = questions.some(
-    (q) => q.type === "CHART" && chartDraftIssues(q.chart).length > 0,
-  );
-  // Block saving an ordering question the server's zod schema would reject anyway (fewer than
-  // 2 sentences, or two that collide under answerMatches), so the teacher sees the inline
-  // warning instead of a 400.
-  const orderingInvalid = questions.some(
-    (q) =>
-      q.type === "ORDERING" &&
-      (q.ordering.items.length < 2 || duplicateItemTexts(q.ordering.items).length > 0),
-  );
+  // Every question the server's schema would reject anyway, per its type's own rule
+  // (`blocksSave` in QUESTION_TYPE_SPECS) — so the teacher sees the inline warning
+  // instead of a 400. `saveBlocked` is what actually gates the Save paths, which
+  // means a NEW type that declares a blocker is enforced without touching this file.
+  const blockingQuestions = questions.filter(questionBlocksSave);
+  const saveBlocked = blockingQuestions.length > 0;
+  // Split back out only to pick which banner to show; the rule itself lives in the table.
+  const fillInvalid = blockingQuestions.some((q) => q.type === "FILL_BLANK");
+  const chartInvalid = blockingQuestions.some((q) => q.type === "CHART");
+  const orderingInvalid = blockingQuestions.some((q) => q.type === "ORDERING");
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -3660,124 +3163,13 @@ function QuizEditor({
         }
       }
 
+      // Per-question field errors now come from ONE table (D-281): the prompt rule
+      // that applies to every type, plus that type`s own rules. A type added to
+      // QUESTION_TYPES without an entry in QUESTION_TYPE_SPECS is a compile error —
+      // it can no longer fall through to the choice branch and produce errors keyed
+      // to option fields its editor never renders (the D-254 ORDERING bug).
       questions.forEach((q, qi) => {
-        if (q.prompt.trim() === "") {
-          valErrors[`q_${qi}_prompt`] = t("teach.quiz.validation.promptRequired");
-        }
-
-        if (q.type === "FILL_BLANK") {
-          const nums = blankMarkers(q.prompt);
-          const n = q.blanks.length;
-          const sorted = [...nums].sort((a, b) => a - b);
-          const ok = nums.length === n && sorted.every((v, i) => v === i + 1);
-          /* v8 ignore start -- `ok` is the same check as fillBlankValid(q), whose
-             negation is exactly what makes `fillInvalid` true; fillInvalid already
-             disables every path that can reach save() (the Save button itself,
-             the autosave effect, and the Ctrl+S handler all gate on it), so `!ok`
-             can never be true by the time this code runs. */
-          if (!ok) {
-            valErrors[`q_${qi}_prompt`] = t("teach.quiz.blankMismatch", {
-              markers: nums.length,
-              blanks: n,
-            });
-          }
-          /* v8 ignore stop */
-          q.blanks.forEach((b, bi) => {
-            if (b.accept.trim() === "") {
-              valErrors[`q_${qi}_blank_${bi}`] = t("teach.quiz.validation.blankRequired");
-            } else if (
-              duplicateBlankOptions({
-                accept: b.accept
-                  .split("|")
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-                distractors: b.distractors,
-              }).length
-            ) {
-              // Mirrors the server refine — a distractor equal to an accepted answer
-              // would grade as correct (D-253).
-              valErrors[`q_${qi}_blank_${bi}`] = t("teach.quiz.blankDistractorDuplicate");
-            }
-          });
-        } else if (q.type === "MATCHING") {
-          /* v8 ignore start -- q.pairs can never have <2 entries: baseQuestionFields
-             defaults to 2 pairs, mapWireQuestion falls back to base.pairs whenever
-             the wire data has <2, and the remove-pair button is disabled at
-             length<=2 — so this only guards a shape that can't occur via any path. */
-          if (q.pairs.length < 2) {
-            valErrors[`q_${qi}_pairs`] = t("teach.quiz.validation.pairsMin");
-          }
-          /* v8 ignore stop */
-          q.pairs.forEach((p, pi) => {
-            if (p.left.trim() === "") {
-              valErrors[`q_${qi}_pair_${pi}_left`] = t("teach.quiz.validation.pairLeftRequired");
-            }
-            if (p.right.trim() === "") {
-              valErrors[`q_${qi}_pair_${pi}_right`] = t("teach.quiz.validation.pairRightRequired");
-            }
-          });
-          // Distractors must not repeat a correct answer or each other (D-249):
-          // answers are matched by TEXT, so a duplicate would silently turn a
-          // distractor into a correct answer. Same helper the server validates with,
-          // so the client and the API can never disagree about what is legal.
-          if (
-            duplicateRightTexts(serializePairs(q.pairs), serializeExtraRights(q.extraRights)).length
-          ) {
-            valErrors[`q_${qi}_extraRights`] = t("teach.quiz.extraRightDuplicate");
-          }
-        } else if (q.type === "CHART") {
-          const issues = chartDraftIssues(q.chart);
-          /* v8 ignore start -- identical to the `chartInvalid` computation above,
-             which already disables every path to save() (button/autosave/Ctrl+S)
-             whenever any CHART question has issues, so issues.length can never be
-             >0 by the time this runs. */
-          if (issues.length > 0) {
-            valErrors[`q_${qi}_chart`] = issues.join(", ");
-          }
-          /* v8 ignore stop */
-        } else if (q.type === "CLASSIFICATION") {
-          if (!classificationValid(q.classification)) {
-            valErrors[`q_${qi}_classification`] = t("teach.quiz.classification.invalid");
-          }
-        } else if (q.type === "ORDERING") {
-          // Mirrors orderingDataSchema (validation.ts): ≥2 sentences, none colliding under
-          // answerMatches. Items reach here already trimmed and non-empty via
-          // splitOrderingLines, so those two rules are the whole contract.
-          //
-          // This branch is what makes the type saveable at all. Without it an ORDERING
-          // question fell through to the choice branch below, which flagged the two
-          // empty-text options every draft carries from baseQuestionFields — errors keyed
-          // `option_*`, which the ORDERING fields block never renders. The teacher got
-          // "save failed, check the fields marked red" with nothing marked red anywhere.
-          const dupes = duplicateItemTexts(q.ordering.items);
-          if (q.ordering.items.length < 2) {
-            valErrors[`q_${qi}_ordering`] = t("teach.quiz.ordering.minItemsError");
-          } else if (dupes.length) {
-            valErrors[`q_${qi}_ordering`] = t("teach.quiz.ordering.duplicateError", {
-              items: dupes.join(", "),
-            });
-          }
-        } else if (q.type === "GROUP") {
-          if (q.group.children.length < 1) {
-            valErrors[`q_${qi}_group`] = t("teach.quiz.group.childrenMin");
-          } else if (!q.group.children.every(childValid)) {
-            valErrors[`q_${qi}_group`] = t("teach.quiz.group.childInvalid");
-          }
-        } else {
-          if (q.options.length < 2) {
-            valErrors[`q_${qi}_options`] = t("teach.quiz.validation.optionsMin");
-          }
-          q.options.forEach((o, oi) => {
-            if (o.text.trim() === "") {
-              valErrors[`q_${qi}_option_${oi}`] = t("teach.quiz.validation.optionRequired");
-            }
-          });
-
-          const hasCorrect = q.options.some((o) => o.isCorrect);
-          if (!hasCorrect) {
-            valErrors[`q_${qi}_correct`] = t("teach.quiz.validation.correctRequired");
-          }
-        }
+        Object.assign(valErrors, validateQuestion(q, qi, t));
       });
 
       if (Object.keys(valErrors).length > 0) {
@@ -3833,41 +3225,19 @@ function QuizEditor({
             atSeconds: videoMode && q.atSeconds !== "" ? Number(q.atSeconds) : null,
             mediaUrl: q.media?.url ?? null,
             mediaKind: q.media?.kind ?? null,
-            options:
-              q.type === "FILL_BLANK" ||
-              q.type === "MATCHING" ||
-              q.type === "CHART" ||
-              q.type === "CLASSIFICATION" ||
-              q.type === "ORDERING" ||
-              q.type === "GROUP"
-                ? []
-                : q.options.map((o) => ({
-                    text: o.text,
-                    isCorrect: o.isCorrect,
-                    mediaUrl: o.media?.url ?? null,
-                    mediaKind: o.media?.kind ?? null,
-                  })),
-            data: withAudioSettings(
-              q.type === "FILL_BLANK"
-                ? serializeFillBlank(q)
-                : q.type === "MATCHING"
-                  ? serializeMatching(q)
-                  : q.type === "CHART"
-                    ? { chart: toWireChart(q.chart) }
-                    : q.type === "CLASSIFICATION"
-                      ? { classification: serializeClassification(q.classification) }
-                      : q.type === "ORDERING"
-                        ? { ordering: serializeOrdering(q.ordering) }
-                        : q.type === "GROUP"
-                          ? {
-                              group: {
-                                stimulus: q.group.stimulus.trim() || undefined,
-                                children: q.group.children.map(serializeChild),
-                              },
-                            }
-                          : undefined,
-              q,
-            ),
+            // Which types answer through `options` and what each one stores in
+            // `data` are both declared once, per type, in QUESTION_TYPE_SPECS —
+            // the two ternaries these replaced had to be kept in step by hand, and
+            // a type missing from either silently shipped the wrong payload.
+            options: QUESTION_TYPE_SPECS[q.type].usesOptions
+              ? q.options.map((o) => ({
+                  text: o.text,
+                  isCorrect: o.isCorrect,
+                  mediaUrl: o.media?.url ?? null,
+                  mediaKind: o.media?.kind ?? null,
+                }))
+              : [],
+            data: serializeQuestionData(q),
           })),
         }),
       });
@@ -3911,38 +3281,18 @@ function QuizEditor({
   const saveRef = useRef<(silent?: boolean) => void>(() => {});
   saveRef.current = save;
   useEffect(() => {
-    const blocked = fillInvalid || chartInvalid || orderingInvalid;
-    if (!autosaveEnabled || !dirty || blocked || saving || loading) return;
+    if (!autosaveEnabled || !dirty || saveBlocked || saving || loading) return;
     const id = setTimeout(() => saveRef.current(true), clampInterval(autosaveIntervalSec) * 1000);
     return () => clearTimeout(id);
-  }, [
-    autosaveEnabled,
-    autosaveIntervalSec,
-    dirty,
-    fillInvalid,
-    chartInvalid,
-    orderingInvalid,
-    saving,
-    loading,
-  ]);
+  }, [autosaveEnabled, autosaveIntervalSec, dirty, saveBlocked, saving, loading]);
 
-  // Ctrl+S key binding to save quiz. `fillInvalid` here is the packed "any question is
-  // unsaveable" flag, so every invalid-kind must be folded in or Ctrl+S bypasses the guard the
-  // save button enforces.
-  const saveStateRef = useRef({
-    saving,
-    loading,
-    dirty,
-    fillInvalid: fillInvalid || chartInvalid || orderingInvalid,
-  });
+  // Ctrl+S key binding to save quiz. It reads the same `saveBlocked` the button and
+  // the autosave effect do — previously each site OR-ed the invalid flags by hand,
+  // so a new blocker had to be remembered in three places or Ctrl+S bypassed it.
+  const saveStateRef = useRef({ saving, loading, dirty, saveBlocked });
   useEffect(() => {
-    saveStateRef.current = {
-      saving,
-      loading,
-      dirty,
-      fillInvalid: fillInvalid || chartInvalid || orderingInvalid,
-    };
-  }, [saving, loading, dirty, fillInvalid, chartInvalid, orderingInvalid]);
+    saveStateRef.current = { saving, loading, dirty, saveBlocked };
+  }, [saving, loading, dirty, saveBlocked]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -3952,9 +3302,9 @@ function QuizEditor({
           saving: curSaving,
           loading: curLoading,
           dirty: curDirty,
-          fillInvalid: curFillInvalid,
+          saveBlocked: curBlocked,
         } = saveStateRef.current;
-        if (!curSaving && !curLoading && curDirty && !curFillInvalid) {
+        if (!curSaving && !curLoading && curDirty && !curBlocked) {
           void saveRef.current(false);
         }
       }
@@ -4465,23 +3815,18 @@ function QuizEditor({
                 : (questions[typeDialog.qi]?.group.children[typeDialog.ci]?.type ?? "SINGLE_CHOICE")
           }
           isLocked={(type) => {
-            if (typeDialog.scope === "child") {
-              return (type === "CLASSIFICATION" || type === "ORDERING") && !canClassify;
-            }
-            return (
-              (type === "CHART" && !canChart) ||
-              (type === "CLASSIFICATION" && !canClassify) ||
-              (type === "ORDERING" && !canClassify) ||
-              (type === "GROUP" && !canGroup)
-            );
+            const feature = QUESTION_TYPE_SPECS[toQuestionType(type)].feature;
+            return feature ? !questionTypeAllowed[feature] : false;
           }}
           onLocked={(type) => {
-            if (type === "CHART") onLockedChart();
-            else if (type === "CLASSIFICATION" || type === "ORDERING") onLockedClassify();
-            else if (type === "GROUP") onLockedGroup();
+            const feature = QUESTION_TYPE_SPECS[toQuestionType(type)].feature;
+            if (feature) openUpgrade(feature);
           }}
           onClose={() => setTypeDialog(null)}
-          onConfirm={(type) => {
+          onConfirm={(rawType) => {
+            // The dialog hands back a plain string; narrow once, here, so every
+            // draft constructed below carries the union type.
+            const type = toQuestionType(rawType);
             if (typeDialog.scope === "top" && typeDialog.mode === "create") {
               setLastCreatedType(type);
               setExpandedQuestions((prev) => new Set(prev).add(questions.length));

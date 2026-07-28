@@ -1,5 +1,7 @@
 /** Behavior-grouped quiz question types (Approach A — quiz type picker). */
 
+import type { QuestionType } from "@/lib/validation";
+
 export type QuestionTypeGroupId =
   | "choose"
   | "type"
@@ -10,11 +12,11 @@ export type QuestionTypeGroupId =
 
 export type QuestionTypeGroupDef = {
   id: QuestionTypeGroupId;
-  typeKeys: readonly string[];
+  typeKeys: readonly QuestionType[];
 };
 
 /** Canonical order — do not reorder without updating the design spec. */
-export const QUESTION_TYPE_GROUP_DEFS: readonly QuestionTypeGroupDef[] = [
+export const QUESTION_TYPE_GROUP_DEFS = [
   {
     id: "choose",
     typeKeys: ["SINGLE_CHOICE", "MULTIPLE_CHOICE", "TRUE_FALSE"],
@@ -24,11 +26,21 @@ export const QUESTION_TYPE_GROUP_DEFS: readonly QuestionTypeGroupDef[] = [
   { id: "drag", typeKeys: ["CLASSIFICATION", "ORDERING"] },
   { id: "visual", typeKeys: ["CHART"] },
   { id: "structure", typeKeys: ["GROUP"] },
-];
+] as const satisfies readonly QuestionTypeGroupDef[];
+
+/**
+ * A type missing from every group would vanish from the picker dialog without a
+ * single error — `groupsForTypes` simply never emits it. Make that a compile
+ * error instead: if `Exclude` is not `never`, this alias fails its constraint
+ * with "Type 'NEW_TYPE' does not satisfy the constraint 'never'" (D-281).
+ */
+type AssertNever<T extends never> = T;
+type GroupedTypeKey = (typeof QUESTION_TYPE_GROUP_DEFS)[number]["typeKeys"][number];
+export type _EveryQuestionTypeIsGrouped = AssertNever<Exclude<QuestionType, GroupedTypeKey>>;
 
 export type QuestionTypeGroupView = {
   id: QuestionTypeGroupId;
-  typeKeys: string[];
+  typeKeys: QuestionType[];
 };
 
 /** Keep group order; keep only types in `allowed`; drop empty groups. */
