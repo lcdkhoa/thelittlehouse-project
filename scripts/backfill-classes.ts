@@ -25,8 +25,12 @@ loadEnv();
 async function main() {
   const dryRun = process.argv.includes("--dry-run");
   const { prisma } = await import("../src/lib/prisma");
-  const { backfillCourseClasses, backfillCourseCompletedAt } =
-    await import("../src/lib/class-backfill");
+  const {
+    backfillCourseClasses,
+    backfillCourseCompletedAt,
+    NOT_YET_BACKFILLED,
+    MISSING_CLASS_JOINED_AT,
+  } = await import("../src/lib/class-backfill");
 
   try {
     const courses = await prisma.course.findMany({ select: { id: true, title: true } });
@@ -38,7 +42,7 @@ async function main() {
     for (const course of courses) {
       if (dryRun) {
         const pending = await prisma.enrollment.count({
-          where: { courseId: course.id, classId: null },
+          where: { courseId: course.id, ...NOT_YET_BACKFILLED },
         });
         const hasOpen = await prisma.course.findUnique({
           where: { id: course.id },
@@ -70,8 +74,8 @@ async function main() {
     }
 
     // Cổng chặn PR3: migration SET NOT NULL sẽ thất bại nếu còn hàng null.
-    const orphans = await prisma.enrollment.count({ where: { classId: null } });
-    const noJoinedAt = await prisma.enrollment.count({ where: { classJoinedAt: null } });
+    const orphans = await prisma.enrollment.count({ where: NOT_YET_BACKFILLED });
+    const noJoinedAt = await prisma.enrollment.count({ where: MISSING_CLASS_JOINED_AT });
     const coursesWithoutOpen = await prisma.course.count({ where: { openClassId: null } });
     if (orphans > 0 || noJoinedAt > 0 || coursesWithoutOpen > 0) {
       console.error(

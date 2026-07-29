@@ -1,6 +1,22 @@
 import "server-only";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getOrCreateOpenClass } from "./class-service";
+
+/**
+ * "Ghi danh chưa được backfill" = `classId IS NULL`.
+ *
+ * Sau migration contract, `Enrollment.classId` là NOT NULL nên TypeScript không
+ * cho viết bộ lọc này nữa — đó chính là ý nghĩa của nó: tìm những hàng vi phạm
+ * kiểu HIỆN TẠI mà một CSDL chưa migrate vẫn còn. Ép kiểu ở đúng một chỗ, có
+ * chú thích, thay vì rải `as never` khắp nơi.
+ */
+export const NOT_YET_BACKFILLED = { classId: null } as unknown as Prisma.EnrollmentWhereInput;
+
+/** Cùng lý do với NOT_YET_BACKFILLED, cho cột `classJoinedAt`. */
+export const MISSING_CLASS_JOINED_AT = {
+  classJoinedAt: null,
+} as unknown as Prisma.EnrollmentWhereInput;
 
 /**
  * Chuyển đổi dữ liệu ghi danh hiện có sang mô hình Lớp (pha 1 của epic
@@ -34,7 +50,7 @@ export async function backfillCourseClasses(courseId: string): Promise<{
   const openClassId = await getOrCreateOpenClass(courseId);
 
   const pending = await prisma.enrollment.findMany({
-    where: { courseId, classId: null },
+    where: { courseId, ...NOT_YET_BACKFILLED },
     select: { id: true, userId: true, enrolledAt: true },
   });
   if (pending.length === 0) {

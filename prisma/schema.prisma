@@ -1157,12 +1157,13 @@ model Enrollment {
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   courseId      String
   course        Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  // Lớp hiện tại của ghi danh này. Nullable ở PR1 (expand) — PR3 (contract) mới
-  // SET NOT NULL sau khi backfill xong. Tên trường quan hệ là `class`: Prisma
-  // chấp nhận (đã kiểm bằng `prisma generate`), truy cập qua `enrollment.class`.
-  classId       String?
-  class         Class?    @relation(fields: [classId], references: [id])
-  classJoinedAt DateTime?
+  // Lớp hiện tại của ghi danh này. NOT NULL từ migration contract của pha 1 —
+  // mọi ghi danh thuộc đúng một lớp, ghi danh tự do thuộc lớp OPEN của khóa.
+  // Tên trường quan hệ là `class`: Prisma chấp nhận (đã kiểm bằng `prisma
+  // generate`), truy cập qua `enrollment.class`.
+  classId       String
+  class         Class     @relation(fields: [classId], references: [id])
+  classJoinedAt DateTime
   // Tốt nghiệp khóa. ĐÓNG BĂNG: đã set thì không bao giờ xoá, kể cả khi giáo
   // viên thêm bài bắt buộc mới. KHÔNG tham gia công thức tính ghế.
   completedAt   DateTime?
