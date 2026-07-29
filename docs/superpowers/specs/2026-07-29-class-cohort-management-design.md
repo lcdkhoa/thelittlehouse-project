@@ -107,7 +107,7 @@ model Class {
   course       Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
   kind         ClassKind      @default(MANAGED)
   status       ClassStatus    @default(ACTIVE)
-  title        String
+  title        String?        // null = lớp OPEN (UI render nhãn i18n, không lưu chuỗi)
   note         String?
   startsAt     DateTime?      // null cho lớp OPEN
   endsAt       DateTime?      // tuỳ chọn, dùng để gợi ý "đến hạn kết thúc"
@@ -164,7 +164,7 @@ model ClassMembership {
   id        String    @id @default(cuid())
   classId   String    // id trần, KHÔNG quan hệ FK
   courseId  String
-  ownerId   String    // snapshot chủ khóa tại thời điểm tham gia
+  ownerId   String?   // snapshot chủ khóa; nullable vì Course.ownerId là onDelete: SetNull
   userId    String
   joinedAt  DateTime  @default(now())
   leftAt    DateTime?
@@ -602,16 +602,20 @@ bước trong một PR** — nó là **3 PR merge tuần tự**, có chạy migr
 Gộp làm một = production 500 trong khoảng giữa. Repo chưa từng làm quy trình này — phải theo
 checklist, không làm tắt.
 
-### 8.3 Ba đường tạo khóa đều phải sinh lớp OPEN
+### 8.3 Đường tạo khóa phải sinh lớp OPEN
 
 Khóa lọt ra mà không có lớp OPEN thì lần ghi danh tự do đầu tiên sẽ nổ.
 
-1. `POST /api/courses`
-2. **`course-backup-restore` (D-155)** — restore là ID-preserving diff-sync, nó tạo khóa mà
-   không biết gì về lớp
-3. `prisma/seed.ts`
+**Đã xác minh bằng grep toàn repo (2026-07-29): chỉ có ĐÚNG MỘT chỗ tạo `Course` —**
+`src/app/api/courses/route.ts:61`.
 
-Cộng helper phòng thủ `getOrCreateOpenClass(courseId)` cho dữ liệu lệch.
+- `course-backup-restore` (D-155) **không** tạo khóa: `restoreCourseBackup(courseId, backup)`
+  nhận sẵn `courseId` và chỉ diff-sync module/lesson/quiz/assignment **bên trong** một khóa đã
+  tồn tại (`src/lib/course-backup-restore.ts:105`).
+- `prisma/seed.ts` **không** tạo khóa (chỉ seed admin, categories, plans/features/prices).
+
+Nên chỉ cần sửa một chỗ. Vẫn thêm helper phòng thủ `getOrCreateOpenClass(courseId)` để dùng
+cho dữ liệu lệch và cho các đường tạo khóa **sau này**, nhưng không phải vì restore/seed.
 
 ---
 
