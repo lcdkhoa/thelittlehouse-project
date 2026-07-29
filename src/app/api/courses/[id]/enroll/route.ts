@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { assertLearner, requireAuth, requirePermission } from "@/lib/auth";
 import { isCourseComplete } from "@/lib/cert-service";
+import { getOrCreateOpenClass } from "@/lib/class-service";
 import { getCourseViewAccess } from "@/lib/course-access";
 import { getLimitForTier } from "@/lib/entitlements";
 import { claimActiveStudentWarning, countActiveStudents } from "@/lib/usage-metering";
@@ -44,6 +45,13 @@ export async function POST(req: NextRequest, { params }: Params) {
       where: { userId_courseId: { userId: user.id, courseId } },
       select: { id: true },
     });
+
+    // Ghi danh tự do luôn rơi vào lớp OPEN ("học tự do") của khóa. Phải giải
+    // quyết TRƯỚC transaction Serializable bên dưới — getOrCreateOpenClass mở
+    // transaction riêng, lồng vào là không chạy được. Khóa cũ chưa có lớp OPEN
+    // (tạo trước epic này) được tạo bù ngay tại đây.
+    const openClassId = await getOrCreateOpenClass(courseId);
+
     if (!already) {
       const course = await prisma.course.findUnique({
         where: { id: courseId },
@@ -104,7 +112,12 @@ export async function POST(req: NextRequest, { params }: Params) {
             const count = await tx.enrollment.count({ where: { courseId } });
             if (count >= limit) return null;
             return tx.enrollment.create({
-              data: { userId: user.id, courseId },
+              data: {
+                userId: user.id,
+                courseId,
+                classId: openClassId,
+                classJoinedAt: new Date(),
+              },
               select: enrollmentSelect,
             });
           },
@@ -118,8 +131,16 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Owner / admin / re-enroll: plain idempotent upsert (no cap).
     const enrollment = await prisma.enrollment.upsert({
       where: { userId_courseId: { userId: user.id, courseId } },
+      // `update: {}` cố ý rỗng: ghi danh lại KHÔNG được đổi lớp của học viên
+      // đang ở trong một lớp MANAGED — nếu không, mọi lần bấm lại nút ghi danh
+      // sẽ đá họ ra khỏi lớp thật về lớp học tự do.
       update: {},
-      create: { userId: user.id, courseId },
+      create: {
+        userId: user.id,
+        courseId,
+        classId: openClassId,
+        classJoinedAt: new Date(),
+      },
       select: enrollmentSelect,
     });
     return jsonOk(enrollment, 201);

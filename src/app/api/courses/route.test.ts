@@ -55,6 +55,11 @@ const teacherCtx = { user: { id: "u-teacher", role: "teacher" } };
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  // Every course creation now also creates its OPEN class in the same
+  // transaction, so the handler reads `openClass.id`. Without a default here the
+  // mock returns undefined and every POST test dies on a property read rather
+  // than on the thing it is actually asserting.
+  prismaMock.class.create.mockResolvedValue({ id: "cls-open" });
 });
 
 describe("GET /api/courses", () => {
@@ -105,6 +110,37 @@ describe("POST /api/courses", () => {
     );
     // Public course → no private-quota gate
     expect(mockedRequireWithin).not.toHaveBeenCalled();
+  });
+
+  it("tạo khóa kèm một lớp OPEN và trỏ openClassId sang nó", async () => {
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.course.create.mockResolvedValue({ id: "c-new", title: "Khóa mới" });
+    prismaMock.class.create.mockResolvedValue({ id: "cls-open" });
+
+    const res = await POST(makeReq({ title: "Khóa mới", excerpt: "x", slug: "khoa-moi" }));
+
+    expect(res.status).toBe(201);
+    expect(prismaMock.class.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ courseId: "c-new", kind: "OPEN" }),
+      }),
+    );
+    expect(prismaMock.course.update).toHaveBeenCalledWith({
+      where: { id: "c-new" },
+      data: { openClassId: "cls-open" },
+    });
+  });
+
+  it("không tạo khóa nào nếu lớp OPEN tạo hỏng (cùng một transaction)", async () => {
+    mockedRequirePermission.mockResolvedValue(teacherCtx as never);
+    prismaMock.course.create.mockResolvedValue({ id: "c-new", title: "Khóa mới" });
+    prismaMock.class.create.mockRejectedValue(new Error("db down"));
+
+    const res = await POST(makeReq({ title: "Khóa mới", excerpt: "x", slug: "khoa-moi" }));
+
+    // Lỗi đi qua handleApiError → 500, và openClassId không bao giờ được set.
+    expect(res.status).toBe(500);
+    expect(prismaMock.course.update).not.toHaveBeenCalled();
   });
 
   it("gates a PRIVATE course through the max_private_courses quota", async () => {

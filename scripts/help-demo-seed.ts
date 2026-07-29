@@ -284,9 +284,31 @@ async function seedEnrollmentsAndProgress(
   students: { id: string }[],
   lessons: { readingLesson: { id: string }; quizLesson: { id: string } },
 ) {
+  // Ghi danh phải thuộc một lớp (Enrollment.classId là NOT NULL). Không dùng
+  // được `@/lib/class-service` ở đây: nó là module "server-only" và hàm này
+  // nhận sẵn một PrismaClient của người gọi. Tự bảo đảm lớp OPEN tại chỗ.
+  const course = await prisma.course.findUniqueOrThrow({
+    where: { id: courseId },
+    select: { openClassId: true },
+  });
+  let openClassId = course.openClassId;
+  if (!openClassId) {
+    const created = await prisma.class.create({
+      data: { courseId, kind: "OPEN", status: "ACTIVE" },
+      select: { id: true },
+    });
+    await prisma.course.update({ where: { id: courseId }, data: { openClassId: created.id } });
+    openClassId = created.id;
+  }
+
   for (let i = 0; i < students.length; i++) {
     await prisma.enrollment.create({
-      data: { userId: students[i].id, courseId },
+      data: {
+        userId: students[i].id,
+        courseId,
+        classId: openClassId,
+        classJoinedAt: new Date(),
+      },
     });
     await prisma.lessonProgress.create({
       data: {

@@ -58,9 +58,19 @@ export async function POST(req: NextRequest) {
       await requireWithin(req, FEATURES.MAX_PRIVATE_COURSES, current);
     }
 
-    const created = await prisma.course.create({
-      data: { ...data, ownerId: ctx.user!.id },
-      select: COURSE_CARD_SELECT,
+    // Khóa và lớp OPEN của nó phải sinh ra CÙNG LÚC: một khóa không có lớp OPEN
+    // sẽ làm lần ghi danh tự do đầu tiên nổ vì không có classId hợp lệ.
+    const created = await prisma.$transaction(async (tx) => {
+      const course = await tx.course.create({
+        data: { ...data, ownerId: ctx.user!.id },
+        select: COURSE_CARD_SELECT,
+      });
+      const openClass = await tx.class.create({
+        data: { courseId: course.id, kind: "OPEN", status: "ACTIVE" },
+        select: { id: true },
+      });
+      await tx.course.update({ where: { id: course.id }, data: { openClassId: openClass.id } });
+      return course;
     });
     return jsonOk(created, 201);
   } catch (error) {
