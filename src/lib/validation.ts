@@ -1438,14 +1438,29 @@ export const adminResetProgressSchema = z.object({
 // ─── Subscription plans & features (admin console) ────────────────────────────
 const planKeyRe = /^[a-z0-9_]+$/;
 
+/**
+ * One purchasable term of a plan, written to PlanPrice — the rows /pricing,
+ * /upgrade and checkout all read (D-284; before that only MONTH was editable).
+ *
+ * `amount: null` deactivates that term (the plan stops selling it: /pricing hides
+ * the tab, checkout answers INVALID_PLAN) rather than deleting the row, so the
+ * previous price survives for order history. `savingPct: null` = derive the
+ * badge from the MONTH price; a number pins it (see resolveSavingPct).
+ */
+export const planPriceInputSchema = z.object({
+  amount: z.number().int().min(0).nullable(),
+  savingPct: z.number().int().min(0).max(99).nullable().optional(),
+  showSaving: z.boolean().optional(),
+});
+
 export const planCreateSchema = z.object({
   key: z.string().trim().regex(planKeyRe, "key: lowercase letters, digits, underscore"),
   name: z.string().trim().min(1, "name is required"),
   rank: z.number().int().min(0),
   description: z.string().trim().min(1).nullable().optional(),
-  // Monthly price written to PlanPrice (interval MONTH) — the row /pricing and
-  // checkout read. null deactivates the price (plan becomes free).
-  monthlyAmount: z.number().int().min(0).nullable().optional(),
+  // Prices keyed by term. An absent key leaves that term untouched, which is
+  // what makes PATCH partial per-term as well as per-field.
+  prices: z.partialRecord(z.enum(BILLING_INTERVALS), planPriceInputSchema).optional(),
   badge: z.string().trim().min(1).nullable().optional(),
   order: z.number().int().optional(),
   isActive: z.boolean().optional(),

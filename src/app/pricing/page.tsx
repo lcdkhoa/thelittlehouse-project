@@ -122,6 +122,10 @@ export default async function PricingPage({
           prices: p.prices.map((pr) => ({
             interval: pr.interval,
             amount: pr.amount,
+            // Saving badge, admin-controlled per term (D-284): null savingPct
+            // means "derive it from the monthly price".
+            savingPct: pr.savingPct,
+            showSaving: pr.showSaving,
           })),
         }))}
         features={features.map((f) => ({

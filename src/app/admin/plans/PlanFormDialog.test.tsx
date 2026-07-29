@@ -15,7 +15,9 @@ function plan(overrides: Partial<PlanData> = {}): PlanData {
     name: "Premium",
     rank: 1,
     description: "Full access",
-    monthlyAmount: 99000,
+    prices: [
+      { interval: "MONTH", amount: 99000, isActive: true, savingPct: null, showSaving: true },
+    ],
     badge: "Popular",
     order: 2,
     isActive: true,
@@ -74,16 +76,60 @@ describe("PlanFormDialog", () => {
     expect(screen.getByLabelText(/^key$/i)).toBeDisabled();
     expect(screen.getByLabelText(/^name$/i)).toHaveValue("Premium");
     expect(screen.getByLabelText(/^rank$/i)).toHaveValue(1);
-    expect(screen.getByLabelText(/monthly price/i)).toHaveValue(99000);
+    expect(screen.getByLabelText(/monthly — price/i)).toHaveValue(99000);
     expect(screen.getByLabelText(/^badge$/i)).toHaveValue("Popular");
     expect(screen.getByLabelText(/^description$/i)).toHaveValue("Full access");
     expect(screen.getByLabelText(/^order$/i)).toHaveValue(2);
     expect(screen.getByRole("switch", { name: /active/i })).toBeChecked();
   });
 
-  it("shows an empty price when monthlyAmount is null on edit", () => {
-    renderDialog({ initial: plan({ monthlyAmount: null }) });
-    expect(screen.getByLabelText(/monthly price/i)).toHaveValue(null);
+  it("offers a price box for every purchasable term (D-284)", () => {
+    renderDialog({ initial: plan() });
+    expect(screen.getByLabelText(/monthly — price/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/quarterly — price/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/yearly — price/i)).toBeInTheDocument();
+  });
+
+  it("shows a term the plan does not sell as an empty price", () => {
+    renderDialog({ initial: plan() });
+    expect(screen.getByLabelText(/quarterly — price/i)).toHaveValue(null);
+    expect(screen.getByLabelText(/yearly — price/i)).toHaveValue(null);
+  });
+
+  it("shows an empty price for a deactivated term and keeps its last price as a hint", () => {
+    renderDialog({
+      initial: plan({
+        prices: [
+          { interval: "MONTH", amount: 99000, isActive: false, savingPct: null, showSaving: true },
+        ],
+      }),
+    });
+    expect(screen.getByLabelText(/monthly — price/i)).toHaveValue(null);
+    expect(screen.getByText(/last price/i)).toBeInTheDocument();
+  });
+
+  it("derives the saving badge from the monthly price as the admin types", async () => {
+    const u = userEvent.setup();
+    renderDialog({ initial: plan() });
+
+    // 99.000 × 12 = 1.188.000; a 950.000 yearly price saves ~20%.
+    await u.type(screen.getByLabelText(/yearly — price/i), "950000");
+
+    // Exact match on purpose: the auto-mode hint ("Computed from the monthly
+    // price: −20%") also carries the number, so a regex matches two elements.
+    expect(screen.getByText("−20%")).toBeInTheDocument();
+  });
+
+  it("lets the admin pin the saving percent by hand instead", async () => {
+    const u = userEvent.setup();
+    renderDialog({ initial: plan() });
+
+    await u.type(screen.getByLabelText(/yearly — price/i), "950000");
+    await u.click(screen.getAllByRole("combobox")[0]);
+    await u.click(screen.getByRole("option", { name: "Manual" }));
+    await u.type(screen.getByLabelText(/saving %/i), "33");
+
+    expect(screen.getByText(/−33%/)).toBeInTheDocument();
   });
 
   it("POSTs a new plan with every editable field after onChange handlers run", async () => {
@@ -94,7 +140,8 @@ describe("PlanFormDialog", () => {
     await u.type(screen.getByLabelText(/^name$/i), "Ultra");
     await u.clear(screen.getByLabelText(/^rank$/i));
     await u.type(screen.getByLabelText(/^rank$/i), "3");
-    await u.type(screen.getByLabelText(/monthly price/i), "199000");
+    await u.type(screen.getByLabelText(/monthly — price/i), "199000");
+    await u.type(screen.getByLabelText(/yearly — price/i), "1910000");
     await u.type(screen.getByLabelText(/^badge$/i), "Best");
     await u.type(screen.getByLabelText(/^description$/i), "All features");
     await u.clear(screen.getByLabelText(/^order$/i));
@@ -118,7 +165,11 @@ describe("PlanFormDialog", () => {
         key: "ultra",
         name: "Ultra",
         rank: 3,
-        monthlyAmount: 199000,
+        prices: {
+          MONTH: { amount: 199000 },
+          QUARTER: { amount: null, showSaving: true, savingPct: null },
+          YEAR: { amount: 1910000, showSaving: true, savingPct: null },
+        },
         badge: "Best",
         description: "All features",
         order: 5,
@@ -136,7 +187,7 @@ describe("PlanFormDialog", () => {
 
     await u.clear(screen.getByLabelText(/^badge$/i));
     await u.clear(screen.getByLabelText(/^description$/i));
-    await u.clear(screen.getByLabelText(/monthly price/i));
+    await u.clear(screen.getByLabelText(/monthly — price/i));
     await u.click(screen.getByRole("button", { name: "Save" }));
 
     await waitFor(() => {
@@ -148,7 +199,11 @@ describe("PlanFormDialog", () => {
       expect(JSON.parse(call![1].body)).toEqual({
         name: "Premium",
         rank: 1,
-        monthlyAmount: null,
+        prices: {
+          MONTH: { amount: null },
+          QUARTER: { amount: null, showSaving: true, savingPct: null },
+          YEAR: { amount: null, showSaving: true, savingPct: null },
+        },
         badge: null,
         description: null,
         order: 2,
@@ -196,9 +251,7 @@ describe("PlanFormDialog", () => {
     expect(screen.getByLabelText(/^name$/i)).toHaveValue("Premium");
 
     rerender(
-      withSnackbar(
-        <PlanFormDialog open initial={null} onClose={vi.fn()} onSaved={vi.fn()} />,
-      ),
+      withSnackbar(<PlanFormDialog open initial={null} onClose={vi.fn()} onSaved={vi.fn()} />),
     );
 
     expect(await screen.findByText("Add plan")).toBeInTheDocument();

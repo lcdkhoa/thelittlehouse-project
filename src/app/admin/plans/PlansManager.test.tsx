@@ -22,7 +22,7 @@ function plan(overrides: Partial<PlanData> = {}): PlanData {
     name: "Free",
     rank: 0,
     description: null,
-    monthlyAmount: null,
+    prices: [],
     badge: null,
     order: 0,
     isActive: true,
@@ -236,11 +236,50 @@ describe("PlansManager", () => {
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("renders the plan's real monthly price (not the free label) when monthlyAmount is set", () => {
-    renderPanel({ plans: [plan({ monthlyAmount: 99000 })] });
+  it("renders the plan's real price (not the free label) when a term is sold", () => {
+    renderPanel({
+      plans: [
+        plan({
+          prices: [
+            { interval: "MONTH", amount: 99000, isActive: true, savingPct: null, showSaving: true },
+          ],
+        }),
+      ],
+    });
     const rows = screen.getAllByRole("row");
     const priceCell = within(rows[1]).getAllByRole("cell")[2];
     expect(priceCell).toHaveTextContent(/99[.,]?000/);
+  });
+
+  it("lists every term the plan sells, and hides the ones it does not (D-284)", () => {
+    renderPanel({
+      plans: [
+        plan({
+          prices: [
+            { interval: "MONTH", amount: 99000, isActive: true, savingPct: null, showSaving: true },
+            {
+              interval: "QUARTER",
+              amount: 267000,
+              isActive: true,
+              savingPct: null,
+              showSaving: true,
+            },
+            // Deactivated: the plan stopped selling the yearly term.
+            {
+              interval: "YEAR",
+              amount: 950000,
+              isActive: false,
+              savingPct: null,
+              showSaving: true,
+            },
+          ],
+        }),
+      ],
+    });
+    const priceCell = within(screen.getAllByRole("row")[1]).getAllByRole("cell")[2];
+    expect(priceCell).toHaveTextContent(/99[.,]?000/);
+    expect(priceCell).toHaveTextContent(/267[.,]?000/);
+    expect(priceCell).not.toHaveTextContent(/950[.,]?000/);
   });
 
   it("shows an Inactive chip for a plan that is not active", () => {

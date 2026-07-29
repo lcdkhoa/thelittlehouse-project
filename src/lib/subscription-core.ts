@@ -15,6 +15,42 @@ export const DAY_MS = 86_400_000;
  */
 export const TERM_DAYS: Record<string, number> = { MONTH: 30, QUARTER: 90, YEAR: 365 };
 
+/**
+ * Whole months billed up-front per term — the basis for the per-month equivalent
+ * and the "save X%" badge on /pricing. Deliberately NOT derived from TERM_DAYS:
+ * a YEAR grants 365 days but is priced as 12 canonical 30-day months, so the two
+ * tables disagree on purpose. A new purchasable interval needs a row here too.
+ */
+export const TERM_MONTHS: Record<string, number> = { MONTH: 1, QUARTER: 3, YEAR: 12 };
+
+/**
+ * Headline saving of a term vs paying month by month, in whole percent, FLOORED
+ * so the badge never overstates the discount. 0 means "nothing to advertise" —
+ * a one-month term, a missing/free monthly price, or a term that is not actually
+ * cheaper than 12 × monthly (the caller hides the badge rather than showing −0%).
+ */
+export function autoSavingPct(monthly: number, termAmount: number, interval: string): number {
+  const months = TERM_MONTHS[interval] ?? 0;
+  if (months <= 1 || monthly <= 0 || termAmount <= 0) return 0;
+  const full = monthly * months;
+  if (termAmount >= full) return 0;
+  return Math.floor(((full - termAmount) / full) * 100);
+}
+
+/**
+ * The percent actually shown for a term: an admin-pinned `savingPct` wins over
+ * the arithmetic, `showSaving: false` silences the badge entirely, and a null
+ * `savingPct` falls back to `autoSavingPct`. Returns 0 when no badge should show.
+ */
+export function resolveSavingPct(
+  price: { interval: string; amount: number; savingPct: number | null; showSaving: boolean },
+  monthly: number,
+): number {
+  if (!price.showSaving) return 0;
+  if (price.savingPct != null) return Math.min(99, Math.max(0, price.savingPct));
+  return autoSavingPct(monthly, price.amount, price.interval);
+}
+
 export interface GrantInput {
   now: Date;
   currentTier: string; // effective tier (caller passes free if expired)

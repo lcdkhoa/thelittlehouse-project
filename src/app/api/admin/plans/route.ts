@@ -3,6 +3,7 @@ import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { logAdminAction } from "@/lib/admin-audit";
 import { invalidateEntitlements } from "@/lib/entitlements";
+import { applyPlanPrices } from "@/lib/plan-prices";
 import { prisma } from "@/lib/prisma";
 import { planCreateSchema } from "@/lib/validation";
 
@@ -22,14 +23,10 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const admin = await requireAdmin(req);
-    const { monthlyAmount, ...data } = planCreateSchema.parse(await req.json());
+    const { prices, ...data } = planCreateSchema.parse(await req.json());
     const plan = await prisma.$transaction(async (tx) => {
       const created = await tx.plan.create({ data });
-      if (monthlyAmount != null) {
-        await tx.planPrice.create({
-          data: { planId: created.id, interval: "MONTH", amount: monthlyAmount },
-        });
-      }
+      await applyPlanPrices(tx, created.id, prices);
       return created;
     });
     invalidateEntitlements();

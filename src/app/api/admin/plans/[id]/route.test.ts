@@ -48,7 +48,10 @@ describe("PATCH /api/admin/plans/[id]", () => {
     prismaMock.plan.update.mockResolvedValue({ id: "p1", key: "premium" });
     prismaMock.planPrice.upsert.mockResolvedValue({});
 
-    const res = await PATCH(makeReq({ name: "Premium+", monthlyAmount: 120000 }), params);
+    const res = await PATCH(
+      makeReq({ name: "Premium+", prices: { MONTH: { amount: 120000 } } }),
+      params,
+    );
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -57,16 +60,55 @@ describe("PATCH /api/admin/plans/[id]", () => {
     expect(mockedInvalidate).toHaveBeenCalledOnce();
   });
 
-  it("deactivates the price when monthlyAmount is null", async () => {
+  it("upserts the quarterly and yearly prices with their saving badge (D-284)", async () => {
+    prismaMock.plan.update.mockResolvedValue({ id: "p1", key: "premium" });
+    prismaMock.planPrice.upsert.mockResolvedValue({});
+
+    const res = await PATCH(
+      makeReq({
+        prices: {
+          QUARTER: { amount: 483000, savingPct: null, showSaving: true },
+          YEAR: { amount: 1718000, savingPct: 25, showSaving: true },
+        },
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.planPrice.upsert).toHaveBeenCalledTimes(2);
+    expect(prismaMock.planPrice.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { planId_interval: { planId: "p1", interval: "YEAR" } },
+        update: { amount: 1718000, isActive: true, savingPct: 25, showSaving: true },
+      }),
+    );
+  });
+
+  it("stops selling a term when its amount is null", async () => {
     prismaMock.plan.update.mockResolvedValue({ id: "p1", key: "free" });
     prismaMock.planPrice.updateMany.mockResolvedValue({ count: 1 });
 
-    const res = await PATCH(makeReq({ monthlyAmount: null }), params);
+    const res = await PATCH(makeReq({ prices: { MONTH: { amount: null } } }), params);
     expect(res.status).toBe(200);
     expect(prismaMock.planPrice.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ data: { isActive: false } }),
     );
     expect(prismaMock.planPrice.upsert).not.toHaveBeenCalled();
+  });
+
+  it("leaves a term untouched when the payload omits it", async () => {
+    prismaMock.plan.update.mockResolvedValue({ id: "p1", key: "premium" });
+    prismaMock.planPrice.upsert.mockResolvedValue({});
+
+    await PATCH(makeReq({ prices: { QUARTER: { amount: 483000 } } }), params);
+
+    expect(prismaMock.planPrice.upsert).toHaveBeenCalledOnce();
+    expect(prismaMock.planPrice.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { planId_interval: { planId: "p1", interval: "QUARTER" } },
+      }),
+    );
+    expect(prismaMock.planPrice.updateMany).not.toHaveBeenCalled();
   });
 
   it("maps a 403 from requireAdmin", async () => {

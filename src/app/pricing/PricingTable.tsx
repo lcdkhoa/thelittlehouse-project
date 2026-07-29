@@ -23,16 +23,11 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { tokens } from "@/styles/color";
 import { formatVnd } from "@/utils/format";
 import CampaignBadge from "@/components/CampaignBadge";
+import { resolveSavingPct, TERM_MONTHS } from "@/lib/subscription-core";
 import { BILLING_INTERVALS } from "@/lib/validation";
 import type { PricingPromo } from "./page";
 
 type BillingInterval = (typeof BILLING_INTERVALS)[number];
-
-/** Months billed up-front per term — used to show the per-month equivalent. */
-const MONTHS_IN_TERM: Record<BillingInterval, number> = { MONTH: 1, QUARTER: 3, YEAR: 12 };
-
-/** Headline saving vs paying monthly. Display only; real prices come from the DB. */
-const SAVING_PCT: Record<BillingInterval, number> = { MONTH: 0, QUARTER: 10, YEAR: 20 };
 
 interface PlanCol {
   id: string;
@@ -41,7 +36,12 @@ interface PlanCol {
   rank: number;
   badge: string | null;
   description: string | null;
-  prices: { interval: string; amount: number }[];
+  prices: {
+    interval: string;
+    amount: number;
+    savingPct: number | null;
+    showSaving: boolean;
+  }[];
 }
 interface FeatureRow {
   id: string;
@@ -85,6 +85,27 @@ export default function PricingTable({
     plans.some((p) => p.prices.some((pr) => pr.interval === iv && pr.amount > 0)),
   );
 
+  /** Saving badge for one plan+term, as the admin configured it (D-284). */
+  function savingFor(p: PlanCol, iv: string): number {
+    const price = p.prices.find((pr) => pr.interval === iv);
+    if (!price || price.amount <= 0) return 0;
+    const monthly = p.prices.find((pr) => pr.interval === "MONTH")?.amount ?? 0;
+    return resolveSavingPct(price, monthly);
+  }
+
+  // The term switch carries ONE badge for a set of plans that may each save a
+  // different amount, so it advertises the best one — and says "up to" whenever
+  // the plans disagree, rather than promising every plan that number.
+  function termSaving(iv: string): { pct: number; upTo: boolean } {
+    const pcts = plans.map((p) => savingFor(p, iv)).filter((n) => n > 0);
+    if (pcts.length === 0) return { pct: 0, upTo: false };
+    const max = Math.max(...pcts);
+    const sellers = plans.filter(
+      (p) => (p.prices.find((pr) => pr.interval === iv)?.amount ?? 0) > 0,
+    ).length;
+    return { pct: max, upTo: pcts.length !== sellers || new Set(pcts).size > 1 };
+  }
+
   return (
     <Box sx={{ width: "100%", mx: "auto" }}>
       {availableIntervals.length > 1 && (
@@ -104,20 +125,27 @@ export default function PricingTable({
               },
             }}
           >
-            {availableIntervals.map((iv) => (
-              <ToggleButton key={iv} value={iv} aria-label={t(`pricing.interval.${iv}`)}>
-                {t(`pricing.interval.${iv}`)}
-                {SAVING_PCT[iv] > 0 && (
-                  <Chip
-                    component="span"
-                    size="small"
-                    label={`−${SAVING_PCT[iv]}%`}
-                    color="success"
-                    sx={{ ml: 1, height: 20, fontWeight: 700, pointerEvents: "none" }}
-                  />
-                )}
-              </ToggleButton>
-            ))}
+            {availableIntervals.map((iv) => {
+              const saving = termSaving(iv);
+              return (
+                <ToggleButton key={iv} value={iv} aria-label={t(`pricing.interval.${iv}`)}>
+                  {t(`pricing.interval.${iv}`)}
+                  {saving.pct > 0 && (
+                    <Chip
+                      component="span"
+                      size="small"
+                      label={
+                        saving.upTo
+                          ? t("pricing.saveUpTo", { pct: String(saving.pct) })
+                          : `−${saving.pct}%`
+                      }
+                      color="success"
+                      sx={{ ml: 1, height: 20, fontWeight: 700, pointerEvents: "none" }}
+                    />
+                  )}
+                </ToggleButton>
+              );
+            })}
           </ToggleButtonGroup>
         </Box>
       )}
@@ -272,13 +300,26 @@ export default function PricingTable({
                       {/* Per-month equivalent — the comparable number across
                           terms. Rounded, so it is labelled "≈". */}
                       {interval !== "MONTH" && (
-                        <Typography variant="caption" sx={{ color: "text.secondary" }}>
-                          {t("pricing.perMonthEquivalent", {
-                            amount: Math.round(
-                              (promo ? promo.finalAmount : termPrice) / MONTHS_IN_TERM[interval],
-                            ).toLocaleString(bcp47),
-                          })}
-                        </Typography>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                          <Typography variant="caption" sx={{ color: "text.secondary" }}>
+                            {t("pricing.perMonthEquivalent", {
+                              amount: Math.round(
+                                (promo ? promo.finalAmount : termPrice) /
+                                  (TERM_MONTHS[interval] || 1),
+                              ).toLocaleString(bcp47),
+                            })}
+                          </Typography>
+                          {/* This plan's own saving — the term switch can only
+                              show one number for the whole catalog (D-284). */}
+                          {savingFor(p, interval) > 0 && (
+                            <Chip
+                              size="small"
+                              label={`−${savingFor(p, interval)}%`}
+                              color="success"
+                              sx={{ height: 20, fontWeight: 700, pointerEvents: "none" }}
+                            />
+                          )}
+                        </Box>
                       )}
                       {promo && (
                         <CampaignBadge

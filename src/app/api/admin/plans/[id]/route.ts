@@ -3,6 +3,7 @@ import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requireAdmin } from "@/lib/auth";
 import { logAdminAction } from "@/lib/admin-audit";
 import { invalidateEntitlements } from "@/lib/entitlements";
+import { applyPlanPrices } from "@/lib/plan-prices";
 import { prisma } from "@/lib/prisma";
 import { planUpdateSchema } from "@/lib/validation";
 
@@ -15,23 +16,12 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
-    const { monthlyAmount, ...data } = planUpdateSchema.parse(await req.json());
+    const { prices, ...data } = planUpdateSchema.parse(await req.json());
     const plan = await prisma.$transaction(async (tx) => {
       const updated = await tx.plan.update({ where: { id }, data });
-      // monthlyAmount lives in PlanPrice (the row /pricing + checkout read):
-      // undefined = untouched, null = deactivate (free), number = upsert.
-      if (monthlyAmount === null) {
-        await tx.planPrice.updateMany({
-          where: { planId: id, interval: "MONTH" },
-          data: { isActive: false },
-        });
-      } else if (monthlyAmount !== undefined) {
-        await tx.planPrice.upsert({
-          where: { planId_interval: { planId: id, interval: "MONTH" } },
-          create: { planId: id, interval: "MONTH", amount: monthlyAmount },
-          update: { amount: monthlyAmount, isActive: true },
-        });
-      }
+      // Prices live in PlanPrice (the rows /pricing + checkout read), one row per
+      // term: an omitted term is untouched, `amount: null` stops selling it.
+      await applyPlanPrices(tx, id, prices);
       return updated;
     });
     invalidateEntitlements();
@@ -41,7 +31,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
       resource: "plan",
       targetId: plan.id,
       targetLabel: plan.key,
-      detail: { plan: plan.key, changed: { ...data, monthlyAmount } },
+      detail: { plan: plan.key, changed: { ...data, prices } },
     });
     return jsonOk(plan);
   } catch (error) {

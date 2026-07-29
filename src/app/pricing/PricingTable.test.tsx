@@ -24,7 +24,7 @@ const plans = [
     rank: 1,
     badge: "Popular",
     description: "For power users",
-    prices: [{ interval: "MONTH", amount: 99000 }],
+    prices: [{ interval: "MONTH", amount: 99000, savingPct: null, showSaving: true }],
   },
   {
     id: "p-ultra",
@@ -33,7 +33,7 @@ const plans = [
     rank: 2,
     badge: null,
     description: "Everything",
-    prices: [{ interval: "MONTH", amount: 199000 }],
+    prices: [{ interval: "MONTH", amount: 199000, savingPct: null, showSaving: true }],
   },
 ];
 
