@@ -38,6 +38,9 @@ vi.mock("@/lib/usage-metering", () => ({
   countActiveStudents: vi.fn(async () => 0),
   claimActiveStudentWarning: vi.fn(async () => null),
 }));
+// Lớp OPEN của khóa (epic Class/Cohort pha 1). Mọi ghi danh tự do phải mang
+// classId của nó — cột này NOT NULL sau migration contract.
+vi.mock("@/lib/class-service", () => ({ getOrCreateOpenClass: vi.fn(async () => "cls-open") }));
 
 import { DELETE, POST } from "./route";
 import { AuthError, assertLearner, requireAuth, requirePermission } from "@/lib/auth";
@@ -46,6 +49,7 @@ import { getLimitForTier } from "@/lib/entitlements";
 import { isCourseComplete } from "@/lib/cert-service";
 import { createTransactionalNotification } from "@/lib/notifications";
 import { claimActiveStudentWarning, countActiveStudents } from "@/lib/usage-metering";
+import { getOrCreateOpenClass } from "@/lib/class-service";
 import { effectiveTier } from "@/lib/subscription-core";
 import { FEATURES } from "@/configs/features";
 
@@ -129,6 +133,88 @@ describe("POST /api/courses/[id]/enroll", () => {
     expect(prismaMock.enrollment.upsert).toHaveBeenCalledOnce();
     expect(mockedGetLimitForTier).not.toHaveBeenCalled();
     expect(mockedCountActive).not.toHaveBeenCalled();
+  });
+
+  it("gán học viên tự do vào lớp OPEN của khóa (student, đường có trần sĩ số)", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue(null);
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-owner",
+      owner: { tier: "free", tierExpiresAt: null },
+    });
+    mockedGetLimitForTier.mockResolvedValue(50);
+    prismaMock.enrollment.count.mockResolvedValue(0);
+    prismaMock.enrollment.create.mockResolvedValue({ id: "e1", courseId: "c1" });
+
+    await POST(makeReq(), params);
+
+    expect(prismaMock.enrollment.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ classId: "cls-open", classJoinedAt: expect.any(Date) }),
+      }),
+    );
+  });
+
+  it("gán lớp OPEN cả trên đường upsert (owner / admin / ghi danh lại)", async () => {
+    const owner = { id: "u-owner", role: "teacher", email: "o@x.com" };
+    mockedRequireAuth.mockResolvedValue(owner as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: true } as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue(null);
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-owner",
+      owner: { tier: "free", tierExpiresAt: null },
+    });
+    prismaMock.enrollment.upsert.mockResolvedValue({ id: "e2", courseId: "c1" });
+
+    await POST(makeReq(), params);
+
+    expect(prismaMock.enrollment.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ classId: "cls-open", classJoinedAt: expect.any(Date) }),
+      }),
+    );
+  });
+
+  it("ghi danh lại KHÔNG đá học viên ra khỏi lớp đang học (update rỗng)", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e-cu" }); // đã ghi danh
+    prismaMock.enrollment.upsert.mockResolvedValue({ id: "e-cu", courseId: "c1" });
+
+    await POST(makeReq(), params);
+
+    expect(prismaMock.enrollment.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: {} }),
+    );
+  });
+
+  it("giải quyết lớp OPEN TRƯỚC khi vào transaction Serializable", async () => {
+    // getOrCreateOpenClass tự mở transaction; gọi lồng bên trong sẽ không chạy.
+    mockedRequireAuth.mockResolvedValue(student as never);
+    mockedGetAccess.mockResolvedValue({ canView: true, isOwnerOrAdmin: false } as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue(null);
+    prismaMock.course.findUnique.mockResolvedValue({
+      ownerId: "u-owner",
+      owner: { tier: "free", tierExpiresAt: null },
+    });
+    mockedGetLimitForTier.mockResolvedValue(50);
+    prismaMock.enrollment.count.mockResolvedValue(0);
+
+    const order: string[] = [];
+    vi.mocked(getOrCreateOpenClass).mockImplementationOnce(async () => {
+      order.push("open-class");
+      return "cls-open";
+    });
+    prismaMock.$transaction.mockImplementationOnce(async (fn: (c: unknown) => unknown) => {
+      order.push("txn");
+      return fn(prismaMock);
+    });
+    prismaMock.enrollment.create.mockResolvedValue({ id: "e1", courseId: "c1" });
+
+    await POST(makeReq(), params);
+
+    expect(order).toEqual(["open-class", "txn"]);
   });
 
   it("returns 404 when the viewer cannot see the course", async () => {
