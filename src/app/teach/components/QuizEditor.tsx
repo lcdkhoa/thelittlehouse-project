@@ -16,12 +16,12 @@ import {
   Paper,
   Radio,
   Stack,
-  Switch,
   Tooltip,
   Typography,
 } from "@mui/material";
 import MathText, { hasMath } from "@/components/BlockEditor/render/MathText";
 import ModernButton from "@/components/ModernButton";
+import ModernToggle from "@/components/ModernToggle";
 import {
   UploadIcon,
   PlusIcon,
@@ -970,15 +970,11 @@ function FillBlankFields({
           bgcolor: "primary.50",
         }}
       >
-        <FormControlLabel
-          sx={{ mr: 0.5 }}
-          control={
-            <Switch
-              size="small"
-              checked={q.blankPartial}
-              onChange={(e) => updateQuestion(qi, { blankPartial: e.target.checked })}
-            />
-          }
+        <ModernToggle
+          size="small"
+          labelSx={{ mr: 0.5 }}
+          checked={q.blankPartial}
+          onChange={(e) => updateQuestion(qi, { blankPartial: e.target.checked })}
           label={
             <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
               {t("teach.quiz.blankPartial")}
@@ -1573,15 +1569,11 @@ function MatchingFields({
             bgcolor: "primary.50",
           }}
         >
-          <FormControlLabel
-            sx={{ mr: 0.5 }}
-            control={
-              <Switch
-                size="small"
-                checked={q.matchPartial}
-                onChange={(e) => updateQuestion(qi, { matchPartial: e.target.checked })}
-              />
-            }
+          <ModernToggle
+            size="small"
+            labelSx={{ mr: 0.5 }}
+            checked={q.matchPartial}
+            onChange={(e) => updateQuestion(qi, { matchPartial: e.target.checked })}
             label={
               <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
                 {t("teach.quiz.matchPartial")}
@@ -1801,15 +1793,11 @@ function ClassificationFields({
           bgcolor: "primary.50",
         }}
       >
-        <FormControlLabel
-          sx={{ mr: 0.5 }}
-          control={
-            <Switch
-              size="small"
-              checked={c.partialCredit}
-              onChange={(e) => setC({ partialCredit: e.target.checked })}
-            />
-          }
+        <ModernToggle
+          size="small"
+          labelSx={{ mr: 0.5 }}
+          checked={c.partialCredit}
+          onChange={(e) => setC({ partialCredit: e.target.checked })}
           label={
             <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
               {t("teach.quiz.classification.partialCredit")}
@@ -1943,15 +1931,11 @@ function OrderingFields({
           bgcolor: "primary.50",
         }}
       >
-        <FormControlLabel
-          sx={{ mr: 0.5 }}
-          control={
-            <Switch
-              size="small"
-              checked={o.partialCredit}
-              onChange={(e) => setO({ partialCredit: e.target.checked })}
-            />
-          }
+        <ModernToggle
+          size="small"
+          labelSx={{ mr: 0.5 }}
+          checked={o.partialCredit}
+          onChange={(e) => setO({ partialCredit: e.target.checked })}
           label={
             <Typography variant="body2" sx={{ fontWeight: 600, color: "primary.dark" }}>
               {t("teach.quiz.ordering.partialCredit")}
@@ -3273,10 +3257,11 @@ function QuizEditor({
       {/* Master switch: opt in/out of in-video questions to declutter the UI. */}
       {videoMode ? (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-          <FormControlLabel
-            control={<Switch checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />}
+          <ModernToggle
+            checked={enabled}
+            onChange={(e) => setEnabled(e.target.checked)}
             label={t("teach.quiz.useQuiz")}
-            sx={{ mr: 0 }}
+            labelSx={{ mr: 0 }}
           />
           <ModernHelpTooltip
             title={t("teach.quiz.useQuizHintOff")}
@@ -3461,24 +3446,16 @@ function QuizEditor({
                     />
                   </Stack>
                 </Box>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={shuffleQuestions}
-                      disabled={!canRandomPool}
-                      onChange={(e) => setShuffleQuestions(e.target.checked)}
-                    />
-                  }
+                <ModernToggle
+                  checked={shuffleQuestions}
+                  disabled={!canRandomPool}
+                  onChange={(e) => setShuffleQuestions(e.target.checked)}
                   label={t("teach.quiz.exam.shuffleQuestions")}
                 />
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={shuffleOptions}
-                      disabled={!canRandomPool}
-                      onChange={(e) => setShuffleOptions(e.target.checked)}
-                    />
-                  }
+                <ModernToggle
+                  checked={shuffleOptions}
+                  disabled={!canRandomPool}
+                  onChange={(e) => setShuffleOptions(e.target.checked)}
                   label={t("teach.quiz.exam.shuffleOptions")}
                 />
                 {!canRandomPool ? (
@@ -3497,12 +3474,11 @@ function QuizEditor({
 
           {videoMode ? (
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-              <FormControlLabel
-                control={
-                  <Switch checked={required} onChange={(e) => setRequired(e.target.checked)} />
-                }
+              <ModernToggle
+                checked={required}
+                onChange={(e) => setRequired(e.target.checked)}
                 label={t("teach.quiz.requiredToPass")}
-                sx={{ mr: 0 }}
+                labelSx={{ mr: 0 }}
               />
               <ModernHelpTooltip
                 title={required ? t("teach.quiz.requiredHint") : t("teach.quiz.optionalHint")}

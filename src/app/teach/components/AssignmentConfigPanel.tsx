@@ -4,11 +4,9 @@ import {
   Box,
   Collapse,
   Divider,
-  FormControlLabel,
   IconButton,
   Paper,
   Stack,
-  Switch,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -28,6 +26,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
 import { FieldLabel } from "@/components/ModernFormDrawer";
 import ModernTextField from "@/components/ModernTextField";
+import ModernToggle from "@/components/ModernToggle";
 import { FEATURES } from "@/configs/features";
 import { useEntitlements, useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
@@ -309,13 +308,9 @@ export default function AssignmentConfigPanel({
           </Box>
         </Stack>
 
-        <FormControlLabel
-          control={
-            <Switch
-              checked={cfg.allowLate}
-              onChange={(e) => patch({ allowLate: e.target.checked })}
-            />
-          }
+        <ModernToggle
+          checked={cfg.allowLate}
+          onChange={(e) => patch({ allowLate: e.target.checked })}
           label={t("teach.assignment.allowLate")}
         />
 
@@ -614,20 +609,16 @@ export default function AssignmentConfigPanel({
             <Stack direction="row" sx={{ alignItems: "center", gap: 1, mb: 0.5 }}>
               <Typography variant="subtitle2">{t("teach.assignment.rubric")}</Typography>
               {canRubric ? (
-                <FormControlLabel
-                  sx={{ ml: 1 }}
-                  control={
-                    <Switch
-                      size="small"
-                      checked={!!cfg.rubric}
-                      onChange={(e) =>
-                        patch({
-                          rubric: e.target.checked
-                            ? { criteria: [{ title: "", maxPoints: cfg.maxPoints }] }
-                            : null,
-                        })
-                      }
-                    />
+                <ModernToggle
+                  size="small"
+                  labelSx={{ ml: 1 }}
+                  checked={!!cfg.rubric}
+                  onChange={(e) =>
+                    patch({
+                      rubric: e.target.checked
+                        ? { criteria: [{ title: "", maxPoints: cfg.maxPoints }] }
+                        : null,
+                    })
                   }
                   label={t("teach.assignment.enableRubric")}
                 />

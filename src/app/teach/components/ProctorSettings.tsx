@@ -2,22 +2,14 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  CircularProgress,
-  Divider,
-  FormControlLabel,
-  Paper,
-  Stack,
-  Switch,
-  TextField,
-  Typography,
-} from "@mui/material";
+import { CircularProgress, Divider, Paper, Stack, TextField, Typography } from "@mui/material";
 import { FEATURES } from "@/configs/features";
 import { useFeature } from "@/contexts/EntitlementContext";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
+import ModernToggle from "@/components/ModernToggle";
 import { LockIcon } from "@/components/icons";
 
 interface ProctorConfig {
@@ -147,10 +139,9 @@ export default function ProctorSettings({ courseId }: { courseId: string }) {
         {/* The teacher must not be sold a false sense of security. */}
         <ModernAlert severity="info">{t("proctor.limits")}</ModernAlert>
 
-        <FormControlLabel
-          control={
-            <Switch checked={cfg.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
-          }
+        <ModernToggle
+          checked={cfg.enabled}
+          onChange={(e) => patch({ enabled: e.target.checked })}
           label={t("proctor.enable")}
         />
 

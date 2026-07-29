@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  Box,
-  Divider,
-  FormControlLabel,
-  IconButton,
-  MenuItem,
-  Stack,
-  Switch,
-  Typography,
-} from "@mui/material";
+import { Box, Divider, IconButton, MenuItem, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import ChartInteractive from "@/components/quiz/ChartInteractive";
 import GroupCard from "@/components/GroupCard";
@@ -18,6 +9,7 @@ import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernHelpTooltip from "@/components/ModernHelpTooltip";
 import ModernTextField from "@/components/ModernTextField";
+import ModernToggle from "@/components/ModernToggle";
 import { PlusIcon, TrashIcon } from "@/components/icons";
 import { CHART_KINDS, type ChartData, type ChartKind } from "@/lib/chart-question";
 
@@ -456,24 +448,16 @@ export default function ChartQuestionFields({
           sx={{ alignItems: { sm: "center" }, flexWrap: "wrap" }}
         >
           <Typography variant="caption">{t("teach.quiz.chart.tasksLabel")}</Typography>
-          <FormControlLabel
-            control={
-              <Switch
-                size="small"
-                checked={chart.tasks.values}
-                onChange={(e) => patch({ tasks: { ...chart.tasks, values: e.target.checked } })}
-              />
-            }
+          <ModernToggle
+            size="small"
+            checked={chart.tasks.values}
+            onChange={(e) => patch({ tasks: { ...chart.tasks, values: e.target.checked } })}
             label={t("teach.quiz.chart.taskValues")}
           />
-          <FormControlLabel
-            control={
-              <Switch
-                size="small"
-                checked={chart.tasks.labels}
-                onChange={(e) => patch({ tasks: { ...chart.tasks, labels: e.target.checked } })}
-              />
-            }
+          <ModernToggle
+            size="small"
+            checked={chart.tasks.labels}
+            onChange={(e) => patch({ tasks: { ...chart.tasks, labels: e.target.checked } })}
             label={t("teach.quiz.chart.taskLabels")}
           />
         </Stack>
@@ -500,14 +484,10 @@ export default function ChartQuestionFields({
               ariaLabel={t("teach.quiz.chart.tolerance")}
             />
           </Stack>
-          <FormControlLabel
-            control={
-              <Switch
-                size="small"
-                checked={chart.partialCredit}
-                onChange={(e) => patch({ partialCredit: e.target.checked })}
-              />
-            }
+          <ModernToggle
+            size="small"
+            checked={chart.partialCredit}
+            onChange={(e) => patch({ partialCredit: e.target.checked })}
             label={
               <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
                 {t("teach.quiz.chart.partialCredit")}
