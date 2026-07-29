@@ -498,6 +498,11 @@ model Course {
   owner          User?                 @relation(fields: [ownerId], references: [id], onDelete: SetNull)
   modules        Module[]
   enrollments    Enrollment[]
+  classes        Class[]               @relation("CourseClasses")
+  // Lớp "học tự do" của khóa. @unique là ràng buộc DB đảm bảo mỗi khóa có tối đa
+  // một lớp OPEN, đồng thời là con trỏ tra cứu thẳng (không phải quét kind).
+  openClassId    String?               @unique
+  openClass      Class?                @relation("CourseOpenClass", fields: [openClassId], references: [id], onDelete: SetNull)
   invites        CourseInvite[]
   settings       CourseSetting[]
   certConfig     CourseCertConfig?
@@ -1094,19 +1099,81 @@ model Submission {
   @@schema("littlehouse")
 }
 
+/// Một LỚP của một giáo trình (Course). Mỗi khóa luôn có đúng một lớp OPEN
+/// (học tự do, không tốn ghế, sinh tự động) và 0..n lớp MANAGED do giáo viên
+/// tạo. Xem docs/superpowers/specs/2026-07-29-class-cohort-management-design.md
+model Class {
+  id            String         @id @default(cuid())
+  courseId      String
+  course        Course         @relation("CourseClasses", fields: [courseId], references: [id], onDelete: Cascade)
+  kind          ClassKind      @default(MANAGED)
+  status        ClassStatus    @default(ACTIVE)
+  // null = lớp OPEN. UI render nhãn i18n cho lớp OPEN, không lưu chuỗi vào DB
+  // (luật i18n của dự án: mọi chữ người dùng thấy phải có vi + en).
+  title         String?
+  note          String?
+  // null cho lớp OPEN. Bắt buộc (chặn ở zod, pha 3) khi anchor = CLASS_START
+  // và khóa có module lịch tương đối.
+  startsAt      DateTime?
+  endsAt        DateTime?
+  anchor        ScheduleAnchor @default(CLASS_START)
+  createdById   String?
+  enrollments   Enrollment[]
+  // Mặt còn lại của Course.openClassId — cột @unique bên Course là thứ đảm bảo
+  // "đúng một lớp OPEN mỗi khóa" ở mức DB.
+  openForCourse Course?        @relation("CourseOpenClass")
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  @@index([courseId, status])
+  @@map("classes")
+  @@schema("littlehouse")
+}
+
+/// Lịch sử tham gia lớp (append-only). CỐ Ý KHÔNG có quan hệ FK — cùng lý do
+/// với AdminAuditLog: xoá lớp/người dùng không được phép xoá lịch sử tính tiền,
+/// nếu không "xoá lớp cũ" thành đường lách bộ đếm lượt cộng dồn.
+/// Roster và sổ điểm LUÔN đọc bảng này, không đọc Enrollment.classId — vì sau
+/// khi kết thúc lớp học viên đã chuyển sang lớp OPEN.
+model ClassMembership {
+  id       String    @id @default(cuid())
+  classId  String
+  courseId String
+  // Snapshot chủ khóa lúc tham gia. Nullable vì Course.ownerId là onDelete: SetNull.
+  ownerId  String?
+  userId   String
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime?
+
+  @@index([classId, userId])
+  @@index([ownerId, joinedAt])
+  @@map("class_memberships")
+  @@schema("littlehouse")
+}
+
 model Enrollment {
-  id           String   @id @default(cuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  courseId     String
-  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId      String
+  course        Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  // Lớp hiện tại của ghi danh này. Nullable ở PR1 (expand) — PR3 (contract) mới
+  // SET NOT NULL sau khi backfill xong. Tên trường quan hệ là `class`: Prisma
+  // chấp nhận (đã kiểm bằng `prisma generate`), truy cập qua `enrollment.class`.
+  classId       String?
+  class         Class?    @relation(fields: [classId], references: [id])
+  classJoinedAt DateTime?
+  // Tốt nghiệp khóa. ĐÓNG BĂNG: đã set thì không bao giờ xoá, kể cả khi giáo
+  // viên thêm bài bắt buộc mới. KHÔNG tham gia công thức tính ghế.
+  completedAt   DateTime?
   // Resume pointer — last lesson the learner opened.
-  lastLessonId String?
-  enrolledAt   DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  lastLessonId  String?
+  enrolledAt    DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@unique([userId, courseId])
   @@index([courseId])
+  @@index([classId])
   @@map("enrollments")
   @@schema("littlehouse")
 }
@@ -1332,6 +1399,33 @@ model NotificationPreference {
   updatedAt      DateTime @updatedAt
 
   @@map("notification_preferences")
+  @@schema("littlehouse")
+}
+
+// ─── Lớp học (Class/Cohort) ──────────────────────────────────────────────────
+// Xem docs/superpowers/specs/2026-07-29-class-cohort-management-design.md.
+// OPEN = lớp "học tự do" sinh tự động, một lớp mỗi khóa, không tốn ghế.
+// MANAGED = lớp do giáo viên tạo, có roster/sổ điểm/chứng chỉ, tiêu ghế.
+enum ClassKind {
+  OPEN
+  MANAGED
+
+  @@schema("littlehouse")
+}
+
+enum ClassStatus {
+  ACTIVE
+  ENDED
+
+  @@schema("littlehouse")
+}
+
+// Mốc neo lịch mở module tương đối: theo ngày khai giảng của lớp, hay theo ngày
+// từng học viên vào lớp.
+enum ScheduleAnchor {
+  CLASS_START
+  ENROLLMENT
+
   @@schema("littlehouse")
 }
 
