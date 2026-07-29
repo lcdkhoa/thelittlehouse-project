@@ -4,19 +4,26 @@ import {
   Box,
   Button,
   Divider,
-  FormControlLabel,
   Slider,
   Stack,
-  Switch,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import ModernDialog from "@/components/ModernDialog";
+import ModernToggle from "@/components/ModernToggle";
 import { useCourseSettings } from "@/contexts/CourseSettingsContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { LOCALES } from "@/i18n/config";
 import { FONT_SCALE_MAX, FONT_SCALE_MIN, FONT_SCALE_STEP } from "@/lib/course-settings";
+
+/** The two layout switches are desktop-only — the player has no chrome to hide on phones. */
+const LABEL_SX = {
+  display: { xs: "none", sm: "inline-flex" },
+  "& .MuiFormControlLabel-label": {
+    fontSize: { xs: "0.875rem", sm: "0.9375rem" },
+  },
+} as const;
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
@@ -145,35 +152,17 @@ export default function CourseSettingsDialog({
 
         <Divider sx={{ display: { xs: "none", sm: "block" } }} />
 
-        <FormControlLabel
-          control={
-            <Switch
-              checked={settings.focusMode}
-              onChange={(e) => update({ focusMode: e.target.checked })}
-            />
-          }
+        <ModernToggle
+          checked={settings.focusMode}
+          onChange={(e) => update({ focusMode: e.target.checked })}
           label={t("courses.settings.focusMode")}
-          sx={{
-            display: { xs: "none", sm: "inline-flex" },
-            "& .MuiFormControlLabel-label": {
-              fontSize: { xs: "0.875rem", sm: "0.9375rem" },
-            },
-          }}
+          labelSx={LABEL_SX}
         />
-        <FormControlLabel
-          control={
-            <Switch
-              checked={settings.hideWidgets}
-              onChange={(e) => update({ hideWidgets: e.target.checked })}
-            />
-          }
+        <ModernToggle
+          checked={settings.hideWidgets}
+          onChange={(e) => update({ hideWidgets: e.target.checked })}
           label={t("courses.settings.hideWidgets")}
-          sx={{
-            display: { xs: "none", sm: "inline-flex" },
-            "& .MuiFormControlLabel-label": {
-              fontSize: { xs: "0.875rem", sm: "0.9375rem" },
-            },
-          }}
+          labelSx={LABEL_SX}
         />
       </Stack>
     </ModernDialog>

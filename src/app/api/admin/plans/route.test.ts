@@ -62,27 +62,37 @@ describe("GET /api/admin/plans", () => {
 });
 
 describe("POST /api/admin/plans", () => {
-  it("creates a plan with a monthly price and invalidates entitlements", async () => {
+  it("creates a plan with a price row per term and invalidates entitlements", async () => {
     mockedRequireAdmin.mockResolvedValue({ id: "admin1" } as never);
     prismaMock.plan.create.mockResolvedValue({ id: "p9", key: "gold" });
-    prismaMock.planPrice.create.mockResolvedValue({});
+    prismaMock.planPrice.upsert.mockResolvedValue({});
 
-    const res = await POST(makeReq({ key: "gold", name: "Gold", rank: 3, monthlyAmount: 99000 }));
+    const res = await POST(
+      makeReq({
+        key: "gold",
+        name: "Gold",
+        rank: 3,
+        prices: {
+          MONTH: { amount: 99000 },
+          YEAR: { amount: 950000, showSaving: true, savingPct: null },
+        },
+      }),
+    );
     const body = await res.json();
 
     expect(res.status).toBe(201);
     expect(body.data.id).toBe("p9");
-    expect(prismaMock.planPrice.create).toHaveBeenCalledOnce();
+    expect(prismaMock.planPrice.upsert).toHaveBeenCalledTimes(2);
     expect(mockedInvalidate).toHaveBeenCalledOnce();
   });
 
-  it("skips the price row when monthlyAmount is omitted", async () => {
+  it("skips the price rows when prices is omitted", async () => {
     mockedRequireAdmin.mockResolvedValue({ id: "admin1" } as never);
     prismaMock.plan.create.mockResolvedValue({ id: "p10", key: "silver" });
 
     const res = await POST(makeReq({ key: "silver", name: "Silver", rank: 2 }));
     expect(res.status).toBe(201);
-    expect(prismaMock.planPrice.create).not.toHaveBeenCalled();
+    expect(prismaMock.planPrice.upsert).not.toHaveBeenCalled();
   });
 
   it("returns 400 on an invalid key (zod)", async () => {

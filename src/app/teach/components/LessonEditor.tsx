@@ -5,12 +5,10 @@ import {
   Button,
   Chip,
   Fab,
-  FormControlLabel,
   IconButton,
   InputAdornment,
   MenuItem,
   Stack,
-  Switch,
   Tooltip,
   Typography,
   Zoom,
@@ -33,6 +31,7 @@ import {
   TrashIcon,
 } from "@/components/icons";
 import ModernTextField from "@/components/ModernTextField";
+import ModernToggle from "@/components/ModernToggle";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -1095,18 +1094,14 @@ export default function LessonEditor({
                 }
               />
               {canAutoDuration ? (
-                <FormControlLabel
-                  sx={{ mt: 0.5 }}
-                  control={
-                    <Switch
-                      size="small"
-                      checked={autoDuration}
-                      onChange={(e) => {
-                        setUserTouchedMeta(true);
-                        setAutoDuration(e.target.checked);
-                      }}
-                    />
-                  }
+                <ModernToggle
+                  size="small"
+                  labelSx={{ mt: 0.5 }}
+                  checked={autoDuration}
+                  onChange={(e) => {
+                    setUserTouchedMeta(true);
+                    setAutoDuration(e.target.checked);
+                  }}
                   label={
                     <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
                       <SparkleIcon size={16} sx={{ color: "text.secondary" }} />
@@ -1152,16 +1147,12 @@ export default function LessonEditor({
             </Box>
           ) : null}
           <Box sx={optional !== lesson.optional ? dirtySwitchSx : undefined}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={optional}
-                  onChange={(e) => {
-                    setUserTouchedMeta(true);
-                    setOptional(e.target.checked);
-                  }}
-                />
-              }
+            <ModernToggle
+              checked={optional}
+              onChange={(e) => {
+                setUserTouchedMeta(true);
+                setOptional(e.target.checked);
+              }}
               label={
                 <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
                   {t("teach.lesson.optional")}
@@ -1234,24 +1225,16 @@ export default function LessonEditor({
                 sx={{ width: 200 }}
               />
             </Box>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={shuffleQuestions}
-                  disabled={!canRandomPool}
-                  onChange={(e) => setShuffleQuestions(e.target.checked)}
-                />
-              }
+            <ModernToggle
+              checked={shuffleQuestions}
+              disabled={!canRandomPool}
+              onChange={(e) => setShuffleQuestions(e.target.checked)}
               label={t("teach.quiz.exam.shuffleQuestions")}
             />
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={shuffleOptions}
-                  disabled={!canRandomPool}
-                  onChange={(e) => setShuffleOptions(e.target.checked)}
-                />
-              }
+            <ModernToggle
+              checked={shuffleOptions}
+              disabled={!canRandomPool}
+              onChange={(e) => setShuffleOptions(e.target.checked)}
               label={t("teach.quiz.exam.shuffleOptions")}
             />
             {!canRandomPool ? (
@@ -1409,17 +1392,13 @@ export default function LessonEditor({
               <Box
                 sx={completionEnforced !== lesson.completionEnforced ? dirtySwitchSx : undefined}
               >
-                <FormControlLabel
+                <ModernToggle
                   disabled={optional || quizRequired}
-                  control={
-                    <Switch
-                      checked={completionEnforced}
-                      onChange={(e) => {
-                        setUserTouchedMeta(true);
-                        setCompletionEnforced(e.target.checked);
-                      }}
-                    />
-                  }
+                  checked={completionEnforced}
+                  onChange={(e) => {
+                    setUserTouchedMeta(true);
+                    setCompletionEnforced(e.target.checked);
+                  }}
                   label={
                     <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
                       {completionEnforced
@@ -1446,14 +1425,10 @@ export default function LessonEditor({
         {/* Autosave — per-user preference; applies to every lesson type (all now
             have a content editor, including DISCUSSION's intro body). */}
         <DrawerSection title={t("teach.lesson.autosave.title")}>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={autosaveOn}
-                disabled={!canAutosave}
-                onChange={(e) => updateAutosave({ enabled: e.target.checked })}
-              />
-            }
+          <ModernToggle
+            checked={autosaveOn}
+            disabled={!canAutosave}
+            onChange={(e) => updateAutosave({ enabled: e.target.checked })}
             label={
               <Stack direction="row" sx={{ alignItems: "center", gap: 0.5 }}>
                 {t("teach.lesson.autosave.toggle")}

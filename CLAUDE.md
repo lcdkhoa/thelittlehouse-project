@@ -142,40 +142,32 @@ The "blueprint" doc set is a Vietnamese-language explanation of the system for t
 
 **Update policy (be sparing to save tokens).** Do **not** touch the blueprint docs for routine or small changes. Update them **only when a change is a large/structural technical shift** to a covered area — e.g. a new payment path, a new auth/RBAC model, a new schema for a covered model, or a whole new gated capability class — not for value tweaks, copy edits, a single new feature flag, refactors, or bug fixes. When you do update, change **both** the matching `docs/md/NN-*.md` **and** `docs/html/NN-*.html` in the same change (verify against real code first — grep/read, cite real `file:line`, match existing style; don't guess). The Decision Log in `docs/changelogs.html` — not the blueprint — is the always-update record for decisions; `docs/*.md` and `docs/superpowers/` remain the deeper technical sources.
 
-## Testing (ĐANG TẠM DỪNG — xem khung dưới)
+## Testing
 
-> **⏸ TẠM DỪNG TOÀN BỘ VIỆC TEST (owner, 2026-07-25): "tạm thời tắt hết các testing, tập trung
-> vào feature trước."** Trong giai đoạn này:
->
-> - **KHÔNG viết** test mới cho code feature mới (đã bắt đầu từ D-245, nay mở rộng).
-> - **KHÔNG chạy** `npm run test`, `npm run test:coverage`, `npx vitest` — kể cả suite hẹp của
->   file vừa sửa — trừ khi owner yêu cầu đích danh.
-> - Cổng chất lượng duy nhất trước khi push: **`npm run build` + `npm run lint`** (đều phải xanh).
-> - Stop hook `npm run --silent test:new-files` đã **bị bỏ khỏi `.claude/settings.json`**; khôi phục
->   nguyên văn từ git history khi nối lại kỷ luật test.
-> - Ngưỡng bên dưới **KHÔNG bị bãi bỏ, chỉ hoãn**: tuyệt đối không hạ `coverage-baseline.json`
->   hay floor 90% trong `vitest.config.ts`. Nợ test phải trả sau, không xoá nợ.
->
-> Toàn bộ phần còn lại của mục này là quy tắc **sẽ áp dụng lại** khi owner ra hiệu — đọc để biết
-> mình đang nợ gì, đừng đọc như việc phải làm ngay.
+> **▶ ĐÃ NỐI LẠI (owner, 2026-07-29):** giai đoạn tạm dừng test (2026-07-25 → 2026-07-29) **kết
+> thúc**. Code mới **phải kèm test** trở lại. Đổi lại, ngưỡng hạ xuống: **chỉ cần ~70% coverage
+> trên phần code mới** là đủ để merge (trước là ~80%/90%). Mỗi **đợt maintain** sau này sẽ **nâng
+> dần** tỉ lệ bao phủ — 70% là sàn khởi động, không phải đích.
 
-Mọi thay đổi phải kèm test. **Ngưỡng cho một feature: ~80% coverage trên phần code mới là
+Mọi thay đổi phải kèm test. **Ngưỡng cho một feature: ~70% coverage trên phần code mới là
 ĐỦ để merge** (không bắt buộc kéo test tới mức `coverage-baseline.json` cho từng feature) —
-phần còn thiếu (inline-arrow, catch-block, nhánh hiếm) được phép **top-up ở đợt test sau**
-(D-234). Vẫn KHÔNG được hạ `coverage-baseline.json`: bank là mục tiêu aspirational, giữ nguyên;
-chỉ bỏ ràng buộc "mỗi feature phải đạt bank".
+phần còn thiếu (inline-arrow, catch-block, nhánh hiếm) được phép **top-up ở đợt maintain sau**
+(D-234, hạ ngưỡng 2026-07-29). Vẫn KHÔNG được hạ `coverage-baseline.json` hay floor trong
+`vitest.config.ts`: bank là mục tiêu aspirational, giữ nguyên; chỉ ngưỡng **cho từng feature** mới
+hạ. Nợ test là nợ hoãn, không phải nợ xoá.
 
 - **File mới** trong `src/lib/`, `src/utils/`, `src/app/api/**`, `scripts/` ⇒ **phải** có `.test.ts`
   cùng thư mục. Component mới **có logic** (state / nhánh / handler) ⇒ **phải** có `.test.tsx`.
   Component thuần presentational (chỉ props → JSX, không nhánh) được miễn.
 - **Bug fix** ⇒ **phải** kèm test tái hiện bug, viết TRƯỚC khi sửa, và phải thấy nó ĐỎ trước rồi
   mới xanh (`superpowers:test-driven-development`). Không có test đỏ ⇒ chưa chứng minh được là bug.
-- **Coverage: floor cứng 90% cả 4 metric** trong `vitest.config.ts` là ngưỡng bắt buộc (phải
-  xanh). `coverage-baseline.json` (hiện ~95.6% branches) là **bank aspirational** — `npm run
-  test:coverage:ratchet` báo khi tụt dưới bank, nhưng từ D-234 **KHÔNG còn là cổng chặn merge
-  cho từng feature**: một feature đạt ~80% trên code mới là đủ, phần dôi được top-up sau. **Tuyệt
-  đối không hạ `coverage-baseline.json` để làm xanh** (bank chỉ đi lên khi có đợt test top-up thật
-  sự nâng số đo, không bao giờ re-bank xuống). Đọc theo **branches** — metric chặt nhất.
+- **Coverage: floor cứng 90% cả 4 metric** trong `vitest.config.ts` là ngưỡng **toàn repo**, giữ
+  nguyên — không đụng vào. `coverage-baseline.json` (hiện ~95.6% branches) là **bank aspirational**
+  — `npm run test:coverage:ratchet` báo khi tụt dưới bank, nhưng từ D-234 **KHÔNG còn là cổng chặn
+  merge cho từng feature**: một feature đạt **~70%** trên code mới là đủ (2026-07-29), phần dôi
+  top-up ở đợt maintain sau. **Tuyệt đối không hạ `coverage-baseline.json` hay floor để làm xanh**
+  (bank chỉ đi lên khi có đợt top-up thật sự nâng số đo, không bao giờ re-bank xuống). Đọc theo
+  **branches** — metric chặt nhất.
 - Thêm key `FEATURE_REGISTRY` ⇒ vẫn theo D-200: registry + seed + `features.names` ở **cả** vi & en.
 - **Test theo HÀNH VI, đủ mọi ROLE (bắt buộc, chuẩn ngành — D-213).** Bất kỳ đơn vị nào
   (route/component/lib) mà hành vi **rẽ theo vai trò** — `student` / `teacher` (owner) /
@@ -196,7 +188,18 @@ chỉ bỏ ràng buộc "mỗi feature phải đạt bank".
 
 ## Conventions
 
-- **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away).
+- **KHÔNG BỊA CODE. Có chứng cứ mới được làm.** Mọi khẳng định về hành vi của code phải dựa trên
+  thứ vừa **đọc tận mắt** trong repo hoặc `node_modules` — không suy từ trí nhớ, không "chắc là
+  MUI/Prisma/Next làm thế". Chưa xác minh được thì **đọc file / grep / chạy thử trước**, hoặc nói
+  thẳng là chưa chắc; tuyệt đối không đoán rồi viết như sự thật. Không tự ý làm phần việc chưa có
+  căn cứ hay chưa được chốt.
+- **Tự phản biện như một QA khó tính.** Sau khi viết xong, đọc lại code bằng con mắt đi tìm lỗi,
+  không phải đi tìm sự đồng thuận: hành vi **ẩn** (prop bị component cha `cloneElement` bơm vào,
+  default của schema, thứ tự CSS/override, giá trị `null` vs `undefined`), **edge case** (rỗng, 0,
+  âm, quá dài, trùng, mất mạng, double-click, unmount giữa chừng), và **mọi nhánh vai trò**
+  (student / teacher-owner / co-teacher / admin). Nêu ra rủi ro đã thấy kể cả khi không sửa —
+  im lặng cho qua là vi phạm quy tắc này.
+- **Reuse shared components — don't duplicate.** Before creating a new common/shared component (anything under `src/components/`, e.g. a `Modern*` primitive), search `src/components/` for one that already does the same or a similar job. If a suitable one exists, use it. If it's _almost_ right but missing something or needs customization, **extend that component (e.g. add a prop) and ask the user before doing so** — do not fork a near-duplicate. (Added after a redundant `ModernTooltip` was created alongside the existing `ModernHelpTooltip`.) For date/time input use the shared **`ModernDateTimePicker`** (`src/components/ModernDateTimePicker/`, D-161) with a `mode` of `datetime`/`date`/`time`/`range` — do **not** add native `<input type="datetime-local|date|time">` (all were migrated away). For on/off switches use the shared **`ModernToggle`** (`src/components/ModernToggle/`, D-285) with `label` (nó tự bọc `FormControlLabel` + bù spacing) và `size="small"` khi cần hàng dày — **không** import `Switch` của MUI nữa (toàn bộ đã migrate; `ModernToggle` là nơi duy nhất còn import nó).
 - Path alias `@/*` → `src/*`.
 - Server-only modules import `"server-only"` at the top (e.g. `src/lib/auth.ts`, `src/lib/course-access.ts`, the `cert-*`/`course-backup-*` libs) — don't import these into client components.
 - Prettier + ESLint (flat config, `eslint.config.mjs`) are the source of truth for style; run `npm run format` before committing. Keep `npm run lint` and `npm run build` green before finishing a change.
@@ -220,12 +223,8 @@ Trước khi kết thúc một phiên có thay đổi đáng kể (code/quyết 
 
 Nói ngắn: **quyết định → Decision Log; trạng thái/định hướng phiên → MEMORY.md.** Đừng đóng phiên mà bỏ trống cả hai.
 
-## graphify
+## Tra cứu codebase
 
-This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.
-
-Rules:
-- For codebase questions, first run `graphify query "<question>"` when graphify-out/graph.json exists. Use `graphify path "<A>" "<B>"` for relationships and `graphify explain "<concept>"` for focused concepts. These return a scoped subgraph, usually much smaller than GRAPH_REPORT.md or raw grep output.
-- If graphify-out/wiki/index.md exists, use it for broad navigation instead of raw source browsing.
-- Read graphify-out/GRAPH_REPORT.md only for broad architecture review or when query/path/explain do not surface enough context.
-- After modifying code, run `graphify update .` to keep the graph current (AST-only, no API cost).
+Dùng thẳng `Grep` / `Glob` / `Read`. **Không dùng graphify cho repo này** — đã đo và gỡ ngày
+2026-07-29 (D-286): nó tốn token gấp ~8× grep cho cùng câu hỏi mà trả về sai, `explain` hỏng với
+câu hỏi khái niệm, và index lệch pha ngay trong phiên đang sửa code nên còn gây hiểu nhầm.

@@ -1,8 +1,9 @@
 "use client";
 
-import { Box, CircularProgress, FormControlLabel, Stack, Switch } from "@mui/material";
+import { Box, CircularProgress, Stack } from "@mui/material";
 import { useEffect, useState } from "react";
 import ModernPanel from "@/components/ModernPanel";
+import ModernToggle from "@/components/ModernToggle";
 import { useTranslation } from "@/contexts/LocaleContext";
 
 /**
@@ -58,14 +59,10 @@ export default function NotificationPreferencesSection() {
         </Box>
       ) : (
         <Stack spacing={1}>
-          <FormControlLabel
-            control={
-              <Switch
-                checked={optIn}
-                disabled={saving}
-                onChange={(e) => toggle(e.target.checked)}
-              />
-            }
+          <ModernToggle
+            checked={optIn}
+            disabled={saving}
+            onChange={(e) => toggle(e.target.checked)}
             label={t("account.notifications.marketing")}
           />
         </Stack>

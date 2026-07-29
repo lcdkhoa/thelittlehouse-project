@@ -22,7 +22,9 @@ export default async function AdminPlansPage() {
       orderBy: { rank: "asc" },
       include: {
         features: true,
-        prices: { where: { interval: "MONTH", isActive: true } },
+        // Every term, active or not: a deactivated term still shows its last
+        // price in the editor so re-selling it is a toggle, not a retype (D-284).
+        prices: true,
       },
     }),
     prisma.feature.findMany({ orderBy: { order: "asc" } }),
@@ -48,7 +50,13 @@ export default async function AdminPlansPage() {
           name: p.name,
           rank: p.rank,
           description: p.description,
-          monthlyAmount: p.prices[0]?.amount ?? null,
+          prices: p.prices.map((pr) => ({
+            interval: pr.interval,
+            amount: pr.amount,
+            isActive: pr.isActive,
+            savingPct: pr.savingPct,
+            showSaving: pr.showSaving,
+          })),
           badge: p.badge,
           order: p.order,
           isActive: p.isActive,

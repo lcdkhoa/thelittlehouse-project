@@ -11,11 +11,9 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
-  FormControlLabel,
   MenuItem,
   Paper,
   Stack,
-  Switch,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -34,6 +32,7 @@ import type { Anchor } from "./CertAnchorEditor";
 // so load it client-only to keep it out of the server module graph.
 const CertAnchorEditor = dynamic(() => import("./CertAnchorEditor"), { ssr: false });
 import ModernButton from "@/components/ModernButton";
+import ModernToggle from "@/components/ModernToggle";
 import ModernChip from "@/components/ModernChip";
 import { LockIcon, MedalIcon } from "@/components/icons";
 
@@ -261,10 +260,9 @@ export default function CertificateSettings({ courseId }: { courseId: string }) 
         </Typography>
       </Box>
 
-      <FormControlLabel
-        control={
-          <Switch checked={cfg.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
-        }
+      <ModernToggle
+        checked={cfg.enabled}
+        onChange={(e) => patch({ enabled: e.target.checked })}
         label={t("certs.enable")}
       />
 

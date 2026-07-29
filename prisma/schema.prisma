@@ -168,10 +168,16 @@ model PlanPrice {
   id        String   @id @default(cuid())
   planId    String
   plan      Plan     @relation(fields: [planId], references: [id], onDelete: Cascade)
-  interval  String // "MONTH" | "YEAR"
+  interval  String // "MONTH" | "QUARTER" | "YEAR" (validation.ts BILLING_INTERVALS)
   amount    Int // VND
   currency  String   @default("VND")
   isActive  Boolean  @default(true)
+  // Headline "save X%" badge on /pricing for this term (D-284). null = derive it
+  // from this plan's MONTH price (amount vs monthly × months in term); a number
+  // pins it regardless of the real arithmetic. Ignored when showSaving is off or
+  // interval is MONTH (nothing to save against).
+  savingPct  Int?
+  showSaving Boolean @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

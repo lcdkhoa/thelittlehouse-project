@@ -4,7 +4,6 @@ import {
   Box,
   Button,
   Divider,
-  FormControlLabel,
   IconButton,
   InputAdornment,
   LinearProgress,
@@ -12,7 +11,6 @@ import {
   MenuItem,
   Paper,
   Stack,
-  Switch,
   Tooltip,
   Typography,
 } from "@mui/material";
@@ -36,6 +34,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import ModernTextField from "@/components/ModernTextField";
+import ModernToggle from "@/components/ModernToggle";
 import Link from "next/link";
 import { useRouter } from "nextjs-toploader/app";
 import {
@@ -289,10 +288,10 @@ export default function CourseEditor({
       tags: course.tags.join(", "),
       visibility: course.visibility,
       accentKey: (course.accentKey ?? null) as CourseAccentKey | null,
-    // Content background — course-level since 2026-07-28 (owner-only).
-    bgType: (course.bgType ?? "none") as CourseBackground["bgType"],
-    bgColor: course.bgColor ?? null,
-    bgImage: course.bgImage ?? null,
+      // Content background — course-level since 2026-07-28 (owner-only).
+      bgType: (course.bgType ?? "none") as CourseBackground["bgType"],
+      bgColor: course.bgColor ?? null,
+      bgImage: course.bgImage ?? null,
       outcomes: (course.outcomes ?? []) as string[],
       seriesId: course.seriesId ?? "",
       seriesOrder: course.seriesOrder ?? 0,
@@ -2733,14 +2732,10 @@ function ModuleDialog({
           }
         />
         {d.hasPassword ? (
-          <FormControlLabel
-            control={
-              <Switch
-                checked={clearPassword}
-                onChange={(e) => setClearPassword(e.target.checked)}
-                disabled={busy}
-              />
-            }
+          <ModernToggle
+            checked={clearPassword}
+            onChange={(e) => setClearPassword(e.target.checked)}
+            disabled={busy}
             label={t("teach.module.clearPassword")}
           />
         ) : null}

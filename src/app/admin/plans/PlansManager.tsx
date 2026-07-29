@@ -11,6 +11,7 @@ import {
 } from "@/configs/features";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
+import { BILLING_INTERVALS } from "@/lib/validation";
 import { formatVnd } from "@/utils/format";
 import ModernTable, { type ModernTableColumn } from "@/components/ModernTable";
 import ModernPanel from "@/components/ModernPanel";
@@ -217,7 +218,15 @@ export default function PlansManager({
     );
   }
 
-  // Plans list columns: name/key, rank, live monthly price (PlanPrice), status, actions.
+  // Every term the plan actually sells, monthly first. Terms with no active
+  // PlanPrice row are simply absent — that is how "not sold" reads here (D-284).
+  function activePrices(p: PlanData) {
+    return BILLING_INTERVALS.map((iv) => p.prices.find((r) => r.interval === iv && r.isActive))
+      .filter((r) => r !== undefined)
+      .filter((r) => r.amount > 0);
+  }
+
+  // Plans list columns: name/key, rank, live prices (PlanPrice), status, actions.
   const planColumns: ModernTableColumn<PlanData>[] = [
     {
       key: "name",
@@ -236,8 +245,22 @@ export default function PlansManager({
       key: "price",
       title: t("admin.plans.colPrice"),
       align: "right",
-      renderFn: (p) =>
-        p.monthlyAmount == null ? t("admin.plans.freePrice") : formatVnd(p.monthlyAmount, locale),
+      renderFn: (p) => {
+        const rows = activePrices(p);
+        if (rows.length === 0) return t("admin.plans.freePrice");
+        return (
+          <Stack spacing={0.25}>
+            {rows.map((r) => (
+              <Typography key={r.interval} variant="body2">
+                {formatVnd(r.amount, locale)}{" "}
+                <Typography component="span" variant="caption" sx={{ color: "text.secondary" }}>
+                  {t(`pricing.per.${r.interval}`)}
+                </Typography>
+              </Typography>
+            ))}
+          </Stack>
+        );
+      },
     },
     {
       key: "status",

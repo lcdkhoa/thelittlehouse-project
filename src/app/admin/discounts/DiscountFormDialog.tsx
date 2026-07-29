@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FormControlLabel, MenuItem, Stack, Typography } from "@mui/material";
+import { MenuItem, Stack, Typography } from "@mui/material";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
 import ModernDateTimePicker from "@/components/ModernDateTimePicker";
@@ -321,13 +321,9 @@ export default function DiscountFormDialog({
           />
         </Stack>
 
-        <FormControlLabel
-          control={
-            <ModernToggle
-              checked={form.isActive}
-              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-            />
-          }
+        <ModernToggle
+          checked={form.isActive}
+          onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
           label={t("admin.discounts.active")}
         />
       </Stack>
