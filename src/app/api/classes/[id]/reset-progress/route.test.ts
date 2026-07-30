@@ -83,4 +83,22 @@ describe("POST /api/classes/[id]/reset-progress — 4 vai (D-213)", () => {
     vi.mocked(resolveClassCourse).mockRejectedValue(new DomainError("CLASS_NOT_FOUND", 404));
     expect((await POST(req({ userId: "u1" }), params)).status).toBe(404);
   });
+
+  it("F5: body JSON hỏng ⇒ 400 (không 500)", async () => {
+    const bad = new Request("http://x/api/classes/cls1/reset-progress", {
+      method: "POST",
+      body: "{bad",
+      headers: { "Content-Type": "application/json" },
+    }) as never;
+    expect((await POST(bad, params)).status).toBe(400);
+  });
+
+  it("target user không tìm thấy ⇒ audit targetLabel null", async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    const res = await POST(req({ userId: "ghost" }), params);
+    expect(res.status).toBe(200);
+    expect(logAdminAction).toHaveBeenCalledWith(
+      expect.objectContaining({ targetId: "ghost", targetLabel: null }),
+    );
+  });
 });

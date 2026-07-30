@@ -29,6 +29,9 @@ const req = (body?: unknown) =>
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
+  vi.mocked(updateClass).mockReset();
+  vi.mocked(endClass).mockReset();
+  vi.mocked(deleteClass).mockReset();
   vi.mocked(resolveClassCourse).mockResolvedValue({ courseId: "c1" });
   vi.mocked(requirePermission).mockResolvedValue({
     user: { id: "t1", role: "teacher", email: "t@x.com" },
@@ -95,6 +98,24 @@ describe("PATCH /api/classes/[id] — 4 vai (D-213)", () => {
     vi.mocked(resolveClassCourse).mockRejectedValue(new DomainError("CLASS_NOT_FOUND", 404));
     expect((await PATCH(req({ title: "X" }), params)).status).toBe(404);
     expect(requirePermission).not.toHaveBeenCalled();
+  });
+
+  it("F5: body JSON hỏng ⇒ 400 (không 500)", async () => {
+    const bad = new Request("http://x/api/classes/cls1", {
+      method: "PATCH",
+      body: "{bad",
+      headers: { "Content-Type": "application/json" },
+    }) as never;
+    expect((await PATCH(bad, params)).status).toBe(400);
+  });
+
+  it("F6: trộn status với field sửa thông tin ⇒ 400, không endClass", async () => {
+    vi.mocked(endClass).mockReset();
+    vi.mocked(updateClass).mockReset();
+    const res = await PATCH(req({ title: "X", status: "ENDED" }), params);
+    expect(res.status).toBe(400);
+    expect(endClass).not.toHaveBeenCalled();
+    expect(updateClass).not.toHaveBeenCalled();
   });
 });
 

@@ -3,7 +3,6 @@ import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { admitToClass } from "@/lib/class-lifecycle";
 import { resolveClassCourse } from "@/lib/class-route-guard";
-import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { classMembersSchema } from "@/lib/validation";
 
@@ -22,12 +21,18 @@ type Params = { params: Promise<{ id: string }> };
 //
 // Ghế chỉ bị tiêu khi CHẤP NHẬN, không phải khi MỜI — nếu không, giáo viên "giữ
 // chỗ" bằng 200 lời mời không ai nhận và trần thành vô nghĩa.
+//
+// F2 (owner chốt b): lô invite-only (userIds rỗng) early-return TRƯỚC
+// assertSeatsAvailable — cố ý. Ghế chỉ đếm lúc accept (§5.1); tạo ClassInvite
+// khi hết ghế không phải lỗi. Comment cũ ("không để lại lời mời rác") chỉ đúng
+// khi lô còn ≥1 người được admit (lúc đó assertSeats chặn cả lô trước khi tạo
+// invite).
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: classId } = await params;
     const { courseId } = await resolveClassCourse(classId);
     const ctx = await requirePermission(req, "create", "class", { courseId });
-    const body = classMembersSchema.parse(await req.json());
+    const body = classMembersSchema.parse(await req.json().catch(() => ({})));
 
     const emails = body.emails ?? [];
     const requestedIds = body.userIds ?? [];
@@ -94,32 +99,47 @@ export async function POST(req: NextRequest, { params }: Params) {
       actorId: ctx.user?.id as string,
     });
 
-    // Lời mời cho email chưa có tài khoản — tạo SAU khi phép kiểm ghế đã đi qua,
-    // để một lô bị chặn vì hết ghế không để lại lời mời rác.
-    for (const email of unknownEmails) {
-      await prisma.classInvite.upsert({
-        where: { classId_email: { classId, email } },
-        update: { status: "PENDING", respondedAt: null, invitedById: ctx.user?.id ?? null },
-        create: { classId, courseId, email, invitedById: ctx.user?.id ?? null },
+    // ClassInvite for unknown emails — all-or-nothing (F3). Seats are NOT
+    // re-checked here for invite-only batches (F2/b); see header comment.
+    if (unknownEmails.length > 0) {
+      const invitedById = ctx.user?.id ?? null;
+      await prisma.$transaction(async (tx) => {
+        await tx.classInvite.updateMany({
+          where: { classId, email: { in: unknownEmails } },
+          data: { status: "PENDING", respondedAt: null, invitedById },
+        });
+        await tx.classInvite.createMany({
+          data: unknownEmails.map((email) => ({
+            classId,
+            courseId,
+            email,
+            invitedById,
+          })),
+          skipDuplicates: true,
+        });
       });
     }
 
-    // Thông báo cho từng em được nhận. Best-effort: một thông báo lỗi không được
-    // làm hỏng việc nhận lớp đã commit.
-    const course = await prisma.course.findUnique({
-      where: { id: courseId },
-      select: { title: true, slug: true },
-    });
-    for (const userId of result.admitted) {
+    // One createMany for all admits. Best-effort: notification failure must not
+    // undo a committed admit (F3).
+    if (result.admitted.length > 0) {
+      const course = await prisma.course.findUnique({
+        where: { id: courseId },
+        select: { title: true, slug: true },
+      });
       try {
-        await createTransactionalNotification({
-          userId,
-          title: "Bạn đã được thêm vào lớp",
-          body: `Bạn đã được thêm vào một lớp của khóa "${course?.title ?? ""}".`,
-          ctaUrl: course ? `/courses/${course.slug}/learn` : "/my-learning",
-          icon: "GroupsOutlined",
-          data: { courseId, classId },
-          createdBy: ctx.user?.id ?? null,
+        await prisma.notification.createMany({
+          data: result.admitted.map((userId) => ({
+            type: "TRANSACTIONAL" as const,
+            audience: "USER" as const,
+            userId,
+            title: "Bạn đã được thêm vào lớp",
+            body: `Bạn đã được thêm vào một lớp của khóa "${course?.title ?? ""}".`,
+            ctaUrl: course ? `/courses/${course.slug}/learn` : "/my-learning",
+            icon: "GroupsOutlined",
+            data: { courseId, classId },
+            createdBy: ctx.user?.id ?? null,
+          })),
         });
       } catch (err) {
         console.error("[class:members] student notification failed:", err);

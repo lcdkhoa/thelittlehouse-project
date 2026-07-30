@@ -24,7 +24,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { id: classId } = await params;
     const { courseId } = await resolveClassCourse(classId);
     const ctx = await requirePermission(req, "delete", "class", { courseId });
-    const { userId } = classResetProgressSchema.parse(await req.json());
+    const { userId } = classResetProgressSchema.parse(await req.json().catch(() => ({})));
 
     const result = await resetLearnerProgress({ courseId, userId });
 

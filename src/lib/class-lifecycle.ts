@@ -193,16 +193,9 @@ export interface AdmitResult {
   admitted: string[];
   /** Đã ở trong lớp rồi: bỏ qua, không tiêu ghế, không ghi membership trùng (S2). */
   skipped: string[];
-  /** Email chưa có tài khoản ⇒ route tạo `ClassInvite` PENDING (CHƯA tiêu ghế). */
-  invited: string[];
-  /**
-   * Tài khoản bị từ chối — S7 / F1. Lib luôn trả `[]`; route ghi đè bằng kết quả
-   * lọc thật (`TEACHER_ACCOUNT` | `NOT_ENROLLED`). Field chết sẽ dọn ở F4.
-   */
-  rejected: { email: string; reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" }[];
 }
 
-const EMPTY_ADMIT: AdmitResult = { admitted: [], skipped: [], invited: [], rejected: [] };
+const EMPTY_ADMIT: AdmitResult = { admitted: [], skipped: [] };
 
 const CLASS_ADMIT_SELECT = {
   id: true,
@@ -358,7 +351,7 @@ export async function admitToClass(input: {
           })),
         });
 
-        return { admitted, skipped, invited: [], rejected: [] };
+        return { admitted, skipped };
       },
       { isolationLevel: "Serializable" },
     ),

@@ -180,7 +180,7 @@ describe("admitToClass", () => {
     // vẫn được tạo trên lớp ENDED. Validate lớp TRƯỚC early-return.
     const res = await admitToClass({ classId: "cls1", userIds: [], actorId: "t1" });
 
-    expect(res).toEqual({ admitted: [], skipped: [], invited: [], rejected: [] });
+    expect(res).toEqual({ admitted: [], skipped: [] });
     expect(prismaMock.class.findUnique).toHaveBeenCalled();
     expect(assertSeatsAvailable).not.toHaveBeenCalled();
   });
