@@ -31,7 +31,19 @@ export default async function ClassroomStudentsPage({
     activeClass?.kind === "MANAGED" && activeClass.status === "ACTIVE" ? activeClass : null;
   const classOpts = activeClass ? { classId: activeClass.id } : {};
 
-  const seatsPromise = getSeatStatus(course.ownerId);
+  // Orphan courses (ownerId SetNull) have no seat account — treat as 0 remaining.
+  const seatsPromise = course.ownerId
+    ? getSeatStatus(course.ownerId)
+    : Promise.resolve({
+        accountUsed: 0,
+        accountLimit: 0,
+        perClassLimit: 0,
+        bonusSeats: 0,
+        bonusExpiresAt: null,
+        periodLearners: 0,
+        periodFrom: new Date(0),
+        periodTo: new Date(0),
+      });
   const openLearnersPromise = managedActive ? getOpenLearners(courseId) : Promise.resolve([]);
 
   let memberIds: string[] = [];
