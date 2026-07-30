@@ -183,6 +183,17 @@ export const classInviteCreateSchema = z.object({
   emails: z.array(z.string().trim().toLowerCase().email()).min(1).max(200),
 });
 
+// Cấp thêm ghế (§3.6) — NGOẠI LỆ của admin, KHÔNG phải giá trị gói: không vào
+// FEATURE_REGISTRY, không vào Plan/PlanFeature, không lên /admin/plans.
+// `days` BẮT BUỘC: không có giá trị vĩnh viễn, đúng lý do D-184 tồn tại.
+// `seats` là GÁN TUYỆT ĐỐI (0 = thu hồi), không cộng dồn — cộng dồn thì không có
+// cách nào rút lại.
+export const adminGrantSeatsSchema = z.object({
+  seats: z.number().int().min(0).max(10000),
+  days: z.number().int().min(1).max(3650),
+  reason: z.string().trim().min(1, "reason is required").max(500),
+});
+
 // Module write. `courseId` comes from the route, not the body. `password` is
 // plaintext (hashed server-side → passwordHash); null clears the gate, undefined
 // leaves it unchanged. Dates null = no schedule bound.
