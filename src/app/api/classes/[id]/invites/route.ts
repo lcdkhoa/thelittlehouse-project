@@ -1,0 +1,82 @@
+import type { NextRequest } from "next/server";
+import { handleApiError, jsonOk } from "@/lib/api-helpers";
+import { requirePermission } from "@/lib/auth";
+import { resolveClassCourse } from "@/lib/class-route-guard";
+import { DomainError } from "@/lib/domain-error";
+import { prisma } from "@/lib/prisma";
+import { classInviteCreateSchema } from "@/lib/validation";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+type Params = { params: Promise<{ id: string }> };
+
+// ─── GET /api/classes/[id]/invites ────────────────────────────────────────────
+// Lời mời của một lớp. Dữ liệu quản lý ⇒ gác như phép GHI (S4: courseId từ classId).
+export async function GET(req: NextRequest, { params }: Params) {
+  try {
+    const { id: classId } = await params;
+    const { courseId } = await resolveClassCourse(classId);
+    await requirePermission(req, "update", "class", { courseId });
+
+    const rows = await prisma.classInvite.findMany({
+      where: { classId },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        email: true,
+        status: true,
+        createdAt: true,
+        respondedAt: true,
+        invitedById: true,
+      },
+    });
+    return jsonOk(rows);
+  } catch (error) {
+    return handleApiError(error, "GET /api/classes/[id]/invites");
+  }
+}
+
+// ─── POST /api/classes/[id]/invites ───────────────────────────────────────────
+// Tạo/upsert ClassInvite PENDING. CHƯA tiêu ghế — ghế chỉ mất khi accept (§5.1).
+export async function POST(req: NextRequest, { params }: Params) {
+  try {
+    const { id: classId } = await params;
+    const { courseId } = await resolveClassCourse(classId);
+    const ctx = await requirePermission(req, "create", "class", { courseId });
+    const { emails } = classInviteCreateSchema.parse(await req.json());
+
+    // Refuse invites on OPEN / ENDED — accept would 409 anyway, but leaving
+    // PENDING rows on a dead class confuses the learner inbox.
+    const cls = await prisma.class.findUnique({
+      where: { id: classId },
+      select: { kind: true, status: true },
+    });
+    if (!cls) throw new DomainError("CLASS_NOT_FOUND", 404);
+    if (cls.kind === "OPEN") throw new DomainError("CLASS_OPEN_IMMUTABLE", 403);
+    if (cls.status === "ENDED") throw new DomainError("CLASS_ALREADY_ENDED", 409);
+
+    const invited: string[] = [];
+    for (const email of emails) {
+      await prisma.classInvite.upsert({
+        where: { classId_email: { classId, email } },
+        update: {
+          status: "PENDING",
+          respondedAt: null,
+          invitedById: ctx.user?.id ?? null,
+        },
+        create: {
+          classId,
+          courseId,
+          email,
+          invitedById: ctx.user?.id ?? null,
+        },
+      });
+      invited.push(email);
+    }
+
+    return jsonOk({ invited }, 201);
+  } catch (error) {
+    return handleApiError(error, "POST /api/classes/[id]/invites");
+  }
+}

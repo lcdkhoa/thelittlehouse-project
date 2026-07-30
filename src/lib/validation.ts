@@ -179,6 +179,10 @@ export const classResetProgressSchema = z.object({
   userId: z.string().min(1),
 });
 
+export const classInviteCreateSchema = z.object({
+  emails: z.array(z.string().trim().toLowerCase().email()).min(1).max(200),
+});
+
 // Module write. `courseId` comes from the route, not the body. `password` is
 // plaintext (hashed server-side → passwordHash); null clears the gate, undefined
 // leaves it unchanged. Dates null = no schedule bound.
