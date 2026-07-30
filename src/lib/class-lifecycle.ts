@@ -375,6 +375,13 @@ export async function removeFromClass(input: {
   assertManaged(row);
 
   // Phải giải TRƯỚC transaction: getOrCreateOpenClass tự mở transaction riêng.
+  // Early no-op: don't create/touch OPEN class when the learner isn't in this class.
+  const exists = await prisma.enrollment.findFirst({
+    where: { userId: input.userId, courseId: row.courseId, classId: input.classId },
+    select: { id: true },
+  });
+  if (!exists) return { removed: false };
+
   const openClassId = await getOrCreateOpenClass(row.courseId);
 
   return prisma.$transaction(async (tx) => {

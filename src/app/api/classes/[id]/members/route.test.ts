@@ -126,7 +126,7 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
     const res = await POST(req({ userIds: ["ghost"] }), params);
     const body = await res.json();
     expect(res.status).toBe(200);
-    expect(body.data.rejected).toEqual([{ email: "ghost", reason: "NOT_ENROLLED" }]);
+    expect(body.data.rejected).toEqual([{ email: "", userId: "ghost", reason: "NOT_ENROLLED" }]);
     expect(admitToClass).toHaveBeenCalledWith(expect.objectContaining({ userIds: [] }));
   });
 

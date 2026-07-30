@@ -57,18 +57,18 @@ export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];
 
 /** Canonical `resource` discriminator values for `AdminAuditLog` (D-156). */
 export const ADMIN_AUDIT_RESOURCES = [
-  "user",
-  "plan",
-  "feature",
-  "discount",
-  "order",
   "certificate",
-  "plan_feature",
+  "class",
   "course",
   "course_backup",
+  "discount",
+  "feature",
   "media_asset",
-  "class",
+  "order",
+  "plan",
+  "plan_feature",
   "seat_grant",
+  "user",
 ] as const;
 
 export type AdminAuditResource = (typeof ADMIN_AUDIT_RESOURCES)[number];

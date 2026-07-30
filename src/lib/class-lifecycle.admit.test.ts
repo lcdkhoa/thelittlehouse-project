@@ -282,6 +282,7 @@ describe("removeFromClass", () => {
     expect(await removeFromClass({ classId: "cls1", userId: "u1" })).toEqual({ removed: false });
     expect(prismaMock.enrollment.update).not.toHaveBeenCalled();
     expect(prismaMock.classMembership.updateMany).not.toHaveBeenCalled();
+    expect(getOrCreateOpenClass).not.toHaveBeenCalled();
   });
 
   it("chỉ gỡ khi ghi danh ĐANG ở đúng lớp đó", async () => {

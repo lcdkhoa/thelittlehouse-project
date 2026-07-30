@@ -10,7 +10,7 @@ import ModernTextField from "@/components/ModernTextField";
 import { useTranslation } from "@/contexts/LocaleContext";
 import { useSnackbar } from "@/contexts/SnackbarContext";
 
-type Reject = { email: string; reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" };
+type Reject = { email: string; userId?: string; reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" };
 
 type AdmitResult = {
   admitted: string[];
@@ -92,10 +92,10 @@ export default function AdmitByEmailField({ classId }: { classId: string | null 
 
   const teachers = (result?.rejected ?? [])
     .filter((r) => r.reason === "TEACHER_ACCOUNT")
-    .map((r) => r.email);
+    .map((r) => r.email || t("teach.class.unknownAccount"));
   const notEnrolled = (result?.rejected ?? [])
     .filter((r) => r.reason === "NOT_ENROLLED")
-    .map((r) => r.email);
+    .map((r) => r.email || t("teach.class.unknownAccount"));
 
   return (
     <ModernPanel title={t("teach.class.admitByEmailTitle")} sx={{ mb: 3 }}>

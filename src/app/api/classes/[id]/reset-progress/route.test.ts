@@ -37,6 +37,9 @@ beforeEach(() => {
     unlocks: 0,
   });
   prismaMock.user.findUnique.mockResolvedValue({ email: "s@x.com" });
+  // Default: learner belongs to the course (enrollment present).
+  prismaMock.enrollment.findFirst.mockResolvedValue({ id: "e1" });
+  prismaMock.classMembership.findFirst.mockResolvedValue(null);
 });
 
 describe("POST /api/classes/[id]/reset-progress — 4 vai (D-213)", () => {
@@ -100,5 +103,14 @@ describe("POST /api/classes/[id]/reset-progress — 4 vai (D-213)", () => {
     expect(logAdminAction).toHaveBeenCalledWith(
       expect.objectContaining({ targetId: "ghost", targetLabel: null }),
     );
+  });
+
+  it("userId lạ (không enrollment / membership) ⇒ 404, không gọi resetLearnerProgress", async () => {
+    prismaMock.enrollment.findFirst.mockResolvedValue(null);
+    prismaMock.classMembership.findFirst.mockResolvedValue(null);
+
+    const res = await POST(req({ userId: "u-stranger" }), params);
+    expect(res.status).toBe(404);
+    expect(resetLearnerProgress).not.toHaveBeenCalled();
   });
 });

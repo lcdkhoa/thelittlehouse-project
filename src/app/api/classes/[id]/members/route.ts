@@ -45,7 +45,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         })
       : [];
 
-    type Reject = { email: string; reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" };
+    type Reject = { email: string; userId?: string; reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" };
     const rejected: Reject[] = known
       .filter((u) => u.role === "teacher")
       .map((u) => ({ email: u.email, reason: "TEACHER_ACCOUNT" as const }));
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest, { params }: Params) {
       for (const id of requestedIds) {
         const u = byId.get(id);
         if (!u) {
-          rejected.push({ email: id, reason: "NOT_ENROLLED" });
+          rejected.push({ email: "", userId: id, reason: "NOT_ENROLLED" });
           continue;
         }
         if (u.role === "teacher") {
@@ -150,6 +150,10 @@ export async function POST(req: NextRequest, { params }: Params) {
 
     // One createMany for all admits. Best-effort: notification failure must not
     // undo a committed admit (F3).
+    // Notification body is intentionally hard-coded Vietnamese: the text is
+    // persisted in DB and rendered later without t(), so i18n-at-render would
+    // need a whole notification i18n system (out of scope; same precedent as
+    // DELETE /api/courses/[id]/enroll staff-removal copy).
     if (result.admitted.length > 0) {
       const course = await prisma.course.findUnique({
         where: { id: courseId },

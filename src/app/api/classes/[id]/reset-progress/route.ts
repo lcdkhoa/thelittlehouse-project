@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { logAdminAction } from "@/lib/admin-audit";
-import { handleApiError, jsonOk } from "@/lib/api-helpers";
+import { handleApiError, jsonError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { resetLearnerProgress } from "@/lib/class-lifecycle";
 import { resolveClassCourse } from "@/lib/class-route-guard";
@@ -25,6 +25,14 @@ export async function POST(req: NextRequest, { params }: Params) {
     const { courseId } = await resolveClassCourse(classId);
     const ctx = await requirePermission(req, "delete", "class", { courseId });
     const { userId } = classResetProgressSchema.parse(await req.json().catch(() => ({})));
+
+    // Chặn sớm: reset một userId không thuộc khóa này là thao tác vô nghĩa (no-op
+    // im lặng). Chấp nhận cả người đã rời lớp — họ vẫn có ClassMembership.
+    const [enrolled, member] = await Promise.all([
+      prisma.enrollment.findFirst({ where: { courseId, userId }, select: { id: true } }),
+      prisma.classMembership.findFirst({ where: { courseId, userId }, select: { id: true } }),
+    ]);
+    if (!enrolled && !member) return jsonError(404, "Learner not found in this course");
 
     const result = await resetLearnerProgress({ courseId, userId });
 
