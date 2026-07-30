@@ -13,6 +13,9 @@ import { useSnackbar } from "@/contexts/SnackbarContext";
  * a course. Calls DELETE /api/courses/[courseId]/enroll?userId=<studentId> — the
  * enrollment row is removed but progress/grades are kept (Coursera-style, D-150).
  * The server enforces the permission (admin or course owner/co-teacher).
+ *
+ * Controlled mode (`open` + `onOpenChange` + `hideTrigger`) lets a parent menu
+ * open the same confirm dialog without nesting a button inside MenuItem.
  */
 export default function RemoveStudentButton({
   courseId,
@@ -21,25 +24,32 @@ export default function RemoveStudentButton({
   courseTitle,
   redirectTo,
   label,
+  open: openProp,
+  onOpenChange,
+  hideTrigger = false,
 }: {
   courseId: string;
   studentId: string;
   studentName: string;
   courseTitle: string;
-  /**
-   * Where to go after a successful removal. Omit on a roster (the default
-   * `router.refresh()` just drops the row); pass the roster URL when the button
-   * lives on the student's OWN page, which would 404 on refresh.
-   */
   redirectTo?: string;
-  /** Render as a labelled text button instead of the compact icon-only one. */
   label?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }) {
   const { t } = useTranslation();
   const snackbar = useSnackbar();
   const router = useRouter();
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [pending, setPending] = useState(false);
+
+  const controlled = openProp !== undefined;
+  const open = controlled ? !!openProp : uncontrolledOpen;
+  const setOpen = (v: boolean) => {
+    if (controlled) onOpenChange?.(v);
+    else setUncontrolledOpen(v);
+  };
 
   const remove = async () => {
     setPending(true);
@@ -65,22 +75,24 @@ export default function RemoveStudentButton({
 
   return (
     <>
-      {label ? (
-        <Button
-          size="small"
-          color="error"
-          startIcon={<UserMinusIcon size={18} />}
-          onClick={() => setOpen(true)}
-        >
-          {label}
-        </Button>
-      ) : (
-        <Tooltip title={t("teach.students.remove")}>
-          <IconButton size="small" color="error" onClick={() => setOpen(true)}>
-            <UserMinusIcon size={18} />
-          </IconButton>
-        </Tooltip>
-      )}
+      {!hideTrigger ? (
+        label ? (
+          <Button
+            size="small"
+            color="error"
+            startIcon={<UserMinusIcon size={18} />}
+            onClick={() => setOpen(true)}
+          >
+            {label}
+          </Button>
+        ) : (
+          <Tooltip title={t("teach.students.remove")}>
+            <IconButton size="small" color="error" onClick={() => setOpen(true)}>
+              <UserMinusIcon size={18} />
+            </IconButton>
+          </Tooltip>
+        )
+      ) : null}
       <ModernDialog
         open={open}
         onClose={pending ? () => {} : () => setOpen(false)}

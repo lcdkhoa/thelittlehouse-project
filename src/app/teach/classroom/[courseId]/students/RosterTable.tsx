@@ -1,15 +1,31 @@
 "use client";
 
-import { Avatar, Box, LinearProgress, Stack, Typography } from "@mui/material";
+import {
+  Avatar,
+  Box,
+  IconButton,
+  LinearProgress,
+  ListItemText,
+  Menu,
+  MenuItem,
+  Stack,
+  Typography,
+} from "@mui/material";
+import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { useRouter } from "nextjs-toploader/app";
 import { useState } from "react";
 import ModernButton from "@/components/ModernButton";
 import ModernChip from "@/components/ModernChip";
+import ModernEmptyState from "@/components/ModernEmptyState";
 import ModernPanel from "@/components/ModernPanel";
 import ModernTable from "@/components/ModernTable";
 import ModernTextField from "@/components/ModernTextField";
 import type { ModernTableColumn } from "@/components/ModernTable/types";
 import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import { UsersIcon } from "@/components/icons";
+import RemoveStudentButton from "./RemoveStudentButton";
+import ResetProgressDialog from "./ResetProgressDialog";
 
 export interface RosterRow {
   userId: string;
@@ -25,16 +41,35 @@ export interface RosterRow {
 }
 
 /**
- * Roster của MỘT lớp. Khác `/teach/students` cũ ở ba điểm: có cột điểm trung bình,
- * có cột chưa nộp, và bấm được vào từng em.
- *
- * Nút "Gỡ khỏi lớp" cố ý KHÔNG nằm ở đây mà ở trang chi tiết: huỷ ghi danh không
- * nên cách thao tác xem bài đúng một cú trượt chuột.
+ * Roster of ONE class. Managed ACTIVE gets row actions (remove from class /
+ * unenroll / reset). OPEN and ENDED are read-only — OPEN still lists learners
+ * (admit happens in OpenLearnersPanel); gradebook emptiness is the gradebook tab.
  */
-export default function RosterTable({ courseId, rows }: { courseId: string; rows: RosterRow[] }) {
+export default function RosterTable({
+  courseId,
+  courseTitle,
+  rows,
+  classId,
+  classKind,
+  classStatus,
+}: {
+  courseId: string;
+  courseTitle: string;
+  rows: RosterRow[];
+  classId: string | null;
+  classKind: "OPEN" | "MANAGED";
+  classStatus: "ACTIVE" | "ENDED";
+}) {
   const router = useRouter();
   const { t } = useTranslation();
+  const snackbar = useSnackbar();
   const [q, setQ] = useState("");
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; row: RosterRow } | null>(null);
+  const [resetTarget, setResetTarget] = useState<RosterRow | null>(null);
+  const [unenrollTarget, setUnenrollTarget] = useState<RosterRow | null>(null);
+  const [removing, setRemoving] = useState(false);
+
+  const canAct = classKind === "MANAGED" && classStatus === "ACTIVE" && classId != null;
 
   const needle = q.trim().toLowerCase();
   const data = needle
@@ -42,6 +77,27 @@ export default function RosterTable({ courseId, rows }: { courseId: string; rows
         (r) => r.name.toLowerCase().includes(needle) || r.email.toLowerCase().includes(needle),
       )
     : rows;
+
+  const removeFromClass = async (row: RosterRow) => {
+    if (!classId) return;
+    setRemoving(true);
+    try {
+      const res = await fetch(`/api/classes/${classId}/members/${row.userId}`, {
+        method: "DELETE",
+      });
+      if (!res.ok) {
+        snackbar.error(t("teach.class.requestFailed"));
+        return;
+      }
+      snackbar.success(t("teach.class.removedFromClass"));
+      setMenu(null);
+      router.refresh();
+    } catch {
+      snackbar.error(t("teach.class.requestFailed"));
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   const columns: ModernTableColumn<RosterRow>[] = [
     {
@@ -94,97 +150,186 @@ export default function RosterTable({ courseId, rows }: { courseId: string; rows
         </Stack>
       ),
     },
-    {
-      key: "avg",
-      title: t("teach.hub.roster.colAvg"),
-      align: "center",
-      renderFn: (r) =>
-        r.avgPercent == null ? (
-          <Typography variant="body2" color="text.disabled">
-            —
-          </Typography>
-        ) : (
-          <Typography
-            variant="body2"
-            sx={{
-              fontWeight: 700,
-              fontVariantNumeric: "tabular-nums",
-              color:
-                r.avgPercent >= 70
-                  ? "success.main"
-                  : r.avgPercent >= 50
-                    ? "warning.main"
-                    : "error.main",
-            }}
-          >
-            {r.avgPercent}%
-          </Typography>
-        ),
-    },
-    {
-      key: "missing",
-      title: t("teach.hub.roster.colMissing"),
-      align: "center",
-      renderFn: (r) =>
-        r.missing > 0 ? (
-          <ModernChip size="small" tone="warning" label={String(r.missing)} />
-        ) : (
-          <Typography variant="body2" color="text.disabled">
-            0
-          </Typography>
-        ),
-    },
+    ...(classKind === "OPEN"
+      ? []
+      : ([
+          {
+            key: "avg",
+            title: t("teach.hub.roster.colAvg"),
+            align: "center" as const,
+            renderFn: (r: RosterRow) =>
+              r.avgPercent == null ? (
+                <Typography variant="body2" color="text.disabled">
+                  —
+                </Typography>
+              ) : (
+                <Typography
+                  variant="body2"
+                  sx={{
+                    fontWeight: 700,
+                    fontVariantNumeric: "tabular-nums",
+                    color:
+                      r.avgPercent >= 70
+                        ? "success.main"
+                        : r.avgPercent >= 50
+                          ? "warning.main"
+                          : "error.main",
+                  }}
+                >
+                  {r.avgPercent}%
+                </Typography>
+              ),
+          },
+          {
+            key: "missing",
+            title: t("teach.hub.roster.colMissing"),
+            align: "center" as const,
+            renderFn: (r: RosterRow) =>
+              r.missing > 0 ? (
+                <ModernChip size="small" tone="warning" label={String(r.missing)} />
+              ) : (
+                <Typography variant="body2" color="text.disabled">
+                  0
+                </Typography>
+              ),
+          },
+        ] as ModernTableColumn<RosterRow>[])),
     {
       key: "action",
       title: "",
       align: "right",
-      // Cả dòng bấm được là tiện ích cho chuột; nút này mới là control thật để
-      // người dùng bàn phím và trình đọc màn hình đi vào được trang của em đó.
       renderFn: (r) => (
-        <ModernButton
-          size="small"
-          buttonVariant="ghost"
-          onClick={(e) => {
-            e.stopPropagation();
-            router.push(`/teach/classroom/${courseId}/students/${r.userId}`);
-          }}
+        <Stack
+          direction="row"
+          spacing={0.5}
+          sx={{ justifyContent: "flex-end", alignItems: "center" }}
         >
-          {t("teach.hub.roster.view")}
-        </ModernButton>
+          <ModernButton
+            size="small"
+            buttonVariant="ghost"
+            onClick={(e) => {
+              e.stopPropagation();
+              router.push(`/teach/classroom/${courseId}/students/${r.userId}`);
+            }}
+          >
+            {t("teach.hub.roster.view")}
+          </ModernButton>
+          {canAct ? (
+            <IconButton
+              size="small"
+              aria-label={t("teach.class.rowActions")}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMenu({ anchor: e.currentTarget, row: r });
+              }}
+            >
+              <MoreVertIcon fontSize="small" />
+            </IconButton>
+          ) : null}
+        </Stack>
       ),
     },
   ];
 
   return (
-    <ModernPanel
-      title={t("teach.hub.roster.title")}
-      count={rows.length || undefined}
-      action={
-        // Chỉ nói rõ bảng đang xếp theo thứ tự nào — không phải nút đổi thứ tự.
-        <ModernChip size="small" tone="neutral" label={t("teach.hub.roster.sortLowest")} />
-      }
-      toolbar={
-        <ModernTextField
-          kind="search"
-          placeholder={t("teach.hub.roster.search")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onClear={() => setQ("")}
-          size="small"
-          sx={{ maxWidth: 360 }}
+    <>
+      <ModernPanel
+        title={t("teach.hub.roster.title")}
+        count={rows.length || undefined}
+        action={<ModernChip size="small" tone="neutral" label={t("teach.hub.roster.sortLowest")} />}
+        toolbar={
+          <ModernTextField
+            kind="search"
+            placeholder={t("teach.hub.roster.search")}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onClear={() => setQ("")}
+            size="small"
+            sx={{ maxWidth: 360 }}
+          />
+        }
+        bodyPadding={false}
+      >
+        {classKind === "OPEN" && rows.length === 0 ? (
+          <Box sx={{ p: 2 }}>
+            <ModernEmptyState
+              icon={<UsersIcon size={28} />}
+              description={t("teach.class.openLearnersEmpty")}
+            />
+          </Box>
+        ) : (
+          <ModernTable
+            columns={columns}
+            data={data}
+            rowKey="userId"
+            paginated={false}
+            emptyMessage={t("teach.hub.roster.empty")}
+            onRowClick={(r) => router.push(`/teach/classroom/${courseId}/students/${r.userId}`)}
+            flush
+          />
+        )}
+      </ModernPanel>
+
+      <Menu
+        open={!!menu}
+        anchorEl={menu?.anchor}
+        onClose={() => setMenu(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        transformOrigin={{ vertical: "top", horizontal: "right" }}
+      >
+        <MenuItem disabled={removing} onClick={() => menu && removeFromClass(menu.row)}>
+          <ListItemText
+            primary={t("teach.class.removeFromClass")}
+            secondary={t("teach.class.removeFromClassHelp")}
+          />
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            if (!menu) return;
+            setUnenrollTarget(menu.row);
+            setMenu(null);
+          }}
+          sx={{ color: "error.main" }}
+        >
+          <ListItemText
+            primary={t("teach.students.remove")}
+            secondary={t("teach.class.unenrollHelp")}
+          />
+        </MenuItem>
+        <MenuItem
+          onClick={() => {
+            if (!menu) return;
+            setResetTarget(menu.row);
+            setMenu(null);
+          }}
+        >
+          <ListItemText primary={t("teach.class.resetProgress")} />
+        </MenuItem>
+      </Menu>
+
+      {unenrollTarget ? (
+        <RemoveStudentButton
+          courseId={courseId}
+          studentId={unenrollTarget.userId}
+          studentName={unenrollTarget.name}
+          courseTitle={courseTitle}
+          hideTrigger
+          open
+          onOpenChange={(v) => {
+            if (!v) setUnenrollTarget(null);
+          }}
         />
-      }
-      bodyPadding={false}
-    >
-      <ModernTable
-        columns={columns}
-        data={data}
-        rowKey="userId"
-        paginated={false}
-        emptyMessage={t("teach.hub.roster.empty")}
-        onRowClick={(r) => router.push(`/teach/classroom/${courseId}/students/${r.userId}`)}
-        flush
-      />
-    </ModernPanel>
+      ) : null}
+
+      {resetTarget && classId ? (
+        <ResetProgressDialog
+          open
+          onClose={() => setResetTarget(null)}
+          classId={classId}
+          userId={resetTarget.userId}
+          userName={resetTarget.name}
+        />
+      ) : null}
+    </>
   );
 }
