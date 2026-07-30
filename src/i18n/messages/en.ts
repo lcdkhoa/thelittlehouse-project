@@ -411,6 +411,8 @@ export const en: Messages = {
     notesBackToCourses: "All courses",
     emptyInProgress: "You have no courses in progress. Explore the catalog to get started.",
     emptyCompleted: "No completed courses yet. Keep going!",
+    selfPaced: "Self-paced",
+    classEnded: "Class ended",
     momentum: {
       eyebrow: "Your momentum",
       title: "Momentum",
@@ -1015,6 +1017,15 @@ export const en: Messages = {
       instructorTitle: "Instructor",
       viewProfile: "View profile",
       optionalBadge: "Optional",
+    },
+    classInvite: {
+      title: "You're invited to join «{className}»",
+      accept: "Accept",
+      decline: "Decline",
+      accepted: "You're in the class",
+      declined: "Invite declined",
+      failed: "Could not update the invite. Try again.",
+      full: "This class is full. Please contact your teacher — there is no upgrade path for learners.",
     },
     draft: "Draft",
     // Unenroll (D-150) — shared by the overview CTA and My Learning card menu.

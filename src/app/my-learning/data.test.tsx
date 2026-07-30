@@ -105,7 +105,11 @@ describe("getMyLearning", () => {
     prismaMock.lessonProgress.findMany.mockResolvedValue([{ lessonId: "l0", completedAt }]);
     prismaMock.certificate.findMany.mockResolvedValue([]);
     prismaMock.enrollment.findMany.mockResolvedValue([
-      { lastLessonId: "l0", course: course() },
+      {
+        lastLessonId: "l0",
+        class: { title: "Kỳ 1", kind: "MANAGED", status: "ACTIVE" },
+        course: course(),
+      },
     ]);
 
     const result = await getMyLearning();
@@ -137,9 +141,7 @@ describe("getMyLearning", () => {
     mockedGetCurrentUser.mockResolvedValue({ id: "u1", role: "student" } as never);
     prismaMock.lessonProgress.findMany.mockResolvedValue([{ lessonId: "l1", completedAt: null }]);
     prismaMock.certificate.findMany.mockResolvedValue([]);
-    prismaMock.enrollment.findMany.mockResolvedValue([
-      { lastLessonId: "l1", course: course() },
-    ]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ lastLessonId: "l1", course: course() }]);
 
     const result = await getMyLearning();
 
@@ -150,9 +152,7 @@ describe("getMyLearning", () => {
     mockedGetCurrentUser.mockResolvedValue({ id: "u1", role: "student" } as never);
     prismaMock.lessonProgress.findMany.mockResolvedValue([]);
     prismaMock.certificate.findMany.mockResolvedValue([{ courseId: "c1" }]);
-    prismaMock.enrollment.findMany.mockResolvedValue([
-      { lastLessonId: null, course: course() },
-    ]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ lastLessonId: null, course: course() }]);
 
     const result = await getMyLearning();
 

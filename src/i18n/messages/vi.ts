@@ -404,6 +404,8 @@ export const vi = {
     notesBackToCourses: "Tất cả khóa học",
     emptyInProgress: "Bạn chưa có khóa học nào đang học. Khám phá ngay để bắt đầu!",
     emptyCompleted: "Bạn chưa hoàn thành bất kì khóa học nào. Cố gắng lên nhé!",
+    selfPaced: "Học tự do",
+    classEnded: "Lớp đã kết thúc",
     momentum: {
       eyebrow: "Tiến độ học tập",
       title: "Momentum",
@@ -1004,6 +1006,15 @@ export const vi = {
       instructorTitle: "Giáo viên",
       viewProfile: "Xem hồ sơ",
       optionalBadge: "Tùy chọn",
+    },
+    classInvite: {
+      title: "Bạn được mời vào lớp «{className}»",
+      accept: "Nhận lời mời",
+      decline: "Từ chối",
+      accepted: "Đã vào lớp",
+      declined: "Đã từ chối lời mời",
+      failed: "Không cập nhật được lời mời. Thử lại.",
+      full: "Lớp đã hết ghế. Liên hệ giáo viên — học viên không nâng gói được.",
     },
     draft: "Bản nháp",
     unenroll: {

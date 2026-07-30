@@ -44,6 +44,9 @@ export async function getMyLearning(): Promise<{
       orderBy: { updatedAt: "desc" },
       select: {
         lastLessonId: true,
+        class: {
+          select: { title: true, kind: true, status: true },
+        },
         course: {
           select: {
             id: true,
@@ -92,6 +95,11 @@ export interface SerializedEnrollment {
   lastLessonId: string | null;
   /** Server-computed: the course is not yet completed, so unenroll is allowed (D-151). */
   canUnenroll: boolean;
+  class: {
+    title: string;
+    kind: "OPEN" | "MANAGED";
+    status: "ACTIVE" | "ENDED";
+  } | null;
   course: {
     id: string;
     slug: string;
