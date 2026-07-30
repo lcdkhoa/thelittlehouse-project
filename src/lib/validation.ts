@@ -1221,6 +1221,8 @@ export const courseAnnouncementSchema = z.object({
   ctaUrl: internalPath.nullable().optional(),
   publishAt: z.coerce.date().optional(),
   sendEmail: z.boolean().optional().default(false),
+  // Required in pha 2 (S6a): announcements target a class, not free learners.
+  classId: z.string().min(1, "classId is required"),
 });
 
 // Co-teacher invite by email (13b) — must resolve to an existing teacher-role user.
