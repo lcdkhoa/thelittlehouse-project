@@ -102,7 +102,7 @@ Localizable text fields may be plain strings **or** `{ en, vi }` (`LocalizedStri
 
 Route handlers live in `src/app/api/**/route.ts`:
 
-Top-level route groups: `account`, `admin`, `auth`, `bank`, `courses`, `cron`, `device-link`, `discussion`, `lessons`, `media`, `modules`, `notes`, `notifications`, `payments`, `sections`, `series`, `sessions`, `submissions`, `teacher-invites`. Representative endpoints:
+Top-level route groups: `account`, `admin`, `auth`, `bank`, `classes`, `class-invites`, `courses`, `cron`, `device-link`, `discussion`, `lessons`, `media`, `modules`, `notes`, `notifications`, `payments`, `sections`, `series`, `sessions`, `submissions`, `teacher-invites`. Representative endpoints:
 
 - **`/api/courses`** (+ `/[id]`, `/[id]/enroll`, `/[id]/settings`, …) — course CRUD, enrollment, per-course settings.
 - **`/api/modules`**, **`/api/sections`**, **`/api/lessons`** (+ `/[id]/quiz`, `/[id]/submit`, …) — the Course → Module → Section → Lesson tree and quiz/progress writes.

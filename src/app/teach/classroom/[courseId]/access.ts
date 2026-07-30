@@ -1,6 +1,12 @@
 import "server-only";
 import { notFound } from "next/navigation";
 import { getCurrentUser, isCourseTeacher } from "@/lib/auth";
+import {
+  listClasses,
+  pickDefaultClass,
+  resolveClassForCourse,
+  type ClassSummary,
+} from "@/lib/class-roster";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -12,8 +18,15 @@ import { prisma } from "@/lib/prisma";
  *
  * Lưu ý: co-teacher đang ở trạng thái PENDING KHÔNG vào được đây; lời mời được
  * chấp nhận ở `/teach/courses/[id]`, đó vẫn là nơi duy nhất xử lý việc đó.
+ *
+ * S4 — `?class=` là dữ liệu do client gửi. Phải giải qua `resolveClassForCourse`
+ * (kiểm `class.courseId === courseId`), không thì giáo viên khóa A đọc được roster
+ * và sổ điểm lớp của khóa B chỉ bằng cách sửa query string.
+ *
+ * §13.8 luật 1 — mặc định: MANAGED ACTIVE → MANAGED vừa ENDED gần nhất → OPEN
+ * (thứ tự đã sort trong `listClasses` / `pickDefaultClass`).
  */
-export async function requireClassroomAccess(courseId: string) {
+export async function requireClassroomAccess(courseId: string, requestedClassId?: string) {
   const user = await getCurrentUser();
   const course = await prisma.course.findUnique({
     where: { id: courseId },
@@ -24,5 +37,11 @@ export async function requireClassroomAccess(courseId: string) {
   const allowed = user && (user.role === "admin" || (await isCourseTeacher(user.id, course.id)));
   if (!allowed || !user) notFound();
 
-  return { user, course };
+  const classes: ClassSummary[] = await listClasses(course.id);
+  const activeClass = requestedClassId
+    ? await resolveClassForCourse(requestedClassId, course.id)
+    : pickDefaultClass(classes);
+  if (requestedClassId && !activeClass) notFound();
+
+  return { user, course, classes, activeClass };
 }

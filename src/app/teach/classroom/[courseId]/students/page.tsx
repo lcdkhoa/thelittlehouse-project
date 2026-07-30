@@ -11,16 +11,20 @@ export const dynamic = "force-dynamic";
 /** Tab Học sinh — roster của riêng lớp này, mỗi dòng bấm được. */
 export default async function ClassroomStudentsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ courseId: string }>;
+  searchParams: Promise<{ class?: string }>;
 }) {
   const { courseId } = await params;
-  await requireClassroomAccess(courseId);
+  const { class: classId } = await searchParams;
+  const { activeClass } = await requireClassroomAccess(courseId, classId);
+  const classOpts = activeClass ? { classId: activeClass.id } : {};
 
   const [progress, gb, stats, enrollments, lessons] = await Promise.all([
-    getCourseProgress(courseId),
-    buildGradebook(courseId),
-    getCourseLessonStats(courseId),
+    getCourseProgress(courseId, classOpts),
+    buildGradebook(courseId, classOpts),
+    getCourseLessonStats(courseId, classOpts),
     prisma.enrollment.findMany({
       where: { courseId },
       select: {

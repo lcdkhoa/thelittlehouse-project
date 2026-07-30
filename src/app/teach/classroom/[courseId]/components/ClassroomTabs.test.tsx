@@ -5,8 +5,28 @@ import ClassroomTabs from "./ClassroomTabs";
 
 const mockedPath = vi.mocked(usePathname);
 
+const searchRef = vi.hoisted(() => ({ current: new URLSearchParams() }));
+
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
+  return {
+    ...actual,
+    usePathname: vi.fn(() => "/"),
+    useSearchParams: () => searchRef.current,
+    useRouter: () => ({
+      push: vi.fn(),
+      replace: vi.fn(),
+      refresh: vi.fn(),
+      back: vi.fn(),
+      forward: vi.fn(),
+      prefetch: vi.fn(),
+    }),
+  };
+});
+
 beforeEach(() => {
   mockedPath.mockReturnValue("/teach/classroom/c1");
+  searchRef.current = new URLSearchParams();
 });
 
 describe("ClassroomTabs", () => {
@@ -41,6 +61,20 @@ describe("ClassroomTabs", () => {
     expect(screen.getByRole("link", { name: /Gradebook/i })).toHaveAttribute(
       "href",
       "/teach/classroom/c1/gradebook",
+    );
+  });
+
+  it("preserves ?class= on every tab link", () => {
+    mockedPath.mockReturnValue("/teach/classroom/c1/students");
+    searchRef.current = new URLSearchParams("class=cls-m");
+    renderWithProviders(<ClassroomTabs courseId="c1" pendingCount={0} />, { locale: "en" });
+    expect(screen.getByRole("link", { name: /Overview/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom/c1?class=cls-m",
+    );
+    expect(screen.getByRole("link", { name: /Gradebook/i })).toHaveAttribute(
+      "href",
+      "/teach/classroom/c1/gradebook?class=cls-m",
     );
   });
 });

@@ -19,14 +19,20 @@ export default async function ClassroomGradebookPage({
   searchParams,
 }: {
   params: Promise<{ courseId: string }>;
-  searchParams: Promise<{ page?: string }>;
+  searchParams: Promise<{ page?: string; class?: string }>;
 }) {
   const { courseId } = await params;
-  const { course } = await requireClassroomAccess(courseId);
-  const { page: pageParam } = await searchParams;
+  const { page: pageParam, class: classId } = await searchParams;
+  const { course, activeClass } = await requireClassroomAccess(courseId, classId);
 
   const page = Math.max(1, Number(pageParam) || 1);
-  const gb = await buildGradebook(courseId, { skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE });
+  const gb = await buildGradebook(courseId, {
+    skip: (page - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
+    ...(activeClass ? { classId: activeClass.id } : {}),
+  });
+
+  const basePath = `/teach/classroom/${courseId}/gradebook`;
 
   return (
     <GradebookView
@@ -38,7 +44,8 @@ export default async function ClassroomGradebookPage({
       pageSize={PAGE_SIZE}
       total={gb.totalStudents}
       embedded
-      basePath={`/teach/classroom/${courseId}/gradebook`}
+      basePath={basePath}
+      paginationParams={activeClass ? { class: activeClass.id } : undefined}
       cellLinkBase={`/teach/classroom/${courseId}/lessons`}
     />
   );

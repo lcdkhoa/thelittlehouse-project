@@ -8,13 +8,19 @@ export const dynamic = "force-dynamic";
 /** Tab Bài học — trục "bài nào bao nhiêu bài nộp, bao nhiêu chưa chấm". */
 export default async function ClassroomLessonsPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ courseId: string }>;
+  searchParams: Promise<{ class?: string }>;
 }) {
   const { courseId } = await params;
-  await requireClassroomAccess(courseId);
+  const { class: classId } = await searchParams;
+  const { activeClass } = await requireClassroomAccess(courseId, classId);
 
-  const stats = await getCourseLessonStats(courseId);
+  const stats = await getCourseLessonStats(
+    courseId,
+    activeClass ? { classId: activeClass.id } : undefined,
+  );
 
   return (
     <LessonStatsTable

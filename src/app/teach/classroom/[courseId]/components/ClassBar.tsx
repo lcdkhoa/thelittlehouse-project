@@ -1,0 +1,459 @@
+"use client";
+
+import {
+  Box,
+  FormControl,
+  FormControlLabel,
+  InputLabel,
+  MenuItem,
+  Radio,
+  RadioGroup,
+  Select,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import ModernButton from "@/components/ModernButton";
+import ModernDateTimePicker from "@/components/ModernDateTimePicker";
+import ModernDialog from "@/components/ModernDialog";
+import ModernPanel from "@/components/ModernPanel";
+import ModernTextField from "@/components/ModernTextField";
+import { useTranslation } from "@/contexts/LocaleContext";
+import { useSnackbar } from "@/contexts/SnackbarContext";
+import type { ClassSummary } from "@/lib/class-roster";
+import { apiClient } from "@/utils/api-client";
+
+/** Props may arrive from RSC with Date serialized to ISO strings. */
+export type ClassBarClass = Omit<ClassSummary, "startsAt" | "endsAt"> & {
+  startsAt: Date | string | null;
+  endsAt: Date | string | null;
+};
+
+type DialogMode = "create" | "edit" | "end" | "delete" | null;
+type EndMode = "review" | "remove";
+type Anchor = "CLASS_START" | "ENROLLMENT";
+
+function toDate(v: Date | string | null | undefined): Date | null {
+  if (v == null) return null;
+  const d = v instanceof Date ? v : new Date(v);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+/**
+ * Class switcher + lifecycle actions for `/teach/classroom/[courseId]`.
+ *
+ * Layout cannot read `searchParams` in the App Router, so this client bar reads
+ * `?class=` via `useSearchParams` and updates it with `router.replace` (no history spam).
+ */
+export default function ClassBar({
+  courseId,
+  classes,
+  canManage = true,
+}: {
+  courseId: string;
+  classes: ClassBarClass[];
+  canManage?: boolean;
+}) {
+  const { t } = useTranslation();
+  const snackbar = useSnackbar();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const requestedId = searchParams.get("class");
+  const active =
+    (requestedId ? classes.find((c) => c.id === requestedId) : null) ?? classes[0] ?? null;
+
+  const hasManagedActive = classes.some((c) => c.kind === "MANAGED" && c.status === "ACTIVE");
+  const isManagedActive = active?.kind === "MANAGED" && active.status === "ACTIVE";
+  const canDeleteEmpty =
+    canManage && active?.kind === "MANAGED" && active.status === "ACTIVE" && active.seatCount === 0;
+
+  const [dialog, setDialog] = useState<DialogMode>(null);
+  const [pending, setPending] = useState(false);
+  const [title, setTitle] = useState("");
+  const [note, setNote] = useState("");
+  const [startsAt, setStartsAt] = useState<Date | null>(null);
+  const [endsAt, setEndsAt] = useState<Date | null>(null);
+  const [anchor, setAnchor] = useState<Anchor>("CLASS_START");
+  const [endMode, setEndMode] = useState<EndMode>("review");
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const openCreate = () => {
+    setTitle("");
+    setNote("");
+    setStartsAt(null);
+    setEndsAt(null);
+    setAnchor("CLASS_START");
+    setFormError(null);
+    setDialog("create");
+  };
+
+  const openEdit = () => {
+    if (!active || active.kind !== "MANAGED") return;
+    setTitle(active.title ?? "");
+    setNote("");
+    setStartsAt(toDate(active.startsAt));
+    setEndsAt(toDate(active.endsAt));
+    setAnchor("CLASS_START");
+    setFormError(null);
+    setDialog("edit");
+  };
+
+  const openEnd = () => {
+    setEndMode("review");
+    setFormError(null);
+    setDialog("end");
+  };
+
+  const selectClass = (id: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("class", id);
+    router.replace(`?${params.toString()}`);
+  };
+
+  const classLabel = (c: ClassBarClass) =>
+    c.kind === "OPEN" ? t("teach.class.openClassLabel") : (c.title ?? c.id);
+
+  const refresh = () => router.refresh();
+
+  const submitCreate = async () => {
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setFormError(t("teach.class.titleRequired"));
+      return;
+    }
+    setPending(true);
+    setFormError(null);
+    try {
+      const created = await apiClient<{ id: string }>(`/api/courses/${courseId}/classes`, "POST", {
+        title: trimmed,
+        note: note.trim() || null,
+        startsAt,
+        endsAt,
+        anchor,
+      });
+      snackbar.success(t("teach.class.createSuccess"));
+      setDialog(null);
+      router.replace(`?class=${created.id}`);
+      refresh();
+    } catch {
+      setFormError(t("teach.class.requestFailed"));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const submitEdit = async () => {
+    if (!active) return;
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setFormError(t("teach.class.titleRequired"));
+      return;
+    }
+    setPending(true);
+    setFormError(null);
+    try {
+      await apiClient(`/api/classes/${active.id}`, "PATCH", {
+        title: trimmed,
+        note: note.trim() || null,
+        startsAt,
+        endsAt,
+        anchor,
+      });
+      snackbar.success(t("teach.class.updateSuccess"));
+      setDialog(null);
+      refresh();
+    } catch {
+      setFormError(t("teach.class.requestFailed"));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const submitEnd = async () => {
+    if (!active) return;
+    setPending(true);
+    setFormError(null);
+    try {
+      await apiClient(`/api/classes/${active.id}`, "PATCH", {
+        status: "ENDED",
+        mode: endMode,
+      });
+      snackbar.success(t("teach.class.endSuccess"));
+      setDialog(null);
+      refresh();
+    } catch {
+      setFormError(t("teach.class.requestFailed"));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const submitDelete = async () => {
+    if (!active) return;
+    setPending(true);
+    setFormError(null);
+    try {
+      await apiClient(`/api/classes/${active.id}`, "DELETE");
+      snackbar.success(t("teach.class.deleteSuccess"));
+      setDialog(null);
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("class");
+      const q = params.toString();
+      router.replace(q ? `?${q}` : "?");
+      refresh();
+    } catch {
+      setFormError(t("teach.class.requestFailed"));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const formFields = (
+    <Stack spacing={2}>
+      <ModernTextField
+        label={t("teach.class.fieldTitle")}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        required
+        fullWidth
+        disabled={pending}
+      />
+      <ModernTextField
+        label={t("teach.class.fieldNote")}
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        fullWidth
+        multiline
+        minRows={2}
+        disabled={pending}
+      />
+      <ModernDateTimePicker
+        mode="date"
+        label={t("teach.class.fieldStartsAt")}
+        value={startsAt}
+        onChange={(v) => setStartsAt(v instanceof Date || v == null ? v : null)}
+        disabled={pending}
+      />
+      <ModernDateTimePicker
+        mode="date"
+        label={t("teach.class.fieldEndsAt")}
+        value={endsAt}
+        onChange={(v) => setEndsAt(v instanceof Date || v == null ? v : null)}
+        disabled={pending}
+      />
+      <FormControl fullWidth size="small" disabled={pending}>
+        <InputLabel id="class-anchor-label">{t("teach.class.fieldAnchor")}</InputLabel>
+        <Select
+          labelId="class-anchor-label"
+          label={t("teach.class.fieldAnchor")}
+          value={anchor}
+          onChange={(e) => setAnchor(e.target.value as Anchor)}
+        >
+          <MenuItem value="CLASS_START">{t("teach.class.anchorClassStart")}</MenuItem>
+          <MenuItem value="ENROLLMENT">{t("teach.class.anchorEnrollment")}</MenuItem>
+        </Select>
+      </FormControl>
+      {formError ? (
+        <Typography variant="body2" color="error">
+          {formError}
+        </Typography>
+      ) : null}
+    </Stack>
+  );
+
+  return (
+    <>
+      <ModernPanel
+        title={t("teach.class.selectLabel")}
+        sx={{ mb: 3 }}
+        action={
+          canManage && !hasManagedActive ? (
+            <ModernButton size="small" onClick={openCreate}>
+              {t("teach.class.create")}
+            </ModernButton>
+          ) : undefined
+        }
+      >
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={1.5}
+          sx={{ alignItems: { sm: "center" } }}
+        >
+          <FormControl size="small" sx={{ minWidth: 220, flex: 1 }}>
+            <Select
+              value={active?.id ?? ""}
+              displayEmpty
+              onChange={(e) => selectClass(String(e.target.value))}
+              renderValue={() => {
+                if (!active) return "";
+                return (
+                  <Box component="span">
+                    {classLabel(active)}
+                    {active.status === "ENDED" ? ` · ${t("teach.class.ended")}` : ""}
+                    {` · ${t("teach.class.seatCount", { count: active.seatCount })}`}
+                  </Box>
+                );
+              }}
+            >
+              {classes.map((c) => (
+                <MenuItem key={c.id} value={c.id}>
+                  <Stack spacing={0.25}>
+                    <Typography variant="body2">
+                      {classLabel(c)}
+                      {c.status === "ENDED" ? ` · ${t("teach.class.ended")}` : ""}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {t("teach.class.seatCount", { count: c.seatCount })}
+                    </Typography>
+                  </Stack>
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {canManage && isManagedActive ? (
+            <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap" }}>
+              <ModernButton size="small" buttonVariant="secondary" onClick={openEdit}>
+                {t("teach.class.edit")}
+              </ModernButton>
+              <ModernButton size="small" onClick={openEnd}>
+                {t("teach.class.end")}
+              </ModernButton>
+              {canDeleteEmpty ? (
+                <ModernButton
+                  size="small"
+                  buttonVariant="ghost"
+                  onClick={() => setDialog("delete")}
+                >
+                  {t("teach.class.delete")}
+                </ModernButton>
+              ) : null}
+            </Stack>
+          ) : null}
+        </Stack>
+      </ModernPanel>
+
+      <ModernDialog
+        open={dialog === "create"}
+        onClose={pending ? () => {} : () => setDialog(null)}
+        title={t("teach.class.createTitle")}
+        maxWidth="sm"
+        footer={
+          <>
+            <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
+              {t("common.cancel")}
+            </ModernButton>
+            <ModernButton disabled={pending} onClick={submitCreate}>
+              {pending ? t("teach.class.creating") : t("teach.class.create")}
+            </ModernButton>
+          </>
+        }
+      >
+        {formFields}
+      </ModernDialog>
+
+      <ModernDialog
+        open={dialog === "edit"}
+        onClose={pending ? () => {} : () => setDialog(null)}
+        title={t("teach.class.editTitle")}
+        maxWidth="sm"
+        footer={
+          <>
+            <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
+              {t("common.cancel")}
+            </ModernButton>
+            <ModernButton disabled={pending} onClick={submitEdit}>
+              {pending ? t("teach.class.saving") : t("teach.class.save")}
+            </ModernButton>
+          </>
+        }
+      >
+        {formFields}
+      </ModernDialog>
+
+      <ModernDialog
+        open={dialog === "end"}
+        onClose={pending ? () => {} : () => setDialog(null)}
+        title={t("teach.class.endTitle")}
+        maxWidth="sm"
+        footer={
+          <>
+            <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
+              {t("common.cancel")}
+            </ModernButton>
+            <ModernButton disabled={pending} onClick={submitEnd}>
+              {pending
+                ? t("teach.class.ending")
+                : active && active.seatCount > 0
+                  ? t("teach.class.endConfirm", { count: active.seatCount })
+                  : t("teach.class.endConfirmZero")}
+            </ModernButton>
+          </>
+        }
+      >
+        <RadioGroup value={endMode} onChange={(_, v) => setEndMode(v as EndMode)}>
+          <FormControlLabel
+            value="review"
+            control={<Radio />}
+            label={
+              <Box>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {t("teach.class.endReview")}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {t("teach.class.endReviewHelp")}
+                </Typography>
+              </Box>
+            }
+          />
+          <FormControlLabel
+            value="remove"
+            control={<Radio />}
+            label={
+              <Box>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {t("teach.class.endRemove")}
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {t("teach.class.endRemoveHelp")}
+                </Typography>
+              </Box>
+            }
+          />
+        </RadioGroup>
+        {formError ? (
+          <Typography variant="body2" color="error" sx={{ mt: 1 }}>
+            {formError}
+          </Typography>
+        ) : null}
+      </ModernDialog>
+
+      <ModernDialog
+        open={dialog === "delete"}
+        onClose={pending ? () => {} : () => setDialog(null)}
+        title={t("teach.class.deleteTitle")}
+        footer={
+          <>
+            <ModernButton buttonVariant="ghost" disabled={pending} onClick={() => setDialog(null)}>
+              {t("common.cancel")}
+            </ModernButton>
+            <ModernButton disabled={pending} buttonVariant="secondary" onClick={submitDelete}>
+              {pending ? t("teach.class.deleting") : t("teach.class.deleteConfirm")}
+            </ModernButton>
+          </>
+        }
+      >
+        <Typography variant="body2" color="text.secondary">
+          {t("teach.class.deleteHelp")}
+        </Typography>
+        {formError ? (
+          <Typography variant="body2" color="error" sx={{ mt: 1 }}>
+            {formError}
+          </Typography>
+        ) : null}
+      </ModernDialog>
+    </>
+  );
+}

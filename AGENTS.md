@@ -102,7 +102,7 @@ Localizable text fields may be plain strings **or** `{ en, vi }` (`LocalizedStri
 
 Route handlers live in `src/app/api/**/route.ts`:
 
-Top-level route groups: `account`, `admin`, `auth`, `bank`, `courses`, `cron`, `device-link`, `discussion`, `lessons`, `media`, `modules`, `notes`, `notifications`, `payments`, `sections`, `series`, `sessions`, `submissions`, `teacher-invites`. Representative endpoints:
+Top-level route groups: `account`, `admin`, `auth`, `bank`, `classes`, `class-invites`, `courses`, `cron`, `device-link`, `discussion`, `lessons`, `media`, `modules`, `notes`, `notifications`, `payments`, `sections`, `series`, `sessions`, `submissions`, `teacher-invites`. Representative endpoints:
 
 - **`/api/courses`** (+ `/[id]`, `/[id]/enroll`, `/[id]/settings`, …) — course CRUD, enrollment, per-course settings.
 - **`/api/modules`**, **`/api/sections`**, **`/api/lessons`** (+ `/[id]/quiz`, `/[id]/submit`, …) — the Course → Module → Section → Lesson tree and quiz/progress writes.
@@ -172,7 +172,7 @@ chỉ bỏ ràng buộc "mỗi feature phải đạt bank".
   mới xanh (`superpowers:test-driven-development`). Không có test đỏ ⇒ chưa chứng minh được là bug.
 - **Coverage: floor cứng 90% cả 4 metric** trong `vitest.config.ts` là ngưỡng bắt buộc (phải
   xanh). `coverage-baseline.json` (hiện ~95.6% branches) là **bank aspirational** — `npm run
-  test:coverage:ratchet` báo khi tụt dưới bank, nhưng từ D-234 **KHÔNG còn là cổng chặn merge
+test:coverage:ratchet` báo khi tụt dưới bank, nhưng từ D-234 **KHÔNG còn là cổng chặn merge
   cho từng feature**: một feature đạt ~80% trên code mới là đủ, phần dôi được top-up sau. **Tuyệt
   đối không hạ `coverage-baseline.json` để làm xanh** (bank chỉ đi lên khi có đợt test top-up thật
   sự nâng số đo, không bao giờ re-bank xuống). Đọc theo **branches** — metric chặt nhất.
