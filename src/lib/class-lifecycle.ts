@@ -1,7 +1,9 @@
 import "server-only";
+import { assertSeatsAvailable, withSerializableRetry } from "@/lib/class-seats";
 import { getOrCreateOpenClass } from "@/lib/class-service";
 import { DomainError } from "@/lib/domain-error";
 import { prisma } from "@/lib/prisma";
+import { effectiveTier } from "@/lib/subscription-core";
 
 /**
  * Vòng đời lớp: tạo / sửa / kết thúc / xoá. Không biết gì về HTTP hay phân quyền —
@@ -184,4 +186,253 @@ export async function deleteClass(classId: string): Promise<void> {
   const history = await prisma.classMembership.count({ where: { classId } });
   if (history > 0) throw new DomainError("CLASS_HAS_HISTORY", 409);
   await prisma.class.delete({ where: { id: classId } });
+}
+
+export interface AdmitResult {
+  /** Được nhận vào lớp lần này — mỗi người tiêu một ghế. */
+  admitted: string[];
+  /** Đã ở trong lớp rồi: bỏ qua, không tiêu ghế, không ghi membership trùng (S2). */
+  skipped: string[];
+  /** Email chưa có tài khoản ⇒ route tạo `ClassInvite` PENDING (CHƯA tiêu ghế). */
+  invited: string[];
+  /** Email thuộc tài khoản không thể là học viên (role `teacher`) — S7. */
+  rejected: { email: string; reason: "TEACHER_ACCOUNT" }[];
+}
+
+const EMPTY_ADMIT: AdmitResult = { admitted: [], skipped: [], invited: [], rejected: [] };
+
+const CLASS_ADMIT_SELECT = {
+  id: true,
+  kind: true,
+  status: true,
+  courseId: true,
+  course: {
+    select: {
+      ownerId: true,
+      owner: {
+        select: {
+          tier: true,
+          tierExpiresAt: true,
+          bonusSeats: true,
+          bonusSeatsExpiresAt: true,
+        },
+      },
+    },
+  },
+} as const;
+
+interface ClassAdmitRow {
+  id: string;
+  kind: string;
+  status: string;
+  courseId: string;
+  course: {
+    ownerId: string | null;
+    owner: {
+      tier: string | null;
+      tierExpiresAt: Date | null;
+      bonusSeats: number;
+      bonusSeatsExpiresAt: Date | null;
+    } | null;
+  };
+}
+
+/**
+ * Nhận học viên vào lớp MANAGED — một trong hai chỗ **TIÊU GHẾ** (§5.1).
+ *
+ * **Cả lô ăn hoặc cả lô bỏ.** Kiểm trần đúng một lần với `adding` = số người thật sự
+ * thêm mới (đã trừ người đã ở trong lớp), rồi ghi trong cùng transaction
+ * `Serializable`. Thiếu ghế ⇒ ném ⇒ rollback, không nhận ai: nhận nửa lô rồi báo lỗi
+ * là trạng thái không ai giải thích được cho giáo viên.
+ *
+ * `classJoinedAt = now` cho MỌI người được nhận. §5.7 phân biệt "nhận vào lớp" (reset
+ * mốc) với "chuyển lớp" (giữ mốc), nhưng ở pha 2 tối đa 1 lớp MANAGED ACTIVE nên
+ * **không tồn tại đường lớp→lớp**: mọi lượt nhận đều là nhận mới, kể cả học viên
+ * quay lại từ một lớp đã ENDED (học lại kỳ sau — mốc mới là đúng). Pha 3 mở nhiều
+ * lớp thì phải nhận lại việc phân biệt này (§13.10).
+ *
+ * Lớp OPEN không dùng `classJoinedAt` (nhánh 1 của resolver lịch, không khoá gì) nên
+ * chuyển qua/về lớp OPEN không cần chạm mốc.
+ *
+ * **Không kiểm role ở đây:** lọc tài khoản `teacher` là việc của route (nó mới có
+ * email → user), xem S7. Một tài khoản `teacher` về nguyên tắc không thể nằm trong
+ * lớp OPEN (`assertLearner` chặn ghi danh), nên đường `userIds` không gặp họ.
+ */
+export async function admitToClass(input: {
+  classId: string;
+  userIds: string[];
+  actorId: string;
+}): Promise<AdmitResult> {
+  const unique = [...new Set(input.userIds)];
+  if (unique.length === 0) return EMPTY_ADMIT;
+
+  const row = (await prisma.class.findUnique({
+    where: { id: input.classId },
+    select: CLASS_ADMIT_SELECT,
+  })) as ClassAdmitRow | null;
+  if (!row) throw new DomainError("CLASS_NOT_FOUND", 404);
+  if (row.kind === "OPEN") throw new DomainError("CLASS_OPEN_IMMUTABLE", 403);
+  if (row.status === "ENDED") throw new DomainError("CLASS_ALREADY_ENDED", 409);
+
+  const now = new Date();
+  const ownerTier = effectiveTier(row.course.owner?.tier, row.course.owner?.tierExpiresAt, now);
+
+  return withSerializableRetry(() =>
+    prisma.$transaction(
+      async (tx) => {
+        const existing = (await tx.enrollment.findMany({
+          where: { courseId: row.courseId, userId: { in: unique } },
+          select: { id: true, userId: true, classId: true },
+        })) as { id: string; userId: string; classId: string }[];
+
+        const byUser = new Map(existing.map((e) => [e.userId, e]));
+        const skipped = unique.filter((u) => byUser.get(u)?.classId === input.classId);
+        const toMove = unique.filter(
+          (u) => byUser.has(u) && byUser.get(u)!.classId !== input.classId,
+        );
+        const toCreate = unique.filter((u) => !byUser.has(u));
+        const adding = toMove.length + toCreate.length;
+
+        // Trần LUÔN giải trên tier CHỦ KHÓA (S8) — admin bấm cũng không vượt được.
+        // Đếm bằng client transaction (`tx`) để phép đếm và phép ghi cùng một snapshot.
+        await assertSeatsAvailable({
+          ownerId: row.course.ownerId,
+          ownerTier,
+          bonusSeats: row.course.owner?.bonusSeats ?? 0,
+          bonusExpiresAt: row.course.owner?.bonusSeatsExpiresAt ?? null,
+          classId: input.classId,
+          adding,
+          asStudent: false,
+          db: tx,
+          now,
+        });
+
+        if (adding === 0) return { ...EMPTY_ADMIT, skipped };
+
+        if (toMove.length > 0) {
+          await tx.enrollment.updateMany({
+            where: { userId: { in: toMove }, courseId: row.courseId },
+            data: { classId: input.classId, classJoinedAt: now },
+          });
+        }
+        if (toCreate.length > 0) {
+          await tx.enrollment.createMany({
+            data: toCreate.map((userId) => ({
+              userId,
+              courseId: row.courseId,
+              classId: input.classId,
+              classJoinedAt: now,
+            })),
+          });
+        }
+
+        const admitted = [...toMove, ...toCreate];
+
+        // Đóng lịch sử ở lớp CŨ trước khi mở hàng mới, để một em không bao giờ có
+        // hai membership đang mở cùng lúc trong một khóa.
+        await tx.classMembership.updateMany({
+          where: {
+            courseId: row.courseId,
+            userId: { in: admitted },
+            classId: { not: input.classId },
+            leftAt: null,
+          },
+          data: { leftAt: now },
+        });
+
+        await tx.classMembership.createMany({
+          data: admitted.map((userId) => ({
+            classId: input.classId,
+            courseId: row.courseId,
+            // Snapshot chủ khóa lúc tham gia; null khi khóa mồ côi.
+            ownerId: row.course.ownerId,
+            userId,
+          })),
+        });
+
+        return { admitted, skipped, invited: [], rejected: [] };
+      },
+      { isolationLevel: "Serializable" },
+    ),
+  );
+}
+
+/**
+ * Gỡ một học viên khỏi lớp — **khác hẳn "hủy ghi danh"**:
+ *   gỡ khỏi lớp   → về lớp OPEN, VẪN xem lại được bài, ghế trả về
+ *   hủy ghi danh  → xoá `Enrollment`, MẤT quyền xem (`DELETE /api/courses/[id]/enroll`)
+ * UI phải nói rõ hai thứ này, nếu không giáo viên bấm sai và đá học viên khỏi khóa.
+ *
+ * **KHÔNG thu hồi chứng chỉ đã cấp** (§13.8 luật 7) — chỉ đường CẤP MỚI mới bị gác.
+ * Và không chạm `classJoinedAt`: lớp OPEN không dùng mốc đó.
+ */
+export async function removeFromClass(input: {
+  classId: string;
+  userId: string;
+}): Promise<{ removed: boolean }> {
+  const row = await loadClass(input.classId);
+  assertManaged(row);
+
+  // Phải giải TRƯỚC transaction: getOrCreateOpenClass tự mở transaction riêng.
+  const openClassId = await getOrCreateOpenClass(row.courseId);
+
+  return prisma.$transaction(async (tx) => {
+    const enrollment = await tx.enrollment.findFirst({
+      where: { userId: input.userId, courseId: row.courseId, classId: input.classId },
+      select: { id: true },
+    });
+    if (!enrollment) return { removed: false };
+
+    await tx.enrollment.update({
+      where: { id: enrollment.id },
+      data: { classId: openClassId },
+    });
+    await tx.classMembership.updateMany({
+      where: { classId: input.classId, userId: input.userId, leftAt: null },
+      data: { leftAt: new Date() },
+    });
+    return { removed: true };
+  });
+}
+
+/**
+ * "Đặt lại tiến độ" (Đ11) — phạm vi phải NÓI RÕ, nếu không sẽ có nhánh xử lý mâu
+ * thuẫn. Xoá **đúng** những thứ này, trong phạm vi khóa đó:
+ *
+ *   ✅ `LessonProgress`  ✅ `QuizAttempt`  ✅ `ModuleUnlock`  ✅ `Enrollment.completedAt` → null
+ *   ❌ `Submission` (bài đã nộp + điểm giáo viên đã chấm là HỒ SƠ, không phải tiến độ)
+ *   ❌ `LessonNote` (ghi chú/highlight của học viên)
+ *   ❌ `Certificate` (đã cấp thì không thu hồi)
+ *   ❌ `Enrollment` (đặt lại tiến độ ≠ hủy ghi danh)
+ *   ❌ `classId` / `classJoinedAt` (đặt lại tiến độ ≠ chuyển lớp — hai công tắc độc lập)
+ *
+ * **Phải** xoá `QuizAttempt` vì `Quiz.maxAttempts` (D-226) đếm theo số lần đã làm —
+ * giữ lại thì học viên học lại kỳ sau không làm được bài kiểm tra nào.
+ *
+ * Tách RIÊNG khỏi "đặt lại mốc lịch": học viên xin chuyển lớp giữa kỳ không được vì
+ * thế mà mất tiến độ.
+ *
+ * Route gọi hàm này **phải** ghi `AdminAuditLog` (`resource="class"`,
+ * `action="class.progress.reset"`) — nó phá dữ liệu học tập.
+ */
+export async function resetLearnerProgress(input: {
+  courseId: string;
+  userId: string;
+}): Promise<{ progress: number; attempts: number; unlocks: number }> {
+  return prisma.$transaction(async (tx) => {
+    const progress = await tx.lessonProgress.deleteMany({
+      where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
+    });
+    const attempts = await tx.quizAttempt.deleteMany({
+      where: { userId: input.userId, lesson: { module: { courseId: input.courseId } } },
+    });
+    const unlocks = await tx.moduleUnlock.deleteMany({
+      where: { userId: input.userId, module: { courseId: input.courseId } },
+    });
+    await tx.enrollment.updateMany({
+      where: { userId: input.userId, courseId: input.courseId },
+      data: { completedAt: null },
+    });
+    return { progress: progress.count, attempts: attempts.count, unlocks: unlocks.count };
+  });
 }
