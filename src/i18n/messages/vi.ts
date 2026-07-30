@@ -406,6 +406,8 @@ export const vi = {
     emptyCompleted: "Bạn chưa hoàn thành bất kì khóa học nào. Cố gắng lên nhé!",
     selfPaced: "Học tự do",
     classEnded: "Lớp đã kết thúc",
+    selfPacedNoCert:
+      "Bạn đang học tự do — khóa này không cấp chứng chỉ cho hình thức tự học. Liên hệ giáo viên để được nhận vào lớp.",
     classInvites: {
       title: "Lời mời vào lớp",
       course: "Khóa: {course}",
@@ -2234,7 +2236,7 @@ export const vi = {
       title: "Lớp học của tôi",
       eyebrow: "Khu quản lý",
       subtitle: "{courses} lớp đang dạy · {students} học viên",
-      courseMeta: "{students} học viên · {modules} module · {lessons} bài",
+      courseMeta: "{students} học viên toàn khóa · {modules} module · {lessons} bài",
       filterByCourse: "Lọc theo khóa",
       allCourses: "Tất cả các lớp",
       studentSearch: {
@@ -2405,6 +2407,15 @@ export const vi = {
       endSuccess: "Đã kết thúc lớp",
       deleteSuccess: "Đã xoá lớp",
       requestFailed: "Không thực hiện được. Thử lại.",
+      errorActiveExists:
+        "Khóa này đã có một lớp đang mở. Hãy kết thúc lớp đó trước khi mở lớp mới.",
+      errorHasHistory:
+        "Lớp đã có học viên từng tham gia nên không xoá được — bạn chỉ có thể kết thúc lớp.",
+      errorOpenImmutable: "Lớp Học tự do không sửa, không kết thúc và không xoá được.",
+      errorAlreadyEnded: "Lớp này đã kết thúc rồi.",
+      errorNotFound: "Không tìm thấy lớp.",
+      errorWriteConflict: "Có thao tác khác đang chạy cùng lúc. Thử lại giúp tôi.",
+      unknownAccount: "tài khoản không xác định",
       titleRequired: "Nhập tên lớp",
       selectLabel: "Lớp đang xem",
       openLearnersTitle: "Học tự do ({count})",

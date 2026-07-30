@@ -85,6 +85,8 @@ describe("GET /api/courses/[id]/classes", () => {
         kind: "MANAGED",
         status: "ACTIVE",
         title: "A",
+        note: null,
+        anchor: "CLASS_START",
         startsAt: null,
         endsAt: null,
         seatCount: 3,

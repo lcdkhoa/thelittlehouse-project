@@ -413,6 +413,8 @@ export const en: Messages = {
     emptyCompleted: "No completed courses yet. Keep going!",
     selfPaced: "Self-paced",
     classEnded: "Class ended",
+    selfPacedNoCert:
+      "You're learning self-paced — no certificate is issued for self-study. Ask the teacher to admit you to a class.",
     classInvites: {
       title: "Class invitations",
       course: "Course: {course}",
@@ -2250,7 +2252,7 @@ export const en: Messages = {
       title: "My classes",
       eyebrow: "Teaching hub",
       subtitle: "{courses} classes · {students} students",
-      courseMeta: "{students} students · {modules} modules · {lessons} lessons",
+      courseMeta: "{students} learners in course · {modules} modules · {lessons} lessons",
       filterByCourse: "Filter by course",
       allCourses: "All classes",
       studentSearch: {
@@ -2421,6 +2423,14 @@ export const en: Messages = {
       endSuccess: "Class ended",
       deleteSuccess: "Class deleted",
       requestFailed: "That didn't work. Try again.",
+      errorActiveExists: "This course already has an open class. End it before creating a new one.",
+      errorHasHistory:
+        "This class already has member history and cannot be deleted — you can only end it.",
+      errorOpenImmutable: "The self-paced class cannot be edited, ended, or deleted.",
+      errorAlreadyEnded: "This class has already ended.",
+      errorNotFound: "Class not found.",
+      errorWriteConflict: "Another operation is running at the same time. Please try again.",
+      unknownAccount: "unknown account",
       titleRequired: "Enter a class name",
       selectLabel: "Viewing class",
       openLearnersTitle: "Self-paced learners ({count})",

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { waitFor } from "@testing-library/react";
 import { renderWithProviders, screen, userEvent } from "../../../../../../test/render";
 import { SnackbarProvider } from "@/contexts/SnackbarContext";
 import ClassBar, { type ClassBarClass } from "./ClassBar";
@@ -6,6 +7,7 @@ import ClassBar, { type ClassBarClass } from "./ClassBar";
 const replace = vi.hoisted(() => vi.fn());
 const refresh = vi.hoisted(() => vi.fn());
 const searchParamsRef = vi.hoisted(() => ({ current: new URLSearchParams() }));
+const apiClientMock = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({
@@ -18,6 +20,10 @@ vi.mock("next/navigation", () => ({
   }),
   usePathname: vi.fn(() => "/teach/classroom/c1"),
   useSearchParams: () => searchParamsRef.current,
+}));
+
+vi.mock("@/utils/api-client", () => ({
+  apiClient: (...args: unknown[]) => apiClientMock(...args),
 }));
 
 vi.mock("@/components/ModernDateTimePicker", () => ({
@@ -47,6 +53,7 @@ vi.mock("@/components/ModernDateTimePicker", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   searchParamsRef.current = new URLSearchParams();
+  apiClientMock.mockResolvedValue({});
 });
 
 const managedActive: ClassBarClass = {
@@ -54,6 +61,8 @@ const managedActive: ClassBarClass = {
   kind: "MANAGED",
   status: "ACTIVE",
   title: "Term 1",
+  note: null,
+  anchor: "CLASS_START",
   startsAt: null,
   endsAt: null,
   seatCount: 3,
@@ -64,6 +73,8 @@ const open: ClassBarClass = {
   kind: "OPEN",
   status: "ACTIVE",
   title: null,
+  note: null,
+  anchor: "CLASS_START",
   startsAt: null,
   endsAt: null,
   seatCount: 9,
@@ -111,5 +122,46 @@ describe("ClassBar", () => {
     await user.click(screen.getByRole("button", { name: /^End class$/i }));
     const review = screen.getByRole("radio", { name: /Keep review access/i });
     expect(review).toBeChecked();
+  });
+
+  it("edit dialog seeds note and anchor from the active class and PATCHes them unchanged", async () => {
+    const user = userEvent.setup();
+    const withNote: ClassBarClass = {
+      ...managedActive,
+      note: "ghi chú cũ",
+      anchor: "ENROLLMENT",
+    };
+    renderBar([withNote, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^Edit class$/i }));
+
+    expect(screen.getByDisplayValue("ghi chú cũ")).toBeInTheDocument();
+    // Anchor Select shows the ENROLLMENT option label.
+    expect(screen.getByText(/From each learner's enrollment date/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Save$/i }));
+    await waitFor(() => {
+      expect(apiClientMock).toHaveBeenCalledWith(
+        "/api/classes/cls-m",
+        "PATCH",
+        expect.objectContaining({
+          note: "ghi chú cũ",
+          anchor: "ENROLLMENT",
+        }),
+      );
+    });
+  });
+
+  it("maps CLASS_HAS_HISTORY to errorHasHistory, not the generic requestFailed", async () => {
+    const user = userEvent.setup();
+    apiClientMock.mockRejectedValueOnce(new Error("CLASS_HAS_HISTORY"));
+    renderBar([{ ...managedActive, seatCount: 0 }, open], "class=cls-m");
+    await user.click(screen.getByRole("button", { name: /^Delete class$/i }));
+    // Confirm dialog has another Delete class button.
+    const buttons = await screen.findAllByRole("button", { name: /^Delete class$/i });
+    await user.click(buttons[buttons.length - 1]!);
+    expect(
+      await screen.findByText(/This class already has member history and cannot be deleted/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/That didn't work/i)).not.toBeInTheDocument();
   });
 });

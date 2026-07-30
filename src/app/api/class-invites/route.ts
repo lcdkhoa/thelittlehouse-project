@@ -13,7 +13,13 @@ export async function GET(req: NextRequest) {
   try {
     const user = await requireAuth(req);
     const rows = await prisma.classInvite.findMany({
-      where: { email: user.email.toLowerCase(), status: "PENDING" },
+      where: {
+        email: user.email.toLowerCase(),
+        status: "PENDING",
+        // Lời mời vào một lớp đã đóng là rác: accept sẽ 409. Đừng hiện nút cho người
+        // dùng bấm rồi ăn lỗi.
+        class: { kind: "MANAGED", status: "ACTIVE" },
+      },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,

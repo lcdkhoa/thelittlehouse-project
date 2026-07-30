@@ -52,6 +52,9 @@ export default async function ClassroomCourseLayout({
   const t = await getT();
 
   const [students, modules, lessons, counts, classes] = await Promise.all([
+    // Intentional course-wide count: App Router layouts cannot read searchParams,
+    // so this header cannot know the selected class. Per-class seat counts live
+    // on ClassBar / roster tabs instead. Label says "in course" / "toàn khóa".
     prisma.enrollment.count({ where: { courseId } }),
     prisma.module.count({ where: { courseId } }),
     prisma.lesson.count({ where: { module: { courseId } } }),

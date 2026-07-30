@@ -34,6 +34,15 @@ type DialogMode = "create" | "edit" | "end" | "delete" | null;
 type EndMode = "review" | "remove";
 type Anchor = "CLASS_START" | "ENROLLMENT";
 
+const ERROR_KEYS: Record<string, string> = {
+  CLASS_ACTIVE_EXISTS: "teach.class.errorActiveExists",
+  CLASS_HAS_HISTORY: "teach.class.errorHasHistory",
+  CLASS_OPEN_IMMUTABLE: "teach.class.errorOpenImmutable",
+  CLASS_ALREADY_ENDED: "teach.class.errorAlreadyEnded",
+  CLASS_NOT_FOUND: "teach.class.errorNotFound",
+  CLASS_WRITE_CONFLICT: "teach.class.errorWriteConflict",
+};
+
 function toDate(v: Date | string | null | undefined): Date | null {
   if (v == null) return null;
   const d = v instanceof Date ? v : new Date(v);
@@ -59,6 +68,11 @@ export default function ClassBar({
   const snackbar = useSnackbar();
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  const errText = (e: unknown) => {
+    const code = e instanceof Error ? e.message : "";
+    return t(ERROR_KEYS[code] ?? "teach.class.requestFailed");
+  };
 
   const requestedId = searchParams.get("class");
   const active =
@@ -92,10 +106,10 @@ export default function ClassBar({
   const openEdit = () => {
     if (!active || active.kind !== "MANAGED") return;
     setTitle(active.title ?? "");
-    setNote("");
+    setNote(active.note ?? "");
     setStartsAt(toDate(active.startsAt));
     setEndsAt(toDate(active.endsAt));
-    setAnchor("CLASS_START");
+    setAnchor(active.anchor);
     setFormError(null);
     setDialog("edit");
   };
@@ -137,8 +151,8 @@ export default function ClassBar({
       setDialog(null);
       router.replace(`?class=${created.id}`);
       refresh();
-    } catch {
-      setFormError(t("teach.class.requestFailed"));
+    } catch (e) {
+      setFormError(errText(e));
     } finally {
       setPending(false);
     }
@@ -164,8 +178,8 @@ export default function ClassBar({
       snackbar.success(t("teach.class.updateSuccess"));
       setDialog(null);
       refresh();
-    } catch {
-      setFormError(t("teach.class.requestFailed"));
+    } catch (e) {
+      setFormError(errText(e));
     } finally {
       setPending(false);
     }
@@ -183,8 +197,8 @@ export default function ClassBar({
       snackbar.success(t("teach.class.endSuccess"));
       setDialog(null);
       refresh();
-    } catch {
-      setFormError(t("teach.class.requestFailed"));
+    } catch (e) {
+      setFormError(errText(e));
     } finally {
       setPending(false);
     }
@@ -203,8 +217,8 @@ export default function ClassBar({
       const q = params.toString();
       router.replace(q ? `?${q}` : "?");
       refresh();
-    } catch {
-      setFormError(t("teach.class.requestFailed"));
+    } catch (e) {
+      setFormError(errText(e));
     } finally {
       setPending(false);
     }

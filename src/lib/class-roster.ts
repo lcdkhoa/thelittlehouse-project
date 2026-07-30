@@ -19,6 +19,8 @@ export interface ClassSummary {
   status: "ACTIVE" | "ENDED";
   /** null = lớp OPEN. UI render nhãn i18n; DB không lưu chuỗi (luật i18n của dự án). */
   title: string | null;
+  note: string | null;
+  anchor: "CLASS_START" | "ENROLLMENT";
   startsAt: Date | null;
   endsAt: Date | null;
   seatCount: number;
@@ -30,6 +32,8 @@ const CLASS_SELECT = {
   kind: true,
   status: true,
   title: true,
+  note: true,
+  anchor: true,
   startsAt: true,
   endsAt: true,
   updatedAt: true,
@@ -42,6 +46,8 @@ interface ClassRow {
   kind: string;
   status: string;
   title: string | null;
+  note: string | null;
+  anchor: string;
   startsAt: Date | null;
   endsAt: Date | null;
   updatedAt: Date;
@@ -54,6 +60,8 @@ function toSummary(row: ClassRow): ClassSummary {
     kind: row.kind as ClassSummary["kind"],
     status: row.status as ClassSummary["status"],
     title: row.title,
+    note: row.note,
+    anchor: row.anchor as ClassSummary["anchor"],
     startsAt: row.startsAt,
     endsAt: row.endsAt,
     seatCount: row._count.enrollments,

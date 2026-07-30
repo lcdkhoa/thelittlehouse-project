@@ -130,6 +130,15 @@ export default function CourseList({
                       ) : null}
                     </Stack>
                   ) : null}
+                  {e.class?.kind === "OPEN" ? (
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ display: "block", mb: 1 }}
+                    >
+                      {t("myLearning.selfPacedNoCert")}
+                    </Typography>
+                  ) : null}
                   {done ? (
                     <Stack
                       direction="row"

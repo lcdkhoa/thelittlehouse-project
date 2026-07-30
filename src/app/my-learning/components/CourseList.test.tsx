@@ -220,4 +220,38 @@ describe("CourseList — class chips", () => {
     expect(screen.getByText("Self-paced")).toBeInTheDocument();
     expect(screen.getByText("Class ended")).toBeInTheDocument();
   });
+
+  it("shows selfPacedNoCert caption when class.kind is OPEN", () => {
+    renderWithProviders(
+      <CourseList
+        enrollments={[
+          enrollment({
+            class: { title: null, kind: "OPEN", status: "ACTIVE" },
+          }),
+        ]}
+        completedLessonIds={[]}
+        emptyText="empty"
+        ctaLabel="Go"
+      />,
+      { locale: "en" },
+    );
+    expect(
+      screen.getByText(/You're learning self-paced — no certificate is issued for self-study/),
+    ).toBeInTheDocument();
+  });
+
+  it("does not show selfPacedNoCert when class.kind is MANAGED", () => {
+    renderWithProviders(
+      <CourseList
+        enrollments={[enrollment()]}
+        completedLessonIds={[]}
+        emptyText="empty"
+        ctaLabel="Go"
+      />,
+      { locale: "en" },
+    );
+    expect(
+      screen.queryByText(/You're learning self-paced — no certificate is issued for self-study/),
+    ).not.toBeInTheDocument();
+  });
 });

@@ -289,7 +289,11 @@ export default function GradebookView({
           {...(canExport
             ? {
                 component: "a",
-                href: `/api/courses/${courseId}/gradebook/export`,
+                href: `/api/courses/${courseId}/gradebook/export${
+                  paginationParams && Object.keys(paginationParams).length > 0
+                    ? `?${new URLSearchParams(paginationParams).toString()}`
+                    : ""
+                }`,
                 startIcon: <DownloadIcon size={18} />,
               }
             : {

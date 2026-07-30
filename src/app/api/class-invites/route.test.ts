@@ -51,9 +51,20 @@ describe("GET /api/class-invites", () => {
     ]);
     expect(prismaMock.classInvite.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { email: "s@x.com", status: "PENDING" },
+        where: {
+          email: "s@x.com",
+          status: "PENDING",
+          class: { kind: "MANAGED", status: "ACTIVE" },
+        },
       }),
     );
+  });
+
+  it("lời mời trỏ tới lớp ENDED hoặc OPEN không nằm trong payload (lọc ở where)", async () => {
+    prismaMock.classInvite.findMany.mockResolvedValue([]);
+    await GET(req());
+    const where = vi.mocked(prismaMock.classInvite.findMany).mock.calls[0]![0].where;
+    expect(where.class).toEqual({ kind: "MANAGED", status: "ACTIVE" });
   });
 
   it("chưa đăng nhập ⇒ 401", async () => {
