@@ -15,6 +15,7 @@ import { useTranslation } from "@/contexts/LocaleContext";
 import { authClient } from "@/lib/auth-client";
 import { PLAN_KEYS } from "@/configs/features";
 import { formatDate } from "@/utils/format";
+import GrantSeatsDialog from "../GrantSeatsDialog";
 
 type Role = "admin" | "teacher" | "student";
 
@@ -35,6 +36,8 @@ interface PanelUser {
   tier: string;
   tierStartedAt: string | null;
   tierExpiresAt: string | null;
+  bonusSeats: number;
+  bonusSeatsExpiresAt: string | null;
   banned: boolean;
   banReason: string | null;
   emailVerified: boolean;
@@ -77,6 +80,7 @@ export default function UserActionsPanel({
   const [banReason, setBanReason] = useState("");
   const [impersonateDialog, setImpersonateDialog] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(false);
+  const [seatsDialog, setSeatsDialog] = useState(false);
 
   const run = async (fn: () => Promise<void>, successMsg?: string) => {
     setBusy(true);
@@ -282,6 +286,23 @@ export default function UserActionsPanel({
             {t("admin.detail.saveTier")}
           </ModernButton>
         </Box>
+        <Divider sx={{ my: 2 }} />
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          {user.bonusSeats > 0 && user.bonusSeatsExpiresAt
+            ? t("admin.seats.current", {
+                count: user.bonusSeats,
+                date: formatDate(user.bonusSeatsExpiresAt, locale),
+              })
+            : t("admin.seats.absoluteHelp")}
+        </Typography>
+        <ModernButton
+          buttonVariant="secondary"
+          size="small"
+          disabled={busy}
+          onClick={() => setSeatsDialog(true)}
+        >
+          {t("admin.seats.open")}
+        </ModernButton>
       </Paper>
 
       {/* Actions */}
@@ -488,6 +509,15 @@ export default function UserActionsPanel({
       >
         <Typography variant="body2">{t("admin.actions.deleteUserConfirmBody")}</Typography>
       </ModernDialog>
+
+      <GrantSeatsDialog
+        open={seatsDialog}
+        onClose={() => setSeatsDialog(false)}
+        userId={user.id}
+        email={user.email}
+        currentBonusSeats={user.bonusSeats}
+        currentExpiresAt={user.bonusSeatsExpiresAt}
+      />
     </Box>
   );
 }

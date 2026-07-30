@@ -1,7 +1,12 @@
 import "server-only";
 import type { Prisma } from "@prisma/client";
 import { FEATURES } from "@/configs/features";
-import { billingPeriodRange, effectiveSeatLimit, fitsSeats } from "@/lib/class-seats-core";
+import {
+  billingPeriodRange,
+  effectiveSeatLimit,
+  fitsSeats,
+  isOverSeatCap,
+} from "@/lib/class-seats-core";
 import { DomainError } from "@/lib/domain-error";
 import { getLimitForTier } from "@/lib/entitlements";
 import { FeatureError } from "@/lib/entitlements-core";
@@ -212,4 +217,60 @@ export async function withSerializableRetry<T>(fn: () => Promise<T>): Promise<T>
 
 function isSerializationFailure(err: unknown): boolean {
   return (err as { code?: string } | null)?.code === "P2034";
+}
+
+/**
+ * Owner IDs currently over their account seat cap (§13.8 luật 5).
+ * Compute for ALL owners first — never filter after paging a page of users.
+ */
+export async function listOverSeatOwnerIds(now: Date = new Date()): Promise<string[]> {
+  const byClass = await prisma.enrollment.groupBy({
+    by: ["classId"],
+    where: { class: { kind: "MANAGED", status: "ACTIVE" } },
+    _count: { _all: true },
+  });
+  if (byClass.length === 0) return [];
+
+  const classes = await prisma.class.findMany({
+    where: { id: { in: byClass.map((r) => r.classId) } },
+    select: { id: true, course: { select: { ownerId: true } } },
+  });
+  const ownerOf = new Map(classes.map((c) => [c.id, c.course.ownerId]));
+
+  const usedByOwner = new Map<string, number>();
+  for (const row of byClass) {
+    const ownerId = ownerOf.get(row.classId);
+    if (!ownerId) continue;
+    usedByOwner.set(ownerId, (usedByOwner.get(ownerId) ?? 0) + row._count._all);
+  }
+
+  const ownerIds = [...usedByOwner.keys()];
+  if (ownerIds.length === 0) return [];
+
+  const owners = await prisma.user.findMany({
+    where: { id: { in: ownerIds } },
+    select: {
+      id: true,
+      tier: true,
+      tierExpiresAt: true,
+      bonusSeats: true,
+      bonusSeatsExpiresAt: true,
+    },
+  });
+
+  const planLimitByTier = new Map<string, number>();
+  const over: string[] = [];
+  for (const o of owners) {
+    const tier = effectiveTier(o.tier, o.tierExpiresAt, now);
+    let planLimit = planLimitByTier.get(tier);
+    if (planLimit === undefined) {
+      planLimit = await getLimitForTier(tier, FEATURES.MAX_ACTIVE_STUDENTS);
+      planLimitByTier.set(tier, planLimit);
+    }
+    const used = usedByOwner.get(o.id) ?? 0;
+    if (isOverSeatCap(used, planLimit, o.bonusSeats, o.bonusSeatsExpiresAt, now)) {
+      over.push(o.id);
+    }
+  }
+  return over;
 }

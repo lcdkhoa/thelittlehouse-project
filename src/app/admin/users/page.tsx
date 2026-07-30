@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { listOverSeatOwnerIds } from "@/lib/class-seats";
 import { getT } from "@/i18n/server";
 import { pageTitleFromKey } from "@/lib/page-metadata";
 import PageContainer from "@/components/PageContainer";
@@ -21,6 +22,7 @@ type SearchParams = Promise<{
   q?: string;
   role?: string;
   status?: string;
+  filter?: string;
   page?: string;
   pageSize?: string;
 }>;
@@ -31,10 +33,19 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   const q = (sp.q ?? "").trim();
   const role = sp.role ?? "";
   const status = sp.status ?? "";
+  const filter = sp.filter ?? "";
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
   const pageSize = parsePageSize(sp.pageSize);
 
+  // §13.8 luật 5: overSeats must be computed for ALL owners BEFORE paging.
+  const overSeatIds = filter === "overSeats" ? await listOverSeatOwnerIds() : null;
+
   const where: Prisma.UserWhereInput = {
+    ...(overSeatIds
+      ? {
+          id: overSeatIds.length > 0 ? { in: overSeatIds } : { in: [] }, // empty result set when nobody is over
+        }
+      : {}),
     ...(q
       ? {
           OR: [
@@ -69,7 +80,14 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
       <ModernPanel
         title={t("common.list")}
         count={total}
-        toolbar={<UsersToolbar initialQuery={q} initialRole={role} initialStatus={status} />}
+        toolbar={
+          <UsersToolbar
+            initialQuery={q}
+            initialRole={role}
+            initialStatus={status}
+            initialFilter={filter}
+          />
+        }
         bodyPadding={false}
       >
         <UsersTable
@@ -84,6 +102,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
           q={q}
           role={role}
           status={status}
+          filter={filter}
         />
       </ModernPanel>
     </PageContainer>

@@ -6,6 +6,7 @@ import PageHeader from "@/components/PageHeader";
 import ModernPanel from "@/components/ModernPanel";
 import { useTranslation } from "@/contexts/LocaleContext";
 import type { UsageSummary } from "@/lib/usage-metering";
+import { formatDate } from "@/utils/format";
 
 /** Bar colour by pressure. Amber warns before red blocks — no silent surprises. */
 function toneFor(pct: number): "success" | "warning" | "error" {
@@ -29,8 +30,6 @@ function UsageRow({
 }) {
   const { locale } = useTranslation();
   const bcp47 = locale === "en" ? "en-US" : "vi-VN";
-  // Recomputed for display rather than trusting the server's rounded pct, so
-  // the bar and the numbers beside it can never disagree.
   const pct = limit > 0 ? Math.min(100, Math.floor((used / limit) * 100)) : used > 0 ? 100 : 0;
 
   return (
@@ -50,17 +49,53 @@ function UsageRow({
         sx={{ height: 8, borderRadius: 4 }}
         aria-label={label}
       />
-      {hint && (
+      {hint ? (
         <Typography variant="caption" sx={{ color: "text.secondary" }}>
           {hint}
         </Typography>
-      )}
+      ) : null}
     </Stack>
   );
 }
 
+function StaticRow({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  return (
+    <Stack spacing={0.5}>
+      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "baseline" }}>
+        <Typography variant="body2" sx={{ fontWeight: 600 }}>
+          {label}
+        </Typography>
+        <Typography variant="body2" sx={{ color: "text.secondary", fontVariantNumeric: "tabular" }}>
+          {value}
+        </Typography>
+      </Stack>
+      {hint ? (
+        <Typography variant="caption" sx={{ color: "text.secondary" }}>
+          {hint}
+        </Typography>
+      ) : null}
+    </Stack>
+  );
+}
+
+/**
+ * Teacher usage meter. Seats = learners in MANAGED ACTIVE classes (not a 30-day
+ * activity window). periodLearners is display-only (Đ5) — never a gate.
+ */
 export default function UsagePanel({ initial }: { initial: UsageSummary }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+  const bcp47 = locale === "en" ? "en-US" : "vi-VN";
+
+  const bonusExp =
+    initial.bonusExpiresAt != null ? new Date(initial.bonusExpiresAt as Date | string) : null;
+  const bonusAlive = initial.bonusSeats > 0 && bonusExp != null && bonusExp.getTime() > Date.now();
+
+  const seatsHint = bonusAlive
+    ? t("teach.usage.bonusSeats", {
+        count: initial.bonusSeats,
+        date: formatDate(bonusExp!, locale),
+      })
+    : t("teach.usage.seatsHint");
 
   return (
     <PageContainer tier="reading">
@@ -75,11 +110,21 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
       <ModernPanel title={t("teach.usage.panelTitle")}>
         <Stack spacing={3}>
           <UsageRow
-            label={t("features.names.max_active_students")}
+            label={t("teach.usage.seatsLabel")}
             used={initial.seats.used}
             limit={initial.seats.limit}
             unit={t("features.units.student")}
-            hint={t("teach.usage.activeHint")}
+            hint={seatsHint}
+          />
+          <StaticRow
+            label={t("teach.usage.perClassLabel")}
+            value={`${initial.perClassLimit.toLocaleString(bcp47)} ${t("features.units.student")}`}
+            hint={t("teach.usage.perClassHint")}
+          />
+          <StaticRow
+            label={t("teach.usage.periodLearnersLabel")}
+            value={initial.periodLearners.toLocaleString(bcp47)}
+            hint={t("teach.usage.periodHelp")}
           />
           <UsageRow
             label={t("features.names.bandwidth_gb_per_month")}

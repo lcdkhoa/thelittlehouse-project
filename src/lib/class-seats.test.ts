@@ -12,6 +12,7 @@ import {
   countClassSeats,
   countOwnerSeats,
   getSeatStatus,
+  listOverSeatOwnerIds,
   withSerializableRetry,
 } from "./class-seats";
 
@@ -271,5 +272,71 @@ describe("withSerializableRetry (S3)", () => {
     const fn = vi.fn().mockResolvedValue(1);
     await withSerializableRetry(fn);
     expect(fn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("listOverSeatOwnerIds", () => {
+  const NOW = new Date("2026-07-30T10:00:00Z");
+
+  it("free 15 với 20 ghế ⇒ có trong danh sách; ultra 400 với 20 ⇒ không", async () => {
+    prismaMock.enrollment.groupBy.mockResolvedValue([
+      { classId: "c-free", _count: { _all: 20 } },
+      { classId: "c-ultra", _count: { _all: 20 } },
+    ] as never);
+    prismaMock.class.findMany.mockResolvedValue([
+      { id: "c-free", course: { ownerId: "own-free" } },
+      { id: "c-ultra", course: { ownerId: "own-ultra" } },
+    ] as never);
+    prismaMock.user.findMany.mockResolvedValue([
+      {
+        id: "own-free",
+        tier: "free",
+        tierExpiresAt: null,
+        bonusSeats: 0,
+        bonusSeatsExpiresAt: null,
+      },
+      {
+        id: "own-ultra",
+        tier: "ultra",
+        tierExpiresAt: null,
+        bonusSeats: 0,
+        bonusSeatsExpiresAt: null,
+      },
+    ] as never);
+    vi.mocked(getLimitForTier).mockImplementation(async (tier) => (tier === "ultra" ? 400 : 15));
+
+    expect(await listOverSeatOwnerIds(NOW)).toEqual(["own-free"]);
+  });
+
+  it("bonus còn hạn đủ bù ⇒ không vượt; hết hạn ⇒ vượt", async () => {
+    prismaMock.enrollment.groupBy.mockResolvedValue([
+      { classId: "c1", _count: { _all: 20 } },
+    ] as never);
+    prismaMock.class.findMany.mockResolvedValue([
+      { id: "c1", course: { ownerId: "own1" } },
+    ] as never);
+    vi.mocked(getLimitForTier).mockResolvedValue(15);
+
+    prismaMock.user.findMany.mockResolvedValueOnce([
+      {
+        id: "own1",
+        tier: "free",
+        tierExpiresAt: null,
+        bonusSeats: 10,
+        bonusSeatsExpiresAt: new Date("2099-01-01"),
+      },
+    ] as never);
+    expect(await listOverSeatOwnerIds(NOW)).toEqual([]);
+
+    prismaMock.user.findMany.mockResolvedValueOnce([
+      {
+        id: "own1",
+        tier: "free",
+        tierExpiresAt: null,
+        bonusSeats: 10,
+        bonusSeatsExpiresAt: new Date("2020-01-01"),
+      },
+    ] as never);
+    expect(await listOverSeatOwnerIds(NOW)).toEqual(["own1"]);
   });
 });

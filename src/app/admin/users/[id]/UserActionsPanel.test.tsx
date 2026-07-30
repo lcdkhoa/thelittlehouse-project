@@ -11,6 +11,10 @@ const refresh = vi.fn();
 vi.mock("nextjs-toploader/app", () => ({
   useRouter: () => ({ push, replace: vi.fn(), refresh, back: vi.fn() }),
 }));
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual<typeof import("next/navigation")>("next/navigation");
+  return { ...actual, useRouter: () => ({ refresh, push, replace: vi.fn() }) };
+});
 
 const impersonateUser = vi.fn();
 vi.mock("@/lib/auth-client", () => ({
@@ -32,6 +36,8 @@ function user(overrides: Partial<Parameters<typeof UserActionsPanel>[0]["user"]>
     tier: "free",
     tierStartedAt: null,
     tierExpiresAt: null,
+    bonusSeats: 0,
+    bonusSeatsExpiresAt: null,
     banned: false,
     banReason: null,
     emailVerified: true,

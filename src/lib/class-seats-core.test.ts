@@ -3,6 +3,7 @@ import {
   billingPeriodRange,
   effectiveSeatLimit,
   fitsSeats,
+  isOverSeatCap,
   seatsRemaining,
 } from "./class-seats-core";
 
@@ -27,6 +28,24 @@ describe("effectiveSeatLimit", () => {
 
   it("undefined expiresAt cũng không cộng (cột nullable đọc ra undefined)", () => {
     expect(effectiveSeatLimit(60, 40, undefined, NOW)).toBe(60);
+  });
+});
+
+describe("isOverSeatCap", () => {
+  it("free 15 với 20 ghế ⇒ vượt", () => {
+    expect(isOverSeatCap(20, 15, 0, null, NOW)).toBe(true);
+  });
+
+  it("ultra 400 với 20 ghế ⇒ không vượt", () => {
+    expect(isOverSeatCap(20, 400, 0, null, NOW)).toBe(false);
+  });
+
+  it("bonus còn hạn đủ bù ⇒ không vượt", () => {
+    expect(isOverSeatCap(20, 15, 10, new Date("2026-09-30T00:00:00Z"), NOW)).toBe(false);
+  });
+
+  it("bonus hết hạn ⇒ vượt lại", () => {
+    expect(isOverSeatCap(20, 15, 10, new Date("2026-07-01T00:00:00Z"), NOW)).toBe(true);
   });
 });
 

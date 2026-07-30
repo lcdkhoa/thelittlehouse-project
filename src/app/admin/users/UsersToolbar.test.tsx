@@ -145,6 +145,15 @@ describe("UsersToolbar — filters", () => {
     expect(push).toHaveBeenCalledWith("/admin/users");
   });
 
+  it("navigates with the over-seat filter", async () => {
+    const user = userEvent.setup();
+    renderToolbar();
+
+    await choose(user, "Seat filter", "Over seat cap");
+
+    expect(push).toHaveBeenCalledWith("/admin/users?filter=overSeats");
+  });
+
   it("keeps an unsubmitted search box value when a filter changes", async () => {
     const user = userEvent.setup();
     renderToolbar();

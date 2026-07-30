@@ -48,6 +48,20 @@ export function seatsRemaining(limit: number, current: number): number {
 }
 
 /**
+ * Admin "đang vượt trần" filter (§13.8 luật 5): so sánh used với trần hiệu dụng.
+ * Hết hạn bonus ⇒ không cộng; đang vượt vẫn true (không đuổi — chỉ chặn nhận thêm).
+ */
+export function isOverSeatCap(
+  used: number,
+  planLimit: number,
+  bonusSeats: number,
+  bonusExpiresAt: Date | null | undefined,
+  now: Date,
+): boolean {
+  return used > effectiveSeatLimit(planLimit, bonusSeats, bonusExpiresAt, now);
+}
+
+/**
  * Cả lô có vừa không — **cả lô ăn hoặc cả lô bỏ**, nhận nửa lô rồi báo lỗi là
  * trạng thái không ai giải thích được cho giáo viên.
  *
