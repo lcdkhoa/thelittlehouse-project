@@ -8,6 +8,7 @@ vi.mock("@/lib/auth", async () => {
 });
 vi.mock("@/lib/class-lifecycle", () => ({ admitToClass: vi.fn() }));
 vi.mock("@/lib/class-route-guard", () => ({ resolveClassCourse: vi.fn() }));
+vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 
 import { AuthError, requirePermission } from "@/lib/auth";
 import { admitToClass } from "@/lib/class-lifecycle";

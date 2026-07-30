@@ -406,6 +406,10 @@ export const vi = {
     emptyCompleted: "Bạn chưa hoàn thành bất kì khóa học nào. Cố gắng lên nhé!",
     selfPaced: "Học tự do",
     classEnded: "Lớp đã kết thúc",
+    classInvites: {
+      title: "Lời mời vào lớp",
+      course: "Khóa: {course}",
+    },
     momentum: {
       eyebrow: "Tiến độ học tập",
       title: "Momentum",

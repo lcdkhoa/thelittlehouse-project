@@ -3,6 +3,7 @@ import { handleApiError, jsonOk } from "@/lib/api-helpers";
 import { requirePermission } from "@/lib/auth";
 import { admitToClass } from "@/lib/class-lifecycle";
 import { resolveClassCourse } from "@/lib/class-route-guard";
+import { createTransactionalNotification } from "@/lib/notifications";
 import { prisma } from "@/lib/prisma";
 import { classMembersSchema } from "@/lib/validation";
 
@@ -118,6 +119,33 @@ export async function POST(req: NextRequest, { params }: Params) {
           skipDuplicates: true,
         });
       });
+
+      // Same delivery path as POST …/invites. unknownEmails have no account
+      // yet, so this loop is empty today — keep the shape so both routes stay
+      // aligned when a later signup-matching flow needs it.
+      const invitees = await prisma.user.findMany({
+        where: { email: { in: unknownEmails } },
+        select: { id: true },
+      });
+      const courseForInvite = await prisma.course.findUnique({
+        where: { id: courseId },
+        select: { title: true },
+      });
+      for (const u of invitees) {
+        try {
+          await createTransactionalNotification({
+            userId: u.id,
+            title: "Bạn được mời vào một lớp",
+            body: `Bạn được mời vào một lớp của khóa "${courseForInvite?.title ?? ""}".`,
+            ctaUrl: "/my-learning",
+            icon: "GroupsOutlined",
+            data: { courseId, classId },
+            createdBy: ctx.user?.id ?? null,
+          });
+        } catch (err) {
+          console.error("[class:invites] invite notification failed:", err);
+        }
+      }
     }
 
     // One createMany for all admits. Best-effort: notification failure must not

@@ -212,7 +212,8 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue(null);
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue({
       title: "C",
       ownerId: "u-owner",
@@ -225,7 +226,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     expect(res.status).toBe(200);
     expect(body).toEqual({ success: true, data: { removed: true } });
-    expect(prismaMock.enrollment.delete).toHaveBeenCalledOnce();
+    expect(prismaMock.enrollment.deleteMany).toHaveBeenCalledOnce();
   });
 
   it("refuses (409) to unenroll from a completed course", async () => {
@@ -235,7 +236,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(409);
-    expect(prismaMock.enrollment.delete).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.deleteMany).not.toHaveBeenCalled();
   });
 
   it("lets staff remove another learner (requirePermission gate)", async () => {
@@ -265,7 +266,8 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue(null);
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue({ title: "C", ownerId: null, teachers: [] });
     prismaMock.user.findUnique.mockResolvedValue({ name: "Stu" });
 
@@ -276,7 +278,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     expect(res.status).toBe(200);
     expect(mockedRequirePermission).not.toHaveBeenCalled();
-    expect(prismaMock.enrollment.delete).toHaveBeenCalledOnce();
+    expect(prismaMock.enrollment.deleteMany).toHaveBeenCalledOnce();
   });
 
   it("returns removed:false for staff removal when the learner wasn't enrolled", async () => {
@@ -330,7 +332,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     expect(res.status).toBe(200);
     expect(body).toEqual({ success: true, data: { removed: false } });
-    expect(prismaMock.enrollment.delete).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.deleteMany).not.toHaveBeenCalled();
   });
 
   it("does not block unenroll on a revoked certificate (falls through to isCourseComplete)", async () => {
@@ -338,13 +340,14 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue({ revoked: true });
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue(null);
 
     const res = await DELETE(makeReq(), params);
 
     expect(res.status).toBe(200);
-    expect(prismaMock.enrollment.delete).toHaveBeenCalledOnce();
+    expect(prismaMock.enrollment.deleteMany).toHaveBeenCalledOnce();
   });
 
   it("refuses (409) when isCourseComplete is true even with no certificate row", async () => {
@@ -355,7 +358,7 @@ describe("DELETE /api/courses/[id]/enroll", () => {
 
     const res = await DELETE(makeReq(), params);
     expect(res.status).toBe(409);
-    expect(prismaMock.enrollment.delete).not.toHaveBeenCalled();
+    expect(prismaMock.enrollment.deleteMany).not.toHaveBeenCalled();
   });
 
   it("skips the teacher-team notification when the course is gone", async () => {
@@ -363,7 +366,8 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue(null);
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue(null);
 
     const res = await DELETE(makeReq(), params);
@@ -377,7 +381,8 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
     prismaMock.certificate.findUnique.mockResolvedValue(null);
     mockedIsCourseComplete.mockResolvedValue(false);
-    prismaMock.enrollment.delete.mockResolvedValue({ id: "e1" });
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
     prismaMock.course.findUnique.mockResolvedValue({
       title: "C",
       ownerId: "u-owner",
@@ -394,5 +399,42 @@ describe("DELETE /api/courses/[id]/enroll", () => {
     expect(body).toEqual({ success: true, data: { removed: true } });
     expect(errSpy).toHaveBeenCalled();
     errSpy.mockRestore();
+  });
+
+  // H1: roster reads ClassMembership (leftAt: null). Unenroll must close membership
+  // or the learner stays as a "ghost" on the roster forever.
+  it("staff gỡ học viên khỏi khóa ⇒ đóng leftAt của MỌI ClassMembership đang mở của em đó trong khóa", async () => {
+    mockedRequireAuth.mockResolvedValue({ id: "u-teacher", role: "teacher" } as never);
+    mockedRequirePermission.mockResolvedValue({ user: { id: "u-teacher" } } as never);
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.course.findUnique.mockResolvedValue({ title: "C" });
+
+    const res = await DELETE(makeReq("http://test/api/courses/c1/enroll?userId=u-ghost"), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.classMembership.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1", userId: "u-ghost", leftAt: null },
+      data: { leftAt: expect.any(Date) },
+    });
+  });
+
+  it("học viên tự huỷ ghi danh ⇒ cũng đóng leftAt", async () => {
+    mockedRequireAuth.mockResolvedValue(student as never);
+    prismaMock.enrollment.findUnique.mockResolvedValue({ id: "e1" });
+    prismaMock.certificate.findUnique.mockResolvedValue(null);
+    mockedIsCourseComplete.mockResolvedValue(false);
+    prismaMock.enrollment.deleteMany.mockResolvedValue({ count: 1 });
+    prismaMock.classMembership.updateMany.mockResolvedValue({ count: 1 });
+    prismaMock.course.findUnique.mockResolvedValue({ title: "C", ownerId: null, teachers: [] });
+    prismaMock.user.findUnique.mockResolvedValue({ name: "Stu" });
+
+    const res = await DELETE(makeReq(), params);
+
+    expect(res.status).toBe(200);
+    expect(prismaMock.classMembership.updateMany).toHaveBeenCalledWith({
+      where: { courseId: "c1", userId: "u-student", leftAt: null },
+      data: { leftAt: expect.any(Date) },
+    });
   });
 });

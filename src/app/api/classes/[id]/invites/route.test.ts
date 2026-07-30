@@ -11,11 +11,13 @@ vi.mock("@/lib/class-seats", () => ({
   assertSeatsAvailable: vi.fn(),
   withSerializableRetry: vi.fn((fn: () => unknown) => fn()),
 }));
+vi.mock("@/lib/notifications", () => ({ createTransactionalNotification: vi.fn() }));
 
 import { AuthError, requirePermission } from "@/lib/auth";
 import { resolveClassCourse } from "@/lib/class-route-guard";
 import { assertSeatsAvailable } from "@/lib/class-seats";
 import { DomainError } from "@/lib/domain-error";
+import { createTransactionalNotification } from "@/lib/notifications";
 import { GET, POST } from "./route";
 
 const params = { params: Promise.resolve({ id: "cls1" }) };
@@ -33,6 +35,8 @@ beforeEach(() => {
     user: { id: "t1", role: "teacher", email: "t@x.com" },
   } as never);
   prismaMock.class.findUnique.mockResolvedValue({ kind: "MANAGED", status: "ACTIVE" });
+  prismaMock.user.findMany.mockResolvedValue([]);
+  prismaMock.course.findUnique.mockResolvedValue({ title: "Course" });
 });
 
 describe("GET /api/classes/[id]/invites — 4 vai (D-213)", () => {
@@ -77,6 +81,23 @@ describe("POST /api/classes/[id]/invites — 4 vai + không tiêu ghế", () => 
     expect(assertSeatsAvailable).not.toHaveBeenCalled();
     expect(prismaMock.classInvite.createMany).toHaveBeenCalled();
     expect(prismaMock.classInvite.upsert).not.toHaveBeenCalled();
+  });
+
+  it("email đã có tài khoản ⇒ bắn thông báo transactional (CTA /my-learning)", async () => {
+    prismaMock.classInvite.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.classInvite.createMany.mockResolvedValue({ count: 1 });
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u-invitee" }]);
+    prismaMock.course.findUnique.mockResolvedValue({ title: "Algebra" });
+
+    const res = await POST(req({ emails: ["known@x.com"] }), params);
+    expect(res.status).toBe(201);
+    expect(createTransactionalNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "u-invitee",
+        ctaUrl: "/my-learning",
+        data: { courseId: "c1", classId: "cls1" },
+      }),
+    );
   });
 
   it("TRỢ GIẢNG ACCEPTED tạo được", async () => {

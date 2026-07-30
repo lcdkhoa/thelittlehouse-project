@@ -413,6 +413,10 @@ export const en: Messages = {
     emptyCompleted: "No completed courses yet. Keep going!",
     selfPaced: "Self-paced",
     classEnded: "Class ended",
+    classInvites: {
+      title: "Class invitations",
+      course: "Course: {course}",
+    },
     momentum: {
       eyebrow: "Your momentum",
       title: "Momentum",

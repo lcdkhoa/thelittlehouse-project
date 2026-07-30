@@ -84,8 +84,20 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (targetUserId && targetUserId !== user.id) {
       // admin bypass + owner/co-teacher for this course (throws AuthError otherwise).
       await requirePermission(req, "delete", "course", { courseId });
-      const removed = await prisma.enrollment.deleteMany({
-        where: { userId: targetUserId, courseId },
+      // Roster/sổ điểm đọc ClassMembership chứ không đọc Enrollment (§3.3). Xoá ghi
+      // danh mà không đóng leftAt ⇒ học viên "ma" ở lại roster mãi mãi. Cùng khuôn
+      // endClass mode="remove" (class-lifecycle.ts:160).
+      const removed = await prisma.$transaction(async (tx) => {
+        const deleted = await tx.enrollment.deleteMany({
+          where: { userId: targetUserId, courseId },
+        });
+        if (deleted.count > 0) {
+          await tx.classMembership.updateMany({
+            where: { courseId, userId: targetUserId, leftAt: null },
+            data: { leftAt: new Date() },
+          });
+        }
+        return deleted;
       });
       if (removed.count === 0) return jsonOk({ removed: false });
 
@@ -127,7 +139,19 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       return jsonError(409, "You have already completed this course");
     }
 
-    await prisma.enrollment.delete({ where: { id: enrollment.id } });
+    // Same ghost-membership fix as staff removal (see above).
+    await prisma.$transaction(async (tx) => {
+      const deleted = await tx.enrollment.deleteMany({
+        where: { userId: user.id, courseId },
+      });
+      if (deleted.count > 0) {
+        await tx.classMembership.updateMany({
+          where: { courseId, userId: user.id, leftAt: null },
+          data: { leftAt: new Date() },
+        });
+      }
+      return deleted;
+    });
 
     // Notify the teaching team (owner + accepted co-teachers). Best-effort —
     // never fail the unenroll over a notification.
