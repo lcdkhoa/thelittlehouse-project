@@ -43,6 +43,8 @@ beforeEach(() => {
 
 describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
   it("CHỦ KHÓA nhận học viên bằng userIds", async () => {
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u1", email: "u1@x.com", role: "student" }]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "u1" }]);
     vi.mocked(admitToClass).mockResolvedValue({
       admitted: ["u1"],
       skipped: [],
@@ -61,6 +63,8 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
   });
 
   it("TRỢ GIẢNG ACCEPTED nhận được (S4: authorize theo courseId đã giải)", async () => {
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u1", email: "u1@x.com", role: "student" }]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "u1" }]);
     vi.mocked(requirePermission).mockResolvedValue({
       user: { id: "co1", role: "teacher", email: "co@x.com" },
     } as never);
@@ -72,6 +76,8 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
   });
 
   it("ADMIN nhận được", async () => {
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u1", email: "u1@x.com", role: "student" }]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "u1" }]);
     vi.mocked(requirePermission).mockResolvedValue({
       user: { id: "a1", role: "admin", email: "a@x.com" },
     } as never);
@@ -92,6 +98,61 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
     expect(res.status).toBe(200);
     expect(body.data.rejected).toEqual([{ email: "teacher@x.com", reason: "TEACHER_ACCOUNT" }]);
     expect(admitToClass).toHaveBeenCalledWith(expect.objectContaining({ userIds: [] }));
+  });
+
+  // F1 (D-289): userIds must reject teachers / non-enrolled — never create Enrollment for them.
+  it("F1: userId tài khoản teacher ⇒ rejected, KHÔNG gọi admit với id đó (D-150)", async () => {
+    prismaMock.user.findMany.mockResolvedValue([{ id: "co1", email: "co@x.com", role: "teacher" }]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "co1" }]);
+    const res = await POST(req({ userIds: ["co1"] }), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.rejected).toEqual([{ email: "co@x.com", reason: "TEACHER_ACCOUNT" }]);
+    expect(body.data.admitted).toEqual([]);
+    expect(admitToClass).toHaveBeenCalledWith(expect.objectContaining({ userIds: [] }));
+  });
+
+  it("F1: userId không thuộc khóa ⇒ rejected NOT_ENROLLED, không admit", async () => {
+    prismaMock.user.findMany.mockResolvedValue([
+      { id: "stranger", email: "s@x.com", role: "student" },
+    ]);
+    prismaMock.enrollment.findMany.mockResolvedValue([]);
+    const res = await POST(req({ userIds: ["stranger"] }), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.rejected).toEqual([{ email: "s@x.com", reason: "NOT_ENROLLED" }]);
+    expect(admitToClass).toHaveBeenCalledWith(expect.objectContaining({ userIds: [] }));
+  });
+
+  it("F1: userId không tồn tại ⇒ rejected NOT_ENROLLED", async () => {
+    prismaMock.user.findMany.mockResolvedValue([]);
+    prismaMock.enrollment.findMany.mockResolvedValue([]);
+    const res = await POST(req({ userIds: ["ghost"] }), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.rejected).toEqual([{ email: "ghost", reason: "NOT_ENROLLED" }]);
+    expect(admitToClass).toHaveBeenCalledWith(expect.objectContaining({ userIds: [] }));
+  });
+
+  it("F1: userId học viên đang ghi danh khóa ⇒ vẫn nhận được (không hồi quy)", async () => {
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u1", email: "u1@x.com", role: "student" }]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "u1" }]);
+    vi.mocked(admitToClass).mockResolvedValue({
+      admitted: ["u1"],
+      skipped: [],
+      invited: [],
+      rejected: [],
+    });
+    const res = await POST(req({ userIds: ["u1"] }), params);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.data.admitted).toEqual(["u1"]);
+    expect(body.data.rejected).toEqual([]);
+    expect(admitToClass).toHaveBeenCalledWith({
+      classId: "cls1",
+      userIds: ["u1"],
+      actorId: "t1",
+    });
   });
 
   it("email chưa có tài khoản ⇒ invited + classInvite.upsert", async () => {
@@ -127,6 +188,8 @@ describe("POST /api/classes/[id]/members — 4 vai (D-213)", () => {
   });
 
   it("lớp ENDED ⇒ 409", async () => {
+    prismaMock.user.findMany.mockResolvedValue([{ id: "u1", email: "u1@x.com", role: "student" }]);
+    prismaMock.enrollment.findMany.mockResolvedValue([{ userId: "u1" }]);
     vi.mocked(admitToClass).mockRejectedValue(new DomainError("CLASS_ALREADY_ENDED", 409));
     expect((await POST(req({ userIds: ["u1"] }), params)).status).toBe(409);
   });

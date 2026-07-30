@@ -1,4 +1,3 @@
-import type { NextRequest } from "next/server";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { prismaMock, resetPrismaMock } from "../../../../../../../test/prisma-mock";
 

@@ -114,6 +114,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       if (result.evaluation.effects.includes("STUDENTS_NOTIFIED")) {
         await createCourseAnnouncement({
           courseId: result.courseId,
+          // Course-wide system notice: every enrolled learner (inbox classId=null branch).
+          classId: null,
           title: "Khóa học có giáo viên phụ trách mới",
           body: `Từ nay khóa "${result.courseTitle}" do ${responderName} phụ trách.`,
           ctaUrl: null,

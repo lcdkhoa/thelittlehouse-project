@@ -195,8 +195,11 @@ export interface AdmitResult {
   skipped: string[];
   /** Email chưa có tài khoản ⇒ route tạo `ClassInvite` PENDING (CHƯA tiêu ghế). */
   invited: string[];
-  /** Email thuộc tài khoản không thể là học viên (role `teacher`) — S7. */
-  rejected: { email: string; reason: "TEACHER_ACCOUNT" }[];
+  /**
+   * Tài khoản bị từ chối — S7 / F1. Lib luôn trả `[]`; route ghi đè bằng kết quả
+   * lọc thật (`TEACHER_ACCOUNT` | `NOT_ENROLLED`). Field chết sẽ dọn ở F4.
+   */
+  rejected: { email: string; reason: "TEACHER_ACCOUNT" | "NOT_ENROLLED" }[];
 }
 
 const EMPTY_ADMIT: AdmitResult = { admitted: [], skipped: [], invited: [], rejected: [] };
@@ -254,9 +257,10 @@ interface ClassAdmitRow {
  * Lớp OPEN không dùng `classJoinedAt` (nhánh 1 của resolver lịch, không khoá gì) nên
  * chuyển qua/về lớp OPEN không cần chạm mốc.
  *
- * **Không kiểm role ở đây:** lọc tài khoản `teacher` là việc của route (nó mới có
- * email → user), xem S7. Một tài khoản `teacher` về nguyên tắc không thể nằm trong
- * lớp OPEN (`assertLearner` chặn ghi danh), nên đường `userIds` không gặp họ.
+ * **Không kiểm role ở đây** — đó là việc của route `POST …/members` (S7 / F1):
+ * cả nhánh `emails` lẫn `userIds` phải lọc `teacher` và chỉ chuyển vào đây những
+ * `userIds` đã có `Enrollment` trên khóa (panel "Học tự do"). Lib này giả định
+ * caller đã lọc; đừng gọi trực tiếp với id chưa kiểm.
  */
 export async function admitToClass(input: {
   classId: string;

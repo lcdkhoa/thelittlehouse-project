@@ -247,10 +247,15 @@ export async function createTransactionalNotification(input: {
  * read to the course's enrolled learners + owner/co-teachers (see
  * getVisibleCourseIds). Always TRANSACTIONAL (course comms aren't marketing — no
  * consent gate). `publishAt` lets a teacher schedule it. Returns the row id.
+ *
+ * `classId` is required for teacher-authored class announcements (S6 / Task 13).
+ * Pass `null` for course-wide system notices (e.g. owner-transfer) — inbox still
+ * shows `classId: null` rows to every enrolled learner.
  */
 export async function createCourseAnnouncement(input: {
   courseId: string;
-  classId: string;
+  /** Class-scoped announce; `null` = course-wide (legacy / system). */
+  classId: string | null;
   title: string;
   body: string;
   ctaUrl?: string | null;
