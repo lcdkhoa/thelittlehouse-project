@@ -1,6 +1,7 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
 import { parseQuestions } from "./assignment-questions";
+import { getManagedMemberIds } from "./class-roster";
 import { getCourseProgress } from "./course-progress";
 import { buildGradebook } from "./gradebook";
 import { prisma } from "./prisma";
@@ -40,6 +41,23 @@ const PENDING_STATUSES: Prisma.EnumSubmissionStatusFilter = {
   in: ["SUBMITTED", "RETURNED"],
 };
 
+/**
+ * Đ9: chỉ thành viên lớp MANAGED mới vào hàng chờ chấm / chip tồn đọng.
+ * Trả `[]` khi khóa không có lớp MANAGED nào ⇒ caller short-circuit (không
+ * truy vấn submission).
+ */
+async function managedUserIdsForHub(user: HubUser, courseId?: string): Promise<string[]> {
+  if (courseId) return getManagedMemberIds(courseId);
+
+  const courses = await prisma.course.findMany({
+    where: teacherCourseScope(user),
+    select: { id: true },
+  });
+  if (!courses.length) return [];
+  const nested = await Promise.all(courses.map((c) => getManagedMemberIds(c.id)));
+  return [...new Set(nested.flat())];
+}
+
 export interface QueueItem {
   submissionId: string;
   status: "SUBMITTED" | "RETURNED";
@@ -62,9 +80,13 @@ export async function getGradingQueue(
   user: HubUser,
   opts: { courseId?: string; take?: number; skip?: number } = {},
 ): Promise<QueueItem[]> {
+  const memberIds = await managedUserIdsForHub(user, opts.courseId);
+  if (memberIds.length === 0) return [];
+
   const rows = await prisma.submission.findMany({
     where: {
       status: PENDING_STATUSES,
+      userId: { in: memberIds },
       assignment: { lesson: { module: { course: courseFilter(user, opts.courseId) } } },
     },
     orderBy: { submittedAt: "asc" },
@@ -116,10 +138,14 @@ export async function getGradingQueueCounts(
   user: HubUser,
   courseId?: string,
 ): Promise<{ submitted: number; returned: number; total: number }> {
+  const memberIds = await managedUserIdsForHub(user, courseId);
+  if (memberIds.length === 0) return { submitted: 0, returned: 0, total: 0 };
+
   const groups = await prisma.submission.groupBy({
     by: ["status"],
     where: {
       status: PENDING_STATUSES,
+      userId: { in: memberIds },
       assignment: { lesson: { module: { course: courseFilter(user, courseId) } } },
     },
     _count: { _all: true },
@@ -135,15 +161,19 @@ export async function getGradingQueueCounts(
  * hai truy vấn, thay vì kéo cả hàng đợi về đếm ở JS.
  */
 export async function getPendingCountByCourse(user: HubUser): Promise<Map<string, number>> {
+  const memberIds = await managedUserIdsForHub(user);
+  const out = new Map<string, number>();
+  if (memberIds.length === 0) return out;
+
   const groups = await prisma.submission.groupBy({
     by: ["assignmentId"],
     where: {
       status: PENDING_STATUSES,
+      userId: { in: memberIds },
       assignment: { lesson: { module: { course: teacherCourseScope(user) } } },
     },
     _count: { _all: true },
   });
-  const out = new Map<string, number>();
   if (!groups.length) return out;
 
   const assignments = await prisma.assignment.findMany({
@@ -247,6 +277,8 @@ export async function getAttentionItems(
   }
 
   // ── (e) Quá hạn chưa nộp ──────────────────────────────────────────────────
+  // §13.8 luật 2: `enrolled` và `submissions` PHẢI cùng phạm vi thành viên lớp
+  // MANAGED. Scope một vế thì hiệu số sai và Math.max(0,…) che mất dấu hiệu.
   const now = new Date();
   const overdueAssignments = await prisma.assignment.findMany({
     where: { dueAt: { lt: now }, lesson: { module: { course } } },
@@ -254,7 +286,6 @@ export async function getAttentionItems(
     select: {
       id: true,
       dueAt: true,
-      _count: { select: { submissions: true } },
       lesson: {
         select: {
           id: true,
@@ -266,21 +297,23 @@ export async function getAttentionItems(
   });
 
   const overdueCourseIds = [...new Set(overdueAssignments.map((a) => a.lesson.module.course.id))];
-  const enrollGroups = overdueCourseIds.length
-    ? await prisma.enrollment.groupBy({
-        by: ["courseId"],
-        where: { courseId: { in: overdueCourseIds } },
-        _count: { _all: true },
-      })
-    : [];
-  const studentsByCourse = new Map(enrollGroups.map((g) => [g.courseId, g._count._all]));
+  const membersByCourse = new Map<string, string[]>();
+  await Promise.all(
+    overdueCourseIds.map(async (cid) => {
+      membersByCourse.set(cid, await getManagedMemberIds(cid));
+    }),
+  );
 
   const overdue: AttentionItem[] = [];
   for (const a of overdueAssignments) {
     const courseId = a.lesson.module.course.id;
-    const enrolled = studentsByCourse.get(courseId) ?? 0;
-    // Clamp: một học sinh rời lớp SAU khi đã nộp làm hiệu số này âm.
-    const missing = Math.max(0, enrolled - a._count.submissions);
+    const memberIds = membersByCourse.get(courseId) ?? [];
+    if (memberIds.length === 0) continue;
+    const enrolled = memberIds.length;
+    const submissionsInScope = await prisma.submission.count({
+      where: { assignmentId: a.id, userId: { in: memberIds } },
+    });
+    const missing = Math.max(0, enrolled - submissionsInScope);
     if (missing === 0) continue;
     overdue.push({
       kind: "OVERDUE",
@@ -335,9 +368,12 @@ export interface LessonStat {
  * "đã nộp" hay "điểm trung bình" ở tab này không bao giờ lệch với sổ điểm. Cấm
  * gọi hàm này theo vòng lặp qua nhiều khóa ở tầng 1.
  */
-export async function getCourseLessonStats(courseId: string): Promise<LessonStat[]> {
+export async function getCourseLessonStats(
+  courseId: string,
+  opts?: { classId?: string },
+): Promise<LessonStat[]> {
   const [gb, meta] = await Promise.all([
-    buildGradebook(courseId),
+    buildGradebook(courseId, opts?.classId ? { classId: opts.classId } : {}),
     prisma.lesson.findMany({
       where: { module: { courseId }, type: { in: ["QUIZ", "ASSIGNMENT"] } },
       select: {

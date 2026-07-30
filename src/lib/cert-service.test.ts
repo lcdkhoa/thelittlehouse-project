@@ -17,6 +17,10 @@ vi.mock("./prisma", () => ({ prisma: prismaMock }));
 const { mockHasFeatureForTier } = vi.hoisted(() => ({ mockHasFeatureForTier: vi.fn() }));
 vi.mock("./entitlements", () => ({ hasFeatureForTier: mockHasFeatureForTier }));
 
+vi.mock("./class-roster", () => ({
+  hasManagedMembership: vi.fn(),
+}));
+
 const { mockRenderCertificate } = vi.hoisted(() => ({ mockRenderCertificate: vi.fn() }));
 vi.mock("./cert-generator", () => ({ renderCertificate: mockRenderCertificate }));
 
@@ -39,7 +43,8 @@ vi.mock("./notifications", () => ({
 const { mockGenerateCertCode } = vi.hoisted(() => ({ mockGenerateCertCode: vi.fn() }));
 vi.mock("./cert-code", () => ({ generateCertCode: mockGenerateCertCode }));
 
-import { checkAndIssueCert, isCourseComplete } from "./cert-service";
+import { hasManagedMembership } from "./class-roster";
+import { checkAndIssueCert, isCourseComplete, isEligibleForCertificate } from "./cert-service";
 
 const baseCourse = {
   title: "Intro to Algebra",
@@ -69,6 +74,7 @@ beforeEach(() => {
   mockUploadCertPdf.mockReset().mockResolvedValue("certs/issued/cert1.pdf");
   mockCreateTransactionalNotification.mockReset().mockResolvedValue(undefined);
   mockGenerateCertCode.mockReset().mockReturnValue("LH-AAAA-1111");
+  vi.mocked(hasManagedMembership).mockReset().mockResolvedValue(true);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -156,6 +162,24 @@ describe("checkAndIssueCert — early-return gates", () => {
     prismaMock.lessonProgress.count.mockResolvedValue(2);
     await checkAndIssueCert("u1", "c1");
     expect(mockRenderCertificate).not.toHaveBeenCalled();
+  });
+
+  it("HỌC VIÊN TỰ DO hoàn thành ⇒ KHÔNG cấp chứng chỉ (Đ9/§5.9)", async () => {
+    prismaMock.certificate.findUnique.mockResolvedValue(null);
+    prismaMock.courseCertConfig.findUnique.mockResolvedValue(baseConfig);
+    prismaMock.course.findUnique.mockResolvedValue(baseCourse);
+    vi.mocked(hasManagedMembership).mockResolvedValue(false);
+    await checkAndIssueCert("u1", "c1");
+    expect(mockRenderCertificate).not.toHaveBeenCalled();
+    expect(prismaMock.lesson.count).not.toHaveBeenCalled();
+  });
+});
+
+describe("isEligibleForCertificate", () => {
+  it("ủy thác hasManagedMembership (kể cả hàng leftAt — §13.8 luật 7)", async () => {
+    vi.mocked(hasManagedMembership).mockResolvedValue(true);
+    expect(await isEligibleForCertificate("u1", "c1")).toBe(true);
+    expect(hasManagedMembership).toHaveBeenCalledWith("u1", "c1");
   });
 });
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { Prisma } from "@prisma/client";
+import { getClassMemberIds } from "./class-roster";
 import { prisma } from "./prisma";
 import type { ProctorReport } from "./quiz-proctor";
 import { resolveAudioMaxPlays } from "./quiz-audio-plays";
@@ -90,23 +91,57 @@ export async function getGradebookItems(courseId: string): Promise<GradebookItem
 /**
  * Build the gradebook. When `userIds` is given, only those students' rows are
  * scored (used both for the teacher's paginated page and a single student's row).
- * `totalStudents` always reflects the full enrolled count for pagination.
+ * `totalStudents` always reflects the full scoped count for pagination.
+ *
+ * With `classId`, students come from `ClassMembership` (deduped) — not Enrollment
+ * (§3.3). Without it, keep the Enrollment path for backward compatibility.
  */
 export async function buildGradebook(
   courseId: string,
-  opts: { userIds?: string[]; skip?: number; take?: number } = {},
+  opts: { classId?: string; userIds?: string[]; skip?: number; take?: number } = {},
 ): Promise<Gradebook> {
   const items = await getGradebookItems(courseId);
 
-  const totalStudents = await prisma.enrollment.count({ where: { courseId } });
-  const enrollments = await prisma.enrollment.findMany({
-    where: { courseId, ...(opts.userIds ? { userId: { in: opts.userIds } } : {}) },
-    select: { user: { select: { id: true, name: true, email: true, image: true } } },
-    orderBy: { user: { name: "asc" } },
-    ...(opts.skip != null ? { skip: opts.skip } : {}),
-    ...(opts.take != null ? { take: opts.take } : {}),
-  });
-  const students = enrollments.map((e) => e.user);
+  // ClassMembership intentionally has no FK to User ⇒ two-step load.
+  let students: { id: string; name: string; email: string; image: string | null }[];
+  let totalStudents: number;
+
+  if (opts.classId) {
+    const memberIds = await getClassMemberIds(opts.classId);
+    const scoped = opts.userIds ? memberIds.filter((id) => opts.userIds!.includes(id)) : memberIds;
+    totalStudents = memberIds.length;
+    const rows = scoped.length
+      ? await prisma.user.findMany({
+          where: { id: { in: scoped } },
+          select: { id: true, name: true, email: true, image: true },
+          orderBy: { name: "asc" },
+          ...(opts.skip != null ? { skip: opts.skip } : {}),
+          ...(opts.take != null ? { take: opts.take } : {}),
+        })
+      : [];
+    // Prisma `name` is nullable; GradebookStudent keeps `string` for the UI.
+    students = rows.map((u) => ({
+      id: u.id,
+      name: u.name ?? "",
+      email: u.email,
+      image: u.image,
+    }));
+  } else {
+    totalStudents = await prisma.enrollment.count({ where: { courseId } });
+    const enrollments = await prisma.enrollment.findMany({
+      where: { courseId, ...(opts.userIds ? { userId: { in: opts.userIds } } : {}) },
+      select: { user: { select: { id: true, name: true, email: true, image: true } } },
+      orderBy: { user: { name: "asc" } },
+      ...(opts.skip != null ? { skip: opts.skip } : {}),
+      ...(opts.take != null ? { take: opts.take } : {}),
+    });
+    students = enrollments.map((e) => ({
+      id: e.user.id,
+      name: e.user.name ?? "",
+      email: e.user.email,
+      image: e.user.image,
+    }));
+  }
   const studentIds = students.map((s) => s.id);
   if (studentIds.length === 0 || items.length === 0) {
     return { items, students: students.map((u) => ({ user: u, cells: {} })), totalStudents };
