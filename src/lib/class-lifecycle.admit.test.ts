@@ -174,12 +174,22 @@ describe("admitToClass", () => {
     });
   });
 
-  it("userIds rỗng ⇒ không truy vấn gì, trả kết quả rỗng", async () => {
+  it("userIds rỗng ⇒ vẫn kiểm tra lớp ACTIVE, rồi trả kết quả rỗng (không tiêu ghế)", async () => {
+    // Plan Task 6 từng ghi "không truy vấn gì" — SAI: route invite-only gọi
+    // admit([]) rồi tạo ClassInvite; nếu bỏ qua kiểm tra status thì lời mời
+    // vẫn được tạo trên lớp ENDED. Validate lớp TRƯỚC early-return.
     const res = await admitToClass({ classId: "cls1", userIds: [], actorId: "t1" });
 
     expect(res).toEqual({ admitted: [], skipped: [], invited: [], rejected: [] });
-    expect(prismaMock.class.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.class.findUnique).toHaveBeenCalled();
     expect(assertSeatsAvailable).not.toHaveBeenCalled();
+  });
+
+  it("userIds rỗng trên lớp ENDED ⇒ 409 (chặn tạo ClassInvite rác từ route)", async () => {
+    prismaMock.class.findUnique.mockResolvedValue({ ...klass, status: "ENDED" });
+    const err = await admitToClass({ classId: "cls1", userIds: [], actorId: "t1" }).catch((e) => e);
+    expect(err.status).toBe(409);
+    expect(err.message).toBe("CLASS_ALREADY_ENDED");
   });
 
   it("userIds trùng lặp được gộp trước khi đếm ghế", async () => {

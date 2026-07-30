@@ -264,8 +264,10 @@ export async function admitToClass(input: {
   actorId: string;
 }): Promise<AdmitResult> {
   const unique = [...new Set(input.userIds)];
-  if (unique.length === 0) return EMPTY_ADMIT;
 
+  // Validate class BEFORE the empty early-return: route may call with [] when
+  // the batch is invite-only / teacher-reject-only, and must still refuse
+  // ENDED / OPEN (otherwise ClassInvite rows get created on a dead class).
   const row = (await prisma.class.findUnique({
     where: { id: input.classId },
     select: CLASS_ADMIT_SELECT,
@@ -273,6 +275,8 @@ export async function admitToClass(input: {
   if (!row) throw new DomainError("CLASS_NOT_FOUND", 404);
   if (row.kind === "OPEN") throw new DomainError("CLASS_OPEN_IMMUTABLE", 403);
   if (row.status === "ENDED") throw new DomainError("CLASS_ALREADY_ENDED", 409);
+
+  if (unique.length === 0) return EMPTY_ADMIT;
 
   const now = new Date();
   const ownerTier = effectiveTier(row.course.owner?.tier, row.course.owner?.tierExpiresAt, now);
