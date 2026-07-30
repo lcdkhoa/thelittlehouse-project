@@ -1746,7 +1746,9 @@ export const vi = {
         warnings: {
           CERT_DISABLED: "Tính năng chứng chỉ của khóa sẽ bị tắt.",
           STUDENT_CAP_BELOW_CURRENT:
-            "Lớp đang có {current} học viên, hạn mức của giáo viên nhận là {limit} — học viên hiện tại giữ nguyên nhưng không nhận thêm được.",
+            "Một lớp đang có {current} học viên, hạn mức mỗi lớp của giáo viên nhận là {limit} — học viên hiện tại giữ nguyên nhưng không nhận thêm được.",
+          ACCOUNT_SEAT_CAP_EXCEEDED:
+            "Sau chuyển giao, tổng ghế lớp quản lý sẽ là {current}, vượt hạn mức tài khoản của giáo viên nhận ({limit}).",
           COTEACHER_OVER_LIMIT:
             "Sau chuyển giao khóa có {current} trợ giảng, hạn mức của giáo viên nhận là {limit} — giữ nguyên nhưng không mời thêm được ai.",
           QUIZ_ADVANCED_READONLY:

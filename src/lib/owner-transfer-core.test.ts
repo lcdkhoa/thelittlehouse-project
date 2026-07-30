@@ -18,6 +18,7 @@ const generousLimits = {
   maxPrivateCourses: 30,
   storageMaxMb: 5000,
   maxStudentsPerCourse: 100,
+  maxActiveStudents: 200,
   coTeachersPerCourse: 5,
 };
 
@@ -41,6 +42,7 @@ function facts(over: {
     course: {
       visibility: "PUBLIC",
       enrollmentCount: 0,
+      classSeats: [],
       coTeacherCount: 0,
       mediaBytes: 0,
       inSeries: false,
@@ -59,6 +61,7 @@ function facts(over: {
       usedBytes: 0,
       themePreset: null,
       isCoTeacher: false,
+      currentSeats: 0,
       limits: { ...generousLimits },
       flags: { ...allFlagsOn },
       ...over.recipient,
@@ -163,19 +166,61 @@ describe("evaluateTransfer blockers", () => {
 });
 
 describe("evaluateTransfer warnings", () => {
-  it("C-07: STUDENT_CAP_BELOW_CURRENT when enrollments exceed recipient cap", () => {
+  it("mỗi lớp vượt trần-mỗi-lớp của người nhận ⇒ STUDENT_CAP_BELOW_CURRENT", () => {
     const ev = evaluateTransfer(
       facts({
-        course: { enrollmentCount: 40 },
-        recipient: { limits: { maxStudentsPerCourse: 20 } },
+        course: { classSeats: [80] },
+        recipient: { limits: { maxStudentsPerCourse: 60 } },
       }),
     );
-    expect(codes(ev).blockers).not.toContain("STUDENT_CAP_BELOW_CURRENT" as never);
     expect(codes(ev).warnings).toContain("STUDENT_CAP_BELOW_CURRENT");
     expect(ev.warnings.find((w) => w.code === "STUDENT_CAP_BELOW_CURRENT")).toMatchObject({
-      limit: 20,
-      current: 40,
+      limit: 60,
+      current: 80,
     });
+  });
+
+  it("tổng ghế SAU CHUYỂN vượt trần tài khoản người nhận ⇒ ACCOUNT_SEAT_CAP_EXCEEDED", () => {
+    const ev = evaluateTransfer(
+      facts({
+        course: { classSeats: [30, 20] },
+        recipient: { currentSeats: 180, limits: { maxActiveStudents: 200 } },
+      }),
+    );
+    expect(codes(ev).warnings).toContain("ACCOUNT_SEAT_CAP_EXCEEDED");
+    expect(ev.warnings.find((w) => w.code === "ACCOUNT_SEAT_CAP_EXCEEDED")).toMatchObject({
+      limit: 200,
+      current: 230,
+    });
+  });
+
+  it("từng lớp đều vừa nhưng TỔNG không vừa ⇒ vẫn cảnh báo ACCOUNT_SEAT_CAP_EXCEEDED", () => {
+    const ev = evaluateTransfer(
+      facts({
+        course: { classSeats: [50, 50] },
+        recipient: {
+          currentSeats: 0,
+          limits: { maxStudentsPerCourse: 60, maxActiveStudents: 80 },
+        },
+      }),
+    );
+    expect(codes(ev).warnings).not.toContain("STUDENT_CAP_BELOW_CURRENT");
+    expect(codes(ev).warnings).toContain("ACCOUNT_SEAT_CAP_EXCEEDED");
+    expect(ev.warnings.find((w) => w.code === "ACCOUNT_SEAT_CAP_EXCEEDED")).toMatchObject({
+      limit: 80,
+      current: 100,
+    });
+  });
+
+  it("không lớp MANAGED nào ⇒ không warning ghế", () => {
+    const ev = evaluateTransfer(
+      facts({
+        course: { classSeats: [], enrollmentCount: 40 },
+        recipient: { limits: { maxStudentsPerCourse: 20, maxActiveStudents: 20 } },
+      }),
+    );
+    expect(codes(ev).warnings).not.toContain("STUDENT_CAP_BELOW_CURRENT");
+    expect(codes(ev).warnings).not.toContain("ACCOUNT_SEAT_CAP_EXCEEDED");
   });
 
   it("C-08/C-09: COTEACHER_OVER_LIMIT depends on keepAsCoTeacher", () => {
@@ -306,9 +351,7 @@ describe("evaluateTransfer effects", () => {
   });
 
   it("STUDENTS_NOTIFIED skips DRAFT even with enrollments", () => {
-    const ev = evaluateTransfer(
-      facts({ course: { visibility: "DRAFT", enrollmentCount: 5 } }),
-    );
+    const ev = evaluateTransfer(facts({ course: { visibility: "DRAFT", enrollmentCount: 5 } }));
     expect(codes(ev).effects).not.toContain("STUDENTS_NOTIFIED");
   });
 });

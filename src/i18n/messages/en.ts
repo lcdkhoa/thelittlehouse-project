@@ -1762,7 +1762,9 @@ export const en: Messages = {
         warnings: {
           CERT_DISABLED: "Certificates will be turned off for this course.",
           STUDENT_CAP_BELOW_CURRENT:
-            "The class has {current} students and the recipient's limit is {limit} — current students stay, but no new ones can enroll.",
+            "A class has {current} students and the recipient's per-class limit is {limit} — current students stay, but no new ones can join that class.",
+          ACCOUNT_SEAT_CAP_EXCEEDED:
+            "After the handover, managed-class seats would total {current}, above the recipient's account limit ({limit}).",
           COTEACHER_OVER_LIMIT:
             "After the handover the course has {current} co-teachers and the recipient's limit is {limit} — they stay, but nobody new can be invited.",
           QUIZ_ADVANCED_READONLY:

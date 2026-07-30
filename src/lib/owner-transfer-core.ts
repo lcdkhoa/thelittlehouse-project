@@ -18,6 +18,7 @@ export type TransferBlockerCode = "PRIVATE_QUOTA" | "STORAGE_QUOTA" | "CERT_ENAB
 export type TransferWarningCode =
   | "CERT_DISABLED"
   | "STUDENT_CAP_BELOW_CURRENT"
+  | "ACCOUNT_SEAT_CAP_EXCEEDED"
   | "COTEACHER_OVER_LIMIT"
   | "QUIZ_ADVANCED_READONLY"
   | "MODULE_LOCK_READONLY"
@@ -73,7 +74,13 @@ export interface CourseAdvancedContent {
 export interface TransferFacts {
   course: {
     visibility: "DRAFT" | "PRIVATE" | "PUBLIC";
+    /** Still used for cert blockers (any enrolled learner, OPEN or MANAGED). */
     enrollmentCount: number;
+    /**
+     * Seat counts of MANAGED ACTIVE classes only — free-learner OPEN seats are
+     * 0-cost and must not trip the recipient's caps (§6 / Task 14).
+     */
+    classSeats: number[];
     /** PENDING + ACCEPTED co-teachers, EXCLUDING the recipient's own row. */
     coTeacherCount: number;
     /** Sum of MediaAsset.sizeBytes for assets that would change hands. */
@@ -95,10 +102,13 @@ export interface TransferFacts {
     usedBytes: number;
     themePreset: string | null;
     isCoTeacher: boolean;
+    /** Seats the recipient already holds across their own MANAGED classes. */
+    currentSeats: number;
     limits: {
       maxPrivateCourses: number;
       storageMaxMb: number;
       maxStudentsPerCourse: number;
+      maxActiveStudents: number;
       coTeachersPerCourse: number;
     };
     flags: {
@@ -157,16 +167,30 @@ export function evaluateTransfer(facts: TransferFacts): TransferEvaluation {
     });
   }
 
-  // ── Warnings (spec §5.2): per-course capacity + degraded capability ──
+  // ── Warnings (spec §5.2 / Task 14): recipient seat caps — per-class AND account ──
+  // Two different checks: a class that fits per-class can still blow the account
+  // cap once added to the recipient's existing seats. OPEN learners cost 0 seats
+  // and are excluded from `classSeats` (collector filters MANAGED ACTIVE only).
   if (course.certEnabled && !recipient.flags.courseCertificate && course.enrollmentCount === 0) {
     warnings.push({ code: "CERT_DISABLED" });
   }
 
-  if (course.enrollmentCount > recipient.limits.maxStudentsPerCourse) {
+  const overPerClass = course.classSeats.filter((n) => n > recipient.limits.maxStudentsPerCourse);
+  if (overPerClass.length > 0) {
     warnings.push({
       code: "STUDENT_CAP_BELOW_CURRENT",
       limit: recipient.limits.maxStudentsPerCourse,
-      current: course.enrollmentCount,
+      current: Math.max(...overPerClass),
+    });
+  }
+
+  const transferred = course.classSeats.reduce((a, b) => a + b, 0);
+  const seatsAfter = recipient.currentSeats + transferred;
+  if (seatsAfter > recipient.limits.maxActiveStudents) {
+    warnings.push({
+      code: "ACCOUNT_SEAT_CAP_EXCEEDED",
+      limit: recipient.limits.maxActiveStudents,
+      current: seatsAfter,
     });
   }
 
