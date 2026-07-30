@@ -1698,7 +1698,10 @@ export const vi = {
       subtitle: "Trung tâm thông báo, quản lý trợ giảng và các buổi học trực tuyến.",
       announcements: {
         title: "Bảng thông báo",
-        help: "Đăng thông điệp gửi tới tất cả học sinh. Thông báo sẽ xuất hiện trên chuông hệ thống của họ.",
+        help: "Đăng thông điệp gửi tới học viên trong MỘT lớp. Thông báo xuất hiện trên chuông của họ. Học viên tự do không nhận.",
+        classLabel: "Gửi tới lớp",
+        noManagedClass:
+          "Khóa này chưa có lớp nào. Học viên tự do không nhận thông báo lớp — hãy tạo một lớp trước khi gửi.",
         titleLabel: "Tiêu đề",
         bodyLabel: "Nội dung thông điệp",
         ctaLabel: "Liên kết đính kèm (tùy chọn, VD: /courses/khoa-hoc-a)",

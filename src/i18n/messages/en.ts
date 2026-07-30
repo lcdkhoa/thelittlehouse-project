@@ -1713,7 +1713,10 @@ export const en: Messages = {
       subtitle: "Announcements, co-teachers and live sessions for this course.",
       announcements: {
         title: "Announcements",
-        help: "Post a message to everyone enrolled. It shows up on their notification bell.",
+        help: "Post a message to the learners of ONE class. It appears on their bell. Self-paced learners don't receive it.",
+        classLabel: "Send to class",
+        noManagedClass:
+          "This course has no class yet. Self-paced learners don't receive class announcements — create a class first.",
         titleLabel: "Title",
         bodyLabel: "Message",
         ctaLabel: "Link (optional, e.g. /courses/your-course)",

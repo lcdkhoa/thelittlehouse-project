@@ -1,7 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Box, Checkbox, FormControlLabel, Stack, Tooltip, Typography } from "@mui/material";
+import {
+  Box,
+  Checkbox,
+  FormControl,
+  FormControlLabel,
+  InputLabel,
+  MenuItem,
+  Select,
+  Stack,
+  Tooltip,
+  Typography,
+} from "@mui/material";
 import ModernAlert from "@/components/ModernAlert";
 import ModernButton from "@/components/ModernButton";
 import { LockIcon, MegaphoneIcon } from "@/components/icons";
@@ -22,11 +33,32 @@ interface Announcement {
   createdAt: string;
 }
 
+interface AnnouncementClass {
+  id: string;
+  kind: "OPEN" | "MANAGED";
+  status: "ACTIVE" | "ENDED";
+  title: string | null;
+  seatCount: number;
+}
+
+interface AnnouncementsPayload {
+  items: Announcement[];
+  canAnnounce: boolean;
+  classes: AnnouncementClass[];
+}
+
+function pickDefaultClassId(managed: AnnouncementClass[]): string | null {
+  const active = managed.find((c) => c.status === "ACTIVE");
+  if (active) return active.id;
+  return managed[0]?.id ?? null;
+}
+
 /**
  * Compose + history for per-course announcements (Phase 13a). Posting creates a
- * COURSE-audience notification fanned out to enrolled learners. The "also email"
- * toggle is an Ultra add-on (announcement_email) — server enforces on the owner's
- * tier; here we just lock the checkbox for non-entitled composers.
+ * COURSE-audience notification fanned out to learners in ONE managed class.
+ * The "also email" toggle is an Ultra add-on (announcement_email) — server
+ * enforces on the owner's tier; here we just lock the checkbox for non-entitled
+ * composers.
  */
 export default function AnnouncementsManager({ courseId }: { courseId: string }) {
   const { t } = useTranslation();
@@ -34,6 +66,9 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
   const { allowed: emailAllowed } = useFeature(FEATURES.ANNOUNCEMENT_EMAIL);
 
   const [items, setItems] = useState<Announcement[] | null>(null);
+  const [canAnnounce, setCanAnnounce] = useState(false);
+  const [classes, setClasses] = useState<AnnouncementClass[]>([]);
+  const [classId, setClassId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [ctaUrl, setCtaUrl] = useState("");
@@ -42,11 +77,23 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
+  const managedClasses = classes.filter((c) => c.kind === "MANAGED");
+
   const load = async () => {
     try {
-      setItems(await apiClient<Announcement[]>(`/api/courses/${courseId}/announcements`));
+      const payload = await apiClient<AnnouncementsPayload>(
+        `/api/courses/${courseId}/announcements`,
+      );
+      setItems(payload.items);
+      setCanAnnounce(payload.canAnnounce);
+      setClasses(payload.classes);
+      const managed = payload.classes.filter((c) => c.kind === "MANAGED");
+      setClassId(pickDefaultClassId(managed));
     } catch {
       setItems([]);
+      setCanAnnounce(false);
+      setClasses([]);
+      setClassId(null);
     }
   };
   useEffect(() => {
@@ -56,6 +103,7 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
 
   const send = async () => {
     if (!title.trim() || !body.trim()) return;
+    if (!classId) return;
     setBusy(true);
     setErr(null);
     try {
@@ -65,6 +113,7 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
         ctaUrl: ctaUrl.trim() || undefined,
         publishAt: publishAt ? publishAt.toISOString() : undefined,
         sendEmail: alsoEmail && emailAllowed,
+        classId,
       });
       setTitle("");
       setBody("");
@@ -85,6 +134,26 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
       <Typography variant="caption" color="text.secondary">
         {t("teach.classroom.announcements.help")}
       </Typography>
+
+      <FormControl fullWidth size="small">
+        <InputLabel id="announce-class-label">
+          {t("teach.classroom.announcements.classLabel")}
+        </InputLabel>
+        <Select
+          labelId="announce-class-label"
+          label={t("teach.classroom.announcements.classLabel")}
+          value={classId ?? ""}
+          onChange={(e) => setClassId(String(e.target.value) || null)}
+          disabled={managedClasses.length === 0}
+        >
+          {managedClasses.map((c) => (
+            <MenuItem key={c.id} value={c.id}>
+              {c.title ?? c.id}
+              {c.status === "ENDED" ? ` · ${t("teach.class.ended")}` : ""}
+            </MenuItem>
+          ))}
+        </Select>
+      </FormControl>
 
       <ModernTextField
         label={t("teach.classroom.announcements.titleLabel")}
@@ -145,11 +214,17 @@ export default function AnnouncementsManager({ courseId }: { courseId: string })
         </ModernAlert>
       ) : null}
 
+      {!canAnnounce ? (
+        <ModernAlert severity="info">
+          {t("teach.classroom.announcements.noManagedClass")}
+        </ModernAlert>
+      ) : null}
+
       <ModernButton
         buttonVariant="primary"
         startIcon={<MegaphoneIcon size={18} />}
         onClick={send}
-        disabled={busy || !title.trim() || !body.trim()}
+        disabled={busy || !title.trim() || !body.trim() || !canAnnounce || !classId}
         sx={{ alignSelf: "flex-start" }}
       >
         {t("teach.classroom.announcements.send")}
