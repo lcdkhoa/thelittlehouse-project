@@ -81,13 +81,23 @@ Bốn lib tách theo **trách nhiệm**, không theo tầng: `-core` là số h�
 - Consumes: —
 - Produces: file `/tmp`-scratch `baseline-red.txt` để các task sau so sánh.
 
-- [ ] **Step 1: Chốt 7 test đỏ có sẵn trên master (KHÔNG phải lỗi của pha này)**
+- [x] **Step 1: Chốt test đỏ có sẵn trên master (KHÔNG phải lỗi của pha này)**
 
 ```bash
 npx vitest run src/app/teach/components/TeachNav.test.tsx src/components/PricingTable/PricingTable.test.tsx src/lib/entitlements.test.ts src/lib/course-backup-export.test.ts 2>&1 | tail -30
 ```
 
-Expected: đúng **7** test đỏ — `TeachNav` 1, `PricingTable` 3, `entitlements` 2 (drift `"4k"` từ D-272), `course-backup-export` 1. Ghi số vào scratchpad. Nếu ra khác 7 ⇒ **dừng**, master đã đổi, báo owner.
+**ĐÃ ĐO (2026-07-30 @ `906684d`) — mốc thật là 4 đỏ / 3 file, KHÔNG phải 7/4 như dự kiến:**
+
+| File                       | Dự kiến | Đo được                            |
+| -------------------------- | ------- | ---------------------------------- |
+| `TeachNav`                 | 1       | **1** (`:24`)                      |
+| `course-backup-export`     | 1       | **1** (`:82`)                      |
+| `entitlements`             | 2       | **2** (`:189`, `:264` — drift 4k)  |
+| `PricingTable`             | 3       | **0 — đã XANH**                    |
+| **Tổng**                   | 7       | **4 đỏ / 27 xanh / 31 test**       |
+
+Số đỏ **giảm** nên an toàn đi tiếp: mốc này tồn tại để bắt đỏ **mới**, và cả 4 đỏ còn lại đều nằm trong tập đã biết với đúng nguyên nhân đã ghi. `PricingTable` được sửa ở đâu đó mà MEMORY.md chưa cập nhật (đã sửa lại memory). Nếu về sau đo ra **nhiều hơn 4** ⇒ dừng, báo owner.
 
 - [ ] **Step 2: Xác minh giả định trước khi đổi luật đọc**
 

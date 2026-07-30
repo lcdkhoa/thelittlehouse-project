@@ -872,7 +872,7 @@ npx vitest run --reporter=default > /tmp/phase2-tests.txt 2>&1; tail -40 /tmp/ph
 
 (`npm test` mất ~9–11 phút. Reporter `basic` KHÔNG còn trong Vitest 4 — dùng `default`.)
 
-Expected: chỉ còn **đúng 7 test đỏ** đã chốt ở Task 0. Bất kỳ đỏ nào khác là do pha này ⇒ sửa, **không** hạ ngưỡng.
+Expected: chỉ còn **đúng 4 test đỏ** đã chốt ở Task 0 (`TeachNav:24`, `course-backup-export:82`, `entitlements:189`, `entitlements:264`). Bất kỳ đỏ nào khác là do pha này ⇒ sửa, **không** hạ ngưỡng.
 
 - [ ] **Step 2: Coverage trên code mới**
 

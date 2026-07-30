@@ -479,6 +479,7 @@ export const vi = {
       actionLabels: {
         cert_revoke: "Thu hồi chứng chỉ",
         cert_revoke_reject: "Từ chối thu hồi chứng chỉ",
+        class_progress_reset: "Đặt lại tiến độ học viên trong lớp",
         course_progress_reset: "Đặt lại tiến độ học",
         course_share_disable: "Tắt link chia sẻ",
         course_share_enable: "Bật link chia sẻ",
@@ -509,6 +510,7 @@ export const vi = {
         sessions_revoke: "Thu hồi phiên đăng nhập",
         user_ban: "Khóa người dùng",
         user_delete: "Xóa người dùng",
+        user_seats: "Cấp thêm ghế học viên",
         user_tier: "Đổi gói đăng ký",
         user_unban: "Mở khóa người dùng",
         user_update: "Cập nhật người dùng",
@@ -524,6 +526,8 @@ export const vi = {
         course: "Khóa học",
         course_backup: "Bản sao lưu",
         media_asset: "Tệp media",
+        class: "Lớp học",
+        seat_grant: "Cấp thêm ghế",
       },
     },
     certificates: {

@@ -486,6 +486,7 @@ export const en: Messages = {
       actionLabels: {
         cert_revoke: "Revoke certificate",
         cert_revoke_reject: "Reject certificate revocation",
+        class_progress_reset: "Reset a class member's progress",
         course_progress_reset: "Reset course progress",
         course_share_disable: "Disable share link",
         course_share_enable: "Enable share link",
@@ -516,6 +517,7 @@ export const en: Messages = {
         sessions_revoke: "Revoke session",
         user_ban: "Ban user",
         user_delete: "Delete user",
+        user_seats: "Grant extra student seats",
         user_tier: "Change subscription",
         user_unban: "Unban user",
         user_update: "Update user",
@@ -531,6 +533,8 @@ export const en: Messages = {
         course: "Course",
         course_backup: "Course backup",
         media_asset: "Media file",
+        class: "Class",
+        seat_grant: "Seat grant",
       },
     },
     certificates: {
