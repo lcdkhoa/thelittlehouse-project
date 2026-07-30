@@ -8,6 +8,7 @@ vi.mock("@/lib/class-seats", () => ({
 }));
 
 import { assertSeatsAvailable } from "@/lib/class-seats";
+import { DomainError } from "@/lib/domain-error";
 import { acceptClassInvite } from "./class-invite-service";
 
 const student = { id: "u1", email: "s@x.com", role: "student" };
@@ -86,10 +87,9 @@ describe("acceptClassInvite", () => {
   });
 
   it("hết ghế ⇒ lỗi từ assertSeatsAvailable với asStudent:true (403 TRƠN, không upsell)", async () => {
-    vi.mocked(assertSeatsAvailable).mockRejectedValue(
-      Object.assign(new Error("full"), { status: 403 }),
-    );
-    await expect(acceptClassInvite("inv1", student)).rejects.toBeTruthy();
+    vi.mocked(assertSeatsAvailable).mockRejectedValue(new DomainError("CLASS_FULL", 403));
+    const err = await acceptClassInvite("inv1", student).catch((e) => e);
+    expect(err).toMatchObject({ message: "CLASS_FULL", status: 403 });
     expect(assertSeatsAvailable).toHaveBeenCalledWith(
       expect.objectContaining({ asStudent: true, adding: 1 }),
     );

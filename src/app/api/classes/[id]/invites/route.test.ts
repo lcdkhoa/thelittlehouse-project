@@ -69,19 +69,22 @@ describe("GET /api/classes/[id]/invites — 4 vai (D-213)", () => {
 
 describe("POST /api/classes/[id]/invites — 4 vai + không tiêu ghế", () => {
   it("CHỦ KHÓA tạo lời mời ⇒ 201, KHÔNG gọi assertSeatsAvailable", async () => {
-    prismaMock.classInvite.upsert.mockResolvedValue({ id: "inv1" });
+    prismaMock.classInvite.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.classInvite.createMany.mockResolvedValue({ count: 1 });
     const res = await POST(req({ emails: ["new@x.com"] }), params);
     expect(res.status).toBe(201);
     expect((await res.json()).data.invited).toEqual(["new@x.com"]);
     expect(assertSeatsAvailable).not.toHaveBeenCalled();
-    expect(prismaMock.classInvite.upsert).toHaveBeenCalled();
+    expect(prismaMock.classInvite.createMany).toHaveBeenCalled();
+    expect(prismaMock.classInvite.upsert).not.toHaveBeenCalled();
   });
 
   it("TRỢ GIẢNG ACCEPTED tạo được", async () => {
     vi.mocked(requirePermission).mockResolvedValue({
       user: { id: "co1", role: "teacher", email: "co@x.com" },
     } as never);
-    prismaMock.classInvite.upsert.mockResolvedValue({ id: "inv1" });
+    prismaMock.classInvite.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.classInvite.createMany.mockResolvedValue({ count: 1 });
     expect((await POST(req({ emails: ["a@x.com"] }), params)).status).toBe(201);
   });
 
@@ -89,7 +92,8 @@ describe("POST /api/classes/[id]/invites — 4 vai + không tiêu ghế", () => 
     vi.mocked(requirePermission).mockResolvedValue({
       user: { id: "a1", role: "admin", email: "a@x.com" },
     } as never);
-    prismaMock.classInvite.upsert.mockResolvedValue({ id: "inv1" });
+    prismaMock.classInvite.updateMany.mockResolvedValue({ count: 0 });
+    prismaMock.classInvite.createMany.mockResolvedValue({ count: 1 });
     expect((await POST(req({ emails: ["a@x.com"] }), params)).status).toBe(201);
   });
 
@@ -102,11 +106,20 @@ describe("POST /api/classes/[id]/invites — 4 vai + không tiêu ghế", () => 
     expect((await POST(req({ emails: [] }), params)).status).toBe(400);
   });
 
+  it("F5: body JSON hỏng ⇒ 400", async () => {
+    const bad = new Request("http://x/api/classes/cls1/invites", {
+      method: "POST",
+      body: "{bad",
+      headers: { "Content-Type": "application/json" },
+    }) as never;
+    expect((await POST(bad, params)).status).toBe(400);
+  });
+
   it("lớp ENDED ⇒ 409, không tạo lời mời", async () => {
     prismaMock.class.findUnique.mockResolvedValue({ kind: "MANAGED", status: "ENDED" });
     const res = await POST(req({ emails: ["a@x.com"] }), params);
     expect(res.status).toBe(409);
-    expect(prismaMock.classInvite.upsert).not.toHaveBeenCalled();
+    expect(prismaMock.classInvite.createMany).not.toHaveBeenCalled();
   });
 
   it("classId không tồn tại ⇒ 404", async () => {

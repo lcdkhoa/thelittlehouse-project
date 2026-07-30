@@ -39,12 +39,13 @@ export async function GET(req: NextRequest, { params }: Params) {
 
 // ─── POST /api/classes/[id]/invites ───────────────────────────────────────────
 // Tạo/upsert ClassInvite PENDING. CHƯA tiêu ghế — ghế chỉ mất khi accept (§5.1).
+// Invites are all-or-nothing (same F3 pattern as POST …/members).
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: classId } = await params;
     const { courseId } = await resolveClassCourse(classId);
     const ctx = await requirePermission(req, "create", "class", { courseId });
-    const { emails } = classInviteCreateSchema.parse(await req.json());
+    const { emails } = classInviteCreateSchema.parse(await req.json().catch(() => ({})));
 
     // Refuse invites on OPEN / ENDED — accept would 409 anyway, but leaving
     // PENDING rows on a dead class confuses the learner inbox.
@@ -56,26 +57,24 @@ export async function POST(req: NextRequest, { params }: Params) {
     if (cls.kind === "OPEN") throw new DomainError("CLASS_OPEN_IMMUTABLE", 403);
     if (cls.status === "ENDED") throw new DomainError("CLASS_ALREADY_ENDED", 409);
 
-    const invited: string[] = [];
-    for (const email of emails) {
-      await prisma.classInvite.upsert({
-        where: { classId_email: { classId, email } },
-        update: {
-          status: "PENDING",
-          respondedAt: null,
-          invitedById: ctx.user?.id ?? null,
-        },
-        create: {
+    const invitedById = ctx.user?.id ?? null;
+    await prisma.$transaction(async (tx) => {
+      await tx.classInvite.updateMany({
+        where: { classId, email: { in: emails } },
+        data: { status: "PENDING", respondedAt: null, invitedById },
+      });
+      await tx.classInvite.createMany({
+        data: emails.map((email) => ({
           classId,
           courseId,
           email,
-          invitedById: ctx.user?.id ?? null,
-        },
+          invitedById,
+        })),
+        skipDuplicates: true,
       });
-      invited.push(email);
-    }
+    });
 
-    return jsonOk({ invited }, 201);
+    return jsonOk({ invited: emails }, 201);
   } catch (error) {
     return handleApiError(error, "POST /api/classes/[id]/invites");
   }

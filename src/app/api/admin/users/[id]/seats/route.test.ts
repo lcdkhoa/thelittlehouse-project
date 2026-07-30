@@ -106,6 +106,15 @@ describe("PATCH /api/admin/users/[id]/seats", () => {
     expect((await PATCH(req({ seats: 10, days: 30, reason: "x" }), params)).status).toBe(404);
   });
 
+  it("F5: body JSON hỏng ⇒ 400", async () => {
+    const bad = new Request("http://x/api/admin/users/u1/seats", {
+      method: "PATCH",
+      body: "{bad",
+      headers: { "Content-Type": "application/json" },
+    }) as never;
+    expect((await PATCH(bad, params)).status).toBe(400);
+  });
+
   it("ghi AdminAuditLog với action=user.seats, resource=seat_grant, có reason", async () => {
     prismaMock.user.findUnique.mockResolvedValue({
       id: "u1",

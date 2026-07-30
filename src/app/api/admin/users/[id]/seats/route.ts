@@ -24,7 +24,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   try {
     const { id } = await params;
     const admin = await requireAdmin(req);
-    const { seats, days, reason } = adminGrantSeatsSchema.parse(await req.json());
+    const { seats, days, reason } = adminGrantSeatsSchema.parse(await req.json().catch(() => ({})));
 
     const target = await prisma.user.findUnique({
       where: { id },
