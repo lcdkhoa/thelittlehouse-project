@@ -85,6 +85,7 @@ describe("GET /api/modules/[id]", () => {
       ownerId: "u-owner",
       isOwnerOrAdmin: false,
       canView: true,
+      canViewContent: true,
     } as never);
 
     const res = await GET(makeReq(), params);
@@ -117,6 +118,7 @@ describe("GET /api/modules/[id]", () => {
       ownerId: "u-owner",
       isOwnerOrAdmin: false,
       canView: true,
+      canViewContent: true,
     } as never);
 
     const res = await GET(makeReq(), params);
@@ -154,6 +156,7 @@ describe("GET /api/modules/[id]", () => {
       ownerId: "u-owner",
       isOwnerOrAdmin: false,
       canView: false,
+      canViewContent: false,
     } as never);
 
     const res = await GET(makeReq(), params);

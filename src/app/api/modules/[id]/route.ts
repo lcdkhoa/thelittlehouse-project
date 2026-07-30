@@ -33,8 +33,10 @@ export async function GET(req: NextRequest, { params }: Params) {
     });
     if (!mod) return jsonError(404, "Module not found");
 
+    // Route này trả CÂY BÀI HỌC của module ⇒ gác bằng `canViewContent` (§1.4):
+    // với khóa PRIVATE, một lời mời không còn đủ — phải đã ghi danh.
     const access = await getCourseViewAccess(mod.courseId, ctx.user);
-    if (!access?.canView) return jsonError(404, "Module not found");
+    if (!access?.canViewContent) return jsonError(404, "Module not found");
 
     // Server-enforce module gating: strip lesson videoUrl when the module is
     // locked for this non-privileged viewer. `access.isOwnerOrAdmin` is
@@ -86,7 +88,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const touchesFrom = rest.availableFrom !== undefined;
     const touchesUntil = rest.availableUntil !== undefined;
     let settingSchedule = false;
-    if ((touchesFrom && rest.availableFrom != null) || (touchesUntil && rest.availableUntil != null)) {
+    if (
+      (touchesFrom && rest.availableFrom != null) ||
+      (touchesUntil && rest.availableUntil != null)
+    ) {
       const current = await prisma.module.findUnique({
         where: { id },
         select: { availableFrom: true, availableUntil: true },

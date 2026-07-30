@@ -7,7 +7,9 @@ vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("./prisma", () => ({ prisma: prismaMock }));
 
 import {
-  canViewCourse,
+  canEnrollByRole,
+  canViewContent,
+  canViewOverview,
   getCourseOwner,
   getCourseViewAccess,
   getLessonContext,
@@ -19,37 +21,94 @@ import {
 const owner = { id: "owner1", email: "o@x.com", role: "teacher" };
 const admin = { id: "admin1", email: "a@x.com", role: "admin" };
 const stranger = { id: "s1", email: "s@x.com", role: "student" };
+/** Giáo viên KHÔNG sở hữu khóa này — nhân vật trung tâm của S1. */
+const otherTeacher = { id: "t9", email: "t9@x.com", role: "teacher" };
 const noRel = { invited: false, enrolled: false };
+const invitedOnly = { invited: true, enrolled: false };
+const enrolledOnly = { invited: false, enrolled: true };
 
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
 });
 
-describe("canViewCourse (pure)", () => {
+const PUB = { visibility: "PUBLIC" as const, ownerId: "owner1" };
+const PRIV = { visibility: "PRIVATE" as const, ownerId: "owner1" };
+const DRAFT = { visibility: "DRAFT" as const, ownerId: "owner1" };
+
+describe("canViewOverview (luật cũ của canViewCourse, chỉ đổi tên)", () => {
   it("owner and admin always view", () => {
-    const c = { visibility: "DRAFT" as const, ownerId: "owner1" };
-    expect(canViewCourse(c, owner, noRel)).toBe(true);
-    expect(canViewCourse(c, admin, noRel)).toBe(true);
+    expect(canViewOverview(DRAFT, owner, noRel)).toBe(true);
+    expect(canViewOverview(DRAFT, admin, noRel)).toBe(true);
   });
 
   it("PUBLIC is viewable by anyone including anonymous", () => {
-    const c = { visibility: "PUBLIC" as const, ownerId: "owner1" };
-    expect(canViewCourse(c, stranger, noRel)).toBe(true);
-    expect(canViewCourse(c, null, noRel)).toBe(true);
+    expect(canViewOverview(PUB, stranger, noRel)).toBe(true);
+    expect(canViewOverview(PUB, null, noRel)).toBe(true);
   });
 
   it("PRIVATE needs an invite or enrollment", () => {
-    const c = { visibility: "PRIVATE" as const, ownerId: "owner1" };
-    expect(canViewCourse(c, stranger, noRel)).toBe(false);
-    expect(canViewCourse(c, stranger, { invited: true, enrolled: false })).toBe(true);
-    expect(canViewCourse(c, stranger, { invited: false, enrolled: true })).toBe(true);
+    expect(canViewOverview(PRIV, stranger, noRel)).toBe(false);
+    expect(canViewOverview(PRIV, stranger, invitedOnly)).toBe(true);
+    expect(canViewOverview(PRIV, stranger, enrolledOnly)).toBe(true);
   });
 
   it("DRAFT is hidden from non-owners", () => {
-    const c = { visibility: "DRAFT" as const, ownerId: "owner1" };
-    expect(canViewCourse(c, stranger, { invited: true, enrolled: true })).toBe(false);
-    expect(canViewCourse(c, null, noRel)).toBe(false);
+    expect(canViewOverview(DRAFT, stranger, { invited: true, enrolled: true })).toBe(false);
+    expect(canViewOverview(DRAFT, null, noRel)).toBe(false);
+  });
+});
+
+describe("canViewContent — vá lỗ §1.4", () => {
+  it("LỖ ĐÃ VÁ: học viên chỉ ĐƯỢC MỜI khóa PRIVATE thấy trang giới thiệu nhưng KHÔNG lấy được nội dung", () => {
+    expect(canViewOverview(PRIV, stranger, invitedOnly)).toBe(true);
+    expect(canViewContent(PRIV, stranger, invitedOnly)).toBe(false);
+  });
+
+  it("học viên ĐÃ GHI DANH xem được nội dung", () => {
+    expect(canViewContent(PRIV, stranger, enrolledOnly)).toBe(true);
+  });
+
+  it("S1: GIÁO VIÊN được mời khóa PRIVATE VẪN xem được nội dung (họ không ghi danh nổi)", () => {
+    expect(canViewContent(PRIV, otherTeacher, invitedOnly)).toBe(true);
+  });
+
+  it("S1: ADMIN thì đã qua nhánh owner-or-admin nên luôn xem được", () => {
+    expect(canViewContent(PRIV, admin, noRel)).toBe(true);
+  });
+
+  it("S1 KHÔNG nới quá tay: giáo viên KHÔNG được mời vẫn không xem được khóa PRIVATE", () => {
+    expect(canViewContent(PRIV, otherTeacher, noRel)).toBe(false);
+  });
+
+  it("PUBLIC vẫn mở cho mọi người — Guest Mode (D-233) không hồi quy", () => {
+    expect(canViewContent(PUB, null, noRel)).toBe(true);
+    expect(canViewContent(PUB, stranger, noRel)).toBe(true);
+  });
+
+  it("DRAFT vẫn chỉ chủ khóa / admin", () => {
+    expect(canViewContent(DRAFT, stranger, enrolledOnly)).toBe(false);
+    expect(canViewContent(DRAFT, otherTeacher, invitedOnly)).toBe(false);
+    expect(canViewContent(DRAFT, owner, noRel)).toBe(true);
+  });
+
+  it("khách chưa đăng nhập + khóa PRIVATE ⇒ không xem nội dung dù rel nói đã mời", () => {
+    expect(canViewContent(PRIV, null, invitedOnly)).toBe(false);
+  });
+
+  it("chủ khóa xem được nội dung khóa PRIVATE của mình mà không cần ghi danh", () => {
+    expect(canViewContent(PRIV, owner, noRel)).toBe(true);
+  });
+});
+
+describe("canEnrollByRole", () => {
+  it.each([
+    ["student", stranger, true],
+    ["admin", admin, true],
+    ["teacher", otherTeacher, false],
+    ["chưa đăng nhập", null, false],
+  ])("%s ⇒ %s", (_label, viewer, expected) => {
+    expect(canEnrollByRole(viewer)).toBe(expected);
   });
 });
 
@@ -209,6 +268,45 @@ describe("getCourseViewAccess", () => {
     const res = await getCourseViewAccess("c1", null);
     expect(res).toMatchObject({ isOwnerOrAdmin: false, canView: true });
   });
+
+  it("§1.4: khóa PRIVATE + học viên chỉ ĐƯỢC MỜI ⇒ canView TRUE, canViewContent FALSE", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      visibility: "PRIVATE",
+      ownerId: "owner1",
+      invites: [{ id: "i1" }],
+      enrollments: [],
+      teachers: [],
+    });
+
+    const res = await getCourseViewAccess("c1", stranger);
+    expect(res).toMatchObject({ canView: true, canViewContent: false });
+  });
+
+  it("S1: khóa PRIVATE + GIÁO VIÊN được mời ⇒ cả hai TRUE (họ không ghi danh nổi)", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      visibility: "PRIVATE",
+      ownerId: "owner1",
+      invites: [{ id: "i1" }],
+      enrollments: [],
+      teachers: [], // KHÔNG phải trợ giảng — chỉ là một giáo viên được chia sẻ khóa
+    });
+
+    const res = await getCourseViewAccess("c1", otherTeacher);
+    expect(res).toMatchObject({ canView: true, canViewContent: true, isOwnerOrAdmin: false });
+  });
+
+  it("khóa PRIVATE + học viên ĐÃ ghi danh ⇒ cả hai TRUE", async () => {
+    prismaMock.course.findUnique.mockResolvedValue({
+      visibility: "PRIVATE",
+      ownerId: "owner1",
+      invites: [],
+      enrollments: [{ id: "e1" }],
+      teachers: [],
+    });
+
+    const res = await getCourseViewAccess("c1", stranger);
+    expect(res).toMatchObject({ canView: true, canViewContent: true });
+  });
 });
 
 describe("getLessonGate", () => {
@@ -235,6 +333,57 @@ describe("getLessonGate", () => {
   it("returns null when the lesson does not exist", async () => {
     prismaMock.lesson.findUnique.mockResolvedValue(null);
     expect(await getLessonGate("missing", owner)).toBeNull();
+  });
+
+  it("§1.4 VÁ: khóa PRIVATE + học viên chỉ được MỜI ⇒ canView FALSE (không lấy được nội dung)", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow({
+        course: {
+          visibility: "PRIVATE",
+          ownerId: "owner1",
+          invites: [{ id: "i1" }],
+          enrollments: [],
+          teachers: [],
+        },
+      }),
+    );
+
+    const gate = await getLessonGate("l1", stranger);
+    expect(gate?.canView).toBe(false);
+  });
+
+  it("S1: khóa PRIVATE + GIÁO VIÊN được mời ⇒ canView TRUE (không phải trợ giảng, vẫn xem được)", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow({
+        course: {
+          visibility: "PRIVATE",
+          ownerId: "owner1",
+          invites: [{ id: "i1" }],
+          enrollments: [],
+          teachers: [],
+        },
+      }),
+    );
+
+    const gate = await getLessonGate("l1", otherTeacher);
+    expect(gate?.canView).toBe(true);
+    expect(gate?.isOwnerOrAdmin).toBe(false);
+  });
+
+  it("khóa PRIVATE + học viên ĐÃ ghi danh ⇒ canView TRUE", async () => {
+    prismaMock.lesson.findUnique.mockResolvedValue(
+      lessonRow({
+        course: {
+          visibility: "PRIVATE",
+          ownerId: "owner1",
+          invites: [],
+          enrollments: [{ id: "e1" }],
+          teachers: [],
+        },
+      }),
+    );
+
+    expect((await getLessonGate("l1", stranger))?.canView).toBe(true);
   });
 
   it("a password-locked module locks a non-owner viewer", async () => {

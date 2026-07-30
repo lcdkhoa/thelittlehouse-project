@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Visibility } from "@prisma/client";
 import type { AuthUser } from "@/lib/auth";
-import { canViewCourse } from "@/lib/course-access";
+import { canViewOverview } from "@/lib/course-access";
 import { prisma } from "@/lib/prisma";
 import { computeCourseProgress, type CourseProgress } from "@/utils/course-progress";
 import { courseListWhere } from "@/utils/get-course";
@@ -195,7 +195,7 @@ async function _getCourseOverviewData(
   const enrolled = enrollment != null;
   if (
     !isOwnerOrAdmin &&
-    !canViewCourse(course, user, { invited: course.invites.length > 0, enrolled })
+    !canViewOverview(course, user, { invited: course.invites.length > 0, enrolled })
   ) {
     return null;
   }
