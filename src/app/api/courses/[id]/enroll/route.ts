@@ -4,11 +4,7 @@ import { assertLearner, requireAuth, requirePermission } from "@/lib/auth";
 import { isCourseComplete } from "@/lib/cert-service";
 import { getOrCreateOpenClass } from "@/lib/class-service";
 import { getCourseViewAccess } from "@/lib/course-access";
-import { getLimitForTier } from "@/lib/entitlements";
-import { claimActiveStudentWarning, countActiveStudents } from "@/lib/usage-metering";
 import { createTransactionalNotification } from "@/lib/notifications";
-import { effectiveTier } from "@/lib/subscription-core";
-import { FEATURES } from "@/configs/features";
 import { prisma } from "@/lib/prisma";
 
 export const runtime = "nodejs";
@@ -20,6 +16,13 @@ type Params = { params: Promise<{ id: string }> };
 // Enroll the current user in a course. Idempotent. PUBLIC courses are open;
 // PRIVATE courses require an invite (owners/admins always may); drafts are
 // owner/admin only. Mirrors course view-access (see getCourseViewAccess).
+//
+// **Không kiểm sức chứa ở đây** (pha 2 của epic Lớp học). Ghi danh tự do rơi
+// vào lớp OPEN ("học tự do") và **luôn miễn phí**: ghế chỉ bị tiêu khi giáo viên
+// nhận học viên vào một lớp MANAGED, hoặc khi học viên chấp nhận `ClassInvite`
+// (§5.1). Tiền gắn với DỊCH VỤ (roster, sổ điểm, chấm bài), không gắn với việc
+// có bao nhiêu người xem khóa (Đ3) — nên cả trần mỗi-khóa lẫn cửa sổ 30 ngày
+// đều đã bị gỡ khỏi đường này.
 export async function POST(req: NextRequest, { params }: Params) {
   try {
     const { id: courseId } = await params;
@@ -27,108 +30,17 @@ export async function POST(req: NextRequest, { params }: Params) {
     // Teachers author, they don't learn (D-150) — no enrollments for the role.
     assertLearner(user);
 
+    // Mức OVERVIEW, cố ý: người được mời khóa PRIVATE chưa xem được nội dung
+    // (`canViewContent`) và ghi danh chính là đường để họ tự cứu. Bám vào mức
+    // content ở đây là khoá chết tính năng chia sẻ khóa PRIVATE.
     const access = await getCourseViewAccess(courseId, user);
     if (!access?.canView) return jsonError(404, "Course not found");
 
-    // Capacity cap by the COURSE OWNER's plan (a free teacher's class is limited).
-    // This is NOT an upsell to the student — they can't fix the owner's plan — so
-    // it returns a plain 403, not FEATURE_LOCKED. Skip for re-enroll (idempotent),
-    // the owner, and admins.
-    const enrollmentSelect = {
-      id: true,
-      courseId: true,
-      enrolledAt: true,
-      lastLessonId: true,
-    } as const;
-
-    const already = await prisma.enrollment.findUnique({
-      where: { userId_courseId: { userId: user.id, courseId } },
-      select: { id: true },
-    });
-
-    // Ghi danh tự do luôn rơi vào lớp OPEN ("học tự do") của khóa. Phải giải
-    // quyết TRƯỚC transaction Serializable bên dưới — getOrCreateOpenClass mở
+    // Phải giải quyết TRƯỚC mọi transaction — getOrCreateOpenClass mở
     // transaction riêng, lồng vào là không chạy được. Khóa cũ chưa có lớp OPEN
     // (tạo trước epic này) được tạo bù ngay tại đây.
     const openClassId = await getOrCreateOpenClass(courseId);
 
-    if (!already) {
-      const course = await prisma.course.findUnique({
-        where: { id: courseId },
-        select: { ownerId: true, owner: { select: { tier: true, tierExpiresAt: true } } },
-      });
-      const isOwner = course?.ownerId === user.id;
-      if (!isOwner && user.role !== "admin") {
-        // Resolve the OWNER's *effective* tier (an expired paid tier no longer
-        // grants the larger class cap).
-        const ownerTier = effectiveTier(
-          course?.owner?.tier,
-          course?.owner?.tierExpiresAt,
-          new Date(),
-        );
-        // Account-level cap (D-272): distinct students active across ALL the
-        // owner's courses in the last 30 days. This is the pricing axis; the
-        // per-course cap below only stops one class growing unboundedly.
-        // Checked BEFORE the per-course transaction so a full account is
-        // rejected without opening a Serializable transaction.
-        if (course?.ownerId) {
-          const ownerId = course.ownerId;
-          const activeLimit = await getLimitForTier(ownerTier, FEATURES.MAX_ACTIVE_STUDENTS);
-          const activeCount = await countActiveStudents(ownerId);
-
-          // Tell the OWNER they are filling up (D-272 P1.4). Best-effort and
-          // deduped to one notification per threshold per month — a warning
-          // failing must never stop a legitimate enrolment.
-          try {
-            const crossed = await claimActiveStudentWarning(ownerId, activeCount, activeLimit);
-            if (crossed != null) {
-              await createTransactionalNotification({
-                userId: ownerId,
-                title:
-                  crossed >= 100
-                    ? "Bạn đã dùng hết số học sinh của gói"
-                    : "Bạn đã dùng 80% số học sinh của gói",
-                body:
-                  `Hiện có ${activeCount}/${activeLimit} học sinh đang hoạt động (có hoạt động học trong 30 ngày). ` +
-                  `Khi chạm trần, học sinh mới sẽ không ghi danh được vào khóa của bạn.`,
-                ctaUrl: "/teach/usage",
-                icon: "GroupsOutlined",
-              });
-            }
-          } catch (warnErr) {
-            console.error("[enroll] active-student warning failed:", warnErr);
-          }
-
-          if (activeCount >= activeLimit) {
-            return jsonError(403, "This teacher has reached their student capacity");
-          }
-        }
-
-        const limit = await getLimitForTier(ownerTier, FEATURES.MAX_STUDENTS_PER_COURSE);
-        // Count + create atomically (Serializable) so concurrent first-time
-        // enrollments can't push the class past its cap.
-        const enrollment = await prisma.$transaction(
-          async (tx) => {
-            const count = await tx.enrollment.count({ where: { courseId } });
-            if (count >= limit) return null;
-            return tx.enrollment.create({
-              data: {
-                userId: user.id,
-                courseId,
-                classId: openClassId,
-                classJoinedAt: new Date(),
-              },
-              select: enrollmentSelect,
-            });
-          },
-          { isolationLevel: "Serializable" },
-        );
-        if (!enrollment) return jsonError(403, "This class has reached its capacity");
-        return jsonOk(enrollment, 201);
-      }
-    }
-
-    // Owner / admin / re-enroll: plain idempotent upsert (no cap).
     const enrollment = await prisma.enrollment.upsert({
       where: { userId_courseId: { userId: user.id, courseId } },
       // `update: {}` cố ý rỗng: ghi danh lại KHÔNG được đổi lớp của học viên
@@ -141,7 +53,7 @@ export async function POST(req: NextRequest, { params }: Params) {
         classId: openClassId,
         classJoinedAt: new Date(),
       },
-      select: enrollmentSelect,
+      select: { id: true, courseId: true, enrolledAt: true, lastLessonId: true },
     });
     return jsonOk(enrollment, 201);
   } catch (error) {

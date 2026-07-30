@@ -961,6 +961,7 @@ export const en: Messages = {
       preview: "Preview course",
       manage: "Manage course",
       classFull: "This class has reached its capacity. Please contact the teacher.",
+      enrollRoleBlocked: "Your account cannot enroll in courses.",
       teacherCannotEnroll: "Teacher accounts author courses and cannot enroll as learners.",
       tabs: {
         about: "About",

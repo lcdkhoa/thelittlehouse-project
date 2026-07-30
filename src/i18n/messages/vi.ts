@@ -951,6 +951,7 @@ export const vi = {
       preview: "Xem thử nội dung",
       manage: "Quản lý khóa học",
       classFull: "Lớp học đã đủ sĩ số. Vui lòng liên hệ giáo viên.",
+      enrollRoleBlocked: "Tài khoản của bạn không thể ghi danh khóa học.",
       teacherCannotEnroll: "Giáo viên chỉ có thể tạo bài học, không thể ghi danh khóa học.",
       tabs: {
         about: "Giới thiệu",

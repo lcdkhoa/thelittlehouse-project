@@ -3,15 +3,11 @@ import { prismaMock, resetPrismaMock } from "../../test/prisma-mock";
 
 vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
 vi.mock("@/lib/entitlements", () => ({ getLimitForTier: vi.fn() }));
+vi.mock("@/lib/class-seats", () => ({ getSeatStatus: vi.fn() }));
 
-import {
-  claimActiveStudentWarning,
-  countActiveStudents,
-  getMonthlyBandwidthBytes,
-  getUsageSummary,
-  recordVideoPlay,
-} from "./usage-metering";
+import { getMonthlyBandwidthBytes, getUsageSummary, recordVideoPlay } from "./usage-metering";
 import { getLimitForTier } from "@/lib/entitlements";
+import { getSeatStatus } from "@/lib/class-seats";
 import { BYTES_PER_GB } from "./usage-metering-core";
 
 /**
@@ -19,12 +15,13 @@ import { BYTES_PER_GB } from "./usage-metering-core";
  * in usage-metering-core are deliberately NOT mocked — the point of these tests
  * is that an owner's tier and their allowance are resolved together.
  *
- * This module had no tests at all (it shipped during the testing pause), which
- * is how `countActiveStudents` came to blow up on an unstubbed query in the
- * enrol suite for several sessions while everyone read it as "red already".
+ * Học sinh KHÔNG còn đo bằng "hoạt động trong 30 ngày" (pha 2 của epic Lớp học):
+ * `countActiveStudents`/`claimActiveStudentWarning` đã bị xoá, con số ghế giờ do
+ * `getSeatStatus` (`class-seats.ts`, có bộ test riêng) trả về.
  */
 
 const mockedGetLimitForTier = vi.mocked(getLimitForTier);
+const mockedGetSeatStatus = vi.mocked(getSeatStatus);
 const NOW = new Date("2026-07-28T12:00:00Z");
 
 /** Answers each feature key with its own limit, like the real catalog does. */
@@ -32,34 +29,24 @@ function limits(byKey: Record<string, number>) {
   mockedGetLimitForTier.mockImplementation(async (_tier: string, key: string) => byKey[key] ?? 0);
 }
 
+function seatStatus(over: Partial<Awaited<ReturnType<typeof getSeatStatus>>> = {}) {
+  mockedGetSeatStatus.mockResolvedValue({
+    accountUsed: 0,
+    accountLimit: 15,
+    perClassLimit: 15,
+    bonusSeats: 0,
+    bonusExpiresAt: null,
+    periodLearners: 0,
+    periodFrom: new Date("2026-01-01T00:00:00Z"),
+    periodTo: new Date("2027-01-01T00:00:00Z"),
+    ...over,
+  });
+}
+
 beforeEach(() => {
   resetPrismaMock();
   vi.clearAllMocks();
-});
-
-describe("countActiveStudents", () => {
-  it("counts distinct students active in the rolling window, excluding the owner", async () => {
-    prismaMock.lessonProgress.findMany.mockResolvedValue([
-      { userId: "s1" },
-      { userId: "s2" },
-      { userId: "s3" },
-    ]);
-
-    expect(await countActiveStudents("owner-1", NOW)).toBe(3);
-
-    const args = prismaMock.lessonProgress.findMany.mock.calls[0][0];
-    // 30-day window, owner excluded, scoped to courses this owner owns.
-    expect(args.where.updatedAt.gte).toEqual(new Date("2026-06-28T12:00:00Z"));
-    expect(args.where.userId).toEqual({ not: "owner-1" });
-    expect(args.where.lesson.module.course).toEqual({ ownerId: "owner-1" });
-    // Distinct, or a keen student would be billed as a whole classroom.
-    expect(args.distinct).toEqual(["userId"]);
-  });
-
-  it("counts nobody when the owner has no activity in the window", async () => {
-    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
-    expect(await countActiveStudents("owner-1", NOW)).toBe(0);
-  });
+  seatStatus();
 });
 
 describe("getMonthlyBandwidthBytes", () => {
@@ -84,20 +71,48 @@ describe("getUsageSummary", () => {
       tier: "premium",
       tierExpiresAt: new Date("2026-12-31T00:00:00Z"),
     });
-    prismaMock.lessonProgress.findMany.mockResolvedValue([{ userId: "s1" }, { userId: "s2" }]);
+    seatStatus({ accountUsed: 2, accountLimit: 100, perClassLimit: 60 });
     prismaMock.ownerUsage.findUnique.mockResolvedValue({
       bandwidthBytes: BigInt(BYTES_PER_GB * 3),
     });
     prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 1024 * 1024 * 250 } });
-    limits({ max_active_students: 100, bandwidth_gb_per_month: 50, storage_max_mb: 1000 });
+    limits({ bandwidth_gb_per_month: 50, storage_max_mb: 1000 });
 
     const summary = await getUsageSummary("owner-1", NOW);
 
-    expect(summary.activeStudents).toEqual({ used: 2, limit: 100, pct: 2 });
+    expect(summary.seats).toEqual({ used: 2, limit: 100, pct: 2 });
+    expect(summary.perClassLimit).toBe(60);
     expect(summary.bandwidthGb).toEqual({ used: 3, limit: 50, pct: 6 });
     expect(summary.storageMb).toEqual({ used: 250, limit: 1000, pct: 25 });
     expect(summary.period).toBe("2026-07");
     expect(mockedGetLimitForTier.mock.calls.every(([tier]) => tier === "premium")).toBe(true);
+  });
+
+  // Ghế đến từ getSeatStatus nguyên vẹn: ngoại lệ đã cộng vào trần, và lượt học
+  // viên trong kỳ đi kèm để màn hình nói được "đang giữ / đã dạy trong kỳ".
+  it("mang nguyên trạng thái ghế ra ngoài, kể cả ngoại lệ còn hạn", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
+    const bonusExpiresAt = new Date("2026-09-01T00:00:00Z");
+    seatStatus({
+      accountUsed: 18,
+      accountLimit: 25, // 15 của gói free + 10 ghế ngoại lệ
+      perClassLimit: 25,
+      bonusSeats: 10,
+      bonusExpiresAt,
+      periodLearners: 41,
+    });
+    prismaMock.ownerUsage.findUnique.mockResolvedValue(null);
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: null } });
+    limits({ bandwidth_gb_per_month: 5, storage_max_mb: 500 });
+
+    const summary = await getUsageSummary("owner-1", NOW);
+
+    expect(summary.seats).toEqual({ used: 18, limit: 25, pct: 72 });
+    expect(summary.bonusSeats).toBe(10);
+    expect(summary.bonusExpiresAt).toBe(bonusExpiresAt);
+    // Lượt học viên trong kỳ CHỈ hiển thị (Đ5) — nó vượt trần ghế là bình thường.
+    expect(summary.periodLearners).toBe(41);
+    expect(mockedGetSeatStatus).toHaveBeenCalledWith("owner-1", NOW);
   });
 
   // An expired paid tier buys nothing: the dashboard must show the free
@@ -107,10 +122,9 @@ describe("getUsageSummary", () => {
       tier: "ultra",
       tierExpiresAt: new Date("2026-07-01T00:00:00Z"),
     });
-    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
     prismaMock.ownerUsage.findUnique.mockResolvedValue(null);
     prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: null } });
-    limits({ max_active_students: 15, bandwidth_gb_per_month: 5, storage_max_mb: 500 });
+    limits({ bandwidth_gb_per_month: 5, storage_max_mb: 500 });
 
     const summary = await getUsageSummary("owner-1", NOW);
 
@@ -122,17 +136,30 @@ describe("getUsageSummary", () => {
 
   it("rounds the fractional lines to 2dp", async () => {
     prismaMock.user.findUnique.mockResolvedValue({ tier: "free", tierExpiresAt: null });
-    prismaMock.lessonProgress.findMany.mockResolvedValue([]);
     prismaMock.ownerUsage.findUnique.mockResolvedValue({
       bandwidthBytes: BigInt(Math.round(BYTES_PER_GB * 1.23456)),
     });
     prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: 1_234_567 } });
-    limits({ max_active_students: 15, bandwidth_gb_per_month: 5, storage_max_mb: 500 });
+    limits({ bandwidth_gb_per_month: 5, storage_max_mb: 500 });
 
     const summary = await getUsageSummary("owner-1", NOW);
 
     expect(summary.bandwidthGb.used).toBe(1.23);
     expect(summary.storageMb.used).toBe(1.18);
+  });
+
+  // Khóa mồ côi / chủ khóa bị xoá: getSeatStatus vẫn trả trần free, màn hình
+  // không được nổ (§13.8 luật 6).
+  it("không nổ khi không đọc được hàng User của chủ khóa", async () => {
+    prismaMock.user.findUnique.mockResolvedValue(null);
+    prismaMock.ownerUsage.findUnique.mockResolvedValue(null);
+    prismaMock.mediaAsset.aggregate.mockResolvedValue({ _sum: { sizeBytes: null } });
+    limits({ bandwidth_gb_per_month: 5, storage_max_mb: 500 });
+
+    const summary = await getUsageSummary("owner-1", NOW);
+
+    expect(summary.seats).toEqual({ used: 0, limit: 15, pct: 0 });
+    expect(mockedGetLimitForTier.mock.calls.every(([tier]) => tier === "free")).toBe(true);
   });
 });
 
@@ -234,43 +261,14 @@ describe("recordVideoPlay", () => {
   });
 });
 
-describe("claimActiveStudentWarning", () => {
-  it("says nothing below the first threshold", async () => {
-    prismaMock.ownerUsage.upsert.mockResolvedValue({ activeNotifiedPct: 0 });
-    expect(await claimActiveStudentWarning("owner-1", 10, 100, NOW)).toBeNull();
-    expect(prismaMock.ownerUsage.updateMany).not.toHaveBeenCalled();
-  });
-
-  it("claims 80% once and returns it", async () => {
-    prismaMock.ownerUsage.upsert.mockResolvedValue({ activeNotifiedPct: 0 });
-    prismaMock.ownerUsage.updateMany.mockResolvedValue({ count: 1 });
-    expect(await claimActiveStudentWarning("owner-1", 80, 100, NOW)).toBe(80);
-  });
-
-  // The watermark is persisted precisely so the owner isn't told "you're at 80%"
-  // on every enrolment after the 80th.
-  it("stays quiet on later enrolments at the same level", async () => {
-    prismaMock.ownerUsage.upsert.mockResolvedValue({ activeNotifiedPct: 80 });
-    expect(await claimActiveStudentWarning("owner-1", 85, 100, NOW)).toBeNull();
-    expect(prismaMock.ownerUsage.updateMany).not.toHaveBeenCalled();
-  });
-
-  it("still announces 100% to an owner already warned at 80%", async () => {
-    prismaMock.ownerUsage.upsert.mockResolvedValue({ activeNotifiedPct: 80 });
-    prismaMock.ownerUsage.updateMany.mockResolvedValue({ count: 1 });
-    expect(await claimActiveStudentWarning("owner-1", 100, 100, NOW)).toBe(100);
-  });
-
-  it("returns null when a concurrent enrolment claimed the level first", async () => {
-    prismaMock.ownerUsage.upsert.mockResolvedValue({ activeNotifiedPct: 0 });
-    prismaMock.ownerUsage.updateMany.mockResolvedValue({ count: 0 });
-    expect(await claimActiveStudentWarning("owner-1", 100, 100, NOW)).toBeNull();
-  });
-
-  // A limit of 0 (a tier with no allowance) must read as 100%, not Infinity.
-  it("treats any usage against a zero limit as full", async () => {
-    prismaMock.ownerUsage.upsert.mockResolvedValue({ activeNotifiedPct: 0 });
-    prismaMock.ownerUsage.updateMany.mockResolvedValue({ count: 1 });
-    expect(await claimActiveStudentWarning("owner-1", 1, 0, NOW)).toBe(100);
+// `countActiveStudents` và `claimActiveStudentWarning` đã bị xoá cùng cửa sổ
+// 30 ngày: không còn đường nào chặn ghi danh theo sức chứa, nên cũng không còn
+// ngưỡng 80%/100% để cảnh báo trên đường đó. Cột `OwnerUsage.activeNotifiedPct`
+// vẫn còn trong DB (dữ liệu cũ) nhưng không ai ghi nữa.
+describe("bề mặt module sau khi bỏ cửa sổ 30 ngày", () => {
+  it("không còn xuất countActiveStudents / claimActiveStudentWarning", async () => {
+    const mod = await import("./usage-metering");
+    expect("countActiveStudents" in mod).toBe(false);
+    expect("claimActiveStudentWarning" in mod).toBe(false);
   });
 });

@@ -65,7 +65,10 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
   return (
     <PageContainer tier="reading">
       <PageHeader
-        breadcrumbs={[{ label: t("teach.title"), href: "/teach" }, { label: t("teach.usage.title") }]}
+        breadcrumbs={[
+          { label: t("teach.title"), href: "/teach" },
+          { label: t("teach.usage.title") },
+        ]}
         title={t("teach.usage.title")}
         subtitle={t("teach.usage.subtitle", { period: initial.period })}
       />
@@ -73,8 +76,8 @@ export default function UsagePanel({ initial }: { initial: UsageSummary }) {
         <Stack spacing={3}>
           <UsageRow
             label={t("features.names.max_active_students")}
-            used={initial.activeStudents.used}
-            limit={initial.activeStudents.limit}
+            used={initial.seats.used}
+            limit={initial.seats.limit}
             unit={t("features.units.student")}
             hint={t("teach.usage.activeHint")}
           />
